@@ -94,6 +94,8 @@ package struct SongPlan {
     package let map: SongMap
     /// The whole track laid out from the map, the reading and the track's seed (ADR 0313).
     let score: Score
+    /// The camera's plan, laid with the score (99v2e, ADR 0343).
+    let camera: CameraPlan
     package var events: [Event] { score.events }
     /// The drops the deep map reads as fakes, sure from `leastFake`, which fire nothing of a
     /// drop's (99v-a): not in `events`, so nothing prepares for them, gathers into them or
@@ -172,6 +174,7 @@ package struct SongPlan {
         let grid = map.beats
         reading = TrackReading(map: map, families: families)
         score = Score.lay(map: map, reading: reading, seed: seed)
+        camera = CameraPlan.lay(score: score, beatSeconds: grid?.beatSeconds ?? 0.5)
         let events = score.events
         let top = events.first { $0.size == 1 }
         topSection = top?.section

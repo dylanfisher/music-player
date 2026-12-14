@@ -1737,6 +1737,24 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
       jumps every 8 of the clock's beats (mutation: no fold); each fails under its mutation. No
       stills: a row is drawn by 5% of sequences, and nothing pins a pattern on a track yet (the
       audition keys).
+    - **Result, 99v2e** (ADR 0343): `CameraPlan`, laid in `SongPlan` from the score: each
+      section's pattern from its arc and part (a table), far and full sizes before the top
+      section and close from it, a different family after it, a breakdown's hold, a return's
+      pattern a size closer, a fill ending a section of 16 bars or more whose next changes
+      pattern, a fade's pull out to far and a hold after a last chord; while it holds, the push
+      between cuts lets go (`aHoldLetsThePushGo`, mutation: the push going on). The cuts take the plan's
+      pattern, sizes, fill or hold on a track with a map; without one they draw live.
+      `CameraPlanTests`, each failing under its mutation: the arc held back then opened
+      (mutations: no sizes held back; the section after the top drawing its whole family), a
+      return (drawn anew), the fill (no length bound), the ending (a pull on every ending; no
+      hold after the chord), the same seed (streams from the salt alone), the cuts' wiring
+      (the pick ignored) and the director's (no pick passed). Not built: the budget for the
+      large moves (no move plays them, the score has no `cameraMove` slots), the build's hold
+      before a drop, the layers' entrances, the surprise's jump size, a live plan without a
+      map. Stills in `.build/item15/rows/plan/` (`sheet-cuts.png`, before on top): Kaito's
+      first 40 s cut 5 times against the tip's more, the far size held back before the top
+      section reads as haze at 30.5 to 32.5 s, and the fog figure rose at 34 to 40 s (0.15 to
+      0.22 against 0).
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
     - **Implementation plan** (2026-12-13, ADR 0320). The live stereo measure is 99w1's (pan per
       band group, width, onset bias, tested in `LiveAnalyzerTests`); what is missing is the

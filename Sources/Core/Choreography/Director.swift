@@ -957,7 +957,8 @@ package struct Director {
         stepCuts(
             &direction, dt: dt, began: began,
             downbeat: phrased || opens(planned.entered, fired: fired),
-            sectionStart: opens(planned.entered, fired: fired), beat: beat, base: base)
+            sectionStart: opens(planned.entered, fired: fired), beat: beat, base: base,
+            position: planning ? mappedPosition : nil)
         if direction.camera.cut { note("camera cut") }
         followMelody(features, dt: dt, base: base)
         stepTrackers(features)

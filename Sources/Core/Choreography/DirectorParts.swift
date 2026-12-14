@@ -208,8 +208,10 @@ extension Director {
     @inline(never)
     mutating func stepCuts(
         _ direction: inout Direction, dt: Float, began: Bool, downbeat: Bool, sectionStart: Bool,
-        beat: Float, base: TuningValues
+        beat: Float, base: TuningValues, position: Double?
     ) {
+        // The camera's plan where the track has a map and the director plans from it.
+        let camera = position.flatMap { _ in plan?.camera }
         direction.camera = cuts.step(
             dt: dt,
             moment: CameraCuts.Moment(
@@ -221,7 +223,10 @@ extension Director {
                 formation: looks.look.formation, axis: looks.geometry.axis,
                 beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling,
                 rollCeiling: direction.orchestrated.cameraRollCeiling, beats: clock.beats,
-                phraseBeats: phraseBeats
+                phraseBeats: phraseBeats,
+                planned: position.flatMap { position in
+                    camera?.pick(at: position, phraseSeconds: Double(phraseBeats) * Double(beat))
+                }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0
             ).expecting(clock, dt: dt), rate: base.float(.cameraCuts))
     }
 }

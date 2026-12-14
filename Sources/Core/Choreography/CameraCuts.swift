@@ -80,6 +80,11 @@ package struct CameraCuts {
         /// pattern's form is laid over (`CameraPattern.Count`).
         var beats = 0
         var phraseBeats = 16
+        /// The camera's plan where the track has a map (99v2e): the pattern a sequence takes,
+        /// the sizes it lands on, a fill or a hold; nil draws live. And how far a fade pulls
+        /// the camera out to far, 0 to 1.
+        var planned: CameraPlan.Pick?
+        var pull: Float = 0
     }
 
     /// The rhythmic beat pattern for a hard-music jump sequence.
@@ -290,7 +295,10 @@ package struct CameraCuts {
     /// The frame for a step of `dt` at `moment`, cutting or tweening by `rate`, 0 for off.
     package mutating func step(dt: Float, moment: Moment, rate: Float) -> Frame {
         seconds += dt
-        sinceCut += dt
+        // While the plan holds, the push between cuts lets go as it came in: the camera stands
+        // back at its shot.
+        sinceCut =
+            moment.planned.map { $0.pattern == nil } == true ? max(sinceCut - dt, 0) : sinceCut + dt
         frame.cut = false
         guard rate > 0 else {
             frame = Frame()
@@ -399,12 +407,19 @@ package struct CameraCuts {
         frame.distance =
             cutDistance * (factor + (1 - factor) * pathing)
             * (pushesOnBuilds ? Self.built(moment) : 1)
+            * (1 + (CameraShot.Size.far.distance - 1) * moment.pull)
         return frame
     }
 
     /// Starts a sequence on the clock's beat `beat`.
     private mutating func startSequence(_ moment: Moment, beat: Int) {
         var sequence = makeSequence()
+        // The plan's pattern in place of the one drawn, which is still drawn so the other
+        // draws are the same; a plan that holds starts none.
+        if let planned = moment.planned {
+            guard let pattern = planned.pattern else { return }
+            sequence.pattern = pattern
+        }
         sequence.count = CameraPattern.Count(
             beat: beat, phraseBeats: moment.phraseBeats, beatSeconds: moment.beatSeconds)
         applySequenceBeat(sequence, moment: moment)
@@ -432,7 +447,8 @@ package struct CameraCuts {
 
     /// The step of the sequence's pattern (`CameraPattern`) on its beat.
     private mutating func applySequenceBeat(_ sequence: Sequence, moment: Moment) {
-        let row = CameraPattern.row(sequence.pattern)
+        let row = CameraPattern.row(
+            moment.planned?.fills == true ? .fill : sequence.pattern)
         let count = sequence.count
         let step = row.step(sequence.beatIndex, count: count)
         let views = moment.formation.shotViews
@@ -530,7 +546,8 @@ package struct CameraCuts {
             after: shot,
             views: whole ? views.map { ShapeView(offAxis: $0.offAxis, side: $0.side) } : views,
             axis: moment.axis, random: &random, jumpCut: jumpCut,
-            sizes: whole ? [.full] : CameraShot.cutSizes, turning: turning)
+            sizes: whole ? [.full] : moment.planned?.sizes ?? CameraShot.cutSizes,
+            turning: turning)
     }
 
     /// The distance's factor across a build: it closes in by `buildPush` with the director's

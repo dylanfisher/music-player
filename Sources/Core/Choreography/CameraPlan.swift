@@ -1,0 +1,124 @@
+import Analysis
+
+/// The camera's score (99v2e, ADR 0343): each section's pattern and the sizes its cuts land on,
+/// laid with the score (ADR 0313) before the track plays, from each section's role in the arc.
+/// Early sections hold back to a few cuts at the far and full sizes; the top section opens to
+/// the busiest patterns and the close size; a different family follows it; a breakdown holds;
+/// a section that returns brings its first showing's pattern back a size closer; a long section
+/// whose next changes pattern ends on a fill. A fade pulls out to far; after a last chord the
+/// camera holds. The cuts read it on a track with a map; without one they draw live.
+struct CameraPlan: Equatable {
+    struct Section: Equatable {
+        /// The pattern its sequences take; nil holds: no sequence starts.
+        var pattern: CameraCuts.Pattern?
+        /// The sizes its cuts land on.
+        var sizes: [CameraShot.Size]
+        /// Whether a sequence running in its last phrase takes the fill.
+        var fills: Bool
+    }
+
+    /// What the cuts read at a moment of the track.
+    struct Pick: Equatable {
+        /// Nil holds.
+        var pattern: CameraCuts.Pattern?
+        var sizes: [CameraShot.Size]
+        /// The fill marks the change to the next section.
+        var fills: Bool
+    }
+
+    let starts: [Double]
+    let sections: [Section]
+    let ending: Score.Ending
+
+    /// The salt of a section's camera stream, beside its look's (`Score.stream`).
+    static let salt: UInt32 = 0x0343_CA3E
+    /// The patterns each part of the arc draws among, by its section's stream. The top
+    /// section's are the busiest; those after it leave out the top's own.
+    static let families: [Score.Arc: [CameraCuts.Pattern]] = [
+        .opening: [.everyFourBeats],
+        .rising: [.everyFourBeats, .jumpEase, .creep],
+        .peak: [.nudgeAndFlip, .stutterSnap, .fill],
+        .after: [.jumpEase, .creep, .nudgeAndFlip],
+        .ending: [.everyFourBeats],
+    ]
+    /// The sizes held back to before the top section, and those it opens to.
+    static let heldSizes: [CameraShot.Size] = [.far, .full]
+    /// A section this many bars or longer, on one pattern, ends on a fill where the next
+    /// changes pattern.
+    static let fillBars = 16.0
+
+    /// The camera's plan of `score`, on beats of `beatSeconds`; each section draws from its
+    /// own stream, the score's for the section salted, so a section laid again draws alike.
+    static func lay(score: Score, beatSeconds: Double) -> CameraPlan {
+        let roles = score.roles
+        let peak = roles.firstIndex { $0.arc == .peak }
+        var sections: [Section] = []
+        for index in roles.indices {
+            if let root = score.roots[index], root < sections.count {
+                // A return: its first showing's pattern, a size closer.
+                var first = sections[root]
+                first.sizes = closer(first.sizes)
+                first.fills = false
+                sections.append(first)
+                continue
+            }
+            let role = roles[index]
+            var stream = SeededRandom(seed: score.streams[index] ^ salt)
+            let held = peak.map { index < $0 } ?? (role.arc == .opening)
+            let sizes = held ? heldSizes : CameraShot.cutSizes
+            let pattern: CameraCuts.Pattern?
+            switch role.part {
+            case .breakdown?, .rest?: pattern = nil
+            case .build?: pattern = .creep
+            default:
+                var family = families[role.arc] ?? [.everyFourBeats]
+                if role.arc == .after, let peak, let top = sections[peak].pattern {
+                    family.removeAll { $0 == top }
+                }
+                pattern = family[min(Int(stream.next() * Float(family.count)), family.count - 1)]
+            }
+            sections.append(Section(pattern: pattern, sizes: sizes, fills: false))
+        }
+        // A long section ends on a fill where the next changes pattern.
+        let bar = Double(Director.barBeats) * beatSeconds
+        for index in sections.indices.dropLast() where sections[index].pattern != nil {
+            let length = score.starts[index + 1] - score.starts[index]
+            sections[index].fills =
+                length >= fillBars * bar && sections[index + 1].pattern != sections[index].pattern
+        }
+        return CameraPlan(starts: score.starts, sections: sections, ending: score.ending)
+    }
+
+    /// `sizes` each a step closer, the close size kept.
+    static func closer(_ sizes: [CameraShot.Size]) -> [CameraShot.Size] {
+        var out: [CameraShot.Size] = []
+        for size in sizes {
+            let next: CameraShot.Size =
+                switch size {
+                case .far: .full
+                case .full, .close: .close
+                case .inside: .inside
+                }
+            if !out.contains(next) { out.append(next) }
+        }
+        return out
+    }
+
+    /// What the cuts read `seconds` into the track, in phrases `phraseSeconds` long.
+    func pick(at seconds: Double, phraseSeconds: Double) -> Pick {
+        let index = starts.lastIndex { $0 <= seconds } ?? 0
+        let section = sections[index]
+        if case .lastChord(let at) = ending, seconds >= at {
+            return Pick(pattern: nil, sizes: section.sizes, fills: false)
+        }
+        let last = index + 1 < starts.count && starts[index + 1] - seconds <= phraseSeconds
+        return Pick(pattern: section.pattern, sizes: section.sizes, fills: section.fills && last)
+    }
+
+    /// How far the camera pulls out to far, 0 to 1, with the wind-down `wind`: over a fade
+    /// only.
+    func pull(wind: Float) -> Float {
+        if case .fade = ending { return min(max(wind, 0), 1) }
+        return 0
+    }
+}
