@@ -173,6 +173,16 @@ package struct BeatGrid: Sendable, Equatable, Codable {
     /// to both places, which pull a mean on the beats up toward the snares' own.
     static let halfwayCoverage: ClosedRange<Float> = 0.35...0.75
     static let halfwayStrength: ClosedRange<Float> = 1.2...2
+    /// A snare on 2 and 4 of the grid itself, under a kick on 1 and 3, puts the mid or high
+    /// weight on the beats on every other beat, and the kick takes the hats on the others
+    /// with it, so the sum on the beats is half the backbeat's: an open hat on every offbeat
+    /// stands over that sum as a drum and bass snare does. Where the louder of each two beats
+    /// holds less kick than the other, by a share that goes from no evidence of a backbeat to
+    /// sure evidence (`kickGap`), the weight halfway must also stand over twice the louder
+    /// beats' (`halfwayOverBackbeat`). A drum and bass kick on 1 and 3 of the double falls on
+    /// every beat alike (ADR 0364).
+    static let kickGap: ClosedRange<Float> = 0.05...0.15
+    static let halfwayOverBackbeat: ClosedRange<Float> = 1...1.3
     /// The share of the low peaks' weight a quarter of a beat off the grid's beats, the kick on
     /// the "and" of 2 of the doubled bar, that goes from no evidence of a double to sure
     /// evidence.
@@ -216,8 +226,9 @@ package struct BeatGrid: Sendable, Equatable, Codable {
     /// How sure the snares are that the beat is twice `grid`'s, and where the faster beats
     /// fall: 0 when its double is past the fastest tempo, or when the places halfway between
     /// its beats hold few of the mid or high peaks (less the kick's), or none that outweigh
-    /// those on the beats, as a backbeat of the double would. Timing alone can't tell a snare
-    /// on 2 and 4 of the double from a reggae skank or a stab on every offbeat, which are mids:
+    /// those on the beats, as a backbeat of the double would, or those on the beats the kick
+    /// leaves, as a backbeat of `grid` would. Timing alone can't tell a snare on 2 and 4 of
+    /// the double from a reggae skank or a stab on every offbeat, which are mids:
     /// a reading of the mids also needs a kick a quarter of a beat off, on the double's "and"
     /// of 2. A snare's crack is in the highs, where a chord's notes aren't, so a reading of the
     /// highs needs no such kick, as under a drum and bass kick on 1 and 3. The low band's grid
@@ -266,27 +277,46 @@ package struct BeatGrid: Sendable, Equatable, Codable {
                 }
             }
             let kicked = SongCharacter.smooth(Float(quarter / max(lowTotal, 1e-9)), quarterKicks)
+            // The beat a time falls nearest, counted from `start`, and how far past it.
+            func place(_ time: Double) -> (beat: Int, offset: Double) {
+                let beats = (time - grid.firstSeconds) / grid.beatSeconds - start
+                return (Int(beats.rounded()), beats - beats.rounded(.down))
+            }
+            var kickAlternate: [Float] = [0, 0]
+            for (time, strength) in zip(kicks.times, kicks.strengths)
+            where time >= grid.firstSeconds && time <= last {
+                let (beat, offset) = place(time)
+                if min(offset, 1 - offset) < matchShare { kickAlternate[beat & 1] += strength }
+            }
             var confidence: Float = 0
             for (hits, needsKicks) in [(mids, true), (highs, false)] {
-                var on: Float = 0
+                var onAlternate: [Float] = [0, 0]
                 var halfway: Float = 0
                 var count = 0
                 for (time, strength) in zip(hits.times, hits.strengths)
                 where time >= grid.firstSeconds && time <= last {
-                    var offset = phase(time) - start
-                    if offset < 0 { offset += 1 }
+                    let (beat, offset) = place(time)
                     if min(offset, 1 - offset) < matchShare {
-                        on += strength
+                        onAlternate[beat & 1] += strength
                     } else if abs(offset - 0.5) < matchShare {
                         halfway += strength
                         count += 1
                     }
                 }
-                let ratio = on > 0 ? halfway / on : (halfway > 0 ? halfwayStrength.upperBound : 0)
+                func over(_ on: Float, _ range: ClosedRange<Float>) -> Float {
+                    let ratio = on > 0 ? halfway / on : (halfway > 0 ? range.upperBound : 0)
+                    return SongCharacter.smooth(ratio, range)
+                }
+                let louder = onAlternate[1] > onAlternate[0] ? 1 : 0
+                let others = kickAlternate[1 - louder]
+                let gap = others > 0 ? 1 - kickAlternate[louder] / others : 0
+                let backbeat = SongCharacter.smooth(gap, kickGap)
                 let coverage = Float(count) / Float(grid.count)
                 let band =
                     SongCharacter.smooth(coverage, halfwayCoverage)
-                    * SongCharacter.smooth(ratio, halfwayStrength) * (needsKicks ? kicked : 1)
+                    * over(onAlternate[0] + onAlternate[1], halfwayStrength)
+                    * (1 - backbeat * (1 - over(2 * onAlternate[louder], halfwayOverBackbeat)))
+                    * (needsKicks ? kicked : 1)
                 confidence = max(confidence, band)
             }
             if confidence > best.confidence {

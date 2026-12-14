@@ -212,6 +212,48 @@ import Testing
         #expect(found.doubledByMids < BeatGrid.doublingConfidence / 2, "\(Self.describe(found))")
     }
 
+    /// Hip-hop at 78 and 85, a kick on 1 and 3, a snare on 2 and 4, a closed hat on each beat
+    /// and an open hat twice as loud ringing 120 ms on each offbeat: the open hats fall
+    /// halfway between the beats on every beat, as a drum and bass crack does, and the highs
+    /// on the beats are the snare's alone, every other beat, the kick taking the closed hats
+    /// with it. The snare is a backbeat on the beats, so the tempo is the beat's (ADR 0364).
+    @Test(arguments: [78.0, 85])
+    func hipHopUnderAnOpenHatOnEveryOffbeatIsNotDoubled(bpm: Double) throws {
+        var audio = SongAudio(seconds: Self.seconds)
+        let bars = Int(Self.seconds / (240 / bpm))
+        audio.drums(bars: 0..<bars, bpm: bpm, kick: [0, 8], snare: [4, 12], hat: [0, 4, 8, 12])
+        var random = SplitMix64(seed: 5)
+        for bar in 0..<bars {
+            for step in [2, 6, 10, 14] {
+                var last = 0.0
+                audio.add(at: Double(bar * 16 + step) * 15 / bpm, length: 0.12) { t in
+                    let noise = Double.random(in: -1...1, using: &random)
+                    defer { last = noise }
+                    return 0.16 * exp(-t / 0.04) * (noise - last) / 2
+                }
+            }
+        }
+        let found = audio.beats
+        let tempo = try #require(found.tempo, "\(Self.describe(found))")
+        #expect(abs(tempo.bpm - bpm) < 0.5, "\(Self.describe(found))")
+        #expect(found.doubledByMids < BeatGrid.doublingConfidence / 2, "\(Self.describe(found))")
+    }
+
+    /// Drum and bass at 174 with a closed hat on every 8th: the felt beats that hold no kick
+    /// keep their hats in the highs, every other felt beat, as hip-hop's snare does above, but
+    /// they are soft against the snare halfway, so the tempo stays 174.
+    @Test func drumAndBassWithHatsOnTheFeltBeatsIsDoubled() throws {
+        let bpm = 174.0
+        var audio = SongAudio(seconds: Self.seconds)
+        audio.drums(
+            bars: 0..<12, bpm: bpm, kick: [0, 10], snare: [4, 12],
+            hat: [0, 2, 4, 6, 8, 10, 12, 14])
+        let found = audio.beats
+        let tempo = try #require(found.tempo, "\(Self.describe(found))")
+        #expect(abs(tempo.bpm - bpm) < 0.5, "\(Self.describe(found))")
+        #expect(found.doubledByMids >= BeatGrid.doublingConfidence, "\(Self.describe(found))")
+    }
+
     /// A chopped break whose kicks fall off the beat: how far the grid's confidence drops
     /// against a straight beat, which fits the low onsets to one tempo.
     @Test func aChoppedBreakLowersTheGridsConfidence() throws {
