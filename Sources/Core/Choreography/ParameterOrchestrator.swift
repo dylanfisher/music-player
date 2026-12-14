@@ -55,6 +55,8 @@ struct ParameterOrchestrator {
         var snareSpeedAllowance: Float = 0
         // The edge's swing with the music (ADR 0330).
         var edgeSwing: Float = 0
+        // The helix's coil family (ADR 0335).
+        var coilFamily: Float = 0
         // Cymatics' modes weighted by the bands (ADR 0332).
         var cymaticsBands: Float = 0
         var burstKick: Float = 0
@@ -143,6 +145,7 @@ struct ParameterOrchestrator {
                 case .snareTwistPush: snareTwistPush
                 case .snareSpeedAllowance: snareSpeedAllowance
                 case .edgeSwing: edgeSwing
+                case .coilFamily: coilFamily
                 case .cymaticsBands: cymaticsBands
                 case .burstKick: burstKick
                 case .burstSeconds: burstSeconds
@@ -224,6 +227,7 @@ struct ParameterOrchestrator {
                 case .snareTwistPush: snareTwistPush = newValue
                 case .snareSpeedAllowance: snareSpeedAllowance = newValue
                 case .edgeSwing: edgeSwing = newValue
+                case .coilFamily: coilFamily = newValue
                 case .cymaticsBands: cymaticsBands = newValue
                 case .burstKick: burstKick = newValue
                 case .burstSeconds: burstSeconds = newValue
@@ -664,6 +668,10 @@ struct ParameterOrchestrator {
         // little of its softness anyway.
         Spec(
             tune: .edgeSwing, calmFactor: 1...1.25, hardFactor: 0.6...1, wanderSeconds: 140),
+        // The helix's coil family (ADR 0335), last for the same reason: whole on calm music,
+        // whose helix has room to wind, and a little less on hard music.
+        Spec(
+            tune: .coilFamily, calmFactor: 1...1.25, hardFactor: 0.7...1, wanderSeconds: 150),
         // Cymatics' modes weighted by the bands (ADR 0332), last for the same reason: whole on
         // hard music, whose bands swing widely, and less on calm music, whose figure then
         // changes mostly with its note.

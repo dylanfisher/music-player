@@ -645,6 +645,10 @@ extension Tune {
             "How far the music moves the edge of the flock from each showing's own softness: "
                 + "softer in a quiet stretch, harder in a loud one. The director gives calm music "
                 + "the most. 0 keeps each showing's edge as it was drawn."
+        case .coilFamily:
+            "How far the helix's strands are wound round a coil, looped round themselves and "
+                + "clumped into beads. The director gives calm music the most. 0 leaves the "
+                + "helix's own two strands."
         case .cymaticsBands:
             "How far the song's low, middle and high bands weight the three standing waves "
                 + "whose nodes cymatics gathers on, so its surfaces shift as the mix does. The "

@@ -15,6 +15,7 @@ import Testing
     static let panel: TuningValues = {
         var base = TuningValues()
         base[.edgeSwing] = 0.8
+        base[.coilFamily] = 0.8
         return base
     }()
 

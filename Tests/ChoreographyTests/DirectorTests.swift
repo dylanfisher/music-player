@@ -259,6 +259,7 @@ import Testing
         base[.driftRate] = 4
         // A lever whose default is 0 gives the director nothing to move (ADR 0330).
         base[.edgeSwing] = 0.8
+        base[.coilFamily] = 0.8
         let parts = stride(from: 0.0, to: 300, by: 32).enumerated().map {
             SongPlanTests.Part(
                 start: $0.element, kind: $0.offset % 2 == 0 ? .main : .build, intensity: 0.9)

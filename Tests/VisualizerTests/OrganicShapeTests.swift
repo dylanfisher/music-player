@@ -80,6 +80,7 @@ import simd
     @Test func aCoilsDrawReachesTheKernel() throws {
         let made = try [0, 0.37, 1].map { lever in
             try FlockShapeTests.live(.helix, frames: 120, particles: 4_096, organic: true) {
+                $0.tuning[.coilFamily] = 1
                 $0.tuning[.shapeProportions] = lever
             }
         }
@@ -96,6 +97,7 @@ import simd
         // steer pass's uniforms.
         let held = try [(true, false), (false, false), (false, true)].map { coiled, beaded in
             try FlockShapeTests.live(.helix, frames: 120, particles: 4_096, organic: true) {
+                $0.tuning[.coilFamily] = 1
                 $0.steerUniforms = { u in
                     if !coiled { (u.organicG.x, u.organicG.z) = (0, 0) }
                     if !beaded { u.organicF.w = 0 }
@@ -105,6 +107,26 @@ import simd
         let wound = Self.farthest(held[0], held[1])
         let clumped = Self.farthest(held[2], held[1])
         #expect(wound > 1e-3 && clumped > 1e-3, "the coil moved \(wound), the beads \(clumped)")
+    }
+
+    /// Coil Family (ADR 0335) multiplies the coil's radius, the loops' and the beads, apart
+    /// from Shape Proportions: 0 is the old helix's uniforms, and a lever of 0 still is.
+    @Test func theCoilFamilyReachesTheUniforms() throws {
+        let steps = try [(1.0, 1.0), (0.4, 1.0), (0, 1.0), (1.0, 0)].map { family, lever in
+            try #require(
+                FlockShapeTests.live(.helix, frames: 120, particles: 4_096, organic: true) {
+                    $0.tuning[.coilFamily] = family
+                    $0.tuning[.shapeProportions] = lever
+                }.lastStep)
+        }
+        let (coil, beads) = (steps[0].organicG, steps[0].organicF.w)
+        #expect(coil.x > 0.1 && beads > 0, "the coil shown \(coil) \(beads)")
+        #expect(abs(steps[1].organicG.x - 0.4 * coil.x) <= 1e-6)
+        #expect(abs(steps[1].organicG.z - 0.4 * coil.z) <= 1e-6)
+        #expect(abs(steps[1].organicF.w - 0.4 * beads) <= 1e-6)
+        for old in [steps[2], steps[3]] {
+            #expect(old.organicG.x == 0 && old.organicG.z == 0 && old.organicF.w == 0)
+        }
     }
 
     /// The Form and Field lever (ADR 0282) reaches the steer kernel: with the director on, which

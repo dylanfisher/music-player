@@ -38,8 +38,9 @@ draw), the intensity clumps the beads (`clumping` at 0.5 to 1.5 of its draw), th
 the strands as it did, and the coil's radius and turns wander within the showing, as every
 drawn value does. A redraw within a long hold travels through the ranges.
 
-**Under the Shape Proportions lever:** the renderer multiplies the coil's radius, the loops'
-radius and the clumping by it, so at 0 the helix is the old one to the bit; the turns and the
+**Under the Shape Proportions lever and Coil Family:** the renderer multiplies the coil's radius,
+the loops' radius and the clumping by both (Coil Family is amended in below), so at 0 of either
+the helix is the old one to the bit; the turns and the
 loop count, with no radius, move nothing.
 
 **Framed as the helix is,** close, crossing or among its strands, not whole: the owner's coil
@@ -61,3 +62,25 @@ notes ask for "close, crossing the frame, never the whole form centred". A coil 
   that the coil and the beads each move the flock.
 - Every treated helix showing is now a coil. The helix's tests of places run untreated and are
   unchanged.
+
+## Amendment: Coil Family, default 0
+
+The stills of the first version (round 3) showed the coil on calm and hard tracks as a tangled
+mass with no strand to follow, where the old helix shows two clear twisted strands, and the owner
+counts the helix among the good shapes. The coil now has a value of its own, **Coil Family**
+(`coilFamily`, Look, 0 to 1), a panel row the director drives as `edgeSwing` is driven (ADR 0267:
+calm 1 to 1.25 times, hard 0.7 to 1 times, a 150 s wander), apart from Shape Proportions. The
+renderer multiplies the coil's radius, the loops' radius and the clumping by it, riding the
+uniforms the lever's product rode, so no lane is added; at 0 the helix is the old one to the bit.
+
+Stills at 0, 0.25, 0.5 and 1 (calm and hard, 12 s and 30 s, `.build/item11-12/round4/coil-<value>/`)
+show the two strands at 0 on both tracks at 12 s, and at 0.25 already a tangle with no strand to
+follow, worse at 0.5 and 1. No value beats 0, so **the default is 0** and the director's factors
+multiply 0: the helix keeps its strands until the coil is made to read as strands, with loops or
+beads, at a value above 0.
+
+## Consequences of the amendment
+
+`OrganicShapeTests.theCoilFamilyReachesTheUniforms` checks the value's product in the uniforms
+and that 0 of either value leaves the old helix's; `aCoilsDrawReachesTheKernel` sets Coil Family
+to 1.
