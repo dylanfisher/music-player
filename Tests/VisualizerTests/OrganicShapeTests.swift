@@ -742,7 +742,8 @@ import simd
     /// from the pinned one: hard techno's live features with the panel at its defaults (the
     /// level, the kick's hits and thump, the bass, the beat), and the breath's swell, the
     /// snare's shear, the hat's jolt, the build's rise and the drop's throw set on, which the
-    /// director's score would. The breath compiled out of the pinned kernels alone fails it.
+    /// director's score would. The lights to one unit in their last place (`lightPlaces`). The
+    /// breath compiled out of the pinned kernels alone fails it.
     @Test(arguments: [Formation.mirror, .tunnel])
     func aPinnedKernelStepsLoudMusicAsTheRebuiltOne(_ formation: Formation) throws {
         let form: ShapeKind = formation == .mirror ? .mirror : .walls
@@ -790,13 +791,29 @@ import simd
         let (now, other) = (try made[0].readVelocities(), try made[1].readVelocities())
         let positions = Self.farthest(try made[0].readPositions(), try made[1].readPositions())
         let (worst, mean) = (Self.farthest(now, other), Self.meanApart(now, other))
-        let lights = Self.farthest(try made[0].readLights(), try made[1].readLights())
-        let apart = "positions \(positions), velocities \(worst), mean \(mean), lights \(lights)"
+        let lights = Self.lightPlaces(try made[0].readLights(), try made[1].readLights())
+        let apart =
+            "positions \(positions), velocities \(worst), mean \(mean), lights \(lights) units in the last place"
         #expect(
             positions <= Self.sphereFadeStep.worst && worst <= Self.sphereFadeStep.worst, "\(apart)"
         )
         #expect(mean <= Self.sphereFadeStep.mean, "\(apart)")
-        #expect(lights <= Self.lightRounding, "\(apart)")
+        #expect(lights <= 1, "\(apart)")
+    }
+
+    /// The largest difference between `a`'s and `b`'s lights, element by element, in units in
+    /// the last place of a half float at the larger of the two: the loud music lights particles
+    /// past 4, where one unit is 0.0039, beyond `lightRounding`'s one unit at 2. Measured with
+    /// the loud music: 1 unit on an M1 Max, the mirror's lights.
+    static func lightPlaces(_ a: [SIMD4<Float>], _ b: [SIMD4<Float>]) -> Float {
+        zip(a, b).reduce(Float(0)) { most, pair in
+            (0..<4).reduce(most) { most, lane in
+                let larger = max(abs(pair.0[lane]), abs(pair.1[lane]))
+                let unit = Float(
+                    sign: .plus, exponent: max(larger.exponent, -14) - 10, significand: 1)
+                return max(most, abs(pair.0[lane] - pair.1[lane]) / unit)
+            }
+        }
     }
 
     /// Steps the two renderers once and expects their particles alike to the rounding.
