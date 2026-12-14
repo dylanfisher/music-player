@@ -85,13 +85,23 @@ final class CorpusRender {
         }
     }
 
-    /// The features a render at `framesPerSecond` hears of `cache`, one a frame.
+    /// The features a render at `framesPerSecond` hears of `cache`, one a frame. The drums'
+    /// hits of the cached frames a render frame passes over are merged into it, as the live
+    /// tap holds the hits of every hop since the last call: a hit the tracker reports in one
+    /// cached frame would otherwise be lost to a slower render.
     static func heard(_ cache: FeatureCache, framesPerSecond: Double) -> [LiveFeatures] {
         let ratio = cache.framesPerSecond / framesPerSecond
         let frames = Int(Double(cache.features.count) / ratio)
+        var passed = 0
         return (0..<frames).map {
-            cache.features[
-                min(Int((Double($0 + 1) * ratio).rounded()) - 1, cache.features.count - 1)]
+            let index = min(
+                Int((Double($0 + 1) * ratio).rounded()) - 1, cache.features.count - 1)
+            var heard = cache.features[index]
+            for skipped in passed..<index {
+                heard.drums = heard.drums.merged(with: cache.features[skipped].drums)
+            }
+            passed = index + 1
+            return heard
         }
     }
 
