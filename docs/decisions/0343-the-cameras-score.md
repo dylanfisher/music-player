@@ -28,9 +28,17 @@ every four beats. A breakdown or a rest holds; a build creeps. The table is keye
 the part, not on the rhythm's name: the research's corpus check found rhythm names don't carry it
 (`fourOnTheFloor` leads on two tracks).
 
-**Held back, then opened.** Before the top section the cuts land on the far and full sizes only;
-from it on, on far, full and close (`CameraShot.cutSizes`). The medium tier's rotations draw
-their shots from the same sizes.
+**Held back, then opened.** Before the top section the cuts land on the full size only; from it
+on, on far, full and close (`CameraShot.cutSizes`), as they always did. The medium tier's
+rotations draw their shots from the same sizes. A return of a held-back section lands on close.
+
+**Measured, the fix round.** The first version held back to far and full. On Kaito's Release Your
+Body (the helix pinned) far read as a dim haze with no form, and the fog figure rose at 34, 38 and
+40 s to 0.15, 0.10 and 0.21 against 0 at the tip. Printed at each still, those frames stood at
+far or on a creep's arrival easing from far (the move's distance 1.32, 1.10, 1.55; the eye 1.08,
+0.90, 1.27), with a sequence running and no hold or let-go push in play: far was the cause. No
+measure of a form's share of the frame reaches the cuts at cut time without a new pass, so the
+held-back sizes are full alone. After it, the fog figure is 0 at every still but 33 s (0.017).
 
 **A return brings its camera back**: a section the score roots in an earlier one takes that
 section's pattern, its sizes a step closer (far to full, full to close).

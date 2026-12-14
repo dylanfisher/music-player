@@ -1755,6 +1755,14 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
       first 40 s cut 5 times against the tip's more, the far size held back before the top
       section reads as haze at 30.5 to 32.5 s, and the fog figure rose at 34 to 40 s (0.15 to
       0.22 against 0).
+    - **Fix round on 99v2e** (ADR 0343's "Measured"): the fogged frames stood at far or on a
+      creep's arrival from far (eye 1.08, 0.90, 1.27), a sequence running: far was the cause,
+      not the hold or the push letting go. Held-back sizes are now full alone
+      (`theArcHoldsBackThenOpens`, mutation: far and full held back). Fog figure at 34, 38 and
+      40 s: 0, 0, 0 (was 0.15, 0.10, 0.21); 0.017 at 33 s. Stills in
+      `.build/item15/rows/plan-fix/sheet-cuts.png` (top the tip, middle the first plan,
+      bottom fixed): 31 to 40 s hold a form again; 22 s is near empty and 29 to 30.5 s a
+      close, soft mass, 12 s after the last cut.
     - **Fix round on the push** (ADR 0344): the owner's read, the push does not read. The rig
       floored the pushed distance, and on hard music the floor held the eye out: with the push
       off, Caspa's Louder's eye stands at 0.763 at 176 s and 0.749 at 192 s, with it the same.

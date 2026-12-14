@@ -2,7 +2,7 @@ import Analysis
 
 /// The camera's score (99v2e, ADR 0343): each section's pattern and the sizes its cuts land on,
 /// laid with the score (ADR 0313) before the track plays, from each section's role in the arc.
-/// Early sections hold back to a few cuts at the far and full sizes; the top section opens to
+/// Early sections hold back to a few cuts at the full size; the top section opens to
 /// the busiest patterns and the close size; a different family follows it; a breakdown holds;
 /// a section that returns brings its first showing's pattern back a size closer; a long section
 /// whose next changes pattern ends on a fill. A fade pulls out to far; after a last chord the
@@ -41,8 +41,11 @@ struct CameraPlan: Equatable {
         .after: [.jumpEase, .creep, .nudgeAndFlip],
         .ending: [.everyFourBeats],
     ]
-    /// The sizes held back to before the top section, and those it opens to.
-    static let heldSizes: [CameraShot.Size] = [.far, .full]
+    /// The sizes held back to before the top section: full alone. Far is no small form on the
+    /// shapes' looks but a dim haze (Kaito's stills, 99v2e's fix round), so a held-back
+    /// section doesn't take it; from the top section on the cuts take the sizes they always
+    /// had (`CameraShot.cutSizes`).
+    static let heldSizes: [CameraShot.Size] = [.full]
     /// A section this many bars or longer, on one pattern, ends on a fill where the next
     /// changes pattern.
     static let fillBars = 16.0

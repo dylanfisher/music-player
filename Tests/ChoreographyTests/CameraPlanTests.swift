@@ -30,11 +30,12 @@ import Testing
     ]
     static let starts: [Double] = [0, 30, 60, 90, 120, 150]
 
-    /// Held back, then opened: before the top section the cuts land on far and full only, the
-    /// opening takes every four beats, the breakdown holds; the top opens to the close size and
-    /// draws among the busiest, and the section after it never takes the top's pattern, over
-    /// 40 seeds. Mutations: no sizes held back fails; the section after drawing from its whole
-    /// family fails.
+    /// Held back, then opened: before the top section the cuts land on the full size only, never
+    /// far, which on a shape's look is haze; the opening takes every four beats, the breakdown
+    /// holds; the top opens to the close size and draws among the busiest, and the section
+    /// after it never takes the top's pattern, over 40 seeds. Mutations: no sizes held back
+    /// fails; far and full held back fails; the section after drawing from its whole family
+    /// fails.
     @Test func theArcHoldsBackThenOpens() {
         var afterTook: Set<String> = []
         for seed in UInt32(1)...40 {
@@ -44,7 +45,7 @@ import Testing
             let sections = plan.sections
             #expect(sections[0].pattern == .everyFourBeats)
             #expect(sections[2].pattern == nil, "the breakdown holds")
-            for index in 0..<3 { #expect(sections[index].sizes == [.far, .full], "\(index)") }
+            for index in 0..<3 { #expect(sections[index].sizes == [.full], "\(index)") }
             #expect(sections[3].sizes.contains(.close))
             #expect(CameraPlan.families[.peak]!.contains(sections[3].pattern!))
             #expect(sections[4].pattern != sections[3].pattern, "seed \(seed): \(sections)")
@@ -66,7 +67,7 @@ import Testing
                     starts: [0, 30, 60, 90], roles: roles, roots: [nil, nil, nil, 1], seed: seed),
                 beatSeconds: 0.5)
             #expect(plan.sections[3].pattern == plan.sections[1].pattern, "seed \(seed)")
-            #expect(plan.sections[3].sizes == [.full, .close], "seed \(seed)")
+            #expect(plan.sections[3].sizes == [.close], "seed \(seed)")
         }
     }
 
