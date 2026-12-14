@@ -23,17 +23,18 @@ import simd
     }
 
     /// Each particle's velocity after `steps` steps of `dt` from `start` along x, pushed by
-    /// `push`, with its top speed and lowest at `limits` and its ceiling `ceiling` times the
-    /// top, or Speed Headroom at 0.
+    /// `push`, with its top speed and lowest at `limits`, its ceiling `ceiling` times the top,
+    /// or Speed Headroom at 0, and a hit lighting it `struck`.
     func stepped(
         _ particles: [(start: Float, push: SIMD3<Float>, dt: Float, steps: Int)],
-        limits: SIMD2<Float>, ceiling: Float = 0, uniforms: FlockUniforms? = nil
+        limits: SIMD2<Float>, ceiling: Float = 0, struck: Float = 0,
+        uniforms: FlockUniforms? = nil
     ) throws -> [SIMD4<Float>] {
         var u = uniforms ?? self.uniforms()
         let starts = try harness.buffer(particles.map { SIMD4($0.start, 0, 0, $0.dt) })
         let pushes = try harness.buffer(particles.map { SIMD4($0.push, Float($0.steps)) })
         let bounds = try harness.buffer(
-            particles.map { _ in SIMD4<Float>(limits.x, limits.y, ceiling, 0) })
+            particles.map { _ in SIMD4<Float>(limits.x, limits.y, ceiling, struck) })
         return try harness.vectors(particles.count, kernel: "probeSoftSpeed") { encoder, out in
             encoder.setBytes(&u, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             encoder.setBuffer(starts, offset: 0, index: 1)
@@ -57,12 +58,7 @@ import simd
                 )
             }
         }
-        // Force Scale 2, the pace at the ceiling, so the drive decays at `softRate`: at 1 the
-        // ceiling is twice the pace, the drive decays at an eighth of it, and pushes of 10 and
-        // 100 both settle on the ceiling to the float (ADR 0294).
-        var paced = uniforms()
-        paced.softSpeed.y = 2
-        let speeds = try stepped(particles, limits: SIMD2(0.45, 0), uniforms: paced).map(\.w)
+        let speeds = try stepped(particles, limits: SIMD2(0.45, 0)).map(\.w)
         for (index, push) in pushes.enumerated() {
             let settled = Array(speeds[(index * rates.count)..<((index + 1) * rates.count)])
             let spread = (settled.max()! - settled.min()!) / settled.max()!
@@ -167,16 +163,37 @@ import simd
     }
 
     /// A fast particle keeps a hit's speed longer than one of the bulk: from the same speed
-    /// past the knee, with no push, a quarter of a second on, one whose ceiling is twice the
-    /// pace keeps more than twice the excess. Fails with every particle's drive decaying at
-    /// `softRate` (the cube of pace over ceiling taken as 1): the bulk's `tanh` then keeps more.
+    /// past the knee, with no push and a hit lighting both, a quarter of a second on, one whose
+    /// ceiling is twice the pace keeps more than twice the excess. Fails with every particle's
+    /// drive decaying at `softRate` (the cube of pace over ceiling taken as 1, or `struck` as
+    /// 0): the bulk's `tanh` then keeps more. Unstruck, a push settles where the old drag puts
+    /// it, which `aSteadyPushSettlesAlikeAtAnyFrameRate` holds at a ceiling twice the pace.
     @Test func aFastParticleKeepsItsSpeedLongerThanTheBulk() throws {
         let top: Float = 0.45
         let knee = 0.7 * top
         let speeds = try [Float(1), 2].map { ceiling in
             try stepped(
                 [(start: 0.42, push: .zero, dt: 1.0 / 60, steps: 15)], limits: SIMD2(top, 0),
-                ceiling: ceiling)[0].w
+                ceiling: ceiling, struck: 1)[0].w
+        }
+        #expect(speeds[1] - knee > 2 * (speeds[0] - knee), "\(speeds)")
+    }
+
+    /// On calm music, at Force Scale 0.5, a fast particle coasts with no hit lighting it: from
+    /// the same speed past the knee, with no push, a quarter of a second on, one whose ceiling
+    /// is twice the pace keeps more than twice the excess of one of the bulk. Fails with
+    /// `softCoastCalm` at 0, where only a hit's speed coasts and a calm flock's fast few
+    /// stayed in the bulk (`calmStaysUnderTheCeilingAndAFewStillRun`'s fastest 0.586 against
+    /// 0.9).
+    @Test func aCalmFlocksFastFewCoastWithoutAHit() throws {
+        let top: Float = 0.45
+        var calm = uniforms()
+        calm.softSpeed.y = 0.5
+        let knee = 0.7 * 0.5 * top
+        let speeds = try [Float(0.5), 1].map { ceiling in
+            try stepped(
+                [(start: 0.2, push: .zero, dt: 1.0 / 60, steps: 15)], limits: SIMD2(top, 0),
+                ceiling: ceiling, uniforms: calm)[0].w
         }
         #expect(speeds[1] - knee > 2 * (speeds[0] - knee), "\(speeds)")
     }

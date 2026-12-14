@@ -7,8 +7,9 @@ import Choreography
 /// z a drive the step's push raises and the drag lets decay: a steady push settles where the old
 /// drag would have put it, bent toward the ceiling, which nothing passes: the pace for most
 /// particles, and up to Speed Headroom times the top for the few `softCeiling` picks, whose
-/// drive decays slower the higher their ceiling, so they keep a hit's speed longer. The step
-/// integrates the decay exactly, so the speed a push settles at is the same at any frame rate.
+/// drive, while a hit lights them or on calm music, decays slower the higher their ceiling, so
+/// they keep a push's speed longer. The step integrates the decay exactly, so the speed a push
+/// settles at is the same at any frame rate.
 /// Under the lowest speed the shortfall eases away at the same rate, so a particle dips under
 /// the floor and comes back rather than being lifted to it at once. Before the clip, a force's
 /// part along the velocity is scaled by the particle's top speed over the panel's, up to 1, and
@@ -17,10 +18,16 @@ import Choreography
 /// macro-event's spring, the haze's wind, the formations' and shapes' pulls and the events is
 /// first multiplied by Force Scale, which the director lowers for calm music (`CalmForces`).
 enum FlockSpeedShaders {
-    /// How fast the drive past the knee decays, a second, for a particle whose ceiling is the
-    /// pace: the old drag's default. A higher ceiling decays at this times the cube of the pace
-    /// over it.
+    /// How fast the drive past the knee decays, a second: the old drag's default. A fast
+    /// particle that coasts decays at this times the cube of the pace over its ceiling.
     static let rate: Float = 8
+    /// A hit's light, `struck`, past which a particle coasts fully: below it the coast eases
+    /// back to `rate` as the light fades.
+    static let coastHit: Float = 4
+    /// How far calm music's cut to the force scale lets every fast particle coast, struck or
+    /// not: fully once the force scale has fallen by a third. At Force Scale 1 only a hit's
+    /// speed coasts.
+    static let coastCalm: Float = 3
     /// How fast a speed past the ceiling, left there by a fall of the top speed or the end of
     /// a hit's lift, eases down to it, a second.
     static let ceilingRate: Float = 16
@@ -55,6 +62,8 @@ enum FlockSpeedShaders {
 
     static let source = """
         constant float softRate = \(rate);
+        constant float softCoastHit = \(coastHit);
+        constant float softCoastCalm = \(coastCalm);
         constant float softCeilingRate = \(ceilingRate);
         constant float gridEdge = \(gridEdge);
         constant float edgeBrakeStart = \(edgeBrakeStart);
@@ -166,9 +175,10 @@ enum FlockSpeedShaders {
         // The velocity a step of `dt` gives a particle moving at `v`, under the soft limits:
         // `a` the forces it splits into turn and speed, `held` those that act whole (the
         // bound's wall, a macro-event's spring), `top` its top speed, `floorSpeed` its lowest,
-        // `ceiling` the speed nothing passes, times the top.
+        // `ceiling` the speed nothing passes, times the top, `struck` how strongly a hit
+        // lights it.
         static float3 softSpeed(float3 v, float3 a, float3 held, float top, float floorSpeed,
-                                float ceiling, float dt, constant FlockUniforms &u) {
+                                float ceiling, float struck, float dt, constant FlockUniforms &u) {
             if (dt <= 0.0) return v;
             float was = length(v);
             float3 moved = v + (turnAndSpeed(v, a, top, u) + held) * dt;
@@ -184,10 +194,15 @@ enum FlockSpeedShaders {
                 float before = max(floorSpeed - was, 0.0);
                 next = floorSpeed - (before * keep + (floorSpeed - speed - before) * share);
             } else if (speed > knee) {
-                // A fast particle's drive decays slower, so a hit carries it longer: the
-                // square left hard music's fast few under the cube's (ADR 0294).
+                // A fast particle's drive decays slower, so a hit carries it longer: the square
+                // left hard music's fast few under the cube's. At full force only while a hit
+                // lights it, so a steady push settles where the old drag puts it: a fast quarter
+                // that always coasted ran a loud flock looser. Calm music's weaker forces leave
+                // it slow unless it coasts (ADR 0294).
                 float pace = u.softSpeed.y / max(ceiling, 1e-6);
-                float coast = softRate * pace * pace * pace;
+                float coasting = max(saturate(softCoastHit * struck),
+                                     saturate(softCoastCalm * (1.0 - u.softSpeed.y)));
+                float coast = softRate * pow(pace, 3.0 * coasting);
                 keep = exp(-coast * dt);
                 share = (1.0 - keep) / (coast * dt);
                 float before = max(was - knee, 0.0);

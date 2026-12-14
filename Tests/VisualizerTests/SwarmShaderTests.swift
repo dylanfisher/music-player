@@ -99,7 +99,7 @@ struct SwarmHarness {
         // Steps a particle under the soft limits (ADR 0294): from `starts[id].xyz` with a
         // steady acceleration `pushes[id].xyz`, `pushes[id].w` steps of `starts[id].w` each,
         // its top speed and lowest `limits[id].xy`, its ceiling `limits[id].z`, or Speed
-        // Headroom at 0.
+        // Headroom at 0, and how strongly a hit lights it `limits[id].w`.
         kernel void probeSoftSpeed(constant FlockUniforms &u [[buffer(0)]],
                                    constant float4 *starts [[buffer(1)]],
                                    constant float4 *pushes [[buffer(2)]],
@@ -109,7 +109,8 @@ struct SwarmHarness {
             float3 v = starts[id].xyz;
             for (uint step = 0; step < uint(pushes[id].w); step++) {
                 v = softSpeed(v, pushes[id].xyz, float3(0.0), limits[id].x, limits[id].y,
-                              limits[id].z > 0.0 ? limits[id].z : u.limits.x, starts[id].w, u);
+                              limits[id].z > 0.0 ? limits[id].z : u.limits.x, limits[id].w,
+                              starts[id].w, u);
             }
             out[id] = float4(v, length(v));
         }
