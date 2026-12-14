@@ -1517,6 +1517,8 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
      never bursts before the drop at 55 s. The survey of every formation
      (`.build/item11-12/drawn-survey/`) ranks what still reads drawn: the mirror, the
      attractor, the tunnel, the columns on hard music, the rings on hard music, the sheets.
+     The director picks the nova since 2f45eb13. Its light now falls away from its body, which
+     takes its fog on hard music from 0.197 to 0.071.
 
    Result, the hard-edged ball (2026-12-13, [ADR 0345](decisions/0345-where-the-hard-edged-ball-comes-from.md)):
    measured on eleven corpus tracks, the picture's hard ball is 10.0% of the time (calm 7.4%,
@@ -1538,6 +1540,22 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
    wall. On eight tracks the disc with a tenth of the flock at the guard went from 2.3% of the
    time to 1.0%, and a tenth of the flock at the guard from 15.0% to 1.7%. Stills in
    `/Users/dylanfisher/projects/music-player/.build/item11-edge/round3/` (`after/sheet.png`).
+
+   - Result, the mirror's planes (ADR 0351): a field form of a kind of its own, no places.
+     - The guide is the nearer of two planes crossing at the centre. Each leans 0.7 rad from
+       the axis, half a turn apart, so they cross at about 80°. Each bows along its way across,
+       turns with the spin, and is a disc of 1.1 radii.
+     - The treatment frames them 0.7 rad off the axis, so neither stands edge-on, and fades
+       the fold as it takes the camera.
+     - The lean and the bow are drawn per showing in `ShapeProportions`; the bass breathes
+       the bow.
+     - Untreated, the old fold, to the bit.
+     - The director's pick is unchanged. The treatment is held at 0 for every showing until
+       the owner passes the stills (`ShapeOrganic.awaitingStills`).
+     - Stills in `.build/item11-12/mirror-forces/`: before, the bright cross of lines on a
+       grey haze; after, two lit sheets crossing in depth, warm and cool. On hard music at
+       12 s the crossing line runs across the frame. Calm at 30 s, from inside, the folded
+       sheets fill the frame.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
    Implementation plan (ADR 0331). The legibility measures first, as logic each with a test
    and a named mutation; then the second wave's shapes that are still held by places

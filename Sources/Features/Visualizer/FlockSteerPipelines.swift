@@ -83,23 +83,44 @@ final class FlockSteerPipelines: @unchecked Sendable {
 
     /// Compiles a kernel from `library` through Metal's asynchronous calls, which hand the
     /// compile to the system's compiler service, several at once, off every thread of the app.
-    static func compiler(device: MTLDevice, library: MTLLibrary) -> Compile {
+    /// The mirror's planes' kernel (ADR 0351) first compiles `source` again, with the planes'
+    /// macro, into a library of its own.
+    static func compiler(device: MTLDevice, library: MTLLibrary, source: String) -> Compile {
         let library = UncheckedLibrary(library: library)
         return { kernel, done in
-            library.library.makeFunction(
-                name: FlockPipelines.steerName,
-                constantValues: FlockPipelines.steerConstants(kernel)
-            ) { function, error in
-                guard let function else {
-                    done(.failure(error ?? VisualizerError(description: "no steer function")))
-                    return
-                }
-                device.makeComputePipelineState(function: function) { pipeline, error in
-                    if let pipeline {
-                        done(.success(pipeline))
-                    } else {
-                        done(.failure(error ?? VisualizerError(description: "no steer pipeline")))
+            guard kernel.variant != .planes else {
+                device.makeLibrary(source: source, options: FlockPipelines.planesOptions()) {
+                    planes, error in
+                    guard let planes else {
+                        done(.failure(error ?? VisualizerError(description: "no planes library")))
+                        return
                     }
+                    compile(kernel, from: UncheckedLibrary(library: planes), device, done)
+                }
+                return
+            }
+            compile(kernel, from: library, device, done)
+        }
+    }
+
+    /// Compiles `kernel` from `library` through Metal's asynchronous calls.
+    private static func compile(
+        _ kernel: SteerKernel, from library: UncheckedLibrary, _ device: MTLDevice,
+        _ done: @escaping Done
+    ) {
+        library.library.makeFunction(
+            name: FlockPipelines.steerName,
+            constantValues: FlockPipelines.steerConstants(kernel)
+        ) { function, error in
+            guard let function else {
+                done(.failure(error ?? VisualizerError(description: "no steer function")))
+                return
+            }
+            device.makeComputePipelineState(function: function) { pipeline, error in
+                if let pipeline {
+                    done(.success(pipeline))
+                } else {
+                    done(.failure(error ?? VisualizerError(description: "no steer pipeline")))
                 }
             }
         }

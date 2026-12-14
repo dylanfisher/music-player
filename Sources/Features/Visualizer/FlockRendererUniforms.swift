@@ -133,6 +133,10 @@ extension FlockRenderer {
             (look.shape.shapes, shapeParams, shapeMusic, organic) =
                 (resting.mix, resting.params, resting.music, resting.organic)
         }
+        // How far the treatment holds the mirror's planes (ADR 0351), whose fold gives way to
+        // them; without the treatment a kind with no places is dropped, the old look.
+        let planes = organic.follow * look.shape.shapes.weight(of: .mirror)
+        look.shape.shapes = look.shape.shapes.placed(organic.held, fields: organic.a.x > 0)
         orbs.update(
             features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
             count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,
@@ -332,6 +336,7 @@ extension FlockRenderer {
         uniforms.shapeLook = Self.shapeLook(
             look.shape.shapes, share: held, nova: shapeMusic.extra.x, field: organic.a.x > 0)
         Self.encodeShapeMusic(&uniforms, shapeMusic)
+        uniforms.fold.x *= 1 - planes
         (
             uniforms.organicA, uniforms.organicB, uniforms.organicC, uniforms.organicD,
             uniforms.organicE, uniforms.organicF, uniforms.organicG

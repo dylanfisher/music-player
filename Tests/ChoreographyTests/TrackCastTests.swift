@@ -32,7 +32,7 @@ import Testing
                 let all = cast.formations
                 #expect((3...4).contains(all.count) && Set(all).count == all.count, "\(all)")
                 #expect(all.contains { Formation.free.contains($0) && $0 != .cells }, "\(all)")
-                #expect(all.contains { $0.shapeKind != .none }, "\(all)")
+                #expect(all.contains { $0.isLibraryShape }, "\(all)")
                 #expect(!all.contains(.takeover), "\(all)")
                 #expect(cast.home.hueUse == .all && cast.home != cast.contrast)
                 #expect(cast.cameras.count == 2 && cast.cameras.contains { $0 != .inside })

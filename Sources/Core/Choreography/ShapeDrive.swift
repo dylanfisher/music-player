@@ -266,7 +266,9 @@ package struct ShapeDrive {
         case .cymatics: (0..<12).map(Float.init)
         case .attractor: Self.aizawaShows ? [0, 1] : [0]
         case .fountain: [0, 1]
-        case .none, .torus, .mobius, .tunnel, .waveTerrain, .landscape, .nova, .subFlocks: []
+        case .none, .torus, .mobius, .tunnel, .waveTerrain, .landscape, .nova, .subFlocks,
+            .mirror:
+            []
         }
     }
 

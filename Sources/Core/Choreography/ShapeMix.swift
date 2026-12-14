@@ -5,6 +5,8 @@ package enum ShapeKind: Int, CaseIterable {
     case none = 0
     case helix, torusKnot, galaxy, sphere, torus, mobius, tunnel
     case cymatics, waveTerrain, landscape, attractor, nova, fountain, subFlocks
+    /// The mirror's planes (ADR 0351), a field form only: it has no places.
+    case mirror
 
     /// The share of the flock's disc, the bounding sphere seen from the camera, that the shape's
     /// places cover from its framing camera, measured at 1920 by 1080 (99u's Legibility). The
@@ -26,8 +28,14 @@ package enum ShapeKind: Int, CaseIterable {
         case .nova: 0.36
         case .fountain: 0.1
         case .subFlocks: 0.08
+        case .mirror: 0.3
         }
     }
+
+    /// Whether the shape has places to fall back on without the organic treatment: all but the
+    /// mirror's planes, a field form only (ADR 0351), whose look without the treatment is the
+    /// old fold.
+    var hasPlaces: Bool { self != .mirror }
 
     /// The shapes' radius R as a share of the flock's bounding sphere.
     package static let radiusShare: Float = 0.6
@@ -140,15 +148,34 @@ package struct ShapeMix: Equatable {
     /// The first's weight, then the second's.
     package var weights: SIMD2<Float> { SIMD2(first.weight, second.weight) }
 
+    /// This mix with the kinds that have no places dropped (`ShapeKind.hasPlaces`) where they
+    /// show untreated: all of them with the organic treatment out (`fields` false), those in
+    /// `held` with it in (`ShapeOrganic.awaitingStills`). A look of such a kind is then as it was
+    /// before the kind had a field (ADR 0351).
+    package func placed(_ held: Set<ShapeKind>, fields: Bool = true) -> ShapeMix {
+        func kept(_ entry: Entry) -> Bool {
+            entry.kind.hasPlaces || fields && !held.contains(entry.kind)
+        }
+        guard kept(first), kept(second) else {
+            return ShapeMix(strongestOf: [first, second].filter(kept))
+        }
+        return self
+    }
+
     /// The weight of `kind` in the mix, 0 to 1.
-    func weight(of kind: ShapeKind) -> Float {
+    package func weight(of kind: ShapeKind) -> Float {
         min([first, second].reduce(0) { $0 + ($1.kind == kind ? $1.weight : 0) }, 1)
     }
 }
 
 extension Formation {
+    /// Whether this is one of the shape library's formations (ADR 0260), a shape with places.
+    /// The mirror is an older formation whose planes are a field under the treatment alone
+    /// (ADR 0351).
+    package var isLibraryShape: Bool { shapeKind != .none && shapeKind.hasPlaces }
+
     /// The shape this formation pulls to through `ShapeMix`, none for the older ones.
-    package var shapeKind: ShapeKind {
+    var shapeKind: ShapeKind {
         switch self {
         case .helix: .helix
         case .torusKnot: .torusKnot
@@ -164,7 +191,9 @@ extension Formation {
         case .nova: .nova
         case .fountain: .fountain
         case .subFlocks: .subFlocks
-        case .director, .ribbons, .field, .vortex, .shells, .sheets, .lattice, .mirror, .rings,
+        // Its planes, under the organic treatment alone (ADR 0351).
+        case .mirror: .mirror
+        case .director, .ribbons, .field, .vortex, .shells, .sheets, .lattice, .rings,
             .columns, .takeover, .cells:
             .none
         }

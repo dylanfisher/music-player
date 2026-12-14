@@ -95,8 +95,8 @@ package struct LookStatus: Equatable, Sendable {
         switch change {
         case .mingle: "mingle"
         case .ease:
-            look.formation.shapeKind != .none
-                && formations.contains { $0 != look.formation && $0.shapeKind != .none }
+            look.formation.isLibraryShape
+                && formations.contains { $0 != look.formation && $0.isLibraryShape }
                 ? "wipe" : "ease"
         }
     }

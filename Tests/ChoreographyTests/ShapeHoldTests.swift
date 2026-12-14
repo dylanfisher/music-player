@@ -49,7 +49,7 @@ import Testing
                 showings.append(showing)
                 open = nil
             }
-            let shown = every || formation.shapeKind != .none
+            let shown = every || formation.isLibraryShape
             // A showing that starts broken holds nothing.
             if started, shown, broke {
                 showings.append(
@@ -99,7 +99,7 @@ import Testing
                 seconds: 200, seed: seed, map: calm ? map : nil, every: true,
                 source: calm ? DirectorTests.ambient : DirectorTests.hard)
         }
-        #expect(all.contains { $0.formation.shapeKind == .none }, "no older formation was shown")
+        #expect(all.contains { !$0.formation.isLibraryShape }, "no older formation was shown")
         for showing in all {
             #expect(
                 showing.held >= 8 * showing.beatSeconds,

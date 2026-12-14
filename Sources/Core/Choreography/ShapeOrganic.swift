@@ -322,6 +322,10 @@ package struct ShapeOrganic {
             ShapeKind.radiusShare * sphereRadius * formSize
         }
 
+        /// The kinds whose treatment awaits the owner's stills this frame
+        /// (`ShapeOrganic.awaitingStills`), which the renderer shows untreated.
+        package var held: Set<ShapeKind> = []
+
         /// No treatment: the forms as before ADR 0276.
         package static let legacy = Frame()
     }
@@ -345,6 +349,14 @@ package struct ShapeOrganic {
     /// Off, every frame is `Frame.legacy`: for tests of what the treatment would loosen, such as
     /// how close a shape holds its particles to their places.
     var isOn = true
+    /// The field forms that await the owner's stills (ADR 0351): a look the director already
+    /// picks keeps its pick and shows as it was, its treatment held at 0, until the owner passes
+    /// the stills and the kind leaves this set. The one place they wait.
+    static let awaitingStills: Set<ShapeKind> = [.mirror]
+    /// Shows the forms awaiting their stills: the stills harness and the tests pin it on.
+    var showsAwaiting = false
+    /// The kinds shown untreated for now: those awaiting their stills, unless `showsAwaiting`.
+    var held: Set<ShapeKind> { showsAwaiting ? [] : Self.awaitingStills }
     /// A view every showing takes in place of its draw, for stills of one view.
     var heldView: View?
     private var random: SeededRandom
@@ -502,15 +514,16 @@ package struct ShapeOrganic {
     mutating func advance(
         _ moment: Moment, formation: Formation, mix: ShapeMix? = nil
     ) -> Frame {
-        let field = (mix ?? ShapeMix(formation.shapeKind)).organicFramedWeight
+        let kind = formation.shapeKind
+        let field = (mix ?? ShapeMix(formation.shapeKind)).placed(held).organicFramedWeight
         let holding = field > 0
         let dt = max(moment.dt, 0)
         // Untreated until a showing has drawn its values.
         guard drawnOnce else { return .legacy }
-        let kind = formation.shapeKind
         // In over a second as a treated look comes, out as another goes, so a shape fading out
         // doesn't snap crisp and a look the treatment leaves alone ends with none of it.
-        let treated: Float = isOn && (formation.organicCharacter != nil || holding) ? 1 : 0
+        let treated: Float =
+            isOn && !held.contains(kind) && (formation.organicCharacter != nil || holding) ? 1 : 0
         amount = started ? amount + max(min(treated - amount, dt), -dt) : treated
         seconds += dt
         if seconds >= nextDraw, formation.organicCharacter != nil { drawValues(for: kind) }
@@ -596,7 +609,7 @@ package struct ShapeOrganic {
             form: amount * proportions.offsets,
             size: sizeAim, formSize: framedSize,
             distance: 1 + amount * (camera.x - 1), alongAxis: amount * camera.y,
-            formRadii: formRadii, follow: amount * fieldShare, turn: amount * turn)
+            formRadii: formRadii, follow: amount * fieldShare, turn: amount * turn, held: held)
     }
 }
 
@@ -608,13 +621,13 @@ extension Formation {
         // The jet and the terrains take the field forms' frame and light, their forces their
         // own (ADR 0287).
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .columns, .fountain,
-            .waveTerrain, .landscape, .cymatics, .subFlocks, .nova:
+            .waveTerrain, .landscape, .cymatics, .subFlocks, .nova, .mirror:
             .object
         case .sheets, .lattice, .rings: .field
         // The shapes held by places, whose places the treatment would only loosen or empty,
         // until each has a field of its own.
         case .tunnel, .attractor: nil
-        case .director, .ribbons, .field, .vortex, .shells, .cells, .mirror, .takeover: nil
+        case .director, .ribbons, .field, .vortex, .shells, .cells, .takeover: nil
         }
     }
 }
@@ -647,6 +660,8 @@ extension ShapeKind {
         case .mobius: SIMD3(0.5, 0.8, 0.8)
         // The nova's core bends as a sphere's surface does, its lumps its own (ADR 0350).
         case .nova: SIMD3(0.5, 1, 0.6)
+        // The mirror's planes are surfaces, bent by their own bow (ADR 0351).
+        case .mirror: SIMD3(0.5, 0.6, 0.6)
         case .tunnel, .cymatics, .waveTerrain, .landscape, .attractor, .fountain, .subFlocks:
             SIMD3(0.5, 0.5, 0.5)
         }
@@ -657,7 +672,7 @@ extension ShapeKind {
     package var organicField: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
-            .nova:
+            .nova, .mirror:
             true
         default: false
         }
@@ -671,7 +686,7 @@ extension ShapeKind {
     var organicFramed: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .fountain, .waveTerrain,
-            .landscape, .cymatics, .subFlocks, .nova:
+            .landscape, .cymatics, .subFlocks, .nova, .mirror:
             true
         default: false
         }

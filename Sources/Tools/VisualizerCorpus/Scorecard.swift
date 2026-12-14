@@ -165,7 +165,7 @@ enum Scorecard {
                 Double(recorder.showings.filter(\.counted).count) / Double(recorder.showings.count)
         }
         // Only the shape library's shapes have a weight to form by.
-        let library = recorder.showings.filter { $0.formation.shapeKind != .none }
+        let library = recorder.showings.filter { $0.formation.isLibraryShape }
         let forming = library.compactMap(\.toForm).sorted()
         if !forming.isEmpty {
             figures[.weightToForm] = forming[forming.count / 2]

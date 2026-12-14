@@ -292,6 +292,7 @@ struct Note17Stills {
             render.renderer.restingShapes.organic.heldView = view
         }
         render.renderer.restingShapes.organic.terrain.pinned = shot.pin
+        render.renderer.restingShapes.organic.showsAwaiting = true
         if Self.environment["VISUALIZER_NOTE17_UNTREATED"] != nil {
             render.renderer.restingShapes.organic.isOn = false
         }

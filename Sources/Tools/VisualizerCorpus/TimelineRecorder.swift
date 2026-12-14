@@ -132,7 +132,7 @@ struct TimelineRecorder {
                 showing.held = seconds - showing.start
                 showing.beatSeconds = beat
                 let weight = direction.look.shape.shapes.weights.sum()
-                if showing.toForm == nil, showing.formation.shapeKind != .none,
+                if showing.toForm == nil, showing.formation.isLibraryShape,
                     formed ?? (weight >= Self.formedWeight)
                 {
                     showing.toForm = showing.held

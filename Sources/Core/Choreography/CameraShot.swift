@@ -138,10 +138,12 @@ extension CameraShot {
 extension Formation {
     /// The views a cut's shot lands on (99v2b): the shape's own (rule 16); none for the jet
     /// and the terrains, whose field form's camera stands where the shape reads (ADR 0287),
-    /// so their cuts turn as before, and none for the formations with no shape of their own.
+    /// so their cuts turn as before, and none for the formations with no shape of their own;
+    /// none for the mirror, whose planes show only under the treatment, which frames them
+    /// (ADR 0351), and whose fold's cuts turn as before.
     var shotViews: [ShapeView] {
         switch self {
-        case .fountain, .waveTerrain, .landscape: []
+        case .fountain, .waveTerrain, .landscape, .mirror: []
         default: views
         }
     }

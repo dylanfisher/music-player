@@ -90,7 +90,7 @@ package struct TrackCast: Equatable, Sendable {
         let fields = Formation.picks.filter { Formation.free.contains($0) && $0 != .cells }
         var formations = [draw(fields, [], formationWeight), .cells]
         formations.append(
-            draw(Formation.picks.filter { $0.shapeKind != .none }, formations, formationWeight))
+            draw(Formation.picks.filter { $0.isLibraryShape }, formations, formationWeight))
         let bound = Formation.picks.filter { !Formation.free.contains($0) }
         formations.append(draw(bound, formations, formationWeight))
         func paletteWeight(_ palette: Palette) -> Float {

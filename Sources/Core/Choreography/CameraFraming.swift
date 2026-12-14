@@ -32,6 +32,10 @@ package struct CameraFraming: Equatable {
     /// distance is the field forms' views' (ADR 0287): a long jet leaves the frame.
     static let jets = CameraFraming(axisAlignment: 1.6, axisAngle: 1.15)
 
+    /// The mirror's planes' framing under the organic treatment (ADR 0351): 0.7 rad off the
+    /// axis, from where no turn about it brings a plane, leaning 0.7 rad from the axis, edge-on.
+    static let planes = CameraFraming(axisAlignment: 0.8, axisAngle: 0.7)
+
     /// The camera's distance from the flock's center with a field form shown (ADR 0276):
     /// `follow` of the way from the look's distance `look` to `radii` of the form's radius
     /// `formRadius`. A form's views are set in its own radii, so a larger form is seen from as
@@ -58,6 +62,7 @@ package struct CameraFraming: Equatable {
     ) -> CameraFraming {
         neutral.mixed(with: shape.framing, min(max(formationPull, 0), 1))
             .mixed(with: Self.jets, shape.shapes.weight(of: .fountain))
+            .mixed(with: Self.planes, organic.follow * shape.shapes.weight(of: .mirror))
             .mixed(with: downTheAxis, organic.alongAxis)
     }
 
@@ -370,6 +375,12 @@ extension Formation {
             [
                 ShapeView(offAxis: 0.6, distance: 1.15),
                 ShapeView(offAxis: 0.75, side: .pi, distance: 1.3),
+            ]
+        case .mirror:
+            // Off the axis, where its planes face the camera (ADR 0351).
+            [
+                ShapeView(offAxis: 0.7),
+                ShapeView(offAxis: 0.6, side: .pi / 2, distance: 1.1),
             ]
         case .fountain:
             // Side-on shows the streams falling, which the orbit turns.

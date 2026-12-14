@@ -54,6 +54,8 @@ import simd
         // VisualizerTests' `FlockShapeTests.target`.
         case .cymatics, .waveTerrain, .landscape, .attractor, .nova, .fountain, .subFlocks:
             return local
+        // The mirror's planes have no places (ADR 0351).
+        case .mirror: return local
         case .helix:
             let n = max(variant.rounded(), 1)
             let x = (2 * h.y - 1) * 1.1 * r

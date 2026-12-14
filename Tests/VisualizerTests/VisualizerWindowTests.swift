@@ -264,7 +264,7 @@ import Testing
     @Test func theFlockDrawsWithOnlyThePlainSteerKernel() async throws {
         let device = try FlockRenderer.systemDevice()
         let pipelines = try FlockPipelines(
-            device: device, steers: .alongside { _, _ in { _, _ in } })
+            device: device, steers: .alongside { _, _, _ in { _, _ in } })
         #expect(pipelines.steers.ready == [SteerKernel(.plain)])
         let gate = GatedPipelines()
         let controller = VisualizerWindow(

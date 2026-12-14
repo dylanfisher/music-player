@@ -2,7 +2,7 @@ import simd
 
 /// A showing's proportions (ADR 0302, 0304, 0332): the torus knot's core radius and tube, the
 /// Möbius strip's ring and width, cymatics' wavenumbers and their third's, and the sub-flocks'
-/// loop and balls (ADR 0333), each a value on a
+/// loop and balls (ADR 0333), and the mirror's planes' lean and bow (ADR 0351), each a value on a
 /// range drawn from the track's seed as the showing comes in, not a constant. The music moves
 /// them within the showing: the girth breathes with the bass and opens with the intensity on
 /// hard music, a looser hold, and the ring wanders slowly. Every value eases, so nothing snaps.
@@ -12,10 +12,10 @@ package struct ShapeProportions {
     /// A showing's values, each over the old constant.
     struct Draw: Equatable {
         /// The core's radius: the torus knot's torus, the strip's center circle; cymatics'
-        /// wavenumbers; the sub-flocks' loop.
+        /// wavenumbers; the sub-flocks' loop; the mirror's planes' lean.
         var ring: Float
         /// The knot's tube about the core, the strip's half width; cymatics' third wavenumber,
-        /// at half; each sub-flock's ball.
+        /// at half; each sub-flock's ball; the mirror's planes' bow.
         var girth: Float
 
         /// The old proportions.
@@ -23,11 +23,16 @@ package struct ShapeProportions {
     }
 
     /// The kinds that draw proportions.
-    static let kinds: Set<ShapeKind> = [.torusKnot, .mobius, .cymatics, .subFlocks]
+    static let kinds: Set<ShapeKind> = [.torusKnot, .mobius, .cymatics, .subFlocks, .mirror]
 
     /// Cymatics' wavenumbers may fall further: fewer nodal surfaces, each larger in the frame.
     static func rings(_ kind: ShapeKind) -> ClosedRange<Float> {
-        kind == .cymatics ? 0.7...1.2 : 0.8...1.2
+        switch kind {
+        case .cymatics: 0.7...1.2
+        // The mirror's planes' lean from its axis (ADR 0351).
+        case .mirror: 0.75...1.15
+        default: 0.8...1.2
+        }
     }
     /// The strip widens further than the tube: a narrow strip is too thin to shade near and far
     /// (ADR 0260's Möbius known issue).
@@ -35,6 +40,8 @@ package struct ShapeProportions {
         switch kind {
         case .mobius: 0.7...1.8
         case .subFlocks: 0.8...1.6
+        // The mirror's planes' bow.
+        case .mirror: 0.6...1.6
         default: 0.7...1.5
         }
     }

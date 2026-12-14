@@ -37,7 +37,7 @@ import simd
     /// A field form under the treatment keeps every particle somewhere.
     @Test(arguments: [
         Formation.helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
-        .nova,
+        .nova, .mirror,
     ])
     func aFieldFormDrawsFinite(_ formation: Formation) throws {
         let made = try FlockShapeTests.live(
@@ -46,14 +46,14 @@ import simd
         #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
     }
 
-    /// A torus knot's, a Möbius strip's or cymatics' showing's proportions (ADR 0302, 0304,
-    /// 0332) reach the steer kernel through the
+    /// A torus knot's, a Möbius strip's, cymatics' or the mirror's planes' showing's proportions
+    /// (ADR 0302, 0304, 0332, 0351) reach the steer kernel through the
     /// treatment's frame, the Shape Proportions lever and the uniforms: pinned at a wide core
     /// and a fat tube with the director off, the uniform is the lever times the offsets shown
     /// (a product on the CPU, within 1e-6), 0 at the lever's 0, and the flock stands elsewhere
     /// at the lever's 1 than at its 0. Fails if the uniform drops the lever or the shape's guide
     /// ignores it.
-    @Test(arguments: [Formation.torusKnot, .mobius, .cymatics, .subFlocks])
+    @Test(arguments: [Formation.torusKnot, .mobius, .cymatics, .subFlocks, .mirror])
     func aShowingsProportionsReachTheKernel(_ formation: Formation) throws {
         let made = try [0, 0.37, 1].map { lever in
             try FlockShapeTests.live(formation, frames: 120, particles: 4_096, organic: true) {
@@ -339,6 +339,51 @@ import simd
         #expect(try made[0].readLights() == made[1].readLights())
     }
 
+    /// Under the treatment the mirror is its planes (ADR 0351): the steer pass takes the mirror's
+    /// kind, and the fold's share gives way to the planes by as far as the treatment frames
+    /// them. Fails if the renderer drops the kind under the treatment or keeps the fold whole.
+    @Test func theMirrorsFoldGivesWayToItsPlanes() throws {
+        let made = try [true, false].map {
+            try FlockShapeTests.live(.mirror, frames: 240, particles: 4_096, organic: $0)
+        }
+        let steps = try made.map { try #require($0.lastStep) }
+        #expect(steps[0].organicA.x > 0)
+        #expect(steps[0].shapeKinds.x == Float(ShapeKind.mirror.rawValue))
+        #expect(steps[0].shapeWeights.x > 0)
+        #expect(steps[1].fold.x > 0)
+        #expect(steps[0].fold.x < 0.25 * steps[1].fold.x, "\(steps[0].fold.x)")
+    }
+
+    /// With the organic treatment's prominence at 0 the mirror is the old fold to the bit
+    /// (ADR 0351): the renderer drops its kind, which has no places, so the steer pass sees no
+    /// shape, as before the mirror had one, the fold is whole, and its planes' proportions reach
+    /// nothing it draws. And while its planes await the owner's stills
+    /// (`ShapeOrganic.awaitingStills`), a mirror shown with the treatment on is that same old
+    /// fold. Fails if the kind, its weight or its proportions reach the kernel untreated, or the
+    /// treatment shows the planes before they are passed.
+    @Test func aMirrorWithNoProminenceIsTheOldOne() throws {
+        let made = try [(1.0, false), (0, false), (1, true)].map { value, treated in
+            try FlockShapeTests.live(.mirror, frames: 120, particles: Self.particles) {
+                $0.restingShapes.organic.isOn = treated
+                $0.restingShapes.organic.proportions.pinned = .init(ring: 1.15, girth: 1.6)
+                $0.tuning[.shapeProportions] = value
+            }
+        }
+        let steps = try made.map { try #require($0.lastStep) }
+        for step in steps {
+            #expect(step.organicA.x == 0)
+            #expect(step.shapeKinds == .zero && step.shapeWeights.x == 0)
+            #expect(step.shapeWeights.y == 0 && step.fold == steps[1].fold)
+            #expect(step.shapeLook == steps[1].shapeLook)
+        }
+        #expect(steps[1].fold.x > 0)
+        for other in made.dropFirst() {
+            #expect(try made[0].readPositions() == other.readPositions())
+            #expect(try made[0].readVelocities() == other.readVelocities())
+            #expect(try made[0].readLights() == other.readLights())
+        }
+    }
+
     /// The figure in the frame (ADR 0331) reads a field form where it stands, of its own
     /// radius, not the flock's ball: the helix on hard music, with the director on, is in the
     /// frame and measured off the flock's center by its stand.
@@ -449,8 +494,9 @@ import simd
                     u.shapeKinds = SIMD4(Float(first.rawValue), 0, Float(second.rawValue), 0)
                     u.organicA.x = prominence
                     let field = prominence > 0 && (first.organicField || second.organicField)
+                    // The mirror's planes (ADR 0351) take the fields' kernels alone.
                     let music = [first, second].contains {
-                        $0.rawValue >= ShapeKind.cymatics.rawValue
+                        $0.rawValue >= ShapeKind.cymatics.rawValue && $0 != .mirror
                     }
                     let places = !first.organicField || (second != .none && !second.organicField)
                     func alone(_ form: ShapeKind) -> Bool {
@@ -467,13 +513,17 @@ import simd
                                     ? pipelines.knotSteerPipeline
                                     : pipelines.fieldOnlySteerPipeline
                     let landscape = [first, second].allSatisfy { $0 == .landscape || $0 == .none }
+                    let planes = field && [first, second].contains(.mirror)
                     let expected =
-                        music
-                        ? (field
-                            ? pipelines.musicFieldSteerPipeline
-                            : landscape
-                                ? pipelines.landscapeSteerPipeline : pipelines.musicSteerPipeline)
-                        : (field ? fields : pipelines.shapeSteerPipeline)
+                        planes
+                        ? pipelines.planesSteerPipeline
+                        : music
+                            ? (field
+                                ? pipelines.musicFieldSteerPipeline
+                                : landscape
+                                    ? pipelines.landscapeSteerPipeline
+                                    : pipelines.musicSteerPipeline)
+                            : (field ? fields : pipelines.shapeSteerPipeline)
                     #expect(
                         pipelines.steer(for: u) === expected,
                         "\(first), \(second), prominence \(prominence)")

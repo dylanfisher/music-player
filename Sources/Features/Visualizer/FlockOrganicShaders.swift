@@ -7,6 +7,10 @@ import Choreography
 /// `organicLight`. With `organicA.x`, the prominence, at 0 each returns at once and the shapes
 /// are as they were.
 enum FlockOrganicShaders {
+    /// The macro at 1 in the library the mirror's planes' kernel comes from (ADR 0351), 0 in
+    /// the rest.
+    static let planesMacro = "STEER_PLANES"
+
     /// Whether each kind is drawn as a field, from `ShapeKind.organicField`.
     static let fieldTable: String = ShapeKind.allCases.map {
         String(describing: $0.organicField)
@@ -31,6 +35,9 @@ enum FlockOrganicShaders {
         """
 
     static let source = """
+        #ifndef \(planesMacro)
+        #define \(planesMacro) 0
+        #endif
         constant bool organicFields[\(ShapeKind.allCases.count)] = { \(fieldTable) };
         // How far the knot's tube and the strip's edge reach from the axis, in shape radii
         // (`ShapeProportions.reach`, ADR 0302).
@@ -91,6 +98,12 @@ enum FlockOrganicShaders {
         // in shape radii, falling to `organicNovaFar` of it at the second.
         constant float2 organicNovaLit = float2(0.15, 0.6);
         constant float organicNovaFar = 0.2;
+        // The mirror's planes (ADR 0351): each one's lean from the axis in radians, its bow in
+        // shape radii and the bow's wavenumber per radius, all at rest, and its disc's radius.
+        constant float organicMirrorLean = 0.7;
+        constant float organicMirrorBend = 0.12;
+        constant float organicMirrorWave = 2.2;
+        constant float organicMirrorExtent = 1.1;
 
         // A particle's own numbers for the treatment, by its identity.
         static float organicNumber(uint id, uint which) {
@@ -327,6 +340,39 @@ enum FlockOrganicShaders {
             return out * (core + (reach - core) * burst * organicNovaLobe(out, u));
         }
 
+        // The mirror's point nearest `q` (ADR 0351): on the nearer of its two planes, which
+        // cross at its center, each leaning `organicMirrorLean` from the axis, times the
+        // showing's draw (`u.shapeForm.x`), so the planes face a camera off the axis and
+        // never stand edge-on to one looking down it. They lie half a turn apart about the
+        // axis, turned by the spin, and each bows along its way across by the bend, the
+        // showing's with the bass's breath (`u.shapeForm.y`), rolling with the cover's
+        // travel. Each is a disc of `organicMirrorExtent` radii. The guide's direction runs
+        // across the plane, square to the line the two cross on, so the flock streams over
+        // the crossing from one plane's half to its other.
+        static float3 organicMirror(float3 q, float R, constant FlockUniforms &u,
+                                    thread float3 &tangent) {
+            float lean = organicMirrorLean * (1.0 + u.shapeForm.x);
+            float2 tilt = float2(cos(lean), sin(lean));
+            float2 turn = float2(cos(u.shapeParams.w), sin(u.shapeParams.w));
+            float3 side = float3(0.0, turn.x, turn.y);
+            // The line the two cross on, square to the axis and to the way they turn from it.
+            float3 line = float3(0.0, -turn.y, turn.x);
+            float lengthwise = tilt.x * q.x;
+            float sideways = tilt.y * dot(q, side);
+            // The nearer plane: +1 the one leaning toward `side`, -1 the other.
+            float k = abs(lengthwise + sideways) <= abs(lengthwise - sideways) ? 1.0 : -1.0;
+            float3 n = float3(tilt.x, 0.0, 0.0) + k * tilt.y * side;
+            // Across the plane, square to the crossing line.
+            float3 across = float3(tilt.y, 0.0, 0.0) - k * tilt.x * side;
+            float2 at = float2(dot(q, across), dot(q, line));
+            float extent = organicMirrorExtent * R;
+            at *= min(1.0, extent / max(length(at), 1e-4 * R));
+            float bow = organicMirrorBend * R * (1.0 + u.shapeForm.y)
+                * sin(organicMirrorWave * at.x / R + u.organicD.y + 1.05 * (1.0 - k));
+            tangent = across;
+            return at.x * across + at.y * line + bow * n;
+        }
+
         // A coiled helix strand's point at `t` along the axis and its slope (ADR 0335): the
         // strand at `start` plus the twist round an axis wound `G.y` turns along the length on
         // a coil of `G.x` shape radii, at `r` from it, looped `G.w` times round itself at
@@ -434,6 +480,11 @@ enum FlockOrganicShaders {
             if (kind == 8u) return organicCymatics(variant, q, R, u, tangent);
             if (kind == 14u) return organicSubFlocks(q, R, u, tangent, girth);
             if (kind == 12u) return organicNova(q, R, u, tangent, girth);
+            // Only in the planes' kernel, from a library of its own (`planesMacro`): in the
+            // others the guide moved the compiler's rounding of the guides beside it.
+            #if \(planesMacro)
+            if (kind == 15u) return organicMirror(q, R, u, tangent);
+            #endif
             float angle = atan2(q.z, q.y);
             tangent = float3(0.0, -sin(angle), cos(angle));
             return float3(0.0, 0.55 * R * cos(angle), 0.55 * R * sin(angle));

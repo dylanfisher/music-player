@@ -164,7 +164,9 @@ final class FlockPipelines: @unchecked Sendable {
         case now
         /// Alongside, by the `Compile` made for the device and the library, started once
         /// the init's own compiles are done.
-        case alongside(@Sendable (MTLDevice, MTLLibrary) -> FlockSteerPipelines.Compile)
+        /// The compile takes the source the library came from, which the mirror's planes'
+        /// kernel compiles again with `planesOptions`.
+        case alongside(@Sendable (MTLDevice, MTLLibrary, String) -> FlockSteerPipelines.Compile)
     }
 
     /// Compiles the pipelines for `device`, the steer kernels as `stage` says; `forDevice`
@@ -211,9 +213,19 @@ final class FlockPipelines: @unchecked Sendable {
         (drawPipeline, spritePipeline, tonePipeline) = try Self.lit(in: library, device: device)
         fadePipeline = try Self.fade(in: library, device: device)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
+        let source = compiledTiles ? FlockShaders.tileSource : FlockShaders.source
+        var planesLibrary: MTLLibrary?
         func steer(_ kernel: SteerKernel) throws -> MTLComputePipelineState {
-            try device.makeComputePipelineState(
-                function: library.makeFunction(
+            var from = library
+            if kernel.variant == .planes {
+                let planes =
+                    try planesLibrary
+                    ?? device.makeLibrary(source: source, options: Self.planesOptions())
+                planesLibrary = planes
+                from = planes
+            }
+            return try device.makeComputePipelineState(
+                function: from.makeFunction(
                     name: Self.steerName, constantValues: Self.steerConstants(kernel)))
         }
         steerPipeline = try steer(SteerKernel(.plain))
@@ -257,7 +269,8 @@ final class FlockPipelines: @unchecked Sendable {
                 done(.success(compiled[kernel]!))
             }
         case .alongside(let compiler):
-            steers = FlockSteerPipelines(plain: steerPipeline, compile: compiler(device, library))
+            steers = FlockSteerPipelines(
+                plain: steerPipeline, compile: compiler(device, library, source))
         }
         accents = FlockAccentPipelines(
             device: device, source: compiledTiles ? FlockShaders.tileSource : FlockShaders.source,
@@ -327,6 +340,13 @@ final class FlockPipelines: @unchecked Sendable {
         return options
     }
 
+    /// The compile options of the library the mirror's planes' kernel comes from (ADR 0351).
+    static func planesOptions() -> MTLCompileOptions {
+        let options = compileOptions(accents: false)
+        options.preprocessorMacros = [FlockOrganicShaders.planesMacro: NSNumber(value: 1)]
+        return options
+    }
+
     /// The steer kernel's function constants for a variant: with the shape library's code,
     /// the audio-reactive kinds', the field forms' and the shapes of places', and with `kind`,
     /// that field form's guide alone, and with a mingle's code.
@@ -365,6 +385,7 @@ final class FlockPipelines: @unchecked Sendable {
             case .sphere: (true, false, true, false, .sphere)
             case .knot: (true, false, true, false, .torusKnot)
             case .landscape: (true, true, false, true, .landscape)
+            case .planes: (true, true, true, true, nil)
             }
         return steerConstants(
             shapes: shapes, music: music, field: field, places: places, kind: kind,
@@ -406,4 +427,5 @@ final class FlockPipelines: @unchecked Sendable {
     var landscapeSteerPipeline: MTLComputePipelineState? {
         steers.pipeline(SteerKernel(.landscape))
     }
+    var planesSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.planes)) }
 }

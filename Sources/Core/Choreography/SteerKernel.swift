@@ -8,10 +8,12 @@ package struct SteerKernel: Hashable, Sendable {
     /// Which specialization: without the shape library's code, for a frame with no shape up,
     /// and with it, wave 1's shapes alone or the audio-reactive ones too, each without the
     /// field forms' code and with it, and with the field forms' code alone, without the
-    /// places', and that with the helix's guide alone, the sphere's or the torus knot's; and
-    /// the audio-reactive one with the landscape's code alone.
+    /// places', and that with the helix's guide alone, the sphere's or the torus knot's; the
+    /// audio-reactive one with the landscape's code alone; and with every shape's code and the
+    /// mirror's planes' guide, which no other kernel has (ADR 0351).
     package enum Variant: Int, CaseIterable, Sendable {
-        case plain, shapes, music, field, musicField, fieldOnly, helix, sphere, knot, landscape
+        case plain, shapes, music, field, musicField, fieldOnly, helix, sphere, knot, landscape,
+            planes
     }
 
     package var variant: Variant
@@ -32,7 +34,7 @@ package struct SteerKernel: Hashable, Sendable {
         [SteerKernel(.plain), SteerKernel(.plain, mingle: true)]
         + [
             Variant.shapes, .fieldOnly, .helix, .sphere, .knot, .field, .music, .landscape,
-            .musicField,
+            .musicField, .planes,
         ]
         .flatMap { [SteerKernel($0), SteerKernel($0, mingle: true)] }
     package static let all = Set(ordered)
@@ -45,14 +47,15 @@ package struct SteerKernel: Hashable, Sendable {
     /// over 0, as `shapeHold` reads them, the one with the fields'; and with fields and no
     /// shape of places up, the one with the fields' code alone, or with no field form but the
     /// helix up, the helix's, or but the sphere, the sphere's, or but the torus knot, the
-    /// knot's.
+    /// knot's; with the mirror's planes up as a field, the planes', whatever is beside them.
     package static func variant(kinds: SIMD4<Float>, weights: SIMD2<Float>, field prominent: Bool)
         -> Variant
     {
         guard weights.x > 0 || weights.y > 0 else { return .plain }
-        let music = Float(ShapeKind.cymatics.rawValue) - 0.5
         let field = prominent && (isField(kinds.x) || isField(kinds.z))
-        if kinds.x > music || kinds.z > music {
+        let mirror = Float(ShapeKind.mirror.rawValue)
+        if field && (kinds.x == mirror || kinds.z == mirror) { return .planes }
+        if isMusic(kinds.x) || isMusic(kinds.z) {
             if field { return .musicField }
             return isLandscapeOrNone(kinds.x) && isLandscapeOrNone(kinds.z) ? .landscape : .music
         }
@@ -90,6 +93,13 @@ package struct SteerKernel: Hashable, Sendable {
             }
         }
         return needed
+    }
+
+    /// Whether the uniforms' `kind` is one of the audio-reactive kinds, cymatics and up, short
+    /// of the mirror's planes (ADR 0351), which have no places for their code to hold.
+    private static func isMusic(_ kind: Float) -> Bool {
+        kind > Float(ShapeKind.cymatics.rawValue) - 0.5
+            && kind < Float(ShapeKind.mirror.rawValue) - 0.5
     }
 
     /// Whether each kind, by its raw value, is drawn as a field (`ShapeKind.organicField`).

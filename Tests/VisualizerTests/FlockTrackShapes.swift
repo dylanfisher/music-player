@@ -54,12 +54,12 @@ extension FlockTrackTests {
             let offs = offShape.filter { $0.seconds >= showing.start && $0.seconds < showing.end }
                 .map(\.off).sorted()
             let off =
-                offs.isEmpty || showing.formation.shapeKind == .none
+                offs.isEmpty || !showing.formation.isLibraryShape
                 ? "" : String(format: ", off %.2f R", offs[offs.count / 2])
             text += String(
                 format: "  %@ at %@: to form %@, formed %.1f s, held %.1f s%@%@\n",
                 showing.formation.rawValue, clock(Float(showing.start)),
-                showing.formation.shapeKind == .none
+                !showing.formation.isLibraryShape
                     ? "-" : showing.toForm.map { String(format: "%.1f s", $0) } ?? "never",
                 showing.formed, showing.held, off, showing.counted ? "" : " (under 8 beats)")
         }
