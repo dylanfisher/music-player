@@ -21,10 +21,10 @@ enum FlockVoiceShaders {
     static let shimmerHz: Float = 6
 
     static let source = """
-        // The voice figure's acceleration of the particle `identity` at `p`: 0 unless it is
-        // among the figure's share.
+        // The voice figure's acceleration of the particle `identity` at `p`: 0 when it is off
+        // or unless it is among the figure's share.
         static float3 voicePull(float3 p, uint identity, constant FlockUniforms &u) {
-            if (random01(identity * 29u + 1301u) >= \(share)) return float3(0.0);
+            if (u.voice.w <= 0.0 || random01(identity * 29u + 1301u) >= \(share)) return float3(0.0);
             float3 own = inBall(random01(identity * 29u + 1302u), random01(identity * 29u + 1303u),
                                 random01(identity * 29u + 1304u)) * u.voiceShape.x;
             float phase = random01(identity * 29u + 1305u) + \(shimmerHz) * u.motion.w;

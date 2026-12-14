@@ -17,8 +17,9 @@ enum FlockStereoShaders {
     static let apartPerWidth: Float = 2
 
     static let source = """
-        // The stereo sides' acceleration of the particle `identity` at `p`.
+        // The stereo sides' acceleration of the particle `identity` at `p`, 0 when off.
         static float3 stereoPull(float3 p, uint identity, constant FlockUniforms &u) {
+            if (u.stereoSides.w <= 0.0) return float3(0.0);
             float3 right = u.stereoSides.xyz;
             float group = random01(identity * 31u + 1501u) * 3.0;
             float pan = group < 1.0 ? u.stereoPan.x : (group < 2.0 ? u.stereoPan.y : u.stereoPan.z);

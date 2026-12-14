@@ -870,7 +870,6 @@ enum FlockShaders {
             float glow = max(waveGlow(p, u), snareGlow(p, u));
             // A hat jolts a scattered share and lights it (ADR 0326).
             float sparkled = hatShare(identity, u);
-            if (sparkled > 0.0) glow = max(glow, u.hat.z);
             for (uint index = 0; index < shockCount; index++) {
                 Shock shock = shocks[index];
                 if (shock.shape.z <= 0.0 || shock.shape.w > 0.0) continue;
@@ -932,14 +931,10 @@ enum FlockShaders {
             // The snare's sweep shoves what its front passes across (ADR 0296).
             float4 swept = snareSweep(p, u);
             acceleration += kicked.xyz + swept.xyz;
-            // The build's rise, the drop's throw and the beat's breath (ADR 0325, 0327).
-            float4 breathed = buildAndBreath(p, u);
-            acceleration += breathed.xyz;
-            glow = max(glow, breathed.w);
-            if (sparkled > 0.0) acceleration += hatJolt(identity, u);
+            // The build's rise, the drop's throw, the breath and the hat's jolt (ADR 0325-0327).
+            acceleration += buildAndBreath(p, identity, sparkled, u, glow);
             if (u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
-            if (u.voice.w > 0.0) acceleration += voicePull(p, identity, u);
-            if (u.stereoSides.w > 0.0) acceleration += stereoPull(p, identity, u);
+            acceleration += voicePull(p, identity, u) + stereoPull(p, identity, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far
             // under the hard clamp too, and eases back as the hit fades.
@@ -954,8 +949,7 @@ enum FlockShaders {
             float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top) + u.kick.w * kicked.w + u.snare.w * swept.w;
-            if (sparkled > 0.0) top += u.hat.w;
-            top += u.release.y;
+            top += (sparkled > 0.0 ? u.hat.w : 0.0) + u.release.y;
 
             if (u.limits.y > 0.5) {
                 float3 forces = (steering - held) * u.softSpeed.y + (acceleration - steering);
