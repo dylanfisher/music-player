@@ -1721,6 +1721,16 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
     while the director plans from the map; without one nothing changes. Seven tests in
     `ScoreLeadsTests`, each with a named mutation run. The weights are unmeasured. No stored
     data changes.
+
+    Result (G, the corpus sheet's score): the reading run writes `score.txt` beside
+    `marks-report.txt` in each track's `reading/` folder, from the director's plan at the end
+    of its timeline run (`SongPlan.scoreSheet(marks:)`): the reading and the plan's summary,
+    each event with its gesture (the largest, a large one, or small, past the budget) and the
+    build it is prepared from (a cue, or the build-up and its length), the fakes, the ending,
+    and a line a section with its start, kind, intensity, role, leads, look time, the section
+    it returns to and the owner's marks that fall in it. It reads the cached features
+    and map as the run did; nothing else is read or written. One test in `ScoreSheetTests`,
+    with its mutation run.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The

@@ -1,3 +1,4 @@
+import Choreography
 import Foundation
 
 /// A track's map and plan against the owner's marks (ADR 0274): the share of marks with one
@@ -116,8 +117,5 @@ struct ReadingReport: Equatable {
     }
 
     /// `seconds` as m:ss.s.
-    static func clock(_ seconds: Double) -> String {
-        let minutes = Int(seconds / 60)
-        return String(format: "%d:%04.1f", minutes, seconds - Double(minutes) * 60)
-    }
+    static func clock(_ seconds: Double) -> String { SongPlan.clock(seconds) }
 }

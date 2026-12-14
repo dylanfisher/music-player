@@ -91,7 +91,8 @@ enum ReadingSheet {
         return images
     }
 
-    /// Writes `sheet.png` and the zoom strips into `folder`, replacing what a last run left.
+    /// Writes `sheet.png`, the zoom strips, the report against the marks and the score beside
+    /// them (`SongPlan.scoreSheet(marks:)`) into `folder`, replacing what a last run left.
     static func write(_ track: ReadingTrack, into folder: URL) throws {
         if FileManager.default.fileExists(atPath: folder.path) {
             try FileManager.default.removeItem(at: folder)
@@ -106,6 +107,9 @@ enum ReadingSheet {
         try ReadingReport.make(track).text.write(
             to: folder.appendingPathComponent("marks-report.txt", isDirectory: false),
             atomically: true,
+            encoding: .utf8)
+        try (track.run.plan?.scoreSheet(marks: track.marks) ?? "no map, no score\n").write(
+            to: folder.appendingPathComponent("score.txt", isDirectory: false), atomically: true,
             encoding: .utf8)
     }
 

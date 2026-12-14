@@ -21,6 +21,8 @@ enum DirectorTimeline {
         var recorder: TimelineRecorder
         /// The director's own log, its lines in order.
         var log: [String]
+        /// The director's plan at the end, its score as laid from the map; nil with no map.
+        var plan: SongPlan?
     }
 
     /// The director, seeded with `seed`, over `features`, which gives frame `n`'s features
@@ -67,7 +69,8 @@ enum DirectorTimeline {
         recorder.finish(at: seconds)
         return Run(
             seconds: seconds, framesPerSecond: framesPerSecond, seed: seed, causes: causes.causes,
-            moments: moments(recorder, map: map, windows: windows), recorder: recorder, log: log)
+            moments: moments(recorder, map: map, windows: windows), recorder: recorder, log: log,
+            plan: director.plan)
     }
 
     /// Each look's start, each shape's showing, each burst, the quietest and loudest

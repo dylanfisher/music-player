@@ -14,8 +14,9 @@
 #                                                Tests/VisualizerCorpusTests/Fixtures/corpus-baseline.json
 #   ./scripts/visualizer-corpus reading [id...]  the timeline, then each track's reading sheet
 #                                                (spectrogram, map and director's plan on one
-#                                                time axis), section zoom strips and report
-#                                                against the owner's marks, in <id>/reading/,
+#                                                time axis), section zoom strips, report
+#                                                against the owner's marks and the score
+#                                                beside them, in <id>/reading/,
 #                                                no GPU (ADR 0274)
 #   ./scripts/visualizer-corpus sheets [id...]   GPU: each track's contact sheet, stills, critics'
 #                                                stills and strips at its flagged moments, in

@@ -16,9 +16,9 @@ import Testing
 ///   the baseline in `scorecard.txt`, the times in `timing.txt`.
 /// - `baseline`: the timeline twice and with a second seed, recording the figures and the
 ///   noise floor in `Tests/VisualizerCorpusTests/Fixtures/corpus-baseline.json`.
-/// - `reading`: the timeline, then each track's reading sheet, zoom strips and report against
-///   the owner's marks in `.build/visualizer-corpus/<id>/reading/`, the reports and times in
-///   `reading.txt` (ADR 0274).
+/// - `reading`: the timeline, then each track's reading sheet, zoom strips, report against
+///   the owner's marks and the score beside them in `.build/visualizer-corpus/<id>/reading/`,
+///   the reports and times in `reading.txt` (ADR 0274).
 /// - `survey`: the director's survey (99v-a), each track's cached features read only, in
 ///   `director-survey.md` and each track's `survey/`.
 /// - `understanding`: `SoundAnalysis`'s labels a second over each track's copy (99v0c3), read
