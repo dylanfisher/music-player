@@ -539,8 +539,8 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
     see. Round 3: the release holds the build's peak through a stop (ADR 0355, 199f7358), the
     snare is a shear of the whole flock (ADR 0356, 88276fd0), corpus renders keep the drums'
     hits of the frames they skip (7a905179), the breath is a swell of the whole flock (ADR
-    0357, 87550297) and a build shows under a field takeover (ADR 0358, cc6f78e0). Open: the
-    breath's flicker on a fast clock (ADR 0357).
+    0357, 87550297) and a build shows under a field takeover (ADR 0358, e6bc0c3a). Open: the
+    breath's flicker on a fast clock (ADR 0357); the breath gives way to a field form (4316a0ef).
 11. **The rest of the form as a body: partly landed.** Edge Swing (ADR 0330, 5aabe735) landed
     at default 0 because it softened the edge on calm music enough to fail `CellsClumpTests`; a
     relative version is open. Body Throw (ADR 0334, 1da21782) landed at default 0. The coil family
