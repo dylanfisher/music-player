@@ -17,7 +17,8 @@ import Testing
 /// of the default one. `VISUALIZER_PERF_COUNTS`, `VISUALIZER_PERF_SIZES` (as 1920x1080) and
 /// `VISUALIZER_PERF_STATES` (hard, calm, burst, takeover, lightning, macro, and in the lane
 /// shape and landscape) narrow either, comma-separated. `VISUALIZER_PERF_FORMATION=<raw value>` (such as `torusKnot`) fixes the
-/// panel's formation. `VISUALIZER_PERF_STEER_OFF` (`FlockPerfLane.steerFeatures`, `all`)
+/// panel's formation, and `VISUALIZER_PERF_TUNE=<tune>=<value>,…` (such as `edgeBand=0`) sets
+/// panel values. `VISUALIZER_PERF_STEER_OFF` (`FlockPerfLane.steerFeatures`, `all`)
 /// times the steer pass at the first size with each named feature off in turn, and
 /// `VISUALIZER_PERF_WARM_OFF` keeps the named features off in it from the warm-up on.
 /// `VISUALIZER_PERF_SORT_STEPS` sorts the particles every that many steps, 0 for never.
@@ -139,6 +140,12 @@ struct FlockPerfTests {
         if let raw = environment["VISUALIZER_PERF_FORMATION"] {
             let formation = try #require(Formation(rawValue: raw))
             renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        }
+        for pair in (environment["VISUALIZER_PERF_TUNE"] ?? "").split(separator: ",") {
+            let parts = pair.split(separator: "=")
+            let tune = try #require(
+                parts.count == 2 ? Tune(rawValue: String(parts[0])) : nil, "no tune in \(pair)")
+            renderer.tuning[tune] = try #require(Double(parts[1]), "no value in \(pair)")
         }
         var shaping = AudioShaping()
         var commands = try #require(renderer.makeCommandBuffer())
