@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-12
 - **Status:** accepted; off by default (slice 5 turned it on, its fix round off again; on by
-  default is still blocked, 2026-12-14 below)
+  default is still blocked by Breathe's spread and one claim at Headroom 3, 2026-12-14 below)
 
 ## Context
 
@@ -235,7 +235,7 @@ as under the hard clamp. The fast quarter's ceilings, along the square of their 
 past the bulk, and their drive past the knee decayed as fast as the bulk's, so a hit's speed
 was gone in a fraction of a second. The range of speeds was the hard clamp's.
 
-**Changes** (7149ec22, 700bd082):
+**Changes** (dd983730, 3bbb83f1):
 
 - The bulk's ceiling and the knee are the flock's pace, Force Scale times the top
   (`softCeiling`, `softSpeed`), so calm music, which lowers the force scale, slows the bulk.
@@ -265,23 +265,67 @@ square, then the cube):
 The fast few run further past the bulk on medium and hard music, and calm music's median is
 lower than the hard clamp's. The share at the grid's guard stays at most 0.0024.
 
-**Still off.** With soft limits on by default and Speed Headroom 3, five claims fail (this
-Mac, load 40 to 67), so the default stays off and Headroom stays 2:
+**The five claims** that failed with the default on at Speed Headroom 3 (this Mac, load 40
+to 67): `aStreamSlowsAsItsShapeFadesOut` (soft, 2.17 times the top lost in a frame against 2),
+`aCirclingNoiseDisordersTheFlockWithoutSpreadingIt` (occupancy 0.238 against 0.232),
+`aShockMovesOnlyWhatItsShellPassedAndLightsIt` (light 7452 against 7454),
+`theSlimeGathersTheFlockIntoVeins` (0.715 against 0.701) and
+`aCellsShowingClumpsAndAnotherCalmOneDoesNot` (median clumping 0.277 against 0.481).
 
-- `aStreamSlowsAsItsShapeFadesOut` (soft): a held particle loses 2.17 times the top in a
-  frame, against 2. Passes at Headroom 2.
-- `aCirclingNoiseDisordersTheFlockWithoutSpreadingIt`: occupancy 0.238 against 0.6 times
-  the wandering's, 0.232. Passes at Headroom 2.
-- `aShockMovesOnlyWhatItsShellPassedAndLightsIt`: the shocked light 7452 against 1.1 times
-  the calm's, 7454. Passes at Headroom 2.
-- `theSlimeGathersTheFlockIntoVeins`: 0.715 against 0.95 times the field's, 0.701; 0.705
-  against 0.703 at Headroom 2.
-- `aCellsShowingClumpsAndAnotherCalmOneDoesNot`: the cells look's median clumping 0.277
-  against 1.25 times the shells', 0.481, alone too; not measured at Headroom 2.
+Bisection, the default on at Headroom 3, one change reverted at a time (pass, or the figure
+against its bound):
 
-`hardTechnoStaysTightWithoutCollapsing` passes on every formation with the default on: the
-sphere's occupancy is 0.123 against its 0.12 floor (lattice 0.198, order 0.325; vortex 0.242,
-0.585; rings 0.260, 0.547).
+| reverted | stream | circling | shock | slime | cells |
+|---|---|---|---|---|---|
+| none | 2.17 / 2 | 0.238 / 0.232 | 7452 / 7454 | 0.715 / 0.701 | 0.277 / 0.481 |
+| bulk at the pace | 2.17 | 0.238 | 7452 | 0.715 | 0.320 / 0.455 |
+| even spread (back to pick squared) | pass | pass | 7443 / 7447 | 0.708 / 0.703 | 0.271 / 0.369 |
+| the cube's coast (decay at `softRate`) | pass | pass | pass | pass | pass |
+| band whole | 2.17 | 0.238 | 7452 | 0.715 | 0.319 / 0.468 |
+| wind whole | 2.17 | 0.238 | 7452 | 0.715 | 0.293 / 0.508 |
+| shapes' pulls whole | 2.11 | 0.238 | 7452 | 0.715 | 0.277 / 0.481 |
+| light over the pace | 2.17 | 0.238 | 7452 | 0.715 | 0.277 / 0.481 |
+| all | pass | pass | pass | pass | pass |
+
+The cause is the coast: every fast particle's drive decayed up to 27 times slower than the
+bulk's, so a steady push carried the fast quarter to its ceiling at any force scale, and at
+Force Scale 1 that ran a loud flock looser. The square's and the linear coast fail too (the
+linear one only the slime, 0.704 against 0.703).
+
+**The coast on a hit or calm music** (c330e2f7). The coast's exponent is 3 while a hit
+lights the particle (`struck` past a quarter, eased below) or once calm music has cut the
+force scale by a third (eased between 1 and two thirds); otherwise the drive decays at
+`softRate`, and a steady push settles where the old drag put it. With the default on at
+Headroom 3 the five pass, as do `theLitShareHoldsOnACalmSignal` and the soft speed tests.
+A coast on the hit alone passed the five but left calm music's fast few in the bulk
+(`calmStaysUnderTheCeilingAndAFewStillRun`'s fastest 0.586 against 0.9, the calm track's 99th
+percentile 3.04 against the hard clamp's 3.35).
+
+Figures on c330e2f7, over phase/99-visualizer at 08de3266, Headroom 3:
+
+| track | off | on |
+|---|---|---|
+| medium, 02 Breathe | 1.93, 0.4635 | 2.06, 0.4648 |
+| calm, 03 Incandescent | 3.40, 0.2649 | 3.51, 0.2502 |
+| hard, 06 Louder | 1.89, 0.5976 | 2.36, 0.5958 |
+
+With the cube, Breathe at 100 s showed a crisp circle on the haze's right, the share at the
+grid's guard 0.048 against the hard clamp's 0.023. With the coast on a hit or calm music it is
+0.030 against 0.022, and the edge thins out in streaks as the hard clamp's does
+(`.build/item6-soft/medium-100s-on-edge.png` beside `-off-edge.png`).
+
+**Still off.** Two things keep the default off:
+
+- Breathe's 99th percentile over the pace is 2.06, short of 2.2. Breathe runs at Force Scale
+  about 1, where only a hit coasts. Every coast that reached 2.2 there with no hit (the cube,
+  the square, and `softRate` times (pace / ceiling)^1 unstruck, 2.29) failed
+  `theSlimeGathersTheFlockIntoVeins` at Force Scale 1, by 0.0003 to 0.014; at the hit-only
+  coast its margin is 0.0005 (0.7004 against 0.7009).
+- At Headroom 3 `calmStaysUnderTheCeilingAndAFewStillRun` fails: it asks that a kick carry
+  one particle past Speed Headroom times the top, 1.35, in five frames, and the fastest
+  reaches 1.013. It passes at Headroom 2, the default. With the default on and Headroom 3
+  `hardTechnoStaysTightWithoutCollapsing` also fails on the tunnel (occupancy 0.117 against
+  its 0.12 floor; the sphere 0.122).
 
 ## Consequences
 

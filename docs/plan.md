@@ -519,9 +519,9 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
 5. **`SongStripViewTests` ordering failure: not verified.** The test is still in
    `Tests/VisualizerTests/SongStripViewTests.swift` and no commit since d5c4bc65 names it.
 6. **Soft speed limits: built, off by default** (ADR 0294, 519edfb5 to 9962fb06; 40ac124a turned
-   them off). The fix round left them off, and the 2026-12-14 round (7149ec22, 700bd082) widened
-   the range of speeds but five claims still fail with them on: getting them on by default is
-   open.
+   them off). The fix round left them off, and the 2026-12-14 round widened the range of speeds
+   and, with the coast on a hit or calm music (c330e2f7), passes the five claims that failed;
+   Breathe's spread and one claim at Headroom 3 keep the default off.
 7. **Nothing jumps in a frame: landed.** Parts 1 and 4 (02e4a921, b925eed5); rain's re-entry
    and the third shape's blend, and streams that stop dead (ADR 0306, d0c6805f to a6263058).
    Left only the "if the owner wants them" mingle and backstop cases.
@@ -1001,11 +1001,18 @@ Landed before the items, on 2026-12-12, to d5c4bc65. `./scripts/check --changed`
    and their drive past the knee decays slower, by the cube of the pace over their ceiling, so
    they keep a hit's speed longer. The band, the haze's wind and the formations' and shapes'
    pulls act whole, which fixes `theLitShareHoldsOnACalmSignal`, and the light reads speed over
-   the pace (7149ec22, 700bd082). With Headroom 3, the 99th percentile over the pace, off
+   the pace (dd983730, 3bbb83f1). With Headroom 3, the 99th percentile over the pace, off
    against on: Breathe 1.94 to 2.54, Louder 1.86 to 2.29, Incandescent 3.35 to 3.49, and the
-   calm track's median 0.2645 to 0.244 u/s. The default is still off: turned on with Headroom 3,
-   five claims fail (the stream's fade, the circling noise, the shock's light, the slime's
-   veins, the cells' clumping; figures in ADR 0294), three of them only at Headroom 3.
+   calm track's median 0.2645 to 0.244 u/s. Turned on with Headroom 3, five claims failed (the
+   stream's fade, the circling noise, the shock's light, the slime's veins, the cells'
+   clumping), all from the fast few's slower decay, which carried the fast quarter to its
+   ceiling under any steady push (bisection in ADR 0294). Now they coast only while a hit
+   lights them or on calm music (c330e2f7), and the five pass with the default on. Over the
+   pace, off against on: Breathe 1.93 to 2.06, Louder 1.89 to 2.36, Incandescent 3.40 to 3.51,
+   medians within 0.3% on Breathe and Louder and 0.265 to 0.250 u/s on Incandescent. The
+   default is still off: Breathe's 2.06 is short of 2.2, and every coast that reaches 2.2 there
+   fails the slime's veins at Force Scale 1; at Headroom 3 `calmStaysUnderTheCeilingAndAFewStillRun`
+   and the tunnel's `hardTechnoStaysTightWithoutCollapsing` fail too.
 7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
    Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 landed as ADR 0306 and the rain's re-entry fix.
    An audit found four more places where the picture changes in one frame. One commit each, each
