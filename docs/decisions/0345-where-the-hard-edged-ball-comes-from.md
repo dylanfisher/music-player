@@ -1,4 +1,4 @@
-# 0342. Where the hard-edged ball comes from
+# 0345. Where the hard-edged ball comes from
 
 - **Date:** 2026-12-13
 - **Status:** accepted
