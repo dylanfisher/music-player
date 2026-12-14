@@ -17,6 +17,7 @@ extension Director {
         let beats = rise.target > rise.value ? 1 : DropLeadIn.releaseBeats
         rise.step(SongCues.share(dt, beats * beat))
         direction.rise = rise.value
+        release.hold(rise: rise.value, dt: dt, beat: beat)
         stepRelease(&direction, base: base, dt: dt, beat: beat)
     }
 
@@ -41,20 +42,49 @@ extension Director {
 /// a long build that gathered it more harder than a short one. It is the drop's own event: it
 /// starts on the burst's frame, never on its own (rule 8). It comes in over the tenth of a
 /// beat the rise lets go over, so the pull hands over to the throw, and eases out by
-/// `beats` (rule 4).
+/// `beats` (rule 4). The rise it throws is the build's peak, held through a stop of up to
+/// `holdBeats` before the drop: a stop zeroes the build, and the rise with it, a beat or two
+/// before the hit, which left a drop after a stop nothing to throw.
 struct BuildRelease {
     /// The beats it comes in over and the beats it lasts, ending eased.
     static let inBeats = DropLeadIn.releaseBeats
     static let beats: Float = 2
 
+    /// How long the build's peak is held after the rise falls from it, in beats, about a bar,
+    /// and the beats it then eases down to the rise over.
+    static let holdBeats: Float = 4
+    static let letGoBeats: Float = 1
+
     /// The rise at the drop, and the beats since.
     private(set) var gathered: Float = 0
     private var since = Float.infinity
+    /// The build's peak as held: the rise's most, held `holdBeats` after the rise falls from
+    /// it, then eased down to the rise.
+    private(set) var held: Float = 0
+    private var peak: Float = 0
+    private var sincePeak: Float = 0
 
-    /// A drop's burst, with the rise at its frame.
+    /// Follows the rise for a frame `dt` seconds long, in beats `beat` seconds long. While a
+    /// throw runs it holds nothing, so the rise letting go after the drop is not thrown again.
+    mutating func hold(rise: Float, dt: Float, beat: Float) {
+        guard since >= Self.beats, rise < peak else {
+            let rise = since < Self.beats ? 0 : rise
+            (peak, held, sincePeak) = (rise, rise, 0)
+            return
+        }
+        if beat > 0 { sincePeak += dt / beat }
+        let out = min(max((sincePeak - Self.holdBeats) / Self.letGoBeats, 0), 1)
+        held = peak + (rise - peak) * out * out * (3 - 2 * out)
+        // Let go, the peak follows the rise down.
+        if out >= 1 { peak = rise }
+    }
+
+    /// A drop's burst, with the rise at its frame: it throws that or the held peak, whichever
+    /// is more, and the peak is spent.
     mutating func start(gathered: Float) {
-        self.gathered = max(gathered, 0)
+        self.gathered = max(gathered, held, 0)
         since = 0
+        (peak, held, sincePeak) = (0, 0, 0)
     }
 
     mutating func stop() { since = .infinity }

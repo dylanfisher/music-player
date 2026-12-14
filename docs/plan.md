@@ -1440,6 +1440,18 @@ Not the lock rule, which is unchanged. Wiring test `thePulsesBreathLightsAFrontT
 (the band 1.2 times brighter than with Pulse Breath 0, the mean radius within 2%; mutation: the
 kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
 `/Users/dylanfisher/projects/music-player/.build/item10-rest/round2/breath-03/`.
+Result (round 3, the release's hold, ADR 0355): the drop throws the build's peak, held a bar
+(4 beats) after the rise falls from it and eased down over a beat, or the rise at the burst,
+whichever is more. Logic tests `BuildReleaseTests` (mutations: `start` throwing only the burst's
+rise fails the short stop and the director's test; `stepRise` not calling `hold` fails the
+director's test). On today's features no corpus drop needs it: 18's rise is 0.96 at the burst
+and its release 0.94 (round 2's 0.05 was read after the burst; its reading has no stop), and on
+the two drops with a stop (06 at 192.4 s, 23 at 317.2 s) a field holds the flock through the
+build, so the rise is under 0.1 and the release gives way to the field. 18's half-second strip
+across the drop, Build Release 1 against 0, matches frame for frame: the gathered ball opens to
+fill the frame within 0.4 s in both, thrown by the rise letting go and the drop's own burst
+(3.0). Stills in `/Users/dylanfisher/projects/music-player/.build/item10-rest/round3/release/`.
+
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
    Implementation plan (ADR 0330). Where it stands: the flock's bound already draws a softness
