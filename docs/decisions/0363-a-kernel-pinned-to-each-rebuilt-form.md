@@ -52,6 +52,20 @@ are those of before, to the bit.
 
 ## Consequences
 
+- **Measured** on the second Mac (M1 Max), 2M particles, three runs each interleaved with the
+  commit before, mean/p95/worst ms and frames over budget of 240:
+
+  | Row | Before | After | Steer |
+  |---|---|---|---|
+  | mirror, 3456 wide | 12.05/12.43/12.77/240 | 8.09/8.64/11.43/29 | 8.38 to 4.53 |
+  | mirror, 5120 wide | 13.86/14.27/14.68/240 | 9.92/10.36/10.68/240 | 8.47 to 4.58 |
+  | tunnel, 3456 wide | 11.72/12.11/12.44/240 | 7.98/8.92/13.02/27 | 8.40 to 4.58 |
+  | tunnel, 5120 wide | 13.01/13.41/13.63/240 | 9.19/9.64/10.78/240 | 8.44 to 4.63 |
+
+  The hard, calm and helix rows held within 0.01 ms of mean. The worst frame at 3456 wide is
+  one frame in one run: the runs' worsts were 8.67, 11.43 and 10.38 for the mirror and 13.02,
+  10.03 and 9.69 for the tunnel, against 12.75 to 12.77 and 12.38 to 12.44 before. The picture
+  digests of every other lane state are unchanged.
 - Four more steer kernels: 22 to 26, all in stage two, compiled alongside after the flock draws
   from the second library already compiled for the rebuilt forms' kernel. Stage one is unchanged.
 - If a pinned kernel fails and the kernel with every guide is ready, the director still never
