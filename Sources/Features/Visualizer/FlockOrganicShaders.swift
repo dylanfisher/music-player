@@ -77,6 +77,16 @@ enum FlockOrganicShaders {
         constant float organicAmongLight = 8.0;
         // A coiled helix's beads along its length (ADR 0335).
         constant float organicBeads = 12.0;
+        // The nova's core and its lobes' reach in shape radii and its lobing at rest
+        // (`NovaForm.Draw.rest`, ADR 0350), and its shell at rest (`ShapeMusic.novaRest`).
+        constant float3 organicNovaRest = float3(\(NovaForm.Draw.rest.core), \(NovaForm.Draw.rest.reach),
+                                                 \(NovaForm.Draw.rest.lobing));
+        constant float organicNovaShell = \(ShapeMusic.novaRest);
+        // What a whole throw of the nova's burst accelerates the flock out by, in shape radii
+        // a second squared over the field's strength, and the speed it lets the flock reach
+        // past the top, in shape radii a second.
+        constant float organicNovaThrow = 1.2;
+        constant float organicNovaTop = 4.0;
 
         // A particle's own numbers for the treatment, by its identity.
         static float organicNumber(uint id, uint which) {
@@ -283,6 +293,36 @@ enum FlockOrganicShaders {
             return guide;
         }
 
+        // How far the nova's burst throws its lobes toward `out`, a way from its center, 0 to 1
+        // (ADR 0350): a slow wave over the ways, turned with the spin about the axis, so each
+        // burst throws other lobes; the lobing sets how many and how sharp.
+        static float organicNovaLobe(float3 out, constant FlockUniforms &u) {
+            float spin = u.shapeParams.w;
+            float3 turned = float3(out.x, cos(spin) * out.y + sin(spin) * out.z,
+                                   cos(spin) * out.z - sin(spin) * out.y);
+            float lobing = saturate(organicNovaRest.z + u.nova.z);
+            float lobe = saturate(0.5 + 0.5 * organicWave(turned * mix(1.0, 2.4, lobing), 0.0, 4.7));
+            return pow(lobe, mix(0.7, 2.5, lobing));
+        }
+
+        // The nova's point nearest `q` (ADR 0350): on its core's surface, the core's radius the
+        // showing's with the bass's breath (`u.nova`), thrown out in lobes toward their reach as
+        // its shell's timer bursts (`u.shapeExtra.x`) and falling back with it. Its wells are
+        // twice a curve's width, so the core is a body round a hollow, as a sub-flock's ball
+        // is. The guide's direction is round the axis.
+        static float3 organicNova(float3 q, float R, constant FlockUniforms &u,
+                                  thread float3 &tangent, thread float &girth) {
+            girth = 2.0;
+            float core = organicNovaRest.x * R * (1.0 + u.nova.x);
+            float reach = max(organicNovaRest.y * R * (1.0 + u.nova.y), core);
+            float d = length(q);
+            float3 out = d > 1e-4 * R ? q / d : float3(0.0, 1.0, 0.0);
+            float burst = saturate((u.shapeExtra.x - organicNovaShell) / (1.0 - organicNovaShell));
+            float3 round = cross(float3(1.0, 0.0, 0.0), out);
+            tangent = length(round) > 1e-3 ? normalize(round) : float3(0.0, 1.0, 0.0);
+            return out * (core + (reach - core) * burst * organicNovaLobe(out, u));
+        }
+
         // A coiled helix strand's point at `t` along the axis and its slope (ADR 0335): the
         // strand at `start` plus the twist round an axis wound `G.y` turns along the length on
         // a coil of `G.x` shape radii, at `r` from it, looped `G.w` times round itself at
@@ -389,6 +429,7 @@ enum FlockOrganicShaders {
             if (kind == 6u) return organicMobius(q, R, u, tangent);
             if (kind == 8u) return organicCymatics(variant, q, R, u, tangent);
             if (kind == 14u) return organicSubFlocks(q, R, u, tangent, girth);
+            if (kind == 12u) return organicNova(q, R, u, tangent, girth);
             float angle = atan2(q.z, q.y);
             tangent = float3(0.0, -sin(angle), cos(angle));
             return float3(0.0, 0.55 * R * cos(angle), 0.55 * R * sin(angle));
@@ -484,6 +525,7 @@ enum FlockOrganicShaders {
                 force = -k * off - n * dot(v, n) * 2.0 * sqrt(k);
             }
             // Carried along the guide, each way on its own stretches, and swirled round it.
+            uint form = steerOneField ? steerFieldKind : kind;
             float way = organicWave(x * 0.7, D.y, 13.0) > 0.0 ? 1.0 : -1.0;
             float carry = R * organicCarry * u.organicD.x * way;
             float along = dot(v, tangent);
@@ -491,7 +533,7 @@ enum FlockOrganicShaders {
             force += cross(tangent, n) * strength * organicSwirl * d * inFlesh;
             // A coiled helix's beads (ADR 0335): a wave along its length that gathers the flock
             // at its nodes, which travel with the cover, by the showing's clumping.
-            if (u.organicF.w > 0.0 && (steerOneField ? steerFieldKind : kind) == 1u) {
+            if (u.organicF.w > 0.0 && form == 1u) {
                 float wave = organicBeads * shapeTau / (2.2 * R);
                 float phase = wave * local.x - 2.0 * D.y;
                 force -= tangent * strength * inFlesh * u.organicF.w * sin(phase) / wave;
@@ -515,6 +557,24 @@ enum FlockOrganicShaders {
             // The field's own speeds past the flock's top speed, so a slow top doesn't drag its
             // carry, swirl and fall back.
             hold.top = R * organicTop * max(inFlesh, inWide);
+            if (form == 12u) {
+                // The nova's core is carried one way all round, so it spins as one body; and its
+                // burst throws the body out from the core (ADR 0350), toward its lobes most and
+                // each particle at its own strength, so the flock leaves as streamers and falls
+                // back by the wells.
+                float3 spun = tangent * R * organicCarry * u.organicD.x * (1.0 - way) * strength
+                    * 0.1 * inFlesh;
+                float3 centered = local - warp;
+                float r = length(centered);
+                float3 out = centered / max(r, 1e-4 * R);
+                float reach = organicNovaRest.y * R * (1.0 + u.nova.y);
+                float own = 0.4 + 1.2 * organicNumber(id, 9u);
+                float thrown = u.nova.w * saturate(1.2 - r / max(reach, 1e-4));
+                float3 thrust = out * total * present * organicNovaThrow * R * own * thrown
+                    * (0.3 + 0.7 * organicNovaLobe(out, u));
+                hold.pull += (spun + thrust) * mix(0.5, 1.0, A.x);
+                hold.top += R * organicNovaTop * thrown;
+            }
             if (oneBody) {
                 // The whole flock feels the form, by its nearness: it streams along and round
                 // it and gathers toward it, and a frayed stretch's tight share dims.

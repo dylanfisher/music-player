@@ -653,6 +653,10 @@ extension Tune {
             "How far the song's low, middle and high bands weight the three standing waves "
                 + "whose nodes cymatics gathers on, so its surfaces shift as the mix does. The "
                 + "director gives hard music the most. 0 weights the three alike."
+        case .novaBurst:
+            "How hard the nova's burst on a kick throws its flock out from the core, to fall "
+                + "back after. The director gives hard music the most. 0 leaves the core and its "
+                + "lobes swelling with no throw."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

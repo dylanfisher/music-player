@@ -109,8 +109,8 @@ enum FlockShaders {
             float4 thrownPull;
             float4 voice;
             float4 voiceShape;
-            float4 stereoSides;
-            float4 stereoPan;
+            float4 stereoSides, stereoPan;
+            float4 nova;
         };
 
         struct Orb {

@@ -661,7 +661,7 @@ import simd
     }
 
     @Test func theUniformsHaveNoPadding() {
-        #expect(MemoryLayout<FlockUniforms>.size == 123 * 16 + 64)
+        #expect(MemoryLayout<FlockUniforms>.size == 124 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
 
@@ -831,13 +831,9 @@ import simd
         let collapsed = Float(samples.filter { $0 < 0.05 }.count) / Float(samples.count)
         // The takeover fills the frame by design; the rest stay tight.
         #expect(mean > 0.12, "\(mean)")
-        let tight = { #expect(formation == .takeover || framedMean < 0.3, "\(framedMean)") }
-        if formation == .nova {
-            // 0.30 to 0.32 over five seeds; held for the organic pass.
-            withKnownIssue("the nova's bursts spread the flock", isIntermittent: true) { tight() }
-        } else {
-            tight()
-        }
+        // The nova's bursts spread it to 0.30 to 0.32 as a shell of places; as a thrown body
+        // (ADR 0350) 0.16.
+        #expect(formation == .takeover || framedMean < 0.3, "\(framedMean)")
         #expect(collapsed < 0.1, "\(collapsed)")
         // The rings' pull gives near the clump line, so even they rarely dip under it.
         let unclumps = made.director.log.lines.filter { $0.contains("unclump") }

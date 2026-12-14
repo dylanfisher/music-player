@@ -46,7 +46,7 @@ package enum Tune: String, CaseIterable {
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs, trackCast
     case formationPull, shapeShare, formAndField, calmStructure, formationLight, edgeSwing,
-        coilFamily, cymaticsBands,
+        coilFamily, cymaticsBands, novaBurst,
         jetEntrainment, jetGirth, jetKink, jetBillows,
         terrainBend, terrainSaddle, terrainTwist, terrainWaves, terrainPulls, shapeProportions,
         bodyThrow
@@ -445,6 +445,9 @@ package enum Tune: String, CaseIterable {
         // How far the bands weight cymatics' standing waves (ADR 0332); the director moves it,
         // most on hard music.
         case .cymaticsBands: Self.number("Cymatics bands", .look, 0...1, 0.8)
+        // How hard a nova's burst throws its flock out from the core (ADR 0350); the director
+        // moves it, most on hard music.
+        case .novaBurst: Self.number("Nova burst", .look, 0...1, 0.8)
         // The share of the particles, by identity, that take a place on a shape (99u).
         case .shapeShare: Self.number("Shape share", .look, 0.1...1, 0.5)
         // The curl of the flock's own velocity fed back as a force.

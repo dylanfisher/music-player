@@ -37,6 +37,7 @@ import simd
     /// A field form under the treatment keeps every particle somewhere.
     @Test(arguments: [
         Formation.helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
+        .nova,
     ])
     func aFieldFormDrawsFinite(_ formation: Formation) throws {
         let made = try FlockShapeTests.live(
@@ -269,6 +270,75 @@ import simd
         #expect(apart > 1e-3, "the flock moved \(apart)")
     }
 
+    /// The nova's body (ADR 0350) reaches the steer kernel through `NovaForm`, `ShapeMusic`'s
+    /// burst, the Shape Proportions and Nova Burst values and the uniforms: with a showing
+    /// pinned at a wide core and far, sharp lobes and a kick every bar, the uniform's `nova` is
+    /// the lever times the offsets shown and Nova Burst times the burst's throw (CPU products,
+    /// within 1e-6), 0 with both at 0, and the flock stands elsewhere than with both at 0.
+    /// Fails if the uniform drops a value or the nova's guide or throw ignores it.
+    @Test func theNovasValuesReachTheKernel() throws {
+        func run(_ lever: Double, _ burst: Double) throws -> FlockRenderer {
+            let made = try FlockShapeTests.live(.nova, frames: 1, particles: 4_096, organic: true) {
+                $0.tuning[.director] = 1
+                $0.follow(track: OrganicStills.track("hard"), seed: 7)
+                $0.restingShapes.music.novaForm.pinned = .init(core: 0.5, reach: 1, lobing: 1)
+                $0.tuning[.shapeProportions] = lever
+                $0.tuning[.novaBurst] = burst
+            }
+            let source = OrganicStills.source("hard")
+            var shaping = AudioShaping()
+            var thrown = false
+            for frame in 1..<300 {
+                let commands = try #require(made.makeCommandBuffer())
+                let features = shaping.features(
+                    live: source(Double(frame) / 60), mode: .live,
+                    smoothingSeconds: made.tuning[.audioSmoothing], dt: 1.0 / 60)
+                made.encodeStep(features: features, dt: 1.0 / 60, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+                let step = try #require(made.lastStep)
+                let directed = DirectedTuning(
+                    base: made.tuning, direction: made.direction)
+                let body = made.director.shapes.music.novaBody
+                let shown = SIMD4(
+                    directed.float(.shapeProportions) * SIMD3(body.x, body.y, body.z),
+                    directed.float(.novaBurst) * body.w)
+                #expect(simd_length(step.nova - shown) <= 1e-6, "\(step.nova) against \(shown)")
+                if step.nova.w > 0 { thrown = true }
+            }
+            if burst > 0 { #expect(thrown, "no burst threw the flock") }
+            return made
+        }
+        let on = try run(1, 1)
+        let off = try run(0, 0)
+        let body = on.director.shapes.music.novaBody
+        #expect(body.x > 0.1 && body.y > 0.1 && body.z > 0.3, "the offsets shown \(body)")
+        #expect(try #require(off.lastStep).nova == .zero)
+        let apart = Self.farthest(try on.readPositions(), try off.readPositions())
+        print("NOVA farthest apart \(apart)")
+        #expect(apart > 1e-3, "the flock moved \(apart)")
+    }
+
+    /// With the organic treatment's prominence at 0 the nova is the old shell of places to the
+    /// bit (ADR 0350): its body's lane and Nova Burst reach nothing it draws, so a nova with
+    /// both at 0 steps every particle and light as one with them up. Fails if the places' path
+    /// or the light reads the nova's field values.
+    @Test func aNovaWithNoProminenceIsTheOldOne() throws {
+        let made = try [1.0, 0].map { value in
+            try FlockShapeTests.live(.nova, frames: 120, particles: Self.particles) {
+                $0.tuning[.shapeProportions] = value
+                $0.tuning[.novaBurst] = value
+            }
+        }
+        let steps = try made.map { try #require($0.lastStep) }
+        #expect(steps[0].organicA.x == 0)
+        #expect(steps[0].nova != .zero && steps[1].nova == .zero)
+        #expect(steps[0].shapeLook == steps[1].shapeLook)
+        #expect(try made[0].readPositions() == made[1].readPositions())
+        #expect(try made[0].readVelocities() == made[1].readVelocities())
+        #expect(try made[0].readLights() == made[1].readLights())
+    }
+
     /// The figure in the frame (ADR 0331) reads a field form where it stands, of its own
     /// radius, not the flock's ball: the helix on hard music, with the director on, is in the
     /// frame and measured off the flock's center by its stand.
@@ -420,7 +490,7 @@ import simd
     /// With the prominence at 0 the kernel with the fields' code steps as the one without it,
     /// from the same particles, to the rounding (ADR 0251): this stands in for the picture's
     /// digests, which the two don't keep bit for bit.
-    @Test(arguments: [Formation.helix, .landscape])
+    @Test(arguments: [Formation.helix, .landscape, .nova])
     func theFieldKernelStepsAsThePlainOneWithNoProminence(_ formation: Formation) throws {
         let made = try (0..<2).map { _ in
             try FlockShapeTests.live(

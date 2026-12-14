@@ -1504,6 +1504,19 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
      out of frame, as the owner's coil notes ask), not the whole view.
    - **The fur ball,** a force-side change measured on the torus knot and cymatics, kept only
      if `hardTechnoStaysTightWithoutCollapsing` holds.
+   - Result, the nova as a thrown body (ADR 0350): a field form whose guide is its core's
+     surface, 0.32 to 0.5 of a radius, thrown out in lobes as its shell's timer bursts; on a
+     burst the body takes a throw out from the core, each particle at its own strength and most
+     toward the lobes, and falls back by the wells; the core spins one way. `NovaForm` draws the
+     core, the lobes' reach and the lobing per showing, the bass swelling the core; Nova Burst
+     scales the throw. Framed as the sphere is, close and off the centre. Stills in
+     `.build/item11-12/nova-forces/` (before untreated, the old nova to the bit): before, the
+     flat disc on a haze and on 06 after the drop the old shell filling the frame as a flat
+     disc; after, on both tracks a large lit body in depth, warm and cool by side, off the
+     centre, and across the kick at 63.35 s lobes thrown out of it in streamers. On 06 the nova
+     never bursts before the drop at 55 s. The survey of every formation
+     (`.build/item11-12/drawn-survey/`) ranks what still reads drawn: the mirror, the
+     attractor, the tunnel, the columns on hard music, the rings on hard music, the sheets.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
    Implementation plan (ADR 0331). The legibility measures first, as logic each with a test
    and a named mutation; then the second wave's shapes that are still held by places

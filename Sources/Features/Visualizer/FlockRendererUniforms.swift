@@ -330,7 +330,7 @@ extension FlockRenderer {
             ShapeKind.radiusShare * Self.sphereRadius * (organic.a.x > 0 ? organic.size : 1), held)
         uniforms.shapeParams = shapeParams
         uniforms.shapeLook = Self.shapeLook(
-            look.shape.shapes, share: held, nova: shapeMusic.extra.x)
+            look.shape.shapes, share: held, nova: shapeMusic.extra.x, field: organic.a.x > 0)
         Self.encodeShapeMusic(&uniforms, shapeMusic)
         (
             uniforms.organicA, uniforms.organicB, uniforms.organicC, uniforms.organicD,
@@ -366,6 +366,11 @@ extension FlockRenderer {
         // And the attractor's flow (ADR 0303).
         uniforms.shapeForm.z = t.float(.shapeProportions) * shapeMusic.attractor.x
         uniforms.shapeForm.w = t.float(.shapeProportions) * shapeMusic.attractor.y
+        // And the nova's body and its burst's throw (ADR 0350).
+        let novaBody = shapeMusic.novaBody
+        uniforms.nova = SIMD4(
+            t.float(.shapeProportions) * SIMD3(novaBody.x, novaBody.y, novaBody.z),
+            t.float(.novaBurst) * novaBody.w)
         Self.encodeStructure(
             &uniforms, eased: formEased, measures: measures, shape: shape, ambience: ambience,
             pull: t.float(.formationPull), rings: rings, lever: t.float(.calmStructure),
@@ -422,12 +427,15 @@ extension FlockRenderer {
     /// up their separation as the shape comes in, unless every one is held: then none is free
     /// to keep the flock from emptying the frame (ADR 0260). Their light and shading come in
     /// with the shape too, so neither jumps on the first or the last frame of a fade.
-    static func shapeLook(_ shapes: ShapeMix, share: Float, nova: Float) -> SIMD4<Float> {
+    /// A nova under the organic treatment (`field`) is lit as the field it is (ADR 0350).
+    static func shapeLook(
+        _ shapes: ShapeMix, share: Float, nova: Float, field: Bool = false
+    ) -> SIMD4<Float> {
         let free = min(max((1 - share) / freeToEase, 0), 1)
         let weight = min(shapes.weights.sum(), 1)
         return SIMD4(
-            weight * free, shapes.first.kind.light(share: share, nova: nova),
-            shapes.second.kind.light(share: share, nova: nova), weight)
+            weight * free, shapes.first.kind.light(share: share, nova: nova, field: field),
+            shapes.second.kind.light(share: share, nova: nova, field: field), weight)
     }
 
     /// The audio-reactive shapes' music in the shader's uniforms (ADR 0260, wave 2).

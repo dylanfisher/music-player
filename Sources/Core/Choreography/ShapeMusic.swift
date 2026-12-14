@@ -24,6 +24,10 @@ package struct ShapeMusic {
         package var jetBend = SIMD4<Float>.zero
         /// The attractor's flow (ADR 0303, `LorenzForm.offsets`): x ρ less 28, y σ less 10.
         package var attractor = SIMD2<Float>.zero
+        /// The nova's body (ADR 0350, `NovaForm.offsets`): x its core and y its lobes' reach
+        /// over their rest less 1, z its lobing less its rest's; w the burst's throw, 1 as a
+        /// burst starts, falling to 0 as its shell reaches full.
+        package var novaBody = SIMD4<Float>.zero
 
         package init() {}
     }
@@ -34,7 +38,7 @@ package struct ShapeMusic {
     /// The nova's rise to its full shell, its fall back to rest, and its shell at rest.
     static let novaRise: Float = 0.35
     static let novaFall: Float = 1.6
-    static let novaRest: Float = 0.1
+    package static let novaRest: Float = 0.1
     /// The beats a nova waits after the last, a bar, and the drive under which none starts.
     static let novaBeats: Float = 4
     static let novaDrive: Float = 0.2
@@ -74,11 +78,15 @@ package struct ShapeMusic {
     /// The attractor's showings' flow, and whether it showed in the last frame.
     var lorenz: LorenzForm
     private var attractorShown = false
+    /// The nova's showings' body, and whether it showed in the last frame.
+    var novaForm: NovaForm
+    private var novaShown = false
 
     init(seed: UInt32 = 1) {
         subFlocks = SubFlocks(seed: seed)
         fountainJets = FountainJets(seed: seed)
         lorenz = LorenzForm(seed: seed)
+        novaForm = NovaForm(seed: seed)
     }
 
     /// A new track: the sub-flocks' loop reseeds once none shows, as a shape's variant does,
@@ -87,6 +95,7 @@ package struct ShapeMusic {
     mutating func reseed(_ seed: UInt32, showing: Bool) {
         fountainJets.reseed(seed)
         lorenz.reseed(seed)
+        novaForm.reseed(seed)
         guard !showing else { return }
         subFlocks = SubFlocks(seed: seed)
     }
@@ -104,6 +113,17 @@ package struct ShapeMusic {
         let x = min((seconds - novaRise) / fall, 1)
         return 1 - (1 - novaRest) * x * x
     }
+
+    /// The throw of a burst `seconds` after it started (ADR 0350): 1 at its start, falling to 0
+    /// as its shell reaches full, quickly at first, so the kick's moment throws hardest.
+    static func novaThrow(_ seconds: Float) -> Float {
+        guard seconds < novaRise else { return 0 }
+        let x = 1 - seconds / novaRise
+        return x * x
+    }
+
+    /// The nova's body and its burst's throw now (`Frame.novaBody`).
+    var novaBody: SIMD4<Float> { SIMD4(novaForm.offsets, Self.novaThrow(sinceNova)) }
 
     /// Steps a frame of `moment` with `mix` shown.
     mutating func advance(_ moment: ShapeDrive.Moment, mix: ShapeMix) -> Frame {
@@ -156,11 +176,19 @@ package struct ShapeMusic {
             if attractor, !attractorShown { lorenz.draw() }
             attractorShown = attractor
             lorenz.advance(dt: dt, intensity: moment.intensity, build: moment.build)
+            // And the nova its body.
+            let novaShows = kinds.contains(.nova)
+            if novaShows, !novaShown { novaForm.draw() }
+            novaShown = novaShows
+            novaForm.advance(dt: dt, intensity: moment.intensity, calm: moment.calm, bass: low)
         }
         subFlocks.advance(
             dt: dt, drive: moment.drive, busy: moment.arrangement, barBegan: moment.barBegan)
         var frame = Frame()
-        if kinds.contains(.nova) { frame.extra.x = nova }
+        if kinds.contains(.nova) {
+            frame.extra.x = nova
+            frame.novaBody = novaBody
+        }
         if kinds.contains(.attractor) || kinds.contains(.fountain) { frame.extra.y = speed }
         if kinds.contains(.attractor) { frame.attractor = lorenz.offsets }
         if kinds.contains(.fountain) {

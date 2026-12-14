@@ -49,10 +49,11 @@ package enum ShapeKind: Int, CaseIterable {
 
     /// What the light of a particle held to this shape is multiplied by, with `share` of the
     /// flock held: 1 until the share's light over the shape's cover passes `crowdedCover`'s.
-    /// A nova's cover follows its shell, `nova` 0 to 1, as a sphere's would.
-    package func light(share: Float, nova: Float) -> Float {
+    /// A nova's cover follows its shell, `nova` 0 to 1, as a sphere's would; as a field
+    /// (`field`, ADR 0350) its core is a body of the sphere's size and takes the sphere's cover.
+    package func light(share: Float, nova: Float, field: Bool = false) -> Float {
         let radius = Self.novaRadius(nova) * Self.radiusShare
-        let covered = self == .nova ? radius * radius : cover
+        let covered = self == .nova ? (field ? Self.sphere.cover : radius * radius) : cover
         return min(1, covered / (max(share, 1e-3) * Self.crowdedCover))
     }
 }

@@ -608,12 +608,12 @@ extension Formation {
         // The jet and the terrains take the field forms' frame and light, their forces their
         // own (ADR 0287).
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .columns, .fountain,
-            .waveTerrain, .landscape, .cymatics, .subFlocks:
+            .waveTerrain, .landscape, .cymatics, .subFlocks, .nova:
             .object
         case .sheets, .lattice, .rings: .field
         // The shapes held by places, whose places the treatment would only loosen or empty,
         // until each has a field of its own.
-        case .tunnel, .attractor, .nova: nil
+        case .tunnel, .attractor: nil
         case .director, .ribbons, .field, .vortex, .shells, .cells, .mirror, .takeover: nil
         }
     }
@@ -645,8 +645,9 @@ extension ShapeKind {
         case .sphere: SIMD3(0.5, 1, 0.6)
         case .torus: SIMD3(0.5, 0.9, 0.8)
         case .mobius: SIMD3(0.5, 0.8, 0.8)
-        case .tunnel, .cymatics, .waveTerrain, .landscape, .attractor, .nova, .fountain,
-            .subFlocks:
+        // The nova's core bends as a sphere's surface does, its lumps its own (ADR 0350).
+        case .nova: SIMD3(0.5, 1, 0.6)
+        case .tunnel, .cymatics, .waveTerrain, .landscape, .attractor, .fountain, .subFlocks:
             SIMD3(0.5, 0.5, 0.5)
         }
     }
@@ -655,7 +656,8 @@ extension ShapeKind {
     /// through, with no places: the kinds whose guide's nearest point is cheap to find.
     package var organicField: Bool {
         switch self {
-        case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks:
+        case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
+            .nova:
             true
         default: false
         }
@@ -669,7 +671,7 @@ extension ShapeKind {
     var organicFramed: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .fountain, .waveTerrain,
-            .landscape, .cymatics, .subFlocks:
+            .landscape, .cymatics, .subFlocks, .nova:
             true
         default: false
         }

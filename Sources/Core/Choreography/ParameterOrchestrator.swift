@@ -59,6 +59,8 @@ struct ParameterOrchestrator {
         var coilFamily: Float = 0
         // Cymatics' modes weighted by the bands (ADR 0332).
         var cymaticsBands: Float = 0
+        // The nova's burst's throw (ADR 0350).
+        var novaBurst: Float = 0
         var burstKick: Float = 0
         var burstSeconds: Float = 0
         var burstSpeed: Float = 0
@@ -147,6 +149,7 @@ struct ParameterOrchestrator {
                 case .edgeSwing: edgeSwing
                 case .coilFamily: coilFamily
                 case .cymaticsBands: cymaticsBands
+                case .novaBurst: novaBurst
                 case .burstKick: burstKick
                 case .burstSeconds: burstSeconds
                 case .burstSpeed: burstSpeed
@@ -229,6 +232,7 @@ struct ParameterOrchestrator {
                 case .edgeSwing: edgeSwing = newValue
                 case .coilFamily: coilFamily = newValue
                 case .cymaticsBands: cymaticsBands = newValue
+                case .novaBurst: novaBurst = newValue
                 case .burstKick: burstKick = newValue
                 case .burstSeconds: burstSeconds = newValue
                 case .burstSpeed: burstSpeed = newValue
@@ -678,6 +682,10 @@ struct ParameterOrchestrator {
         Spec(
             tune: .cymaticsBands, calmFactor: 0.6...0.9, hardFactor: 1...1.25,
             wanderSeconds: 130),
+        // The nova's burst's throw (ADR 0350), last for the same reason: whole on hard music,
+        // whose kicks throw it, and less on calm music, whose nova mostly breathes.
+        Spec(
+            tune: .novaBurst, calmFactor: 0.5...0.8, hardFactor: 1...1.25, wanderSeconds: 120),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.
