@@ -291,6 +291,10 @@ package struct ShapeOrganic {
         package var form = SIMD4<Float>.zero
         /// What the shape's radius is multiplied by.
         package var size: Float = 1
+        /// The size the camera's distance stands in, eased: a form read whole that gives way
+        /// shrinks in a beat, and the camera follows its radius out over `viewSeconds`
+        /// instead of closing in with it (ADR 0332).
+        var formSize: Float = 1
         /// What the camera's distance is multiplied by, and how far its framing turns to look
         /// down the form's axis, 0 to 1 (`View`).
         package var distance: Float = 1
@@ -316,7 +320,7 @@ package struct ShapeOrganic {
 
         /// The field form's radius in world units in a flock of `sphereRadius`.
         func formRadius(sphereRadius: Float) -> Float {
-            ShapeKind.radiusShare * sphereRadius * size
+            ShapeKind.radiusShare * sphereRadius * formSize
         }
 
         /// No treatment: the forms as before ADR 0276.
@@ -362,6 +366,7 @@ package struct ShapeOrganic {
     /// the mix, which the distance follows the form by, and the eased calm share.
     private var formRadii: Float = View.oblique.radii
     private var fieldShare: Float = 0
+    private var framedSize: Float = 1
     private var calmness: Float = 0
     /// The calm camera's journey for the track and how far into it the showing is: the
     /// clock starts at each showing of a field form and runs by the calm share, so the
@@ -552,6 +557,8 @@ package struct ShapeOrganic {
         calmness += (calmAim - calmness) * SongCues.share(dt, Self.calmSeconds)
         formRadii += (radiiAim - formRadii) * SongCues.share(dt, Self.viewSeconds)
         fieldShare += (field - fieldShare) * SongCues.share(dt, Self.viewSeconds)
+        let sizeAim = 1 + field * amount * (value(.size) - 1)
+        framedSize += (sizeAim - framedSize) * SongCues.share(dt, Self.viewSeconds)
         let turnAim =
             flowSign * (Self.leastTurn + Self.turnPerFlow * value(.flow)) * calmness * fieldShare
         turn += (turnAim - turn) * SongCues.share(dt, Self.turnSeconds)
@@ -585,7 +592,7 @@ package struct ShapeOrganic {
             bend: amount * terrain.bend,
             waves: TerrainBend.restWaves + amount * (terrain.waves - TerrainBend.restWaves),
             form: amount * proportions.offsets,
-            size: 1 + field * amount * (value(.size) - 1),
+            size: sizeAim, formSize: framedSize,
             distance: 1 + amount * (camera.x - 1), alongAxis: amount * camera.y,
             formRadii: formRadii, follow: amount * fieldShare, turn: amount * turn)
     }

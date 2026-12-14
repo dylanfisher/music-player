@@ -63,3 +63,7 @@ picture.
 - The tests that read cymatics' places (`FlockMusicShapeTests.eachShapeTakesTheFlockToItsFigure`
   and `aCymaticsNoteChangeMovesTheFlockSmoothly`, the legibility measures) run untreated and
   read the plate as before.
+- The camera frames a form read whole in its eased size (`ShapeOrganic.Frame.formSize`), not
+  the size it is drawn at. The form shrinks within a beat when a drop's morph takes it away,
+  and the camera used to close in with it before easing back out to the look's distance, a dip
+  under 0.6 of the whole form's distance, which a morph's camera must not make.
