@@ -432,6 +432,21 @@ struct HitStills {
         return text
     }
 
+    /// The own read (ADR 0328) of `kind`'s hits after the settling seconds, the run `on`
+    /// against the run `without` its answer, named `off`.
+    static func ownLine(
+        _ kind: HitResponse.Kind, hits: [HitResponse.Kind: [Double]], on: [Float],
+        without: [Float], off: String
+    ) -> String {
+        let settled = (hits[kind] ?? []).filter { $0 >= Synthetic.settleSeconds }
+        let figure = HitResponse.ownFigure(
+            settled, motion: on, without: without, framesPerSecond: fps)
+        return String(
+            format:
+                "\nown read of the %@s against %@ (ADR 0328): %d hits, reads %.2f, null %.2f, median response %.2f\n",
+            kind.rawValue, off, figure.hits, figure.reads, figure.nullReads, figure.medianResponse)
+    }
+
     /// Where the kick's waves, the low pulses and the snare's sweeps of a run with every lever
     /// on landed.
     static func firedText(
@@ -468,6 +483,7 @@ struct HitStills {
         let strip = Self.stripRange(hit)
         var sheet: [[DropStills.Still]] = []
         var lines: [(String, String)] = []
+        var motions: [String: [Float]] = [:]
         var fired = ""
         let lever = Self.middleLever
         let (middle, middleOn, pushes) =
@@ -486,6 +502,7 @@ struct HitStills {
                 folder: out.appendingPathComponent("\(id)-strip", isDirectory: true))
             guard tableSeconds != nil else { continue }
             let motion = result.motion.motion
+            motions[name] = motion
             let seconds = Date().timeIntervalSince(started)
             lines.append(
                 (
@@ -509,6 +526,9 @@ struct HitStills {
                     format: "%@, %d particles, the first %.0f s; the trackers heard %@\n", id,
                     Self.particles, tableSeconds, counts.joined(separator: ", "))
                 + Self.tables(lines) + fired + Self.readsNote
+                + Self.ownLine(
+                    kind, hits: hits, on: motions["on"] ?? [], without: motions[middle] ?? [],
+                    off: middle)
             try text.write(
                 to: out.appendingPathComponent("\(id)-table.txt"), atomically: true,
                 encoding: .utf8)
@@ -541,11 +561,15 @@ extension HitStills {
         let features = CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps)
         let lever = try #require(
             Tune(rawValue: Self.environment["VISUALIZER_HIT_LEVER"] ?? "buildRise"))
-        func run(zeroed: [Tune], strip: [Int]?) throws -> (strip: [(Int, [Float])], fired: Fired) {
+        // The breath's own read needs every frame drawn, for the motion.
+        let measures = lever == .pulseBreath && Self.environment["VISUALIZER_HIT_AT"] != nil
+        func run(zeroed: [Tune], strip: [Int]?, drawsAll: Bool = false) throws -> (
+            strip: [(Int, [Float])], fired: Fired, motion: [Float]
+        ) {
             let result = try Self.run(
                 features, map: loaded.cache.map, track: loaded.identity, seed: loaded.seed,
-                on: Self.allTunes, zeroed: zeroed, strip: strip, drawsAll: false)
-            return (result.strip, result.fired)
+                on: Self.allTunes, zeroed: zeroed, strip: strip, drawsAll: drawsAll)
+            return (result.strip, result.fired, result.motion.motion)
         }
         let span: ClosedRange<Int>
         var curve = ""
@@ -588,8 +612,12 @@ extension HitStills {
         var sheet: [[DropStills.Still]] = []
         var text =
             "\(id), \(Self.particles) particles, frames \(span), \(lever.rawValue) at 0 below\n"
+        var motions: [[Float]] = []
+        var beats: [Double] = []
         for (name, zeroed) in [("on", [Tune]()), ("\(lever.rawValue) 0", [lever])] {
-            let result = try run(zeroed: zeroed, strip: frames)
+            let result = try run(zeroed: zeroed, strip: frames, drawsAll: measures)
+            motions.append(result.motion)
+            if beats.isEmpty { beats = Self.wholeBeats(result.fired.breaths, in: span) }
             sheet += try Self.rows(
                 result.strip, hit: Double(span.lowerBound) / Self.fps, name: name,
                 folder: out.appendingPathComponent("\(id)-span", isDirectory: true))
@@ -602,6 +630,15 @@ extension HitStills {
             }
         }
         text += curve
+        if measures {
+            let figure = HitResponse.ownFigure(
+                beats, motion: motions[0], without: motions[1], framesPerSecond: Self.fps)
+            text += String(
+                format:
+                    "\nown read of the beats in the span with a whole breath, against %@ 0 (ADR 0328): %d beats, reads %.2f, null %.2f, median response %.2f\n",
+                lever.rawValue, figure.hits, figure.reads, figure.nullReads,
+                figure.medianResponse)
+        }
         try text.write(
             to: out.appendingPathComponent("\(id)-span.txt"), atomically: true, encoding: .utf8)
         print(text)
@@ -614,6 +651,17 @@ extension HitStills {
                     id, Double(span.lowerBound) / Self.fps, Double(span.upperBound) / Self.fps,
                     extra.count, lever.rawValue)),
             to: out.appendingPathComponent("\(id)-span.png", isDirectory: false))
+    }
+}
+
+extension HitStills {
+    /// The seconds of each beat in `span`'s frames where the breath (`Fired.breaths`: size,
+    /// phase, beat) is whole: the frames its phase wraps on.
+    static func wholeBeats(_ breaths: [SIMD3<Float>], in span: ClosedRange<Int>) -> [Double] {
+        span.filter {
+            $0 > 0 && $0 < breaths.count && breaths[$0].x > 0.9
+                && breaths[$0].y < breaths[$0 - 1].y
+        }.map { Double($0) / fps }
     }
 }
 
