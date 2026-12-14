@@ -1673,6 +1673,51 @@ earlier rounds' "M1 Pro" meant this same machine.
 for two pipelines each, and the splat's gather (the backlog's item 5). Next: what makes the
 splat's runs bimodal, which is in every state.
 
+### The lane's twentieth round: the knot's and the landscape's kernels (2026-12-14)
+
+The phase tip, 5ed4985f, read within the noise of 44a5207b's three runs. All rows below are
+from mbp2021, three runs a side, mean / p95 / worst ms, and frames over 8.33 of 240.
+
+**The steer pass attributed by interleaved blocks.** `VISUALIZER_PERF_STEER_OFF` timed 120
+frames with each feature off, one after another, so the drift of a director-run state's look
+over those frames put ±0.3 to 0.5 ms on features that weren't up. It now times blocks of 32
+frames with the feature off between blocks with nothing off, none-off-off-none twice, and blits
+the particles back after each block. Off against itself it reads 0.03 ms with the director
+off and up to 0.12 with it on. ms saved at 3456×2234, for shape (the torus knot), landscape,
+helix, sphere, hard and burst:
+
+| Off | shape | landscape | helix | sphere | hard | burst |
+|---|---|---|---|---|---|---|
+| the shape library | 3.02 | 2.38 | 1.93 | 1.72 | 0 | 0 |
+| organic | 2.25 | 0.21 | 1.53 | 1.35 | 0 | 0 |
+| orbs | 0.76 | 0.64 | 0.93 | 0.71 | 1.14 | 0.94 |
+| one body | 0.13 | 0.25 | 0.23 | 0.17 | 0.52 | 0.79 |
+| noise | 0.19 | 0.12 | 0.35 | 0.24 | 0.31 | 0.24 |
+| everything | 4.21 | 3.55 | 3.73 | 3.60 | 3.61 | 3.83 |
+
+The layers, planets, wave, slime, species and haze each cost 0.05 to 0.4. The kick's waves, the
+thump, snare, rise, release, hat, breath, melody path, limits, parts, firm and fountain read
+within the noise.
+
+**Kept: a steer kernel with the torus knot's guide alone,** as the helix and the sphere have,
+picked where the only field form up is the knot, with its mingle twin: 18 steer pipelines.
+
+| Row | Before | After |
+|---|---|---|
+| shape 3456×2234 | 9.66 / 10.29 / 10.58, 240 | 8.92 / 9.65 / 9.89, 236 |
+| shape 5120×2880 | 10.86 / 11.47 / 11.88, 240 | 10.16 / 10.91 / 11.36, 240 |
+
+The steer went from 5.63 to 5.00 ms at 3456. Threads a group stayed at 384: the gain is the
+other guides' code compiled out. As with the sphere, the compiler orders the knot's arithmetic
+otherwise: one step from the same particles at 4,096 on the M5 Max is 3.0e-8 apart in position,
+3.8e-7 in velocity and 2.4e-4 in light, and at 200,000 8.9e-8, 5.4e-6 and 9.8e-4, the mean
+velocity 5.8e-9 apart. That is the sphere's order, so the knot is held to the sphere's bounds
+(`theKnotKernelStepsAsTheFieldOnlyOne`, 1e-7, 5e-6, 1e-3 at 4,096), and
+`theKernelSwitchIsInvisibleInAFade` plays its fade into the knot too, to the sphere's fade
+bounds: at the knot kernel's first step 6e-8 worst on the M5 Max. The shape row's digests
+differ, every other row's match. The knot's kernel compiled with the helix's guide in its place
+fails both tests.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs

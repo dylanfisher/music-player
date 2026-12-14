@@ -8,9 +8,9 @@ package struct SteerKernel: Hashable, Sendable {
     /// Which specialization: without the shape library's code, for a frame with no shape up,
     /// and with it, wave 1's shapes alone or the audio-reactive ones too, each without the
     /// field forms' code and with it, and with the field forms' code alone, without the
-    /// places', and that with the helix's guide alone or the sphere's.
+    /// places', and that with the helix's guide alone, the sphere's or the torus knot's.
     package enum Variant: Int, CaseIterable, Sendable {
-        case plain, shapes, music, field, musicField, fieldOnly, helix, sphere
+        case plain, shapes, music, field, musicField, fieldOnly, helix, sphere, knot
     }
 
     package var variant: Variant
@@ -29,9 +29,8 @@ package struct SteerKernel: Hashable, Sendable {
     /// and those beside a field form.
     package static let ordered: [SteerKernel] =
         [SteerKernel(.plain), SteerKernel(.plain, mingle: true)]
-        + [Variant.shapes, .fieldOnly, .helix, .sphere, .field, .music, .musicField].flatMap {
-            [SteerKernel($0), SteerKernel($0, mingle: true)]
-        }
+        + [Variant.shapes, .fieldOnly, .helix, .sphere, .knot, .field, .music, .musicField]
+        .flatMap { [SteerKernel($0), SteerKernel($0, mingle: true)] }
     package static let all = Set(ordered)
 
     /// The variant for the shader's shape kinds and weights, as the uniforms carry them, with
@@ -40,7 +39,8 @@ package struct SteerKernel: Hashable, Sendable {
     /// either slot, the one with theirs; with a field form in either slot and the prominence
     /// over 0, as `shapeHold` reads them, the one with the fields'; and with fields and no
     /// shape of places up, the one with the fields' code alone, or with no field form but the
-    /// helix up, the helix's, or but the sphere, the sphere's.
+    /// helix up, the helix's, or but the sphere, the sphere's, or but the torus knot, the
+    /// knot's.
     package static func variant(kinds: SIMD4<Float>, weights: SIMD2<Float>, field prominent: Bool)
         -> Variant
     {
@@ -56,7 +56,8 @@ package struct SteerKernel: Hashable, Sendable {
             !isField(kinds.x, other: form) && !isField(kinds.z, other: form)
         }
         if alone(.helix) { return .helix }
-        return alone(.sphere) ? .sphere : .fieldOnly
+        if alone(.sphere) { return .sphere }
+        return alone(.torusKnot) ? .knot : .fieldOnly
     }
 
     /// Every kernel a flock may step with while its shapes are among `kinds`, in either slot
@@ -94,9 +95,9 @@ package struct SteerKernel: Hashable, Sendable {
         return fieldKinds[Int(kind + 0.5)]
     }
 
-    /// Whether the uniforms' `kind` is a field form other than `form`. The helix and the
-    /// sphere have kernels of their own: the galaxy's and the torus's guides compiled alone
-    /// round a step's velocities up to 7e-7 and 1e-5 from the fields' kernel's.
+    /// Whether the uniforms' `kind` is a field form other than `form`. The helix, the sphere
+    /// and the torus knot have kernels of their own: the galaxy's and the torus's guides
+    /// compiled alone round a step's velocities up to 7e-7 and 1e-5 from the fields' kernel's.
     private static func isField(_ kind: Float, other form: ShapeKind) -> Bool {
         isField(kind) && Int(kind + 0.5) != form.rawValue
     }

@@ -435,7 +435,7 @@ import simd
     /// form in either slot with the prominence over 0. Without it, its registers cost every
     /// particle of a shape of places, and the places' code costs a field form alone, so with
     /// no shape of places up the kernel has the fields' code alone, and with no field form but
-    /// the helix up, the helix's guide alone (ADR 0251).
+    /// the helix up, the sphere or the torus knot, its guide alone (ADR 0251).
     @Test func onlyAFieldFormRunsTheKernelWithTheFields() throws {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1024)
         let pipelines = try FlockPipelines.forDevice(made.device)
@@ -461,7 +461,10 @@ import simd
                         : alone(.helix)
                             ? pipelines.helixSteerPipeline
                             : alone(.sphere)
-                                ? pipelines.sphereSteerPipeline : pipelines.fieldOnlySteerPipeline
+                                ? pipelines.sphereSteerPipeline
+                                : alone(.torusKnot)
+                                    ? pipelines.knotSteerPipeline
+                                    : pipelines.fieldOnlySteerPipeline
                     let expected =
                         music
                         ? (field ? pipelines.musicFieldSteerPipeline : pipelines.musicSteerPipeline)
@@ -586,6 +589,23 @@ import simd
         try Self.expectStepAlike(made, within: Self.sphereRounding)
     }
 
+    /// The torus knot alone steps on the kernel with its guide alone as on the one with every
+    /// field form's guide, from the same particles, to the sphere's rounding (ADR 0251): its
+    /// guide's arithmetic too is ordered otherwise with the others compiled out. Measured one
+    /// step at 4,096 on an M5 Max: positions 3.0e-8, velocities 3.8e-7, lights 2.4e-4. The
+    /// knot's kernel compiled with the helix's guide fixed in its place fails it.
+    @Test func theKnotKernelStepsAsTheFieldOnlyOne() throws {
+        let made = try (0..<2).map { _ in
+            try FlockShapeTests.live(.torusKnot, frames: 30, particles: 4_096, organic: true)
+        }
+        let u = try #require(made[0].lastStep)
+        let pipelines = try FlockPipelines.forDevice(made[0].device)
+        #expect(pipelines.steer(for: u) === pipelines.knotSteerPipeline)
+        made[0].steerKernel = { pipelines, _ in pipelines.knotSteerPipeline }
+        made[1].steerKernel = { pipelines, _ in pipelines.fieldOnlySteerPipeline }
+        try Self.expectStepAlike(made, within: Self.sphereRounding)
+    }
+
     /// Steps the two renderers once and expects their particles alike to the rounding.
     static func expectStepAlike(
         _ made: [FlockRenderer],
@@ -621,11 +641,16 @@ import simd
     /// neighbours'. A pick a frame late, the knot's kernel for the frame the helix enters,
     /// put a particle 0.066 apart in that frame; one keyed to the first slot alone did the
     /// same, 6.9 apart three frames on, and as the helix left the first slot the mean jumped
-    /// 2.7 times its neighbours'. The sphere, with a kernel of its own too, is held to its own
-    /// rounding there.
-    @Test(arguments: [Formation.helix, .sphere])
+    /// 2.7 times its neighbours'. The sphere and the torus knot, with kernels of their own
+    /// too, are held to the sphere's rounding there.
+    @Test(arguments: [Formation.helix, .sphere, .torusKnot])
     func theKernelSwitchIsInvisibleInAFade(_ formation: Formation) throws {
-        let field = formation == .sphere ? ShapeKind.sphere : .helix
+        let field: ShapeKind =
+            switch formation {
+            case .sphere: .sphere
+            case .torusKnot: .torusKnot
+            default: .helix
+            }
         let made = try (0..<2).map { _ in
             try FlockShapeTests.live(formation, frames: 30, particles: 4_096, organic: true)
         }
@@ -661,13 +686,15 @@ import simd
                 : knot > 0
                     ? pipelines.fieldSteerPipeline
                     : field == .sphere
-                        ? pipelines.sphereSteerPipeline : pipelines.helixSteerPipeline
+                        ? pipelines.sphereSteerPipeline
+                        : field == .torusKnot
+                            ? pipelines.knotSteerPipeline : pipelines.helixSteerPipeline
             #expect(clock.picked === expected, "frame \(frame): knot at \(knot)")
             clock.frame += 1
             let now = try made[0].readVelocities()
             let apart = Self.farthest(now, try made[1].readVelocities())
-            if field == .sphere {
-                // Up to the sphere kernel's first step, from the same particles; past it the
+            if field != .helix {
+                // Up to the sphere's or the knot's kernel's first step, from the same particles; past it the
                 // two flocks part as any rounding grows.
                 if frame <= alone {
                     let mean = Self.meanApart(now, try made[1].readVelocities())
