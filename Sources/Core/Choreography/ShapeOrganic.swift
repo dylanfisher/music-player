@@ -354,7 +354,7 @@ package struct ShapeOrganic {
     /// The field forms that await the owner's stills (ADR 0351): a look the director already
     /// picks keeps its pick and shows as it was, its field form held back, until the owner
     /// passes the stills and the kind leaves this set. The one place they wait.
-    static let awaitingStills: Set<ShapeKind> = [.pillars, .hoops]
+    static let awaitingStills: Set<ShapeKind> = [.pillars]
     /// Shows the forms awaiting their stills: the stills harness and the tests pin it on.
     var showsAwaiting = false
     /// The kinds shown untreated for now: those awaiting their stills, unless `showsAwaiting`.

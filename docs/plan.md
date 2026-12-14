@@ -1657,8 +1657,8 @@ and `field-after/`.
        way and wobbling, so they pass through each other in depth; tilts and radii drawn per
        showing, the radii breathing with the bass.
      - Framed whole from outside, 0.7 rad off the axis.
-     - Untreated, the old rings, to the bit; while the hoops await the owner's stills the
-       director's rings show as before.
+     - Untreated, the old rings, to the bit. The hoops waited for the owner's stills; he
+       passed them on calm and hard at 12 s.
      - Stills in `.build/item11-12/columns-rings/rings/`: before, a stacked striped ball on
        black; after, on hard at 12 s two hoops of two sizes crossing in depth, warm and cool.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).

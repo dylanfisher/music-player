@@ -45,7 +45,8 @@ y lanes: no new lane.
 **In the rebuilt forms' kernel**, beside the other rebuilt guides, so no other kernel changes.
 
 **The hoops await the owner's stills** (`ShapeOrganic.awaitingStills`), as the pillars do: the
-director's rings keep their older treatment and show as they did.
+director's rings keep their older treatment and show as they did. The owner passed them on calm
+and hard music at 12 s, and the hoops have left the list.
 
 ## Alternatives considered
 
@@ -58,7 +59,14 @@ director's rings keep their older treatment and show as they did.
   off it a quarter turn round. A cut's shots take none of them (`shotViews`).
 - The pillars' tests now take the rings too: `theColumnsAndRingsGiveWayToTheirFields` (wiring)
   and `columnsAndRingsWithNoFieldAreTheOldOnes` (exactness, untreated and while waiting).
-  `anOlderFormationIsTheSameOnOrOff` holds the hoops back as it does the pillars.
+  `anOlderFormationIsTheSameOnOrOff` held the hoops back as it does the pillars. Once the hoops
+  passed, the rings left its list and the treated case of the exactness test, which take the
+  older treatment only while a field form waits: treated, the rings are their hoops.
+- `AmbienceGPUTests.theLitShareHoldsOnACalmSignal` (soak), held to the rings as "Powder Fog"
+  showed them, pins the treatment off. With the hoops shown its lit share measured a median of
+  0.47 against its 0.75 bound: a figure framed whole on black, whose free flock the treatment
+  darkens, as every field form framed whole leaves black round it. With the hoops waiting, or
+  the treatment off, it passes.
 - Stills in `.build/item11-12/columns-rings/rings/`. On hard music at 12 s two hoops of two
   sizes cross in depth, lit warm and cool; on hard at 30 s on 06, as for the mirror and the
   pillars, the frame is a dim haze.
