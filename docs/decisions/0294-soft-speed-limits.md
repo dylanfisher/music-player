@@ -327,6 +327,18 @@ grid's guard 0.048 against the hard clamp's 0.023. With the coast on a hit or ca
   `hardTechnoStaysTightWithoutCollapsing` also fails on the tunnel (occupancy 0.117 against
   its 0.12 floor; the sphere 0.122).
 
+**At Headroom 2.** Headroom 3 is not taken: `calmStaysUnderTheCeilingAndAFewStillRun` is
+written for 2, and the tunnel's 0.12 floor stands. With the default on at Headroom 2 the even
+spread failed `theSlimeGathersTheFlockIntoVeins` (0.707 against 0.701); along the square
+again (78c5e2bd) the five claims, `calmStays`, the lit share and the soft speed tests pass.
+Speeds, off against on: Breathe 1.93 to 1.94 (median 0.4627 to 0.4658), Incandescent 3.39 to
+3.22 (median 0.2659 to 0.2386), Louder 1.89 to 2.03 (median 0.5967 to 0.5957). The default
+stays off for one claim: `hardTechnoStaysTightWithoutCollapsing` on the tunnel, 0.1170 against
+0.12 (the sphere 0.1221; off 0.1216 and 0.1244). The knee causes it: with Speed Knee at 1
+the tunnel reads 0.1218 and the sphere 0.1247, while no coast (0.1169) or every ceiling at the
+pace (0.1165) changes nothing. At Force Scale 1 the knee holds a loud bulk under its pace,
+slower than the hard clamp holds it, and the tunnel's flock is tighter for it.
+
 ## Consequences
 
 - With soft limits on, the director's top speed on calm music is higher than with them off

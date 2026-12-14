@@ -1013,6 +1013,10 @@ Landed before the items, on 2026-12-12, to d5c4bc65. `./scripts/check --changed`
    default is still off: Breathe's 2.06 is short of 2.2, and every coast that reaches 2.2 there
    fails the slime's veins at Force Scale 1; at Headroom 3 `calmStaysUnderTheCeilingAndAFewStillRun`
    and the tunnel's `hardTechnoStaysTightWithoutCollapsing` fail too.
+   Headroom 3 is not taken (`calmStays` is written for 2). At Headroom 2, with the fast
+   ceilings along the square again (78c5e2bd), every claim passes with the default on but
+   the tunnel's tightness, 0.1170 against 0.12, which the knee causes (0.1218 with Speed Knee
+   1); the default stays off until the knee is settled.
 7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
    Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 landed as ADR 0306 and the rain's re-entry fix.
    An audit found four more places where the picture changes in one frame. One commit each, each
