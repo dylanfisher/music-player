@@ -164,8 +164,8 @@ final class FlockPipelines: @unchecked Sendable {
         case now
         /// Alongside, by the `Compile` made for the device and the library, started once
         /// the init's own compiles are done.
-        /// The compile takes the source the library came from, which the mirror's planes'
-        /// kernel compiles again with `planesOptions`.
+        /// The compile takes the source the library came from, which the rebuilt forms'
+        /// kernel compiles again with `rebuiltOptions`.
         case alongside(@Sendable (MTLDevice, MTLLibrary, String) -> FlockSteerPipelines.Compile)
     }
 
@@ -214,15 +214,15 @@ final class FlockPipelines: @unchecked Sendable {
         fadePipeline = try Self.fade(in: library, device: device)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
         let source = compiledTiles ? FlockShaders.tileSource : FlockShaders.source
-        var planesLibrary: MTLLibrary?
+        var rebuiltLibrary: MTLLibrary?
         func steer(_ kernel: SteerKernel) throws -> MTLComputePipelineState {
             var from = library
-            if kernel.variant == .planes {
-                let planes =
-                    try planesLibrary
-                    ?? device.makeLibrary(source: source, options: Self.planesOptions())
-                planesLibrary = planes
-                from = planes
+            if kernel.variant == .rebuilt {
+                let rebuilt =
+                    try rebuiltLibrary
+                    ?? device.makeLibrary(source: source, options: Self.rebuiltOptions())
+                rebuiltLibrary = rebuilt
+                from = rebuilt
             }
             return try device.makeComputePipelineState(
                 function: from.makeFunction(
@@ -340,10 +340,11 @@ final class FlockPipelines: @unchecked Sendable {
         return options
     }
 
-    /// The compile options of the library the mirror's planes' kernel comes from (ADR 0351).
-    static func planesOptions() -> MTLCompileOptions {
+    /// The compile options of the library the rebuilt forms' kernel comes from: the mirror's
+    /// planes and the tunnel's walls (ADR 0351, 0352).
+    static func rebuiltOptions() -> MTLCompileOptions {
         let options = compileOptions(accents: false)
-        options.preprocessorMacros = [FlockOrganicShaders.planesMacro: NSNumber(value: 1)]
+        options.preprocessorMacros = [FlockOrganicShaders.rebuiltMacro: NSNumber(value: 1)]
         return options
     }
 
@@ -385,7 +386,7 @@ final class FlockPipelines: @unchecked Sendable {
             case .sphere: (true, false, true, false, .sphere)
             case .knot: (true, false, true, false, .torusKnot)
             case .landscape: (true, true, false, true, .landscape)
-            case .planes: (true, true, true, true, nil)
+            case .rebuilt: (true, true, true, true, nil)
             }
         return steerConstants(
             shapes: shapes, music: music, field: field, places: places, kind: kind,
@@ -427,5 +428,5 @@ final class FlockPipelines: @unchecked Sendable {
     var landscapeSteerPipeline: MTLComputePipelineState? {
         steers.pipeline(SteerKernel(.landscape))
     }
-    var planesSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.planes)) }
+    var rebuiltSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.rebuilt)) }
 }

@@ -24,20 +24,49 @@ import simd
         }
     }
 
-    /// The shapes held by places draw bit for bit the same with the treatment on or off.
-    @Test(arguments: [Formation.tunnel])
-    func aShapeOfPlacesIsTheSameOnOrOff(_ formation: Formation) throws {
-        let on = try FlockShapeTests.live(
-            formation, frames: 240, particles: Self.particles, organic: true)
-        let off = try FlockShapeTests.live(
-            formation, frames: 240, particles: Self.particles, organic: false)
-        #expect(try on.readPositions() == off.readPositions())
+    /// With the organic treatment's prominence at 0 the tunnel is its old rings of places to the
+    /// bit (ADR 0352): the steer pass takes the tunnel's kind, not its walls', and the walls'
+    /// proportions reach nothing it draws. While the walls await the owner's stills
+    /// (`ShapeOrganic.awaitingStills`), a tunnel shown with the treatment on is those same
+    /// rings. Fails if the walls or their proportions reach the kernel untreated, or the
+    /// treatment shows the walls before they are passed.
+    @Test func aTunnelWithNoProminenceIsTheOldOne() throws {
+        let made = try [(1.0, false), (0, false), (1, true)].map { value, treated in
+            try FlockShapeTests.live(.tunnel, frames: 240, particles: Self.particles) {
+                $0.restingShapes.organic.isOn = treated
+                $0.restingShapes.organic.proportions.pinned = .init(ring: 1.6, girth: 1.4)
+                $0.tuning[.shapeProportions] = value
+            }
+        }
+        let steps = try made.map { try #require($0.lastStep) }
+        for step in steps {
+            #expect(step.organicA.x == 0)
+            #expect(step.shapeKinds.x == Float(ShapeKind.tunnel.rawValue))
+            #expect(step.shapeForm == .zero && step.shapeLook == steps[1].shapeLook)
+        }
+        for other in made.dropFirst() {
+            #expect(try made[0].readPositions() == other.readPositions())
+            #expect(try made[0].readVelocities() == other.readVelocities())
+            #expect(try made[0].readLights() == other.readLights())
+        }
+    }
+
+    /// Under the treatment the tunnel is its walls (ADR 0352): the steer pass takes the walls'
+    /// kind in the tunnel's place, on the rebuilt forms' kernel. Fails if the renderer keeps the
+    /// rings' kind under the treatment.
+    @Test func theTunnelIsItsWallsUnderTheTreatment() throws {
+        let made = try FlockShapeTests.live(.tunnel, frames: 120, particles: 4_096, organic: true)
+        let step = try #require(made.lastStep)
+        #expect(step.organicA.x > 0)
+        #expect(step.shapeKinds.x == Float(ShapeKind.walls.rawValue))
+        let pipelines = try FlockPipelines.forDevice(made.device)
+        #expect(pipelines.steer(for: step) === pipelines.rebuiltSteerPipeline)
     }
 
     /// A field form under the treatment keeps every particle somewhere.
     @Test(arguments: [
         Formation.helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
-        .nova, .mirror,
+        .nova, .mirror, .tunnel,
     ])
     func aFieldFormDrawsFinite(_ formation: Formation) throws {
         let made = try FlockShapeTests.live(
@@ -46,14 +75,14 @@ import simd
         #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
     }
 
-    /// A torus knot's, a Möbius strip's, cymatics' or the mirror's planes' showing's proportions
-    /// (ADR 0302, 0304, 0332, 0351) reach the steer kernel through the
+    /// A torus knot's, a Möbius strip's, cymatics', the mirror's planes' or the tunnel's walls'
+    /// showing's proportions (ADR 0302, 0304, 0332, 0351, 0352) reach the steer kernel through the
     /// treatment's frame, the Shape Proportions lever and the uniforms: pinned at a wide core
     /// and a fat tube with the director off, the uniform is the lever times the offsets shown
     /// (a product on the CPU, within 1e-6), 0 at the lever's 0, and the flock stands elsewhere
     /// at the lever's 1 than at its 0. Fails if the uniform drops the lever or the shape's guide
     /// ignores it.
-    @Test(arguments: [Formation.torusKnot, .mobius, .cymatics, .subFlocks, .mirror])
+    @Test(arguments: [Formation.torusKnot, .mobius, .cymatics, .subFlocks, .mirror, .tunnel])
     func aShowingsProportionsReachTheKernel(_ formation: Formation) throws {
         let made = try [0, 0.37, 1].map { lever in
             try FlockShapeTests.live(formation, frames: 120, particles: 4_096, organic: true) {
@@ -489,9 +518,10 @@ import simd
                     u.shapeKinds = SIMD4(Float(first.rawValue), 0, Float(second.rawValue), 0)
                     u.organicA.x = prominence
                     let field = prominence > 0 && (first.organicField || second.organicField)
-                    // The mirror's planes (ADR 0351) take the fields' kernels alone.
+                    // The mirror's planes and the tunnel's walls (ADR 0351, 0352) take no
+                    // audio-reactive kernel.
                     let music = [first, second].contains {
-                        $0.rawValue >= ShapeKind.cymatics.rawValue && $0 != .mirror
+                        $0.rawValue >= ShapeKind.cymatics.rawValue && $0.hasPlaces
                     }
                     let places = !first.organicField || (second != .none && !second.organicField)
                     func alone(_ form: ShapeKind) -> Bool {
@@ -508,10 +538,11 @@ import simd
                                     ? pipelines.knotSteerPipeline
                                     : pipelines.fieldOnlySteerPipeline
                     let landscape = [first, second].allSatisfy { $0 == .landscape || $0 == .none }
-                    let planes = field && [first, second].contains(.mirror)
+                    let rebuilt =
+                        field && [first, second].contains { [.mirror, .walls].contains($0) }
                     let expected =
-                        planes
-                        ? pipelines.planesSteerPipeline
+                        rebuilt
+                        ? pipelines.rebuiltSteerPipeline
                         : music
                             ? (field
                                 ? pipelines.musicFieldSteerPipeline

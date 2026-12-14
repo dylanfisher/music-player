@@ -36,6 +36,10 @@ package struct CameraFraming: Equatable {
     /// axis, from where no turn about it brings a plane, leaning 0.7 rad from the axis, edge-on.
     static let planes = CameraFraming(axisAlignment: 0.8, axisAngle: 0.7)
 
+    /// The tunnel's walls' framing under the organic treatment (ADR 0352): 0.9 rad off its
+    /// axis, looking down the tube at an angle, never along it.
+    static let walls = CameraFraming(axisAlignment: 0.8, axisAngle: 0.9)
+
     /// The camera's distance from the flock's center with a field form shown (ADR 0276):
     /// `follow` of the way from the look's distance `look` to `radii` of the form's radius
     /// `formRadius`. A form's views are set in its own radii, so a larger form is seen from as
@@ -63,6 +67,7 @@ package struct CameraFraming: Equatable {
         neutral.mixed(with: shape.framing, min(max(formationPull, 0), 1))
             .mixed(with: Self.jets, shape.shapes.weight(of: .fountain))
             .mixed(with: Self.planes, organic.follow * shape.shapes.weight(of: .mirror))
+            .mixed(with: Self.walls, organic.follow * shape.shapes.weight(of: .tunnel))
             .mixed(with: downTheAxis, organic.alongAxis)
     }
 

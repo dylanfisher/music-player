@@ -638,7 +638,7 @@ package struct Director {
         let banked = ambience.frame.settle > 1 + (Ambience.bankSettle - 1) / 2
         // A shape holds each particle to its own place on it: thin as it is, that is no clump.
         // The mirror's planes do only as a field (ADR 0351); untreated it is the old fold.
-        let holding = looks.shape.shapes.placed(shapes.organic.held, fields: shapes.organic.isOn)
+        let holding = looks.shape.shapes.shown(shapes.organic.held, fields: shapes.organic.isOn)
         let clumpLine = base.float(.clumpOccupancy) * max(1 - holding.weights.sum(), 0)
         // A macro-event gathers the flock on purpose too.
         if let occupancy, occupancy < clumpLine, !banked, !macro.isActive, dt > 0 {

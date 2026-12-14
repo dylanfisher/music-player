@@ -91,6 +91,8 @@ package struct ShapeOrganic {
             case _ where kind.organicWhole: [(.oblique, 1)]
             case .waveTerrain, .landscape: [(.oblique, 0.2), (.crossing, 0.35), (.inside, 0.45)]
             case .fountain: [(.oblique, 0.25), (.crossing, 0.3), (.along, 0.15), (.inside, 0.3)]
+            // Never down its axis, where its walls are rings round a hole (ADR 0352).
+            case .walls: [(.oblique, 0.3), (.crossing, 0.35), (.inside, 0.35)]
             default:
                 character == .object
                     ? [
@@ -352,7 +354,7 @@ package struct ShapeOrganic {
     /// The field forms that await the owner's stills (ADR 0351): a look the director already
     /// picks keeps its pick and shows as it was, its treatment held at 0, until the owner passes
     /// the stills and the kind leaves this set. The one place they wait.
-    static let awaitingStills: Set<ShapeKind> = []
+    static let awaitingStills: Set<ShapeKind> = [.tunnel]
     /// Shows the forms awaiting their stills: the stills harness and the tests pin it on.
     var showsAwaiting = false
     /// The kinds shown untreated for now: those awaiting their stills, unless `showsAwaiting`.
@@ -420,17 +422,18 @@ package struct ShapeOrganic {
     mutating func draw(for formation: Formation) {
         guard let character = formation.organicCharacter else { return }
         self.character = character
+        let kind = formation.shapeKind.asField
         var pick = random.next()
         view =
             heldView
-            ?? View.odds(character, kind: formation.shapeKind).first { odds in
+            ?? View.odds(character, kind: kind).first { odds in
                 pick -= odds.1
                 return pick < 0
             }?.0 ?? .oblique
         // Among the strands only of a curve; inside only a form framed as a field form, whose
         // distance follows its radius: another shape of places has no inside to stand in.
-        let field = formation.shapeKind.organicFramed
-        if view == .among, !formation.shapeKind.organicAmong { view = field ? .inside : .crossing }
+        let field = kind.organicFramed
+        if view == .among, !kind.organicAmong { view = field ? .inside : .crossing }
         if view == .inside, !field { view = .crossing }
         if field { journeySeconds = 0 }
         seconds = 0
@@ -441,9 +444,9 @@ package struct ShapeOrganic {
         let height = 2 * random.next() - 1
         let across = (1 - height * height).squareRoot()
         away = SIMD3(across * cos(turn), across * sin(turn), height)
-        drawValues(for: formation.shapeKind)
-        if [.waveTerrain, .landscape].contains(formation.shapeKind) { terrain.draw() }
-        proportions.draw(for: formation.shapeKind)
+        drawValues(for: kind)
+        if [.waveTerrain, .landscape].contains(kind) { terrain.draw() }
+        proportions.draw(for: kind)
     }
 
     private mutating func drawValues(for kind: ShapeKind) {
@@ -514,8 +517,8 @@ package struct ShapeOrganic {
     mutating func advance(
         _ moment: Moment, formation: Formation, mix: ShapeMix? = nil
     ) -> Frame {
-        let kind = formation.shapeKind
-        let field = (mix ?? ShapeMix(formation.shapeKind)).placed(held).organicFramedWeight
+        let kind = formation.shapeKind.asField
+        let field = (mix ?? ShapeMix(formation.shapeKind)).shown(held).organicFramedWeight
         let holding = field > 0
         let dt = max(moment.dt, 0)
         // Untreated until a showing has drawn its values.
@@ -523,7 +526,10 @@ package struct ShapeOrganic {
         // In over a second as a treated look comes, out as another goes, so a shape fading out
         // doesn't snap crisp and a look the treatment leaves alone ends with none of it.
         let treated: Float =
-            isOn && !held.contains(kind) && (formation.organicCharacter != nil || holding) ? 1 : 0
+            isOn
+                && (formation.organicCharacter != nil && !held.contains(formation.shapeKind)
+                    || holding)
+            ? 1 : 0
         amount = started ? amount + max(min(treated - amount, dt), -dt) : treated
         seconds += dt
         if seconds >= nextDraw, formation.organicCharacter != nil { drawValues(for: kind) }
@@ -621,12 +627,12 @@ extension Formation {
         // The jet and the terrains take the field forms' frame and light, their forces their
         // own (ADR 0287).
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .columns, .fountain,
-            .waveTerrain, .landscape, .cymatics, .subFlocks, .nova, .mirror:
+            .waveTerrain, .landscape, .cymatics, .subFlocks, .nova, .mirror, .tunnel:
             .object
         case .sheets, .lattice, .rings: .field
         // The shapes held by places, whose places the treatment would only loosen or empty,
         // until each has a field of its own.
-        case .tunnel, .attractor: nil
+        case .attractor: nil
         case .director, .ribbons, .field, .vortex, .shells, .cells, .takeover: nil
         }
     }
@@ -662,7 +668,8 @@ extension ShapeKind {
         case .nova: SIMD3(0.5, 1, 0.6)
         // The mirror's planes are surfaces, bent by their own bow (ADR 0351).
         case .mirror: SIMD3(0.5, 0.6, 0.6)
-        case .tunnel, .cymatics, .waveTerrain, .landscape, .attractor, .fountain, .subFlocks:
+        case .tunnel, .walls, .cymatics, .waveTerrain, .landscape, .attractor, .fountain,
+            .subFlocks:
             SIMD3(0.5, 0.5, 0.5)
         }
     }
@@ -672,7 +679,7 @@ extension ShapeKind {
     package var organicField: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
-            .nova, .mirror:
+            .nova, .mirror, .walls:
             true
         default: false
         }
@@ -686,7 +693,7 @@ extension ShapeKind {
     var organicFramed: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .fountain, .waveTerrain,
-            .landscape, .cymatics, .subFlocks, .nova, .mirror:
+            .landscape, .cymatics, .subFlocks, .nova, .mirror, .walls:
             true
         default: false
         }

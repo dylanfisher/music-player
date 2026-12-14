@@ -83,19 +83,19 @@ final class FlockSteerPipelines: @unchecked Sendable {
 
     /// Compiles a kernel from `library` through Metal's asynchronous calls, which hand the
     /// compile to the system's compiler service, several at once, off every thread of the app.
-    /// The mirror's planes' kernel (ADR 0351) first compiles `source` again, with the planes'
+    /// The rebuilt forms' kernel (ADR 0351, 0352) first compiles `source` again, with their
     /// macro, into a library of its own.
     static func compiler(device: MTLDevice, library: MTLLibrary, source: String) -> Compile {
         let library = UncheckedLibrary(library: library)
         return { kernel, done in
-            guard kernel.variant != .planes else {
-                device.makeLibrary(source: source, options: FlockPipelines.planesOptions()) {
-                    planes, error in
-                    guard let planes else {
-                        done(.failure(error ?? VisualizerError(description: "no planes library")))
+            guard kernel.variant != .rebuilt else {
+                device.makeLibrary(source: source, options: FlockPipelines.rebuiltOptions()) {
+                    rebuilt, error in
+                    guard let rebuilt else {
+                        done(.failure(error ?? VisualizerError(description: "no rebuilt library")))
                         return
                     }
-                    compile(kernel, from: UncheckedLibrary(library: planes), device, done)
+                    compile(kernel, from: UncheckedLibrary(library: rebuilt), device, done)
                 }
                 return
             }

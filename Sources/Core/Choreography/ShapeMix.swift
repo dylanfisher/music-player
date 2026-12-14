@@ -7,6 +7,9 @@ package enum ShapeKind: Int, CaseIterable {
     case cymatics, waveTerrain, landscape, attractor, nova, fountain, subFlocks
     /// The mirror's planes (ADR 0351), a field form only: it has no places.
     case mirror
+    /// The tunnel's walls (ADR 0352), the tunnel's field form, which the renderer shows in its
+    /// place under the treatment (`asField`): it has no places.
+    case walls
 
     /// The share of the flock's disc, the bounding sphere seen from the camera, that the shape's
     /// places cover from its framing camera, measured at 1920 by 1080 (99u's Legibility). The
@@ -29,13 +32,18 @@ package enum ShapeKind: Int, CaseIterable {
         case .fountain: 0.1
         case .subFlocks: 0.08
         case .mirror: 0.3
+        case .walls: 1
         }
     }
 
     /// Whether the shape has places to fall back on without the organic treatment: all but the
     /// mirror's planes, a field form only (ADR 0351), whose look without the treatment is the
-    /// old fold.
-    var hasPlaces: Bool { self != .mirror }
+    /// old fold, and the tunnel's walls (ADR 0352), whose is the tunnel's rings.
+    var hasPlaces: Bool { self != .mirror && self != .walls }
+
+    /// The kind this shape is shown as under the treatment: the tunnel's walls for its rings
+    /// (ADR 0352), every other kind itself.
+    var asField: ShapeKind { self == .tunnel ? .walls : self }
 
     /// The shapes' radius R as a share of the flock's bounding sphere.
     package static let radiusShare: Float = 0.6
@@ -148,18 +156,18 @@ package struct ShapeMix: Equatable {
     /// The first's weight, then the second's.
     package var weights: SIMD2<Float> { SIMD2(first.weight, second.weight) }
 
-    /// This mix with the kinds that have no places dropped (`ShapeKind.hasPlaces`) where they
-    /// show untreated: all of them with the organic treatment out (`fields` false), those in
-    /// `held` with it in (`ShapeOrganic.awaitingStills`). A look of such a kind is then as it was
-    /// before the kind had a field (ADR 0351).
-    package func placed(_ held: Set<ShapeKind>, fields: Bool = true) -> ShapeMix {
-        func kept(_ entry: Entry) -> Bool {
-            entry.kind.hasPlaces || fields && !held.contains(entry.kind)
+    /// This mix as it shows: with the organic treatment in (`fields`), each kind not in `held`
+    /// (`ShapeOrganic.awaitingStills`) as its field form (`ShapeKind.asField`, ADR 0352);
+    /// elsewhere the kinds that have no places dropped (`ShapeKind.hasPlaces`), so a look of
+    /// such a kind is as it was before the kind had a field (ADR 0351).
+    package func shown(_ held: Set<ShapeKind>, fields: Bool = true) -> ShapeMix {
+        func treated(_ kind: ShapeKind) -> Bool { fields && !held.contains(kind) }
+        let entries = [first, second].compactMap { entry -> Entry? in
+            guard treated(entry.kind) else { return entry.kind.hasPlaces ? entry : nil }
+            return Entry(kind: entry.kind.asField, variant: entry.variant, weight: entry.weight)
         }
-        guard kept(first), kept(second) else {
-            return ShapeMix(strongestOf: [first, second].filter(kept))
-        }
-        return self
+        guard entries != [first, second] else { return self }
+        return ShapeMix(strongestOf: entries)
     }
 
     /// The weight of `kind` in the mix, 0 to 1.

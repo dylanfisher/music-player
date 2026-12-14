@@ -136,7 +136,7 @@ extension FlockRenderer {
         // How far the treatment holds the mirror's planes (ADR 0351), whose fold gives way to
         // them; without the treatment a kind with no places is dropped, the old look.
         let planes = organic.follow * look.shape.shapes.weight(of: .mirror)
-        look.shape.shapes = look.shape.shapes.placed(organic.held, fields: organic.a.x > 0)
+        look.shape.shapes = look.shape.shapes.shown(organic.held, fields: organic.a.x > 0)
         orbs.update(
             features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
             count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,

@@ -1557,6 +1557,19 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
        grey haze; after, two lit sheets crossing in depth, warm and cool. On hard music at
        12 s the crossing line runs across the frame. Calm at 30 s, from inside, the folded
        sheets fill the frame.
+   - Result, the tunnel's walls (ADR 0352): under the treatment the tunnel shows as a field
+     form of a kind of its own, `ShapeKind.walls`, in place of its rings.
+     - The guide is a thick tube round an axis bent both ways by two slow waves, the bend and
+       the radius drawn per showing and breathing with the bass.
+     - The walls carry the flock one way down their length.
+     - Seen oblique, crossing or inside, never down the axis, framed 0.9 rad off it.
+     - Its guide shares the rebuilt forms' kernel with the mirror's planes, renamed from the
+       planes' kernel.
+     - Untreated, the old rings, to the bit; the walls await the owner's stills.
+     - Stills in `.build/item11-12/tunnel-forces/`: before, rings face-on and a nearly
+       empty calm frame; after, on calm and on hard at 30 s, a curving tube seen at an angle,
+       its mouth dark and its wall lit warm and cool. On hard at 12 s, before 06's drop, the
+       walls haven't gathered in any view.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
    Implementation plan (ADR 0331). The legibility measures first, as logic each with a test
    and a named mutation; then the second wave's shapes that are still held by places

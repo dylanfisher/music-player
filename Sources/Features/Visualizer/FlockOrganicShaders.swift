@@ -7,9 +7,9 @@ import Choreography
 /// `organicLight`. With `organicA.x`, the prominence, at 0 each returns at once and the shapes
 /// are as they were.
 enum FlockOrganicShaders {
-    /// The macro at 1 in the library the mirror's planes' kernel comes from (ADR 0351), 0 in
-    /// the rest.
-    static let planesMacro = "STEER_PLANES"
+    /// The macro at 1 in the library the rebuilt forms' kernel comes from, the mirror's planes'
+    /// and the tunnel's walls' (ADR 0351, 0352), 0 in the rest.
+    static let rebuiltMacro = "STEER_REBUILT"
 
     /// Whether each kind is drawn as a field, from `ShapeKind.organicField`.
     static let fieldTable: String = ShapeKind.allCases.map {
@@ -35,8 +35,8 @@ enum FlockOrganicShaders {
         """
 
     static let source = """
-        #ifndef \(planesMacro)
-        #define \(planesMacro) 0
+        #ifndef \(rebuiltMacro)
+        #define \(rebuiltMacro) 0
         #endif
         constant bool organicFields[\(ShapeKind.allCases.count)] = { \(fieldTable) };
         // How far the knot's tube and the strip's edge reach from the axis, in shape radii
@@ -104,6 +104,13 @@ enum FlockOrganicShaders {
         constant float organicMirrorBend = 0.12;
         constant float organicMirrorWave = 2.2;
         constant float organicMirrorExtent = 1.1;
+        // The tunnel's walls (ADR 0352): its radius at rest in shape radii, as the old rings',
+        // its axis's bend at rest in shape radii, the bend's two waves per radius along the
+        // axis, and how far along it the walls reach each way.
+        constant float organicTunnelRadius = 0.45;
+        constant float organicTunnelBend = 0.3;
+        constant float2 organicTunnelWaves = float2(1.3, 0.9);
+        constant float organicTunnelLength = 1.3;
 
         // A particle's own numbers for the treatment, by its identity.
         static float organicNumber(uint id, uint which) {
@@ -373,6 +380,37 @@ enum FlockOrganicShaders {
             return at.x * across + at.y * line + bow * n;
         }
 
+        // Where the tunnel's axis runs at `x` along it, across it in shape radii, and its slope
+        // there (ADR 0352): two slow waves of the showing's bend, so the tube curves in both
+        // ways across and never runs straight for long.
+        static float2 organicTunnelAxis(float x, float R, float bend, thread float2 &slope) {
+            float s = x / R;
+            float2 phase = organicTunnelWaves * s + float2(0.0, 1.9);
+            slope = bend * organicTunnelWaves * float2(cos(phase.x), cos(phase.y) * 0.7);
+            return R * bend * float2(sin(phase.x), 0.7 * sin(phase.y));
+        }
+
+        // The tunnel's point nearest `q` (ADR 0352): on the wall of a tube round its curving
+        // axis, at `q`'s angle about it, the tube's radius the old 0.45 of the shape's times
+        // the showing's girth with the bass's breath (`u.shapeForm.y`), its axis bent by the
+        // showing's bend (`u.shapeForm.x`), within `organicTunnelLength` along it. Its wells are
+        // a body's, twice a curve's width, so the wall is thick. The guide's direction runs
+        // along the axis, so the flock streams down the walls.
+        static float3 organicTunnel(float3 q, float R, constant FlockUniforms &u,
+                                    thread float3 &tangent, thread float &girth) {
+            girth = 2.0;
+            float bend = organicTunnelBend * (1.0 + u.shapeForm.x);
+            float radius = organicTunnelRadius * R * (1.0 + u.shapeForm.y);
+            float x = clamp(q.x, -organicTunnelLength * R, organicTunnelLength * R);
+            float2 slope;
+            float2 center = organicTunnelAxis(x, R, bend, slope);
+            float2 across = q.yz - center;
+            float far = length(across);
+            float2 out = far > 1e-4 * R ? across / far : float2(1.0, 0.0);
+            tangent = normalize(float3(1.0, slope));
+            return float3(x, center + radius * out);
+        }
+
         // A coiled helix strand's point at `t` along the axis and its slope (ADR 0335): the
         // strand at `start` plus the twist round an axis wound `G.y` turns along the length on
         // a coil of `G.x` shape radii, at `r` from it, looped `G.w` times round itself at
@@ -480,10 +518,11 @@ enum FlockOrganicShaders {
             if (kind == 8u) return organicCymatics(variant, q, R, u, tangent);
             if (kind == 14u) return organicSubFlocks(q, R, u, tangent, girth);
             if (kind == 12u) return organicNova(q, R, u, tangent, girth);
-            // Only in the planes' kernel, from a library of its own (`planesMacro`): in the
-            // others the guide moved the compiler's rounding of the guides beside it.
-            #if \(planesMacro)
+            // Only in the rebuilt forms' kernel, from a library of its own (`rebuiltMacro`): in
+            // the others their guides moved the compiler's rounding of the guides beside them.
+            #if \(rebuiltMacro)
             if (kind == 15u) return organicMirror(q, R, u, tangent);
+            if (kind == 16u) return organicTunnel(q, R, u, tangent, girth);
             #endif
             float angle = atan2(q.z, q.y);
             tangent = float3(0.0, -sin(angle), cos(angle));
@@ -613,6 +652,14 @@ enum FlockOrganicShaders {
             // The field's own speeds past the flock's top speed, so a slow top doesn't drag its
             // carry, swirl and fall back.
             hold.top = R * organicTop * max(inFlesh, inWide);
+            #if \(rebuiltMacro)
+            if (form == 16u) {
+                // The tunnel's walls carry the flock one way down their length (ADR 0352), as
+                // the old rings came toward the camera.
+                hold.pull += tangent * R * organicCarry * u.organicD.x * (1.0 - way) * strength
+                    * 0.1 * inFlesh * mix(0.5, 1.0, A.x);
+            }
+            #endif
             if (form == 12u) {
                 // The nova's core is carried one way all round, so it spins as one body; and its
                 // burst throws the body out from the core (ADR 0350), toward its lobes most and
