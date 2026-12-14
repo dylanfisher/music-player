@@ -283,11 +283,15 @@ extension DirectorTests {
 
     /// The kernels a tunnel look may need are those of what it shows: under the treatment its
     /// walls, alone on the rebuilt forms' kernel pinned to them (ADR 0352, 0363), with the
-    /// mingle its twin too, as the mirror's planes need theirs (ADR 0351); a change between
-    /// the two, both up at once, needs the rebuilt forms' kernel with every guide. Mutations:
+    /// mingle its twin too, as the mirror's planes, the columns' pillars and the rings' hoops
+    /// need theirs (ADR 0351, 0353, 0354); a change between the tunnel and the mirror, both up
+    /// at once, needs the rebuilt forms' kernel with every guide. Mutations:
     /// `needed` taking the raw kind; `kernel` pinning a mix to the first form.
     @Test func aLoneTunnelOrMirrorNeedsItsPinnedKernel() {
-        for (kind, form) in [(ShapeKind.tunnel, ShapeKind.walls), (.mirror, .mirror)] {
+        let lone: [(ShapeKind, ShapeKind)] = [
+            (.tunnel, .walls), (.mirror, .mirror), (.pillars, .pillars), (.hoops, .hoops),
+        ]
+        for (kind, form) in lone {
             let pinned = SteerKernel(.rebuilt, pinned: form)
             let alone = SteerKernel.needed([kind, .none], mingle: false)
             #expect(alone.contains(pinned) && !alone.contains(SteerKernel(.rebuilt)), "\(alone)")

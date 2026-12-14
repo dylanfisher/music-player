@@ -66,9 +66,10 @@ import simd
     }
 
     /// Under the treatment the columns are their pillars (ADR 0353) and the rings their hoops
-    /// (ADR 0354): the steer pass takes the field form's kind on the rebuilt forms' kernel, and
-    /// the old pull gives way to it by as far as the treatment frames it. Fails if the
-    /// renderer drops the kind under the treatment or keeps the old pull whole.
+    /// (ADR 0354): the steer pass takes the field form's kind on the rebuilt forms' kernel
+    /// pinned to it (ADR 0363), and the old pull gives way to it by as far as the treatment
+    /// frames it. Fails if the renderer drops the kind under the treatment or keeps the old
+    /// pull whole.
     @Test(arguments: [(Formation.columns, ShapeKind.pillars), (.rings, .hoops)])
     func theColumnsAndRingsGiveWayToTheirFields(_ formation: Formation, _ kind: ShapeKind) throws {
         let made = try [true, false].map {
@@ -83,7 +84,7 @@ import simd
         #expect(old > 0)
         #expect(field < 0.25 * old, "\(formation): \(field)")
         let pipelines = try FlockPipelines.forDevice(made[0].device)
-        #expect(pipelines.steer(for: steps[0]) === pipelines.rebuiltSteerPipeline)
+        #expect(pipelines.steer(for: steps[0]) === pipelines.pinnedSteerPipeline(kind))
     }
 
     /// With the field form's prominence at 0, or while it awaits the owner's stills, the
@@ -650,7 +651,7 @@ import simd
                         }
                     // Alone, with no audio-reactive kind or shape of places beside it, on the
                     // kernel pinned to it (ADR 0363).
-                    let pinned = [ShapeKind.mirror, .walls].first {
+                    let pinned = [ShapeKind.mirror, .walls, .pillars, .hoops].first {
                         rebuilt && !music && !places && alone($0)
                     }
                     let expected =
@@ -817,16 +818,17 @@ import simd
         try Self.expectStepAlike(made)
     }
 
-    /// The mirror's planes and the tunnel's walls alone step on the rebuilt forms' kernel
-    /// pinned to their guide as on the one with every guide, from the same particles, to the
-    /// sphere's fade step (ADR 0363): with the other guides, the audio-reactive kinds' code
-    /// and the places' compiled out the compiler orders their arithmetic otherwise, as it does
-    /// the sphere's. Measured one step at 4,096 on an M5 Max: positions 6.1e-8 and 8.9e-8,
-    /// velocities 3.7e-6 and 4.9e-6, lights 9.8e-4 and 3.1e-5, mirror and walls. Each pinned
-    /// to the other's guide fails it.
-    @Test(arguments: [Formation.mirror, .tunnel])
+    /// The mirror's planes, the tunnel's walls, the columns' pillars and the rings' hoops alone
+    /// step on the rebuilt forms' kernel pinned to their guide as on the one with every guide,
+    /// from the same particles, to the sphere's fade step (ADR 0363): with the other guides,
+    /// the audio-reactive kinds' code and the places' compiled out the compiler orders their
+    /// arithmetic otherwise, as it does the sphere's. Measured one step at 4,096 on an M5 Max:
+    /// positions 6.1e-8, 8.9e-8, 3.7e-9 and 1.5e-8, velocities 3.7e-6, 4.9e-6, 6.0e-8 and
+    /// 1.2e-7, lights 9.8e-4, 3.1e-5, 0 and 0, mirror, walls, pillars and hoops. The mirror and
+    /// the walls each pinned to the other's guide fail it.
+    @Test(arguments: [Formation.mirror, .tunnel, .columns, .rings])
     func aPinnedKernelStepsAsTheRebuiltOne(_ formation: Formation) throws {
-        let form: ShapeKind = formation == .mirror ? .mirror : .walls
+        let form = Self.pinnedForm(formation)
         let made = try (0..<2).map { _ in
             try FlockShapeTests.live(formation, frames: 30, particles: 4_096, organic: true)
         }
@@ -848,17 +850,17 @@ import simd
         #expect(lights <= Self.lightRounding, "\(apart)")
     }
 
-    /// A lone mirror and a lone tunnel over loud music step on the kernel pinned to their
-    /// guide as on the rebuilt forms' kernel with every guide, to the same bound as
+    /// A lone mirror, tunnel, columns and rings over loud music step on the kernel pinned to
+    /// their guide as on the rebuilt forms' kernel with every guide, to the same bound as
     /// `aPinnedKernelStepsAsTheRebuiltOne` (ADR 0363), so no audio-driven term is missing
     /// from the pinned one: hard techno's live features with the panel at its defaults (the
     /// level, the kick's hits and thump, the bass, the beat), and the breath's swell, the
     /// snare's shear, the hat's jolt, the build's rise and the drop's throw set on, which the
     /// director's score would. The lights to one unit in their last place (`lightPlaces`). The
     /// breath compiled out of the pinned kernels alone fails it.
-    @Test(arguments: [Formation.mirror, .tunnel])
+    @Test(arguments: [Formation.mirror, .tunnel, .columns, .rings])
     func aPinnedKernelStepsLoudMusicAsTheRebuiltOne(_ formation: Formation) throws {
-        let form: ShapeKind = formation == .mirror ? .mirror : .walls
+        let form = Self.pinnedForm(formation)
         let source = OrganicStills.source("hard")
         let made = try (0..<2).map { _ in
             let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4_096)
@@ -911,6 +913,17 @@ import simd
         )
         #expect(mean <= Self.sphereFadeStep.mean, "\(apart)")
         #expect(lights <= 1, "\(apart)")
+    }
+
+    /// The field form a formation shows alone under the treatment, on the kernel pinned to it
+    /// (ADR 0363).
+    static func pinnedForm(_ formation: Formation) -> ShapeKind {
+        switch formation {
+        case .mirror: .mirror
+        case .tunnel: .walls
+        case .columns: .pillars
+        default: .hoops
+        }
     }
 
     /// The largest difference between `a`'s and `b`'s lights, element by element, in units in

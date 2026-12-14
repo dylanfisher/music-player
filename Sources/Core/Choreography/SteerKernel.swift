@@ -34,7 +34,7 @@ package struct SteerKernel: Hashable, Sendable {
     /// The forms rebuilt as fields with a rebuilt forms' kernel of their own, pinned to their
     /// guide (ADR 0363). A form shown alone steps on its own; beside another form, or a
     /// rebuilt form not here, on the rebuilt forms' kernel with every guide.
-    static let pinnedForms: [ShapeKind] = [.mirror, .walls]
+    static let pinnedForms: [ShapeKind] = [.mirror, .walls, .pillars, .hoops]
 
     /// Every kernel, in the order the renderer compiles them: the plain one, then the twin
     /// of the plain one, which a mingle between two free looks needs, then each class of

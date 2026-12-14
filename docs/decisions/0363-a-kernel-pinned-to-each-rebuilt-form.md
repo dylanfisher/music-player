@@ -27,8 +27,9 @@ by its line there.
   audio-reactive kind in either and no shape of places up: the cases the code left out never
   runs for. A mix of two forms, a rebuilt form beside a shape of places, or a rebuilt form not
   in the list keeps the kernel with every guide.
-- **Waiting.** `SteerKernel.needed` names the pinned kernel for a lone mirror or tunnel, so the
-  director waits for it; a change between the two names the kernel with every guide too.
+- **Waiting.** `SteerKernel.needed` names the pinned kernel for a lone mirror, tunnel, columns
+  or rings, so the director waits for it; a change between two of them names the kernel with
+  every guide too.
 - **Falling back.** While a pinned kernel compiles, or if it failed, `FlockPipelines.steer(for:)`
   takes the kernel with every guide, and while that compiles, nil, so the frame steps on the
   plain kernel (ADR 0284).
@@ -39,8 +40,14 @@ by its line there.
 **Rounding.** The pinned kernels step their forms 4.9e-6 at worst from the kernel with every
 guide, one step from the same particles, the mean 1e-8: the compiler orders the guides'
 arithmetic otherwise with the rest compiled out, as with the sphere's kernel. That is accepted
-for these two forms. No other formation's kernel changes, so every other formation's frames
-are those of before, to the bit.
+for these forms. No other formation's kernel changes, so every other formation's frames are
+those of before, to the bit.
+
+**The columns' pillars and the rings' hoops** (ADR 0353, 0354) are in `pinnedForms` too: they
+are rebuilt forms, so each takes a pinned kernel by its line. Both still await the owner's
+stills (`ShapeOrganic.awaitingStills`), so the director shows them only where a test or the
+survey forces the field form, but their kernels are held to the same bounds: one step apart
+1.2e-7 at worst for both, the lights 0.
 
 ## Alternatives considered
 
@@ -66,7 +73,8 @@ are those of before, to the bit.
   one frame in one run: the runs' worsts were 8.67, 11.43 and 10.38 for the mirror and 13.02,
   10.03 and 9.69 for the tunnel, against 12.75 to 12.77 and 12.38 to 12.44 before. The picture
   digests of every other lane state are unchanged.
-- Four more steer kernels: 22 to 26, all in stage two, compiled alongside after the flock draws
+- Four more steer kernels for the mirror and the tunnel, 22 to 26, and four more for the
+  pillars and the hoops, 26 to 30, all in stage two, compiled alongside after the flock draws
   from the second library already compiled for the rebuilt forms' kernel. Stage one is unchanged.
 - If a pinned kernel fails and the kernel with every guide is ready, with or without the
   mingle's code as the pinned one, the renderer tells the director the pinned kernel is usable
