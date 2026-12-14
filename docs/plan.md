@@ -580,9 +580,9 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
     default by b01791bc), the `vocal` corpus mode (ADR 0323, 57fb339c) and the voice gate (ADR 0324,
     bbcc7fc0). The voice figure rarely shows: the detector almost never holds a voice on real
     mixes.
-17. **The analysis's known gaps: three of four landed** (ADR 0295; 6/8 b1683c34, the meter's
-    confidence fb24bce8, a riff on beat 3 c98cf57b), plus a snare struck alone no longer read as a
-    kick (ADR 0296, 30d734aa). Slow tracks doubled is reproduced and not fixed (40695122).
+17. **The analysis's known gaps: landed** (ADR 0295; 6/8 b1683c34, the meter's confidence
+    fb24bce8, a riff on beat 3 c98cf57b; slow tracks doubled, ADR 0364, 4bfe4b82), plus a snare
+    struck alone no longer read as a kick (ADR 0296, 30d734aa).
 18. **Quality round: not started.**
 19. **Performance pass: not started** as a pass; item 1's lane is measuring and fixing
     (baseline above).
@@ -2230,6 +2230,16 @@ and `field-after/`.
       reading of the halfway peak's sound (the highs split at about 5 kHz, or the lows under
       100 Hz), a new flux group, and a decision on `drumAndBassIsFeltAtHalfItsTempo(crackOnly:)`,
       whose crack is the same noise as the hat fixture (ADR 0295).
+    - **Result, slow tracks doubled, fixed** (ADR 0364, 4bfe4b82): the cause was timing, not
+      sound. The kick takes the closed hats on its beats out of the highs, so the summed on-beat
+      weight was the snare's alone, on half the beats. Where the louder of each two beats holds
+      less kick than the other, the halfway weight must also stand over twice those beats'.
+      Hip-hop under an open hat at 78 read 156 (0.70), now 78 (0.00); at 85, 0.27 to 0.00. Drum
+      and bass with hats on the felt beats stays 174 (1.00). The corpus's deep map report is
+      unchanged on all 31 tracks (27 and 28 at 175, 09 at 80). Tests
+      `BeatGridTests.hipHopUnderAnOpenHatOnEveryOffbeatIsNotDoubled`,
+      `drumAndBassWithHatsOnTheFeltBeatsIsDoubled`. Margins are narrow: Full Force's kick gap is
+      0.05, where the ramp starts.
 18. **Quality round** over the corpus, then the retrospective.
 19. **Performance pass**, many agents: plan, build, review, toward 120 fps at 120 Hz full screen
     in HDR, judged on worst frames beside the mean. Then **a second pass in a fresh context**.
