@@ -10,6 +10,8 @@ package enum ShapeKind: Int, CaseIterable {
     /// The tunnel's walls (ADR 0352), the tunnel's field form, which the renderer shows in its
     /// place under the treatment (`asField`): it has no places.
     case walls
+    /// The columns' pillars (ADR 0353), a field form only: it has no places.
+    case pillars
 
     /// The share of the flock's disc, the bounding sphere seen from the camera, that the shape's
     /// places cover from its framing camera, measured at 1920 by 1080 (99u's Legibility). The
@@ -33,13 +35,15 @@ package enum ShapeKind: Int, CaseIterable {
         case .subFlocks: 0.08
         case .mirror: 0.3
         case .walls: 1
+        case .pillars: 0.3
         }
     }
 
     /// Whether the shape has places to fall back on without the organic treatment: all but the
     /// mirror's planes, a field form only (ADR 0351), whose look without the treatment is the
-    /// old fold, and the tunnel's walls (ADR 0352), whose is the tunnel's rings.
-    var hasPlaces: Bool { self != .mirror && self != .walls }
+    /// old fold, the tunnel's walls (ADR 0352), whose is the tunnel's rings, and the columns'
+    /// pillars (ADR 0353), whose is the old columns.
+    var hasPlaces: Bool { ![.mirror, .walls, .pillars].contains(self) }
 
     /// The kind this shape is shown as under the treatment: the tunnel's walls for its rings
     /// (ADR 0352), every other kind itself.
@@ -206,8 +210,10 @@ extension Formation {
         case .subFlocks: .subFlocks
         // Its planes, under the organic treatment alone (ADR 0351).
         case .mirror: .mirror
+        // Its pillars, under the organic treatment alone (ADR 0353).
+        case .columns: .pillars
         case .director, .ribbons, .field, .vortex, .shells, .sheets, .lattice, .rings,
-            .columns, .takeover, .cells:
+            .takeover, .cells:
             .none
         }
     }

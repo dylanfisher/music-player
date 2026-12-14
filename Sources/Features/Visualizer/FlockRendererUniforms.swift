@@ -137,6 +137,9 @@ extension FlockRenderer {
         // them; without the treatment a kind with no places is dropped, the old look.
         let planes = organic.follow * look.shape.shapes.weight(of: .mirror)
         look.shape.shapes = look.shape.shapes.shown(organic.held, fields: organic.a.x > 0)
+        // And the columns' pillars (ADR 0353), whose columns give way to them; while they await
+        // their stills, `shown` has dropped them.
+        let pillars = organic.follow * look.shape.shapes.weight(of: .pillars)
         orbs.update(
             features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
             count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,
@@ -382,6 +385,7 @@ extension FlockRenderer {
             &uniforms, eased: formEased, measures: measures, shape: shape, ambience: ambience,
             pull: t.float(.formationPull), rings: rings, lever: t.float(.calmStructure),
             hardness: direction == nil ? 0 : director.shown.hardness)
+        uniforms.form.w *= 1 - pillars
         // The melody's path (99v-c) as far as the panel lets it, none with the director off.
         let path = direction?.melodyPath ?? .zero
         uniforms.melodyPath = SIMD4(

@@ -352,13 +352,22 @@ package struct ShapeOrganic {
     /// how close a shape holds its particles to their places.
     var isOn = true
     /// The field forms that await the owner's stills (ADR 0351): a look the director already
-    /// picks keeps its pick and shows as it was, its treatment held at 0, until the owner passes
-    /// the stills and the kind leaves this set. The one place they wait.
-    static let awaitingStills: Set<ShapeKind> = []
+    /// picks keeps its pick and shows as it was, its field form held back, until the owner
+    /// passes the stills and the kind leaves this set. The one place they wait.
+    static let awaitingStills: Set<ShapeKind> = [.pillars]
     /// Shows the forms awaiting their stills: the stills harness and the tests pin it on.
     var showsAwaiting = false
     /// The kinds shown untreated for now: those awaiting their stills, unless `showsAwaiting`.
     var held: Set<ShapeKind> { showsAwaiting ? [] : Self.awaitingStills }
+
+    /// The kind the treatment draws and frames `formation` as: its field form (`asField`), or
+    /// while that awaits its stills, what it was before it had one, its own kind if it has
+    /// places and none if not (ADR 0353), so a formation with an older treatment keeps it.
+    func shownKind(_ formation: Formation) -> ShapeKind {
+        let kind = formation.shapeKind
+        guard held.contains(kind) else { return kind.asField }
+        return kind.hasPlaces ? kind : .none
+    }
     /// A view every showing takes in place of its draw, for stills of one view.
     var heldView: View?
     private var random: SeededRandom
@@ -422,7 +431,7 @@ package struct ShapeOrganic {
     mutating func draw(for formation: Formation) {
         guard let character = formation.organicCharacter else { return }
         self.character = character
-        let kind = formation.shapeKind.asField
+        let kind = shownKind(formation)
         var pick = random.next()
         view =
             heldView
@@ -517,7 +526,7 @@ package struct ShapeOrganic {
     mutating func advance(
         _ moment: Moment, formation: Formation, mix: ShapeMix? = nil
     ) -> Frame {
-        let kind = formation.shapeKind.asField
+        let kind = shownKind(formation)
         let field = (mix ?? ShapeMix(formation.shapeKind)).shown(held).organicFramedWeight
         let holding = field > 0
         let dt = max(moment.dt, 0)
@@ -527,8 +536,7 @@ package struct ShapeOrganic {
         // doesn't snap crisp and a look the treatment leaves alone ends with none of it.
         let treated: Float =
             isOn
-                && (formation.organicCharacter != nil && !held.contains(formation.shapeKind)
-                    || holding)
+                && (formation.organicCharacter != nil || holding)
             ? 1 : 0
         amount = started ? amount + max(min(treated - amount, dt), -dt) : treated
         seconds += dt
@@ -668,7 +676,7 @@ extension ShapeKind {
         case .nova: SIMD3(0.5, 1, 0.6)
         // The mirror's planes are surfaces, bent by their own bow (ADR 0351).
         case .mirror: SIMD3(0.5, 0.6, 0.6)
-        case .tunnel, .walls, .cymatics, .waveTerrain, .landscape, .attractor, .fountain,
+        case .tunnel, .walls, .pillars, .cymatics, .waveTerrain, .landscape, .attractor, .fountain,
             .subFlocks:
             SIMD3(0.5, 0.5, 0.5)
         }
@@ -679,7 +687,7 @@ extension ShapeKind {
     package var organicField: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
-            .nova, .mirror, .walls:
+            .nova, .mirror, .walls, .pillars:
             true
         default: false
         }
@@ -693,7 +701,7 @@ extension ShapeKind {
     var organicFramed: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .fountain, .waveTerrain,
-            .landscape, .cymatics, .subFlocks, .nova, .mirror, .walls:
+            .landscape, .cymatics, .subFlocks, .nova, .mirror, .walls, .pillars:
             true
         default: false
         }
@@ -702,11 +710,11 @@ extension ShapeKind {
     /// Whether the treatment frames this field form whole, from outside, near the center
     /// (ADR 0302): a figure that is named by its whole, the knot's loops crossing, the
     /// strip's one twist, cymatics' nodal surfaces curving through each other (ADR 0332) or
-    /// the sub-flocks chasing round their loop (ADR 0333), and reads as none of them from
-    /// inside or in part.
+    /// the sub-flocks chasing round their loop (ADR 0333), or the columns' pillars standing
+    /// apart in depth (ADR 0353), and reads as none of them from inside or in part.
     var organicWhole: Bool {
         switch self {
-        case .torusKnot, .mobius, .cymatics, .subFlocks: true
+        case .torusKnot, .mobius, .cymatics, .subFlocks, .pillars: true
         default: false
         }
     }

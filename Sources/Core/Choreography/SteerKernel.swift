@@ -10,8 +10,8 @@ package struct SteerKernel: Hashable, Sendable {
     /// field forms' code and with it, and with the field forms' code alone, without the
     /// places', and that with the helix's guide alone, the sphere's or the torus knot's; the
     /// audio-reactive one with the landscape's code alone; and with every shape's code and the
-    /// guides of the forms rebuilt as fields, the mirror's planes and the tunnel's walls, which
-    /// no other kernel has (ADR 0351, 0352).
+    /// guides of the forms rebuilt as fields, the mirror's planes, the tunnel's walls and the
+    /// columns' pillars, which no other kernel has (ADR 0351 to 0353).
     package enum Variant: Int, CaseIterable, Sendable {
         case plain, shapes, music, field, musicField, fieldOnly, helix, sphere, knot, landscape,
             rebuilt
@@ -61,8 +61,8 @@ package struct SteerKernel: Hashable, Sendable {
     /// over 0, as `shapeHold` reads them, the one with the fields'; and with fields and no
     /// shape of places up, the one with the fields' code alone, or with no field form but the
     /// helix up, the helix's, or but the sphere, the sphere's, or but the torus knot, the
-    /// knot's; with a rebuilt form up as a field, the mirror's planes or the tunnel's walls, the
-    /// rebuilt forms', whatever is beside them.
+    /// knot's; with a rebuilt form up as a field, the mirror's planes, the tunnel's walls or the
+    /// columns' pillars, the rebuilt forms', whatever is beside them.
     package static func variant(kinds: SIMD4<Float>, weights: SIMD2<Float>, field prominent: Bool)
         -> Variant
     {
@@ -136,17 +136,18 @@ package struct SteerKernel: Hashable, Sendable {
     }
 
     /// Whether the uniforms' `kind` is one of the audio-reactive kinds, cymatics and up, short
-    /// of the mirror's planes and the tunnel's walls (ADR 0351, 0352), which have no places for
-    /// their code to hold.
+    /// of the mirror's planes, the tunnel's walls and the columns' pillars (ADR 0351 to 0353),
+    /// which have no places for their code to hold.
     private static func isMusic(_ kind: Float) -> Bool {
         kind > Float(ShapeKind.cymatics.rawValue) - 0.5
             && kind < Float(ShapeKind.mirror.rawValue) - 0.5
     }
 
     /// Whether the uniforms' `kind` is a form rebuilt as a field whose guide only the rebuilt
-    /// forms' kernel has: the mirror's planes or the tunnel's walls (ADR 0351, 0352).
+    /// forms' kernel has: the mirror's planes, the tunnel's walls or the columns' pillars
+    /// (ADR 0351 to 0353).
     private static func isRebuilt(_ kind: Float) -> Bool {
-        [ShapeKind.mirror, .walls].contains { Float($0.rawValue) == kind }
+        [ShapeKind.mirror, .walls, .pillars].contains { Float($0.rawValue) == kind }
     }
 
     /// Whether each kind, by its raw value, is drawn as a field (`ShapeKind.organicField`).

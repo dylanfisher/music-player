@@ -341,7 +341,7 @@ final class FlockPipelines: @unchecked Sendable {
     }
 
     /// The compile options of the library the rebuilt forms' kernel comes from: the mirror's
-    /// planes and the tunnel's walls (ADR 0351, 0352).
+    /// planes, the tunnel's walls and the columns' pillars (ADR 0351 to 0353).
     static func rebuiltOptions() -> MTLCompileOptions {
         let options = compileOptions(accents: false)
         options.preprocessorMacros = [FlockOrganicShaders.rebuiltMacro: NSNumber(value: 1)]

@@ -1640,6 +1640,17 @@ and `field-after/`.
        empty calm frame; after, on calm and on hard at 30 s, a curving tube seen at an angle,
        its mouth dark and its wall lit warm and cool. On hard at 12 s, before 06's drop, the
        walls haven't gathered in any view.
+   - Result, the columns' pillars (ADR 0353): under the treatment the columns show as a field
+     form of a kind of its own, `ShapeKind.pillars`, their old pull giving way to it.
+     - Five pillars on a golden-angle spiral, off any grid, every third thick and the rest
+       thin, each a length of its own, bending gently, their scatter and girth drawn per
+       showing and the girth breathing with the bass.
+     - Framed whole from outside, 1.1 rad off their length, standing in depth.
+     - Untreated, the old columns, to the bit; while the pillars await the owner's stills the
+       director's columns keep their older treatment and show as before.
+     - Stills in `.build/item11-12/columns-rings/columns/`: before, even stripes on black like
+       the lattice's; after, on calm one lit pillar in front of softer ones, on hard at 30 s
+       dim pillars in depth in a haze.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
    Implementation plan (ADR 0331). The legibility measures first, as logic each with a test
    and a named mutation; then the second wave's shapes that are still held by places

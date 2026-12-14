@@ -229,7 +229,8 @@ extension DirectorTests {
     /// it is picked from the next changes, the field forms and the audio-reactive shapes,
     /// whose kernels still compile, still not. The tunnel is that shape: its places on the
     /// shapes' kernel, its walls under the treatment on the rebuilt forms' (ADR 0352, 0363),
-    /// which ready the mirror's planes too (ADR 0351).
+    /// which readies the forms that are fields alone too, the mirror's planes and the columns'
+    /// pillars (ADR 0351, 0353).
     @Test func theDirectorPicksOnlyWhatsCompiled() {
         let stageOne: Set = [SteerKernel(.plain)]
         let places = stageOne.union([
@@ -248,10 +249,10 @@ extension DirectorTests {
                     #expect(kind == .none && !mingled, "seed \(seed), change \(index)")
                 } else {
                     #expect(
-                        kind == .mirror
+                        !kind.hasPlaces
                             || !kind.organicField && kind.rawValue < ShapeKind.cymatics.rawValue,
                         "seed \(seed), change \(index): \(kind)")
-                    if kind == .tunnel { placed += 1 }
+                    if kind != .none { placed += 1 }
                 }
             }
         }
