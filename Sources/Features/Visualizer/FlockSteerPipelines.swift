@@ -6,7 +6,7 @@ import Metal
 private let logger = moduleLogger()
 
 /// The steer kernel's pipelines, one a `SteerKernel` (ADR 0284): the plain one, compiled before
-/// the flock draws, and the other seventeen, compiled alongside through Metal's asynchronous
+/// the flock draws, and the other nineteen, compiled alongside through Metal's asynchronous
 /// compiles, each filling its slot when it is done. A frame takes the ready one or hears that it
 /// isn't ready, and never waits on a compile; the director picks only what `ready` holds. A
 /// kernel that doesn't compile is logged as an error once and stays out of `ready` for good, as

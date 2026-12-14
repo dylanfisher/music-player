@@ -46,7 +46,8 @@ enum FlockFormationShaders {
         constant bool steerField [[function_constant(2)]];
         constant bool steerPlaces [[function_constant(3)]];
         // With a single field form up, its kind: its guide's code alone, where the compiler
-        // otherwise works out the other kinds' guides beside it for every particle.
+        // otherwise works out the other kinds' guides beside it for every particle. In the
+        // audio-reactive kernel, the landscape alone: its code alone, the same way.
         constant uint steerFieldKind [[function_constant(4)]];
         constant bool steerOneField = is_function_constant_defined(steerFieldKind);
         // With a mingle's code (ADR 0281), picked only while a mingle runs: without it none of

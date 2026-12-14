@@ -8,9 +8,10 @@ package struct SteerKernel: Hashable, Sendable {
     /// Which specialization: without the shape library's code, for a frame with no shape up,
     /// and with it, wave 1's shapes alone or the audio-reactive ones too, each without the
     /// field forms' code and with it, and with the field forms' code alone, without the
-    /// places', and that with the helix's guide alone, the sphere's or the torus knot's.
+    /// places', and that with the helix's guide alone, the sphere's or the torus knot's; and
+    /// the audio-reactive one with the landscape's code alone.
     package enum Variant: Int, CaseIterable, Sendable {
-        case plain, shapes, music, field, musicField, fieldOnly, helix, sphere, knot
+        case plain, shapes, music, field, musicField, fieldOnly, helix, sphere, knot, landscape
     }
 
     package var variant: Variant
@@ -29,14 +30,18 @@ package struct SteerKernel: Hashable, Sendable {
     /// and those beside a field form.
     package static let ordered: [SteerKernel] =
         [SteerKernel(.plain), SteerKernel(.plain, mingle: true)]
-        + [Variant.shapes, .fieldOnly, .helix, .sphere, .knot, .field, .music, .musicField]
+        + [
+            Variant.shapes, .fieldOnly, .helix, .sphere, .knot, .field, .music, .landscape,
+            .musicField,
+        ]
         .flatMap { [SteerKernel($0), SteerKernel($0, mingle: true)] }
     package static let all = Set(ordered)
 
     /// The variant for the shader's shape kinds and weights, as the uniforms carry them, with
     /// the field forms' prominence over 0 or not: with no shape up, the plain one, whose lack
     /// of the shape library's registers spares every particle; with an audio-reactive kind in
-    /// either slot, the one with theirs; with a field form in either slot and the prominence
+    /// either slot, the one with theirs, or with the landscape's alone where no other kind is
+    /// in either slot; with a field form in either slot and the prominence
     /// over 0, as `shapeHold` reads them, the one with the fields'; and with fields and no
     /// shape of places up, the one with the fields' code alone, or with no field form but the
     /// helix up, the helix's, or but the sphere, the sphere's, or but the torus knot, the
@@ -47,7 +52,10 @@ package struct SteerKernel: Hashable, Sendable {
         guard weights.x > 0 || weights.y > 0 else { return .plain }
         let music = Float(ShapeKind.cymatics.rawValue) - 0.5
         let field = prominent && (isField(kinds.x) || isField(kinds.z))
-        if kinds.x > music || kinds.z > music { return field ? .musicField : .music }
+        if kinds.x > music || kinds.z > music {
+            if field { return .musicField }
+            return isLandscapeOrNone(kinds.x) && isLandscapeOrNone(kinds.z) ? .landscape : .music
+        }
         guard field else { return .shapes }
         let places =
             holdsPlaces(kinds.x, weight: weights.x) || holdsPlaces(kinds.z, weight: weights.y)
@@ -100,6 +108,14 @@ package struct SteerKernel: Hashable, Sendable {
     /// compiled alone round a step's velocities up to 7e-7 and 1e-5 from the fields' kernel's.
     private static func isField(_ kind: Float, other form: ShapeKind) -> Bool {
         isField(kind) && Int(kind + 0.5) != form.rawValue
+    }
+
+    /// Whether the uniforms' `kind`, taken to the nearest kind, is the landscape or none; not
+    /// a number isn't. The
+    /// landscape has a kernel of its own, picked whatever a slot's weight, so a slot at weight
+    /// 0 of another kind keeps the general kernel through a fade.
+    private static func isLandscapeOrNone(_ kind: Float) -> Bool {
+        abs(kind) < 0.5 || abs(kind - Float(ShapeKind.landscape.rawValue)) < 0.5
     }
 
     /// Whether a slot of kind `kind` at weight `weight` holds a shape of places, with the

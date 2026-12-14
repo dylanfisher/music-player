@@ -283,6 +283,7 @@ struct FlockPerfTests {
             ("steerParticles helix", pipelines.helixSteerPipeline),
             ("steerParticles sphere", pipelines.sphereSteerPipeline),
             ("steerParticles knot", pipelines.knotSteerPipeline),
+            ("steerParticles landscape", pipelines.landscapeSteerPipeline),
         ].map { "\($0) \($1!.maxTotalThreadsPerThreadgroup)" }
         report.append(
             "# threads a group at most: " + (kernels + steers).joined(separator: ", ")

@@ -96,6 +96,7 @@ enum FlockMusicShaders {
         static float3 shapeMusicDelta(uint kind, float variant, float3 p, float3 v, float4 h,
                                       float3 a, float3 b, float3 c, constant FlockUniforms &u,
                                       thread float3 &normal, thread float &top) {
+            if (steerOneField) kind = steerFieldKind;
             float R = u.shapeWeights.z;
             // The pull `shapeHold` multiplies a delta by is the shapes' weight times the
             // formation pull: a flow's delta is over the pull alone, so it keeps its rate.
@@ -283,7 +284,7 @@ enum FlockMusicShaders {
         // The fountain's jets (ADR 0283) carry their particles round without a jump.
         static bool shapeWrap(thread float3 &p, thread float3 &v, uint id,
                               constant FlockUniforms &u) {
-            if (!steerMusic) return false;
+            if (!steerMusic || (steerOneField && steerFieldKind != 13u)) return false;
             bool first = uint(u.shapeKinds.x + 0.5) == 13u;
             bool second = uint(u.shapeKinds.z + 0.5) == 13u;
             if (!first && !second) return false;

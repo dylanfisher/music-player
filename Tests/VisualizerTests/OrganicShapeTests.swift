@@ -435,7 +435,8 @@ import simd
     /// form in either slot with the prominence over 0. Without it, its registers cost every
     /// particle of a shape of places, and the places' code costs a field form alone, so with
     /// no shape of places up the kernel has the fields' code alone, and with no field form but
-    /// the helix up, the sphere or the torus knot, its guide alone (ADR 0251).
+    /// the helix up, the sphere or the torus knot, its guide alone; with the landscape the only
+    /// audio-reactive kind and no field, the landscape's code alone (ADR 0251).
     @Test func onlyAFieldFormRunsTheKernelWithTheFields() throws {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1024)
         let pipelines = try FlockPipelines.forDevice(made.device)
@@ -465,9 +466,13 @@ import simd
                                 : alone(.torusKnot)
                                     ? pipelines.knotSteerPipeline
                                     : pipelines.fieldOnlySteerPipeline
+                    let landscape = [first, second].allSatisfy { $0 == .landscape || $0 == .none }
                     let expected =
                         music
-                        ? (field ? pipelines.musicFieldSteerPipeline : pipelines.musicSteerPipeline)
+                        ? (field
+                            ? pipelines.musicFieldSteerPipeline
+                            : landscape
+                                ? pipelines.landscapeSteerPipeline : pipelines.musicSteerPipeline)
                         : (field ? fields : pipelines.shapeSteerPipeline)
                     #expect(
                         pipelines.steer(for: u) === expected,
@@ -606,6 +611,22 @@ import simd
         try Self.expectStepAlike(made, within: Self.sphereRounding)
     }
 
+    /// The landscape alone steps on the kernel with its code alone as on the one with every
+    /// audio-reactive kind's, from the same particles, to the rounding (ADR 0251). Measured
+    /// one step at 4,096 on an M5 Max: positions 3.7e-9, velocities 6.0e-8, lights 0. The
+    /// landscape's kernel compiled with the wave terrain's code fixed in its place fails it.
+    @Test func theLandscapeKernelStepsAsTheMusicOne() throws {
+        let made = try (0..<2).map { _ in
+            try FlockShapeTests.live(.landscape, frames: 30, particles: 4_096, organic: true)
+        }
+        let u = try #require(made[0].lastStep)
+        let pipelines = try FlockPipelines.forDevice(made[0].device)
+        #expect(pipelines.steer(for: u) === pipelines.landscapeSteerPipeline)
+        made[0].steerKernel = { pipelines, _ in pipelines.landscapeSteerPipeline }
+        made[1].steerKernel = { pipelines, _ in pipelines.musicSteerPipeline }
+        try Self.expectStepAlike(made)
+    }
+
     /// Steps the two renderers once and expects their particles alike to the rounding.
     static func expectStepAlike(
         _ made: [FlockRenderer],
@@ -642,13 +663,18 @@ import simd
     /// put a particle 0.066 apart in that frame; one keyed to the first slot alone did the
     /// same, 6.9 apart three frames on, and as the helix left the first slot the mean jumped
     /// 2.7 times its neighbours'. The sphere and the torus knot, with kernels of their own
-    /// too, are held to the sphere's rounding there.
-    @Test(arguments: [Formation.helix, .sphere, .torusKnot])
+    /// too, are held to the sphere's rounding there. The landscape fades in the same way
+    /// against the audio-reactive kernel, the tunnel dropped from its slot once out, as
+    /// `ShapeMix` drops it, so the landscape's own kernel is picked, held to the rounding up
+    /// to that kernel's first step (8.9e-8 on the M5 Max); past it the flocks part, up to
+    /// 1.8e-4 at worst 20 frames on, the mean 7e-9.
+    @Test(arguments: [Formation.helix, .sphere, .torusKnot, .landscape])
     func theKernelSwitchIsInvisibleInAFade(_ formation: Formation) throws {
         let field: ShapeKind =
             switch formation {
             case .sphere: .sphere
             case .torusKnot: .torusKnot
+            case .landscape: .landscape
             default: .helix
             }
         let made = try (0..<2).map { _ in
@@ -664,9 +690,16 @@ import simd
                     u.shapeKinds = SIMD4(Float(ShapeKind.tunnel.rawValue), 2, 0, 0)
                     (u.shapeWeights.x, u.shapeWeights.y) = (pull, 0)
                 }
+                if knot <= 0 && field == .landscape {
+                    u.shapeKinds = SIMD4(Float(field.rawValue), u.shapeKinds.y, 0, 0)
+                    (u.shapeWeights.x, u.shapeWeights.y) = (pull, 0)
+                }
             }
         }
-        made[1].steerKernel = { pipelines, _ in pipelines.fieldSteerPipeline }
+        let general = field == .landscape
+        made[1].steerKernel = { pipelines, _ in
+            general ? pipelines.musicSteerPipeline : pipelines.fieldSteerPipeline
+        }
         made[0].steerKernel = { pipelines, u in
             let picked = pipelines.steer(for: u)
             clock.picked = picked
@@ -684,18 +717,20 @@ import simd
                 knot >= 1
                 ? pipelines.shapeSteerPipeline
                 : knot > 0
-                    ? pipelines.fieldSteerPipeline
-                    : field == .sphere
-                        ? pipelines.sphereSteerPipeline
-                        : field == .torusKnot
-                            ? pipelines.knotSteerPipeline : pipelines.helixSteerPipeline
+                    ? (general ? pipelines.musicSteerPipeline : pipelines.fieldSteerPipeline)
+                    : field == .landscape
+                        ? pipelines.landscapeSteerPipeline
+                        : field == .sphere
+                            ? pipelines.sphereSteerPipeline
+                            : field == .torusKnot
+                                ? pipelines.knotSteerPipeline : pipelines.helixSteerPipeline
             #expect(clock.picked === expected, "frame \(frame): knot at \(knot)")
             clock.frame += 1
             let now = try made[0].readVelocities()
             let apart = Self.farthest(now, try made[1].readVelocities())
-            if field != .helix {
-                // Up to the sphere's or the knot's kernel's first step, from the same particles; past it the
-                // two flocks part as any rounding grows.
+            if field == .sphere || field == .torusKnot {
+                // Up to the sphere's or the knot's kernel's first step, from the same particles;
+                // past it the two flocks part as any rounding grows.
                 if frame <= alone {
                     let mean = Self.meanApart(now, try made[1].readVelocities())
                     #expect(
@@ -703,8 +738,9 @@ import simd
                         "frame \(frame): \(apart) at most, \(mean) on average from the fields' kernel"
                     )
                 }
-            } else {
-                #expect(apart <= Self.rounding, "frame \(frame): \(apart) from the fields' kernel")
+            } else if field == .helix || frame <= alone {
+                // The landscape's kernel too, up to its first step.
+                #expect(apart <= Self.rounding, "frame \(frame): \(apart) from the general kernel")
             }
             let change = zip(now, last).reduce(Float(0)) { sum, pair in
                 sum

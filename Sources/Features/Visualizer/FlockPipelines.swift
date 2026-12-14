@@ -147,7 +147,7 @@ final class FlockPipelines: @unchecked Sendable {
 
     /// The compiled pipelines for `device`, compiled on a queue if no one has, so the main
     /// actor never waits on the 58 compiles (the 2015 MacBook Pro's take 33 s). They come
-    /// with the plain steer kernel, and the other seventeen compile alongside (ADR 0284).
+    /// with the plain steer kernel, and the other nineteen compile alongside (ADR 0284).
     static func built(for device: MTLDevice) async throws -> FlockPipelines {
         try await cache.built(device)
     }
@@ -364,6 +364,7 @@ final class FlockPipelines: @unchecked Sendable {
             case .helix: (true, false, true, false, .helix)
             case .sphere: (true, false, true, false, .sphere)
             case .knot: (true, false, true, false, .torusKnot)
+            case .landscape: (true, true, false, true, .landscape)
             }
         return steerConstants(
             shapes: shapes, music: music, field: field, places: places, kind: kind,
@@ -402,4 +403,7 @@ final class FlockPipelines: @unchecked Sendable {
     var helixSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.helix)) }
     var sphereSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.sphere)) }
     var knotSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.knot)) }
+    var landscapeSteerPipeline: MTLComputePipelineState? {
+        steers.pipeline(SteerKernel(.landscape))
+    }
 }

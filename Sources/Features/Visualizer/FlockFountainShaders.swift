@@ -59,7 +59,7 @@ enum FlockFountainShaders {
         // How far the jets hold the frame: the fountain's share of the shapes up, at their
         // weight. 0 with no fountain up.
         static float fountainShare(constant FlockUniforms &u) {
-            if (!steerMusic) return 0.0;
+            if (!steerMusic || (steerOneField && steerFieldKind != 13u)) return 0.0;
             float share = 0.0;
             for (uint slot = 0; slot < 2; slot++) {
                 float2 kind = slot == 0 ? u.shapeKinds.xy : u.shapeKinds.zw;

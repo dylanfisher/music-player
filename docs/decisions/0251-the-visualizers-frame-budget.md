@@ -1718,6 +1718,24 @@ bounds: at the knot kernel's first step 6e-8 worst on the M5 Max. The shape row'
 differ, every other row's match. The knot's kernel compiled with the helix's guide in its place
 fails both tests.
 
+**Kept: an audio-reactive steer kernel with the landscape's code alone,** picked where no kind
+but the landscape is in either slot and no field form is up, with its mingle twin: 20 steer
+pipelines. `steerFieldKind` set to the landscape fixes `shapeMusicDelta`'s kind, and the
+fountain's share and wrap compile to nothing. A slot of another kind at weight 0 keeps the
+general kernel, so a fade picks the landscape's only once `ShapeMix` drops the other.
+
+| Row | Before | After |
+|---|---|---|
+| landscape 3456×2234 | 10.20 / 10.84 / 11.40, 240 | 9.59 / 10.24 / 10.82, 240 |
+| landscape 5120×2880 | 11.65 / 12.17 / 12.43, 240 | 11.09 / 11.63 / 12.10, 240 |
+
+The steer went from 5.11 to 4.53 ms at 3456. One step from the same particles at 4,096 is
+3.7e-9 apart in position, 6.0e-8 in velocity and 0 in light, at 200,000 3.0e-8, 1.7e-7 and 0:
+inside the shared 1e-6, so `theLandscapeKernelStepsAsTheMusicOne` holds it there. The fade
+test plays the tunnel into the landscape too, held to 1e-6 up to the landscape kernel's first
+step (8.9e-8). Only the landscape row's digests differ, because the flock is chaotic. The
+landscape's kernel compiled with the wave terrain's code in its place fails both tests.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
