@@ -1,7 +1,8 @@
 # 0294. Soft speed limits relative to the top speed
 
 - **Date:** 2026-12-12
-- **Status:** accepted; off by default (slice 5 turned it on, its fix round off again)
+- **Status:** accepted; off by default (slice 5 turned it on, its fix round off again; on by
+  default is still blocked, 2026-12-14 below)
 
 ## Context
 
@@ -224,6 +225,63 @@ speeds, so a higher ceiling for a few changes little. Letting the fast quarter k
 force where calm music weakens it moved Breathe the other way (1.18, 2.14, 3.11), and was
 dropped. The stills (`.build/item6-soft/round3/`) match the hard clamp's, a few more long
 streaks on Breathe's sphere.
+
+## 2026-12-14: the bulk at the pace, the few to the headroom
+
+**Cause.** The fix round gave the bulk a ceiling at the top speed. With soft limits on, the
+director gives calm music two thirds of its cut through the force scale and keeps a third on
+the top speed, so on calm music the bulk's ceiling barely fell and the flock ran about as fast
+as under the hard clamp. The fast quarter's ceilings, along the square of their pick, put few
+past the bulk, and their drive past the knee decayed as fast as the bulk's, so a hit's speed
+was gone in a fraction of a second. The range of speeds was the hard clamp's.
+
+**Changes** (7149ec22, 700bd082):
+
+- The bulk's ceiling and the knee are the flock's pace, Force Scale times the top
+  (`softCeiling`, `softSpeed`), so calm music, which lowers the force scale, slows the bulk.
+- The fast quarter's ceilings spread evenly from the pace to Speed Headroom times the top.
+- Past the knee a particle's drive decays at `softRate` times (pace / ceiling)^3, so the fast
+  few keep a hit's speed longer. The square read the same on medium and calm music and
+  narrower on hard (below); the cube was kept.
+- The bound's band acts whole whatever the force scale. It had been counted twice, once in
+  the scaled forces and once in the whole ones, so it acted at 2 minus the force scale.
+- The haze's wind, whose speed is the pace already, and the formations' and shapes' pulls
+  leave the force scale: weakened with the rest, a calm haze's banks no longer stood out from
+  an even one (`theLitShareHoldsOnACalmSignal`, which failed in the fix round).
+- What reads speed for the light (the light itself, White Hot's heat, the speed palettes)
+  reads it over the pace with soft limits on, over the top speed off, so a slow bulk isn't a
+  dim one.
+
+**Figures** (`SoftSpeedCorpus`, `VISUALIZER_SPEEDS`, soft limits on, Speed Headroom 3; the
+99th percentile of the speeds over the pace, and the median speed in u/s; off, then the
+square, then the cube):
+
+| track | off | square | cube |
+|---|---|---|---|
+| medium, 02 Breathe | 1.94, 0.463 | 2.45, 0.463 | 2.54, 0.465 |
+| calm, 03 Incandescent | 3.35, 0.2645 | 3.35, 0.242 | 3.49, 0.244 |
+| hard, 06 Louder | 1.86, 0.598 | 2.25, 0.601 | 2.29, 0.596 |
+
+The fast few run further past the bulk on medium and hard music, and calm music's median is
+lower than the hard clamp's. The share at the grid's guard stays at most 0.0024.
+
+**Still off.** With soft limits on by default and Speed Headroom 3, five claims fail (this
+Mac, load 40 to 67), so the default stays off and Headroom stays 2:
+
+- `aStreamSlowsAsItsShapeFadesOut` (soft): a held particle loses 2.17 times the top in a
+  frame, against 2. Passes at Headroom 2.
+- `aCirclingNoiseDisordersTheFlockWithoutSpreadingIt`: occupancy 0.238 against 0.6 times
+  the wandering's, 0.232. Passes at Headroom 2.
+- `aShockMovesOnlyWhatItsShellPassedAndLightsIt`: the shocked light 7452 against 1.1 times
+  the calm's, 7454. Passes at Headroom 2.
+- `theSlimeGathersTheFlockIntoVeins`: 0.715 against 0.95 times the field's, 0.701; 0.705
+  against 0.703 at Headroom 2.
+- `aCellsShowingClumpsAndAnotherCalmOneDoesNot`: the cells look's median clumping 0.277
+  against 1.25 times the shells', 0.481, alone too; not measured at Headroom 2.
+
+`hardTechnoStaysTightWithoutCollapsing` passes on every formation with the default on: the
+sphere's occupancy is 0.123 against its 0.12 floor (lattice 0.198, order 0.325; vortex 0.242,
+0.585; rings 0.260, 0.547).
 
 ## Consequences
 

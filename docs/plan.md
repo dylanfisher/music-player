@@ -519,7 +519,9 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
 5. **`SongStripViewTests` ordering failure: not verified.** The test is still in
    `Tests/VisualizerTests/SongStripViewTests.swift` and no commit since d5c4bc65 names it.
 6. **Soft speed limits: built, off by default** (ADR 0294, 519edfb5 to 9962fb06; 40ac124a turned
-   them off). The fix round left them off: getting them on by default is open.
+   them off). The fix round left them off, and the 2026-12-14 round (7149ec22, 700bd082) widened
+   the range of speeds but five claims still fail with them on: getting them on by default is
+   open.
 7. **Nothing jumps in a frame: landed.** Parts 1 and 4 (02e4a921, b925eed5); rain's re-entry
    and the third shape's blend, and streams that stop dead (ADR 0306, d0c6805f to a6263058).
    Left only the "if the owner wants them" mingle and backstop cases.
@@ -993,6 +995,17 @@ Landed before the items, on 2026-12-12, to d5c4bc65. `./scripts/check --changed`
    so the default stays off; and the range of speeds on calm music is the hard clamp's (median,
    95th percentile and fastest over the frame's top 1.23, 2.15, 3.22 on, 1.23, 2.20, 3.16 off,
    on Breathe), so the slice's aim, a slow bulk with a visible fast few, is not met.
+
+   Result (2026-12-14): the bulk stops at the flock's pace, Force Scale times the top, and the
+   knee with it; the fast quarter's ceilings spread evenly up to Speed Headroom times the top,
+   and their drive past the knee decays slower, by the cube of the pace over their ceiling, so
+   they keep a hit's speed longer. The band, the haze's wind and the formations' and shapes'
+   pulls act whole, which fixes `theLitShareHoldsOnACalmSignal`, and the light reads speed over
+   the pace (7149ec22, 700bd082). With Headroom 3, the 99th percentile over the pace, off
+   against on: Breathe 1.94 to 2.54, Louder 1.86 to 2.29, Incandescent 3.35 to 3.49, and the
+   calm track's median 0.2645 to 0.244 u/s. The default is still off: turned on with Headroom 3,
+   five claims fail (the stream's fade, the circling noise, the shock's light, the slime's
+   veins, the cells' clumping; figures in ADR 0294), three of them only at Headroom 3.
 7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
    Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 landed as ADR 0306 and the rain's re-entry fix.
    An audit found four more places where the picture changes in one frame. One commit each, each
