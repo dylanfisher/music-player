@@ -529,13 +529,15 @@ enum FlockShaders {
             hue /= total;
             float far = smoothstep(u.view.z, u.view.w, depth);
             float fade = mix(1.0, 0.2, far);
-            float speed = saturate(length(velocity.xyz) / u.motion.y);
+            // Speed over the flock's pace, which under the soft limits is the bulk's ceiling.
+            float pace = u.motion.y * (u.limits.y > 0.5 ? u.softSpeed.y : 1.0);
+            float speed = saturate(length(velocity.xyz) / pace);
             float crowd = saturate(velocity.w / u.steer.z - 1.0);
             float heat = smoothstep(u.flock.z, 1.0, speed) * crowd;
             float accent = fract(stored.w * 7919.0);
             uint from = uint(u.palette.x);
             uint to = uint(u.palette.y);
-            float rate = length(velocity.xyz) / u.motion.y;
+            float rate = length(velocity.xyz) / pace;
             float3 color = paletteColor(to, hue, rate, crowd, velocity.xyz, accent, u);
             if (u.palette.z < 1.0 && from != to) {
                 color = mix(paletteColor(from, hue, rate, crowd, velocity.xyz, accent, u), color,

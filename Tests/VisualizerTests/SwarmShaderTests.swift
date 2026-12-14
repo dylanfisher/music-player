@@ -86,6 +86,16 @@ struct SwarmHarness {
             out[id] = float4(softCeiling(random01(id * 7919u + 13u), lifts[id], u), 0.0, 0.0, 0.0);
         }
 
+        // The light of a particle numbered 0.5 at the origin moving at `velocities[id]`.
+        kernel void probeLight(constant FlockUniforms &u [[buffer(0)]],
+                               constant Orb *orbs [[buffer(1)]],
+                               constant float4 *velocities [[buffer(2)]],
+                               device float4 *out [[buffer(3)]],
+                               uint id [[thread_position_in_grid]]) {
+            out[id] = float4(particleLight(float4(0.0, 0.0, 0.0, 0.5), velocities[id], 1.0, u,
+                                           orbs), 0.0);
+        }
+
         // Steps a particle under the soft limits (ADR 0294): from `starts[id].xyz` with a
         // steady acceleration `pushes[id].xyz`, `pushes[id].w` steps of `starts[id].w` each,
         // its top speed and lowest `limits[id].xy`, its ceiling `limits[id].z`, or Speed

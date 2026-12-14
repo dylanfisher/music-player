@@ -258,4 +258,36 @@ import simd
         let calm = try off(forces: 0.1)
         #expect(calm < 1.25 * whole, "\(calm) R against \(whole) R")
     }
+
+    /// What reads a particle's speed for its light reads it over the flock's pace, the bulk's
+    /// ceiling under the soft limits, so calm music, which lowers the pace, doesn't dim the
+    /// flock: at half the pace a particle at half the top is lit as one at the top is at the
+    /// whole pace, within 1% (measured 2.709 against 2.714: the palette reads the velocity
+    /// too). Off, the top speed alone. Fails with the light's speed over the top speed alone
+    /// (`u.motion.y` in `particleLight`): 1.693 against 2.714.
+    @Test func theLightReadsTheSpeedOverThePace() throws {
+        var orb = SwarmHarness.orb(at: SIMD3(0.3, 0, 0))
+        orb.color = SIMD4(1, 0.5, 0.2, 1)
+        let orbs = try harness.buffer([orb])
+        func light(soft: Bool, pace: Float, speed: Float) throws -> Float {
+            var u = uniforms()
+            u.orbShape.z = 1
+            u.motion.y = 0.45
+            u.limits.y = soft ? 1 : 0
+            u.softSpeed.y = pace
+            let velocities = try harness.buffer([SIMD4<Float>(speed, 0, 0, 0)])
+            let lit = try harness.vectors(1, kernel: "probeLight") { encoder, out in
+                encoder.setBytes(&u, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+                encoder.setBuffer(orbs, offset: 0, index: 1)
+                encoder.setBuffer(velocities, offset: 0, index: 2)
+                encoder.setBuffer(out, offset: 0, index: 3)
+            }[0]
+            return lit.x + lit.y + lit.z
+        }
+        let calm = try light(soft: true, pace: 0.5, speed: 0.225)
+        let whole = try light(soft: true, pace: 1, speed: 0.45)
+        let off = try light(soft: false, pace: 0.5, speed: 0.225)
+        #expect(calm > 0 && abs(calm - whole) < 0.01 * whole, "\(calm) against \(whole)")
+        #expect(off < 0.8 * calm, "\(off) against \(calm)")
+    }
 }
