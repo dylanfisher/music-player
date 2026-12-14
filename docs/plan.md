@@ -521,7 +521,8 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
 6. **Soft speed limits: built, off by default** (ADR 0294, 519edfb5 to 9962fb06; 40ac124a turned
    them off). The fix round left them off, and the 2026-12-14 round widened the range of speeds
    and, with the coast on a hit or calm music (c330e2f7), passes the five claims that failed;
-   Breathe's spread and one claim at Headroom 3 keep the default off.
+   Breathe's spread and one claim at Headroom 3 keep the default off. adb6a820 holds the bulk
+   as the hard clamp does; at Headroom 2 one rounding bound keeps it off.
 7. **Nothing jumps in a frame: landed.** Parts 1 and 4 (02e4a921, b925eed5); rain's re-entry
    and the third shape's blend, and streams that stop dead (ADR 0306, d0c6805f to a6263058).
    Left only the "if the owner wants them" mingle and backstop cases.
@@ -1017,6 +1018,19 @@ Landed before the items, on 2026-12-12, to d5c4bc65. `./scripts/check --changed`
    ceilings along the square again (78c5e2bd), every claim passes with the default on but
    the tunnel's tightness, 0.1170 against 0.12, which the knee causes (0.1218 with Speed Knee
    1); the default stays off until the knee is settled.
+   The knee was not the cause (adb6a820): with no knee for the bulk the tunnel still read
+   0.1170, and Speed Knee 1 had passed only because the director wanders the knee past the
+   pace. The bulk's floor, eased up, kept a field form's slow particles under it. The bulk is
+   now held as the hard clamp holds it, with the pace for the top: no knee, the floor at once,
+   and a fall of the pace eased at 64 a second (cut at once, `softLimitsChangeTheSpeedGradually`
+   fails; at the few's 16, the shock's light). With the default on at Headroom 2 every claim
+   passes (tunnel 0.1214, sphere 0.1246, the shock 1.1009) but
+   `theSphereKernelStepsAsTheFieldOnlyOne`, 5.79e-6 against 5e-6: the floor's lift at once
+   scales one particle's rounding. An eased lift passes it and leaves the shock at 1.0992 to
+   1.0998, so the default stays off. Headroom 2.5 was not tried; 3 fails `calmStays`. Speeds
+   at Headroom 2, the 99th percentile over the pace and the median, off against on: Breathe
+   1.93, 0.4633 to 1.95, 0.4668; Incandescent 3.41, 0.2653 to 3.24, 0.2401; Louder 1.90,
+   0.5988 to 2.02, 0.5979, which meets the speeds' acceptance.
 7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
    Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 landed as ADR 0306 and the rain's re-entry fix.
    An audit found four more places where the picture changes in one frame. One commit each, each

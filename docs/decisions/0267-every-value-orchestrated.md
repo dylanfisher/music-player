@@ -35,8 +35,8 @@ Rather than adding per-parameter ad-hoc fields and smoothing timers in `Director
 | `boundPull` | Flock | Fixed panel value | `8` | Static | Safety wall keeping particles in sphere |
 | `topSpeed` | Flock | `Director` (`LookShape.pace` + `w(1)` + `dynamicSpeed` + `pace` + `build`/`swell`/`contrast`) + `IdleSleep` | Full `0.05...2` | Clamped smooth | — |
 | `lowestSpeed` | Flock | `Director` (`pace` + `IdleSleep`) | `pace` × `0.15` | `CalmSlowing` | — |
-| `headroom` | Flock | `ParameterOrchestrator` via `DirectedTuning` (`limits.x`, soft limits only) | `2`, range `1...4` | calm `0.8–1.1×`, hard `0.95–1.25×`, drop `+0.15`, break `−0.1`, `130 s` wander | The soft limits' ceiling over the top speed (ADR 0294) |
-| `speedKnee` | Flock | `ParameterOrchestrator` via `DirectedTuning` (`softSpeed.x`, soft limits only) | `0.7`, range `0.3...0.95` | calm `0.95–1.1×`, hard `0.85–1.05×`, `140 s` wander | Where the soft limits' clip starts to bend, over the top speed (ADR 0294) |
+| `headroom` | Flock | `ParameterOrchestrator` via `DirectedTuning` (`limits.x`, soft limits only) | `2`, range `1...4` | calm `0.8–1.1×`, hard `0.95–1.25×`, drop `+0.15`, break `−0.1`, `130 s` wander | The fast few's highest ceiling under the soft limits, over the top speed (ADR 0294) |
+| `speedKnee` | Flock | `ParameterOrchestrator` via `DirectedTuning` (`softSpeed.x`, soft limits only) | `0.9`, range `0.3...0.95` | calm `0.95–1.1×`, hard `0.85–1.05×`, `140 s` wander | Where the fast few's clip starts to bend under the soft limits, over the flock's pace; the bulk has none (ADR 0294) |
 | `forceScale` | Flock | `Director` via `CalmForces` (soft limits only: `pace`, `build`, `swell`, wind-down, two thirds of their stops) + `Paced` + `FlockOrganicMotion` ease (`softSpeed.y`) | `1`, range `0.05...2` | Follows the calm terms the top speed did | — |
 | `levelPace` | Flock | Fixed panel value | `0.4` | Static | Direct instantaneous level sensitivity |
 | `speedSpread` | Flock | `Director` (`0.65 + 0.9 * calm` + `fade`) | `0.65–1.55×` base | Follows `shown.calm` | — |

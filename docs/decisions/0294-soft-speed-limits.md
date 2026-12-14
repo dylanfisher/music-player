@@ -339,6 +339,44 @@ the tunnel reads 0.1218 and the sphere 0.1247, while no coast (0.1169) or every 
 pace (0.1165) changes nothing. At Force Scale 1 the knee holds a loud bulk under its pace,
 slower than the hard clamp holds it, and the tunnel's flock is tighter for it.
 
+**The knee was not the cause; the bulk's floor was** (adb6a820). With the bulk at its pace
+and no knee below it, the tunnel still read 0.1170; with the fast few's knee at the pace too,
+0.1173; with no fast few at all, 0.1168. Speed Knee 1 had passed because the director wanders
+the knee up to 1.05 times, past the pace, which let the bulk run up to 5% faster. What tightened
+the tunnel was the floor: eased up at `softRate`, a slow particle of a field form lingers under
+the lowest speed. Lifted at once, as the hard clamp lifts it, the tunnel reads 0.1217.
+
+So the bulk, every particle whose ceiling is the pace, is held as the hard clamp holds it, with
+the pace for the top: no knee, the floor at once, and a speed past a pace that fell eased down
+at `paceRate`, 64 a second. Cut at once, `softLimitsChangeTheSpeedGradually` fails; eased at
+the few's 16, the shock's light fails (1.0978 against 1.1), the calm flock lit brighter. Only
+the fast few bend through Speed Knee toward their ceiling, ease up to the floor and coast.
+
+**Still off.** With the default on at Headroom 2, every claim passes but one:
+`hardTechnoStaysTightWithoutCollapsing` reads the tunnel 0.1214 and the sphere 0.1246 (off
+0.1216 and 0.1244), the shock's light 1.1009 (off 1.1017), and the five claims,
+`theLitShareHoldsOnACalmSignal`, `calmStaysUnderTheCeilingAndAFewStillRun` and the soft speed
+tests pass, but `theSphereKernelStepsAsTheFieldOnlyOne` fails: its velocities come apart by
+5.79e-6 against 5e-6 (off, it passes). The bulk's floor lifts one particle to 0.15 at once, and
+the lift scales the step's rounding by the floor over the particle's speed. The hard clamp
+lifts the same way; off, no particle of that flock sits where the rounding shows. An eased lift
+passes the bound and fails the shock: a growth rate of 40 a second passes the sphere kernel
+(and the tunnel, 0.1217) with the shock at 1.0998; at 50 to 80 the sphere kernel fails too.
+The shock's light sat between 1.098 and 1.102 across every variant here, the hard clamp's
+1.1017 included: that claim and the sphere kernel's bound decide the default, not the tunnel.
+
+Headroom 2.5 was not tried: Headroom 2 is not yet green. Speeds at Headroom 2 after adb6a820
+(`.build/item6/speeds-knee-h2`): the 99th percentile over the pace, then the median in u/s.
+
+| track | off | on |
+|---|---|---|
+| medium, 02 Breathe | 1.93, 0.4633 | 1.95, 0.4668 |
+| calm, 03 Incandescent | 3.41, 0.2653 | 3.24, 0.2401 |
+| hard, 06 Louder | 1.90, 0.5988 | 2.02, 0.5979 |
+
+The calm median is under off's, hard music's 99th percentile above it, and the medians on
+medium and hard within 1% (+0.8%, -0.2%).
+
 ## Consequences
 
 - With soft limits on, the director's top speed on calm music is higher than with them off
