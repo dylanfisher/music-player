@@ -17,6 +17,12 @@ struct BallTally {
         /// the GPU's count measured (`CameraFloor.fog`), nil before the first count.
         var calm = false
         var countFog: Double?
+        /// What the renderer told the bound (item 11): its softness (`uniforms.body.x`), how
+        /// far the look keeps the camera outside the flock (`CameraFloor.outside`), and the
+        /// camera's tier for the music then (`CameraTier`).
+        var boundSoftness: Float = 0
+        var outside: Float = 0
+        var tier = ""
     }
 
     private(set) var samples: [Sample] = []
@@ -173,7 +179,7 @@ struct BallTally {
     /// The samples a line each, tab-separated, for a reader.
     func text() -> String {
         var lines = [
-            "seconds\tformation\tsource\tfloored\tcompact\tball\tblob\tblack\tframe\tinside\tround\tedge\tx\ty\tfog\tcalm\tcount fog\tcut"
+            "seconds\tformation\tsource\tfloored\tcompact\tball\tblob\tblack\tframe\tinside\tround\tedge\tx\ty\tfog\tcalm\tcount fog\tcut\tsoftness\toutside\ttier"
         ]
         for sample in samples {
             var line = String(format: "%.1f", sample.seconds)
@@ -190,6 +196,8 @@ struct BallTally {
             line += String(format: "\t%.3f", sample.fog) + "\t\(sample.calm ? 1 : 0)"
             line += sample.countFog.map { String(format: "\t%.3f", $0) } ?? "\t"
             line += "\t\(sample.ball?.isClippedBall == true ? 1 : 0)"
+            line += String(format: "\t%.3f\t%.3f", sample.boundSoftness, sample.outside)
+            line += "\t\(sample.tier)"
             lines.append(line)
         }
         return lines.joined(separator: "\n") + "\n"

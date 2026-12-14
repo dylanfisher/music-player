@@ -52,9 +52,11 @@ enum CorpusPrevalence {
             width: width, height: height)
         let every = Int(secondsApart * framesPerSecond)
         let heard = CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond)
-        var states:
-            [Int: (formation: String, source: String, floored: Bool, calm: Bool, fog: Double?)] =
-                [:]
+        typealias State = (
+            formation: String, source: String, floored: Bool, calm: Bool, fog: Double?,
+            softness: Float, outside: Float, tier: String
+        )
+        var states: [Int: State] = [:]
         var tally = BallTally()
         var images: [(Double, String, [Float])] = []
         _ = try render.run(
@@ -69,7 +71,8 @@ enum CorpusPrevalence {
                         seconds: grid.seconds, formation: state.formation, source: state.source,
                         floored: state.floored, ball: ball,
                         fog: Fog.of(pixels: image, width: width, height: height),
-                        calm: state.calm, countFog: state.fog))
+                        calm: state.calm, countFog: state.fog, boundSoftness: state.softness,
+                        outside: state.outside, tier: state.tier))
                 if ball?.isBall == true { images.append((grid.seconds, state.source, image)) }
             },
             onStep: { frame, _ in
@@ -80,9 +83,14 @@ enum CorpusPrevalence {
                     let least = CameraFloor.least(reach: reach, fieldOfView: direction.fieldOfView)
                     floored = step.viewProjection.columns.3.w >= floorShare * least
                 }
+                let trace = renderer.director.trace(direction)
+                let tier = CameraTier(hardness: trace.traits.hardness, calm: trace.traits.calm)
                 states[frame] = (
-                    renderer.director.trace(direction).formation.rawValue, source(direction),
-                    floored, direction.ambience.calm >= 0.5, renderer.measuredFog.map(Double.init)
+                    trace.formation.rawValue, source(direction),
+                    floored, direction.ambience.calm >= 0.5, renderer.measuredFog.map(Double.init),
+                    renderer.lastStep?.body.x ?? 0,
+                    CameraFloor.outside(direction.look.shape, organic: direction.shapeOrganic),
+                    "\(tier)"
                 )
             })
         try tally.text().write(
