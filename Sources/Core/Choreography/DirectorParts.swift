@@ -220,7 +220,8 @@ extension Director {
                 holding: holdsLook, hardness: shown.hardness, calm: shown.calm,
                 formation: looks.look.formation, axis: looks.geometry.axis,
                 beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling,
-                rollCeiling: direction.orchestrated.cameraRollCeiling
+                rollCeiling: direction.orchestrated.cameraRollCeiling, beats: clock.beats,
+                phraseBeats: phraseBeats
             ).expecting(clock, dt: dt), rate: base.float(.cameraCuts))
     }
 }

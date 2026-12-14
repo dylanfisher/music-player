@@ -76,6 +76,10 @@ package struct CameraCuts {
         /// (`Tune.cameraRollCeiling`).
         var turnCeiling = Float.infinity
         var rollCeiling: Float = 0
+        /// The clock's count of beats begun, and its phrase's length in beats, which a
+        /// pattern's form is laid over (`CameraPattern.Count`).
+        var beats = 0
+        var phraseBeats = 16
     }
 
     /// The rhythmic beat pattern for a hard-music jump sequence.
@@ -86,6 +90,12 @@ package struct CameraCuts {
         case everyFourBeats
         /// A jump on beat 1 and an arrival from beat 3 that lands on the next bar's jump.
         case jumpEase
+        /// Jumps on the bar that rotations creep into over the phrase until they replace them.
+        case creep
+        /// A jump on the bar, and in the phrase's second half a stutter zoom and its snap back.
+        case stutterSnap
+        /// A jump on the bar, and on each beat of the phrase's last bar.
+        case fill
     }
 
     /// An active beat-locked jump sequence.
@@ -96,6 +106,9 @@ package struct CameraCuts {
         var sign: Float
         var nudgeAngle: Float
         var nudgeElevation: Float
+        /// Where its beats fall in the phrase, and the clock's beats it has counted.
+        var count = CameraPattern.Count()
+        var clockBeats = 0
     }
 
     struct Tween: Equatable {
@@ -216,6 +229,8 @@ package struct CameraCuts {
     /// The medium tier's draws, apart from the hard tier's so a track that reads medium for a
     /// while doesn't change the sequences it draws once it reads hard.
     var softRandom: SeededRandom
+    /// The stutter zoom under way, until its snap back or the sequence's end.
+    var stutter: CameraStutter?
 
     init(seed: UInt32) {
         self.seed = seed
@@ -251,6 +266,7 @@ package struct CameraCuts {
     /// Ends the running sequence, easing back, and starts the rest its cuts earned.
     private mutating func finishSequence() {
         activeSequence = nil
+        stutter = nil
         let dense = 60 * density / Self.aimedCuts
         restBeats = Int((Float(sequenceCuts) * Self.restPerCut * dense).rounded())
         sequenceCuts = 0
@@ -284,6 +300,7 @@ package struct CameraCuts {
             sequenceCuts = 0
             restBeats = 0
             tween = nil
+            stutter = nil
             (path, pathing) = (nil, 0)
             return frame
         }
@@ -309,6 +326,12 @@ package struct CameraCuts {
         let barDue = moment.barDue.map { $0 || (late && moment.barLine) } ?? moment.barLine
         if moment.beatBegan { firedEarly = false }
         if moment.beatDue == true { firedEarly = true }
+        // The clock's count of the beat that fires, and whether it starts a bar of the
+        // pattern's beats, folded on a clock that counts fast.
+        let firing = moment.beatDue == true ? moment.beats + 1 : moment.beats
+        let stride = CameraPattern.Count.stride(moment.beatSeconds)
+        let foldedBar = stride == 1 || firing % (Director.barBeats * stride) == 0
+        if let distance = stutter?.step(dt: dt) { cutDistance = distance }
 
         if blocked || !isHard { endSequence() }
         if !isHard || cadence { waiting = false }
@@ -330,12 +353,15 @@ package struct CameraCuts {
             }
         } else if !blocked {
             if waiting {
-                if barDue {
+                if barDue, foldedBar {
                     waiting = false
-                    startSequence(moment)
+                    startSequence(moment, beat: firing)
                 }
             } else if var sequence = activeSequence {
                 if due {
+                    sequence.clockBeats += 1
+                }
+                if due, sequence.clockBeats % sequence.count.stride == 0 {
                     sequence.beatIndex += 1
                     if sequence.beatIndex >= sequence.totalBeats {
                         finishSequence()
@@ -343,10 +369,16 @@ package struct CameraCuts {
                         applySequenceBeat(sequence, moment: moment)
                         activeSequence = sequence
                     }
+                } else if due {
+                    activeSequence = sequence
                 }
             } else if moment.downbeat {
                 if rested, random.next() < (moment.sectionStart ? rate : 0.5 * rate) {
-                    if moment.barLine { startSequence(moment) } else { waiting = true }
+                    if moment.barLine, foldedBar {
+                        startSequence(moment, beat: firing)
+                    } else {
+                        waiting = true
+                    }
                 } else if moment.sectionStart {
                     startGentleTween(moment)
                 }
@@ -370,8 +402,11 @@ package struct CameraCuts {
         return frame
     }
 
-    private mutating func startSequence(_ moment: Moment) {
-        let sequence = makeSequence()
+    /// Starts a sequence on the clock's beat `beat`.
+    private mutating func startSequence(_ moment: Moment, beat: Int) {
+        var sequence = makeSequence()
+        sequence.count = CameraPattern.Count(
+            beat: beat, phraseBeats: moment.phraseBeats, beatSeconds: moment.beatSeconds)
         applySequenceBeat(sequence, moment: moment)
         activeSequence = sequence
         tween = nil
@@ -398,12 +433,32 @@ package struct CameraCuts {
     /// The step of the sequence's pattern (`CameraPattern`) on its beat.
     private mutating func applySequenceBeat(_ sequence: Sequence, moment: Moment) {
         let row = CameraPattern.row(sequence.pattern)
-        let step = row.step(sequence.beatIndex)
+        let count = sequence.count
+        let step = row.step(sequence.beatIndex, count: count)
         let views = moment.formation.shotViews
-        if step == .ease {
-            startRotation(
-                views, moment: moment, beats: Float(row.beatsToNext(after: sequence.beatIndex)))
+        // A move of its own ends a stutter left without its snap.
+        if ![.rest, .stutter, .snap].contains(step) { stutter = nil }
+        switch step {
+        case .ease:
+            let beats = row.beatsToNext(after: sequence.beatIndex, count: count) * count.stride
+            startRotation(views, moment: moment, beats: Float(beats))
             return
+        case .stutter:
+            tween = nil
+            stutter = CameraStutter(
+                from: cutDistance, lead: moment.beatDue == true ? moment.timeToBeat ?? 0 : 0,
+                beatSeconds: Float(count.stride) * moment.beatSeconds)
+            return
+        case .snap:
+            // Back to the distance the stutter started from, in one frame: a cut.
+            guard let from = stutter?.from else { return }
+            stutter = nil
+            frame.cut = true
+            sinceCut = 0
+            cutDistance = from
+            return
+        default:
+            break
         }
         if !views.isEmpty {
             // A shape shows: the steps land on its views, a nudge is a jump cut from there,
@@ -415,7 +470,7 @@ package struct CameraCuts {
             return
         }
         switch step {
-        case .rest, .ease:
+        case .rest, .ease, .stutter, .snap:
             return
         case .lead, .nudge, .flip:
             frame.cut = true

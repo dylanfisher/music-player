@@ -1726,6 +1726,17 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
       AGENTS.md clause), the riff row (99v-b's confidence), the backbeat (a sure downbeat's
       parity), the build row (an anchor to the drop); creep, stutter and the fill need no
       one and are next.
+    - **Result, 99v2c, second part** (ADR 0342): a row's form is bars laid over the clock's
+      phrase; creep, stutter and snap, and the fill are rows; a clock counting faster than 150 a
+      minute is folded by twos. The three older rows keep their frames (`CameraCutsTests`,
+      `CameraPatternTests` unchanged). `CameraPatternTests`: creep's jumps on beats 0 and 4 and
+      eases on 6, 8, 10 and 12 (mutation: its form cut to one bar); the fill's last bar on a
+      16-beat phrase, its last two on a 32 (mutation: the form counted by the sequence's bars);
+      the stutter's three steps on the 8ths, none a cut, the snap a cut back to the start
+      (mutations: steps a beat apart; the snap without a cut); every four beats at 200 a minute
+      jumps every 8 of the clock's beats (mutation: no fold); each fails under its mutation. No
+      stills: a row is drawn by 5% of sequences, and nothing pins a pattern on a track yet (the
+      audition keys).
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
     - **Implementation plan** (2026-12-13, ADR 0320). The live stereo measure is 99w1's (pan per
       band group, width, onset bias, tested in `LiveAnalyzerTests`); what is missing is the
