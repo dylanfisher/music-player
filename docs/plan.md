@@ -1517,6 +1517,17 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
      never bursts before the drop at 55 s. The survey of every formation
      (`.build/item11-12/drawn-survey/`) ranks what still reads drawn: the mirror, the
      attractor, the tunnel, the columns on hard music, the rings on hard music, the sheets.
+
+   Result, the hard-edged ball (2026-12-13, [ADR 0342](decisions/0342-where-the-hard-edged-ball-comes-from.md)):
+   measured on eleven corpus tracks, the picture's hard ball is 10.0% of the time (calm 7.4%,
+   medium 16.2%, hard 7.0%; 16 to 20% on 06, 07, 24 and 26). The bound's softness is not its
+   cause: the picture's edge doesn't follow it, and a shell edge with a hard showing one time in
+   ten (branch `item11-edge-shell-experiment`, not merged) cut the bound's hard state from 30.6%
+   to 3.9% of the time while the picture's hard ball went to 11.4%. The hard balls come from the
+   looks that fill the bound and show it whole: the older formations (rings and mirror first)
+   26%, the free flock 23%, the cells look 21%, cymatics 6%. Step 4 here, the older formations'
+   organic treatment, is where the bound goes next. Stills and samples in
+   `/Users/dylanfisher/projects/music-player/.build/item11-edge/` (`after/sheet.png`).
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
    Implementation plan (ADR 0331). The legibility measures first, as logic each with a test
    and a named mutation; then the second wave's shapes that are still held by places
