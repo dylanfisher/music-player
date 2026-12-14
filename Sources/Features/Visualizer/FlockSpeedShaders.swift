@@ -148,13 +148,14 @@ enum FlockSpeedShaders {
         // How far a particle may run under the soft limits, times the top: most stop at the
         // flock's pace, the top times Force Scale, so calm music, which lowers the force
         // scale, slows the bulk; the fastest `softFastShare`, picked by their own number
-        // `number`, run up to Speed Headroom times the top, spread evenly. `lifted` is what a hit and a scatter raised the top by: they raise
-        // every particle's ceiling as they raise the hard clamp's, and a fast particle's room
-        // past the unlifted top counts toward its lift, not on top of it.
+        // `number`, run up to Speed Headroom times the top, fewer the further: spread evenly,
+        // they ran a loud flock looser. `lifted` is what a hit and a scatter raised the top by:
+        // they raise every particle's ceiling as they raise the hard clamp's, and a fast
+        // particle's room past the unlifted top counts toward its lift, not on top of it.
         static float softCeiling(float number, float lifted, constant FlockUniforms &u) {
             float pace = u.softSpeed.y;
             float pick = saturate((fract(number * 5323.0) - (1.0 - softFastShare)) / softFastShare);
-            return max((pace + (u.limits.x - pace) * pick) / max(lifted, 1.0), pace);
+            return max((pace + (u.limits.x - pace) * pick * pick) / max(lifted, 1.0), pace);
         }
 
         // The force `a` split into turn and speed: its part across the velocity `v` whole,

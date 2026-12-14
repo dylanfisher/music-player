@@ -143,8 +143,9 @@ import simd
 
     /// The bulk's ceiling is the flock's pace, Force Scale times the top, so calm music, which
     /// lowers the force scale, slows the bulk; the fast few still run up to Speed Headroom times
-    /// the top, spread evenly between. Fails with the bulk's ceiling the top (`pace` at 1 in
-    /// `softCeiling`), or with the fast ceilings along the square of their pick.
+    /// the top, along the square of their pick, so fewer the further. Fails with the bulk's
+    /// ceiling the top (`pace` at 1 in `softCeiling`), or with the fast ceilings spread evenly,
+    /// which ran a loud flock looser (`theSlimeGathersTheFlockIntoVeins` 0.707 against 0.701).
     @Test func theBulkStopsAtThePaceAndTheFewSpreadToTheHeadroom() throws {
         let count = 4096
         var u = uniforms()
@@ -157,9 +158,9 @@ import simd
         }.map(\.x).sorted()
         #expect(ceilings[count / 2] == 0.5, "\(ceilings[count / 2])")
         #expect(ceilings.last! > 1.9 && ceilings.last! <= 2 + 1e-4, "\(ceilings.last!)")
-        // Evenly from 0.5 to 2, the fast eighth's lowest is about 1.25; along the square, 0.875.
+        // Along the square from 0.5 to 2, the fast eighth's lowest is about 0.875; evenly, 1.25.
         let fastest = ceilings[count * 7 / 8]
-        #expect(fastest > 1.15 && fastest < 1.35, "\(fastest)")
+        #expect(fastest > 0.8 && fastest < 0.95, "\(fastest)")
     }
 
     /// A fast particle keeps a hit's speed longer than one of the bulk: from the same speed
