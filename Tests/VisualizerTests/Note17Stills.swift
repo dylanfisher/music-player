@@ -90,7 +90,16 @@ struct Note17Stills {
             Shot(
                 name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
                 pin: bent(1.65 * .pi), view: .inside)
-        ] + structured + older + proportioned + camera + edges + forces + bodies + survey
+        ] + structured + older + proportioned + camera + edges + forces + bodies + survey + directorEdges
+
+    /// The flock's edge as the director shows it (item 11, ADR 0345), nothing pinned: a hard
+    /// track, a medium one and a calm one at two moments each where the bound was in view
+    /// from outside and the frame held a ball. Each frame prints what the bound was told.
+    static let directorEdges = [
+        Shot(name: "director-edge-hard", formation: .director, track: hard, seconds: [20, 30]),
+        Shot(name: "director-edge-medium", formation: .director, track: calm, seconds: [100, 120]),
+        Shot(name: "director-edge-calm", formation: .director, track: ambient, seconds: [100, 110]),
+    ]
 
     /// The camera's moments (99v2b, ADR 0316): on the hard track a push across the build, a
     /// snare fill and the drop at 55 s, the helix showing; on the harder one, which cuts, the
@@ -317,6 +326,17 @@ struct Note17Stills {
                             Self.framed(step, pixels) ?? "-"),
                         to: folder.appendingPathComponent("figure.tsv"),
                         header: "frame\tinside\tspan\toffset\tdrawn figure\n")
+                }
+                // What the bound was told, and what the picture's ball figure reads.
+                if let step = render.renderer.lastStep, let direction = render.renderer.direction {
+                    let ball = Ball.of(pixels: pixels, width: 1920, height: 1080)
+                    let outside = CameraFloor.outside(
+                        direction.look.shape, organic: direction.shapeOrganic)
+                    print(
+                        String(
+                            format: "EDGE FRAME %@ softness %.3f outside %.3f ball %@ edge %.3f",
+                            name, step.body.x, outside, ball?.isBall == true ? "yes" : "no",
+                            ball?.edgeWidth ?? -1))
                 }
             },
             onStep: { frame, _ in
