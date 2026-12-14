@@ -1661,6 +1661,14 @@ and `field-after/`.
        passed them on calm and hard at 12 s.
      - Stills in `.build/item11-12/columns-rings/rings/`: before, a stacked striped ball on
        black; after, on hard at 12 s two hoops of two sizes crossing in depth, warm and cool.
+   - Result, a hard track's quiet stretch holds a field form present (ADR 0359): on 06 at
+     30 s every rebuilt field form was a dim haze. Not a drop's move (06's drop is at 55 s):
+     on its quiet intro the prominence wandered to about half and the gathered flock's
+     occupancy light fell to 1.
+     - On a hardness over 0.3 to 0.45 and an intensity under 0.2 to 0.6 a field form's
+       prominence stays at 0.8 or over and its occupancy counts as at least 0.5, about four
+       times the ribbons' light; calm music and intense hard music are unchanged to the bit.
+     - Stills in `.build/item11-12/hard-dim/{before,after}/sheet.png`.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
    Implementation plan (ADR 0331). The legibility measures first, as logic each with a test
    and a named mutation; then the second wave's shapes that are still held by places

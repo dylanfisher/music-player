@@ -65,6 +65,42 @@ import Testing
         }
     }
 
+    /// A hard track's quiet stretch holds a field form present (ADR 0359): its intensity at
+    /// 0, a field form's prominence stays at `hardProminence` or over, where on a calm track's
+    /// hardness, or on intense hard music, it moves as before, bit for bit, and an older
+    /// formation's is left as it was.
+    @Test func hardMusicHoldsAFieldFormPresent() {
+        func prominences(
+            _ formation: Formation, seed: UInt32, hardness: Float, intensity: Float = 0
+        ) -> [Float] {
+            var organic = ShapeOrganic(seed: seed)
+            organic.draw(for: formation)
+            return (0..<Int(60 * Self.fps)).map { index in
+                let moment = ShapeOrganic.Moment(
+                    dt: 1 / Self.fps, intensity: intensity, calm: 0.02, hardness: hardness)
+                return organic.advance(moment, formation: formation).a.x
+            }
+        }
+        var lowest: Float = 1
+        for seed in UInt32(1)...8 {
+            for formation in [Formation.mirror, .tunnel, .rings, .nova] {
+                lowest = min(lowest, prominences(formation, seed: seed, hardness: 0.5).min()!)
+                #expect(
+                    prominences(formation, seed: seed, hardness: 0.25)
+                        == prominences(formation, seed: seed, hardness: 0))
+                #expect(
+                    prominences(formation, seed: seed, hardness: 0.5, intensity: 0.7)
+                        == prominences(formation, seed: seed, hardness: 0, intensity: 0.7))
+            }
+            #expect(
+                prominences(.lattice, seed: seed, hardness: 0.5)
+                    == prominences(.lattice, seed: seed, hardness: 0))
+        }
+        #expect(lowest >= ShapeOrganic.hardProminence - 1e-4, "lowest \(lowest)")
+        let soft = (UInt32(1)...8).map { prominences(.tunnel, seed: $0, hardness: 0).min()! }
+        #expect(soft.min()! < 0.5, "without the hold the prominence wanders to \(soft.min()!)")
+    }
+
     /// Only a field form grows and stands off center: a shape of places, here the columns,
     /// keeps its size and its center whatever its view.
     @Test func onlyAFieldFormGrowsOrStandsOffCenter() {

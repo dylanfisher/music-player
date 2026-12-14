@@ -47,7 +47,7 @@ extension Director {
                 dt: dt, bpm: clock.bpm, isLocked: clock.isLocked, beatSeconds: beat,
                 phraseDownbeat: phrase, lowOnset: lowOnset,
                 mids: mids.target, drive: drive, build: build.value, calm: shown.calm,
-                formation: looks.look.formation,
+                hardness: shown.hardness, formation: looks.look.formation,
                 // Rule 8: no retie or nova on a burst or comet, after a burst, in a
                 // macro-event or while the flock gathers for a planned event.
                 busy: holdsCadence(direction) || macro.isActive,

@@ -27,6 +27,8 @@ package struct ShapeDrive {
         var drive: Float = 0
         package var build: Float = 0
         package var calm: Float = 0
+        /// How hard the track is, 0 to 1 (`TrackCharacter.Traits.hardness`).
+        var hardness: Float = 0
         /// The formation of the look now.
         package var formation = Formation.ribbons
         /// A burst or comet runs or has just, or the flock gathers for a planned event.
@@ -248,7 +250,8 @@ package struct ShapeDrive {
             organic: organic.advance(
                 ShapeOrganic.Moment(
                     dt: dt, intensity: moment.intensity, calm: moment.calm,
-                    kicked: moment.kicked, bass: Orbs.lowMean(moment.bands), build: moment.build,
+                    hardness: moment.hardness, kicked: moment.kicked,
+                    bass: Orbs.lowMean(moment.bands), build: moment.build,
                     lean: moment.lean,
                     leanPull: moment.leanPull),
                 formation: moment.formation, mix: shown),

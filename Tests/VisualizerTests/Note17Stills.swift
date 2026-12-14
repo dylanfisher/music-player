@@ -34,6 +34,9 @@ import simd
 /// outline inside, the frame's height it spans and its middle's distance from the frame's,
 /// and for a knot or a strip what the frame shows of its drawn figure (`framed`).
 /// `VISUALIZER_NOTE17_EDGE_BAND` holds Edge Band at a value, 0 for the bound's hard wall.
+/// `VISUALIZER_NOTE17_TRACE` prints, as `TRACE` every half second, the director's moves and the
+/// treatment's values; as `LIGHT` every second, what the particles' light is made of; and as
+/// `NEAR` every second, the shares of the flock near a rebuilt field form's guide (ADR 0359).
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_NOTE17_STILLS"] != nil),
     .serialized, .largeStack)
@@ -387,6 +390,61 @@ struct Note17Stills {
                         String(format: "NOVA BURST %@ %.3f s", shot.name, Double(frame) / Self.fps))
                 }
                 novaShell = shell
+                if Self.environment["VISUALIZER_NOTE17_TRACE"] != nil, frame % 30 == 0,
+                    let step = render.renderer.lastStep, let direction = render.renderer.direction
+                {
+                    let renderer = render.renderer
+                    let eye = (step.view.z) + FlockRenderer.sphereRadius
+                    print(
+                        String(
+                            format:
+                                "TRACE %@ %.1f s int %.2f calm %.2f build %.2f scatter %.2f takeover %.2f field %.2f macro %.2f"
+                                + " kind %.0f/%.0f w %.2f/%.2f prom %.2f tight %.2f cover %.2f pull %.3f look %.2f"
+                                + " focus %.2f dim %.2f in %.2f size %.2f R %.3f eye %.3f exp %.3f lit %.3f occ %.3f"
+                                + " shed %.2f loose %.3f tendril %.3f thick %.2f warp %.3f top %.3f soft %.3f flow %.3f",
+                            shot.name, Double(frame) / Self.fps, director.intensity.value,
+                            director.shown.calm, director.build.value, renderer.events.scatter,
+                            direction.look.shape.takeover, direction.field.weight,
+                            direction.macro.weight, step.shapeKinds.x, step.shapeKinds.y,
+                            step.shapeWeights.x, step.shapeWeights.y, step.organicA.x,
+                            step.organicA.y, step.organicC.x, step.shapeWeights.x,
+                            step.shapeLook.w, step.organicE.x, step.organicE.y, step.organicE.z,
+                            direction.shapeOrganic.size, step.shapeWeights.z, eye,
+                            renderer.ceilingFrame.picture, renderer.litShare ?? -1,
+                            renderer.occupancy ?? -1, step.organicC.w, step.organicA.z,
+                            step.organicA.w, step.organicC.z, step.organicB.z, step.motion.y,
+                            step.body.x, step.organicD.x))
+                }
+                if Self.environment["VISUALIZER_NOTE17_TRACE"] != nil, frame % 60 == 0,
+                    let step = render.renderer.lastStep,
+                    let near = Self.nearGuide(step, try render.renderer.readPositions())
+                {
+                    print(
+                        String(
+                            format:
+                                "NEAR %@ %.1f s tenth %.3f quarter %.3f hardness %.2f calm %.2f drive %.2f ambience %.2f",
+                            shot.name, Double(frame) / Self.fps, near.x, near.y,
+                            render.renderer.director.shown.hardness,
+                            render.renderer.director.shown.calm, render.renderer.director.drive,
+                            render.renderer.direction?.ambience.calm ?? -1))
+                }
+                if Self.environment["VISUALIZER_NOTE17_TRACE"] != nil, frame % 60 == 0,
+                    let step = render.renderer.lastStep
+                {
+                    print(
+                        String(
+                            format:
+                                "LIGHT %@ %.1f s light %.4f palette %.0f/%.0f %.2f law %.2f sat %.2f white %.2f"
+                                + " tint %.2f ceiling %.2f shapeLight %.2f trail %.2f tracer %.2f hue %.2f look %.2f/%.2f/%.2f"
+                                + " directed %.3f occupancyLight %.3f nearLight %.3f",
+                            shot.name, Double(frame) / Self.fps, step.look.x, step.palette.x,
+                            step.palette.y, step.palette.z, step.palette.w, step.stir.w,
+                            step.limits.w, step.tint.w, step.ceiling.y, step.shapeLight.w,
+                            step.trail.x, step.tracer.x, step.stir.z, step.shapeLook.x,
+                            step.shapeLook.y, step.shapeLook.z,
+                            render.renderer.direction?.light ?? -1, render.renderer.occupancyLight,
+                            render.renderer.direction?.shapeOrganic.nearLight ?? -1))
+                }
                 if render.renderer.director.cuts.frame.cut {
                     print(
                         String(format: "CAMERA CUT %@ %.3f s", shot.name, Double(frame) / Self.fps))
@@ -498,6 +556,115 @@ struct Note17Stills {
             Float(inFrame.count) / Float(points.count), inside / max(total, 1e-6),
             Float(filled) / Float(max(pixelsOn, 1)), Float(lit) / Float(width * height),
             Fog.of(pixels: pixels, width: width * scale, height: height * scale), away)
+    }
+
+    /// The shares of the flock within a tenth and a quarter of a shape radius of a rebuilt
+    /// field form's guide, the warp left out, every 64th particle; nil for another kind.
+    static func nearGuide(_ step: FlockUniforms, _ positions: [SIMD4<Float>]) -> SIMD2<Float>? {
+        let kind = Int(step.shapeKinds.x + 0.5)
+        guard [12, 15, 16, 17, 18].contains(kind) else { return nil }
+        let (a, b, c) = ShapeLegibilityTests.frame(step)
+        let radius = step.shapeWeights.z
+        let form = step.shapeForm
+        let spin = step.shapeParams.w
+        let travel = step.organicD.y
+        func guide(_ q: SIMD3<Float>) -> SIMD3<Float> {
+            switch kind {
+            case 12:
+                let core = 0.4 * radius * (1 + step.nova.x)
+                return simd_normalize(q) * core
+            case 15:
+                let lean = 0.7 * (1 + form.x)
+                let tilt = SIMD2(cos(lean), sin(lean))
+                let side = SIMD3<Float>(0, cos(spin), sin(spin))
+                let line = SIMD3<Float>(0, -sin(spin), cos(spin))
+                let lengthwise = tilt.x * q.x
+                let sideways = tilt.y * simd_dot(q, side)
+                let k: Float = abs(lengthwise + sideways) <= abs(lengthwise - sideways) ? 1 : -1
+                let n = SIMD3<Float>(tilt.x, 0, 0) + k * tilt.y * side
+                let across = SIMD3<Float>(tilt.y, 0, 0) - k * tilt.x * side
+                var at = SIMD2(simd_dot(q, across), simd_dot(q, line))
+                at *= min(1, 1.1 * radius / max(simd_length(at), 1e-4 * radius))
+                let bow =
+                    0.12 * radius * (1 + form.y)
+                    * sin(2.2 * at.x / radius + travel + 1.05 * (1 - k))
+                return at.x * across + at.y * line + bow * n
+            case 16:
+                let bend = 0.3 * (1 + form.x)
+                let radius = 0.45 * radius * (1 + form.y)
+                let x = min(max(q.x, -1.3 * radius), 1.3 * radius)
+                let phase = SIMD2<Float>(1.3, 0.9) * (x / radius) + SIMD2(0, 1.9)
+                let center = radius * bend * SIMD2(sin(phase.x), 0.7 * sin(phase.y))
+                let across = SIMD2(q.y, q.z) - center
+                let out = simd_length(across) > 1e-4 * radius ? simd_normalize(across) : SIMD2(1, 0)
+                let on = center + radius * out
+                return SIMD3(x, on.x, on.y)
+            case 17:
+                var best = Float.infinity
+                var nearest = SIMD3<Float>.zero
+                let scatter = 1 + form.x
+                for i in 0..<5 {
+                    let k = Float(i)
+                    let angle = 2.39996 * k + spin
+                    let fraction = (0.618034 * k + 0.3).truncatingRemainder(dividingBy: 1)
+                    let out =
+                        1.1 * radius * ((k + 0.5) / 5).squareRoot()
+                        * (1 + 0.25 * scatter * (fraction - 0.5))
+                    let reach =
+                        1.4 * radius
+                        * (0.6 + 0.4 * (0.754878 * k + 0.2).truncatingRemainder(dividingBy: 1))
+                    let x = min(max(q.x, -reach), reach)
+                    let phase = 1.6 * x / radius + 1.7 * k + travel
+                    let center =
+                        out * SIMD2(cos(angle), sin(angle))
+                        + 0.1 * radius * scatter * SIMD2(sin(phase), cos(1.3 * phase))
+                    let point = SIMD3(x, center.x, center.y)
+                    let far = simd_distance_squared(point, q)
+                    if far < best { (best, nearest) = (far, point) }
+                }
+                return nearest
+            default:
+                var best = Float.infinity
+                var nearest = SIMD3<Float>.zero
+                for i in 0..<4 {
+                    let k = Float(i)
+                    let large = i < 2
+                    let around = 2.39996 * k + spin
+                    let tilt = (0.45 + 0.3 * k) * (1 + form.x)
+                    let n = SIMD3(cos(tilt), sin(tilt) * cos(around), sin(tilt) * sin(around))
+                    let away = simd_normalize(
+                        SIMD3(sin(1.9 * k + 0.5), cos(around + 2), sin(around + 2)))
+                    let center = radius * (large ? 0.2 : 0.6) * away
+                    let ref: SIMD3<Float> = abs(n.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
+                    let e1 = simd_normalize(simd_cross(n, ref))
+                    let e2 = simd_cross(n, e1)
+                    let v = q - center
+                    let flat = v - simd_dot(v, n) * n
+                    let out = simd_length(flat) > 1e-4 * radius ? simd_normalize(flat) : e1
+                    let theta = atan2(simd_dot(out, e2), simd_dot(out, e1))
+                    let r =
+                        radius * (large ? 0.8 : 0.4) * (1 + form.y)
+                        * (1 + 0.1 * sin(3 * theta + travel + 2.1 * k))
+                    let point = center + r * out
+                    let far = simd_distance_squared(point, q)
+                    if far < best { (best, nearest) = (far, point) }
+                }
+                return nearest
+            }
+        }
+        var (tenth, quarter, count) = (0, 0, 0)
+        for index in stride(from: 0, to: positions.count, by: 64) {
+            let p = SIMD3(positions[index].x, positions[index].y, positions[index].z)
+            let from = p - SIMD3(step.thrown.x, step.thrown.y, step.thrown.z)
+            let q =
+                SIMD3(simd_dot(from, a), simd_dot(from, b), simd_dot(from, c))
+                - radius * SIMD3(step.organicF.x, step.organicF.y, step.organicF.z)
+            let d = simd_distance(q, guide(q))
+            if d < 0.1 * radius { tenth += 1 }
+            if d < 0.25 * radius { quarter += 1 }
+            count += 1
+        }
+        return SIMD2(Float(tenth), Float(quarter)) / Float(max(count, 1))
     }
 
     /// `sheet-<track>.png`: a row for each of the lattice's and the columns' shots on `track`

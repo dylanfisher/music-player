@@ -106,8 +106,11 @@ extension FlockRenderer {
             // first count.
             let scattered =
                 Self.ribbonOccupancy + (1 - Self.ribbonOccupancy) * events.scatter
+            // A field form hard music holds present gathers the flock into few cells, its
+            // free flock dark, so it counts as a spread flock's light (ADR 0359).
+            let held = Self.heldOccupancy * (direction?.shapeOrganic.hardHold ?? 0)
             let target = Self.occupancyLight(
-                max(occupancy ?? 0, scattered), power: t.float(.spreadLight))
+                max(occupancy ?? 0, scattered, held), power: t.float(.spreadLight))
             occupancyLight +=
                 (target - occupancyLight) * (1 - exp(-dt / Self.occupancyLightSeconds))
         }
@@ -560,6 +563,10 @@ extension FlockRenderer {
     /// of their pull they keep.
     static let ringsRoom: Float = 0.5
     static let ringsLeast: Float = 0.3
+
+    /// The occupancy a field form hard music holds present counts as at least, whose light
+    /// is about four times the ribbons', as a calm track's spread flock's is (ADR 0359).
+    static let heldOccupancy: Float = 0.5
 
     /// What the brightness is multiplied by at `occupancy`: the same light spread over more
     /// of the picture dims it, so it rises with the occupancy over the ribbons' to `power`,

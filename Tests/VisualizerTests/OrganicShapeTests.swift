@@ -358,6 +358,54 @@ import simd
         #expect(apart > 1e-3, "the flock moved \(apart)")
     }
 
+    /// A hard track's quiet stretch holds a field form present (ADR 0359) through the
+    /// director, the renderer and the uniforms: after 8 s of hard techno its quiet intro-like
+    /// stretch, its kick and level dropped, gives the tunnel's walls at least `hardProminence`
+    /// of prominence in the kernel and the particles' light at least a spread flock's, the
+    /// occupancy light of `heldOccupancy`; the lattice, an older formation, gets no hold.
+    /// Fails if the director drops the hardness or the renderer ignores the hold.
+    @Test func hardMusicHoldsAFieldFormPresentAndLit() throws {
+        func run(_ formation: Formation) throws -> FlockRenderer {
+            let made = try FlockShapeTests.live(
+                formation, frames: 1, particles: 1024, organic: true
+            ) {
+                $0.tuning[.director] = 1
+                $0.follow(track: OrganicStills.track("hard"), seed: 7)
+            }
+            var shaping = AudioShaping()
+            for frame in 1..<960 {
+                let seconds = Double(frame) / 60
+                var heard = DirectorTests.hard(seconds)
+                if seconds > 8 {
+                    heard.bands *= 0.5
+                    heard.level *= 0.5
+                    heard.onsets = SIMD3(0, 0, heard.onsets.z)
+                }
+                let commands = try #require(made.makeCommandBuffer())
+                let features = shaping.features(
+                    live: heard, mode: .live, smoothingSeconds: made.tuning[.audioSmoothing],
+                    dt: 1.0 / 60)
+                made.encodeStep(features: features, dt: 1.0 / 60, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+            return made
+        }
+        let walls = try run(.tunnel)
+        let hold = try #require(walls.direction).shapeOrganic.hardHold
+        let prominence = try #require(walls.lastStep).organicA.x
+        print(
+            "HARD HOLD \(hold) prominence \(prominence) light \(walls.occupancyLight)"
+                + " intensity \(walls.director.intensity.value)"
+                + " hardness \(walls.director.shown.hardness)")
+        #expect(hold > 0.99)
+        #expect(prominence >= hold * ShapeOrganic.hardProminence - 1e-4)
+        let lit = FlockRenderer.occupancyLight(
+            hold * FlockRenderer.heldOccupancy, power: walls.tuning.float(.spreadLight))
+        #expect(walls.occupancyLight >= 0.99 * lit, "\(walls.occupancyLight) against \(lit)")
+        #expect(try #require(run(.lattice).direction).shapeOrganic.hardHold == 0)
+    }
+
     /// The nova's body (ADR 0350) reaches the steer kernel through `NovaForm`, `ShapeMusic`'s
     /// burst, the Shape Proportions and Nova Burst values and the uniforms: with a showing
     /// pinned at a wide core and far, sharp lobes and a kick every bar, the uniform's `nova` is

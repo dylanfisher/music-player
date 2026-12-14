@@ -249,6 +249,24 @@ package struct ShapeOrganic {
     /// its range (`Director.Paced.eased`'s knee and pace).
     static let easeSeconds: Float = 1.5
     static let spansPerSecond: Float = 0.5
+    /// The least prominence a field form shows on a hard track's quiet stretch, the hardness
+    /// over which the hold comes in and the intensity over which it gives way (`hardHold`,
+    /// ADR 0359). There the intensity barely lifts the prominence, and at the half it wanders
+    /// down to, the flock keeps half its own steering, which on hard music is fast and
+    /// turbulent: the form is a dim haze. A calm track's gentle steering holds a form at that
+    /// prominence, so calm music keeps its own; and intense hard music lifts the prominence
+    /// itself, where a hold would only pack the flock tighter.
+    static let hardProminence: Float = 0.8
+    static let hardHardness: ClosedRange<Float> = 0.3...0.45
+    static let hardQuiet: ClosedRange<Float> = 0.2...0.6
+
+    /// How far hard music holds a field form present at `hardness` and `intensity`: 0 below
+    /// `hardHardness` or above `hardQuiet`, 1 on a hard track's quiet stretch.
+    static func hardHold(hardness: Float, intensity: Float) -> Float {
+        TrackCharacter.smooth(hardness, hardHardness)
+            * (1 - TrackCharacter.smooth(intensity, hardQuiet))
+    }
+
     /// How long the shedding a kick starts takes to fall to 1/e.
     static let shedSeconds: Float = 0.4
     /// How long a showing holds one draw before drawing its values again, at the least and the
@@ -324,6 +342,10 @@ package struct ShapeOrganic {
             ShapeKind.radiusShare * sphereRadius * formSize
         }
 
+        /// How far hard music holds a field form present, 0 to 1 (ADR 0359), which keeps its
+        /// light as a spread flock's (`FlockRenderer.heldOccupancy`).
+        package var hardHold: Float = 0
+
         /// The kinds whose treatment awaits the owner's stills this frame
         /// (`ShapeOrganic.awaitingStills`), which the renderer shows untreated.
         package var held: Set<ShapeKind> = []
@@ -337,6 +359,8 @@ package struct ShapeOrganic {
         var dt: Float
         var intensity: Float = 0
         var calm: Float = 0
+        /// How hard the track is, 0 to 1.
+        var hardness: Float = 0
         var kicked = false
         /// The low bands' mean, 0 to 1.
         var bass: Float = 0
@@ -541,6 +565,10 @@ package struct ShapeOrganic {
         amount = started ? amount + max(min(treated - amount, dt), -dt) : treated
         seconds += dt
         if seconds >= nextDraw, formation.organicCharacter != nil { drawValues(for: kind) }
+        // How far hard music holds the field forms in the mix present (ADR 0359).
+        let hardHold =
+            (mix ?? ShapeMix(formation.shapeKind)).shown(held).organicFieldWeight
+            * Self.hardHold(hardness: moment.hardness, intensity: moment.intensity)
         for knob in Knob.allCases {
             let target = aim(knob, moment)
             guard started else {
@@ -560,6 +588,9 @@ package struct ShapeOrganic {
             shown[knob.rawValue] += Director.Paced.eased(gap, most: most)
         }
         started = true
+        // Held as it is shown, not eased to: the hold eases in with the mix and the hardness.
+        let prominence = Knob.prominence.rawValue
+        shown[prominence] = max(shown[prominence], Self.hardProminence * hardHold)
         func value(_ knob: Knob) -> Float { shown[knob.rawValue] }
         // The cover's travel and the warp's turn whole multiples of 2π in the shader's waves.
         travel = (travel + Double(value(.travel) * dt)).truncatingRemainder(dividingBy: 2 * .pi)
@@ -623,7 +654,8 @@ package struct ShapeOrganic {
             form: amount * proportions.offsets,
             size: sizeAim, formSize: framedSize,
             distance: 1 + amount * (camera.x - 1), alongAxis: amount * camera.y,
-            formRadii: formRadii, follow: amount * fieldShare, turn: amount * turn, held: held)
+            formRadii: formRadii, follow: amount * fieldShare, turn: amount * turn,
+            hardHold: amount * hardHold, held: held)
     }
 }
 
