@@ -354,7 +354,7 @@ package struct ShapeOrganic {
     /// The field forms that await the owner's stills (ADR 0351): a look the director already
     /// picks keeps its pick and shows as it was, its field form held back, until the owner
     /// passes the stills and the kind leaves this set. The one place they wait.
-    static let awaitingStills: Set<ShapeKind> = [.pillars]
+    static let awaitingStills: Set<ShapeKind> = [.pillars, .hoops]
     /// Shows the forms awaiting their stills: the stills harness and the tests pin it on.
     var showsAwaiting = false
     /// The kinds shown untreated for now: those awaiting their stills, unless `showsAwaiting`.
@@ -676,7 +676,8 @@ extension ShapeKind {
         case .nova: SIMD3(0.5, 1, 0.6)
         // The mirror's planes are surfaces, bent by their own bow (ADR 0351).
         case .mirror: SIMD3(0.5, 0.6, 0.6)
-        case .tunnel, .walls, .pillars, .cymatics, .waveTerrain, .landscape, .attractor, .fountain,
+        case .tunnel, .walls, .pillars, .hoops, .cymatics, .waveTerrain, .landscape, .attractor,
+            .fountain,
             .subFlocks:
             SIMD3(0.5, 0.5, 0.5)
         }
@@ -687,7 +688,7 @@ extension ShapeKind {
     package var organicField: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
-            .nova, .mirror, .walls, .pillars:
+            .nova, .mirror, .walls, .pillars, .hoops:
             true
         default: false
         }
@@ -701,7 +702,7 @@ extension ShapeKind {
     var organicFramed: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .fountain, .waveTerrain,
-            .landscape, .cymatics, .subFlocks, .nova, .mirror, .walls, .pillars:
+            .landscape, .cymatics, .subFlocks, .nova, .mirror, .walls, .pillars, .hoops:
             true
         default: false
         }
@@ -710,11 +711,12 @@ extension ShapeKind {
     /// Whether the treatment frames this field form whole, from outside, near the center
     /// (ADR 0302): a figure that is named by its whole, the knot's loops crossing, the
     /// strip's one twist, cymatics' nodal surfaces curving through each other (ADR 0332) or
-    /// the sub-flocks chasing round their loop (ADR 0333), or the columns' pillars standing
-    /// apart in depth (ADR 0353), and reads as none of them from inside or in part.
+    /// the sub-flocks chasing round their loop (ADR 0333), the columns' pillars standing
+    /// apart in depth (ADR 0353) or the rings' hoops tilted through each other (ADR 0354), and
+    /// reads as none of them from inside or in part.
     var organicWhole: Bool {
         switch self {
-        case .torusKnot, .mobius, .cymatics, .subFlocks, .pillars: true
+        case .torusKnot, .mobius, .cymatics, .subFlocks, .pillars, .hoops: true
         default: false
         }
     }

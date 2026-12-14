@@ -44,6 +44,10 @@ package struct CameraFraming: Equatable {
     /// length, seeing them stand in depth from a little above, never down them.
     static let pillars = CameraFraming(axisAlignment: 0.8, axisAngle: 1.1)
 
+    /// The rings' hoops' framing under the organic treatment (ADR 0354): 0.7 rad off the axis,
+    /// so the hoops' tilts part in depth and none is seen as a stack round it.
+    static let hoops = CameraFraming(axisAlignment: 0.8, axisAngle: 0.7)
+
     /// The camera's distance from the flock's center with a field form shown (ADR 0276):
     /// `follow` of the way from the look's distance `look` to `radii` of the form's radius
     /// `formRadius`. A form's views are set in its own radii, so a larger form is seen from as
@@ -77,6 +81,7 @@ package struct CameraFraming: Equatable {
             .mixed(with: Self.planes, framed(.mirror))
             .mixed(with: Self.walls, framed(.tunnel))
             .mixed(with: Self.pillars, framed(.pillars))
+            .mixed(with: Self.hoops, framed(.hoops))
             .mixed(with: downTheAxis, organic.alongAxis)
     }
 
@@ -389,6 +394,12 @@ extension Formation {
             [
                 ShapeView(offAxis: 0.6, distance: 1.15),
                 ShapeView(offAxis: 0.75, side: .pi, distance: 1.3),
+            ]
+        case .rings:
+            // Its old framing's, orbiting down its axis, and its hoops' off it (ADR 0354).
+            [
+                ShapeView(offAxis: 0, distance: 1.05, orbits: true),
+                ShapeView(offAxis: 0.7, side: .pi / 2, distance: 1.1),
             ]
         case .columns:
             // Its old framing's, orbiting down its length, and its pillars' off it (ADR 0353).

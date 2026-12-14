@@ -229,8 +229,8 @@ extension DirectorTests {
     /// it is picked from the next changes, the field forms and the audio-reactive shapes,
     /// whose kernels still compile, still not. The tunnel is that shape: its places on the
     /// shapes' kernel, its walls under the treatment on the rebuilt forms' (ADR 0352, 0363),
-    /// which readies the forms that are fields alone too, the mirror's planes and the columns'
-    /// pillars (ADR 0351, 0353).
+    /// which readies the forms that are fields alone too, the mirror's planes, the columns'
+    /// pillars and the rings' hoops (ADR 0351, 0353, 0354).
     @Test func theDirectorPicksOnlyWhatsCompiled() {
         let stageOne: Set = [SteerKernel(.plain)]
         let places = stageOne.union([

@@ -1651,6 +1651,16 @@ and `field-after/`.
      - Stills in `.build/item11-12/columns-rings/columns/`: before, even stripes on black like
        the lattice's; after, on calm one lit pillar in front of softer ones, on hard at 30 s
        dim pillars in depth in a haze.
+   - Result, the rings' hoops (ADR 0354): under the treatment the rings show as a field form
+     of a kind of its own, `ShapeKind.hoops`, their old pull giving way to it.
+     - Four hoops, two large near the center and two small further out, each tilted its own
+       way and wobbling, so they pass through each other in depth; tilts and radii drawn per
+       showing, the radii breathing with the bass.
+     - Framed whole from outside, 0.7 rad off the axis.
+     - Untreated, the old rings, to the bit; while the hoops await the owner's stills the
+       director's rings show as before.
+     - Stills in `.build/item11-12/columns-rings/rings/`: before, a stacked striped ball on
+       black; after, on hard at 12 s two hoops of two sizes crossing in depth, warm and cool.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
    Implementation plan (ADR 0331). The legibility measures first, as logic each with a test
    and a named mutation; then the second wave's shapes that are still held by places

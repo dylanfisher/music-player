@@ -8,7 +8,8 @@ import Choreography
 /// are as they were.
 enum FlockOrganicShaders {
     /// The macro at 1 in the library the rebuilt forms' kernel comes from, the mirror's planes',
-    /// the tunnel's walls' and the columns' pillars' (ADR 0351 to 0353), 0 in the rest.
+    /// the tunnel's walls', the columns' pillars' and the rings' hoops' (ADR 0351 to 0354), 0 in
+    /// the rest.
     static let rebuiltMacro = "STEER_REBUILT"
 
     /// Whether each kind is drawn as a field, from `ShapeKind.organicField`.
@@ -121,6 +122,12 @@ enum FlockOrganicShaders {
         constant float organicPillarBend = 0.1;
         constant float organicPillarWave = 1.6;
         constant float2 organicPillarGirths = float2(1.2, 0.5);
+        // The rings' hoops (ADR 0354): the large hoops' radius and the small ones', in shape
+        // radii, how far off the center the large and the small stand, and how much each
+        // hoop's radius wobbles round it.
+        constant float2 organicHoopRadii = float2(0.8, 0.4);
+        constant float2 organicHoopStands = float2(0.2, 0.6);
+        constant float organicHoopWobble = 0.1;
 
         // A particle's own numbers for the treatment, by its identity.
         static float organicNumber(uint id, uint which) {
@@ -461,6 +468,51 @@ enum FlockOrganicShaders {
             return nearest;
         }
 
+        // The rings' point nearest `q` (ADR 0354): on the nearest of four hoops, two large and
+        // two small, two scales, each standing off the center its own way in depth, the small
+        // further out, and each tilted from the axis its own way, the tilts the showing's draw
+        // (`u.shapeForm.x`) turned by the spin, so no two lie in one plane and none stacks on
+        // another. Each hoop's radius wobbles round it, rolling with the cover's travel, and
+        // breathes with the bass (`u.shapeForm.y`). The guide's direction runs round the hoop,
+        // so the flock circles it.
+        static float3 organicHoops(float3 q, float R, constant FlockUniforms &u,
+                                   thread float3 &tangent, thread float &girth) {
+            girth = 1.6;
+            float best = INFINITY;
+            float3 nearest = float3(0.0);
+            tangent = float3(0.0, 1.0, 0.0);
+            for (int i = 0; i < 4; i++) {
+                float k = float(i);
+                bool large = i < 2;
+                float around = 2.39996 * k + u.shapeParams.w;
+                float tilt = (0.45 + 0.3 * k) * (1.0 + u.shapeForm.x);
+                float3 n = float3(cos(tilt), sin(tilt) * cos(around), sin(tilt) * sin(around));
+                float3 away = normalize(float3(sin(1.9 * k + 0.5), cos(around + 2.0),
+                                               sin(around + 2.0)));
+                float3 c = R * (large ? organicHoopStands.x : organicHoopStands.y) * away;
+                float3 ref = abs(n.x) < 0.9 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
+                float3 e1 = normalize(cross(n, ref));
+                float3 e2 = cross(n, e1);
+                float3 v = q - c;
+                float3 flat = v - dot(v, n) * n;
+                float len = length(flat);
+                float3 out = len > 1e-4 * R ? flat / len : e1;
+                float theta = atan2(dot(out, e2), dot(out, e1));
+                float r = R * (large ? organicHoopRadii.x : organicHoopRadii.y)
+                    * (1.0 + u.shapeForm.y)
+                    * (1.0 + organicHoopWobble * sin(3.0 * theta + u.organicD.y + 2.1 * k));
+                float3 p = c + r * out;
+                float3 gap = q - p;
+                float far = dot(gap, gap);
+                if (far < best) {
+                    best = far;
+                    nearest = p;
+                    tangent = cross(n, out);
+                }
+            }
+            return nearest;
+        }
+
         // A coiled helix strand's point at `t` along the axis and its slope (ADR 0335): the
         // strand at `start` plus the twist round an axis wound `G.y` turns along the length on
         // a coil of `G.x` shape radii, at `r` from it, looped `G.w` times round itself at
@@ -574,6 +626,7 @@ enum FlockOrganicShaders {
             if (kind == 15u) return organicMirror(q, R, u, tangent);
             if (kind == 16u) return organicTunnel(q, R, u, tangent, girth);
             if (kind == 17u) return organicPillars(q, R, u, tangent, girth);
+            if (kind == 18u) return organicHoops(q, R, u, tangent, girth);
             #endif
             float angle = atan2(q.z, q.y);
             tangent = float3(0.0, -sin(angle), cos(angle));

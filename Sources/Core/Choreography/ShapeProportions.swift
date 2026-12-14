@@ -3,8 +3,8 @@ import simd
 /// A showing's proportions (ADR 0302, 0304, 0332): the torus knot's core radius and tube, the
 /// Möbius strip's ring and width, cymatics' wavenumbers and their third's, and the sub-flocks'
 /// loop and balls (ADR 0333), the mirror's planes' lean and bow (ADR 0351), the tunnel's bend
-/// and radius (ADR 0352), and the columns' pillars' scatter and girth (ADR 0353), each a value
-/// on a range drawn from the track's seed as the showing comes in, not a constant. The music moves
+/// and radius (ADR 0352), the columns' pillars' scatter and girth (ADR 0353), and the rings'
+/// hoops' tilts and radii (ADR 0354), each a value on a range drawn from the track's seed as the showing comes in, not a constant. The music moves
 /// them within the showing: the girth breathes with the bass and opens with the intensity on
 /// hard music, a looser hold, and the ring wanders slowly. Every value eases, so nothing snaps.
 /// The organic treatment owns one and puts what it shows in its frame
@@ -13,10 +13,10 @@ package struct ShapeProportions {
     /// A showing's values, each over the old constant.
     struct Draw: Equatable {
         /// The core's radius: the torus knot's torus, the strip's center circle; cymatics'
-        /// wavenumbers; the sub-flocks' loop; the mirror's planes' lean; the tunnel's bend; the pillars' scatter.
+        /// wavenumbers; the sub-flocks' loop; the mirror's planes' lean; the tunnel's bend; the pillars' scatter; the hoops' tilts.
         var ring: Float
         /// The knot's tube about the core, the strip's half width; cymatics' third wavenumber,
-        /// at half; each sub-flock's ball; the mirror's planes' bow; the tunnel's radius; the pillars' girth.
+        /// at half; each sub-flock's ball; the mirror's planes' bow; the tunnel's radius; the pillars' girth; the hoops' radii.
         var girth: Float
 
         /// The old proportions.
@@ -25,7 +25,7 @@ package struct ShapeProportions {
 
     /// The kinds that draw proportions.
     static let kinds: Set<ShapeKind> = [
-        .torusKnot, .mobius, .cymatics, .subFlocks, .mirror, .walls, .pillars,
+        .torusKnot, .mobius, .cymatics, .subFlocks, .mirror, .walls, .pillars, .hoops,
     ]
 
     /// Cymatics' wavenumbers may fall further: fewer nodal surfaces, each larger in the frame.
@@ -38,6 +38,8 @@ package struct ShapeProportions {
         case .walls: 0.4...1.6
         // The pillars' scatter and bend (ADR 0353).
         case .pillars: 0.4...1.6
+        // The hoops' tilts (ADR 0354).
+        case .hoops: 0.7...1.3
         default: 0.8...1.2
         }
     }
@@ -51,6 +53,8 @@ package struct ShapeProportions {
         case .mirror: 0.6...1.6
         // The tunnel's radius.
         case .walls: 0.8...1.4
+        // The hoops' radii.
+        case .hoops: 0.8...1.3
         default: 0.7...1.5
         }
     }

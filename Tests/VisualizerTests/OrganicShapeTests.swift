@@ -59,36 +59,46 @@ import simd
         #expect(pipelines.steer(for: step) === pipelines.pinnedSteerPipeline(.walls))
     }
 
-    /// Under the treatment the columns are their pillars (ADR 0353): the steer pass takes the
-    /// pillars' kind on the rebuilt forms' kernel, and the columns' pull gives way to them by as
-    /// far as the treatment frames them. Fails if the renderer drops the kind under the
-    /// treatment or keeps the columns whole.
-    @Test func theColumnsGiveWayToTheirPillars() throws {
+    /// The old formation and the lane of `u.form` its pull rides in, for the columns' pillars
+    /// and the rings' hoops.
+    static func lane(_ formation: Formation, _ form: SIMD4<Float>) -> Float {
+        formation == .columns ? form.w : form.z
+    }
+
+    /// Under the treatment the columns are their pillars (ADR 0353) and the rings their hoops
+    /// (ADR 0354): the steer pass takes the field form's kind on the rebuilt forms' kernel, and
+    /// the old pull gives way to it by as far as the treatment frames it. Fails if the
+    /// renderer drops the kind under the treatment or keeps the old pull whole.
+    @Test(arguments: [(Formation.columns, ShapeKind.pillars), (.rings, .hoops)])
+    func theColumnsAndRingsGiveWayToTheirFields(_ formation: Formation, _ kind: ShapeKind) throws {
         let made = try [true, false].map {
-            try FlockShapeTests.live(.columns, frames: 240, particles: 4_096, organic: $0)
+            try FlockShapeTests.live(formation, frames: 240, particles: 4_096, organic: $0)
         }
         let steps = try made.map { try #require($0.lastStep) }
+        let (field, old) = (
+            Self.lane(formation, steps[0].form), Self.lane(formation, steps[1].form)
+        )
         #expect(steps[0].organicA.x > 0)
-        #expect(steps[0].shapeKinds.x == Float(ShapeKind.pillars.rawValue))
-        #expect(steps[1].form.w > 0)
-        #expect(steps[0].form.w < 0.25 * steps[1].form.w, "\(steps[0].form.w)")
+        #expect(steps[0].shapeKinds.x == Float(kind.rawValue))
+        #expect(old > 0)
+        #expect(field < 0.25 * old, "\(formation): \(field)")
         let pipelines = try FlockPipelines.forDevice(made[0].device)
         #expect(pipelines.steer(for: steps[0]) === pipelines.rebuiltSteerPipeline)
     }
 
-    /// With the pillars' prominence at 0, or while they await the owner's stills, the columns
-    /// are the old ones to the bit (ADR 0353): the renderer drops the pillars' kind, which has
-    /// no places, so the steer pass sees no shape, the columns' pull is whole, and the pillars'
-    /// proportions reach nothing it draws, with the columns' older treatment off or on (on, the
-    /// pinned proportions reach the uniforms, as they did before the pillars, and no guide
-    /// reads them). Fails if the kind or its proportions reach the kernel untreated or while
-    /// the pillars wait.
-    @Test(arguments: [false, true])
-    func columnsWithNoPillarsAreTheOldOnes(_ treated: Bool) throws {
+    /// With the field form's prominence at 0, or while it awaits the owner's stills, the
+    /// columns and the rings are the old ones to the bit (ADR 0353, 0354): the renderer drops
+    /// the pillars' or hoops' kind, which has no places, so the steer pass sees no shape, the
+    /// old pull is whole, and the field form's proportions reach nothing it draws, with the
+    /// older treatment off or on (on, the pinned proportions reach the uniforms, as they did
+    /// before the field forms, and no guide reads them). Fails if the kind or its proportions
+    /// reach the kernel untreated or while the field form waits.
+    @Test(arguments: [Formation.columns, .rings], [false, true])
+    func columnsAndRingsWithNoFieldAreTheOldOnes(_ formation: Formation, _ treated: Bool) throws {
         let made = try [1.0, 0].map { value in
-            try FlockShapeTests.live(.columns, frames: 120, particles: Self.particles) {
+            try FlockShapeTests.live(formation, frames: 120, particles: Self.particles) {
                 $0.restingShapes.organic.isOn = treated
-                $0.restingShapes.organic.proportions.pinned = .init(ring: 1.6, girth: 1.4)
+                $0.restingShapes.organic.proportions.pinned = .init(ring: 1.3, girth: 1.3)
                 $0.tuning[.shapeProportions] = value
             }
         }
@@ -99,7 +109,7 @@ import simd
             #expect(treated || step.shapeForm == .zero)
             #expect(step.form == steps[1].form)
         }
-        #expect(steps[1].form.w > 0)
+        #expect(Self.lane(formation, steps[1].form) > 0)
         #expect(try made[0].readPositions() == made[1].readPositions())
         #expect(try made[0].readVelocities() == made[1].readVelocities())
         #expect(try made[0].readLights() == made[1].readLights())
@@ -108,7 +118,7 @@ import simd
     /// A field form under the treatment keeps every particle somewhere.
     @Test(arguments: [
         Formation.helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
-        .nova, .mirror, .tunnel, .columns,
+        .nova, .mirror, .tunnel, .columns, .rings,
     ])
     func aFieldFormDrawsFinite(_ formation: Formation) throws {
         let made = try FlockShapeTests.live(
@@ -125,7 +135,7 @@ import simd
     /// at the lever's 1 than at its 0. Fails if the uniform drops the lever or the shape's guide
     /// ignores it.
     @Test(arguments: [
-        Formation.torusKnot, .mobius, .cymatics, .subFlocks, .mirror, .tunnel, .columns,
+        Formation.torusKnot, .mobius, .cymatics, .subFlocks, .mirror, .tunnel, .columns, .rings,
     ])
     func aShowingsProportionsReachTheKernel(_ formation: Formation) throws {
         let made = try [0, 0.37, 1].map { lever in
@@ -248,9 +258,9 @@ import simd
 
     /// The older formations draw bit for bit the same with the treatment on or off: untuned,
     /// it loosened them past their own tests, and run only with the shapes' kernel it switched
-    /// in a frame as a shape of the library came or went. The columns' pillars (ADR 0353),
-    /// which replace the columns under the treatment, are held back as while they await their
-    /// stills: this is the older treatment alone.
+    /// in a frame as a shape of the library came or went. The columns' pillars and the rings'
+    /// hoops (ADR 0353, 0354), which replace them under the treatment, are held back as while
+    /// they await their stills: this is the older treatment alone.
     @Test(arguments: [Formation.sheets, .lattice, .rings, .columns])
     func anOlderFormationIsTheSameOnOrOff(_ formation: Formation) throws {
         let on = try FlockShapeTests.live(
@@ -587,7 +597,9 @@ import simd
                     let landscape = [first, second].allSatisfy { $0 == .landscape || $0 == .none }
                     let rebuilt =
                         field
-                        && [first, second].contains { [.mirror, .walls, .pillars].contains($0) }
+                        && [first, second].contains {
+                            [.mirror, .walls, .pillars, .hoops].contains($0)
+                        }
                     // Alone, with no audio-reactive kind or shape of places beside it, on the
                     // kernel pinned to it (ADR 0363).
                     let pinned = [ShapeKind.mirror, .walls].first {
