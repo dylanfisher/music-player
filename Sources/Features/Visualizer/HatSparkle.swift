@@ -5,7 +5,7 @@ import Foundation
 /// share of the flock, a new share each hat, is jolted a small way, each particle its own way
 /// and length, and back, within about a tenth of a second, glowing while it moves. Scattered
 /// points over the whole body, small and fast, where the kick's wave is a ring that carries the
-/// flock out and the snare's sweep a line that shoves it across. One runs at a time.
+/// flock out and the snare's shear skews it across. One runs at a time.
 struct HatSparkle {
     /// The share of the flock a hat jolts.
     static let share: Float = 0.15

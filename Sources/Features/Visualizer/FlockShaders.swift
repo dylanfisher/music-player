@@ -98,8 +98,8 @@ enum FlockShaders {
             float4 melodyPath;
             float4 shapeForm;
             float4 snare;
-            float4 snareTravel;
-            float4 snareShove;
+            float4 snareWay;
+            float4 snareAxis;
             float4 pulse;
             float4 hat;
             float4 release;
@@ -654,7 +654,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareSweep.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareShear.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -925,8 +925,8 @@ enum FlockShaders {
             kicked.w += abs(u.kick.z) * length(p);
             // The thrown body's centre's acceleration, so the flock goes with its bound (ADR 0334).
             kicked += u.thrownPull;
-            // The snare's sweep shoves what its front passes across (ADR 0296).
-            float4 swept = snareSweep(p, u);
+            // The snare's shear skews the flock across the frame (ADR 0356).
+            float4 swept = snareShear(p, u);
             acceleration += kicked.xyz + swept.xyz;
             // The build's rise, the drop's throw, the breath and the hat's jolt (ADR 0325-0327).
             acceleration += buildAndBreath(p, identity, sparkled, u, glow);

@@ -280,19 +280,15 @@ struct FlockUniforms {
     /// the old less 1; z the attractor's ρ less 28 and w its σ less 10 (ADR 0303). All 0 is
     /// the old shape exactly.
     var shapeForm = SIMD4<Float>.zero
-    /// The snare's twist (ADR 0296, `SnareTwist.uniform`): x the angle it turns what it
-    /// passes, signed, y its fronts' distance from the center along the axis, z their light, w the share of
-    /// the speed it adds that may pass the top speed; all 0 for none.
-    /// The snare's sweep (ADR 0296, `SnareSweep.uniform`): x how far it shoves what it passes,
-    /// y its front's distance from the center along its travel, z its line's light, w the share
-    /// of the speed it adds that may pass the top speed; all 0 for none.
+    /// The snare's shear (ADR 0356, `SnareShear.uniform`): x the acceleration along its way
+    /// per unit of height along its axis, y its rate per unit of height, z its light, w the
+    /// share of the speed it adds that may pass the top speed; all 0 for none.
     var snare = SIMD4<Float>.zero
-    /// xyz: the way the snare's front crosses, the camera's right signed by the sweep's way; w:
-    /// unused.
-    var snareTravel = SIMD4<Float>.zero
-    /// xyz: the way the snare's sweep shoves, the camera's up signed by the sweep's way; w:
-    /// unused.
-    var snareShove = SIMD4<Float>.zero
+    /// xyz: the way the snare's shear carries what lies above the middle, the camera's right
+    /// signed by the shear's way; w: unused.
+    var snareWay = SIMD4<Float>.zero
+    /// xyz: the axis the shear's height is measured along, the camera's up; w: unused.
+    var snareAxis = SIMD4<Float>.zero
     /// The flock's whole-body pulse: x the build's pull toward `lift` and y its turn about
     /// the line of sight (ADR 0325, `BuildRise`), 0 for none; zw unused.
     var pulse = SIMD4<Float>.zero

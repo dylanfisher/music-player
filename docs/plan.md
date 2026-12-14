@@ -1452,6 +1452,22 @@ across the drop, Build Release 1 against 0, matches frame for frame: the gathere
 fill the frame within 0.4 s in both, thrown by the rise letting go and the drop's own burst
 (3.0). Stills in `/Users/dylanfisher/projects/music-player/.build/item10-rest/round3/release/`.
 
+Result (round 3, the snare as a shear, ADR 0356): the sweep became a shear of the whole flock
+along the camera's right by its height along the up, 0.6 radii at size 1, struck over 10 ms
+and ringing down at 5 Hz over 0.45 s, each snare the other way, lit as it swings; no new lane
+or value. A first try at 0.2 radii did not show on the corpus. Own read against Snare Twist 0
+(null), before then after: 06 first 90 s 0.35 (0.06) then 0.65 (0.18), median response 1.34
+then 3.08; 18 first 45 s 0.57 (0.00) then 0.43 (0.00), measure's window 0.12 then 0.50; 14
+first 45 s 0.25 (0.12) then 0.36 (0.20), measure's window 0.45 then 0.62; the generated bar
+0.46 (0.25) then 0.54 (0.29), measure's window 0.81 then 1.00. The director starts a shear on
+27 of 14's 78 heard snares, 5 of 18's 8 and 10 of 06's 17 (held off after bursts, given way),
+which caps the own read. Half-second spans across a started shear: on 06 and 14 the body skews
+and brightens 70 to 120 ms after the snare and swings back, plain against Snare Twist 0; on 18
+(size 0.15, a diffuse cloud) only a faint brightening. Wiring test
+`aHeardSnaresShearSkewsTheStoredFlock` (mutation: the kernel's `snareShear` returning 0; slope
+0, it fails). Stills in `/Users/dylanfisher/projects/music-player/.build/item10-rest/round3/snare/`,
+the generated bar's strip in `snare-bar-a2/`, the tables in `snare-before*/` and `snare-after/`.
+
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
    Implementation plan (ADR 0330). Where it stands: the flock's bound already draws a softness

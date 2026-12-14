@@ -1,7 +1,7 @@
 # 0296. The snare as a sweep, and a snare that is no kick
 
 - **Date:** 2026-12-12
-- **Status:** accepted
+- **Status:** accepted; its sweep superseded by ADR 0356's shear
 
 ## Context
 

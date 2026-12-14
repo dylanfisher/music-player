@@ -515,7 +515,13 @@ struct HitStills {
                         settle: Synthetic.settleSeconds, onTime: Self.wideOnTime,
                         seconds: seconds)
                 ))
-            if name == "on" { fired = Self.firedText(result.fired, hits: hits, offBeat: []) }
+            if name == "on" {
+                fired =
+                    Self.firedText(result.fired, hits: hits, offBeat: [])
+                    + "all on, snare sweeps at (s): "
+                    + result.fired.twists.map { String(format: "%.2f", $0) }.joined(
+                        separator: " ") + "\n"
+            }
         }
         if let tableSeconds {
             let counts = HitResponse.Kind.allCases.map {

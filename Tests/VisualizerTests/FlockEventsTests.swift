@@ -609,13 +609,13 @@ import simd
             reach(pushed) > reach(unpushed) * 1.01, "\(reach(pushed)) against \(reach(unpushed))")
     }
 
-    /// The snare's sweep (ADR 0296) reaches the steer pass through every stage that can hold
-    /// it: a snare the director hears starts a sweep whose front shoves the stored flock it has
-    /// passed along the camera's up, the way the director's sign gave it, far more than it
-    /// moves the flock out from the center, and at Snare Twist 0 the flock moves bit for bit as
-    /// with no snare heard (rule 2). Fails if the renderer drops `snareSweep.start`, or the
-    /// kernel skips `snareSweep`.
-    @Test func aHeardSnaresSweepShovesTheStoredFlockAcross() throws {
+    /// The snare's shear (ADR 0356) reaches the steer pass through every stage that can hold
+    /// it: a snare the director hears starts a shear that, at its first swing's most, has
+    /// carried what lies above the stored flock's middle along the camera's right the way the
+    /// director's sign gave it and what lies below the other way, in proportion to the height,
+    /// and at Snare Twist 0 the flock moves bit for bit as with no snare heard (rule 2). Fails
+    /// if the renderer drops `snareShear.start`, or the kernel skips `snareShear`.
+    @Test func aHeardSnaresShearSkewsTheStoredFlock() throws {
         let snare = DrumReading(
             kick: 0, snare: 0.8, hat: 0, kickConfidence: 0, snareConfidence: 0.5,
             hatConfidence: 0)
@@ -637,9 +637,8 @@ import simd
             if snares, frame % beatFrames == beatFrames / 2 { made.drums = snare }
             return made
         }
-        // Long enough after the sweep starts for its front to have crossed most of the flock,
-        // and short of its end, so the step still holds its ways.
-        let after = 16
+        // Into the shear's first swing, near its most.
+        let after = 2
         func run(_ strength: Double, snares: Bool = true, frames: Int? = nil) throws -> (
             first: Int?, twist: Float, positions: [SIMD3<Float>], step: FlockUniforms
         ) {
@@ -660,35 +659,33 @@ import simd
             commands.waitUntilCompleted()
             return (first, twist, try positions(made), try #require(made.lastStep))
         }
-        let swept = try run(1)
-        let first = try #require(swept.first, "no sweep started")
+        let sheared = try run(1)
+        let first = try #require(sheared.first, "no shear started")
         let frames = first + after + 1
         let still = try run(0, frames: frames)
         #expect(still.first == nil)
         #expect(still.positions == (try run(1, snares: false, frames: frames)).positions)
-        let travel = SIMD3(
-            swept.step.snareTravel.x, swept.step.snareTravel.y, swept.step.snareTravel.z)
-        let shove = SIMD3(
-            swept.step.snareShove.x, swept.step.snareShove.y, swept.step.snareShove.z)
-        #expect(simd_length(shove) > 0.99, "the sweep had ended")
-        // Each particle the front has passed by two widths: its move along the shove from the
-        // still run, and its move out. The mean move is over half the sweep's shift, nearly
-        // all particles move its way, and the flock as a whole moves out by under a fifth of
-        // the shove, where a kick's wave moves it out.
-        let passed = swept.step.snare.y - 2 * SnareSweep.width * FlockSpace.sphereRadius
-        var (shoves, outs): ([Float], [Float]) = ([], [])
-        for (moved, held) in zip(swept.positions, still.positions)
-        where simd_dot(held, travel) < passed {
-            shoves.append(simd_dot(moved - held, shove))
-            outs.append(simd_length(moved) - simd_length(held))
+        let way = SIMD3(sheared.step.snareWay.x, sheared.step.snareWay.y, sheared.step.snareWay.z)
+        let axis = SIMD3(
+            sheared.step.snareAxis.x, sheared.step.snareAxis.y, sheared.step.snareAxis.z)
+        #expect(simd_length(axis) > 0.99, "the shear had ended")
+        // The move along the way from the still run against the height along the axis: its
+        // slope, by least squares, is over half the shear's most at the shear's size, and
+        // nearly every particle well above or below the middle moves its own way.
+        var (moves, heights): ([Float], [Float]) = ([], [])
+        for (moved, held) in zip(sheared.positions, still.positions) {
+            moves.append(simd_dot(moved - held, way))
+            heights.append(simd_dot(held, axis))
         }
-        let shoved = mean(shoves)
-        let shift = SnareSweep.shift * FlockSpace.sphereRadius * abs(swept.twist)
-        let movedItsWay = Float(shoves.filter { $0 > 0 }.count) / Float(shoves.count)
-        let out = mean(outs)
+        let slope =
+            zip(moves, heights).map { $0 * $1 }.reduce(0, +)
+            / heights.map { $0 * $0 }.reduce(0, +)
+        let most = SnareShear.shear * abs(sheared.twist)
+        let far = zip(moves, heights).filter { abs($0.1) > 0.3 * FlockSpace.sphereRadius }
+        let itsWay = Float(far.filter { $0.0 * $0.1 > 0 }.count) / Float(far.count)
         #expect(
-            shoved > 0.5 * shift && movedItsWay > 0.75 && abs(out) < 0.2 * shoved,
-            "shoved \(shoved) of \(shift), \(movedItsWay) its way, out \(out)")
+            slope > 0.5 * most && itsWay > 0.75,
+            "slope \(slope) against a shear of \(most), \(itsWay) of the far particles its way")
     }
 
     /// A map whose drop at `buildDrop` s, after a main section, the director prepares for
