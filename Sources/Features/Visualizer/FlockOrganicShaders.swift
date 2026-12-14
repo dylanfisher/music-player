@@ -87,6 +87,10 @@ enum FlockOrganicShaders {
         // past the top, in shape radii a second.
         constant float organicNovaThrow = 1.0;
         constant float organicNovaTop = 1.5;
+        // The nova's light away from its body: whole within the first distance from its guide,
+        // in shape radii, falling to `organicNovaFar` of it at the second.
+        constant float2 organicNovaLit = float2(0.15, 0.6);
+        constant float organicNovaFar = 0.2;
 
         // A particle's own numbers for the treatment, by its identity.
         static float organicNumber(uint id, uint which) {
@@ -552,7 +556,8 @@ enum FlockOrganicShaders {
             // as much as the form is faint: at full prominence it gives as a shape's places do.
             hold.give = u.organicA.x;
             hold.normal = (n.x * a + n.y * b + n.z * c);
-            hold.light = mix(1.0, u.shapeLook.y, u.shapeLook.w);
+            // The shapes' light is `shapeHold`'s; a field's own is what it multiplies it by.
+            hold.light = 1.0;
             hold.organic = near * smoothstep(0.2, 0.6, cover);
             // The field's own speeds past the flock's top speed, so a slow top doesn't drag its
             // carry, swirl and fall back.
@@ -574,6 +579,10 @@ enum FlockOrganicShaders {
                     * (0.15 + 0.85 * organicNovaLobe(out, u));
                 hold.pull += (spun + thrust) * mix(0.5, 1.0, A.x);
                 hold.top += R * organicNovaTop * thrown;
+                // Its light falls away from the body, so the stragglers a burst leaves and the
+                // flock round it are a dark depth, not a haze over the frame.
+                hold.light = mix(1.0, organicNovaFar, smoothstep(organicNovaLit.x * R,
+                                                                 organicNovaLit.y * R, d));
             }
             if (oneBody) {
                 // The whole flock feels the form, by its nearness: it streams along and round

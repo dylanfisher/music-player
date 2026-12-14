@@ -133,8 +133,8 @@ import simd
         print("SEEN \(formation) \(seen)")
         #expect(seen.placed > 0.85, "\(formation): \(seen)")
         let filled = { #expect(seen.filled > 0.9, "\(formation): \(seen)") }
-        // The nova's burst now fills its figure; the attractor's flow still doesn't.
-        if formation != .nova, Formation.awaitingOrganicPass.contains(formation) {
+        // The attractor's flow still doesn't fill its figure.
+        if Formation.awaitingOrganicPass.contains(formation) {
             withKnownIssue("\(formation)'s flow doesn't fill its figure (the organic pass)") {
                 filled()
             }

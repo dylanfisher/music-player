@@ -342,6 +342,8 @@ enum FlockFormationShaders {
             float placed = 0.0;
             // The fields' top speed; a shape of places sets `hold.top` itself.
             float flow = 0.0;
+            // What the fields' own light multiplies the shapes' by, each by its share.
+            float glow = 1.0;
             // In a mingle (ADR 0281) a particle on the side of a look with no shape flocks
             // freely: the new side where the new look has none, and the old side, which
             // `shapeSecond` sends to the empty slot, where the old look had none.
@@ -365,6 +367,7 @@ enum FlockFormationShaders {
                     hold.pull += share * field.pull;
                     hold.bound = saturate(hold.bound + share * field.bound);
                     flow += share * field.top;
+                    glow *= mix(1.0, field.light, share);
                     hold.organic = saturate(hold.organic + share * field.organic);
                     hold.give -= share * (1.0 - field.give);
                     if (leads) hold.normal = field.normal;
@@ -392,7 +395,8 @@ enum FlockFormationShaders {
             // stream's does in `shapeMusicDelta`.
             hold.top = max(hold.top, flow * saturate(u.shapeLook.w));
             if (touched) {
-                hold.light = mix(1.0, mix(u.shapeLook.y, u.shapeLook.z, second), u.shapeLook.w);
+                hold.light =
+                    glow * mix(1.0, mix(u.shapeLook.y, u.shapeLook.z, second), u.shapeLook.w);
             }
             return steerMusic ? fountainHold(p, v, id, hold, u) : hold;
         }

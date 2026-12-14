@@ -66,8 +66,8 @@ With the treatment off (its prominence at 0) the nova keeps its shell of places,
 
 ## Consequences
 
-- The director still doesn't pick the nova (`Formation.awaitingOrganicPass`) until the owner has
-  seen the stills in `.build/item11-12/nova-forces/`.
+- The director picks the nova again, once its stills in `.build/item11-12/nova-forces/` passed;
+  the 80-seed surveys, `ChoreographyTests` and `VisualizerTests` hold with it among the picks.
 - `ShapeOrganicTests.aShapeOfPlacesIsLeftAlone` takes the tunnel and the attractor, no longer the
   nova. `OrganicShapeTests.theNovasValuesReachTheKernel` (wiring) and
   `aNovaWithNoProminenceIsTheOldOne` (exactness) cover it, and the field kernels' step at no
@@ -80,6 +80,13 @@ With the treatment off (its prominence at 0) the nova keeps its shell of places,
   past the top), over the bound of 0.2; the throw now reaches within the reach, mostly on the
   lobes, at most 1.5 radii a second past the top, and measures 0.197. The sphere, framed alike
   and not held to the bound, measures 0.201: a close-framed body sits near it.
+- To give that figure margin without shrinking the lobes, the nova's light falls away from its
+  body: whole within 0.15 of the shape's radius from its guide, down to a fifth of it at 0.6
+  (`organicNovaLit`, `organicNovaFar`), so the stragglers a burst leaves and the flock round the
+  core are a dark depth. A field's own light now multiplies the shapes' in `shapeHold`, each by
+  its share; every other field form's is 1. The nova's fog measures 0.071 on hard music and 0 on
+  calm; with no throw at all it measured 0.190, so the haze was the lit flock round the body, not
+  the streamers.
 - On the hard corpus track (06) the nova never bursts before the drop at 55 s: the director's
   drive stays under 0.2 there. Its 12 s and 30 s stills show the core and the kick's shedding;
   the half second from 63.2 s shows a burst.
