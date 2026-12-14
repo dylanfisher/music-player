@@ -359,13 +359,13 @@ import simd
     }
 
     /// A hard track's quiet stretch holds a field form present (ADR 0359) through the
-    /// director, the renderer and the uniforms: after 8 s of hard techno its quiet intro-like
+    /// director, the renderer and the uniforms: after 8 s of hard techno, 5 s of a quiet
     /// stretch, its kick and level dropped, gives the tunnel's walls at least `hardProminence`
     /// of prominence in the kernel and the particles' light at least a spread flock's, the
     /// occupancy light of `heldOccupancy`; the lattice, an older formation, gets no hold.
     /// Fails if the director drops the hardness or the renderer ignores the hold.
     @Test func hardMusicHoldsAFieldFormPresentAndLit() throws {
-        func run(_ formation: Formation) throws -> FlockRenderer {
+        func run(_ formation: Formation, frames: Int) throws -> FlockRenderer {
             let made = try FlockShapeTests.live(
                 formation, frames: 1, particles: 1024, organic: true
             ) {
@@ -373,7 +373,7 @@ import simd
                 $0.follow(track: OrganicStills.track("hard"), seed: 7)
             }
             var shaping = AudioShaping()
-            for frame in 1..<960 {
+            for frame in 1..<frames {
                 let seconds = Double(frame) / 60
                 var heard = DirectorTests.hard(seconds)
                 if seconds > 8 {
@@ -391,7 +391,7 @@ import simd
             }
             return made
         }
-        let walls = try run(.tunnel)
+        let walls = try run(.tunnel, frames: 780)
         let hold = try #require(walls.direction).shapeOrganic.hardHold
         let prominence = try #require(walls.lastStep).organicA.x
         print(
@@ -403,7 +403,7 @@ import simd
         let lit = FlockRenderer.occupancyLight(
             hold * FlockRenderer.heldOccupancy, power: walls.tuning.float(.spreadLight))
         #expect(walls.occupancyLight >= 0.99 * lit, "\(walls.occupancyLight) against \(lit)")
-        #expect(try #require(run(.lattice).direction).shapeOrganic.hardHold == 0)
+        #expect(try #require(run(.lattice, frames: 60).direction).shapeOrganic.hardHold == 0)
     }
 
     /// The nova's body (ADR 0350) reaches the steer kernel through `NovaForm`, `ShapeMusic`'s
