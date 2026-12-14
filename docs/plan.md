@@ -1642,7 +1642,7 @@ and `field-after/`.
        walls haven't gathered in any view.
    - Result, the columns' pillars (ADR 0353): under the treatment the columns show as a field
      form of a kind of its own, `ShapeKind.pillars`, their old pull giving way to it.
-     - Five pillars on a golden-angle spiral, off any grid, every third thick and the rest
+     - Five (round two: three) pillars on a golden-angle spiral, off any grid, every third thick and the rest
        thin, each a length of its own, bending gently, their scatter and girth drawn per
        showing and the girth breathing with the bass.
      - Framed whole from outside, 1.1 rad off their length, standing in depth.
@@ -1650,7 +1650,8 @@ and `field-after/`.
        director's columns keep their older treatment and show as before.
      - Stills in `.build/item11-12/columns-rings/columns/`: before, even stripes on black like
        the lattice's; after, on calm one lit pillar in front of softer ones, on hard at 30 s
-       dim pillars in depth in a haze.
+       dim pillars in depth in a haze. Not passed; round two, three thicker pillars out to 1.2
+       radii, in `columns/round2/`, awaits the owner.
    - Result, the rings' hoops (ADR 0354): under the treatment the rings show as a field form
      of a kind of its own, `ShapeKind.hoops`, their old pull giving way to it.
      - Four hoops, two large near the center and two small further out, each tilted its own

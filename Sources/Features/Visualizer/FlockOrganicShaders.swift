@@ -116,12 +116,12 @@ enum FlockOrganicShaders {
         // shape radii, how far along the axis the longest reaches each way, their bend across
         // in shape radii and its wavenumber along them, and the thick ones' girth and the thin
         // ones'.
-        constant int organicPillarCount = 5;
-        constant float organicPillarSpread = 1.1;
+        constant int organicPillarCount = 3;
+        constant float organicPillarSpread = 1.2;
         constant float organicPillarLength = 1.4;
         constant float organicPillarBend = 0.1;
         constant float organicPillarWave = 1.6;
-        constant float2 organicPillarGirths = float2(1.2, 0.5);
+        constant float2 organicPillarGirths = float2(2.4, 1.5);
         // The rings' hoops (ADR 0354): the large hoops' radius and the small ones', in shape
         // radii, how far off the center the large and the small stand, and how much each
         // hoop's radius wobbles round it.
@@ -447,7 +447,7 @@ enum FlockOrganicShaders {
                 float angle = 2.39996 * k + u.shapeParams.w;
                 float out = organicPillarSpread * R * sqrt((k + 0.5) / float(organicPillarCount))
                     * (1.0 + 0.25 * scatter * (fract(0.618034 * k + 0.3) - 0.5));
-                float reach = organicPillarLength * R * (0.6 + 0.4 * fract(0.754878 * k + 0.2));
+                float reach = organicPillarLength * R * (0.8 + 0.2 * fract(0.754878 * k + 0.2));
                 float x = clamp(q.x, -reach, reach);
                 float phase = organicPillarWave * x / R + 1.7 * k + u.organicD.y;
                 float bend = organicPillarBend * R * scatter;

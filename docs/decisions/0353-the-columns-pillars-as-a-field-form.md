@@ -20,13 +20,13 @@ renderer drops the kind and the columns are the old ones, to the bit, their olde
 (`form.w`) gives way to them.
 
 - **Off the grid.** The pillars' guide (`FlockOrganicShaders.organicPillars`) is the nearest point
-  on the nearest of five pillars along the axis, stood on a golden-angle spiral out to 1.1 of
+  on the nearest of three pillars along the axis, stood on a golden-angle spiral out to 1.2 of
   the shape's radius, each nudged out or in a way of its own and the whole set turned by the
   spin. No two stand on a row.
-- **Two scales.** Every third pillar is thick, its wells 1.2 times a curve's width, and the rest
-  thin, 0.5.
+- **Two scales.** Every third pillar is thick, its wells 2.4 times a curve's width, and the rest
+  thinner, 1.5.
 - **A depth cue.** The pillars stand across the whole depth of the form, and each reaches a
-  length of its own along the axis (0.6 to 1 of 1.4 radii each way), so near and far ones part
+  length of its own along the axis (0.8 to 1 of 1.4 radii each way), so near and far ones part
   by size and by the field forms' light, dimmed off the focus plane and toned warm and cool by
   side (`organicLight`).
 - **Streams along.** Each pillar bends gently across as it goes, rolling with the cover's travel,
@@ -83,3 +83,14 @@ leave a waiting kind out (`CameraFraming.active`).
   lattice on hard, `after/`, and the tries that led here). On calm music at 12 s one lit pillar
   stands in front of softer ones behind it; on hard music at 30 s the pillars stand dim in
   depth in a haze, the thin ones still soft.
+- **Round two.** The owner did not pass the first stills: on calm at 12 s one lit pillar and
+  soft smears, on calm at 30 s and hard at 12 s dim smears, on hard at 30 s nearly black. With
+  a hard track's quiet stretch holding the field forms present (ADR 0359), the pillars became
+  fewer, denser and thicker: three, not five, out to 1.2 radii, not 1.1, their wells 2.4 and
+  1.5, not 1.2 and 0.5, each 0.8 to 1 of the longest, not 0.6. Fewer pillars also cut the
+  guide's per-particle loop from five to three. Stills in
+  `.build/item11-12/columns-rings/columns/round2/` (`sheet.png`, calm then hard, 12 and 30 s;
+  `round2-first/` the try at 1.6 and 1.0 out to 1.0). On hard at 30 s one thick pillar stands
+  lit with a thinner one behind; elsewhere the frame is mostly dark, the flock's occupancy 0.02
+  to 0.08 on hard and a quarter to a third of it within a quarter radius of a pillar. The
+  pillars still await the owner's stills.

@@ -603,16 +603,16 @@ struct Note17Stills {
                 var best = Float.infinity
                 var nearest = SIMD3<Float>.zero
                 let scatter = 1 + form.x
-                for i in 0..<5 {
+                for i in 0..<3 {
                     let k = Float(i)
                     let angle = 2.39996 * k + spin
                     let fraction = (0.618034 * k + 0.3).truncatingRemainder(dividingBy: 1)
                     let out =
-                        1.1 * radius * ((k + 0.5) / 5).squareRoot()
+                        1.2 * radius * ((k + 0.5) / 3).squareRoot()
                         * (1 + 0.25 * scatter * (fraction - 0.5))
                     let reach =
                         1.4 * radius
-                        * (0.6 + 0.4 * (0.754878 * k + 0.2).truncatingRemainder(dividingBy: 1))
+                        * (0.8 + 0.2 * (0.754878 * k + 0.2).truncatingRemainder(dividingBy: 1))
                     let x = min(max(q.x, -reach), reach)
                     let phase = 1.6 * x / radius + 1.7 * k + travel
                     let center =
