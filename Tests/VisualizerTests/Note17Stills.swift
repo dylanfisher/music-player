@@ -21,7 +21,9 @@ import simd
 /// a shot's own. The terrain-bend shots pin the terrain's bend (ADR 0289) at 0, a third, two
 /// thirds and nearly all of its range, from outside, and the last from inside.
 /// `VISUALIZER_NOTE17_TUNE` (comma-separated `name=value`, `Tune`'s raw names) sets panel values
-/// before the first frame, so a value at 0 gives a slice's before.
+/// before the first frame, so a value at 0 gives a slice's before;
+/// `VISUALIZER_NOTE17_UNTREATED` turns the organic treatment off, its prominence 0, which gives
+/// a shape's old picture (ADR 0350).
 /// `VISUALIZER_NOTE17_STRUCTURES` (comma-separated, 0 to 1, or `drawn`) renders each shot once
 /// at each structure held for every showing of a lattice or columns (ADR 0291), and
 /// `sheet-<track>.png` puts those shots' frames together for each track. With
@@ -88,7 +90,7 @@ struct Note17Stills {
             Shot(
                 name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
                 pin: bent(1.65 * .pi), view: .inside)
-        ] + structured + older + proportioned + camera + edges + forces + bodies
+        ] + structured + older + proportioned + camera + edges + forces + bodies + survey
 
     /// The camera's moments (99v2b, ADR 0316): on the hard track a push across the build, a
     /// snare fill and the drop at 55 s, the helix showing; on the harder one, which cuts, the
@@ -160,14 +162,33 @@ struct Note17Stills {
     }
 
     /// Cymatics, the nova and the sub-flocks as forces (ADR 0332 on) on each track.
-    static let forces = [
-        ("standing", Formation.cymatics), ("nova", .nova), ("flocks", .subFlocks),
-    ].flatMap { name, formation in
-        [("calm", calm), ("hard", hard)].map { label, track in
+    static let forces =
+        [
+            ("standing", Formation.cymatics), ("nova", .nova), ("flocks", .subFlocks),
+        ].flatMap { name, formation in
+            [("calm", calm), ("hard", hard)].map { label, track in
+                Shot(
+                    name: "\(name)-\(label)", formation: formation, track: track, seconds: [12, 30])
+            }
+        } + [
+            // Half a second across a kick after the hard track's drop, where the nova's burst
+            // starts at about 63.35 s (ADR 0350); before the drop it never bursts.
             Shot(
-                name: "\(name)-\(label)", formation: formation, track: track, seconds: [12, 30])
+                name: "nova-hard-kick", formation: .nova, track: hard,
+                seconds: [63.2, 63.3, 63.4, 63.5, 63.6, 63.7])
+        ]
+
+    /// Every formation the director or the panel can show, on each track at 12 and 30 s, for
+    /// the survey of what still reads as a flat figure on a haze (ADR 0350); `sheet-survey.png`
+    /// puts them a row a formation.
+    static let survey = Formation.allCases.filter { ![.director, .takeover].contains($0) }
+        .flatMap { formation in
+            [("calm", calm), ("hard", hard)].map { label, track in
+                Shot(
+                    name: "survey-\(formation.rawValue)-\(label)", formation: formation,
+                    track: track, seconds: [12, 30])
+            }
         }
-    }
 
     /// The coil family on the helix (ADR 0335) and the thrown body on the sphere (ADR 0334,
     /// with `bodyThrow=1` in `VISUALIZER_NOTE17_TUNE`) on each track.
@@ -228,6 +249,7 @@ struct Note17Stills {
             }
         }
         try writeSheet(in: folder)
+        try writeSurveySheet(in: folder)
         for track in [Self.calm, Self.ambient, Self.hard] {
             try writeStructureSheet(track, in: folder)
         }
@@ -250,6 +272,9 @@ struct Note17Stills {
             render.renderer.restingShapes.organic.heldView = view
         }
         render.renderer.restingShapes.organic.terrain.pinned = shot.pin
+        if Self.environment["VISUALIZER_NOTE17_UNTREATED"] != nil {
+            render.renderer.restingShapes.organic.isOn = false
+        }
         for (tune, value) in try Self.tuned() { render.renderer.tuning[tune] = value }
         render.renderer.formEased.heldStructure = structure
         let frames = Dictionary(
@@ -257,6 +282,7 @@ struct Note17Stills {
         // The camera's tier as it changes (ADR 0317), printed as `CAMERA TIER`.
         var tier: CameraTier?
         var tweening = false
+        var novaShell: Float = 0
         _ = try render.run(
             features: CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps),
             framesPerSecond: Self.fps, last: frames.keys.max()!,
@@ -313,6 +339,13 @@ struct Note17Stills {
                             Double(frame) / Self.fps, tweening ? "starts" : "ends",
                             director.cuts.frame.angle))
                 }
+                // A nova's burst as its shell leaves rest (ADR 0350), printed as `NOVA BURST`.
+                let shell = render.renderer.lastStep?.shapeExtra.x ?? 0
+                if shot.formation == .nova, shell > 0.3, novaShell <= 0.3 {
+                    print(
+                        String(format: "NOVA BURST %@ %.3f s", shot.name, Double(frame) / Self.fps))
+                }
+                novaShell = shell
                 if render.renderer.director.cuts.frame.cut {
                     print(
                         String(format: "CAMERA CUT %@ %.3f s", shot.name, Double(frame) / Self.fps))
@@ -450,6 +483,30 @@ struct Note17Stills {
             to: folder.appendingPathComponent("sheet-\(track).png", isDirectory: false))
     }
 
+    /// `sheet-survey.png`: a row a formation of the survey, its calm frames then its hard ones.
+    func writeSurveySheet(in folder: URL) throws {
+        var rows: [[DropStills.Still]] = []
+        for formation in Formation.allCases {
+            var row: [DropStills.Still] = []
+            for shot in Self.survey where shot.formation == formation {
+                for seconds in shot.seconds {
+                    let label = String(format: "%@ %g s", shot.name, seconds)
+                    if let image = try Self.read(
+                        folder.appendingPathComponent(Self.file(shot, seconds)))
+                    {
+                        row.append(DropStills.Still(label: label, image: image))
+                    }
+                }
+            }
+            if !row.isEmpty { rows.append(row) }
+        }
+        guard !rows.isEmpty else { return }
+        try StillImage.writePNG(
+            try DropStills().sheet(
+                rows, title: "Every formation on \(Self.calm) and \(Self.hard), 12 and 30 s"),
+            to: folder.appendingPathComponent("sheet-survey.png", isDirectory: false))
+    }
+
     /// `sheet.png`: a row a shot, each frame of the earlier run beside this run's.
     func writeSheet(in folder: URL) throws {
         let befores = (Self.environment["VISUALIZER_NOTE17_BEFORE"] ?? "")
@@ -457,7 +514,8 @@ struct Note17Stills {
         var rows: [[DropStills.Still]] = []
         // The pinned bends share a row.
         var pinnedRow: Int?
-        for shot in Self.shots where !Self.structured.contains(where: { $0.name == shot.name }) {
+        for shot in Self.shots
+        where !(Self.structured + Self.survey).contains(where: { $0.name == shot.name }) {
             var row: [DropStills.Still] = []
             for seconds in shot.seconds {
                 let name = Self.file(shot, seconds)
