@@ -474,8 +474,9 @@ extension Tune {
                 + "music, near nothing on calm. 0 jolts none."
         case .pulseBreath:
             "Where the beat is steady and no kick is heard, as on calm and medium music, the "
-                + "flock swells out and draws in once a beat, most out just before it. Where "
-                + "kicks are heard the kick's own pushes carry the beat. 0 breathes none."
+                + "flock swells out on each beat and settles back before the next, never drawing in "
+                + "past where it rests. Where kicks are heard the kick's own pushes carry the "
+                + "beat. 0 breathes none."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

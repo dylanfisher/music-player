@@ -302,8 +302,9 @@ struct FlockUniforms {
     /// xyz: the center the build's rise gathers the flock to and the release throws it from,
     /// climbing along the camera's up (ADR 0325, `BuildRise.center`); w: unused.
     var lift = SIMD4<Float>.zero
-    /// The beat's breath (ADR 0327, `PulseBreath.uniform`): x its front's place as a share of
-    /// the reach, y its size there, z its light, w its pull toward it; all 0 for none.
+    /// The beat's breath (ADR 0357, `PulseBreath.uniform`): x the acceleration out from the
+    /// center per unit of distance, y the swell's rate per unit of distance, for the speed it
+    /// adds past the top speed; z and w unused; all 0 for none.
     var breath = SIMD4<Float>.zero
     /// The thrown body (ADR 0334, `ThrownBody.uniform`): xyz the bound's centre, w its squash
     /// along the way to it, 1 for none; (0, 0, 0, 1) is the old bound exactly.

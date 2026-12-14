@@ -1,7 +1,7 @@
 # 0327. The pulse's breath
 
 - **Date:** 2026-12-13
-- **Status:** accepted
+- **Status:** accepted; its front superseded by ADR 0357's swell
 
 ## Context
 

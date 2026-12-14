@@ -1,64 +1,72 @@
 import Choreography
 import Foundation
 
-/// The pulse's breath as `FlockUniforms.breath` holds it (ADR 0327, rule 17): once a beat a
-/// soft front travels out from the center through the body, reaching its edge `lead` of a beat
-/// before the beat. What it passes glows, and is pulled a little toward it, what is ahead of it
-/// back and what is behind it on, so the flock's light and density breathe along the front
-/// while its mean radius stays and nothing thins. The front's place wavers with the way out from
-/// the center, so it is no drawn sphere. Once a beat, slow and soft, where the kick's wave is a
-/// ring on a hit.
-enum PulseBreath {
-    /// How far before the beat the front reaches the edge, in beats.
-    static let lead: Float = 0.08
-    /// The front's width, a share of the reach.
-    static let width: Float = 0.12
-    /// How much its band glows, as the kick's wave glows, at size 1.
-    static let light: Float = 1.2
-    /// Its pull toward the front at size 1, a band's width out, in units a second squared.
-    static let pull: Float = 3
+/// The pulse's breath as `FlockUniforms.breath` holds it (ADR 0357, rule 17): on each beat the
+/// body swells out from its center by `depth` of each particle's distance, over the first
+/// `swell` of the beat, and settles back over the rest, by a force in proportion to the
+/// distance, so the whole flock beats like a heart. It never draws in past where it rests, so
+/// a calm flock covers no less of the frame than with no breath, and adds no light: where the
+/// body swells it thins and dims, where it settles it gathers and brightens, the light
+/// following the density. Once a beat and soft, where the kick's wave is a ring on a hit.
+struct PulseBreath {
+    /// How far the body swells at size 1, a share of each particle's distance from the center.
+    static let depth: Float = 0.05
+    /// The share of a beat the swell rises over from the beat; it settles over the rest.
+    static let swell: Float = 0.5
+    /// A beat shorter than this, in seconds, swells less, in proportion, so the swell's speed,
+    /// which lights the body, is never faster than a beat this long's: on a clock locked at
+    /// 180 BPM a whole swell lit the body in a flash each beat.
+    static let slowest: Float = 0.6
 
-    /// The lanes for `breath` (`Direction.breath`): x the front's place as a share of the
-    /// reach, 0 at the center to 1 at the edge; y its size, which fades in from the center
-    /// and out at the edge; z its light and w its pull. All 0 with no breath, which the steer
-    /// pass skips.
-    static func uniform(breath: SIMD3<Float>) -> SIMD4<Float> {
-        guard breath.x > 0 else { return .zero }
-        let place = breath.y + lead
-        let front = place - place.rounded(.down)
-        return SIMD4(front, breath.x * sin(Float.pi * front), light, pull)
+    /// How far the body has swelled for `breath` (`Direction.breath`, its size, phase and
+    /// beat), a share of each particle's distance from the center.
+    static func swelled(_ breath: SIMD3<Float>) -> Float {
+        depth * max(breath.x, 0) * min(max(breath.z, 0) / slowest, 1) * shape(phase: breath.y)
+    }
+
+    /// The swell over the beat's `phase`, 0 at rest on the beat to 1 at its most.
+    static func shape(phase: Float) -> Float {
+        let place = phase - phase.rounded(.down)
+        let x = place < swell ? place / swell : 1 - (place - swell) / (1 - swell)
+        return x * x * (3 - 2 * x)
+    }
+
+    /// The swell at the last step, and its rate over it, which the next step's acceleration
+    /// changes.
+    private var last: Float = 0
+    private var lastRate: Float = 0
+
+    /// The lanes for `breath` (`Direction.breath`, its size, phase and beat) over a step of
+    /// `dt` seconds: x the acceleration out from the center per unit of distance, so a free
+    /// particle follows the swell exactly, y the swell's rate over the step per unit of
+    /// distance, for the speed it adds past the top speed; z and w unused. All 0 with no
+    /// breath, which the steer pass skips.
+    mutating func uniform(breath: SIMD3<Float>, dt: Float) -> SIMD4<Float> {
+        let swelled = Self.swelled(breath)
+        guard dt > 0, swelled > 0 || last > 0 || lastRate != 0 else { return .zero }
+        let rate = (swelled - last) / dt
+        let pushed = (rate - lastRate) / dt
+        (last, lastRate) = (swelled, rate)
+        return SIMD4(pushed, rate, 0, 0)
     }
 
     static let source = """
-        // The beat's breath at `p` (ADR 0327): xyz the pull toward its front, which travels
-        // out from the center once a beat, and w its glow, both in a soft band about it.
-        static float4 breathFront(float3 p, constant FlockUniforms &u) {
-            float r = length(p);
-            float3 way = p / max(r, 1e-4);
-            float waver = 1.0 + 0.15 * sin(3.1 * way.x + 2.3 * way.y + 1.7 * way.z
-                                           + 6.2831853 * u.breath.x);
-            float reach = u.reach.x * waver;
-            float across = (r - u.breath.x * reach) / (\(width) * reach);
-            float band = u.breath.y * exp(-across * across);
-            return float4(-u.breath.w * band * across * way, u.breath.z * band);
-        }
-
         // What a build and the beat do to `p` together: the acceleration of the build's rise
-        // (ADR 0325), the drop's throw (ADR 0325), the breath's pull and, if `sparkled`, the
-        // hat's jolt (ADR 0326); `glow` is raised by the breath's and the hat's light.
+        // (ADR 0325), the drop's throw (ADR 0325), the breath's swell out from the center
+        // (ADR 0357) and, if `sparkled`, the hat's jolt (ADR 0326); `glow` is raised by the
+        // hat's light.
         static float3 buildAndBreath(
             float3 p, uint identity, float sparkled, constant FlockUniforms &u,
             thread float &glow
         ) {
-            float4 shaped = u.breath.y > 0.0 ? breathFront(p, u) : float4(0.0);
-            if (u.pulse.x > 0.0) shaped.xyz += risePull(p, u);
-            if (u.release.x > 0.0) shaped.xyz += releaseThrow(p, u);
-            glow = max(glow, shaped.w);
+            float3 shaped = u.breath.x * p;
+            if (u.pulse.x > 0.0) shaped += risePull(p, u);
+            if (u.release.x > 0.0) shaped += releaseThrow(p, u);
             if (sparkled > 0.0) {
-                shaped.xyz += hatJolt(identity, u);
+                shaped += hatJolt(identity, u);
                 glow = max(glow, u.hat.z);
             }
-            return shaped.xyz;
+            return shaped;
         }
 
         """

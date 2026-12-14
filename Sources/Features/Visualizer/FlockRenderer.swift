@@ -240,6 +240,7 @@ final class FlockRenderer {
     var kickPush = KickPush()
     var thrownBody = ThrownBody()
     var snareShear = SnareShear()
+    var pulseBreath = PulseBreath()
     var hatSparkle = HatSparkle()
     var huePhase: Float = 0
     /// The camera's one rig, which owns the orbit (ADR 0315).

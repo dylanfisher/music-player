@@ -868,13 +868,15 @@ import simd
             "\(share) of the flock moved over a quarter of \(most)")
     }
 
-    /// The pulse's breath (ADR 0327) reaches the steer pass through the director: on a low
+    /// The pulse's breath (ADR 0357) reaches the steer pass through the director: on a low
     /// onset each beat of 0.5 s with no kick the tracker hears, the clock locks, and once the
-    /// breath is whole and its front is halfway out, the particles in the front's band are
-    /// lit brighter than the same particles in the run with Pulse Breath 0, whose lane is 0,
-    /// and the stored flock's mean distance from the center is within 2% of that run's. Fails
-    /// if the renderer leaves `breath` at 0 or the kernel skips `breathFront`.
-    @Test func thePulsesBreathLightsAFrontThroughTheStoredFlock() throws {
+    /// breath is whole and its swell at its most, the stored flock's mean distance from the
+    /// center is more than the swell further out than in the run with Pulse Breath 0, whose
+    /// lane is 0, and more than half the swell further out than where it settles at the end
+    /// of the beat. Fails if the renderer leaves `breath` at 0, or the kernel skips the swell's
+    /// push and keeps only the speed it lets past the top, which spreads the flock but swells
+    /// and settles nothing.
+    @Test func thePulsesBreathSwellsTheStoredFlock() throws {
         let beatFrames = 30
         func features(_ frame: Int) -> LiveFeatures {
             let onset = Float(exp(-Double(frame % beatFrames) * Double(Self.step) / 0.15))
@@ -883,49 +885,44 @@ import simd
             return LiveFeatures(
                 bands: bands, level: 0.4, onsets: SIMD3(onset, 0, 0), isTapped: true)
         }
-        func run(_ strength: Double, frames: Int? = nil) throws -> (
-            frames: Int, positions: [SIMD3<Float>], lights: [SIMD4<Float>], step: FlockUniforms
-        ) {
+        /// The run up to the first frame after `after` frames whose breath `stop` takes, or
+        /// `frames` frames.
+        func run(
+            _ strength: Double, frames: Int? = nil, after: Int = 0,
+            stop: (SIMD3<Float>) -> Bool = { _ in false }
+        ) throws -> (frames: Int, radius: Float, step: FlockUniforms, swell: Float) {
             let made = try renderer()
             made.tuning[.director] = 1
             made.tuning[.pulseBreath] = strength
-            var whole = false
             var count = 0
+            var swell: Float = 0
             let commands = try #require(made.makeCommandBuffer())
             for frame in 0..<(frames ?? 1800) {
                 made.encodeStep(features: features(frame), dt: Self.step, on: commands)
                 count = frame + 1
-                whole = whole || (made.direction?.breath.x ?? 0) > 0.9
-                let front = made.lastStep?.breath.x ?? 0
-                if frames == nil, whole, (0.45...0.6).contains(front) { break }
+                let breath = made.direction?.breath ?? .zero
+                swell = PulseBreath.swelled(breath)
+                if frames == nil, count > after, stop(breath) { break }
             }
             commands.commit()
             commands.waitUntilCompleted()
-            return (count, try positions(made), try made.readLights(), try #require(made.lastStep))
+            let radius = mean(try positions(made).map { simd_length($0) })
+            return (count, radius, try #require(made.lastStep), swell)
         }
-        let breathing = try run(1)
-        #expect(breathing.frames < 1800, "the breath never came in whole")
+        let whole = { (breath: SIMD3<Float>) in breath.x > 0.95 }
+        let breathing = try run(1) { whole($0) && PulseBreath.shape(phase: $0.y) > 0.95 }
+        #expect(breathing.frames < 1800, "the breath never swelled whole")
+        let settled = try run(1, after: breathing.frames) {
+            whole($0) && PulseBreath.shape(phase: $0.y) < 0.05
+        }
         let still = try run(0, frames: breathing.frames)
         #expect(still.step.breath == .zero)
-        let lane = breathing.step.breath
-        #expect(lane.y > 0.5, "the front's size \(lane.y)")
-        let reach = breathing.step.reach.x
-        let band = breathing.positions.indices.filter {
-            abs(simd_length(breathing.positions[$0]) - lane.x * reach)
-                < 0.5 * PulseBreath.width * reach
-        }
-        func brightness(_ lights: [SIMD4<Float>]) -> Float {
-            mean(band.map { max(lights[$0].x, lights[$0].y, lights[$0].z) })
-        }
-        #expect(band.count > 100, "\(band.count) particles in the front's band")
         #expect(
-            brightness(breathing.lights) > 1.2 * brightness(still.lights),
-            "the band at \(brightness(breathing.lights)) against \(brightness(still.lights))")
-        let radius = mean(breathing.positions.map { simd_length($0) })
-        let stillRadius = mean(still.positions.map { simd_length($0) })
+            breathing.radius > (1 + breathing.swell) * still.radius,
+            "mean radius \(breathing.radius) against \(still.radius) with Pulse Breath 0")
         #expect(
-            abs(radius - stillRadius) < 0.02 * stillRadius,
-            "mean radius \(radius) against \(stillRadius) with Pulse Breath 0")
+            breathing.radius > (1 + 0.5 * breathing.swell) * settled.radius,
+            "mean radius \(breathing.radius) swelled against \(settled.radius) settled")
     }
 
     @Test func theDirectorRunsOnlyWhileItsOn() throws {

@@ -463,7 +463,7 @@ extension FlockRenderer {
     ) {
         let rise = BuildRise.uniform(rise: direction?.rise ?? 0)
         uniforms.pulse = SIMD4(rise.x, rise.y, 0, 0)
-        uniforms.breath = PulseBreath.uniform(breath: direction?.breath ?? .zero)
+        uniforms.breath = pulseBreath.uniform(breath: direction?.breath ?? .zero, dt: dt)
         uniforms.hat = hatSparkle.uniform(dt: dt)
         uniforms.release = BuildRise.release(direction?.release ?? 0)
         uniforms.lift = BuildRise.center(

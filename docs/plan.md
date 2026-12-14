@@ -1468,6 +1468,32 @@ and brightens 70 to 120 ms after the snare and swings back, plain against Snare 
 0, it fails). Stills in `/Users/dylanfisher/projects/music-player/.build/item10-rest/round3/snare/`,
 the generated bar's strip in `snare-bar-a2/`, the tables in `snare-before*/` and `snare-after/`.
 
+Result (round 3, the snare's share, 66e7c52b): the shear's low start share was the corpus
+render's, not the director's. `CorpusRender.heard` stepped a 60 fps render on every other
+120 fps cached frame, and a drum hit the tracker reported in a skipped frame was lost; the live
+tap holds every hop's hits since the last call. The director's own timeline at 120 fps starts a
+shear on 82 of 06's 86 heard snares, 380 of 14's 382 and 57 of 18's 57; the rest give way to a
+field or a macro-event, both of which move the whole body, or fall within 8 beats of a burst,
+so the director is unchanged. With the skipped frames' drums merged into the frame drawn: 14
+starts 70 of 78 (own read 0.91, null 0.45, median response 4.89), 06's first 90 s 13 of 17
+(0.76, null 0.18, 3.11) and 18's first 45 s 7 of 8 (0.57, null 0.00, 2.22). Every corpus figure
+for the drums' responses from before 66e7c52b, this item's earlier Results and the ADRs that
+quote them included, understates them: the render heard about half the hits.
+Tables in `/Users/dylanfisher/projects/music-player/.build/item10-rest/round3/snare-after-merged/`.
+
+Result (round 3, the breath as a swell, ADR 0357): the lit front became a one-sided swell of the
+whole body by force, 5% of each particle's distance over the first half of the beat and back
+over the rest, less on a beat shorter than 0.6 s, never drawn in past rest, so the lit share
+holds (`theLitShareHoldsOnACalmSignal` passes alone). A first round rising over a fifth of the
+beat flashed the frame on each beat of 05's 180 BPM clock. Own read against Pulse Breath 0 over
+the beats with a whole breath, before then after: 05 at 80 to 90 s, 31 beats, median response
+1.03 then 4.48 (reads 0.77, null 0.84, the breath being on every beat); 03 at 140 to 150 s, 8
+beats, 0.00 then 0.00, median 1.14 then 1.05, the camera inside the cloud. Wiring test
+`thePulsesBreathSwellsTheStoredFlock` (mutation: the push removed, the speed allowance kept; the
+flock swells nothing over where it settles, it fails). Half a second across a beat on 05 in
+`/Users/dylanfisher/projects/music-player/.build/item10-rest/round3/breath/`, the 10 s strips in
+`breath-before2/`, `breath-after2/` and, for the first round, `breath-after/`.
+
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
    Implementation plan (ADR 0330). Where it stands: the flock's bound already draws a softness
