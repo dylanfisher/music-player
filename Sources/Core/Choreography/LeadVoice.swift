@@ -192,19 +192,27 @@ package struct LeadVoice: Equatable, Sendable {
         leads = [Driver?](repeating: nil, count: Channel.allCases.count)
     }
 
-    /// A frame of `dt` with `reports`; `sectionStart` lets every channel choose again. Returns
-    /// the log's line when a lead changed, nil otherwise.
-    package mutating func step(_ reports: Reports, sectionStart: Bool, dt: Float) -> String? {
+    /// A frame of `dt` with `reports`; `sectionStart` lets every channel choose again, and
+    /// `picks`, the score's for the section, go first in the order where they are over their
+    /// floor (`Picks`). Returns the log's line when a lead changed, nil otherwise.
+    package mutating func step(
+        _ reports: Reports, sectionStart: Bool, picks: Picks = Picks(), dt: Float
+    ) -> String? {
         self.reports = reports
         var changes: [String] = []
         for index in 0..<Channel.count {
             let channel = Channel(rawValue: index)!
             let lead = leads[index]
             let holds = lead.map { reports[$0] >= $0.keep } ?? false
-            if sectionStart || !holds {
+            let pick = picks[channel]
+            // The score's pick takes its channel once it is over its floor, within its section
+            // too: what the map hears there may only be heard live some seconds in.
+            let takes = pick.map { $0 != lead && $0.leads(channel) && reports[$0] >= $0.floor }
+            if sectionStart || !holds || takes == true {
                 var chosen: Driver?
-                for raw in 0..<Driver.count {
-                    let driver = Driver(rawValue: raw)!
+                // The pick first, then the table's order.
+                for raw in -1..<Driver.count {
+                    guard let driver = raw < 0 ? pick : Driver(rawValue: raw) else { continue }
                     if driver.leads(channel)
                         && (holds && driver == lead || reports[driver] >= driver.floor)
                     {
@@ -216,7 +224,9 @@ package struct LeadVoice: Equatable, Sendable {
             }
             let before = dropped.isEmpty ? lead : dropped[index]
             if leads[index] != before {
-                changes.append(change(channel, from: before, sectionStart: sectionStart))
+                changes.append(
+                    change(channel, from: before, sectionStart: sectionStart)
+                        + (pick != nil && leads[index] == pick ? " (score)" : ""))
             }
             var target = SIMD16<Float>.zero
             if let chosen = leads[index] { target[chosen.rawValue] = 1 }
@@ -234,13 +244,18 @@ package struct LeadVoice: Equatable, Sendable {
         let why =
             sectionStart || !dropped.isEmpty
             ? ""
-            : from.map { String(format: " (%@ under %.2f)", $0.label, $0.keep) } ?? ""
-        return "\(channel.label): \(from?.label ?? "none") → \(describe(channel))\(why)"
+            : from.map {
+                reports[$0] < $0.keep ? String(format: " (%@ under %.2f)", $0.label, $0.keep) : ""
+            } ?? ""
+        return "\(channel.label): \(from?.label ?? Self.ownLabel) → \(describe(channel))\(why)"
     }
+
+    /// The log's word for a channel with no lead, the director's own.
+    static let ownLabel = "none"
 
     /// "melody 0.82", the lead and its confidence, or "none" for the director's own.
     package func describe(_ channel: Channel) -> String {
-        guard let lead = lead(of: channel) else { return "none" }
+        guard let lead = lead(of: channel) else { return Self.ownLabel }
         return String(format: "%@ %.2f", lead.label, reports[lead])
     }
 

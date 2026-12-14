@@ -19,7 +19,7 @@ import Testing
         Score(
             starts: starts, looks: nil, roots: roots ?? roles.map { _ in nil },
             streams: starts.map { Score.stream(seed: seed, start: $0) }, events: [], fakes: [],
-            roles: roles, ending: ending)
+            roles: roles, ending: ending, leads: roles.map { _ in LeadVoice.Picks() })
     }
 
     /// An arc of six sections 30 s apart: an opening, a rise, a breakdown, the top, one after

@@ -9,6 +9,13 @@ extension Director {
         entered || began && clock.beats % Self.sectionBeats == 0
     }
 
+    /// The score's picks for the section the position is in while the director plans from the
+    /// map (ADR 0347); none without one, where the lead voice chooses as the table orders.
+    var leadPicks: LeadVoice.Picks {
+        guard wasPlanning, let plan else { return LeadVoice.Picks() }
+        return plan.score.leads[plan.section]
+    }
+
     /// What each driver reports to the lead voice after this step heard `features`.
     func leadReports(_ features: LiveFeatures) -> LeadVoice.Reports {
         var reports = LeadVoice.Reports()
@@ -38,7 +45,9 @@ extension Director {
     ) {
         let reports = leadReports(features)
         let starts = sectionStarts(entered: entered, began: began)
-        if let line = leadVoice.step(reports, sectionStart: starts, dt: dt) { note(line) }
+        if let line = leadVoice.step(reports, sectionStart: starts, picks: leadPicks, dt: dt) {
+            note(line)
+        }
         let presence = colorist.layers.presence
         func target(_ channel: LeadVoice.Channel) -> Float? {
             guard let driver = leadVoice.lead(of: channel) else { return nil }

@@ -4,10 +4,11 @@ import Foundation
 /// The score (99v0e, ADR 0313): the whole track laid out before it plays, from its map, what
 /// kind of music it is and the track's seed. Where each section starts and changes its look,
 /// the stream its look is drawn from, the earlier section it returns to, and the events
-/// planned and the fakes that fire nothing. Laid once per map, a value: the same map, reading
-/// and seed lay the same score, on any machine and whatever was played or sought before. A
-/// section's look itself is drawn from its stream at its look time, since it reads the look
-/// on screen then (the formation it avoids, the free flock's band, the cast).
+/// planned and the fakes that fire nothing, each section's role and leads, and the ending.
+/// Laid once per map, a value: the same map, reading and seed lay the same score, on any
+/// machine and whatever was played or sought before. A section's look itself is drawn from its
+/// stream at its look time, since it reads the look on screen then (the formation it avoids,
+/// the free flock's band, the cast).
 struct Score: Equatable {
     /// Each section's beat-aligned start: its first beat on or after its start, never early.
     let starts: [Double]
@@ -27,6 +28,8 @@ struct Score: Equatable {
     let roles: [Role]
     /// How the track ends (`ending(of:)`).
     let ending: Ending
+    /// Who each section asks to lead each channel (`leads(of:roles:roots:streams:reading:)`).
+    let leads: [LeadVoice.Picks]
 
     /// The salt of a section's stream (ADR 0312).
     static let sectionSalt: UInt32 = 0x0312_5EC7
@@ -52,14 +55,15 @@ struct Score: Equatable {
         let (planned, fakes) = Self.events(of: map)
         let events = budget(planned, map: map, reading: reading)
         let roots = SongPlan.roots(of: sections, at: looks ?? starts, deep: map.deep)
+        let streams = sections.map { stream(seed: seed, start: $0.startSeconds) }
+        let roles = roles(
+            of: sections, roots: roots, top: events.first { $0.size == 1 }?.section,
+            reading: reading)
         return Score(
-            starts: starts, looks: looks, roots: roots,
-            streams: sections.map { stream(seed: seed, start: $0.startSeconds) },
-            events: events, fakes: fakes,
-            roles: roles(
-                of: sections, roots: roots, top: events.first { $0.size == 1 }?.section,
-                reading: reading),
-            ending: ending(of: map))
+            starts: starts, looks: looks, roots: roots, streams: streams, events: events,
+            fakes: fakes, roles: roles, ending: ending(of: map),
+            leads: leads(
+                of: map, roles: roles, roots: roots, streams: streams, reading: reading))
     }
 
     /// The events of `map`: its drops by rank, or a track's largest rises where it has no drop

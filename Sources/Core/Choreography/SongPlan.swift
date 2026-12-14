@@ -126,7 +126,7 @@ package struct SongPlan {
     private var position: Double?
     /// The furthest the position has been since the last jump; events up to it have fired.
     private(set) var reached: Double?
-    private var section = 0
+    private(set) var section = 0
     /// The start of the section of the event last announced, which a plan made again carries
     /// over by section, as the events' order can change when a fake leaves them.
     private var announcedSection: Double?

@@ -1708,6 +1708,19 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
     No stored data changes; `analysisRevision` stays 4; with no map nothing changes. Eleven
     tests in `SongScoreTests`, each with a named mutation run. Not built: the lead voice per
     section (waits on `LeadVoice`, 99u2) and the corpus sheet's score beside the marks.
+
+    Result (G, the lead per section, ADR 0347): `LeadVoice` is built (99u2), so the score lays
+    `leads`, a `LeadVoice.Picks` a section: for the hue, the shape, the orbs and the place, the
+    driver the map hears most there (the piano, the voice for the melody and the synthesizer
+    for the motif from SoundAnalysis's names over the section, the voice and the drums from the
+    layers too, the key from the deep map), tilted by the kinds' values (the rows' `values`,
+    read here first) and the section's role, a near tie drawn from the section's own lead
+    stream, a return taking its root's picks. The lead voice puts a pick first in its order:
+    it leads where over its floor, at the section's start or once heard within it, eased as
+    any handover; the log marks it "(score)" and the section's line names the picks. Only
+    while the director plans from the map; without one nothing changes. Seven tests in
+    `ScoreLeadsTests`, each with a named mutation run. The weights are unmeasured. No stored
+    data changes.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The

@@ -616,7 +616,7 @@ package struct Director {
                 String(
                     format: "section %d of %d: %@, intensity %.2f, %@", index + 1,
                     plan.map.sections.count, section.kind.rawValue, section.intensity,
-                    plan.score.roles[index].description))
+                    plan.score.describe(index)))
         }
         let phrased = phrases != nil ? planned.phrase : began && clock.beats % phraseBeats == 0
         // A macro-event's release is the only live burst while it runs, and a drop it ends on
