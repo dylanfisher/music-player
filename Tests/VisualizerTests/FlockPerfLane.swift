@@ -161,6 +161,21 @@ enum FlockPerfLane {
         ("fold", { $0.fold.x = 0 }),
         ("notes", { $0.notes = (.zero, .zero, .zero, .zero) }),
         ("layers", { ($0.tint.w, $0.layerShare) = (1, .zero) }),
+        ("kickwaves", { $0.kickWaves = FlockWaveShaders.uniform([]) }),
+        ("thump", { ($0.kick.y, $0.kick.z) = (0, 0) }),
+        ("snare", { $0.snare = .zero }),
+        ("rise", { $0.pulse = .zero }),
+        ("release", { $0.release = .zero }),
+        ("hat", { $0.hat = .zero }),
+        ("breath", { $0.breath = .zero }),
+        ("path", { $0.melodyPath = .zero }),
+        ("limits", { $0.limits.y = 0 }),
+        ("parts", { $0.parts.0.w = 0 }),
+        ("onebody", { $0.oneBody.x = 0 }),
+        ("organic", { $0.organicA.x = 0 }),
+        ("terrain", { ($0.terrainBend, $0.terrainWave.z) = (.zero, 0) }),
+        ("fountain", { ($0.fountain, $0.fountainBody) = (.zero, .zero) }),
+        ("firm", { $0.formFirm = .zero }),
     ]
 
     static func steerOff(_ name: String) -> ((inout FlockUniforms) -> Void)? {
@@ -181,11 +196,15 @@ enum FlockPerfLane {
         }.map(\.name)
     }
 
-    static let steerFrames = 120
+    /// Frames a block runs, two of the sort's cycles, and the blocks each way a feature takes.
+    static let steerFrames = 32
+    static let steerBlocks = 4
 
-    /// The steer pass's mean GPU ms over `steerFrames` frames with each of `names` switched
-    /// off, and with nothing off first and last, each from the same particles: their buffers,
-    /// in identity order, are copied before and put back after each.
+    /// What switching each of `names` off saves the steer pass, mean GPU ms: blocks of
+    /// `steerFrames` frames with nothing off and with the feature off, in the order none, off,
+    /// off, none, `steerBlocks` of each, so the music's drift over the run cancels to first
+    /// order, each block from the same particles: their buffers, in identity order, are
+    /// copied before and put back after each. `none` measures the noise.
     static func steerCosts(
         _ names: [String], renderer: FlockRenderer, state: String,
         source: (Double) -> LiveFeatures, into target: MTLTexture, headroom: Float,
@@ -213,19 +232,21 @@ enum FlockPerfLane {
         var costs: [(name: String, ms: Double)] = []
         // What `VISUALIZER_PERF_WARM_OFF` keeps off, under each feature switched off here.
         let kept = renderer.steerUniforms
-        for name in ["none"] + names + ["none"] {
+        var frame = 0
+        func block(_ name: String) throws -> Double {
             let off = try #require(steerOff(name), "no steer feature \(name)")
             renderer.steerUniforms = { u in
                 kept?(&u)
                 off(&u)
             }
             renderer.passTimes = PassTimes()
-            for index in 0..<steerFrames {
-                if state == "burst" && index % 120 == 0 { renderer.fire(.burst) }
+            for _ in 0..<steerFrames {
+                if state == "burst" && frame % 120 == 0 { renderer.fire(.burst) }
                 var features = shaping.features(
                     live: source(time), mode: .live, smoothingSeconds: 0,
                     dt: 1 / FlockPerfTests.fps)
-                excite(state, frame: index, features: &features, on: renderer)
+                excite(state, frame: frame, features: &features, on: renderer)
+                frame += 1
                 time += 1 / FlockPerfTests.fps
                 let commands = try #require(renderer.makeCommandBuffer())
                 renderer.encodeFrame(
@@ -237,8 +258,15 @@ enum FlockPerfLane {
             let steer = renderer.passTimes?.drain()["steer"] ?? []
             renderer.passTimes = nil
             renderer.steerUniforms = kept
-            costs.append((name, steer.reduce(0, +) / Double(max(steer.count, 1)) * 1000))
             try blit(copies, buffers())
+            return steer.reduce(0, +) / Double(max(steer.count, 1)) * 1000
+        }
+        for name in names {
+            var saved = 0.0
+            for _ in 0..<steerBlocks / 2 {
+                saved += try block("none") - block(name) - block(name) + block("none")
+            }
+            costs.append((name, saved / Double(steerBlocks)))
         }
         return costs
     }
