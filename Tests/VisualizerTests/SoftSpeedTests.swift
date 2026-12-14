@@ -1,3 +1,4 @@
+import TestSupport
 import Testing
 import simd
 
@@ -5,7 +6,7 @@ import simd
 @testable import Visualizer
 
 /// The soft speed limits' step (ADR 0294), `softSpeed` run on its own in a probe kernel.
-@Suite(.serialized) struct SoftSpeedTests {
+@Suite(.serialized, .largeStack) struct SoftSpeedTests {
     let harness: SwarmHarness
 
     init() throws { harness = try SwarmHarness() }

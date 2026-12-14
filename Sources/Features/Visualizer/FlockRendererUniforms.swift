@@ -319,13 +319,7 @@ extension FlockRenderer {
             reach: uniforms.reach.x, right: pose.camera.right, up: pose.camera.up)
         (uniforms.snare, uniforms.snareTravel, uniforms.snareShove) = snareSweep.uniform(
             tuning: t, camera: pose.camera)
-        let rise = BuildRise.uniform(rise: direction?.rise ?? 0)
-        uniforms.pulse = SIMD4(rise.x, rise.y, 0, 0)
-        uniforms.breath = PulseBreath.uniform(breath: direction?.breath ?? .zero)
-        uniforms.hat = hatSparkle.uniform(dt: dt)
-        uniforms.release = BuildRise.release(direction?.release ?? 0)
-        uniforms.lift = BuildRise.center(
-            rise: direction?.rise ?? 0, release: direction?.release ?? 0, up: pose.camera.up)
+        encodeBuild(&uniforms, direction, dt: dt, up: pose.camera.up)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
         uniforms.shapeKinds = look.shape.shapes.kinds
         let shapeWeights =
@@ -444,6 +438,21 @@ extension FlockRenderer {
             b.lowHalf.lowHalf, b.lowHalf.highHalf, b.highHalf.lowHalf, b.highHalf.highHalf
         )
         uniforms.shapeCenters = (c[0], c[1], c[2], c[3], c[4], c[5])
+    }
+
+    /// The build's rise and release, the beat's breath and the hat's sparkle (ADR 0325 to
+    /// 0327), `up` the camera's. Out of `makeUniforms`'s frame, which a test's stack holds whole.
+    @inline(never)
+    func encodeBuild(
+        _ uniforms: inout FlockUniforms, _ direction: Direction?, dt: Float, up: SIMD3<Float>
+    ) {
+        let rise = BuildRise.uniform(rise: direction?.rise ?? 0)
+        uniforms.pulse = SIMD4(rise.x, rise.y, 0, 0)
+        uniforms.breath = PulseBreath.uniform(breath: direction?.breath ?? .zero)
+        uniforms.hat = hatSparkle.uniform(dt: dt)
+        uniforms.release = BuildRise.release(direction?.release ?? 0)
+        uniforms.lift = BuildRise.center(
+            rise: direction?.rise ?? 0, release: direction?.release ?? 0, up: up)
     }
 
     /// The fountain jet's body under the panel's levers (ADR 0290): each lever scales its
