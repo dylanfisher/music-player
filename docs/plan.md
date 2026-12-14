@@ -472,14 +472,118 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Progress (2026-12-12).** The branch tip is d5c4bc65, a part boundary. Everything landed up to
-d9d3a770 is in [plan-archive.md](plan-archive.md#99-a-particle-visualizer-finished-parts), under
-the progress blocks retired on 2026-12-12.
+**Progress (2026-12-14).** The branch tip is ca3a8aef, 204 commits after the part boundary at
+d5c4bc65 (2026-12-12). Everything landed up to d9d3a770 is in
+[plan-archive.md](plan-archive.md#99-a-particle-visualizer-finished-parts), under the progress
+blocks retired on 2026-12-12. Since the boundary the branch holds: dense light, the frames' stack,
+the old fountain's deletion, the jet and the terrains as field forms with bends, pulls and a
+body, the knot, the Möbius strip and the attractor as field forms, the kick and the snare as
+forces, the build, the hat, the breath and the release, the score laid from the map, the
+camera's rig, shots, tiers, patterns, push and plan, the stereo feed, centre mask and voice
+figure, cymatics and the sub-flocks as forces, and the coil family. Three levers landed at
+their default 0 because a measure or a still failed them: Edge Swing, Body Throw and Coil
+Family. Soft speed limits are built and off by default. The full gate has not passed end to
+end. The 2026-12-12 results below are still the record of what each item's builders found.
 
-**Build order.** Work in flight first, then what follows, in the order it will be built. A
-line is deleted when its work lands; its history goes to the archive.
+**Build order.** The items below, in the order they were laid out; each line says where the
+item stands at ca3a8aef (2026-12-14), and its own text, further down, is the detail and the
+record. A line is deleted when its work lands; its history goes to the archive.
 
-Landed on 2026-12-12, to d5c4bc65. `./scripts/check --changed` over all of it passed at 9106bfd0
+Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each item's results:
+
+1. **Performance lane, the frames' stack: partly landed.** The accent hold taken only where it
+   can change a pixel (dd5eac8a); the frames drawn on a thread with an 8 MB stack (ADR 0288,
+   8a1fd4ea); the test gate on the tests that draw to 16 at once (ADR 0341, 3ee77fe9), which
+   ended the GPU out-of-memory storms on `mbp2021`. A baseline on `mbp2021` at 44a5207b has every
+   row 0.9 to 3.5 ms over the checked-in fixture (shape 9.60 ms mean at 3456 wide, landscape
+   10.18; at 5120 wide only macro and cells hold 8.33 ms): the shape library and the field forms
+   are 1.7 to 3.0 ms of the steer pass on the shape rows, the orbs' loop about 1 ms everywhere,
+   the newer lanes (kick waves, thump, snare, rise, release, hat, breath, path) within noise.
+   A lane builder is working on it; the fixture is not re-recorded. Not verified: the fixture
+   at headroom 1 with HDR rows (ADR 0251's text), the older formations' timing against
+   9106bfd0.
+2. **The part boundary's results: landed.** The full gate ran at 8f66e6a9 with two failing
+   tests; `DecodeCheckTests` is fixed (f93b9a48); the old fountain is deleted (572b11f3); dense
+   light (ADR 0285, 2b2babbc and after); the jet and the terrains framed as field forms (ADR 0287,
+   d6ddd9b0), the terrains' bend (ADR 0289, 6c8f20ee), the jet's body (ADR 0290, c8dffbb4), the
+   terrains pulled by the song (ADR 0293, 9038382d), and C1, the lattice's and columns'
+   structure (ADR 0291, 143e7ce6 to 798032f2). Not verified: whether C2 and C3 (off-axis views,
+   depth cue, the columns as pillars) were built; ADR 0291 does not name them. The full gate has
+   not passed since.
+3. **The hard look's light on the older formations: landed** (ADR 0298, 7b055337, 7faed691).
+4. **The shapes after it: partly landed.** The jet (ADR 0283), the torus knot (ADR 0302), the
+   attractor (ADR 0303) and the Möbius strip (ADR 0304) landed, with a fix round that frames the
+   knot and the strip whole (362cd37e); cymatics (ADR 0332) and the sub-flocks (ADR 0333) landed
+   under item 12. Left: the bands drop, the landscape's 16 rings, the mirror's planes, and the
+   survey's easy uniforms. The attractor's stills barely changed.
+5. **`SongStripViewTests` ordering failure: not verified.** The test is still in
+   `Tests/VisualizerTests/SongStripViewTests.swift` and no commit since d5c4bc65 names it.
+6. **Soft speed limits: built, off by default** (ADR 0294, 519edfb5 to 9962fb06; 40ac124a turned
+   them off). The fix round left them off: getting them on by default is open.
+7. **Nothing jumps in a frame: landed.** Parts 1 and 4 (02e4a921, b925eed5); rain's re-entry
+   and the third shape's blend, and streams that stop dead (ADR 0306, d0c6805f to a6263058).
+   Left only the "if the owner wants them" mingle and backstop cases.
+8. **The part boundary (owner's look, full gate): landed** on 2026-12-12 at 8f66e6a9; its line is
+   gone from the list, its results are item 2's. The next boundary is not scheduled.
+9. **99v-c, the drivers: partly landed.** The synth layer reads the melody tracker (4b7b6768),
+   the riff steps at its figure's changes (e2a7c983), the corpus run for the lead rows
+   (df65c89e), and the melody's path (9a46a4fd, ADR 0271) with Melody Path at default 0 until its
+   stills are judged. Left: that judgment, and the sweep and the surge, which still never lead
+   on real music.
+10. **The pulse, the drums and the build made to read: partly landed.** Measure (3a80c5a5), the
+    kick as a wave and a thump (ADRs 0286 and 0292, af6d004a, 14716d71), the snare's twist and
+    sweep (ADR 0296, 0ff17c15, 8ea50b66), the build's rise (ADR 0325, 8e5e2faa, 895b1f33), the
+    hat's jolt (ADR 0326, 30bb1491), the breath (ADR 0327, 525b0181, 850336c7), the release
+    (01682c1a) and a hit's own read (ADR 0328). The owner's read of the stills: the build
+    passes, the release reads on one track of two, the breath does not read, the snare is hard to
+    see. Open: the release carrying the build's peak through a stop, the snare's visibility, a
+    breath that reads.
+11. **The rest of the form as a body: partly landed.** Edge Swing (ADR 0330, 5aabe735) landed
+    at default 0 because it softened the edge on calm music enough to fail `CellsClumpTests`; a
+    relative version is open. Body Throw (ADR 0334, 1da21782) landed at default 0. The coil family
+    (ADR 0335, a02a5a0a, 7472ff92) landed with its own Coil Family value (ca3a8aef) at default 0,
+    because stills at 0.25, 0.5 and 1 all lost the helix's strands. Place off centre was
+    measured and not built. Open: the hard-edged ball (the owner, 2026-12-13: "we too often get
+    the hard edged circle"), measured at about 10% of the time over 11 corpus tracks and not yet
+    bounded, with a second round in flight; the nova as forces is in flight; several bands inside
+    a sphere and tracers past a hard edge are not built.
+12. **The rest of 99u: partly landed.** The figure in the frame (ADR 0331, 49fddd31), cymatics as a
+    standing wave (ADR 0332, ffbfb03c) and the sub-flocks as forces (ADR 0333, df64b789) landed on
+    2026-12-14. The nova as forces did not land (it collapsed the flock on hard techno) and is
+    in flight with item 11. The legibility measures are open.
+13. **99u3's third slice: not started**, by its own condition (only if the owner sees mud in a
+    mingle in motion).
+14. **The rest of 99v0: partly landed.** A, the beat clock's eased handover (ADR 0299, 25525bcc);
+    B, the first look re-aimed by a map (ADR 0300, a70ba9c4, after a revert of 9d7efccf); D, the
+    grid stored on the beat (ADR 0301, 12f25328); E, the labels in the map (ADR 0310, 869b3341);
+    F, reading by kind (ADR 0311, 9291e0a6); G, the score (ADRs 0312 to 0314 and 0340,
+    6c6769bf to 9cb25039, ecf3d941). Not started: C, the map made ahead, the sketch and the
+    richer prior. Not built in G: the lead voice per section and the corpus sheet's score.
+15. **99v2, the camera: partly landed.** The rig (ADR 0315, de16fe06 to 80fd2035), shots and
+    moves (186a9cd8, 9c32ec95), cuts on shots (ADR 0316, 6eb2cd8f), the tiers (ADR 0317,
+    d7878939), the push across a build (ADR 0318, cca80ef4), patterns as data (ADR 0319,
+    36976632), the creep, stutter and fill rows with tempo folding (ADR 0342, 9e5ba7bc), the
+    camera's plan from the score (ADR 0343, eb2ca8ed) and the push after the floor (ADR 0344,
+    164b1720). Open: audition keys, the build, backbeat and riff rows, and the plan details
+    ADR 0343 lists as waiting.
+16. **99w2 to 99w4, stereo and voice: landed, with a weak result.** The stereo feed
+    (9895bfd5), the centre mask (ADR 0320, eae16cb0), stereo visuals (650108e6), the voice
+    figure (ADR 0321, 1c57a966), the stereo sides as a force (ADR 0322, d499d038, left off by
+    default by b01791bc), the `vocal` corpus mode (ADR 0323, 57fb339c) and the voice gate (ADR 0324,
+    bbcc7fc0). The voice figure rarely shows: the detector almost never holds a voice on real
+    mixes.
+17. **The analysis's known gaps: three of four landed** (ADR 0295; 6/8 b1683c34, the meter's
+    confidence fb24bce8, a riff on beat 3 c98cf57b), plus a snare struck alone no longer read as a
+    kick (ADR 0296, 30d734aa). Slow tracks doubled is reproduced and not fixed (40695122).
+18. **Quality round: not started.**
+19. **Performance pass: not started** as a pass; item 1's lane is measuring and fixing
+    (baseline above).
+20. **Landing: not started.** The full gate has not passed end to end.
+21. **Deferred: not started**, by design.
+
+Detail, item by item (the numbers below are the build-order numbers):
+
+Landed before the items, on 2026-12-12, to d5c4bc65. `./scripts/check --changed` over all of it passed at 9106bfd0
 (soak tests excluded); the full gate has not run:
 
 - **HDR accents** (99t6, 736de846): free at headroom 1. On `mbp2021` at headroom 4 they cost 0.3
@@ -504,12 +608,10 @@ Landed on 2026-12-12, to d5c4bc65. `./scripts/check --changed` over all of it pa
   rises, and a shape after a retie rises over a second.
 - **The pre-commit hook** (daeb5e68): the owner links it with `./scripts/setup`.
 
-In flight:
-
 1. **The lane on `mbp2021`:**
    - `8a131232` on `worktree-agent-ae93486441ffdfa0d`: the accent hold taken only where it can
      change a pixel. Digests exact on both Macs; −0.2 to −0.6 ms at headroom 4 from two clean
-     runs. It needs the accent suites' soak and one more clean timing run there, then lands.
+     runs. It landed as dd5eac8a.
    - The fixture at headroom 1 with HDR rows beside it (patch `r20-hdr-rows.patch` in the round 20
      lane folder): three record runs, ADR 0251's text, and an independent review.
    - The older formations' timing against 9106bfd0 (running at the boundary; tables under
@@ -525,12 +627,10 @@ In flight:
      queue's 512 KB, keeping the loop's order and close guarantees and its tests as they are.
   3. One test that the deepest path leaves half the frames' stack, and the ADR.
 
-Next:
-
 2. **The part boundary's results** (2026-12-12, at 8f66e6a9):
    - **The full gate** ran end to end on a quiet Mac for the first time. Every step passed but
      `test`, on two tests. `DecodeCheckTests.aFileThatStopsDecodingPartwayIsDamaged` fails alone
-     too, since `mbp2026` went to macOS 27.2.1 that day: being fixed.
+     too, since `mbp2026` went to macOS 27.2.1 that day: fixed in f93b9a48.
      `MusicReadingTests.theFrameworkRunsOnAGeneratedTrack` read 12.9 s against its 5 s bound in
      the gate and passes alone; it first ran on this Mac that day (Music Understanding needs
      macOS 27).
@@ -547,7 +647,7 @@ Next:
    The work from it, in order. Research:
    `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/note17-shapes.md`,
    `note17-white-splotches.md` and `item10-pulse-drums-build.md` beside it.
-   - **A0, the old fountain deleted**, with its two tests and the Fountain Jet lever (building).
+   - **A0, the old fountain deleted**, with its two tests and the Fountain Jet lever (landed, 572b11f3).
    - **The white splotches:** stills at headroom 1, 3.2 and 8 say whether it is the accents or
      plain density at the flock's cap; then the bright-area ceiling (99t6's unbuilt slice 3) or
      a softer dense plateau.
@@ -891,7 +991,7 @@ Next:
    95th percentile and fastest over the frame's top 1.23, 2.15, 3.22 on, 1.23, 2.20, 3.16 off,
    on Breathe), so the slice's aim, a slow bulk with a visible fast few, is not met.
 7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
-   Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 follow item 6.
+   Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 landed as ADR 0306 and the rain's re-entry fix.
    An audit found four more places where the picture changes in one frame. One commit each, each
    with a test that fails on the current code, and stills of the moment before and after:
    - **A third shape dropped from a blend.** The shader has two slots, and `ShapeMix.mixed`
@@ -1957,8 +2057,8 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
     mingle that only shows in motion are accepted, each noted once.
   - The flock drawn off the main thread (ADR 0278) has not been observed through sleep and wake,
     replay and seek, resize and full screen in a real run.
-  - Of the layers' answers only the voice reads. Music Understanding's grid is measured and not
-    stored.
+  - Of the layers' answers only the voice reads. Music Understanding's grid is stored on the
+    beat since ADR 0301.
 - **How slices are tested** (the owner, 2026-12-11). A slice about how the picture looks exits
   on before and after stills at moments its brief names beforehand (track, time, what should
   be visible), passed by the orchestrator or a reviewer and not by its builder, with one test
