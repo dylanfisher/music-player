@@ -251,6 +251,41 @@ import simd
         #expect(compressed == 0)
     }
 
+    /// Hard music with the director on, from 8 s, once the first showing's band has eased in,
+    /// as the ribbons it opens on throw the flock out: with Edge Band 0 a quarter of it piles
+    /// on the grid's guard, the shell that draws the hard-edged disc, and with the band nearly
+    /// none reaches it (ADR 0346). Measured 0.26 and 0; with
+    /// the band's uniform left at 0 (`uniforms.body.w`) the second fails.
+    @Test func theBoundsBandKeepsTheFlockOffTheGuard() throws {
+        func piled(band: Double) throws -> Float {
+            let made = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: 100_000)
+            made.tuning[.edgeBand] = band
+            var shaping = AudioShaping()
+            var most: Float = 0
+            for batch in 0..<28 {
+                try autoreleasepool {
+                    let commands = try #require(made.makeCommandBuffer())
+                    for step in 0..<30 {
+                        let features = shaping.features(
+                            live: DirectorTests.hard(Double(batch * 30 + step) / 60), mode: .live,
+                            smoothingSeconds: made.tuning[.audioSmoothing], dt: 1.0 / 60)
+                        made.encodeStep(features: features, dt: 1.0 / 60, on: commands)
+                    }
+                    commands.commit()
+                    commands.waitUntilCompleted()
+                    guard batch >= 16, batch % 2 == 0 else { return }
+                    most = max(most, try CorpusPrevalence.guardShare(made))
+                }
+            }
+            return most
+        }
+        let wall = try piled(band: 0)
+        let band = try piled(band: 1)
+        #expect(wall > 0.1, "with the wall \(wall) at the guard")
+        #expect(band < 0.04, "with the band \(band) at the guard")
+    }
+
     /// The form's aim (`FormBody`) moves every point of the picture by the same share of the
     /// frame, near or far, so no part moves apart from the rest, and keeps its size.
     @Test func theAimShiftsThePictureAsOne() {

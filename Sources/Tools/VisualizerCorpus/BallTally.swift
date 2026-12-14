@@ -23,6 +23,9 @@ struct BallTally {
         var boundSoftness: Float = 0
         var outside: Float = 0
         var tier = ""
+        /// The share of the flock on or just inside the grid's guard (ADR 0346), the shell
+        /// that draws the hard-edged disc.
+        var guardShare: Float = 0
     }
 
     private(set) var samples: [Sample] = []
@@ -179,7 +182,7 @@ struct BallTally {
     /// The samples a line each, tab-separated, for a reader.
     func text() -> String {
         var lines = [
-            "seconds\tformation\tsource\tfloored\tcompact\tball\tblob\tblack\tframe\tinside\tround\tedge\tx\ty\tfog\tcalm\tcount fog\tcut\tsoftness\toutside\ttier"
+            "seconds\tformation\tsource\tfloored\tcompact\tball\tblob\tblack\tframe\tinside\tround\tedge\tx\ty\tfog\tcalm\tcount fog\tcut\tsoftness\toutside\ttier\tdisc\trim\tslope\tguard"
         ]
         for sample in samples {
             var line = String(format: "%.1f", sample.seconds)
@@ -198,6 +201,14 @@ struct BallTally {
             line += "\t\(sample.ball?.isClippedBall == true ? 1 : 0)"
             line += String(format: "\t%.3f\t%.3f", sample.boundSoftness, sample.outside)
             line += "\t\(sample.tier)"
+            if let b = sample.ball {
+                line +=
+                    "\t\(b.isDisc ? 1 : 0)"
+                    + String(format: "\t%.2f\t%.3f", b.rimPixels, b.insideSlope)
+            } else {
+                line += "\t0\t\t"
+            }
+            line += String(format: "\t%.3f", sample.guardShare)
             lines.append(line)
         }
         return lines.joined(separator: "\n") + "\n"

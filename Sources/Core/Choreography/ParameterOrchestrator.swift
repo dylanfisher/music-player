@@ -102,6 +102,8 @@ struct ParameterOrchestrator {
         var cameraTurnCeiling: Float = 0
         // The calm path's roll's ceiling (ADR 0317).
         var cameraRollCeiling: Float = 0
+        // The bound's band (ADR 0346).
+        var edgeBand: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -184,6 +186,7 @@ struct ParameterOrchestrator {
                 case .speedKnee: speedKnee
                 case .cameraTurnCeiling: cameraTurnCeiling
                 case .cameraRollCeiling: cameraRollCeiling
+                case .edgeBand: edgeBand
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -267,6 +270,7 @@ struct ParameterOrchestrator {
                 case .speedKnee: speedKnee = newValue
                 case .cameraTurnCeiling: cameraTurnCeiling = newValue
                 case .cameraRollCeiling: cameraRollCeiling = newValue
+                case .edgeBand: edgeBand = newValue
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -686,6 +690,11 @@ struct ParameterOrchestrator {
         // whose kicks throw it, and less on calm music, whose nova mostly breathes.
         Spec(
             tune: .novaBurst, calmFactor: 0.5...0.8, hardFactor: 1...1.25, wanderSeconds: 120),
+        // The bound's band (ADR 0346), last for the same reason: nearly whole on hard music,
+        // whose speed threw the flock onto the grid's guard as a hard-edged disc, and less on
+        // calm music, whose flock reaches it less often.
+        Spec(
+            tune: .edgeBand, calmFactor: 0.6...0.9, hardFactor: 0.85...1, wanderSeconds: 150),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

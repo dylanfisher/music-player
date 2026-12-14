@@ -145,6 +145,29 @@ import simd
         #expect(largestStep < 0.005, "softness moved \(largestStep) in a frame")
     }
 
+    /// About one showing in ten keeps the bound's hard wall, with no band (ADR 0346), whatever
+    /// its softness, and the band eases in and out, never jumping. Measured 0.09 over 400
+    /// showings; drawing the band at even odds (`wallShare` 0.5) puts it near 0.5.
+    @Test func aShowingRarelyKeepsTheHardWall() {
+        var body = FormBody(seed: 5)
+        var walls = 0
+        let showings = 400
+        var last = body.advance(dt: 1.0 / 60)
+        var largestStep: Float = 0
+        for _ in 0..<showings {
+            body.draw()
+            for _ in 0..<(20 * 60) {
+                let frame = body.advance(dt: 1.0 / 60)
+                largestStep = max(largestStep, abs(frame.band - last.band))
+                last = frame
+            }
+            if last.band < 0.05 { walls += 1 }
+        }
+        let share = Float(walls) / Float(showings)
+        #expect(share > 0.04 && share < 0.16, "\(walls) walls of \(showings)")
+        #expect(largestStep < 0.005, "the band moved \(largestStep) in a frame")
+    }
+
     /// The flock's parts conserve its bound's volume: one bound whole, each part's at its
     /// share apart, and between them never more than the whole one's.
     @Test func thePartsConserveTheBoundsVolume() {

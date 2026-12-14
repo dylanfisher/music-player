@@ -33,6 +33,7 @@ import simd
 /// exposure. `figure.tsv` gets the figure in the frame (`FigureInFrame`): the share of its
 /// outline inside, the frame's height it spans and its middle's distance from the frame's,
 /// and for a knot or a strip what the frame shows of its drawn figure (`framed`).
+/// `VISUALIZER_NOTE17_EDGE_BAND` holds Edge Band at a value, 0 for the bound's hard wall.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_NOTE17_STILLS"] != nil),
     .serialized, .largeStack)
@@ -99,6 +100,17 @@ struct Note17Stills {
         Shot(name: "director-edge-hard", formation: .director, track: hard, seconds: [20, 30]),
         Shot(name: "director-edge-medium", formation: .director, track: calm, seconds: [100, 120]),
         Shot(name: "director-edge-calm", formation: .director, track: ambient, seconds: [100, 110]),
+        // Where the prevalence run found a cut disc with a razor rim (ADR 0346).
+        Shot(name: "disc-03", formation: .director, track: ambient, seconds: [274, 287]),
+        Shot(
+            name: "disc-05", formation: .director, track: "05-harry-hunt-c-u-soon",
+            seconds: [175]),
+        Shot(
+            name: "disc-24", formation: .director, track: "24-daft-punk-one-more-time",
+            seconds: [284, 295]),
+        Shot(
+            name: "disc-26", formation: .director, track: "26-basic-channel-quadrant-dub",
+            seconds: [403]),
     ]
 
     /// The camera's moments (99v2b, ADR 0316): on the hard track a push across the build, a
@@ -286,6 +298,10 @@ struct Note17Stills {
         }
         for (tune, value) in try Self.tuned() { render.renderer.tuning[tune] = value }
         render.renderer.formEased.heldStructure = structure
+        // Edge Band held for a before and after of the bound's band (ADR 0346).
+        if let band = Self.environment["VISUALIZER_NOTE17_EDGE_BAND"].flatMap(Double.init) {
+            render.renderer.tuning[.edgeBand] = band
+        }
         let frames = Dictionary(
             uniqueKeysWithValues: shot.seconds.map { (Int(($0 * Self.fps).rounded()), $0) })
         // The camera's tier as it changes (ADR 0317), printed as `CAMERA TIER`.
@@ -334,9 +350,14 @@ struct Note17Stills {
                         direction.look.shape, organic: direction.shapeOrganic)
                     print(
                         String(
-                            format: "EDGE FRAME %@ softness %.3f outside %.3f ball %@ edge %.3f",
-                            name, step.body.x, outside, ball?.isBall == true ? "yes" : "no",
-                            ball?.edgeWidth ?? -1))
+                            format:
+                                "EDGE FRAME %@ softness %.3f band %.3f outside %.3f ball %@ edge %.3f"
+                                + " disc %@ rim %.1f px inside %.2f guard %.3f",
+                            name, step.body.x, step.body.w, outside,
+                            ball?.isBall == true ? "yes" : "no", ball?.edgeWidth ?? -1,
+                            ball?.isDisc == true ? "yes" : "no", ball?.rimPixels ?? -1,
+                            ball?.insideSlope ?? -1,
+                            try CorpusPrevalence.guardShare(render.renderer)))
                 }
             },
             onStep: { frame, _ in

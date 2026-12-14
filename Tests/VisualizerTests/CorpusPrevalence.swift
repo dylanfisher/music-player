@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 @testable import Analysis
 @testable import Choreography
@@ -10,6 +11,7 @@ import Foundation
 /// `secondsApart` and read for the ball figure, beside the formation then shown and the
 /// mechanism the renderer's state names as the ball's source. A developer's tool, run through
 /// `./scripts/visualizer-corpus prevalence`, not a test. Results in `<id>/prevalence/`.
+/// `VISUALIZER_PREVALENCE_EDGE_BAND` holds Edge Band at a value, 0 for the bound's hard wall.
 enum CorpusPrevalence {
     static let particles = 131_072
     static let framesPerSecond = 30.0
@@ -22,6 +24,18 @@ enum CorpusPrevalence {
     static let floorShare: Float = 0.95
     /// At most this many of a track's balls are kept as images, evenly through its balls.
     static let imagesKept = 12
+    /// The grid's guard, and the share of it past which a particle counts as on it (ADR 0346).
+    static let guardRadius = FlockSpeedShaders.gridEdge * FlockSpace.gridHalfWidth
+    static let guardShell: Float = 0.95
+
+    /// The share of `renderer`'s flock on or just inside the grid's guard (ADR 0346).
+    static func guardShare(_ renderer: FlockRenderer) throws -> Float {
+        let points = try renderer.readPositions()
+        let near = points.filter {
+            simd_length(SIMD3($0.x, $0.y, $0.z)) > guardShell * guardRadius
+        }.count
+        return Float(near) / Float(max(points.count, 1))
+    }
 
     /// What made a frame's form, from the renderer's state as it drew it.
     static func source(_ direction: Direction) -> String {
@@ -50,11 +64,17 @@ enum CorpusPrevalence {
         let render = try CorpusRender(
             particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map,
             width: width, height: height)
+        // Edge Band held for a before and after of the bound's band (ADR 0346).
+        if let band = ProcessInfo.processInfo.environment["VISUALIZER_PREVALENCE_EDGE_BAND"]
+            .flatMap(Double.init)
+        {
+            render.renderer.tuning[.edgeBand] = band
+        }
         let every = Int(secondsApart * framesPerSecond)
         let heard = CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond)
         typealias State = (
             formation: String, source: String, floored: Bool, calm: Bool, fog: Double?,
-            softness: Float, outside: Float, tier: String
+            softness: Float, outside: Float, tier: String, guardShare: Float
         )
         var states: [Int: State] = [:]
         var tally = BallTally()
@@ -72,7 +92,7 @@ enum CorpusPrevalence {
                         floored: state.floored, ball: ball,
                         fog: Fog.of(pixels: image, width: width, height: height),
                         calm: state.calm, countFog: state.fog, boundSoftness: state.softness,
-                        outside: state.outside, tier: state.tier))
+                        outside: state.outside, tier: state.tier, guardShare: state.guardShare))
                 if ball?.isBall == true { images.append((grid.seconds, state.source, image)) }
             },
             onStep: { frame, _ in
@@ -90,7 +110,7 @@ enum CorpusPrevalence {
                     floored, direction.ambience.calm >= 0.5, renderer.measuredFog.map(Double.init),
                     renderer.lastStep?.body.x ?? 0,
                     CameraFloor.outside(direction.look.shape, organic: direction.shapeOrganic),
-                    "\(tier)"
+                    "\(tier)", try guardShare(renderer)
                 )
             })
         try tally.text().write(

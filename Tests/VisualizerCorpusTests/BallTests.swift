@@ -90,6 +90,38 @@ struct BallTests {
         #expect(circle.isRound, "roundness \(circle.roundness)")
     }
 
+    /// The hard-edged disc (ADR 0346) on a frame the prevalence run's size: a flat disc cut
+    /// off at its rim, the frame cutting it top and bottom as the owner's screenshot, is one;
+    /// the same disc with a glow of 6 pixels past its rim isn't, nor is one whose light thins
+    /// out from a bright center to the same cut.
+    @Test func aFlatDiscWithARazorRimIsTheDisc() throws {
+        let (width, height) = (480, 270)
+        func disc(_ light: (Double) -> Float) -> [Float] {
+            var pixels = [Float](repeating: 0, count: width * height * 4)
+            for y in 0..<height {
+                for x in 0..<width where (x * 7 + y * 13) % 5 != 0 {
+                    let (dx, dy) = (Double(x) + 0.5 - 220, Double(y) + 0.5 - 135)
+                    let value = light((dx * dx + dy * dy).squareRoot() / 160)
+                    for channel in 0..<3 { pixels[4 * (y * width + x) + channel] = value }
+                }
+            }
+            return pixels
+        }
+        let razor = try #require(
+            Ball.of(pixels: disc { $0 <= 1 ? 0.4 : 0 }, width: width, height: height))
+        #expect(razor.isDisc, "rim \(razor.rimPixels) inside \(razor.insideSlope)")
+        let glow = try #require(
+            Ball.of(
+                pixels: disc { 0.4 * Float(exp(-max($0 - 1, 0) * 160 / 6)) }, width: width,
+                height: height))
+        #expect(!glow.isDisc, "rim \(glow.rimPixels)")
+        let thinning = try #require(
+            Ball.of(
+                pixels: disc { $0 <= 1 ? 0.4 * Float(1 - 0.9 * $0) : 0 }, width: width,
+                height: height))
+        #expect(!thinning.isDisc, "inside \(thinning.insideSlope)")
+    }
+
     @Test func theTallyCountsBallsBySourceAndTheirCenters() throws {
         let hard = try #require(
             Ball.of(

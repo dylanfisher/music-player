@@ -49,7 +49,8 @@ package enum Tune: String, CaseIterable {
         coilFamily, cymaticsBands, novaBurst,
         jetEntrainment, jetGirth, jetKink, jetBillows,
         terrainBend, terrainSaddle, terrainTwist, terrainWaves, terrainPulls, shapeProportions,
-        bodyThrow
+        bodyThrow,
+        edgeBand
     case selfStir, orbPairing, orbFade,
         monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
@@ -430,6 +431,9 @@ package enum Tune: String, CaseIterable {
         case .shapeProportions: Self.number("Shape proportions", .look, 0...1, 1)
         // How far a kick throws the flock's bound and squashes it along the throw (ADR 0334).
         case .bodyThrow: Self.number("Body throw", .look, 0...1, 0)
+        // How much of the bound's band a showing that has one gets (ADR 0346); the director
+        // moves it, most on hard music.
+        case .edgeBand: Self.number("Edge band", .look, 0...1, 1)
         // What each showing's drawn structure of a calm lattice and calm columns is
         // multiplied by (ADR 0291).
         case .calmStructure: Self.number("Calm structure", .look, 0...1, 1)

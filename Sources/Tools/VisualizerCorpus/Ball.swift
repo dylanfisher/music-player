@@ -45,6 +45,17 @@ struct Ball: Equatable {
     /// falls off differently. Five screenshots set it, with 0.02 between the hardest soft one
     /// and the softest hard one, so a ball near 0.25 could be either.
     static let hardWidth = 0.25
+    /// The hard-edged disc the owner named on 2026-12-13 (ADR 0346): a ball, whole or cut,
+    /// whose rim (`Rays.rim`) is this many pixels wide or less in a frame 1080 high, and whose
+    /// inside doesn't thin out from a bright center (`flatInside`, the light just inside the
+    /// rim over the center's). The owner's screenshot measures 2 pixels (4 read at 480 by
+    /// 270, a pixel there), the flock piled on the grid's guard 2 to 4, the rings' ball on
+    /// track 06 6 to 11 and a bound's band's edge 9 to 67.
+    static let discRim = 5.0
+    static let flatInside: ClosedRange<Double> = 0.45...2
+    /// The height a disc's rim is counted in, in pixels.
+    static let discHeight = 1080.0
+
     /// The band round the blob the black share is read in, in its radii.
     static let around: ClosedRange<Double> = 1.15...1.6
     /// Centered: within this distance of the frame's center, in frame halves.
@@ -66,6 +77,10 @@ struct Ball: Equatable {
     var arcRoundness = 0.0
     /// How far the edge's light takes to fall from 90% to 10%, in the blob's radii.
     var edgeWidth: Double
+    /// The same in pixels of a frame `discHeight` high, from the edge rays' mean radius.
+    var rimPixels = Double.infinity
+    /// The light just inside the edge (0.6 to 0.85 radii) over the center's (within 0.3).
+    var insideSlope = 0.0
     /// The blob's center of light from the frame's, in frame halves: x to the right, y down.
     var center: SIMD2<Double>
 
@@ -77,6 +92,11 @@ struct Ball: Equatable {
     /// A compact object round enough to read as a ball.
     var isBall: Bool { isCompact && roundness >= Self.leastRoundness }
     var isHard: Bool { edgeWidth < Self.hardWidth }
+    /// The hard-edged disc (`discRim`), whole or cut.
+    var isDisc: Bool {
+        (isBall || isClippedBall) && rimPixels <= Self.discRim
+            && Self.flatInside.contains(insideSlope)
+    }
     /// A ball as round as a circle.
     var isRound: Bool { isBall && roundness >= Self.leastCircle }
     /// A ball the frame cuts, its edge still in view (`leastClippedInside`).
@@ -137,6 +157,10 @@ struct Ball: Equatable {
             let angle = 2 * Double.pi * Double(ray) / Double(angles)
             points.append(blob.center + edge * SIMD2(cos(angle), sin(angle)))
         }
+        let rays = Rays(
+            luminance: luminance, width: width, height: height,
+            center: SIMD2(blob.center.x * sx, blob.center.y * sy),
+            edges: blob.edges.map { $0.map { $0 * sx } })
         return Ball(
             blobShare: blob.share, blackAround: blob.blackAround,
             frameShare: Double(blob.cells) / Double(columns * rows),
@@ -144,6 +168,8 @@ struct Ball: Equatable {
             roundness: mean > 0 ? max(1 - spread / mean, 0) : 0,
             arcRoundness: arcRoundness(points),
             edgeWidth: Profile(values: profile, counts: counts).edgeWidth,
+            rimPixels: rays.rim * Self.discHeight / Double(height),
+            insideSlope: rays.insideSlope,
             center: SIMD2(
                 blob.center.x / Double(columns) * 2 - 1, blob.center.y / Double(rows) * 2 - 1))
     }
@@ -205,6 +231,82 @@ struct Ball: Equatable {
             }
         }
         return out
+    }
+
+    /// The rim and the inside read along each edge ray in the pixels themselves, unsmoothed
+    /// (ADR 0346): the cells' edge places a ray's rim within a cell or two, too coarse for a
+    /// razor rim, so each ray is walked a pixel at a time. Each reading is the median over the
+    /// rays the frame doesn't clip, so a streak across a few of them doesn't move it.
+    struct Rays {
+        /// How wide the rim's fall is, from 80% to 20% of its own light (4 to 16 pixels of a
+        /// frame 1080 high inside where the light reaches a tenth of the inside's), in pixels.
+        var rim = Double.infinity
+        /// The light just inside the edge (0.6 to 0.85 of the ray) over the center's (within
+        /// 0.3).
+        var insideSlope = 0.0
+
+        init(luminance: [Float], width: Int, height: Int, center: SIMD2<Double>, edges: [Double?]) {
+            var rims: [Double] = []
+            var slopes: [Double] = []
+            for (ray, edge) in edges.enumerated() {
+                guard let edge, edge > 8 else { continue }
+                let angle = 2 * Double.pi * Double(ray) / Double(Ball.angles)
+                let way = SIMD2(cos(angle), sin(angle))
+                // The light a pixel apart, from the center to past the cells' edge, each the mean
+                // of `across` pixels square to the ray, along the rim, against the grain.
+                let along = SIMD2(-way.y, way.x)
+                let across = max(Int(7 * Double(height) / Ball.discHeight * 4), 3)
+                var light: [Double] = []
+                walk: for step in 0..<Int(edge * 1.4) {
+                    var sum = 0.0
+                    for side in 0..<across {
+                        let at =
+                            center + Double(step) * way
+                            + Double(side - across / 2) * along
+                        let (x, y) = (Int(at.x), Int(at.y))
+                        guard (0..<width).contains(x), (0..<height).contains(y) else { break walk }
+                        sum += Double(luminance[y * width + x])
+                    }
+                    light.append(sum / Double(across))
+                }
+                let end = Int(edge)
+                guard light.count > end + 4 else { continue }
+                func median(_ range: Range<Int>) -> Double {
+                    let values = light[range].sorted()
+                    return values.isEmpty ? 0 : values[values.count / 2]
+                }
+                let inside = median(Int(0.6 * edge)..<Int(0.85 * edge))
+                let middle = median(0..<max(Int(0.3 * edge), 1))
+                if middle > 0 { slopes.append(inside / middle) }
+                let outside = median((light.count - 4)..<light.count)
+                guard inside > outside else { continue }
+                // From outside in, the first pixel over `share` of the way from outside to
+                // `level`.
+                func crossing(_ share: Double, of level: Double) -> Int? {
+                    let aim = outside + share * (level - outside)
+                    for index in stride(from: light.count - 3, to: Int(0.5 * edge), by: -1)
+                    where light[index] >= aim {
+                        return index
+                    }
+                    return nil
+                }
+                guard let reached = crossing(0.1, of: inside) else { continue }
+                // The rim's own light, just inside where it reaches a tenth of the inside's: a
+                // flock lit less toward its rim still cuts sharply there.
+                let scale = Double(height) / Ball.discHeight
+                let near = max(reached - Int((16 * scale).rounded()), 0)
+                let rimLight = median(near..<max(reached - Int((4 * scale).rounded()), near + 1))
+                guard rimLight > outside, let low = crossing(0.2, of: rimLight),
+                    let high = crossing(0.8, of: rimLight)
+                else { continue }
+                rims.append(Double(max(low - high, 1)))
+            }
+            func median(_ values: [Double]) -> Double? {
+                values.isEmpty ? nil : values.sorted()[values.count / 2]
+            }
+            rim = median(rims) ?? .infinity
+            insideSlope = median(slopes) ?? 0
+        }
     }
 
     /// The light by the distance from the blob's center, in its radii.

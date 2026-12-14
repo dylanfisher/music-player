@@ -632,6 +632,11 @@ extension Tune {
             "How far each kick throws the flock as a body across the view: it springs back, "
                 + "flattening along the throw at the far end and rounding again, the form inside "
                 + "going with it. 0 keeps the flock where it is."
+        case .edgeBand:
+            "How firmly the flock's edge slows particles flying out past it, over a band of its "
+                + "own depth, so loud music thins the flock out there instead of piling it on a "
+                + "hard sphere at the edge of the space. One showing in ten keeps the hard edge, "
+                + "and the director gives hard music the most. 0 keeps the hard edge throughout."
         case .calmStructure:
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
                 + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "

@@ -1518,7 +1518,7 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
      (`.build/item11-12/drawn-survey/`) ranks what still reads drawn: the mirror, the
      attractor, the tunnel, the columns on hard music, the rings on hard music, the sheets.
 
-   Result, the hard-edged ball (2026-12-13, [ADR 0342](decisions/0342-where-the-hard-edged-ball-comes-from.md)):
+   Result, the hard-edged ball (2026-12-13, [ADR 0345](decisions/0345-where-the-hard-edged-ball-comes-from.md)):
    measured on eleven corpus tracks, the picture's hard ball is 10.0% of the time (calm 7.4%,
    medium 16.2%, hard 7.0%; 16 to 20% on 06, 07, 24 and 26). The bound's softness is not its
    cause: the picture's edge doesn't follow it, and a shell edge with a hard showing one time in
@@ -1528,6 +1528,16 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
    26%, the free flock 23%, the cells look 21%, cymatics 6%. Step 4 here, the older formations'
    organic treatment, is where the bound goes next. Stills and samples in
    `/Users/dylanfisher/projects/music-player/.build/item11-edge/` (`after/sheet.png`).
+
+   Result, the hard-edged disc (2026-12-14, [ADR 0346](decisions/0346-the-bounds-band.md)):
+   the owner's picture is the flock piled on the grid's guard, a sphere of particles stopped by
+   the steer kernel's clamp there, seen from outside; track 24 at 284 and 295 s reproduces it
+   with 75% and 66% of the flock at the guard. The bound's band, a stiffening spring past the
+   wall that bleeds off outward speed (Edge Band, the director's), keeps it off the guard but
+   in one showing in ten. Over eleven tracks the disc with a tenth of the flock at the guard
+   went from 1.8% of the time to 1.0%, and a tenth of the flock at the guard from 13.3% to
+   7.6%, the rest mostly the sphere and galaxy field forms. Stills in
+   `/Users/dylanfisher/projects/music-player/.build/item11-edge/round2/` (`after/sheet.png`).
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
    Implementation plan (ADR 0331). The legibility measures first, as logic each with a test
    and a named mutation; then the second wave's shapes that are still held by places

@@ -203,7 +203,8 @@ struct FlockUniforms {
     var organicG = SIMD4<Float>.zero
     /// The flock as a body (ADR 0276's body amendment): x how soft its bound is, 0 for the
     /// hard wall at `reach.x` to 1 (`FormBody.Frame.softness`); y, z the aim the frame is
-    /// shifted by, in frame halves, which `viewProjection` holds; w unused.
+    /// shifted by, in frame halves, which `viewProjection` holds; w how much of the bound's
+    /// band applies (`FormBody.Frame.band` times Edge Band, ADR 0346).
     var body = SIMD4<Float>.zero
     /// The flock's parts (`FormBody.centers`): xyz each part's center in world units; w of the
     /// first how far apart they are, of the second how many, of the third each part's bound's
