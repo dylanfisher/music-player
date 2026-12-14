@@ -75,6 +75,11 @@ With the treatment off (its prominence at 0) the nova keeps its shell of places,
 - `FlockRendererTests.hardTechnoStaysTightWithoutCollapsing` no longer holds the nova's
   tightness as a known issue: as a thrown body it measured occupancy 0.157 framed, against 0.30
   to 0.32 as a shell of places and the bound of 0.3, with no collapse.
+- `MusicLegibilityTests.eachShapeHasNoFogAndNoWhiteCore` measured the nova on hard music at a
+  fog of 0.213 with the first throw (every particle within 1.2 of the reach, 4 radii a second
+  past the top), over the bound of 0.2; the throw now reaches within the reach, mostly on the
+  lobes, at most 1.5 radii a second past the top, and measures 0.197. The sphere, framed alike
+  and not held to the bound, measures 0.201: a close-framed body sits near it.
 - On the hard corpus track (06) the nova never bursts before the drop at 55 s: the director's
   drive stays under 0.2 there. Its 12 s and 30 s stills show the core and the kick's shedding;
   the half second from 63.2 s shows a burst.

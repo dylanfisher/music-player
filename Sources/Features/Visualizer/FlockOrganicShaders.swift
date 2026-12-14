@@ -85,8 +85,8 @@ enum FlockOrganicShaders {
         // What a whole throw of the nova's burst accelerates the flock out by, in shape radii
         // a second squared over the field's strength, and the speed it lets the flock reach
         // past the top, in shape radii a second.
-        constant float organicNovaThrow = 1.2;
-        constant float organicNovaTop = 4.0;
+        constant float organicNovaThrow = 1.0;
+        constant float organicNovaTop = 1.5;
 
         // A particle's own numbers for the treatment, by its identity.
         static float organicNumber(uint id, uint which) {
@@ -569,9 +569,9 @@ enum FlockOrganicShaders {
                 float3 out = centered / max(r, 1e-4 * R);
                 float reach = organicNovaRest.y * R * (1.0 + u.nova.y);
                 float own = 0.4 + 1.2 * organicNumber(id, 9u);
-                float thrown = u.nova.w * saturate(1.2 - r / max(reach, 1e-4));
+                float thrown = u.nova.w * saturate(1.0 - r / max(reach, 1e-4));
                 float3 thrust = out * total * present * organicNovaThrow * R * own * thrown
-                    * (0.3 + 0.7 * organicNovaLobe(out, u));
+                    * (0.15 + 0.85 * organicNovaLobe(out, u));
                 hold.pull += (spun + thrust) * mix(0.5, 1.0, A.x);
                 hold.top += R * organicNovaTop * thrown;
             }
