@@ -8,32 +8,46 @@ extension Director {
     /// calm, so a long "build" on a calm track does next to nothing (rule 6), and given way to
     /// what holds the flock, so a drop's move lets it go at the hit. It eases in over a beat,
     /// so a build or a hold that jumps moves it smoothly (rule 4), and out over the lead-in's
-    /// release, so the drop lets it go at the hit. Then the release, `BuildRelease`.
+    /// release, so the drop lets it go at the hit. A field takeover holds only
+    /// `1 - underField` of it (ADR 0358): the haze is the whole frame for phrases, and a build
+    /// under it showed nothing. `wound` is the same rise given way to all but the field, which
+    /// winds the haze's own motion up (`Ambience`) and is what the drop throws. Then the
+    /// release, `BuildRelease`.
     mutating func stepRise(_ direction: inout Direction, base: TuningValues, dt: Float, beat: Float)
     {
         let built = max(build.value, leadIn.build.value)
-        let open = 1 - min(max(heldShare(direction), 0), 1)
-        rise.target = base.float(.buildRise) * built.squareRoot() * (1 - shown.calm) * open
-        let beats = rise.target > rise.value ? 1 : DropLeadIn.releaseBeats
-        rise.step(SongCues.share(dt, beats * beat))
+        let rising = base.float(.buildRise) * built.squareRoot() * (1 - shown.calm)
+        let held = heldShare(direction, field: 1 - Self.underField)
+        rise.target = rising * (1 - min(max(held, 0), 1))
+        wound.target = rising * (1 - min(max(heldShare(direction, field: 0), 0), 1))
+        func ease(_ eased: inout Eased) {
+            let beats = eased.target > eased.value ? 1 : DropLeadIn.releaseBeats
+            eased.step(SongCues.share(dt, beats * beat))
+        }
+        ease(&rise)
+        ease(&wound)
         direction.rise = rise.value
-        release.hold(rise: rise.value, dt: dt, beat: beat)
+        release.hold(rise: wound.value, dt: dt, beat: beat)
         stepRelease(&direction, base: base, dt: dt, beat: beat)
     }
 
+    /// The share of the build's rise a field takeover lets through (ADR 0358), a share of
+    /// Build Rise, which drives it.
+    static let underField: Float = 0.3
+
     /// The release on `direction`: Build Release times `BuildRelease`'s throw, none on a drop
     /// whose own burst starts no shock (a shockwave's front or a morph's form, which a throw
-    /// would break), and given way to a shape or a field holding the flock. Not to a
-    /// macro-event or the camera closing in: those are the drop's own move, which most drops
-    /// hold the flock with from the hit, and the throw is the same event.
+    /// would break), and given way to a shape holding the flock. Not to a field takeover,
+    /// whose haze the throw lets go outward for its beats (ADR 0358), nor to a macro-event or
+    /// the camera closing in: those are the drop's own move, which most drops hold the flock
+    /// with from the hit, and the throw is the same event.
     private mutating func stepRelease(
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float
     ) {
         if !direction.burstShock { release.stop() }
-        let held = max(direction.look.shape.takeover, direction.field.weight)
         direction.release =
             base.float(.buildRelease) * release.step(dt: dt, beat: beat)
-            * (1 - min(max(held, 0), 1))
+            * (1 - min(max(direction.look.shape.takeover, 0), 1))
     }
 }
 

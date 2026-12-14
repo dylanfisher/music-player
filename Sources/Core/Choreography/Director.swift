@@ -61,6 +61,8 @@ package struct Director {
     var heardSnare = HeardSnare()
     var heardHat = HeardHat()
     var rise = Eased(0)
+    /// The build's rise given way to all but a field takeover (ADR 0358).
+    var wound = Eased(0)
     var release = BuildRelease()
     var breathing = Eased(0)
     /// The key, timbre and layers' color (ADR 0258).
@@ -469,7 +471,7 @@ package struct Director {
                 orchestratedNow.directorBurst * (reason == .drop ? 1 + heavy : 1) * size
             if reason == .drop {
                 dropKick = heavy * min(size, 1)
-                release.start(gathered: rise.value)
+                release.start(gathered: wound.value)
             }
             sinceBurst = 0
             event = .burst(reason)
@@ -912,7 +914,7 @@ package struct Director {
         let flockPace = direction.topSpeed * (base.isOn(.softLimits) ? direction.forceScale : 1)
         direction.ambience = ambience.step(
             dt: dt, calm: shown.calm, topSpeed: flockPace, lit: lit, base: base,
-            field: direction.field, focus: focusHold.shown,
+            field: direction.field, focus: focusHold.shown, windUp: wound.value,
             trailMoment: TrailGradation.Moment(
                 calm: shown.calm, drive: drive, isBreakdown: cues.isBreakdown,
                 isGestural: gesturalPassage, sectionKind: outlook?.kind))

@@ -536,8 +536,11 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
     hat's jolt (ADR 0326, 30bb1491), the breath (ADR 0327, 525b0181, 850336c7), the release
     (01682c1a) and a hit's own read (ADR 0328). The owner's read of the stills: the build
     passes, the release reads on one track of two, the breath does not read, the snare is hard to
-    see. Open: the release carrying the build's peak through a stop, the snare's visibility, a
-    breath that reads.
+    see. Round 3: the release holds the build's peak through a stop (ADR 0355, 199f7358), the
+    snare is a shear of the whole flock (ADR 0356, 88276fd0), corpus renders keep the drums'
+    hits of the frames they skip (7a905179), the breath is a swell of the whole flock (ADR
+    0357, 87550297) and a build shows under a field takeover (ADR 0358, cc6f78e0). Open: the
+    breath's flicker on a fast clock (ADR 0357).
 11. **The rest of the form as a body: partly landed.** Edge Swing (ADR 0330, 5aabe735) landed
     at default 0 because it softened the edge on calm music enough to fail `CellsClumpTests`; a
     relative version is open. Body Throw (ADR 0334, 1da21782) landed at default 0. The coil family
@@ -1493,6 +1496,18 @@ beats, 0.00 then 0.00, median 1.14 then 1.05, the camera inside the cloud. Wirin
 flock swells nothing over where it settles, it fails). Half a second across a beat on 05 in
 `/Users/dylanfisher/projects/music-player/.build/item10-rest/round3/breath/`, the 10 s strips in
 `breath-before2/`, `breath-after2/` and, for the first round, `breath-after/`.
+
+Result (round 3, a build under a field takeover, ADR 0358): a field takeover now holds only 0.7
+of the build's rise, so a third of its gather and turn shows, and the same rise given way to
+all but the field winds the haze's wind, layers, banks and cloud up to twice as fast; the
+release no longer gives way to a field, and throws that rise. Both ride on Build Rise. On 23
+at 313 to 318 s the rise went from 0 to 0.10 rising to 0.23: the haze gathers, brightens and
+winds over the build and is thrown out in streaks at the drop, against a flat haze with Build
+Rise 0. 06 at 192.4 s has no field in the 60 fps strip and already reads (rise 0.63 to 0.73).
+Wiring tests `aBuildUnderAFieldShowsAndItsDropThrowsTheHaze` (mutation: the release given way to
+the field) and `aBuildWindsAFieldsHazeUp` (mutation: the wind not wound up); `AmbienceGPUTests`
+passes. Stills in `/Users/dylanfisher/projects/music-player/.build/item10-rest/round3/field-before/`
+and `field-after/`.
 
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.

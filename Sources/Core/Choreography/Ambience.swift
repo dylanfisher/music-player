@@ -176,6 +176,9 @@ package struct Ambience {
     /// The push a field takeover's haze has at full weight, against the calm's resting push and
     /// full push (ADR 0257).
     static let fieldPush: Float = 0.8
+    /// How much faster a field takeover's haze moves at the top of a build's rise, its wind, its
+    /// layers', banks' and cloud's slide, 1 for twice as fast (ADR 0358).
+    static let fieldWindUp: Float = 1
     static let calmOrbitOctaves: Float = 1.5
     static let calmOrbitLift: Float = 0.35
     static let elevationDriftShare: Float = 0.35
@@ -256,10 +259,12 @@ package struct Ambience {
 
     /// The frame for a step of `dt` with the track's `calm` as shown, the directed top speed,
     /// the `lit` share of the frame the GPU last counted, the panel's values and the focus
-    /// hold's lean as shown (`FocusHold.shown`), which moves the lit share held and the banks.
+    /// hold's lean as shown (`FocusHold.shown`), which moves the lit share held and the banks,
+    /// and a build's rise under a field takeover, `windUp` (`Director.wound`), which quickens
+    /// the takeover's haze by up to `fieldWindUp` (ADR 0358).
     package mutating func step(
         dt: Float, calm: Float, topSpeed: Float, lit: Float?, base: TuningValues,
-        field: FieldTakeover.Frame = .none, focus: Float = 0,
+        field: FieldTakeover.Frame = .none, focus: Float = 0, windUp: Float = 0,
         trailMoment: TrailGradation.Moment? = nil
     ) -> Frame {
         seconds += dt
@@ -272,6 +277,7 @@ package struct Ambience {
         let take = field.weight
         let profile = field.profile
         let hazed = max(gate, take)
+        let wound = 1 + Self.fieldWindUp * take * min(max(windUp, 0), 1)
         gradation.step(dt: dt, moment: trailMoment ?? TrailGradation.Moment(calm: calm))
         variety.step(dt: dt, amount: base.float(.ambientVariety))
         // The track's push and pull apply only as the haze does, the calm's gate or a takeover.
@@ -310,17 +316,17 @@ package struct Ambience {
         frame.windAxis = wind
         frame.layerAxis = cos(turn) * side + sin(turn) * over
         frame.steer = base.float(.ambientWind) * push * exp2(0.4 * w(.steer)) * temper.push
-        frame.windSpeed = topSpeed * (0.8 + 0.2 * w(.windStrength))
+        frame.windSpeed = topSpeed * (0.8 + 0.2 * w(.windStrength)) * wound
         frame.layers = min(
             max(
                 base.float(.hazeLayers) * exp2(0.6 * w(.layers))
                     * (1 + take * (profile.layers - 1)), 1), 8)
-        let slide = 0.05 * exp2(0.8 * w(.layerSpeed)) * dt
+        let slide = 0.05 * exp2(0.8 * w(.layerSpeed)) * dt * wound
         frame.layerPhase += SIMD2(slide, -0.7 * slide)
         frame.layerPhase -= (frame.layerPhase / (2 * .pi)).rounded(.down) * 2 * .pi
         frame.cloud = 0.5 + 0.4 * w(.cloud) + take * (profile.cloud - 0.5)
         frame.cloudScale = 0.8 * exp2(0.5 * w(.cloudScale)) * (1 + take * (profile.cloud - 0.5))
-        frame.cloudSeconds += dt * 0.3
+        frame.cloudSeconds += dt * 0.3 * wound
         // The banks: a few cells across the sphere, sliding at a share of the calm top speed,
         // each wave its own way, so fronts form and dissolve.
         // A frame short of its lit share loosens its banks, which leave black between them.
@@ -334,7 +340,7 @@ package struct Ambience {
             Self.bankWaves * exp2(0.4 * w(.bankScale)) * (1 + take * (profile.bankScale - 1))
         frame.bankLevel = 0.15 * w(.bankLevel)
         let bankSlide =
-            Self.bankSlide * topSpeed * frame.bankScale * exp2(0.6 * w(.bankSlide)) * dt
+            Self.bankSlide * topSpeed * frame.bankScale * exp2(0.6 * w(.bankSlide)) * dt * wound
         frame.bankPhase += bankSlide * Self.bankRates
         frame.bankPhase -= (frame.bankPhase / (2 * .pi)).rounded(.down) * 2 * .pi
         let banked = hazed * min(base.float(.hazeBanks), 1) * loosened

@@ -85,4 +85,31 @@ extension BuildReleaseTests {
             abs(director.release.gathered - peak) < 0.01,
             "thrown \(director.release.gathered) after a peak of \(peak)")
     }
+
+    /// A build under a field takeover (ADR 0358): the rise shows at `Director.underField` of
+    /// itself, the wound rise the haze winds up by is whole, and the drop throws the wound rise
+    /// outward through the field. Fails if the field holds the whole rise (none shows), if the
+    /// release starts from the rise as shown, or if it still gives way to the field (no throw).
+    @Test func aBuildUnderAFieldShowsAndItsDropThrowsTheHaze() {
+        var director = Director()
+        var direction = Direction(base: TuningValues())
+        direction.field.weight = 1
+        direction.burstShock = true
+        for _ in 0..<240 {
+            (director.leadIn.build.target, director.leadIn.build.value) = (0.8, 0.8)
+            director.stepRise(&direction, base: TuningValues(), dt: Self.dt, beat: Self.beat)
+        }
+        let wound = director.wound.value
+        #expect(wound > 0.5, "wound \(wound)")
+        #expect(
+            abs(direction.rise - Director.underField * wound) < 0.02,
+            "a rise of \(direction.rise) under the field, wound \(wound)")
+        director.release.start(gathered: director.wound.value)
+        var most: Float = 0
+        for _ in 0..<Int((BuildRelease.beats * Self.beat / Self.dt).rounded()) {
+            director.stepRise(&direction, base: TuningValues(), dt: Self.dt, beat: Self.beat)
+            most = max(most, direction.release)
+        }
+        #expect(most > 0.9 * wound, "a throw of \(most) after a wound rise of \(wound)")
+    }
 }

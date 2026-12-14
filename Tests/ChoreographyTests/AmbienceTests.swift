@@ -232,6 +232,30 @@ import simd
         #expect(Ambience.loosened(sparse: Ambience.bankEmpty) == 0)
     }
 
+    /// A build's rise under a field takeover winds the haze up (ADR 0358): at a whole rise the
+    /// wind, the layers' and the cloud's slide run `1 + fieldWindUp` times as fast as with
+    /// none, and without the field the rise changes nothing. Fails if `windUp` is dropped.
+    @Test func aBuildWindsAFieldsHazeUp() {
+        func stepped(windUp: Float, field: Float) -> Ambience.Frame {
+            var ambience = Ambience(seed: 3)
+            var frame = Ambience.Frame()
+            var taken = FieldTakeover.Frame()
+            taken.weight = field
+            for _ in 0..<60 {
+                frame = ambience.step(
+                    dt: 1 / 60, calm: 0, topSpeed: 1, lit: nil, base: TuningValues(),
+                    field: taken, windUp: windUp)
+            }
+            return frame
+        }
+        let still = stepped(windUp: 0, field: 1)
+        let wound = stepped(windUp: 1, field: 1)
+        let fast = 1 + Ambience.fieldWindUp
+        #expect(abs(wound.windSpeed - fast * still.windSpeed) < 1e-4 * still.windSpeed)
+        #expect(abs(wound.cloudSeconds - fast * still.cloudSeconds) < 1e-3)
+        #expect(stepped(windUp: 1, field: 0) == stepped(windUp: 0, field: 0))
+    }
+
     /// Hard music leaves no trail and gets no haze; calm music's trails come in slowly.
     @Test func aHardSignalGetsNoTrailAndACalmOneDoes() {
         var old = TuningValues()

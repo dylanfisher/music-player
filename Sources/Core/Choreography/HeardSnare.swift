@@ -55,10 +55,10 @@ extension Director {
     }
 
     /// The share of the flock a takeover, a macro-event, a field or a drop's move holds, which
-    /// the beat's forces give way to.
-    func heldShare(_ direction: Direction) -> Float {
+    /// the beat's forces give way to, the field's weight counted at `field` of itself.
+    func heldShare(_ direction: Direction, field: Float = 1) -> Float {
         max(
-            direction.look.shape.takeover, direction.macro.weight, direction.field.weight,
-            dropMoves.closing)
+            direction.look.shape.takeover, direction.macro.weight,
+            direction.field.weight * field, dropMoves.closing)
     }
 }

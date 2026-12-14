@@ -60,5 +60,8 @@ kick is heard, eased over 2 beats, given way to what holds the flock.
 ## Consequences
 
 - ADR 0327's front, its light and its pull are gone. Its gate, value and director side stay.
+- On 05's fast clock (a beat of 0.33 s) the swell still spreads streaks to the frame's edges
+  about three times in half a second, which reads closer to a flicker than a breath. Left as
+  it is for now.
 - At Pulse Breath 0 the flock moves bit for bit as before.
 - The steer kernel changed: the soak runs on `mbp2021` before landing.
