@@ -139,23 +139,6 @@ enum FlockShaders {
         constant float boundSoftStart = 0.35;
         constant float boundSoftPull = 0.7;
 
-        // The thrown body's bound (ADR 0334): an ellipsoid squashed by `thrown.w` along the way
-        // to its centre and stretched across it, its volume kept. `r` takes the distance from
-        // the centre in the sphere's measure, and `from` the way the wall pushes back at that
-        // length, so the bound's spring reads both as it reads a sphere's.
-        static void thrownBound(float4 thrown, thread float3 &from, thread float &r) {
-            float out = length(thrown.xyz);
-            if (out < 1e-6) return;
-            float3 axis = thrown.xyz / out;
-            float squash = thrown.w;
-            float along = dot(from, axis);
-            float3 across = from - along * axis;
-            float wide = sqrt(squash);
-            r = length(along / squash * axis + across * wide);
-            float3 slope = along / (squash * squash) * axis + across * squash;
-            from = r * slope / max(length(slope), 1e-6);
-        }
-
         static uint hash(uint x) {
             x ^= x >> 16; x *= 0x7feb352du;
             x ^= x >> 15; x *= 0x846ca68bu;
@@ -667,7 +650,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(SnareSweep.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(SnareSweep.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -834,8 +817,7 @@ enum FlockShaders {
             // The bound: a spring past the reach. A soft one starts further in and pulls less,
             // so the flock thins out over a wider shell instead of stopping at a wall.
             // Split into parts, a particle keeps to its own part's bound, by its own number.
-            // A kick throws the bound's centre and squashes it along the throw (ADR 0334).
-            float3 from = p - u.thrown.xyz;
+            float3 from = p - u.thrown.xyz; // a kick throws the bound's centre (ADR 0334)
             float boundScale = 1.0;
             if (u.parts[0].w > 0.0) {
                 uint part = min(uint(fract(stored.w * 3571.0) * u.parts[1].w), 2u);
@@ -941,18 +923,13 @@ enum FlockShaders {
             float4 kicked = wavePush(p, u);
             kicked.xyz += u.kick.y * p;
             kicked.w += abs(u.kick.z) * length(p);
-            // The thrown body's centre's acceleration, so the flock goes with its bound
-            // (ADR 0334).
+            // The thrown body's centre's acceleration, so the flock goes with its bound (ADR 0334).
             kicked += u.thrownPull;
             // The snare's sweep shoves what its front passes across (ADR 0296).
             float4 swept = snareSweep(p, u);
             acceleration += kicked.xyz + swept.xyz;
-            // A build draws the flock in and winds it about the line of sight (ADR 0325).
-            if (u.pulse.x > 0.0) acceleration += risePull(p, u);
-            // At the drop it throws out what it gathered (ADR 0325).
-            if (u.release.x > 0.0) acceleration += releaseThrow(p, u);
-            // The beat's breath: a soft front out through the body, lit (ADR 0327).
-            float4 breathed = u.breath.y > 0.0 ? breathFront(p, u) : float4(0.0);
+            // The build's rise, the drop's throw and the beat's breath (ADR 0325, 0327).
+            float4 breathed = buildAndBreath(p, u);
             acceleration += breathed.xyz;
             glow = max(glow, breathed.w);
             if (sparkled > 0.0) acceleration += hatJolt(identity, u);

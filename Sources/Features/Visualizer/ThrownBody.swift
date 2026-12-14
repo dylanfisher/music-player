@@ -75,4 +75,24 @@ struct ThrownBody {
     private func squash(_ reach: Float) -> Float {
         1 - Self.squashDepth * min(simd_length(center) / max(Self.throwReach * reach, 1e-6), 1)
     }
+
+    static let source = """
+        // The thrown body's bound (ADR 0334): an ellipsoid squashed by `thrown.w` along the way
+        // to its centre and stretched across it, its volume kept. `r` takes the distance from
+        // the centre in the sphere's measure, and `from` the way the wall pushes back at that
+        // length, so the bound's spring reads both as it reads a sphere's.
+        static void thrownBound(float4 thrown, thread float3 &from, thread float &r) {
+            float out = length(thrown.xyz);
+            if (out < 1e-6) return;
+            float3 axis = thrown.xyz / out;
+            float squash = thrown.w;
+            float along = dot(from, axis);
+            float3 across = from - along * axis;
+            float wide = sqrt(squash);
+            r = length(along / squash * axis + across * wide);
+            float3 slope = along / (squash * squash) * axis + across * squash;
+            from = r * slope / max(length(slope), 1e-6);
+        }
+
+        """
 }

@@ -43,5 +43,14 @@ enum PulseBreath {
             return float4(-u.breath.w * band * across * way, u.breath.z * band);
         }
 
+        // What a build and the beat do to `p` together: xyz the acceleration of the build's
+        // rise (ADR 0325), the drop's throw (ADR 0325) and the breath's pull, w the breath's glow.
+        static float4 buildAndBreath(float3 p, constant FlockUniforms &u) {
+            float4 shaped = u.breath.y > 0.0 ? breathFront(p, u) : float4(0.0);
+            if (u.pulse.x > 0.0) shaped.xyz += risePull(p, u);
+            if (u.release.x > 0.0) shaped.xyz += releaseThrow(p, u);
+            return shaped;
+        }
+
         """
 }
