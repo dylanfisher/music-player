@@ -11,11 +11,12 @@ extension Tune {
             "How each particle is drawn: a one-pixel line back along its velocity, a line back "
                 + "to where it was last frame, or a soft, wider capsule."
         case .softLimits:
-            "Off, the default, every speed is clamped between the lowest and the top speed each "
-                + "frame. On, a speed passes unchanged up to the speed knee, then bends toward a "
-                + "ceiling nothing passes: the top speed for most particles, and for a quarter of "
-                + "them up to the headroom times it, so a few pushed particles run past the bulk, "
-                + "and calm music slows by gentler forces."
+            "Off, the default, every speed is clamped between the lowest and the top speed "
+                + "each frame. On, most particles are held so between the lowest speed and the "
+                + "flock's pace, the top speed times the force scale, and a quarter of them may "
+                + "run up to the headroom times the top speed: past the speed knee their speed "
+                + "bends toward that ceiling, which nothing passes, and they keep a hit's speed, "
+                + "and on calm music any push's, longer, so a few run past the slow bulk."
         case .sceneCap:
             "Draws the particles into a smaller picture on a big screen and scales it up, which "
                 + "saves GPU time. Off, the default, every screen pixel is drawn, the crispest look."
@@ -66,16 +67,19 @@ extension Tune {
         case .lowestSpeed:
             "The slowest a particle moves. Higher keeps everything moving."
         case .headroom:
-            "With soft limits, how far past the top speed the fastest particles may go: a "
-                + "strong push carries a few of them toward this many times the top speed, never "
-                + "past it. The rest stop at the top speed."
+            "With soft limits, how far the fastest particles may go: a push carries a few of "
+                + "them toward this many times the top speed, never past it, and they keep a hit's "
+                + "speed, and on calm music any push's, longer than the rest, which stop at the "
+                + "flock's pace."
         case .speedKnee:
-            "With soft limits, the share of the top speed a particle reaches before pushes start "
-                + "to give way. Lower bends more of the fast particles toward the ceiling."
+            "With soft limits, the share of the flock's pace a fast particle reaches before "
+                + "pushes start to give way. Lower bends more of them toward their ceiling; the "
+                + "rest stop at the pace."
         case .forceScale:
-            "With soft limits, what every steering force is multiplied by. The director lowers "
-                + "it for calm music, so the flock slows by moving more gently; the bound's wall "
-                + "and the events keep their strength."
+            "With soft limits, what the steering forces are multiplied by, and the share of the "
+                + "top speed most particles stop at. The director lowers it for calm music, so "
+                + "the flock moves more gently and slower; the bound, the shapes' and formations' "
+                + "pulls, the haze's wind and the events keep their strength."
         case .levelPace:
             "How much the music's loudness raises the top speed."
         case .speedSpread:

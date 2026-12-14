@@ -201,8 +201,8 @@ package enum Tune: String, CaseIterable {
         case .boundPull: Self.number("Bounding pull", .flock, 0...30, 8)
         case .topSpeed: Self.number("Top speed", .flock, 0.05...2, 0.45, "u/s")
         case .lowestSpeed: Self.number("Lowest speed", .flock, 0...1, 0.15, "u/s")
-        // The soft limits' ceiling and the speed their clip starts bending at, each times the
-        // top speed (ADR 0294).
+        // The soft limits' highest ceiling, times the top speed, and the speed the fast few's
+        // clip starts bending at, times the flock's pace (ADR 0294).
         case .headroom: Self.number("Speed headroom", .flock, 1...4, 2, "×")
         case .speedKnee: Self.number("Speed knee", .flock, 0.3...0.95, 0.9, "×")
         // What the steering forces are multiplied by with soft limits on, which calm music

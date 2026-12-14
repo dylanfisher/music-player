@@ -1,16 +1,17 @@
 import Choreography
 
 /// The soft speed limits in Metal (ADR 0294), the steer kernel's path with Soft Speed Limits on;
-/// off, the hard clamp holds every speed between the lowest and the top speed. A speed passes
-/// unchanged up to the knee, Speed Knee times the flock's pace (the top speed times Force
-/// Scale). Past it a drag takes the excess, and the excess is the ceiling's room times `tanh(z)`,
-/// z a drive the step's push raises and the drag lets decay: a steady push settles where the old
-/// drag would have put it, bent toward the ceiling, which nothing passes: the pace for most
-/// particles, and up to Speed Headroom times the top for the few `softCeiling` picks, whose
-/// drive, while a hit lights them or on calm music, decays slower the higher their ceiling, so
-/// they keep a push's speed longer. The step integrates the decay exactly, so the speed a push
-/// settles at is the same at any frame rate.
-/// Under the lowest speed the shortfall eases away at the same rate, so a particle dips under
+/// off, the hard clamp holds every speed between the lowest and the top speed. Most particles
+/// are held so too, between the lowest speed and the flock's pace, the top speed times Force
+/// Scale, and a speed left past a pace that fell eases down to it within a few frames. The few
+/// `softCeiling` picks run up to Speed Headroom times the top: a speed passes unchanged up to
+/// the knee, Speed Knee times the pace, and past it a drag takes the excess, which is the
+/// ceiling's room times `tanh(z)`, z a drive the step's push raises and the drag lets decay. A
+/// steady push settles where the old drag would have put it, bent toward the ceiling, which
+/// nothing passes; while a hit lights them or on calm music, their drive decays slower the
+/// higher their ceiling, so they keep a push's speed longer. The step integrates the decay
+/// exactly, so the speed a push settles at is the same at any frame rate. Under the lowest
+/// speed their shortfall eases away at the same rate, so one dips under
 /// the floor and comes back rather than being lifted to it at once. Before the clip, a force's
 /// part along the velocity is scaled by the particle's top speed over the panel's, up to 1, and
 /// its part across is kept whole (`turnAndSpeed`), so a lower top speed slows the flock's speeding up
@@ -28,9 +29,12 @@ enum FlockSpeedShaders {
     /// not: fully once the force scale has fallen by a third. At Force Scale 1 only a hit's
     /// speed coasts.
     static let coastCalm: Float = 3
-    /// How fast a speed past the ceiling, left there by a fall of the top speed or the end of
-    /// a hit's lift, eases down to it, a second.
+    /// How fast a fast particle's speed past its ceiling, left there by a fall of the top
+    /// speed or the end of a hit's lift, eases down to it, a second.
     static let ceilingRate: Float = 16
+    /// How fast a bulk particle's speed past the pace, left by a fall of the top speed, eases
+    /// down to it, a second: near the hard clamp's cut, which takes it at once.
+    static let paceRate: Float = 64
 
     /// The steer kernel's guard, as a share of the grid's half width: a particle past it is
     /// put back on it, with no speed outward.
@@ -65,6 +69,7 @@ enum FlockSpeedShaders {
         constant float softCoastHit = \(coastHit);
         constant float softCoastCalm = \(coastCalm);
         constant float softCeilingRate = \(ceilingRate);
+        constant float softPaceRate = \(paceRate);
         constant float gridEdge = \(gridEdge);
         constant float edgeBrakeStart = \(edgeBrakeStart);
 
@@ -191,7 +196,17 @@ enum FlockSpeedShaders {
             float knee = u.softSpeed.x * u.softSpeed.y * top;
             float room = max(ceiling * top - knee, 1e-6);
             float next = speed;
-            if (speed < floorSpeed) {
+            if (ceiling <= u.softSpeed.y) {
+                // The bulk is held as the hard clamp holds it, with the pace for the top: eased
+                // up to the floor at the few's rate it ran hard music's tunnel tighter, and
+                // eased down from a pace that fell at theirs it lit a calm flock brighter
+                // against a shock's light (ADR 0294).
+                float cap = ceiling * top;
+                float over = max(was - cap, 0.0);
+                next = speed > cap
+                    ? cap + over * exp(-softPaceRate * dt) + min(speed - cap - over, 0.0)
+                    : max(speed, floorSpeed);
+            } else if (speed < floorSpeed) {
                 float before = max(floorSpeed - was, 0.0);
                 next = floorSpeed - (before * keep + (floorSpeed - speed - before) * share);
             } else if (speed > knee) {
