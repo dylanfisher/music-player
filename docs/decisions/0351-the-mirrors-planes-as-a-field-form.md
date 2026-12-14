@@ -59,6 +59,9 @@ the kind leaves it once the stills pass. The stills harness and the tests pin th
 (`ShapeOrganic.showsAwaiting`). A shape fading from a field form into the waiting mirror drops
 the mirror's kind from the uniforms (`ShapeMix.placed`), as the untreated mirror does.
 
+The owner passed the stills, and the mirror has left the list. The tests that pin the old fold
+now do it by turning the treatment off.
+
 ## Consequences
 
 - `Formation.views` gains the mirror's: 0.7 rad off the axis, and 0.6 rad a quarter turn round,
@@ -81,6 +84,8 @@ the mirror's kind from the uniforms (`ShapeMix.placed`), as the untreated mirror
   (`Formation.isLibraryShape` is false). A track's cast, a look's wipe, the corpus timeline and
   the scorecard count the shape library's formations as before, so the director's draws and
   picks are unchanged.
+- On hard music at 30 s the planes are dim, the owner noted on passing the stills. Left as it is
+  for now.
 - **Clump watch.** The director's clump watch counts the mirror as holding the flock only while
   the treatment shows its planes. The old fold is watched as before.
 - `OrganicShapeTests.aShowingsProportionsReachTheKernel` and `aFieldFormDrawsFinite` take the

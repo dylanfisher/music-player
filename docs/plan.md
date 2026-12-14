@@ -1550,8 +1550,9 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
      - The lean and the bow are drawn per showing in `ShapeProportions`; the bass breathes
        the bow.
      - Untreated, the old fold, to the bit.
-     - The director's pick is unchanged. The treatment is held at 0 for every showing until
-       the owner passes the stills (`ShapeOrganic.awaitingStills`).
+     - The director's pick is unchanged. The treatment waited at 0 for every showing until
+       the owner passed the stills (`ShapeOrganic.awaitingStills`); he has, noting that hard
+       music at 30 s is dim.
      - Stills in `.build/item11-12/mirror-forces/`: before, the bright cross of lines on a
        grey haze; after, two lit sheets crossing in depth, warm and cool. On hard music at
        12 s the crossing line runs across the frame. Calm at 30 s, from inside, the folded

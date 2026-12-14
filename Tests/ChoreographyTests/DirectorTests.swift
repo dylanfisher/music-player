@@ -442,8 +442,12 @@ import Testing
     func lowOccupancyFiresAnEventWithinABound(_ idleSeed: UInt32?) throws {
         let tapped = idleSeed == nil
         let clumpedFrom = 20.0
+        // The mirror the tapped run shows is the old fold, a look with no shape to hold the
+        // flock: its planes (ADR 0351) are a field, which no clump watch loosens.
+        var director = Director(seed: idleSeed ?? 1)
+        director.shapes.organic.isOn = false
         let frames = Self.run(
-            seconds: 40, director: Director(seed: idleSeed ?? 1),
+            seconds: 40, director: director,
             occupancy: { $0 < clumpedFrom ? 0.3 : 0.02 },
             source: tapped ? Self.pattern : { _ in .untapped })
         let unclumps = frames.filter {

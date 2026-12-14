@@ -357,14 +357,11 @@ import simd
     /// With the organic treatment's prominence at 0 the mirror is the old fold to the bit
     /// (ADR 0351): the renderer drops its kind, which has no places, so the steer pass sees no
     /// shape, as before the mirror had one, the fold is whole, and its planes' proportions reach
-    /// nothing it draws. And while its planes await the owner's stills
-    /// (`ShapeOrganic.awaitingStills`), a mirror shown with the treatment on is that same old
-    /// fold. Fails if the kind, its weight or its proportions reach the kernel untreated, or the
-    /// treatment shows the planes before they are passed.
+    /// nothing it draws. Fails if the kind, its weight or its proportions reach the kernel
+    /// untreated.
     @Test func aMirrorWithNoProminenceIsTheOldOne() throws {
-        let made = try [(1.0, false), (0, false), (1, true)].map { value, treated in
+        let made = try [1.0, 0].map { value in
             try FlockShapeTests.live(.mirror, frames: 120, particles: Self.particles) {
-                $0.restingShapes.organic.isOn = treated
                 $0.restingShapes.organic.proportions.pinned = .init(ring: 1.15, girth: 1.6)
                 $0.tuning[.shapeProportions] = value
             }
@@ -377,11 +374,9 @@ import simd
             #expect(step.shapeLook == steps[1].shapeLook)
         }
         #expect(steps[1].fold.x > 0)
-        for other in made.dropFirst() {
-            #expect(try made[0].readPositions() == other.readPositions())
-            #expect(try made[0].readVelocities() == other.readVelocities())
-            #expect(try made[0].readLights() == other.readLights())
-        }
+        #expect(try made[0].readPositions() == made[1].readPositions())
+        #expect(try made[0].readVelocities() == made[1].readVelocities())
+        #expect(try made[0].readLights() == made[1].readLights())
     }
 
     /// The figure in the frame (ADR 0331) reads a field form where it stands, of its own
