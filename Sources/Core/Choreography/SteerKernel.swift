@@ -111,9 +111,8 @@ package struct SteerKernel: Hashable, Sendable {
     }
 
     /// Whether the uniforms' `kind`, taken to the nearest kind, is the landscape or none; not
-    /// a number isn't. The
-    /// landscape has a kernel of its own, picked whatever a slot's weight, so a slot at weight
-    /// 0 of another kind keeps the general kernel through a fade.
+    /// a number isn't. The landscape has a kernel of its own, picked whatever a slot's weight,
+    /// so a slot at weight 0 of another kind keeps the general kernel through a fade.
     private static func isLandscapeOrNone(_ kind: Float) -> Bool {
         abs(kind) < 0.5 || abs(kind - Float(ShapeKind.landscape.rawValue)) < 0.5
     }

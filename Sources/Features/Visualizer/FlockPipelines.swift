@@ -146,7 +146,7 @@ final class FlockPipelines: @unchecked Sendable {
     }
 
     /// The compiled pipelines for `device`, compiled on a queue if no one has, so the main
-    /// actor never waits on the 58 compiles (the 2015 MacBook Pro's take 33 s). They come
+    /// actor never waits on the compiles (the 2015 MacBook Pro took 33 s for 58). They come
     /// with the plain steer kernel, and the other nineteen compile alongside (ADR 0284).
     static func built(for device: MTLDevice) async throws -> FlockPipelines {
         try await cache.built(device)
