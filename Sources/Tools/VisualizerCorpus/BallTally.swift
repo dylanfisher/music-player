@@ -26,6 +26,8 @@ struct BallTally {
         /// The share of the flock on or just inside the grid's guard (ADR 0346), the shell
         /// that draws the hard-edged disc.
         var guardShare: Float = 0
+        /// How much of the bound's band the step had (`FlockUniforms.body.w`), 0 for the wall.
+        var band: Float = 0
     }
 
     private(set) var samples: [Sample] = []
@@ -182,7 +184,7 @@ struct BallTally {
     /// The samples a line each, tab-separated, for a reader.
     func text() -> String {
         var lines = [
-            "seconds\tformation\tsource\tfloored\tcompact\tball\tblob\tblack\tframe\tinside\tround\tedge\tx\ty\tfog\tcalm\tcount fog\tcut\tsoftness\toutside\ttier\tdisc\trim\tslope\tguard"
+            "seconds\tformation\tsource\tfloored\tcompact\tball\tblob\tblack\tframe\tinside\tround\tedge\tx\ty\tfog\tcalm\tcount fog\tcut\tsoftness\toutside\ttier\tdisc\trim\tslope\tguard\tband"
         ]
         for sample in samples {
             var line = String(format: "%.1f", sample.seconds)
@@ -208,7 +210,7 @@ struct BallTally {
             } else {
                 line += "\t0\t\t"
             }
-            line += String(format: "\t%.3f", sample.guardShare)
+            line += String(format: "\t%.3f\t%.3f", sample.guardShare, sample.band)
             lines.append(line)
         }
         return lines.joined(separator: "\n") + "\n"

@@ -74,7 +74,7 @@ enum CorpusPrevalence {
         let heard = CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond)
         typealias State = (
             formation: String, source: String, floored: Bool, calm: Bool, fog: Double?,
-            softness: Float, outside: Float, tier: String, guardShare: Float
+            softness: Float, outside: Float, tier: String, guardShare: Float, band: Float
         )
         var states: [Int: State] = [:]
         var tally = BallTally()
@@ -92,7 +92,8 @@ enum CorpusPrevalence {
                         floored: state.floored, ball: ball,
                         fog: Fog.of(pixels: image, width: width, height: height),
                         calm: state.calm, countFog: state.fog, boundSoftness: state.softness,
-                        outside: state.outside, tier: state.tier, guardShare: state.guardShare))
+                        outside: state.outside, tier: state.tier, guardShare: state.guardShare,
+                        band: state.band))
                 if ball?.isBall == true { images.append((grid.seconds, state.source, image)) }
             },
             onStep: { frame, _ in
@@ -110,7 +111,7 @@ enum CorpusPrevalence {
                     floored, direction.ambience.calm >= 0.5, renderer.measuredFog.map(Double.init),
                     renderer.lastStep?.body.x ?? 0,
                     CameraFloor.outside(direction.look.shape, organic: direction.shapeOrganic),
-                    "\(tier)", try guardShare(renderer)
+                    "\(tier)", try guardShare(renderer), renderer.lastStep?.body.w ?? 0
                 )
             })
         try tally.text().write(

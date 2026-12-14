@@ -1532,12 +1532,12 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
    Result, the hard-edged disc (2026-12-14, [ADR 0346](decisions/0346-the-bounds-band.md)):
    the owner's picture is the flock piled on the grid's guard, a sphere of particles stopped by
    the steer kernel's clamp there, seen from outside; track 24 at 284 and 295 s reproduces it
-   with 75% and 66% of the flock at the guard. The bound's band, a stiffening spring past the
-   wall that bleeds off outward speed (Edge Band, the director's), keeps it off the guard but
-   in one showing in ten. Over eleven tracks the disc with a tenth of the flock at the guard
-   went from 1.8% of the time to 1.0%, and a tenth of the flock at the guard from 13.3% to
-   7.6%, the rest mostly the sphere and galaxy field forms. Stills in
-   `/Users/dylanfisher/projects/music-player/.build/item11-edge/round2/` (`after/sheet.png`).
+   with 75% and 66% of the flock at the guard. The bound's band (Edge Band, the director's)
+   gives each particle a turn-back radius of its own when the flock is faster than the
+   bound's spring can hold, and leaves a slower flock as it was; one showing in ten keeps the
+   wall. On eight tracks the disc with a tenth of the flock at the guard went from 2.3% of the
+   time to 1.0%, and a tenth of the flock at the guard from 15.0% to 1.7%. Stills in
+   `/Users/dylanfisher/projects/music-player/.build/item11-edge/round3/` (`after/sheet.png`).
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
    Implementation plan (ADR 0331). The legibility measures first, as logic each with a test
    and a named mutation; then the second wave's shapes that are still held by places

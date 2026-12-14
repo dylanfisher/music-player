@@ -91,7 +91,8 @@ struct Note17Stills {
             Shot(
                 name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
                 pin: bent(1.65 * .pi), view: .inside)
-        ] + structured + older + proportioned + camera + edges + forces + bodies + survey + directorEdges
+        ] + structured + older + proportioned + camera + edges + forces + bodies + survey
+        + directorEdges
 
     /// The flock's edge as the director shows it (item 11, ADR 0345), nothing pinned: a hard
     /// track, a medium one and a calm one at two moments each where the bound was in view
@@ -99,18 +100,16 @@ struct Note17Stills {
     static let directorEdges = [
         Shot(name: "director-edge-hard", formation: .director, track: hard, seconds: [20, 30]),
         Shot(name: "director-edge-medium", formation: .director, track: calm, seconds: [100, 120]),
-        Shot(name: "director-edge-calm", formation: .director, track: ambient, seconds: [100, 110]),
-        // Where the prevalence run found a cut disc with a razor rim (ADR 0346).
-        Shot(name: "disc-03", formation: .director, track: ambient, seconds: [274, 287]),
         Shot(
-            name: "disc-05", formation: .director, track: "05-harry-hunt-c-u-soon",
-            seconds: [175]),
+            name: "director-edge-calm", formation: .director, track: ambient, seconds: [100, 110]),
+        // The hard-edged disc the owner named, and track 04's sphere and galaxy field forms,
+        // which the prevalence run found holding the flock at the grid's guard (ADR 0346).
         Shot(
             name: "disc-24", formation: .director, track: "24-daft-punk-one-more-time",
             seconds: [284, 295]),
         Shot(
-            name: "disc-26", formation: .director, track: "26-basic-channel-quadrant-dub",
-            seconds: [403]),
+            name: "guard-04", formation: .director, track: "04-peakgabber-untitled12",
+            seconds: [177, 202, 750]),
     ]
 
     /// The camera's moments (99v2b, ADR 0316): on the hard track a push across the build, a

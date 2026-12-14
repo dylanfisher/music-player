@@ -254,12 +254,12 @@ import simd
     /// Hard music with the director on, from 8 s, once the first showing's band has eased in,
     /// as the ribbons it opens on throw the flock out: with Edge Band 0 a quarter of it piles
     /// on the grid's guard, the shell that draws the hard-edged disc, and with the band nearly
-    /// none reaches it (ADR 0346). Measured 0.26 and 0; with
-    /// the band's uniform left at 0 (`uniforms.body.w`) the second fails.
+    /// none reaches it (ADR 0346). Measured 0.26 and 0.001;
+    /// with the band's uniform left at 0 (`uniforms.body.w`), 0.26 and 0.26, and it fails.
     @Test func theBoundsBandKeepsTheFlockOffTheGuard() throws {
         func piled(band: Double) throws -> Float {
             let made = try FlockRenderer(
-                device: FlockRenderer.systemDevice(), particleCount: 100_000)
+                device: FlockRenderer.systemDevice(), particleCount: 20_000)
             made.tuning[.edgeBand] = band
             var shaping = AudioShaping()
             var most: Float = 0

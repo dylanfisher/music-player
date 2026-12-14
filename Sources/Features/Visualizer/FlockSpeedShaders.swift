@@ -73,6 +73,52 @@ enum FlockSpeedShaders {
             return smoothstep(start, start + 0.05 * u.grid.z, r) * rate * outward;
         }
 
+        // The bound: a spring past the wall at `r`, `from` the bound's centre, softer by
+        // `soft` (`u.body.x`).
+        static float3 boundSpring(float3 from, float r, float wall, float soft,
+                                  constant FlockUniforms &u) {
+            if (r <= wall) return 0.0;
+            return u.bounds.y * (1.0 - boundSoftPull * soft) * (r - wall) * from / r;
+        }
+
+        // The bound's band (`u.body.w` 1, ADR 0346): the least turn-back radius, as a share of
+        // the reach; how far past its turn-back radius a particle moving out is stopped, as a
+        // share of the reach; the top speed, over the one the spring stops short of the guard,
+        // the band starts and is whole at; and how many times the bound's own pull a particle's
+        // spring past its turn-back radius has.
+        constant float bandTurnLow = 0.55;
+        constant float bandStop = 0.12;
+        constant float bandFastFrom = 0.45;
+        constant float bandFastTo = 0.8;
+        constant float bandPull = 3.0;
+
+        // The bound's band, applied after every other force so the kick's push is met too, a
+        // particle at `r` from the bound's centre `from` and moving at `moving` after them: when
+        // the `top` speed is more than the bound's spring can stop short of the grid's guard,
+        // each particle's outward speed is bled off toward a turn-back radius of its own, by its
+        // number, from `bandTurnLow` of the reach to the reach itself, more of them low, and a
+        // spring of its own past that radius meets a steady push out. The flock's density then
+        // falls away over the outer third of the body instead of piling on the guard, whose
+        // shell of particles reads as a hard-edged disc. A flock slow enough for the bound's
+        // spring to hold is left as it was.
+        static float3 boundBand(float3 from, float r, float3 moving, float wall, float soft,
+                                float top, float scale, float number, float dt,
+                                constant FlockUniforms &u) {
+            if (u.body.w <= 0.0) return 0.0;
+            float pull = u.bounds.y * (1.0 - boundSoftPull * soft);
+            float holds = sqrt(pull) * max(gridEdge * u.grid.z - wall, 1e-3);
+            float fast = saturate((top / holds - bandFastFrom) / (bandFastTo - bandFastFrom));
+            if (fast <= 0.0) return 0.0;
+            float own = fract(number * 5303.0);
+            float reach = u.reach.x * scale;
+            float turn = reach * mix(1.0, bandTurnLow + (1.0 - bandTurnLow) * own * own, u.body.w);
+            float bled = bandPull * pull * max(r - turn, 0.0);
+            float out = dot(moving, from / r);
+            float left = max(turn + bandStop * reach - r, 0.02 * reach);
+            if (out > 0.0) bled += min(out * out / (2.0 * left), out / max(dt, 1e-4));
+            return u.body.w * fast * bled * from / r;
+        }
+
         constant float softFastShare = \(fastShare);
 
         // How far a particle may run past its top speed under the soft limits, times the top:

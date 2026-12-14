@@ -142,11 +142,6 @@ enum FlockShaders {
         // a share of the reach, and how much of its pull it gives up.
         constant float boundSoftStart = 0.35;
         constant float boundSoftPull = 0.7;
-        // The bound's band (`u.body.w` 1): how far past the wall a particle at the top speed
-        // is stopped, as a share of the reach, and how many times its own pull the spring
-        // has grown to at the band's far side.
-        constant float boundBandDepth = 0.3;
-        constant float boundBandStiff = 8.0;
 
         static uint hash(uint x) {
             x ^= x >> 16; x *= 0x7feb352du;
@@ -837,26 +832,8 @@ enum FlockShaders {
             if (u.thrown.w < 1.0) thrownBound(u.thrown, from, r);
             float boundSoft = u.body.x;
             float wall = u.reach.x * boundScale * (1.0 - boundSoftStart * boundSoft);
-            if (r > wall) {
-                // The bound's band (ADR 0346), by `u.body.w`: past the wall the spring
-                // stiffens over a depth of its own and the particle's outward speed is bled
-                // off there, so one at the top speed stops by the band's far side, a slower
-                // one sooner, and a steady push outward is met before it. Fast music then
-                // thins the flock over the band instead of throwing it onto the grid's guard,
-                // whose shell of particles reads as a hard-edged disc.
-                float depth = boundBandDepth * u.reach.x * boundScale;
-                float into = u.body.w * saturate((r - wall) / depth);
-                float stiff = 1.0 + boundBandStiff * into * into;
-                float3 walled = u.bounds.y * (1.0 - boundSoftPull * boundSoft) * stiff * (r - wall)
-                    * from / r;
-                float out = dot(v, from / r);
-                if (into > 0.0 && out > 0.0) {
-                    walled += min(2.0 * u.motion.y / depth * into * out, out / max(dt, 1e-4))
-                        * from / r;
-                }
-                acceleration -= walled;
-                held -= walled;
-            }
+            float3 walled = boundSpring(from, r, wall, boundSoft, u);
+            acceleration -= walled; held -= walled;
             float3 braked = gridEdgeBrake(p, v, dt, u);
             acceleration -= braked;
             held -= braked;
@@ -971,6 +948,9 @@ enum FlockShaders {
             top = max(top, hold.top) + u.kick.w * kicked.w + u.snare.w * swept.w;
             top += (sparkled > 0.0 ? u.hat.w : 0.0) + u.release.y;
 
+            float3 banded = boundBand(from, r, v + acceleration * dt, wall, boundSoft, top,
+                                      boundScale, stored.w, dt, u); // last of the forces
+            acceleration -= banded; held -= banded;
             if (u.limits.y > 0.5) {
                 float3 forces = (steering - held) * u.softSpeed.y + (acceleration - steering);
                 float lifted = (1.0 + u.hits.y * struck) * u.softSpeed.w;
