@@ -225,14 +225,17 @@ extension DirectorTests {
     }
 
     /// A formation whose steer kernels still compile is never picked, a change whose mingle
-    /// twins still compile doesn't mingle, and once the shapes of places' kernels are ready
-    /// they are picked from the next changes, the field forms and the audio-reactive shapes,
-    /// whose kernels still compile, still not.
+    /// twins still compile doesn't mingle, and once the shape of places' kernels are ready
+    /// it is picked from the next changes, the field forms and the audio-reactive shapes,
+    /// whose kernels still compile, still not. The tunnel is that shape: its places on the
+    /// shapes' kernel, its walls under the treatment on the rebuilt forms' (ADR 0352), which
+    /// readies the mirror's planes too (ADR 0351).
     @Test func theDirectorPicksOnlyWhatsCompiled() {
         let stageOne: Set = [SteerKernel(.plain)]
         let places = stageOne.union([
             SteerKernel(.plain, mingle: true), SteerKernel(.shapes),
-            SteerKernel(.shapes, mingle: true),
+            SteerKernel(.shapes, mingle: true), SteerKernel(.rebuilt),
+            SteerKernel(.rebuilt, mingle: true),
         ])
         var placed = 0
         for seed in UInt32(0)..<20 {
@@ -246,9 +249,10 @@ extension DirectorTests {
                     #expect(kind == .none && !mingled, "seed \(seed), change \(index)")
                 } else {
                     #expect(
-                        !kind.organicField && kind.rawValue < ShapeKind.cymatics.rawValue,
+                        kind == .mirror
+                            || !kind.organicField && kind.rawValue < ShapeKind.cymatics.rawValue,
                         "seed \(seed), change \(index): \(kind)")
-                    if kind != .none { placed += 1 }
+                    if kind == .tunnel { placed += 1 }
                 }
             }
         }
@@ -275,6 +279,37 @@ extension DirectorTests {
         }
         #expect(free.count > 4, "\(free)")
         #expect(music > 20, "\(music) audio-reactive shapes in 800 changes")
+    }
+
+    /// The kernels a tunnel look may need are those of what it shows: under the treatment its
+    /// walls, on the rebuilt forms' kernel (ADR 0352), with the mingle its twin too, as the
+    /// mirror's planes need it (ADR 0351). Mutation: `needed` taking the raw kind.
+    @Test func aTunnelNeedsTheRebuiltKernel() {
+        for kind in [ShapeKind.tunnel, .mirror] {
+            #expect(
+                SteerKernel.needed([kind, .none], mingle: false).contains(SteerKernel(.rebuilt)))
+            let twins = SteerKernel.needed([kind, .none], mingle: true)
+            #expect(
+                twins.isSuperset(of: [SteerKernel(.rebuilt), SteerKernel(.rebuilt, mingle: true)]))
+        }
+    }
+
+    /// With the rebuilt forms' kernel still compiling or failed, and its twin, no tunnel or
+    /// mirror look is picked, whose treatment would draw its walls or planes on it; with every
+    /// kernel ready both are.
+    @Test func noTunnelOrMirrorWithoutTheRebuiltKernel() {
+        let rebuilt: Set = [SteerKernel(.rebuilt), SteerKernel(.rebuilt, mingle: true)]
+        var picked = 0
+        for seed in UInt32(0)..<40 {
+            let picks = Self.readyPicks(seed: seed) { _ in SteerKernel.all.subtracting(rebuilt) }
+            for (look, _) in picks {
+                #expect(![.tunnel, .mirror].contains(look.formation), "seed \(seed)")
+            }
+            picked +=
+                Self.readyPicks(seed: seed) { _ in SteerKernel.all }
+                .filter { [.tunnel, .mirror].contains($0.0.formation) }.count
+        }
+        #expect(picked > 0, "no tunnel or mirror with every kernel ready")
     }
 
     /// With every steer kernel ready the picks and the mingles are those of a director told

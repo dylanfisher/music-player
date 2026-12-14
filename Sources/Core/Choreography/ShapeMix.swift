@@ -45,6 +45,12 @@ package enum ShapeKind: Int, CaseIterable {
     /// (ADR 0352), every other kind itself.
     var asField: ShapeKind { self == .tunnel ? .walls : self }
 
+    /// The kind this shape shows as, with the organic treatment in (`fields`) or not: under it
+    /// its field form (`asField`); without it itself if it has places, and nothing if not
+    /// (ADR 0351, 0352). The one place the renderer's mix (`ShapeMix.shown`) and the kernels
+    /// the director waits for (`SteerKernel.needed`) both take it from.
+    func shown(fields: Bool) -> ShapeKind? { fields ? asField : hasPlaces ? self : nil }
+
     /// The shapes' radius R as a share of the flock's bounding sphere.
     package static let radiusShare: Float = 0.6
 
@@ -161,10 +167,9 @@ package struct ShapeMix: Equatable {
     /// elsewhere the kinds that have no places dropped (`ShapeKind.hasPlaces`), so a look of
     /// such a kind is as it was before the kind had a field (ADR 0351).
     package func shown(_ held: Set<ShapeKind>, fields: Bool = true) -> ShapeMix {
-        func treated(_ kind: ShapeKind) -> Bool { fields && !held.contains(kind) }
         let entries = [first, second].compactMap { entry -> Entry? in
-            guard treated(entry.kind) else { return entry.kind.hasPlaces ? entry : nil }
-            return Entry(kind: entry.kind.asField, variant: entry.variant, weight: entry.weight)
+            let kind = entry.kind.shown(fields: fields && !held.contains(entry.kind))
+            return kind.map { Entry(kind: $0, variant: entry.variant, weight: entry.weight) }
         }
         guard entries != [first, second] else { return self }
         return ShapeMix(strongestOf: entries)

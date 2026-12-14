@@ -73,8 +73,9 @@ package struct SteerKernel: Hashable, Sendable {
     }
 
     /// Every kernel a flock may step with while its shapes are among `kinds`, in either slot
-    /// at any weight, with the field forms' prominence over 0 or not, and with `mingle`, their
-    /// twins too: what a change among those shapes may need, whatever the blend and the
+    /// at any weight, with the field forms' prominence over 0 or not, each kind as it shows
+    /// then (`ShapeKind.shown`, the tunnel as its walls under the treatment), and with `mingle`,
+    /// their twins too: what a change among those shapes may need, whatever the blend and the
     /// organic treatment do while it eases.
     static func needed(_ kinds: Set<ShapeKind>, mingle: Bool) -> Set<SteerKernel> {
         let slots = Array(kinds.union([.none]))
@@ -85,8 +86,14 @@ package struct SteerKernel: Hashable, Sendable {
                     // A slot of no kind is never up: `ShapeMix` drops its entries.
                     if weights.x > 0 && x == .none || weights.y > 0 && z == .none { continue }
                     for field in [false, true] {
-                        let kinds = SIMD4(Float(x.rawValue), 0, Float(z.rawValue), 0)
-                        let variant = Self.variant(kinds: kinds, weights: weights, field: field)
+                        // A kind that doesn't show is no slot.
+                        let (shownX, shownZ) = (x.shown(fields: field), z.shown(fields: field))
+                        let up = SIMD2<Float>(shownX == nil ? 0 : 1, shownZ == nil ? 0 : 1)
+                        let kinds = SIMD4(
+                            Float((shownX ?? .none).rawValue), 0, Float((shownZ ?? .none).rawValue),
+                            0)
+                        let variant = Self.variant(
+                            kinds: kinds, weights: weights * up, field: field)
                         needed.insert(SteerKernel(variant))
                         if mingle { needed.insert(SteerKernel(variant, mingle: true)) }
                     }

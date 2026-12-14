@@ -72,3 +72,11 @@ are still unformed, left as it is for now.
   walls haven't gathered in any view (`views-hard-12s/`).
 - While a form waits, a look fading into it from a field form keeps the treatment for the field
   form's fade, so the form's size and place still ease (`theFormsSizeAndPlaceEaseThroughAChangeOfLook`).
+- **Readiness.** The director waits for the kernels of what a look shows, not of its raw kind:
+  `ShapeKind.shown` is the one place `ShapeMix.shown` and `SteerKernel.needed` take a kind's
+  shown form from, so a tunnel look waits for the rebuilt forms' kernel as the mirror's does,
+  and while that kernel compiles, or if it failed, no tunnel or mirror look is picked.
+  `theDirectorPicksOnlyWhatsCompiled` readies that kernel with the shapes', since the tunnel,
+  its one shape of places, needs it under the treatment, and that readies the mirror too.
+- **One library.** The rebuilt forms' kernel and its mingle twin share the second library,
+  compiled once on first use; a failure is reported once and leaves both failed.

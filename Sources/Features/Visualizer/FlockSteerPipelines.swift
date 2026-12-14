@@ -74,7 +74,7 @@ final class FlockSteerPipelines: @unchecked Sendable {
                 slots[kernel] = .failed
             }
         }
-        if case .failure(let error) = made {
+        if case .failure(let error) = made, !(error is ReportedWithAnother) {
             report(
                 "the steer kernel \(kernel.variant)\(kernel.mingle ? " with a mingle" : "") "
                     + "didn't compile, so the director never picks what needs it: \(error)")
@@ -83,25 +83,81 @@ final class FlockSteerPipelines: @unchecked Sendable {
 
     /// Compiles a kernel from `library` through Metal's asynchronous calls, which hand the
     /// compile to the system's compiler service, several at once, off every thread of the app.
-    /// The rebuilt forms' kernel (ADR 0351, 0352) first compiles `source` again, with their
-    /// macro, into a library of its own.
+    /// The rebuilt forms' kernels (ADR 0351, 0352), the kernel and its mingle twin, come from
+    /// `source` compiled again, with their macro, into a library of their own, once for both.
     static func compiler(device: MTLDevice, library: MTLLibrary, source: String) -> Compile {
         let library = UncheckedLibrary(library: library)
+        let rebuilt = SharedLibrary { made in
+            device.makeLibrary(source: source, options: FlockPipelines.rebuiltOptions()) {
+                library, error in
+                made(
+                    library.map { .success(UncheckedLibrary(library: $0)) }
+                        ?? .failure(error ?? VisualizerError(description: "no rebuilt library")))
+            }
+        }
         return { kernel, done in
             guard kernel.variant != .rebuilt else {
-                device.makeLibrary(source: source, options: FlockPipelines.rebuiltOptions()) {
-                    rebuilt, error in
-                    guard let rebuilt else {
-                        done(.failure(error ?? VisualizerError(description: "no rebuilt library")))
-                        return
+                rebuilt.use { made in
+                    switch made {
+                    case .success(let library): compile(kernel, from: library, device, done)
+                    case .failure(let error): done(.failure(error))
                     }
-                    compile(kernel, from: UncheckedLibrary(library: rebuilt), device, done)
                 }
                 return
             }
             compile(kernel, from: library, device, done)
         }
     }
+
+    /// A library compiled once, on its first use, for every kernel that uses it: each hears it,
+    /// at once if it's made, or when it is. If it didn't compile, the first to hear gets why,
+    /// and the rest `ReportedWithAnother`, so the failure is reported once and every kernel
+    /// from it is marked failed.
+    ///
+    /// `lock` guards `made`, `started`, `waiting` and `failureHeard`; `make` is immutable.
+    private final class SharedLibrary: @unchecked Sendable {
+        typealias Made = Result<UncheckedLibrary, Error>
+        private let lock = NSLock()
+        private let make: (@escaping @Sendable (Made) -> Void) -> Void
+        private var made: Made?
+        private var started = false
+        private var waiting: [(Made) -> Void] = []
+        private var failureHeard = false
+
+        init(make: @escaping (@escaping @Sendable (Made) -> Void) -> Void) { self.make = make }
+
+        func use(_ hear: @escaping (Made) -> Void) {
+            let (start, ready): (Bool, Made?) = lock.withLock {
+                if let made { return (false, heard(made)) }
+                waiting.append(hear)
+                defer { started = true }
+                return (!started, nil)
+            }
+            if let ready { hear(ready) }
+            if start { make { [self] made in finish(made) } }
+        }
+
+        private func finish(_ made: Made) {
+            let heard = lock.withLock {
+                self.made = made
+                defer { waiting = [] }
+                return waiting.map { ($0, self.heard(made)) }
+            }
+            for (hear, made) in heard { hear(made) }
+        }
+
+        /// What a kernel hears of `made`; called under the lock.
+        private func heard(_ made: Made) -> Made {
+            guard case .failure = made, failureHeard else {
+                if case .failure = made { failureHeard = true }
+                return made
+            }
+            return .failure(ReportedWithAnother())
+        }
+    }
+
+    /// A failure already reported with another kernel's, of a library they share.
+    private struct ReportedWithAnother: Error {}
 
     /// Compiles `kernel` from `library` through Metal's asynchronous calls.
     private static func compile(
