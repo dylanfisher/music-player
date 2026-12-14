@@ -1755,6 +1755,15 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
       first 40 s cut 5 times against the tip's more, the far size held back before the top
       section reads as haze at 30.5 to 32.5 s, and the fog figure rose at 34 to 40 s (0.15 to
       0.22 against 0).
+    - **Fix round on the push** (ADR 0344): the owner's read, the push does not read. The rig
+      floored the pushed distance, and on hard music the floor held the eye out: with the push
+      off, Caspa's Louder's eye stands at 0.763 at 176 s and 0.749 at 192 s, with it the same.
+      The push now scales the floored distance: 0.763 to 0.664 at 192 s (13% nearer), back to
+      0.95 by 194 s. `CameraRigTests.aBuildPushesTheCameraIn` runs with a reach the floor binds
+      on (mutations: no push; the push before the floor; each fails).
+      `AmbienceGPUTests.theLitShareHoldsOnACalmSignal` passes. Stills in
+      `.build/item15/rows/push/` (`sheet-push.png`, the push off on top): the helix nearer
+      and cut wider by the frame at 190 and 192 s; the drop's frames at 193 s and on alike.
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
     - **Implementation plan** (2026-12-13, ADR 0320). The live stereo measure is 99w1's (pan per
       band group, width, onset bias, tested in `LiveAnalyzerTests`); what is missing is the

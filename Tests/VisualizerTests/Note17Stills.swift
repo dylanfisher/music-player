@@ -257,9 +257,11 @@ struct Note17Stills {
                 print(
                     String(
                         format:
-                            "CAMERA FRAME %@ %.1f s build %.3f distance %.3f elevation %.3f roll %.3f",
+                            "CAMERA FRAME %@ %.1f s build %.3f distance %.3f elevation %.3f roll %.3f"
+                            + " eye %.3f",
                         shot.name, seconds, director.build.value, director.cuts.frame.distance,
-                        director.cuts.frame.elevation, director.cuts.frame.roll))
+                        director.cuts.frame.elevation, director.cuts.frame.roll,
+                        (render.renderer.lastStep?.view.z ?? -1) + FlockRenderer.sphereRadius))
                 let pixels = try render.pixels()
                 let name = Self.file(shot, seconds, structure: structure)
                 try FlockClipTests.writePNG(pixels, to: folder.appendingPathComponent(name))

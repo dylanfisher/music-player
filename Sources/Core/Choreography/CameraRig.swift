@@ -143,11 +143,14 @@ package struct CameraRig {
         // view stands in its radii; a drop's compression is framed on the gathered mass.
         let outside = CameraFloor.outside(shape, organic: organic)
         let body = inputs.body
-        let floored = inputs.floor.framed(
-            framed.distance, fieldOfView: inputs.fieldOfView, outside: outside,
-            fill: inputs.floor.fill(
-                nearer: body.nearer, calm: inputs.calm, hardness: body.hardness),
-            compression: inputs.compression)
+        // A build's push (ADR 0318, ADR 0344) acts after the floor, which on hard music
+        // otherwise holds the eye where the push would close in.
+        let floored =
+            inputs.floor.framed(
+                framed.distance, fieldOfView: inputs.fieldOfView, outside: outside,
+                fill: inputs.floor.fill(
+                    nearer: body.nearer, calm: inputs.calm, hardness: body.hardness),
+                compression: inputs.compression) * move.push
         let orientation = held(framed.orientation, dt: inputs.dt, cut: move.cut)
         var camera = FlockCamera(orientation: orientation, distance: inputs.eyeDistance ?? floored)
         (camera.target, camera.roll) = (inputs.target, inputs.roll + move.roll)

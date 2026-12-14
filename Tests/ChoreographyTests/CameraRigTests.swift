@@ -306,10 +306,11 @@ extension DirectorTests {
 }
 
 extension CameraRigTests {
-    /// A build pushes the camera in, through the rig and after the floor: at full preparation
-    /// the eye stands `CameraCuts.buildPush` nearer than without it, frame for frame, while the
-    /// helix shows; the torus knot, read whole, keeps its distance, so the push never puts the
-    /// camera inside it. Mutation: `CameraCuts.built` returns 1, fails.
+    /// A build pushes the camera in, through the rig and after a floor that holds the eye out:
+    /// at full preparation the eye stands `CameraCuts.buildPush` nearer than without it, frame
+    /// for frame, while the helix shows; the torus knot, read whole, keeps its distance, so the
+    /// push never puts the camera inside it. Mutations: `CameraCuts.built` returns 1, fails;
+    /// the push on the distance before the floor, fails.
     @Test func aBuildPushesTheCameraIn() {
         func distances(_ formation: Formation, preparation: Float) -> [Float] {
             var cuts = CameraCuts(seed: 4)
@@ -317,6 +318,8 @@ extension CameraRigTests {
             var inputs = CameraRig.Inputs()
             (inputs.dt, inputs.orbits) = (1 / 60, false)
             inputs.shape.framing = formation.cameraFraming
+            // A reach the floor holds the eye out for, as on hard music.
+            inputs.floor.follow(2 * FlockSpace.sphereRadius, dt: 1 / 60)
             return (0..<240).map { _ in
                 inputs.move = cuts.step(
                     dt: 1 / 60,

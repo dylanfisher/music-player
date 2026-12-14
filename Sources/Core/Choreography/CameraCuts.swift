@@ -23,13 +23,15 @@ package struct CameraCuts {
     /// What the renderer takes each frame: added to the orbit's azimuth and elevation (radians),
     /// what the camera's distance is multiplied by, whether an instant rhythmic jump fired
     /// this frame (after which trails start over), and the roll about the line of sight
-    /// (radians, the calm path's, ADR 0317).
+    /// (radians, the calm path's, ADR 0317), and what the floored distance is multiplied by
+    /// across a build (ADR 0318).
     package struct Frame: Equatable {
         package var angle: Float
         package var elevation: Float
         package var distance: Float
         package var cut: Bool
         var roll: Float = 0
+        var push: Float = 1
 
         package init(angle: Float = 0, elevation: Float = 0, distance: Float = 1, cut: Bool = false)
         {
@@ -406,8 +408,8 @@ package struct CameraCuts {
         let factor = swing + (pushed - swing) * cutting
         frame.distance =
             cutDistance * (factor + (1 - factor) * pathing)
-            * (pushesOnBuilds ? Self.built(moment) : 1)
             * (1 + (CameraShot.Size.far.distance - 1) * moment.pull)
+        frame.push = pushesOnBuilds ? Self.built(moment) : 1
         return frame
     }
 
