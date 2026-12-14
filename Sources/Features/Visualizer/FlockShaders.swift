@@ -519,7 +519,7 @@ enum FlockShaders {
                                     constant FlockUniforms &u, constant Orb *orbs) {
             float3 hue = float3(0.0);
             float total = 1e-4;
-            for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
+            for (uint orb = 0; orb < orbsHued(u); orb++) {
                 float3 offset = stored.xyz - orbs[orb].center.xyz;
                 float near = dot(offset, offset);
                 float weight = orbs[orb].axis.w / (near * near + 1e-4);

@@ -30,6 +30,17 @@ enum SwarmShaders {
             return min(uint(fract(number * 3571.0) * u.species.y), uint(u.species.y) - 1u);
         }
 
+        // How many orbs a particle's light takes its hue from: all of them while the palette
+        // eased to or from shows the orbs' hues (`paletteColor`'s default), none otherwise,
+        // so a palette of its own skips the loop.
+        static uint orbsHued(constant FlockUniforms &u) {
+            uint from = uint(u.palette.x);
+            uint to = uint(u.palette.y);
+            bool fromShows = u.palette.z < 1.0 && from != to;
+            bool hued = to == 0u || to > 9u || (fromShows && (from == 0u || from > 9u));
+            return hued ? uint(u.orbShape.z) : 0u;
+        }
+
         """
 
     /// The functions the steer pass calls and the kernels, after the haze's banks.

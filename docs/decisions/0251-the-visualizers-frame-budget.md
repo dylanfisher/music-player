@@ -1736,6 +1736,41 @@ test plays the tunnel into the landscape too, held to 1e-6 up to the landscape k
 step (8.9e-8). Only the landscape row's digests differ, because the flock is chaotic. The
 landscape's kernel compiled with the wave terrain's code in its place fails both tests.
 
+**Dropped, exact but no gain.** Cymatics and the sub-flocks compiled out of the kernels
+without the audio-reactive code: steer +0.02 on the knot, threads unchanged. The formation
+light pass returning before its reads for a light with no gray: every row within ±0.06 ms.
+
+**Kept: the orbs' hue loop skipped where the palette doesn't show the orbs' hues.** A light
+loops over the orbs (up to 8) for the hue `paletteColor`'s default case takes; the other nine
+palettes never read it. `orbsHued` gives the loop its bound: all the orbs while the palette
+eased to, or the one still easing from, is the hues, none otherwise. Particle positions are
+the same to the bit in all 13 states; the light isn't, as the compiler orders its arithmetic
+otherwise: after 2 s at 2M, 0.01% of lights differ, by one half-float ulp at most (0.13%),
+pixels by 5e-4 at most on a mean of 0.33, and none in the helix. The picture digests of the
+director-run states differ. `aPaletteOfHuesLightsAsBefore` holds a palette eased to the hues
+within a half-float ulp of the hues whatever it eased from, and
+`anEaseWithTheHuesKeepsTheOrbsHues` holds each particle's light within 1% of its two
+palettes' lights mixed at 0.1, 0.5 and 0.9 of the ease, either way; the loop bounded by the
+palette eased to alone fails it. Against the tip at d2f45c6d, three runs a side:
+
+| Row | Before | After |
+|---|---|---|
+| hard 3456×2234 | 8.52 / 9.21 / 9.68, 131 | 8.39 / 9.13 / 10.56, 115 |
+| hard 5120×2880 | 9.53 / 9.93 / 10.20, 240 | 9.39 / 9.80 / 10.62, 240 |
+| burst 3456×2234 | 9.21 / 9.92 / 10.37, 229 | 9.07 / 9.76 / 10.23, 225 |
+| burst 5120×2880 | 10.79 / 11.63 / 12.19, 240 | 10.67 / 11.53 / 12.04, 240 |
+| lightning 3456×2234 | 8.70 / 9.53 / 12.28, 165 | 8.57 / 9.38 / 16.64, 136 |
+| helix 3456×2234 | 9.54 / 10.12 / 10.50, 240 | 9.36 / 9.91 / 10.31, 240 |
+| helix 5120×2880 | 10.83 / 11.24 / 11.42, 240 | 10.63 / 11.05 / 11.25, 240 |
+| cells 5120×2880 | 8.32 / 8.85 / 10.54, 91 | 8.17 / 8.62 / 8.88, 38 |
+| sphere 3456×2234 | 8.93 / 9.77 / 10.60, 222 | 8.75 / 9.53 / 10.12, 191 |
+| sphere 5120×2880 | 10.45 / 11.00 / 11.32, 240 | 10.25 / 10.80 / 11.15, 240 |
+
+The states whose palette is the hues, which still loop, read +0.04 to +0.09 on the mean
+(calm, takeover, macro, shape, landscape, zoom, compress), inside the 0.12 noise floor. The
+worst frames of lightning, hard, zoom and compress each rose in one run of three, single
+spikes.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs

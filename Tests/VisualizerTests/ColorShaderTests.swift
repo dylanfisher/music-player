@@ -368,6 +368,64 @@ import simd
         #expect(emptyLit < 320 * 180 / 10, "\(emptyLit) empty pixels lit")
     }
 
+    /// The lights after one more step, from the same particles, with the palette easing
+    /// `from` to `to` at `share` (`FlockUniforms.palette`).
+    static func easedLights(_ from: Palette, _ to: Palette, share: Float) throws -> [SIMD4<Float>] {
+        let made = try Self.renderer(frames: 60)
+        made.steerUniforms = { $0.palette = SIMD4(from.index, to.index, share, $0.palette.w) }
+        let commands = try #require(made.makeCommandBuffer())
+        made.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        return try made.readLights()
+    }
+
+    /// The largest difference between two sets of lights, in half-float ulps of the larger.
+    static func ulpsApart(_ a: [SIMD4<Float>], _ b: [SIMD4<Float>]) -> Float {
+        zip(a, b).map { pair in
+            (0..<3).map { channel in
+                let (x, y) = (pair.0[channel], pair.1[channel])
+                return abs(x - y) / max(Float(Float16(max(x, y)).ulp), .leastNormalMagnitude)
+            }.max()!
+        }.max()!
+    }
+
+    /// The light takes the orbs' hues wherever the palette eased to is the hues, whatever it
+    /// eased from: a palette of its own skips the orbs' loop (ADR 0251), and the hues' light
+    /// stays within a half-float ulp of the hues' alone.
+    @Test func aPaletteOfHuesLightsAsBefore() throws {
+        let hues = try Self.easedLights(.hues, .hues, share: 1)
+        for from in [Palette.mono, .ember] {
+            let apart = Self.ulpsApart(try Self.easedLights(from, .hues, share: 1), hues)
+            #expect(apart <= 1, "from \(from): \(apart) ulps")
+        }
+    }
+
+    /// An ease between the hues and a palette of its own keeps the orbs' hues for the whole
+    /// ease, either way: each particle's light is its two palettes' lights mixed at the share.
+    /// The orbs' loop bounded by the palette eased to alone left the hues black easing to
+    /// mono.
+    @Test func anEaseWithTheHuesKeepsTheOrbsHues() throws {
+        let hues = try Self.easedLights(.hues, .hues, share: 1)
+        let mono = try Self.easedLights(.mono, .mono, share: 1)
+        for share: Float in [0.1, 0.5, 0.9] {
+            for (from, to) in [(Palette.hues, Palette.mono), (.mono, .hues)] {
+                let eased = try Self.easedLights(from, to, share: share)
+                let (start, end) = from == .hues ? (hues, mono) : (mono, hues)
+                var off: Float = 0
+                var total: Float = 0
+                for index in eased.indices {
+                    let mixed =
+                        Self.rgb(start[index]) + (Self.rgb(end[index]) - Self.rgb(start[index]))
+                        * share
+                    off += simd_length(Self.rgb(eased[index]) - mixed)
+                    total += simd_length(mixed)
+                }
+                #expect(off / total < 0.01, "\(from) to \(to) at \(share): \(off / total)")
+            }
+        }
+    }
+
     @Test func theHarmoniesAreAmongTheLooksTheDirectorPicks() {
         for palette in [Palette.complement, .triad, .shadows] {
             #expect(Palette.picks.contains(palette))
