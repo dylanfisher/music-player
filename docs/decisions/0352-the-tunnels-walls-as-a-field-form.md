@@ -48,7 +48,9 @@ fields' kernel, the guide moved the helix 1.4e-5 from its own kernel in
 `theKernelSwitchIsInvisibleInAFade`.
 
 **The walls await the owner's stills** (`ShapeOrganic.awaitingStills`): the director's tunnel
-keeps its pick and shows its rings until the owner passes them.
+keeps its pick and shows its rings until the owner passes them. The owner passed them, and the
+walls have left the list; noted on passing, on hard music at 12 s, before 06's drop, the walls
+are still unformed, left as it is for now.
 
 ## Alternatives considered
 
@@ -61,11 +63,12 @@ keeps its pick and shows its rings until the owner passes them.
 
 - `OrganicShapeTests.aShapeOfPlacesIsTheSameOnOrOff`, whose one shape was the tunnel, becomes
   `aTunnelWithNoProminenceIsTheOldOne`. It checks that the tunnel is bit for bit its rings with
-  the treatment off at either lever, and with the treatment on while the walls wait.
+  the treatment off at either lever.
   `theTunnelIsItsWallsUnderTheTreatment` (wiring) checks that the walls' kind reaches the kernel
   on the rebuilt forms' kernel. The walls' proportions and their finite draw join the field
-  forms' tests.
+  forms' tests. Once the walls passed their stills, `ShapeOrganicTests.aShapeOfPlacesIsLeftAlone`
+  keeps the attractor alone: the tunnel takes the treatment.
 - Stills in `.build/item11-12/tunnel-forces/`. On hard music at 12 s, before the drop on 06, the
   walls haven't gathered in any view (`views-hard-12s/`).
-- While the walls wait, a look fading into the tunnel from a field form shows the tunnel's
-  rings, since its kind isn't turned into the walls'.
+- While a form waits, a look fading into it from a field form keeps the treatment for the field
+  form's fade, so the form's size and place still ease (`theFormsSizeAndPlaceEaseThroughAChangeOfLook`).

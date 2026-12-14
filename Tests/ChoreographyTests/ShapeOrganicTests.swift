@@ -53,9 +53,10 @@ import Testing
         }
     }
 
-    /// The shapes held by places are left alone, so they draw as they did without it.
-    @Test(arguments: [Formation.tunnel, .attractor])
-    func aShapeOfPlacesIsLeftAlone(_ formation: Formation) {
+    /// The shapes held by places are left alone, so they draw as they did without it: the
+    /// attractor, now that the tunnel's walls (ADR 0352) take the treatment.
+    @Test func aShapeOfPlacesIsLeftAlone() {
+        let formation = Formation.attractor
         var organic = ShapeOrganic(seed: 4)
         organic.draw(for: formation)
         for index in 0..<120 {

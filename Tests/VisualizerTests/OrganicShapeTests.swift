@@ -26,14 +26,12 @@ import simd
 
     /// With the organic treatment's prominence at 0 the tunnel is its old rings of places to the
     /// bit (ADR 0352): the steer pass takes the tunnel's kind, not its walls', and the walls'
-    /// proportions reach nothing it draws. While the walls await the owner's stills
-    /// (`ShapeOrganic.awaitingStills`), a tunnel shown with the treatment on is those same
-    /// rings. Fails if the walls or their proportions reach the kernel untreated, or the
-    /// treatment shows the walls before they are passed.
+    /// proportions reach nothing it draws. Fails if the walls or their proportions reach the
+    /// kernel untreated.
     @Test func aTunnelWithNoProminenceIsTheOldOne() throws {
-        let made = try [(1.0, false), (0, false), (1, true)].map { value, treated in
+        let made = try [1.0, 0].map { value in
             try FlockShapeTests.live(.tunnel, frames: 240, particles: Self.particles) {
-                $0.restingShapes.organic.isOn = treated
+                $0.restingShapes.organic.isOn = false
                 $0.restingShapes.organic.proportions.pinned = .init(ring: 1.6, girth: 1.4)
                 $0.tuning[.shapeProportions] = value
             }
@@ -44,11 +42,9 @@ import simd
             #expect(step.shapeKinds.x == Float(ShapeKind.tunnel.rawValue))
             #expect(step.shapeForm == .zero && step.shapeLook == steps[1].shapeLook)
         }
-        for other in made.dropFirst() {
-            #expect(try made[0].readPositions() == other.readPositions())
-            #expect(try made[0].readVelocities() == other.readVelocities())
-            #expect(try made[0].readLights() == other.readLights())
-        }
+        #expect(try made[0].readPositions() == made[1].readPositions())
+        #expect(try made[0].readVelocities() == made[1].readVelocities())
+        #expect(try made[0].readLights() == made[1].readLights())
     }
 
     /// Under the treatment the tunnel is its walls (ADR 0352): the steer pass takes the walls'

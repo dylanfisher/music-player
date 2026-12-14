@@ -1565,7 +1565,8 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
      - Seen oblique, crossing or inside, never down the axis, framed 0.9 rad off it.
      - Its guide shares the rebuilt forms' kernel with the mirror's planes, renamed from the
        planes' kernel.
-     - Untreated, the old rings, to the bit; the walls await the owner's stills.
+     - Untreated, the old rings, to the bit. The walls waited for the owner's stills; he
+       passed them, noting that hard at 12 s, before the drop, is still unformed.
      - Stills in `.build/item11-12/tunnel-forces/`: before, rings face-on and a nearly
        empty calm frame; after, on calm and on hard at 30 s, a curving tube seen at an angle,
        its mouth dark and its wall lit warm and cool. On hard at 12 s, before 06's drop, the
