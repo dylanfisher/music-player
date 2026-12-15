@@ -44,24 +44,34 @@ extension FlockTrackTests {
     }
 
     /// The summary's lines for the showings: each one's shape, start, seconds to form and
-    /// formed, the median of `offShape` over it, and whether it held the 8 beats that count,
-    /// then the counted share.
+    /// formed, the median of `offShape` over it, its figure in the frame's median (ADR 0381),
+    /// and whether it held the 8 beats that count, then the counted share.
     static func showingsSummary(
-        _ recorder: TimelineRecorder, offShape: [(seconds: Double, off: Float)]
+        _ recorder: TimelineRecorder, offShape: [(seconds: Double, off: Float)],
+        figures: [(seconds: Double, figure: FigureInFrame)]
     ) -> String {
         var text = "showings of shapes (start, to form, formed, held):\n"
         for showing in recorder.showings {
-            let offs = offShape.filter { $0.seconds >= showing.start && $0.seconds < showing.end }
-                .map(\.off).sorted()
+            func within(_ seconds: Double) -> Bool {
+                seconds >= showing.start && seconds < showing.end
+            }
+            let offs = offShape.filter { within($0.seconds) }.map(\.off).sorted()
             let off =
                 offs.isEmpty || !showing.formation.isLibraryShape
                 ? "" : String(format: ", off %.2f R", offs[offs.count / 2])
+            let figure =
+                FigureInFrame.median(of: figures.filter { within($0.seconds) }.map(\.figure)).map {
+                    String(
+                        format: ", figure inside %.2f span %.2f offset %@", $0.inside, $0.span,
+                        $0.offset.map { String(format: "%.2f", $0) } ?? "behind")
+                } ?? ""
             text += String(
-                format: "  %@ at %@: to form %@, formed %.1f s, held %.1f s%@%@\n",
+                format: "  %@ at %@: to form %@, formed %.1f s, held %.1f s%@%@%@\n",
                 showing.formation.rawValue, clock(Float(showing.start)),
                 !showing.formation.isLibraryShape
                     ? "-" : showing.toForm.map { String(format: "%.1f s", $0) } ?? "never",
-                showing.formed, showing.held, off, showing.counted ? "" : " (under 8 beats)")
+                showing.formed, showing.held, off, figure,
+                showing.counted ? "" : " (under 8 beats)")
         }
         let counted = recorder.showings.filter(\.counted).count
         text += "showings counted: \(counted) of \(recorder.showings.count)\n"

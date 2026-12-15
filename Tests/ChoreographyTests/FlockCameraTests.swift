@@ -90,4 +90,25 @@ import simd
         #expect(behind.offset == nil)
         #expect(seen(.zero, distance: 3).span > seen(.zero, distance: 6).span)
     }
+
+    /// A showing's figure is each value's median over its readings (ADR 0381): one reading far
+    /// off moves none of them, a reading behind the camera counts as out of the frame but gives
+    /// no offset, and a showing whose figure was only ever behind the camera has none.
+    @Test func aShowingsFigureIsTheMedianOfItsReadings() throws {
+        let readings = [
+            FigureInFrame(inside: 1, span: 0.6, offset: 0.1),
+            FigureInFrame(inside: 0.9, span: 0.7, offset: 0.2),
+            FigureInFrame(inside: 0.1, span: 3, offset: 1.8),
+            FigureInFrame(inside: 0, span: 0, offset: nil),
+            FigureInFrame(inside: 0.95, span: 0.65, offset: 0.3),
+        ]
+        let median = try #require(FigureInFrame.median(of: readings))
+        #expect(median.inside == 0.9)
+        #expect(median.span == 0.65)
+        #expect(median.offset == 0.3)
+        let behind = FigureInFrame(inside: 0, span: 0, offset: nil)
+        let unseen = try #require(FigureInFrame.median(of: [behind, behind]))
+        #expect(unseen.inside == 0 && unseen.offset == nil)
+        #expect(FigureInFrame.median(of: []) == nil)
+    }
 }

@@ -48,4 +48,24 @@ package struct FigureInFrame: Equatable {
         let middle = clip(center)
         offset = middle.w > 1e-6 ? simd_length(SIMD2(middle.x, middle.y) / middle.w) : nil
     }
+
+    /// A reading of these values, as a median gives it.
+    init(inside: Float, span: Float, offset: Float?) {
+        self.inside = inside
+        self.span = span
+        self.offset = offset
+    }
+
+    /// The readings' median, each value's own (ADR 0381): the share inside and the span over
+    /// every reading, a figure behind the camera counting as out of the frame; the offset over
+    /// the readings in front, nil when none was. Nil for no readings.
+    package static func median(of readings: [FigureInFrame]) -> FigureInFrame? {
+        guard !readings.isEmpty else { return nil }
+        func middle(_ values: [Float]) -> Float? {
+            values.isEmpty ? nil : values.sorted()[values.count / 2]
+        }
+        return FigureInFrame(
+            inside: middle(readings.map(\.inside))!, span: middle(readings.map(\.span))!,
+            offset: middle(readings.compactMap(\.offset)))
+    }
 }

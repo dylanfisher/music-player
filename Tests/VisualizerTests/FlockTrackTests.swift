@@ -135,6 +135,8 @@ struct FlockTrackTests {
         /// A rendered run's held particles' distance from their places, over the radius,
         /// twice a second while one shape is up.
         var offShape: [(seconds: Double, off: Float)] = []
+        /// A rendered run's figure in the frame (ADR 0331), twice a second.
+        var figures: [(seconds: Double, figure: FigureInFrame)] = []
     }
 
     /// The tests' generated stand-ins, by the name `VISUALIZER_TRACK` gives instead of a file.
@@ -165,7 +167,9 @@ struct FlockTrackTests {
         let run = try Self.direct(Self.url)
         let elapsed = Date().timeIntervalSince(started)
         let summary =
-            Self.summary(run) + Self.showingsSummary(run.showings, offShape: run.offShape)
+            Self.summary(run)
+            + Self.showingsSummary(
+                run.showings, offShape: run.offShape, figures: run.figures)
             + String(format: "run took %.1f s\n", elapsed)
         print(summary)
         try summary.write(
@@ -274,6 +278,9 @@ struct FlockTrackTests {
                 let off = try autoreleasepool { try Self.offShape(renderer) }
                 if let off { run.offShape.append((time, off)) }
                 formed = off.map { $0 < Self.formedOff } ?? false
+                if let step = renderer.lastStep {
+                    run.figures.append((time, FigureInFrame(step: step)))
+                }
             }
             _ = run.showings.record(
                 seconds: time, direction: direction, trace: director.trace(direction),

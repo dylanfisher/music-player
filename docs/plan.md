@@ -559,7 +559,10 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
 12. **The rest of 99u: partly landed.** The figure in the frame (ADR 0331, 49fddd31), cymatics as a
     standing wave (ADR 0332, ffbfb03c) and the sub-flocks as forces (ADR 0333, df64b789) landed on
     2026-12-14. The nova as forces did not land (it collapsed the flock on hard techno) and is
-    in flight with item 11. The legibility measures are open.
+    in flight with item 11. The legibility measures: every one rule 16 names existed (ADR 0260,
+    0331) but a showing's figure in the frame, which `FlockTrackTests`' showings summary now
+    gives as each value's median (ADR 0381). Open: the field forms' silhouette, holes and depth
+    against their guides (ADR 0331).
 13. **99u3's third slice: not started**, by its own condition (only if the owner sees mud in a
     mingle in motion).
 14. **The rest of 99v0: partly landed.** A, the beat clock's eased handover (ADR 0299, 25525bcc);
