@@ -590,6 +590,27 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
     (baseline above).
 20. **Landing: not started.** The full gate has not passed end to end.
 21. **Deferred: not started**, by design.
+22. **Snapshots from the tuning panel: not started** (the owner, 2026-12-15). Queued after the
+    gate's fix and the steer pass's bisect, ahead of items 12 and 10. A button in the tuning
+    panel, with a key, in a development build only:
+    - It pauses the song, and asks for a note in a box with Save and Cancel. Cancel saves
+      nothing; both leave the song paused.
+    - Save writes one folder per snapshot under `ListeningMarks.developmentFolder`, in
+      `visualizer-snapshots/`, named by the time taken, never over an existing one. It holds
+      a PNG of the frame as drawn when the button was pressed (taken before the box opens),
+      and one JSON file: the note, the time, the track's path, artist and title, the seconds
+      into it, the commit the build was made from, every tuning value with its default and
+      which ones the owner moved, the look the director holds (formation, field form, the
+      shapes and their blend, the palette, the directed values), the camera (shot, move,
+      position, field of view, the row in force), and the music's reading at that frame
+      (section, energy, calm, tempo, the lead voice).
+    - `scripts/visualizer-snapshots` lists the snapshots newest first, with each one's note,
+      track, time and paths, so that "review the latest snapshots" is one command and then a
+      read of each PNG and JSON. `--since <date>` and a count bound the list.
+    - Tests: the JSON's round trip, the folder's name never reused, Cancel writing nothing, and
+      one wiring test that the button pauses and a Save leaves both files. The frame's capture
+      is judged on one real snapshot. The folder joins AGENTS.md's Boundaries beside the
+      marks, with an ADR.
 
 Detail, item by item (the numbers below are the build-order numbers):
 
