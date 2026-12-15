@@ -482,7 +482,7 @@ forces, the build, the hat, the breath and the release, the score laid from the 
 camera's rig, shots, tiers, patterns, push and plan, the stereo feed, centre mask and voice
 figure, cymatics and the sub-flocks as forces, and the coil family. Three levers landed at
 their default 0 because a measure or a still failed them: Edge Swing, Body Throw and Coil
-Family. Soft speed limits are built and off by default. The full gate has not passed end to
+Family. Soft speed limits are on by default since 2026-12-15. The full gate has not passed end to
 end. The 2026-12-12 results below are still the record of what each item's builders found.
 
 **Build order.** The items below, in the order they were laid out; each line says where the
@@ -520,11 +520,9 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
    and two whole `VisualizerTests` runs (load 55 to 64 on 18 cores). The likeliest cause is
    `theLayersReachTheLanesAfterTheMap`'s two 0.5 s polling loops waiting on the follower's
    unstructured main-actor tasks, which a loaded Mac can overrun; it shares no static state.
-6. **Soft speed limits: built, off by default** (ADR 0294, 519edfb5 to 9962fb06; 40ac124a turned
-   them off). The fix round left them off, and the 2026-12-14 round widened the range of speeds
-   and, with the coast on a hit or calm music (c330e2f7), passes the five claims that failed;
-   Breathe's spread and one claim at Headroom 3 keep the default off. adb6a820 holds the bulk
-   as the hard clamp does; at Headroom 2 one rounding bound keeps it off.
+6. **Soft speed limits: on by default** (ADR 0294, 519edfb5 to 9962fb06, adb6a820), at
+   Headroom 2 since 2026-12-15, the owner allowing the sphere kernel's rounding bound at 7e-6
+   (5.79e-6 measured). Left: a soak on `mbp2021`.
 7. **Nothing jumps in a frame: landed.** Parts 1 and 4 (02e4a921, b925eed5); rain's re-entry
    and the third shape's blend, and streams that stop dead (ADR 0306, d0c6805f to a6263058).
    Left only the "if the owner wants them" mingle and backstop cases.
@@ -1036,6 +1034,14 @@ Landed before the items, on 2026-12-12, to d5c4bc65. `./scripts/check --changed`
    at Headroom 2, the 99th percentile over the pace and the median, off against on: Breathe
    1.93, 0.4633 to 1.95, 0.4668; Incandescent 3.41, 0.2653 to 3.24, 0.2401; Louder 1.90,
    0.5988 to 2.02, 0.5979, which meets the speeds' acceptance.
+
+   Result (2026-12-15): on by default at Headroom 2. The owner, asked whether to loosen the one
+   rounding bound: "yes do this and turn them on". `sphereRounding`'s velocity bound is 7e-6
+   (5.789e-6 measured on this Mac), nothing else changed; `VisualizerTests` with its soak
+   tests, `ChoreographyTests` and `VisualizerCorpusTests` pass with the default on, the tunnel
+   0.1219 and the sphere 0.1245. Speeds, off against on: Breathe 1.93, 0.4640 to 1.94, 0.4695;
+   Incandescent 3.42, 0.2652 to 3.21, 0.2400; Louder 1.91, 0.6056 to 2.03, 0.6063. Stills in
+   `.build/item6/on/sheet.png` in the builder's worktree.
 7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
    Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 landed as ADR 0306 and the rain's re-entry fix.
    An audit found four more places where the picture changes in one frame. One commit each, each

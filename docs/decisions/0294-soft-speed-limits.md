@@ -1,8 +1,8 @@
 # 0294. Soft speed limits relative to the top speed
 
 - **Date:** 2026-12-12
-- **Status:** accepted; off by default (slice 5 turned it on, its fix round off again; on by
-  default is still blocked by Breathe's spread and one claim at Headroom 3, 2026-12-14 below)
+- **Status:** accepted; on by default at Speed Headroom 2 since 2026-12-15 (below; slice 5
+  turned it on, its fix round off again)
 
 ## Context
 
@@ -16,7 +16,7 @@ the top speed, up to the guard: ambient tracks and fields ran too fast with soft
 
 ## Decision
 
-Soft Speed Limits is off by default (slice 5's fix round, below). Off keeps the hard clamp:
+Soft Speed Limits is on by default (2026-12-15, below). Off keeps the hard clamp:
 every change is on the soft path, so with it off the kernel and the director's top speed are as
 before, bit for bit (rule 2).
 
@@ -377,6 +377,35 @@ Headroom 2.5 was not tried: Headroom 2 is not yet green. Speeds at Headroom 2 af
 The calm median is under off's, hard music's 99th percentile above it, and the medians on
 medium and hard within 1% (+0.8%, -0.2%).
 
+## 2026-12-15: on by default
+
+The owner, asked whether to loosen the one rounding bound to turn soft speed limits on: "yes do
+this and turn them on". Soft Speed Limits defaults to on, Speed Headroom stays 2, and the lever
+stays for the hard clamp. `OrganicShapeTests.sphereRounding`'s velocity bound goes from 5e-6 to
+7e-6, the only assertion changed: on this Mac (M5 Max) the sphere's kernel and the fields-only
+one step the velocities 5.789e-6 apart with the default on. The same bound holds
+`theKnotKernelStepsAsTheFieldOnlyOne`. No other test changed: the tests that compare off and on,
+or that hold the hard clamp, already set the lever.
+
+With the default on (this Mac, load 18 to 41), `VisualizerTests` with its soak tests (388
+tests, the 5 standing issues of `eachShapeReadsFromItsFramingCamera`), `ChoreographyTests` (716)
+and `VisualizerCorpusTests` (90) pass. `hardTechnoStaysTightWithoutCollapsing` reads the tunnel
+0.1219 and the sphere 0.1245 against their 0.12 floor.
+
+Speeds (`SoftSpeedCorpus`, `.build/item6/speeds-on-default`): the 99th percentile over the
+pace, then the median in u/s.
+
+| track | off | on |
+|---|---|---|
+| medium, 02 Breathe | 1.93, 0.4640 | 1.94, 0.4695 |
+| calm, 03 Incandescent | 3.42, 0.2652 | 3.21, 0.2400 |
+| hard, 06 Louder | 1.91, 0.6056 | 2.03, 0.6063 |
+
+Stills (`Note17Stills`' director-edge shots, off in the top row and on below, at calm 03 100 s
+and 110 s, medium 02 100 s and 120 s, hard 06 20 s and 30 s, `.build/item6/on/sheet.png`):
+on reads as off. The hard and medium stills are all but the same; on the calm track on shows
+fewer of the bright cyan and green accents and a slightly hazier frame at 110 s.
+
 ## Consequences
 
 - With soft limits on, the director's top speed on calm music is higher than with them off
@@ -390,5 +419,4 @@ medium and hard within 1% (+0.8%, -0.2%).
   to 0.342, sheets 0.235 to 0.317, columns 0.236 to 0.316, against 0.3) and its order fell
   from about 0.6 to about 0.3 (lattice 0.28, cymatics 0.28, shells 0.29, under the 0.3 band).
   The field forms held (helix 0.208, torus 0.193, galaxy 0.220). The cap fixed it.
-- The `.soak` suites that read the steer kernel run with the default, off again after slice 5's
-  fix round; the soft path's figures above were measured with it switched on.
+- The `.soak` suites that read the steer kernel run with the default, on since 2026-12-15.
