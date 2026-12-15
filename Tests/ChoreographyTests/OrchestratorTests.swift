@@ -10,8 +10,8 @@ import Testing
 /// diverges between calm and hard music, and flows through `FlockEvents`.
 @Suite(.largeStack) struct OrchestratorTests {
     static let fps = 60.0
-    /// The panel's values with every orchestrated lever up: Edge Swing's default is 0, which
-    /// gives the director nothing to move (ADR 0330).
+    /// The panel's values with every orchestrated lever up: a lever whose default is 0 gives
+    /// the director nothing to move (ADR 0330).
     static let panel: TuningValues = {
         var base = TuningValues()
         base[.edgeSwing] = 0.8

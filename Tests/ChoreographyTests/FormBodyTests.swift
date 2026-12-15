@@ -246,4 +246,25 @@ import simd
         #expect(FormBody.swung(0.3, swing: -1, by: 0.5) < 0.3)
         #expect(FormBody.swung(0.3, swing: 1, by: 0) == 0.3)
     }
+
+    /// Calm music keeps its edge (ADR 0374): on music the director reads as calm a low
+    /// intensity pushes the edge not at all, on music partly calm less than on hard music,
+    /// which takes the whole push. Fails if the push ignores the calm.
+    @Test func calmMusicKeepsItsEdge() {
+        func pushed(calm: Float) -> Float {
+            var body = FormBody(seed: 3)
+            body.draw()
+            var swing: Float = 0
+            for _ in 0..<(60 * 8) {
+                swing = body.advance(dt: 1.0 / 60, intensity: 0.1, calm: calm).swing
+            }
+            return swing
+        }
+        let calm = pushed(calm: 0.8)
+        let partly = pushed(calm: 0.6)
+        let hard = pushed(calm: 0.1)
+        #expect(calm == 0, "calm music pushed the edge \(calm)")
+        #expect(partly > 0 && partly < hard, "partly calm \(partly), hard \(hard)")
+        #expect(hard > 0.6, "hard music pushed the edge \(hard)")
+    }
 }

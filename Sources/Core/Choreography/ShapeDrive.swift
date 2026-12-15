@@ -255,7 +255,7 @@ package struct ShapeDrive {
                     lean: moment.lean,
                     leanPull: moment.leanPull),
                 formation: moment.formation, mix: shown),
-            body: body.advance(dt: dt, intensity: moment.intensity))
+            body: body.advance(dt: dt, intensity: moment.intensity, calm: moment.calm))
     }
 
     /// The variants each shape draws from: a helix's two or three strands, the knots of the

@@ -547,8 +547,8 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
     0357, 87550297) and a build shows under a field takeover (ADR 0358, e6bc0c3a). Open: the
     breath's flicker on a fast clock (ADR 0357); the breath gives way to a field form (4316a0ef).
 11. **The rest of the form as a body: partly landed.** Edge Swing (ADR 0330, 5aabe735) landed
-    at default 0 because it softened the edge on calm music enough to fail `CellsClumpTests`; a
-    relative version is open. Body Throw (ADR 0334, 1da21782) landed at default 0. The coil family
+    at default 0 because it softened the edge on calm music enough to fail `CellsClumpTests`;
+    scaled by how far the music isn't calm, it is on at 1 (ADR 0374). Body Throw (ADR 0334, 1da21782) landed at default 0. The coil family
     (ADR 0335, a02a5a0a, 7472ff92) landed with its own Coil Family value (ca3a8aef) at default 0,
     because stills at 0.25, 0.5 and 1 all lost the helix's strands. Place off centre was
     measured and not built. Open: the hard-edged ball (the owner, 2026-12-13: "we too often get
@@ -1616,6 +1616,11 @@ and `field-after/`.
         level leaves the edge alone. Tried in
         `.build/item11-12/edge-relative-swing.patch`: cells 0.2721 and shells 0.1980, not yet
         the old figures, since the director's intensity drifts on steady features too.
+      - Result, the swing as far as the music isn't calm (ADR 0374): the push times one less
+        the ambience's calm gate, so calm music keeps each showing's drawn edge and hard
+        music takes the whole swing; Edge Swing's default is 1 again. `CellsClumpTests`
+        passes unchanged: cells 0.2682 and shells 0.1753 with it, 0.2505 and 0.1589 without.
+        Stills in `.build/item11/swing/` (`sheet.png`, off above on).
    2. **Place off centre for a form framed from outside:** a field form seen from its oblique
       or crossing view takes the aim's drift as the ball does, by Form Drift (Look, 0 to 1);
       inside and among views stay unaimed. At 0 the projection is the old one.

@@ -1,7 +1,8 @@
 # 0330. The edge as a range the music moves
 
 - **Date:** 2026-12-13
-- **Status:** accepted
+- **Status:** accepted; the push is scaled by the music's calm and the default is 1 again
+  ([0374](0374-the-edge-swing-as-far-as-the-music-isnt-calm.md))
 
 ## Context
 
@@ -13,7 +14,7 @@ where it was drawn, whatever the music does, and no panel value moves it, agains
 
 ## Decision
 
-**Edge Swing** (Look, 0 to 1, default 0 since the amendment below; ADR 0267 row): the music moves the edge about the
+**Edge Swing** (Look, 0 to 1, default 0 since the amendment below, 1 since ADR 0374; ADR 0267 row): the music moves the edge about the
 showing's drawn softness. `FormBody` eases a push from the director's intensity, which runs 0
 to 1 within the track, over 2 s: `1 - 2 × intensity`, so a quiet stretch pushes the edge softer
 (up to +1) and a loud one harder (down to -1). The renderer's follow eases it over a second

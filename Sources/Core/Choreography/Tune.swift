@@ -441,8 +441,8 @@ package enum Tune: String, CaseIterable {
         // (ADR 0298); the director moves it, most on hard music.
         case .formationLight: Self.number("Formation light", .look, 0...1, 0.8)
         // How far the music moves the edge of the flock's bound from a showing's drawn
-        // softness (ADR 0330); the director moves it, most on calm music.
-        case .edgeSwing: Self.number("Edge swing", .look, 0...1, 0)
+        // softness (ADR 0330), as far as the music isn't calm (ADR 0374); the director moves it.
+        case .edgeSwing: Self.number("Edge swing", .look, 0...1, 1)
         // How far the helix is wound into a coil of coils with beads (ADR 0335); the director
         // moves it, more on calm music.
         case .coilFamily: Self.number("Coil family", .look, 0...1, 0)

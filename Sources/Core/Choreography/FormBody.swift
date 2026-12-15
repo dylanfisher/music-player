@@ -130,9 +130,12 @@ package struct FormBody {
     static let swingSeconds: Float = 2
 
     /// The music's push on the edge at the director's `intensity`, 0 to 1 within the track:
-    /// softer under the middle, harder over it.
-    static func swing(intensity: Float) -> Float {
-        min(max(1 - 2 * intensity, -1), 1)
+    /// softer under the middle, harder over it, as far as the music isn't `calm` (the
+    /// director's, 0 to 1, through the ambience's calm gate, ADR 0374). A steady calm track's
+    /// intensity sits low, and an absolute push there softened its edge all the time, which
+    /// thinned the cells look's clumps; calm music keeps the drawn edge.
+    static func swing(intensity: Float, calm: Float) -> Float {
+        min(max(1 - 2 * intensity, -1), 1) * (1 - TrackCharacter.smooth(calm, Ambience.calmRange))
     }
 
     /// A showing's `softness` moved by the music's `swing` as far as Edge Swing, `by`, 0 to 1,
@@ -280,12 +283,13 @@ package struct FormBody {
     }
 
     /// Steps the drift and the eases `dt`, the music's push on the edge toward the director's
-    /// `intensity`, and returns the frame.
-    package mutating func advance(dt: Float, intensity: Float = 0.5) -> Frame {
+    /// `intensity` on music `calm`, and returns the frame.
+    package mutating func advance(dt: Float, intensity: Float = 0.5, calm: Float = 0) -> Frame {
         let dt = max(dt, 0)
         seconds += dt
         shown.swing +=
-            (Self.swing(intensity: intensity) - shown.swing) * SongCues.share(dt, Self.swingSeconds)
+            (Self.swing(intensity: intensity, calm: calm) - shown.swing)
+            * SongCues.share(dt, Self.swingSeconds)
         shown.aim = aim(at: seconds)
         let showing = SongCues.share(dt, Self.showingSeconds)
         shown.nearer += (drawn.nearer - shown.nearer) * showing

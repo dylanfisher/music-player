@@ -199,9 +199,19 @@ struct Note17Stills {
     }
 
     /// The flock's bound with no formation, for its edge (ADR 0330).
-    static let edges = [("calm", calm), ("hard", hard)].map { label, track in
-        Shot(name: "edge-\(label)", formation: .ribbons, track: track, seconds: [12, 30])
-    }
+    static let edges =
+        [("calm", calm), ("hard", hard)].map { label, track in
+            Shot(name: "edge-\(label)", formation: .ribbons, track: track, seconds: [12, 30])
+        } + [
+            // The relative swing (ADR 0374) over a stretch of each track, the director's looks:
+            // on the hard one its quiet build and the drop at 55 s.
+            Shot(
+                name: "swing-calm", formation: .director, track: calm,
+                seconds: [30, 60, 90, 120, 150, 180]),
+            Shot(
+                name: "swing-hard", formation: .director, track: hard,
+                seconds: [20, 35, 50, 58, 70, 90]),
+        ]
 
     /// Cymatics, the nova and the sub-flocks as forces (ADR 0332 on) on each track.
     static let forces =

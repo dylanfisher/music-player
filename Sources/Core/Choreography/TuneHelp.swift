@@ -655,8 +655,9 @@ extension Tune {
                 + "where their mixed hues added up to gray. 0 leaves their light as it was."
         case .edgeSwing:
             "How far the music moves the edge of the flock from each showing's own softness: "
-                + "softer in a quiet stretch, harder in a loud one. The director gives calm music "
-                + "the most. 0 keeps each showing's edge as it was drawn."
+                + "softer in a quiet stretch, harder in a loud one. Calm music keeps its edge, and "
+                + "the harder the music the more it swings. 0 keeps each showing's edge as it was "
+                + "drawn."
         case .coilFamily:
             "How far the helix's strands are wound round a coil, looped round themselves and "
                 + "clumped into beads. The director gives calm music the most. 0 leaves the "
