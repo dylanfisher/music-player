@@ -86,6 +86,7 @@ steps() {
       scripts/test) printf '%s\n' test-test remote-test ;;
       scripts/remote | scripts/remote-test) echo remote-test ;;
       scripts/check-signature*) echo signature-test ;;
+      scripts/visualizer-snapshots*) echo visualizer-snapshots-test ;;
     esac
     case "$p" in *.md) echo links ;; Sources/*.swift | Tests/*.swift) echo format ;; esac
     case "$p" in Sources/*.swift) printf '%s\n' size trycomment unchecked ;; esac
@@ -364,6 +365,8 @@ run pre-commit-test ./scripts/pre-commit-test
 run test-test ./scripts/test-test
 # scripts/remote syncs, runs and copies back, on localhost as the stand-in host.
 run remote-test ./scripts/remote-test
+# scripts/visualizer-snapshots lists planted snapshots newest first, bounded (ADR 0377).
+run visualizer-snapshots-test ./scripts/visualizer-snapshots-test
 run test      "${test_step[@]}"
 
 for name in ${chosen[@]+"${chosen[@]}"}; do

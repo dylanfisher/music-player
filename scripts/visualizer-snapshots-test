@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Checks scripts/visualizer-snapshots on snapshots planted in a temporary folder: newest first
+# with the track, the time into it, the note and both paths; a count and --since bound the
+# list; a stream with nothing known prints as such; a missing folder fails.
+# ./scripts/check runs it.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+problems=0
+
+fail() {
+  echo "visualizer-snapshots-test: $*" >&2
+  problems=$((problems + 1))
+}
+
+# plant <folder name> <taken> <note> <track JSON or null>
+plant() {
+  mkdir -p "$root/$1"
+  printf 'png' >"$root/$1/frame.png"
+  printf '{"note": "%s", "taken": "%s", "track": %s, "tuning": [], "frame": {"camera": {}}}\n' \
+    "$3" "$2" "$4" >"$root/$1/snapshot.json"
+}
+
+plant 2026-12-14T09-00-00 2026-12-14T09:00:00-10:00 "too dim" \
+  '{"path": "/m/a.flac", "artist": "A", "title": "One", "seconds": 75.25}'
+plant 2026-12-15T14-30-05 2026-12-15T14:30:05-10:00 "the rings read well" '{"title": "Stream"}'
+plant 2026-12-15T14-30-05-2 2026-12-15T14:30:05-10:00 "" null
+mkdir -p "$root/not-a-snapshot"
+
+out=$(TZ=Pacific/Honolulu ./scripts/visualizer-snapshots --folder "$root" 2>&1) || fail "the list failed: $out"
+[ "$(grep -c '^  png:  ' <<<"$out")" = 3 ] || fail "not three snapshots listed: $out"
+[ "$(head -1 <<<"$out" | cut -c1-19)" = "2026-12-15 14:30:05" ] || fail "the newest isn't first: $out"
+[ "$(tail -4 <<<"$out" | head -1)" = "2026-12-14 09:00:00  A – One at 1:15.2" ] ||
+  fail "the oldest isn't last with its track and time: $out"
+grep -qxF "  note: the rings read well" <<<"$out" || fail "a note is missing: $out"
+grep -qxF "  json: $root/2026-12-14T09-00-00/snapshot.json" <<<"$out" || fail "a JSON path is missing: $out"
+grep -qxF "  png:  $root/2026-12-14T09-00-00/frame.png" <<<"$out" || fail "a PNG path is missing: $out"
+grep -q "nothing playing" <<<"$out" || fail "a snapshot with no track isn't said to have none: $out"
+
+out=$(TZ=Pacific/Honolulu ./scripts/visualizer-snapshots 1 --folder "$root" 2>&1) || fail "a count failed: $out"
+[ "$(grep -c '^  png:  ' <<<"$out")" = 1 ] || fail "a count of 1 listed more or less: $out"
+
+out=$(TZ=Pacific/Honolulu ./scripts/visualizer-snapshots --since 2026-12-15 --folder "$root" 2>&1) ||
+  fail "--since failed: $out"
+[ "$(grep -c '^  png:  ' <<<"$out")" = 2 ] || fail "--since kept an earlier snapshot: $out"
+
+./scripts/visualizer-snapshots --folder "$root/missing" >/dev/null 2>&1 && fail "a missing folder didn't fail"
+
+if [ "$problems" -gt 0 ]; then exit 1; fi
+echo "visualizer-snapshots-test: passed"

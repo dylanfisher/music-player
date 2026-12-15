@@ -23,6 +23,7 @@ expect() {
 }
 
 expect 'scripts/install' ''
+expect 'scripts/visualizer-snapshots' 'visualizer-snapshots-test'
 expect 'docs/writing.md' 'links'
 expect 'AGENTS.md' 'agents.md links residue'
 expect 'Sources/Core/Analysis/AnalysisRules.swift' 'arch dupes format size surface trycomment typecheck unchecked'

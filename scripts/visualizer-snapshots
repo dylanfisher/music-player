@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Lists the snapshots taken from the visualizer's tuning panel (ADR 0377), newest first: for
+# each, when it was taken, the track and how far into it, the owner's note, and the paths of
+# its PNG and JSON, so "review the latest snapshots" is this, then a read of each.
+#   ./scripts/visualizer-snapshots [<count>] [--since <date>] [--folder <folder>]
+# <count> bounds the list to the newest that many; --since keeps those taken at or after
+# <date>, local time, as 2026-12-15 or 2026-12-15T14:30. --folder reads another folder than
+# ~/Library/Application Support/MusicPlayerDev/visualizer-snapshots, for the test. Reads only.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+folder="$HOME/Library/Application Support/MusicPlayerDev/visualizer-snapshots"
+count=""
+since=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --since) since="${2:?--since needs a date}" && shift 2 ;;
+    --folder) folder="${2:?--folder needs a folder}" && shift 2 ;;
+    [0-9]*) count="$1" && shift ;;
+    *) echo "usage: ./scripts/visualizer-snapshots [<count>] [--since <date>] [--folder <folder>]" >&2; exit 2 ;;
+  esac
+done
+if [ ! -d "$folder" ]; then
+  echo "no snapshots: $folder isn't there" >&2
+  exit 1
+fi
+
+# The JSON's names are VisualizerSnapshot's, and the files' VisualizerSnapshots' pngName and
+# jsonName.
+python3 -I - "$folder" "$count" "$since" <<'EOF'
+import datetime, json, os, sys
+
+folder, count, since = sys.argv[1], sys.argv[2], sys.argv[3]
+cutoff = None
+if since:
+    try:
+        cutoff = datetime.datetime.fromisoformat(since)
+    except ValueError:
+        sys.exit(f"--since {since} isn't a date, as 2026-12-15 or 2026-12-15T14:30")
+
+snapshots = []
+for name in os.listdir(folder):
+    json_path = os.path.join(folder, name, "snapshot.json")
+    png_path = os.path.join(folder, name, "frame.png")
+    if not os.path.isfile(json_path):
+        continue
+    with open(json_path, encoding="utf-8") as file:
+        snapshot = json.load(file)
+    taken = datetime.datetime.fromisoformat(snapshot["taken"])
+    local = taken.astimezone().replace(tzinfo=None)
+    if cutoff and local < cutoff:
+        continue
+    snapshots.append((taken, local, snapshot, png_path, json_path))
+
+snapshots.sort(key=lambda found: found[0], reverse=True)
+if count:
+    snapshots = snapshots[: int(count)]
+if not snapshots:
+    print("no snapshots" + (f" since {since}" if since else ""))
+for _, local, snapshot, png_path, json_path in snapshots:
+    track = snapshot.get("track")
+    if track:
+        who = f"{track['artist']} – " if track.get("artist") else ""
+        seconds = track.get("seconds")
+        at = f" at {int(seconds // 60)}:{seconds % 60:04.1f}" if seconds is not None else ""
+        playing = f"{who}{track['title']}{at}"
+    else:
+        playing = "nothing playing"
+    print(f"{local:%Y-%m-%d %H:%M:%S}  {playing}")
+    print(f"  note: {snapshot['note'] or '(none)'}")
+    print(f"  png:  {png_path}")
+    print(f"  json: {json_path}")
+EOF
