@@ -72,11 +72,13 @@ package struct ShapeOrganic {
         /// `radii` with the music `calm` of the way to calm, 0 to 1: inside and among the
         /// strands only as calm comes in. On music that isn't calm they stand at the view along
         /// the form, since from inside most of the form is behind and beside the camera and
-        /// the frame is black.
-        func radii(calm: Float) -> Float {
+        /// the frame is black. A `kind` that reaches past that view stands at the oblique
+        /// view's instead (`standsPastAlong`).
+        func radii(calm: Float, kind: ShapeKind = .none) -> Float {
+            let outside = kind.standsPastAlong ? View.oblique.radii : View.along.radii
             switch self {
-            case .among, .inside: View.along.radii + (radii - View.along.radii) * calm
-            case .oblique, .crossing, .along: radii
+            case .among, .inside: return outside + (radii - outside) * calm
+            case .oblique, .crossing, .along: return radii
             }
         }
 
@@ -609,7 +611,7 @@ package struct ShapeOrganic {
         let calmAim = min(max((moment.calm - 0.4) / 0.4, 0), 1)
         // A figure read whole keeps its distance: the journey would take the camera into it.
         let whole = kind.organicWhole
-        let viewRadii = whole ? View.wholeRadii : view.radii(calm: calmness)
+        let viewRadii = whole ? View.wholeRadii : view.radii(calm: calmness, kind: kind)
         let radiiAim =
             whole
             ? viewRadii : viewRadii + (journey.radii(at: journeySeconds) - viewRadii) * calmness
@@ -749,6 +751,17 @@ extension ShapeKind {
     var organicWhole: Bool {
         switch self {
         case .torusKnot, .mobius, .cymatics, .subFlocks, .pillars, .hoops: true
+        default: false
+        }
+    }
+
+    /// Whether this field form reaches past the view along it (`View.along.radii`, 1.1 of its
+    /// radii), so a camera there on music that isn't calm stands inside it and sees a stretch
+    /// of it cut by the frame: the mirror's planes, discs 1.1 radii across, and the tunnel's
+    /// walls, 1.3 radii along their axis each way (ADR 0382).
+    var standsPastAlong: Bool {
+        switch self {
+        case .mirror, .walls: true
         default: false
         }
     }

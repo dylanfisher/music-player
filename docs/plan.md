@@ -576,7 +576,8 @@ item's results:
     piled on the grid's guard; the bound's band (ADR 0346, ea4b80a5, ea94c7b2) took the disc with
     a tenth of the flock at the guard from 2.3% to 1.0% of the time on eight tracks. Place off
     centre was measured and not built. Tracers past a hard edge were built and dropped
-    (d21f0dc3). Open: the flat, evenly lit body that is left on track 24 at 295 s (ADR 0346, not
+    (d21f0dc3). The mirror and the tunnel on hard music are framed from outside the form (ADR
+    0382). Open: the flat, evenly lit body that is left on track 24 at 295 s (ADR 0346, not
     changed); several bands inside a sphere are not built.
 12. **The rest of 99u: partly landed.** The figure in the frame (ADR 0331, 49fddd31), cymatics as a
     standing wave (ADR 0332, ffbfb03c), the sub-flocks as forces (ADR 0333, df64b789) and the nova
@@ -1815,6 +1816,15 @@ and `field-after/`.
        empty calm frame; after, on calm and on hard at 30 s, a curving tube seen at an angle,
        its mouth dark and its wall lit warm and cool. On hard at 12 s, before 06's drop, the
        walls haven't gathered in any view.
+   - Result, the mirror's and the tunnel's framing on hard music (ADR 0382): on 06 at 12 s
+     both showings drew the inside view, which on music that isn't calm stood at the view
+     along, 1.1 radii, inside the planes' 1.1-radius discs and the walls' 1.3 radii of length,
+     so the frame showed the stretch nearest the camera. They stand at the oblique view's 1.5
+     radii there now; calm music still goes inside. Share of the outline inside the frame,
+     before to after: the mirror 0.86 to 0.98 at 12 s and 0.55 to 0.80 at 30 s, the walls
+     0.60 to 0.84 and 0.46 to 0.66. The walls at 12 s are still barely gathered (17% of the
+     flock within a quarter radius of their guide), a matter of their forces before the drop.
+     Stills in `.build/item11/framing/{before,after}/`.
    - Result, the columns' pillars (ADR 0353): under the treatment the columns show as a field
      form of a kind of its own, `ShapeKind.pillars`, their old pull giving way to it.
      - Five (round two: three) pillars on a golden-angle spiral, off any grid, every third thick and the rest

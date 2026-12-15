@@ -56,6 +56,33 @@ import simd
         #expect(ShapeOrganic.View.inside.radii < 1 && ShapeOrganic.inward(radii: 0.35) > 0.99)
     }
 
+    /// On music that isn't calm, the inside view of a form that reaches past the view along
+    /// it, the mirror's planes or the tunnel's walls, stands at the oblique view's radii,
+    /// outside them, and a sphere's still at the view along it (ADR 0382). Fails if the
+    /// mirror or the walls stand at the view along, inside their reach, or if the showing's
+    /// kind doesn't reach the view's radii.
+    @Test(arguments: [
+        (Formation.mirror, ShapeOrganic.View.oblique.radii),
+        (.tunnel, ShapeOrganic.View.oblique.radii), (.sphere, ShapeOrganic.View.along.radii),
+    ])
+    func aFormReachingPastTheViewAlongIsSeenFromOutsideItOnLoudMusic(
+        _ formation: Formation, radii: Float
+    ) {
+        var organic = ShapeOrganic(seed: 4)
+        organic.heldView = .inside
+        organic.draw(for: formation)
+        var frame = ShapeOrganic.Frame.legacy
+        for _ in 0..<Int(20 * 60) {
+            frame = organic.advance(
+                ShapeOrganic.Moment(dt: 1 / 60, intensity: 0.5, calm: 0), formation: formation)
+        }
+        let radius = frame.formRadius(sphereRadius: 1)
+        #expect(frame.follow > 0.99, "follows by \(frame.follow)")
+        #expect(
+            abs(Self.distance(frame) - radii * radius) < 0.01,
+            "\(formation) at \(Self.distance(frame) / radius) radii")
+    }
+
     /// Calm music moves the camera slowly through the form and around it: over 5 minutes of
     /// calm, an obliquely framed sphere is seen from inside and from outside, never as far as
     /// framing it whole (1.74 of its radii), and never faster than half its radius a second.
