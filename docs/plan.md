@@ -562,8 +562,8 @@ item's results:
     shows under a field takeover (ADR 0358, e6bc0c3a). The snare's shear (ADR 0356, 88276fd0)
     was replaced by a throw of each particle (ADR 0370, 41af3e10) after the owner saw the shear
     as a lens effect; a measure of how rigidly an answer moves the flock (a8942b9b) backs it. The
-    camera's punch on a kick is 0 by default (ADR 0373, efd7d13d). Open: the breath's flicker on
-    a fast clock (ADR 0357), in flight.
+    camera's punch on a kick is 0 by default (ADR 0373, efd7d13d). The breath is folded on
+    a fast clock, one breath over 2 beats under 0.4 s, no deeper (ADR 0380).
 11. **The rest of the form as a body: partly landed.** Edge Swing (ADR 0330, 5aabe735) landed
     at default 0 because it softened the edge on calm music enough to fail `CellsClumpTests`;
     scaled by how far the music isn't calm, it is on at 1 (ADR 0374, b59a973c). Body Throw (ADR
@@ -1658,6 +1658,15 @@ beats, 0.00 then 0.00, median 1.14 then 1.05, the camera inside the cloud. Wirin
 flock swells nothing over where it settles, it fails). Half a second across a beat on 05 in
 `/Users/dylanfisher/projects/music-player/.build/item10-rest/round3/breath/`, the 10 s strips in
 `breath-before2/`, `breath-after2/` and, for the first round, `breath-after/`.
+
+Result (the breath on a fast clock, ADR 0380): a beat under 0.4 s takes one breath over 2 of
+the clock's beats, folded by `CameraPattern.Count.stride` as the camera's patterns are, its depth
+still the clock's beat's. The swell's turns between swelling and settling a second, before then
+after: 120 BPM 3.875 and 3.875, 150 BPM 4.875 and 4.875, 180 BPM 5.875 and 2.875; its deepest
+swell is unchanged at each. Tests `theBreathDoesntFlickerOnAFastClock` (mutations: the fold
+removed, 5.875 turns against 120's 3.875; the folded beat as z, a swell of 0.05 against 0.0278)
+and `theBreathAtAnOrdinaryTempoIsOneABeat` (mutation: the fold reaching a beat under 0.43 s, it
+fails at 140 BPM).
 
 Result (round 3, a build under a field takeover, ADR 0358): a field takeover now holds only 0.7
 of the build's rise, so a third of its gather and turn shows, and the same rise given way to

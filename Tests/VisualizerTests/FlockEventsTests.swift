@@ -947,6 +947,55 @@ import simd
             "mean radius \(breathing.radius) swelled against \(settled.radius) settled")
     }
 
+    /// The breath's swell over 8 s of a clock following a grid at `bpm`, at Pulse Breath 1:
+    /// the times a second it turns between swelling and settling, and its most, a share of
+    /// each particle's distance.
+    static func breathSwell(bpm: Float) -> (turns: Float, most: Float) {
+        var clock = BeatClock()
+        let grid = 60 / bpm
+        let seconds: Float = 8
+        var swells: [Float] = []
+        for frame in 0..<Int(seconds / step) {
+            let beat = Double(Float(frame) * step / grid)
+            _ = clock.follow(beat: beat, beatSeconds: grid, dt: step)
+            swells.append(PulseBreath.swelled(Director.breath(1, clock)))
+        }
+        let rates = zip(swells.dropFirst(), swells).map { $0 - $1 }.filter { $0 != 0 }
+        let turns = zip(rates.dropFirst(), rates).filter { ($0 > 0) != ($1 > 0) }.count
+        return (Float(turns) / seconds, swells.max() ?? 0)
+    }
+
+    /// On a clock locked at 180 BPM the breath turns between swelling and settling no more
+    /// often than at 120 (ADR 0380), where a swell and settle on each beat, about 6 turns a
+    /// second, flickered, and it swells no further than the clock's own beat lets it (ADR
+    /// 0357). Fails if the breath isn't folded on a fast clock, or the fold's longer breath
+    /// swells deeper.
+    @Test func theBreathDoesntFlickerOnAFastClock() {
+        let fast = Self.breathSwell(bpm: 180)
+        let ordinary = Self.breathSwell(bpm: 120)
+        #expect(fast.turns <= ordinary.turns, "\(fast.turns) turns a second against \(ordinary)")
+        let deepest = PulseBreath.depth * (60 / 180) / PulseBreath.slowest
+        #expect(fast.most <= deepest * 1.0001, "\(fast.most) against \(deepest)")
+    }
+
+    /// At 90 to 140 BPM the breath is one a beat, its phase the clock's, frame for frame, as
+    /// before the fold (ADR 0380). Fails if the fold reaches a beat of 0.43 s or longer.
+    @Test func theBreathAtAnOrdinaryTempoIsOneABeat() {
+        for bpm: Float in [90, 120, 140] {
+            var clock = BeatClock()
+            let grid = 60 / bpm
+            for frame in 0..<Int(8 / Self.step) {
+                let beat = Double(Float(frame) * Self.step / grid)
+                _ = clock.follow(beat: beat, beatSeconds: grid, dt: Self.step)
+                let breath = Director.breath(0.7, clock)
+                guard breath == SIMD3(0.7, clock.phase, clock.beatSeconds) else {
+                    Issue.record("\(breath) at \(bpm) BPM, the clock's phase \(clock.phase)")
+                    break
+                }
+            }
+        }
+    }
+
     @Test func theDirectorRunsOnlyWhileItsOn() throws {
         let renderer = try renderer()
         try step(renderer, 2)
