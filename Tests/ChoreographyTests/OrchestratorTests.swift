@@ -29,7 +29,13 @@ import Testing
             var out: [Direction] = []
             out.reserveCapacity(600)
             // Step 10 minutes (600 s) at 60 fps, recording 1-second samples and checking every step.
-            var previous: Direction?
+            // The specs' tunes and spans, and each frame's values, are read once; the last
+            // frame's values are the next one's `previous`.
+            let specs = ParameterOrchestrator.specs
+            let tunes = specs.map(\.tune)
+            let ranges = tunes.map(\.range)
+            let spans = ranges.map { Float($0.upperBound - $0.lowerBound) }
+            var previous: [Float]?
             for frame in 0..<Int(600 * Self.fps) {
                 let time = Double(frame) / Self.fps
                 let live = hard ? DirectorTests.hard(time) : DirectorTests.ambient(time)
@@ -37,21 +43,22 @@ import Testing
                     live: live, mode: .live, smoothingSeconds: 0, dt: Double(dt))
                 let direction = director.step(
                     features: features, occupancy: 0.4, dt: dt, base: base)
+                let values = tunes.map { direction.value(of: $0)! }
                 if let prev = previous {
-                    for spec in ParameterOrchestrator.specs {
-                        let a = prev.value(of: spec.tune)!
-                        let b = direction.value(of: spec.tune)!
-                        let span = Float(spec.tune.range.upperBound - spec.tune.range.lowerBound)
+                    for index in specs.indices {
+                        let a = prev[index]
+                        let b = values[index]
+                        let span = spans[index]
                         #expect(
                             abs(b - a) <= 0.5 * span * dt,
-                            "\(spec.tune.rawValue) jumped \(abs(b - a) / (span * dt)) spans/s")
+                            "\(tunes[index].rawValue) jumped \(abs(b - a) / (span * dt)) spans/s")
                         #expect(
-                            Double(b) >= spec.tune.range.lowerBound
-                                && Double(b) <= spec.tune.range.upperBound,
-                            "\(spec.tune.rawValue) out of range: \(b)")
+                            Double(b) >= ranges[index].lowerBound
+                                && Double(b) <= ranges[index].upperBound,
+                            "\(tunes[index].rawValue) out of range: \(b)")
                     }
                 }
-                previous = direction
+                previous = values
                 if frame % 60 == 0 { out.append(direction) }
             }
             return out

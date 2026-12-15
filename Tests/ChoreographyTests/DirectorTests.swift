@@ -227,17 +227,24 @@ import Testing
     /// The steepest step of `tune` over `frames`, in spans a frame, outside the comeback's
     /// window and within it.
     static func steepest(_ tune: Tune, _ frames: [Frame]) -> (outside: Float, within: Float) {
+        steepest(tune, frames, values: frames.map { $0.direction.value(of: tune)! })
+    }
+
+    /// `steepest` with the tune's values at each frame already read.
+    static func steepest(
+        _ tune: Tune, _ frames: [Frame], values: [Float]
+    ) -> (outside: Float, within: Float) {
         let range = tune.range
         let span = Float(range.upperBound - range.lowerBound)
         var outside: Float = 0
         var within: Float = 0
         var comebackUntil = -Double.infinity
-        for (last, frame) in zip(frames, frames.dropFirst()) {
+        for (index, frame) in frames.enumerated().dropFirst() {
             switch frame.direction.event {
             case .entrance?, .cue(.drop)?, .burst?: comebackUntil = frame.time + comebackWindow
             default: break
             }
-            var change = abs(frame.direction.value(of: tune)! - last.direction.value(of: tune)!)
+            var change = abs(values[index] - values[index - 1])
             // The hue goes around the wheel.
             if tune == .baseHue { change = min(change, 1 - change) }
             change /= span
@@ -282,7 +289,7 @@ import Testing
                     Double(value) >= range.lowerBound && Double(value) <= range.upperBound,
                     "\(tune.rawValue) at \(value)")
             }
-            let steepest = Self.steepest(tune, frames)
+            let steepest = Self.steepest(tune, frames, values: values)
             #expect(
                 steepest.outside <= Self.smoothest * dt,
                 "\(tune.rawValue) stepped \(steepest.outside / dt) spans a second")
