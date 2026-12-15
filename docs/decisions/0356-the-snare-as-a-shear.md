@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-14
 - **Status:** accepted; supersedes ADR 0296's sweep (its heard snare, its values and its
-  tracker fix stand)
+  tracker fix stand); its shear superseded by ADR 0370's throw
 
 ## Context
 

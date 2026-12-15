@@ -609,13 +609,45 @@ import simd
             reach(pushed) > reach(unpushed) * 1.01, "\(reach(pushed)) against \(reach(unpushed))")
     }
 
-    /// The snare's shear (ADR 0356) reaches the steer pass through every stage that can hold
-    /// it: a snare the director hears starts a shear that, at its first swing's most, has
-    /// carried what lies above the stored flock's middle along the camera's right the way the
-    /// director's sign gave it and what lies below the other way, in proportion to the height,
-    /// and at Snare Twist 0 the flock moves bit for bit as with no snare heard (rule 2). Fails
-    /// if the renderer drops `snareShear.start`, or the kernel skips `snareShear`.
-    @Test func aHeardSnaresShearSkewsTheStoredFlock() throws {
+    /// The snare's throw (ADR 0370) gives one push and rings not: every step's acceleration
+    /// is along the throw's way, they add up to the speed it throws at, and the speed it lets
+    /// past the top speed only falls once the push is over, to nothing by the throw's end.
+    /// Fails if the throw swings back, as the shear's ring did (ADR 0356).
+    @Test func theSnaresThrowPushesOnceAndRingsNot() {
+        var tuning = TuningValues()
+        tuning[.snareTwistPush] = 1
+        var thrown = SnareThrow()
+        thrown.start(size: -0.5)
+        let camera = FlockCamera(azimuth: 0.3, elevation: 0.2, distance: 4)
+        var given: Float = 0
+        var allowances: [Float] = []
+        for _ in 0..<Int(SnareThrow.seconds / Self.step) {
+            let lanes = thrown.uniform(dt: Self.step, tuning: tuning, camera: camera)
+            thrown.advance(dt: Self.step)
+            #expect(lanes.snare.x >= 0, "a push back of \(lanes.snare.x)")
+            #expect(simd_dot(SIMD3(lanes.way.x, lanes.way.y, lanes.way.z), camera.right) < -0.99)
+            given += lanes.snare.x * Self.step
+            allowances.append(lanes.snare.y)
+        }
+        let most = SnareThrow.speed * FlockSpace.sphereRadius * 0.5
+        #expect(abs(given - most) < 0.01 * most, "\(given) given against \(most)")
+        let peak = allowances.indices.max { allowances[$0] < allowances[$1] }!
+        #expect(zip(allowances[peak...], allowances[peak...].dropFirst()).allSatisfy { $0 >= $1 })
+        #expect(allowances.last! < 0.05 * most)
+        thrown.advance(dt: Self.step)
+        #expect(thrown.uniform(dt: Self.step, tuning: tuning, camera: camera).snare == .zero)
+    }
+
+    /// The snare's throw (ADR 0370) reaches the steer pass through every stage that can hold
+    /// it, and moves particles each their own way, never the body as one sheet: a snare the
+    /// director hears starts a throw that, after its push, has carried the stored flock along
+    /// the camera's right the way the director's sign gave it, but unevenly, so the best
+    /// affine map of where the particles were explains under half of their moves; and at
+    /// Snare Twist 0 the flock moves bit for bit as with no snare heard (rule 2). Fails if the
+    /// renderer drops `snareThrow.start`, if the kernel skips `snareThrow`, or if every
+    /// particle is thrown alike (`snareStrength` 1, no turn aside and no fan), a shift of the
+    /// whole body.
+    @Test func aHeardSnaresThrowMovesParticlesEachTheirOwnWay() throws {
         let snare = DrumReading(
             kick: 0, snare: 0.8, hat: 0, kickConfidence: 0, snareConfidence: 0.5,
             hatConfidence: 0)
@@ -637,8 +669,8 @@ import simd
             if snares, frame % beatFrames == beatFrames / 2 { made.drums = snare }
             return made
         }
-        // Into the shear's first swing, near its most.
-        let after = 2
+        // Past the push, which is over in `SnareThrow.push`.
+        let after = Int((SnareThrow.push / Self.step).rounded(.up)) + 1
         func run(_ strength: Double, snares: Bool = true, frames: Int? = nil) throws -> (
             first: Int?, twist: Float, positions: [SIMD3<Float>], step: FlockUniforms
         ) {
@@ -659,33 +691,23 @@ import simd
             commands.waitUntilCompleted()
             return (first, twist, try positions(made), try #require(made.lastStep))
         }
-        let sheared = try run(1)
-        let first = try #require(sheared.first, "no shear started")
+        let thrown = try run(1)
+        let first = try #require(thrown.first, "no throw started")
         let frames = first + after + 1
         let still = try run(0, frames: frames)
         #expect(still.first == nil)
         #expect(still.positions == (try run(1, snares: false, frames: frames)).positions)
-        let way = SIMD3(sheared.step.snareWay.x, sheared.step.snareWay.y, sheared.step.snareWay.z)
-        let axis = SIMD3(
-            sheared.step.snareAxis.x, sheared.step.snareAxis.y, sheared.step.snareAxis.z)
-        #expect(simd_length(axis) > 0.99, "the shear had ended")
-        // The move along the way from the still run against the height along the axis: its
-        // slope, by least squares, is over half the shear's most at the shear's size, and
-        // nearly every particle well above or below the middle moves its own way.
-        var (moves, heights): ([Float], [Float]) = ([], [])
-        for (moved, held) in zip(sheared.positions, still.positions) {
-            moves.append(simd_dot(moved - held, way))
-            heights.append(simd_dot(held, axis))
-        }
-        let slope =
-            zip(moves, heights).map { $0 * $1 }.reduce(0, +)
-            / heights.map { $0 * $0 }.reduce(0, +)
-        let most = SnareShear.shear * abs(sheared.twist)
-        let far = zip(moves, heights).filter { abs($0.1) > 0.3 * FlockSpace.sphereRadius }
-        let itsWay = Float(far.filter { $0.0 * $0.1 > 0 }.count) / Float(far.count)
+        let way = SIMD3(thrown.step.snareWay.x, thrown.step.snareWay.y, thrown.step.snareWay.z)
+        #expect(simd_length(way) > 0.99, "the throw had ended")
+        let moves = zip(thrown.positions, still.positions).map { $0 - $1 }
+        let along = moves.map { simd_dot($0, way) }
+        let moved = along.filter { abs($0) > 0.01 * FlockSpace.sphereRadius }
+        let itsWay = Float(moved.filter { $0 > 0 }.count) / Float(max(moved.count, 1))
         #expect(
-            slope > 0.5 * most && itsWay > 0.75,
-            "slope \(slope) against a shear of \(most), \(itsWay) of the far particles its way")
+            mean(along) > 0.003 * FlockSpace.sphereRadius && itsWay > 0.75,
+            "a mean move of \(mean(along)) its way, \(itsWay) of the moved its way")
+        let affine = HitStills.rigidity(moves, at: still.positions).affine
+        #expect(affine < 0.5, "an affine map explains \(affine) of the moves")
     }
 
     /// A map whose drop at `buildDrop` s, after a main section, the director prepares for

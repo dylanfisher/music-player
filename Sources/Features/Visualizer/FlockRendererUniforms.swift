@@ -151,7 +151,7 @@ extension FlockRenderer {
             pairing: look.pairing, atOnce: look.orbsAtOnce,
             lean: direction?.stereoPan ?? .zero, along: cameraRight)
         events.advance(dt: dt, tuning: t)
-        snareShear.advance(dt: dt)
+        snareThrow.advance(dt: dt)
         hatSparkle.advance(dt: dt)
         // The kick's hardness, from the panel and, with the director on, the intensity.
         let kick = base.float(.kickHardness) * (direction?.kick ?? 1)
@@ -172,7 +172,7 @@ extension FlockRenderer {
             events.startPart(size: direction.field.part)
             events.startShake(size: direction.field.shake)
             events.startWave(size: direction.kickWave)
-            snareShear.start(size: direction.snareTwist)
+            snareThrow.start(size: direction.snareTwist)
             hatSparkle.start(size: direction.hatSparkle)
         }
         // The low orb's onset, eased over the attack, brightens the picture and narrows the
@@ -329,7 +329,7 @@ extension FlockRenderer {
         (uniforms.thrown, uniforms.thrownPull) = thrownBody.uniforms(
             dt: dt, onset: beat, hardness: kick, lever: t.float(.bodyThrow),
             reach: uniforms.reach.x, right: pose.camera.right, up: pose.camera.up)
-        (uniforms.snare, uniforms.snareWay, uniforms.snareAxis) = snareShear.uniform(
+        (uniforms.snare, uniforms.snareWay, uniforms.snareAxis) = snareThrow.uniform(
             dt: dt, tuning: t, camera: pose.camera)
         encodeBuild(&uniforms, direction, dt: dt, up: pose.camera.up)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)

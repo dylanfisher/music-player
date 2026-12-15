@@ -6,7 +6,7 @@ import Choreography
 /// the line of sight, both growing with the rise, so the body draws in, climbs in the frame and
 /// turns faster toward the drop. At the drop the rise falls to 0 and the release throws the flock out from
 /// the center, as hard as the rise had gathered it, easing out over two beats. Against the
-/// kick's wave and the snare's shear, which pass in a fraction of a second, it acts over the
+/// kick's wave and the snare's throw, which pass in a fraction of a second, it acts over the
 /// build's bars.
 enum BuildRise {
     /// The pull toward the center at a rise of 1, in its distances a second squared.

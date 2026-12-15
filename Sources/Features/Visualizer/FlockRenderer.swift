@@ -239,7 +239,7 @@ final class FlockRenderer {
     var streakSeconds: Float = 1.0 / 60
     var kickPush = KickPush()
     var thrownBody = ThrownBody()
-    var snareShear = SnareShear()
+    var snareThrow = SnareThrow()
     var pulseBreath = PulseBreath()
     var hatSparkle = HatSparkle()
     var huePhase: Float = 0

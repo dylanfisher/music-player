@@ -455,15 +455,16 @@ extension Tune {
                 + "they push. 0 keeps the top speed, so the clamp takes most of the push; 1 lets "
                 + "all of it through."
         case .snareTwist:
-            "On each snare the drums tracker hears, the whole flock is sheared sideways at once, "
-                + "its top one way and its bottom the other, and rings back in a few swings, each "
-                + "snare the other way. Larger on hard music, near nothing on calm. 0 sends none."
+            "On each snare the drums tracker hears, particles are thrown sideways, each its own "
+                + "distance and way, some far and many a little, and the flock takes them back "
+                + "in, each snare the other way. Larger on hard music, near nothing on calm. 0 "
+                + "sends none."
         case .snareTwistPush:
-            "How far the snare's shear carries the flock sideways, times the size Snare Twist "
-                + "gives it. The flock's own forces bring it back. 0 shears none."
+            "How fast the snare throws particles sideways, times the size Snare Twist gives it. "
+                + "The flock's own forces bring them back. 0 throws none."
         case .snareSpeedAllowance:
-            "How much of the speed the snare's shear adds may pass the top speed while it "
-                + "swings. 0 keeps the top speed; 1 lets all of it through."
+            "How much of the speed the snare's throw gives may pass the top speed while it "
+                + "fades. 0 keeps the top speed; 1 lets all of it through."
         case .buildRise:
             "Over a build toward a drop, the flock draws in to its center and winds faster and "
                 + "faster about the line of sight, and at the drop it is let go; under a field's haze "

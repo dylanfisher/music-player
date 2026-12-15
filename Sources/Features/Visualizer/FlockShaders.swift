@@ -656,7 +656,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareShear.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -870,7 +870,7 @@ enum FlockShaders {
             float hit = glowed;
             // A kick's wave, which moves where the particle is drawn, lights the band it
             // compresses (ADR 0286).
-            float glow = max(waveGlow(p, u), snareGlow(p, u));
+            float glow = max(waveGlow(p, u), snareGlow(p, identity, u));
             // A hat jolts a scattered share and lights it (ADR 0326).
             float sparkled = hatShare(identity, u);
             for (uint index = 0; index < shockCount; index++) {
@@ -931,8 +931,8 @@ enum FlockShaders {
             kicked.w += abs(u.kick.z) * length(p);
             // The thrown body's centre's acceleration, so the flock goes with its bound (ADR 0334).
             kicked += u.thrownPull;
-            // The snare's shear skews the flock across the frame (ADR 0356).
-            float4 swept = snareShear(p, u);
+            // The snare's throw casts particles across the frame, each its own way (ADR 0370).
+            float4 swept = snareThrow(p, identity, u);
             acceleration += kicked.xyz + swept.xyz;
             // The build's rise, the drop's throw, the breath and the hat's jolt (ADR 0325-0357).
             acceleration += buildAndBreath(p, identity, sparkled, u, glow);
