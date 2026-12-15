@@ -105,7 +105,7 @@ folder=$root/$(basename "$(pwd)")
 
 # The files to send: what git tracks or would track, as they are in the working tree.
 list=$(mktemp)
-trap 'rm -f "$list" "$list.out"' EXIT
+trap 'rm -f "$list" "$list.out" "$list.sent" "$list.stale"' EXIT
 git ls-files --cached --others --exclude-standard -z | while IFS= read -r -d '' f; do
   if [ -e "$f" ]; then printf '/%s\n' "$f"; fi
 done >"$list"
@@ -118,11 +118,26 @@ if [ -n "$music" ]; then
   exit 1
 fi
 
-# Each listed file and the folders above it; everything else in the copy but .build goes.
+# Each listed file and the folders above it, copied; rsync deletes nothing, since the host's
+# rsync may not honour --delete-excluded (a stale test file stayed and broke the host's build on
+# 2026-12-14). Instead the host's files outside .build and .git are listed, and each one the
+# checkout doesn't list and git doesn't ignore is removed there.
 $ssh "$host" "mkdir -p $(printf %q "$folder")"
-rsync -a --delete --delete-excluded --prune-empty-dirs -e "$ssh" \
-  --filter='P /.build/' --exclude=/.build/ --exclude=/.git --include='*/' --include-from="$list" --exclude='*' \
+rsync -a --prune-empty-dirs -e "$ssh" \
+  --exclude=/.build/ --exclude=/.git --include='*/' --include-from="$list" --exclude='*' \
   ./ "$host:$folder/"
+sort "$list" >"$list.sent"
+$ssh "$host" "cd $(printf %q "$folder") && find . \( -path ./.build -o -path ./.git \) -prune -o ! -type d -print" |
+  sed 's|^\.||' | sort | comm -13 "$list.sent" - | while IFS= read -r f; do
+    case "$f" in /*) ;; *) continue ;; esac
+    case "$f/" in */../*) continue ;; esac
+    git check-ignore -q --no-index -- "${f#/}" || printf '%s\0' "${f#/}"
+  done >"$list.stale"
+if [ -s "$list.stale" ]; then
+  $ssh "$host" "cd $(printf %q "$folder") && xargs -0 rm -f --" <"$list.stale"
+fi
+# Folders the removal left empty.
+$ssh "$host" "cd $(printf %q "$folder") && find . \( -path ./.build -o -path ./.git \) -prune -o -type d -empty -not -path . -print0 | xargs -0 rmdir 2>/dev/null; true"
 
 for send in ${sends[@]+"${sends[@]}"}; do
   $ssh "$host" "mkdir -p $(printf %q "$folder/.build/$(dirname "$send")")"

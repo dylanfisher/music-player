@@ -12,7 +12,8 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 copy=$root/$(basename "$(pwd)")
 planted=remote-test-planted.flac
-trap 'rm -rf "$root" .build/remote/localhost "$planted" .build/remote-test-send' EXIT
+gone=docs/remote-test-gone.md
+trap 'rm -rf "$root" .build/remote/localhost "$planted" .build/remote-test-send "$gone"' EXIT
 problems=0
 
 fail() {
@@ -49,6 +50,19 @@ out=$(./scripts/remote --back out/said.txt localhost \
 ./scripts/remote localhost exit 3 >/dev/null 2>&1
 status=$?
 [ "$status" = 3 ] || fail "a command's status 3 came back as $status"
+
+# A file the checkout had and then lost is gone from the copy after the next sync, in a folder
+# that stays; a file git ignores, and the host's .build, are left alone.
+echo gone >"$gone"
+./scripts/remote localhost true >/dev/null 2>&1 || fail "a sync with a new file failed"
+[ -e "$copy/$gone" ] || fail "the new file didn't reach the copy"
+touch "$copy/.swiftpm-ignored.key" "$copy/.build/kept/again"
+rm "$gone"
+./scripts/remote localhost true >/dev/null 2>&1 || fail "a sync after a removal failed"
+[ ! -e "$copy/$gone" ] || fail "a file removed from the checkout stayed in the copy"
+[ -e "$copy/.swiftpm-ignored.key" ] || fail "the sync removed a file git ignores"
+[ -e "$copy/.build/kept/again" ] || fail "the sync removed a file in the host's .build"
+[ -f "$copy/AGENTS.md" ] || fail "the sync removed a file the checkout has"
 
 # ssh is told to give up on a host that stops answering, not to wait on a dead connection.
 printf '#!/usr/bin/env bash\necho "$*" >>"%s/ssh-args"\nexec %s "$@"\n' "$root" "${REMOTE_SSH:-ssh}" >"$root/record-ssh"
