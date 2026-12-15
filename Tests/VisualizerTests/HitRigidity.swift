@@ -72,25 +72,35 @@ extension HitStills {
             features = CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps)
             (map, track, seed) = (loaded.cache.map, loaded.identity, loaded.seed)
         }
-        let from =
+        let asked =
             Self.environment["VISUALIZER_HIT_AT"].flatMap(Double.init) ?? (id == "bar" ? 10 : 30)
-        // Every frame is drawn and waited for, so the director hears the GPU's counts at the
-        // same frames in each run and the runs step alike. A first run finds the event's
-        // first frame.
-        var start: Int?
-        var before = true
-        let probe = try CorpusRender(
-            particles: Self.particles, track: track, seed: seed, map: map)
-        _ = try probe.run(
-            features: features, framesPerSecond: Self.fps, last: Int((from + 20) * Self.fps),
-            draws: { _ in true }, holds: { _ in true },
-            onStep: { frame, _ in
-                guard start == nil, let direction = probe.renderer.direction else { return }
-                let now = event.starts(direction)
-                if now, !before, Double(frame) / Self.fps >= from { start = frame }
-                before = now
-            })
-        let first = try #require(start, "no \(name) within 20 s of \(from) s")
+        // The event's first frame at or after `asked`, by a run that draws nothing.
+        func firstEvent(after from: Double, draws: Bool, last: Int? = nil) throws -> Int? {
+            var start: Int?
+            var before = true
+            let probe = try CorpusRender(
+                particles: Self.particles, track: track, seed: seed, map: map)
+            _ = try probe.run(
+                features: features, framesPerSecond: Self.fps, last: last,
+                draws: { _ in draws }, holds: { _ in draws },
+                onStep: { frame, _ in
+                    guard start == nil, let direction = probe.renderer.direction else { return }
+                    let now = event.starts(direction)
+                    if now, !before, Double(frame) / Self.fps >= from { start = frame }
+                    before = now
+                })
+            return start
+        }
+        // A run that draws nothing steps apart from one that draws every frame, but finds
+        // about when the event comes, so the run that does draw every frame need not search
+        // the whole track. Every frame is drawn and waited for in the runs measured, so the
+        // director hears the GPU's counts at the same frames in each and they step alike.
+        let near = try #require(
+            try firstEvent(after: asked, draws: false), "no \(name) after \(asked) s")
+        let from = max(asked, Double(near) / Self.fps - 2)
+        let first = try #require(
+            try firstEvent(after: from, draws: true, last: Int((from + 20) * Self.fps)),
+            "no \(name) within 20 s of \(from) s")
         let frames = [first - 1] + Self.rigidFrames.map { first + $0 }
         let last = frames.max()! + 1
         // The two runs: positions and pictures at the strip's frames.
