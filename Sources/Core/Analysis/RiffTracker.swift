@@ -58,6 +58,12 @@ struct RiffTracker {
     static let standing: ClosedRange<Float> = 0.1...0.25
     /// The lags half a beat off the beat's, in sixteenths: 0.5, 1.5 and 2.5 beats.
     static let offLagSteps = [2, 6, 10]
+    /// The lags in steps whose matches are kept: the figure's search, centered, at each lag
+    /// and half a beat off them, and the plain match at one step (the variety) and at each lag
+    /// (where the steps stop matching).
+    static let lagSteps = lagBeats.map { $0 * stepsPerBeat }
+    static let centeredLags = lagSteps + offLagSteps
+    static let plainLags = [1] + lagSteps
     /// The twelve pitch classes' lanes of a chroma.
     static let classes = SIMD16<Float>(repeating: 1).replacing(
         with: 0, where: SIMD16<Int32>(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15) .>= 12)
@@ -91,6 +97,12 @@ struct RiffTracker {
     private var changeSteps = [Int](repeating: 0, count: windowBeats * stepsPerBeat)
     /// Each lag's mean match this step.
     private var lagMatches = [Float](repeating: 0, count: lagBeats.count)
+    /// The match of each step with the one `lag` steps before it, made once when the step
+    /// is pushed: at `lane * ringSteps + slot` of the newer step, a lane for each of
+    /// `centeredLags` and `plainLags`. A step's pair never changes while both are in the ring.
+    private var centeredMatches = [Float](
+        repeating: 0, count: centeredLags.count * ringSteps)
+    private var plainMatches = [Float](repeating: 0, count: plainLags.count * ringSteps)
 
     init() {}
 
@@ -141,12 +153,17 @@ struct RiffTracker {
         {
             reading.onset = true
         }
-        ring[filled % Self.ringSteps] = step
+        let slot = filled % Self.ringSteps
+        ring[slot] = step
+        for (lane, lag) in Self.centeredLags.enumerated() where filled >= lag {
+            centeredMatches[lane * Self.ringSteps + slot] = Self.match(
+                step, ring[(filled - lag) % Self.ringSteps], centered: true)
+        }
+        for (lane, lag) in Self.plainLags.enumerated() where filled >= lag {
+            plainMatches[lane * Self.ringSteps + slot] = Self.match(
+                step, ring[(filled - lag) % Self.ringSteps])
+        }
         filled += 1
-    }
-
-    private func step(_ back: Int) -> Step {
-        ring[(filled - 1 - back) % Self.ringSteps]
     }
 
     /// How alike two steps are, 0 to 1: their chroma's cosine, and with both melodies
@@ -160,11 +177,17 @@ struct RiffTracker {
         return 0.25 * chroma + (abs(a.key - b.key) < 0.5 ? 0.75 : 0)
     }
 
-    /// The mean match of the last `count` steps with those `lag` steps before each.
-    private func meanMatch(lag: Int, count: Int, centered: Bool = false) -> Float {
+    /// The kept match of the step `back` steps before the newest, in `lane` of `matches`.
+    private func kept(_ matches: [Float], _ lane: Int, _ back: Int) -> Float {
+        matches[lane * Self.ringSteps + (filled - 1 - back) % Self.ringSteps]
+    }
+
+    /// The mean of the last `count` steps' kept matches in `lane` of `matches`, added newest
+    /// first.
+    private func meanMatch(_ matches: [Float], lane: Int, count: Int) -> Float {
         var sum: Float = 0
         for back in 0..<count {
-            sum += Self.match(step(back), step(back + lag), centered: centered)
+            sum += kept(matches, lane, back)
         }
         return sum / Float(count)
     }
@@ -176,15 +199,18 @@ struct RiffTracker {
             let lag = beats * Self.stepsPerBeat
             guard filled >= Self.trustedCycles * lag + 1 else { break }
             lagMatches[index] = meanMatch(
-                lag: lag, count: min(filled - lag, window), centered: true)
+                centeredMatches, lane: index, count: min(filled - lag, window))
             trusted += 1
         }
         // The baseline: the match half a beat off the beat's lags, where a figure on the beat
         // doesn't line up and a held sound or one key's notes still do.
         var baseline: Float = 0
         var offCount = 0
-        for lag in Self.offLagSteps where filled >= Self.trustedCycles * lag + 1 {
-            baseline += meanMatch(lag: lag, count: min(filled - lag, window), centered: true)
+        for (offIndex, lag) in Self.offLagSteps.enumerated()
+        where filled >= Self.trustedCycles * lag + 1 {
+            baseline += meanMatch(
+                centeredMatches, lane: Self.lagBeats.count + offIndex,
+                count: min(filled - lag, window))
             offCount += 1
         }
         baseline /= Float(max(offCount, 1))
@@ -215,7 +241,8 @@ struct RiffTracker {
         }
         let lag = figure * Self.stepsPerBeat
         let count = min(filled - lag, window)
-        let variety = 1 - meanMatch(lag: 1, count: min(filled - 1, Self.varietySteps))
+        let variety =
+            1 - meanMatch(plainMatches, lane: 0, count: min(filled - 1, Self.varietySteps))
         reading.figureBeats = Float(figure)
         reading.figureConfidence =
             smoothstep(Self.figureMatch.lowerBound, Self.figureMatch.upperBound, figureMatch)
@@ -223,18 +250,19 @@ struct RiffTracker {
             * smoothstep(Self.variety.lowerBound, Self.variety.upperBound, variety)
         // Where the steps stop matching at the figure's lag, oldest first, as steps from the
         // window's start.
+        let lane = 1 + Self.lagBeats.firstIndex(of: figure)!
         var changes = 0
         var wasMatched = true
         for back in stride(from: count - 1, through: 0, by: -1) {
-            let matched = Self.match(step(back), step(back + lag)) >= Self.changeMatch
+            let matched = kept(plainMatches, lane, back) >= Self.changeMatch
             if wasMatched && !matched {
                 changeSteps[changes] = count - 1 - back
                 changes += 1
             }
             wasMatched = matched
         }
-        let newest = Self.match(step(0), step(lag)) < Self.changeMatch
-        let before = count > 1 && Self.match(step(1), step(1 + lag)) >= Self.changeMatch
+        let newest = kept(plainMatches, lane, 0) < Self.changeMatch
+        let before = count > 1 && kept(plainMatches, lane, 1) >= Self.changeMatch
         reading.changed = newest && before && reading.figureConfidence > 0
         reading.changeBeats = 0
         reading.changeConfidence = 0

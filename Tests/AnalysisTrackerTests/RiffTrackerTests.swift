@@ -36,6 +36,56 @@ import Testing
         return made
     }
 
+    /// A hash of every hop's beat and reading, each field's exact bits, in order (FNV-1a).
+    static func digest(_ readings: [(beat: Double, RiffReading)]) -> UInt64 {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        func mix(_ value: UInt64) {
+            for shift in stride(from: 0, to: 64, by: 8) {
+                hash = (hash ^ ((value >> UInt64(shift)) & 0xff)) &* 0x100_0000_01b3
+            }
+        }
+        for (beat, reading) in readings {
+            mix(beat.bitPattern)
+            mix(UInt64(reading.figureBeats.bitPattern))
+            mix(UInt64(reading.figureConfidence.bitPattern))
+            mix(UInt64(reading.changeBeats.bitPattern))
+            mix(UInt64(reading.changeConfidence.bitPattern))
+            mix(reading.changed ? 1 : 0)
+            mix(reading.onset ? 1 : 0)
+            mix(reading.inSeconds ? 1 : 0)
+        }
+        return hash
+    }
+
+    /// The readings are the same to the bit as they were when the tracker compared every pair
+    /// of steps afresh each step: `expected` were taken from that code, by running this test
+    /// on it and printing `digest` for each signal, before the tracker cached its matches.
+    @Test func theReadingsKeepTheirExactValues() {
+        let signals: [(String, [Float], Bool, UInt64)] = [
+            (
+                "changing",
+                Self.figure([0, 3, 7, 12], roots: [57, 60, 55, 62], changeBeats: 4, seconds: 40),
+                true,
+                7_012_801_687_876_916_597
+            ),
+            (
+                "steady",
+                Self.figure([0, 3, 7, 12, 15, 12, 7, 3], roots: [57], changeBeats: 4, seconds: 20),
+                true,
+                3_090_564_112_724_570_145
+            ),
+            (
+                "seconds",
+                Self.figure([0, 3, 7, 12], roots: [57, 60], changeBeats: 4, seconds: 30), false,
+                2_915_423_509_445_357_571
+            ),
+        ]
+        for (name, samples, beats, expected) in signals {
+            let digest = Self.digest(Self.run(samples, beats: beats))
+            #expect(digest == expected, "\(name)")
+        }
+    }
+
     /// A one-beat figure moved to a new root every 4 beats: the figure is 1 beat and it
     /// changes every 4, each trusted only after three of its cycles.
     @Test func aFigureThatChangesEveryFourBeats() {
