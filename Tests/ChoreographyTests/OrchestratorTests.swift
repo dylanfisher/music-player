@@ -16,6 +16,7 @@ import Testing
         var base = TuningValues()
         base[.edgeSwing] = 0.8
         base[.coilFamily] = 0.8
+        base[.cameraPunch] = 0.04
         return base
     }()
 
