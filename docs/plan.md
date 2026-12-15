@@ -533,8 +533,10 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
 9. **99v-c, the drivers: partly landed.** The synth layer reads the melody tracker (4b7b6768),
    the riff steps at its figure's changes (e2a7c983), the corpus run for the lead rows
    (df65c89e), and the melody's path (9a46a4fd, ADR 0271) with Melody Path at default 0 until its
-   stills are judged. Left: that judgment, and the sweep and the surge, which still never lead
-   on real music.
+   stills are judged. Left: the owner's judgment of the Melody Path stills (sheets under
+   `.build/item9/melody/` in the item's worktree). The sweep and the surge never lead, measured
+   on 2026-12-14 and left as they are: their trackers' caps, pinned by three tests, keep them
+   under the floor, and where the sweep reads at its cap nothing sweeps (detail below).
 10. **The pulse, the drums and the build made to read: partly landed.** Measure (3a80c5a5), the
     kick as a wave and a thump (ADRs 0286 and 0292, af6d004a, 14716d71), the snare's twist and
     sweep (ADR 0296, 0ff17c15, 8ea50b66), the build's rise (ADR 0325, 8e5e2faa, 895b1f33), the
@@ -1152,6 +1154,26 @@ Landed before the items, on 2026-12-12, to d5c4bc65. `./scripts/check --changed`
       (`VISUALIZER_TRACKERS`), read only, on the tracks the notes name (TMA3, Harry Hunt,
       Göttsching, Josh Wink). A cap or a scale in the driver is fixed; a cause in the
       analysis is reported with its figures and left.
+      **Result (2026-12-14), nothing changed in the driver or the analysis.** The trackers'
+      run, with the timeline now carrying the resonance's median a second, its 2 s extent,
+      the level and four on the floor, over Wormhole, TMA3 and Harry Hunt (Göttsching, Higher
+      State and four more were cut for time). The sweep is at or over half its cap on 9 of
+      Wormhole's 501 s, 616 of TMA3's 1348 and 186 of Harry Hunt's 304; on 606 of TMA3's 616 the
+      extent is 1.5 octaves or more (median 3.7) while the second's median resonance holds at
+      290 to 340 Hz. The extent is the min to max of the followed resonance, so a hop that
+      reads another harmonic counts as a sweep of several octaves in 2 s, which no filter
+      does. Sampled firings, one each 40 s: TMA3 40, 80, 124 s at 336/327/333, 335/331/334,
+      338/328/334 Hz (2 s before, at, 2 s after), extent 1.8; 164 to 285 s at 290 to 314 Hz,
+      extent 3.5 to 3.9; Harry Hunt 40 to 286 s jumping 317 to 1666 Hz, extent 1.2 to 3.0;
+      Wormhole 188 and 489 s at 1400 Hz steady, extent 2.2 and 1.1. None is a filter or pitch
+      rising over bars. The surge: Wormhole holds four on the floor on 469 of 501 s and never
+      surges, because the riff never leads a second before; TMA3 and Harry Hunt have no beat
+      grid. Both caps are under the floor on purpose (`SweepReading.trust`,
+      `DrumTracker.kickTrust`), and `theSweepCannotLead`, `theSweepUnderItsFloorNeverLeads` and
+      `theSurgeUnderItsFloorNeverLeads` pin them, so lifting either needs the owner. What would
+      have to come first: the sweep's extent read robustly (a percentile range, or the
+      second's medians over bars) and checked on Higher State's sweeps; the surge read as a
+      swell in level over beats rather than a kick after a riff.
    4. **The melody's path** (slice 6): a force in the steer pass that a few percent of the
       particles gather toward, round a point the place's lead's key gives on `PitchMap`'s
       diagonal inside the flock, with a wide, noisy core and no line (organic, not drawn).
