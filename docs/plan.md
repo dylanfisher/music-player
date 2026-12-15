@@ -554,7 +554,8 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
     measured and not built. Open: the hard-edged ball (the owner, 2026-12-13: "we too often get
     the hard edged circle"), measured at about 10% of the time over 11 corpus tracks and not yet
     bounded, with a second round in flight; the nova as forces is in flight; several bands inside
-    a sphere and tracers past a hard edge are not built.
+    a sphere are not built; tracers past a hard edge were built and dropped (the owner's disc is
+    the grid's guard, which they cannot pass).
 12. **The rest of 99u: partly landed.** The figure in the frame (ADR 0331, 49fddd31), cymatics as a
     standing wave (ADR 0332, ffbfb03c) and the sub-flocks as forces (ADR 0333, df64b789) landed on
     2026-12-14. The nova as forces did not land (it collapsed the flock on hard techno) and is
@@ -1652,6 +1653,16 @@ and `field-after/`.
    - **Several bands inside a sphere and tracers past a hard edge, not built here:** the band
      the owner saw is not pinned to a source yet, and the tracers' escape needs the framed
      reach measured without them first. Each is its own slice.
+   - **Tracers past a hard edge, built and dropped (2026-12-15):** a few particles, each on a
+     timer of its own, pushed along their way and out past the bound's wall, faster than the
+     flock and held less by the bound's spring and band, a force in the steer kernel. On the
+     stills (track 24 at 284 to 285 s with the wall held, 5% of the flock as tracers, push 8,
+     reach 0.35 of the wall past it) lit share moved 0.004 to 0.006 and nothing crossed the
+     rim. The hard-edged disc the owner sees is the grid's guard, at 0.98 of the grid's half
+     width, where the steer kernel clamps a particle and the edge brake slows it from 0.75;
+     tracers acting at the bound's wall, about 1.0 to 1.2, cannot pass it. The edge band (ADR
+     0346) is what removes that disc. A version acting at the guard needs a decision on
+     letting particles past the grid first.
    - **The coil family, built** as the helix's guide in `organicField`: its axis wound round a
      coil (`organicG.xy`), each strand looped round itself (`organicG.zw`), the wells swelling
      into beads that travel along it (`organicF.w`), all under the Shape Proportions lever,
