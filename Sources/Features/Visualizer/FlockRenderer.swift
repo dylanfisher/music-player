@@ -196,6 +196,8 @@ final class FlockRenderer {
     var songPosition: SongPosition?
     /// What the director gave the last frame, nil with it off.
     var direction: Direction?
+    /// The camera the last frame was drawn from, for a snapshot (ADR 0377).
+    var pose: CameraRig.Pose?
     /// A second target the frame's tone pass also draws into, at another headroom: a clip's
     /// HDR picture of the frame its SDR one shows (ADR 0273). Nil for none.
     var secondTone: (target: MTLTexture, headroom: Float)?

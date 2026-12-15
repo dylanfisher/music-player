@@ -101,6 +101,17 @@ fi
   -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" \
   -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $tool" "$app/Contents/Info.plist"
 
+# The commit the build was made from, with -dirty when tracked files differ from it, for the
+# visualizer's snapshots (ADR 0377); the key is declared once, in Swift. None outside a checkout.
+commit_key=$(sed -n 's/^    public static let commitKey = "\(.*\)"$/\1/p' Sources/Core/Choreography/VisualizerSnapshots.swift)
+if [ -z "$commit_key" ]; then
+  echo "couldn't read commitKey from Sources/Core/Choreography/VisualizerSnapshots.swift" >&2; exit 1
+fi
+if commit=$(git rev-parse HEAD 2>/dev/null); then
+  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then commit="$commit-dirty"; fi
+  /usr/libexec/PlistBuddy -c "Add :$commit_key string $commit" "$app/Contents/Info.plist"
+fi
+
 # Ad-hoc signature with the hardened runtime; see ADR 0025, distribution included.
 # A debug bundle also gets get-task-allow so lldb can attach; a release one is checked for it.
 # The tool is signed first, the same way, because the app's signature seals it.

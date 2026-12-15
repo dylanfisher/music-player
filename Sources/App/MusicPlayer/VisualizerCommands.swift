@@ -1,6 +1,7 @@
 import Analysis
 import Choreography
 import Commands
+import Foundation
 import Log
 import Settings
 import Visualizer
@@ -46,6 +47,8 @@ extension AppDelegate {
                 },
                 position: { [weak self] in await self?.engine?.playedPosition() }),
             marks: Self.listeningMarks,
+            snapshots: Self.visualizerSnapshots,
+            pausePlayback: { [weak self] in self?.dispatcher?.run(.pause) },
             savedTuning: SavedTuning(
                 current: settings?[\.visualizerTuning].lines ?? [],
                 presets: settings?[\.visualizerTuningPresets].presets ?? [:]),
@@ -71,6 +74,21 @@ extension AppDelegate {
     static var listeningMarks: ListeningMarks? {
         #if DEBUG
             MusicPlayer.value(after: .home) == nil ? .standard : nil
+        #else
+            nil
+        #endif
+    }
+}
+
+extension AppDelegate {
+    /// Where a snapshot from the tuning panel is saved (ADR 0377): as the marks, only in a
+    /// development build and never under `--home`, with the commit `scripts/bundle` recorded.
+    static var visualizerSnapshots: VisualizerSnapshots? {
+        #if DEBUG
+            MusicPlayer.value(after: .home) == nil
+                ? .standard(
+                    commit: Bundle.main.object(forInfoDictionaryKey: VisualizerSnapshots.commitKey)
+                        as? String) : nil
         #else
             nil
         #endif

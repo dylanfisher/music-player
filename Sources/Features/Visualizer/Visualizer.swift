@@ -5,7 +5,9 @@ import Playback
 
 /// Show Visualizer (ADR 0244): one window of a flock of particles that the music playing
 /// moves, made when it opens and dropped when it closes, and Visualizer Tuning, its panel of
-/// the values it draws with (ADR 0245), which last as long as the app.
+/// the values it draws with (ADR 0245), which last as long as the app. In a development build
+/// the panel's Take Snapshot and K in the window keep the frame with the owner's note
+/// (ADR 0377).
 @MainActor
 public final class Visualizer {
     /// How many frames the snapshot's still steps first, so it shows the flock formed.
@@ -15,22 +17,32 @@ public final class Visualizer {
     private let track: () -> VisualizedTrack?
     private let song: SongSource?
     private let marks: ListeningMarks?
+    private let snapshots: VisualizerSnapshots?
+    private let pausePlayback: () -> Void
     private var controller: VisualizerWindow?
     let tuning: TuningPanelModel
     private var panel: TuningPanel?
     /// Where each window takes the flock's pipelines from; tests replace it.
     var pipelines: FlockPipelineSource = FlockPipelines.built(for:)
+    /// Where each window takes its display link from; tests replace it.
+    var displayLinks: DisplayLinkMaker = CoreVideoLink.make
+    /// Asks for a snapshot's note, and shows why one wasn't saved; tests replace them.
+    var askNote: @MainActor (NSWindow?, Data, @escaping (String?) -> Void) -> Void =
+        SnapshotNote.ask
+    var showProblem: @MainActor (NSWindow?, String) -> Void = SnapshotNote.showProblem
 
     /// `playedAudio` is the played audio of the output in use now, and `track` the track
     /// playing, each read again each frame; `song` maps the track playing and says where it is,
     /// for the director's plan (ADR 0249); `marks` are where M and U write the owner's marks,
-    /// nil where they mustn't (ADR 0274); `savedTuning` is the tuning panel's values and
+    /// nil where they mustn't (ADR 0274); `snapshots` are where a snapshot is saved, nil where
+    /// none may be, and `pausePlayback` pauses the song for one (ADR 0377); `savedTuning` is the tuning panel's values and
     /// presets as the player's config keeps them, and `saveTuning` writes them back (ADR 0248);
     /// `settings`, from `--visualizer-settings`, replaces them for this run and is never saved.
     public init(
         playedAudio: @escaping () -> (any PlayedAudio)?,
         track: @escaping () -> VisualizedTrack?, song: SongSource? = nil,
-        marks: ListeningMarks? = nil, savedTuning: SavedTuning,
+        marks: ListeningMarks? = nil, snapshots: VisualizerSnapshots? = nil,
+        pausePlayback: @escaping () -> Void = {}, savedTuning: SavedTuning,
         saveTuning: @escaping (SavedTuning) throws -> Void,
         settings: VisualizerSettings?
     ) {
@@ -38,6 +50,8 @@ public final class Visualizer {
         self.track = track
         self.song = song
         self.marks = marks
+        self.snapshots = snapshots
+        self.pausePlayback = pausePlayback
         tuning =
             settings.map { TuningPanelModel(overriding: $0.values) }
             ?? TuningPanelModel(saved: savedTuning, write: saveTuning)
@@ -56,7 +70,10 @@ public final class Visualizer {
             return
         }
         show()
-        let made = TuningPanel(model: tuning) { [weak self] in self?.controller?.view }
+        let made = TuningPanel(
+            model: tuning,
+            takeSnapshot: snapshots.map { _ in { [weak self] in self?.takeSnapshot() } }
+        ) { [weak self] in self?.controller?.view }
         made.closed = { [weak self, weak made] in
             if self?.panel === made { self?.panel = nil }
         }
@@ -99,13 +116,14 @@ public final class Visualizer {
         }
         let made = VisualizerWindow(
             playedAudio: playedAudio, track: track, song: song, marks: marks, tuning: tuning,
-            pipelines: pipelines)
+            displayLinks: displayLinks, pipelines: pipelines)
         made.closed = { [weak self, weak made] in
             self?.tuning.save()
             if self?.controller === made { self?.controller = nil }
         }
         made.attached = { [weak self] view in
             view.togglePanel = { [weak self] in self?.toggleTuning() }
+            view.takeSnapshot = { [weak self] in self?.takeSnapshot() }
             view.frameDrawn = { [weak self] now in self?.panel?.frameDrawn(now) }
             view.panelShown = { [weak self] in self?.panel?.window?.isVisible == true }
         }
@@ -122,5 +140,50 @@ public final class Visualizer {
         if !view.model.showsStats { view.toggleStats() }
         try view.showStill(afterSteps: Self.snapshotSteps)
         return window
+    }
+
+    static let noSnapshots =
+        "no snapshot: snapshots are kept only in a development build, not under --home"
+
+    /// The panel's Take Snapshot and K (ADR 0377): pauses the song, keeps the next frame drawn
+    /// and what the director, camera and reading were at it, and asks for a note; Save writes
+    /// the snapshot, Cancel writes nothing, and the song stays paused either way. What went
+    /// wrong is shown in a box; a snapshot saved is noted in the director's log.
+    func takeSnapshot() {
+        guard let view = controller?.view else {
+            return showProblem(window, "Open the visualizer to take a snapshot.")
+        }
+        guard let snapshots else { return view.note(Self.noSnapshots) }
+        let taken = Date()
+        let values = tuning.values
+        pausePlayback()
+        view.capture { [weak self] result, playing, seconds in
+            guard let self else { return }
+            let capture: FrameCapture
+            switch result {
+            case .success(let made): capture = made
+            case .failure(let error): return showProblem(window, "\(error)")
+            }
+            askNote(window, capture.png) { note in
+                guard let note else { return }
+                let snapshot = VisualizerSnapshot(
+                    note: note, taken: taken, commit: snapshots.commit,
+                    track: playing.map {
+                        VisualizerSnapshot.Track(
+                            path: $0.path, artist: $0.artist, title: $0.title, seconds: seconds)
+                    }, tuning: values, frame: capture.frame)
+                snapshots.save(snapshot, png: capture.png) { saved in
+                    Task { @MainActor in self.snapshotSaved(saved) }
+                }
+            }
+        }
+    }
+
+    /// Notes where a snapshot went, or shows why it didn't save.
+    private func snapshotSaved(_ saved: Result<URL, any Error>) {
+        switch saved {
+        case .success(let folder): controller?.view?.note("snapshot saved in \(folder.path)")
+        case .failure(let error): showProblem(window, "Couldn't save it: \(error)")
+        }
     }
 }

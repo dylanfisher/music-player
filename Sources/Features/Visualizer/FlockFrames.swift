@@ -31,6 +31,8 @@ enum FrameInput: Sendable {
     case note(String)
     case fire(FlockRenderer.HandEvent)
     case nextLook
+    /// Keep the next frame drawn for a snapshot (ADR 0377).
+    case capture(FrameCapture.Done)
 }
 
 /// What a frame tells main: for the stats line, the tuning panel's readouts and chart.
@@ -94,6 +96,8 @@ final class FlockFrames: RenderBody {
     private var framesPerSecond = 60
     private var position = PlayPosition()
     private var panelShown = false
+    /// The snapshots waiting for a frame to be drawn.
+    var captures: [FrameCapture.Done] = []
 
     /// `problem` hears, on any thread, a particle count the GPU refused.
     init(
@@ -161,6 +165,7 @@ final class FlockFrames: RenderBody {
             case .note(let text): renderer.note(text)
             case .fire(let event): renderer.fire(event)
             case .nextLook: renderer.nextLook()
+            case .capture(let done): captures.append(done)
             }
         }
     }
@@ -168,7 +173,11 @@ final class FlockFrames: RenderBody {
     /// What the window shows; the tap is on while it's open. Closed, it lets go of the layer,
     /// so the view, on main, frees it.
     func window(open: Bool, visible: Bool, miniaturized: Bool) {
-        if !open { layer = nil }
+        if !open {
+            layer = nil
+            failCaptures(
+                VisualizerError(description: "The window closed before a frame was drawn."))
+        }
         model.isOpen = open
         model.isVisible = visible
         model.isMiniaturized = miniaturized
@@ -204,8 +213,10 @@ final class FlockFrames: RenderBody {
         guard let drawable = drawableLock.withLock({ layer?.nextDrawable() }),
             let commands = renderer.makeCommandBuffer()
         else { return report(now: now, panel: panelShown) }
+        let capture = startCapture(width: drawable.texture.width, height: drawable.texture.height)
         renderer.encodeFrame(
             into: drawable.texture, features: features, dt: dt, headroom: headroom, on: commands)
+        if let capture { finishCapture(capture, on: commands) }
         commands.present(drawable)
         let times = gpuTimes
         commands.addCompletedHandler { done in
@@ -262,19 +273,7 @@ final class FlockFrames: RenderBody {
             headroom: 1, on: commands)
         commands.commit()
         var pixels = try renderer.pixels(of: target)
-        return try pixels.withUnsafeMutableBytes { bytes -> CGImage in
-            guard
-                let space = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3),
-                let context = CGContext(
-                    data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 32,
-                    bytesPerRow: width * 16, space: space,
-                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-                        | CGBitmapInfo.floatComponents.rawValue
-                        | CGBitmapInfo.byteOrder32Little.rawValue),
-                let made = context.makeImage()
-            else { throw VisualizerError(description: "Couldn't make the still.") }
-            return made
-        }
+        return try FlockRenderer.image(&pixels, width: width, height: height)
     }
 }
 

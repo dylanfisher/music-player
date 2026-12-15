@@ -5,7 +5,7 @@ import WindowPlacement
 /// Visualizer Tuning (ADR 0245): a floating panel that doesn't take the app's focus, so the
 /// visualizer keeps drawing and the panel can sit on another screen. Its rows are built from
 /// the registry; its top shows the frames' readouts, a frame-time chart, the audio meters and
-/// the song strip.
+/// the song strip. In a development build Take Snapshot keeps the frame with a note (ADR 0377).
 /// The logic is `TuningPanelModel`'s; this only shows it and passes on what's clicked.
 @MainActor
 final class TuningPanel: NSWindowController, NSWindowDelegate {
@@ -22,6 +22,8 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
     private let model: TuningPanelModel
     /// The visualizer's view, while its window is open.
     private let source: () -> VisualizerView?
+    /// Take Snapshot's action; nil where snapshots aren't kept, which hides the button.
+    private let takeSnapshot: (() -> Void)?
     private let readout = NSTextField(labelWithString: "")
     private let chart = FrameChartView()
     private let meters = AudioMeterView()
@@ -37,8 +39,12 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
     /// Called once the panel has closed.
     var closed: () -> Void = {}
 
-    init(model: TuningPanelModel, source: @escaping () -> VisualizerView?) {
+    init(
+        model: TuningPanelModel, takeSnapshot: (() -> Void)? = nil,
+        source: @escaping () -> VisualizerView?
+    ) {
         self.model = model
+        self.takeSnapshot = takeSnapshot
         self.source = source
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: Self.size),
@@ -86,10 +92,11 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
             self?.model.showsDefaults = down
             self?.model.changed()
         }
-        let transport = row([
-            pauseButton, button("Step a Frame") { [weak self] in self?.model.stepOnce() },
-            defaultsButton,
-        ])
+        let transport = row(
+            [
+                pauseButton, button("Step a Frame") { [weak self] in self?.model.stepOnce() },
+                defaultsButton,
+            ] + (takeSnapshot.map { [button("Take Snapshot (K)", $0)] } ?? []))
         let settings = row([
             button("Copy Settings") { [weak self] in self?.copySettings() },
             button("Paste Settings") { [weak self] in self?.pasteSettings() },

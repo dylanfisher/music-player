@@ -12,7 +12,8 @@ import QuartzCore
 /// shows and hides the stats line, T the tuning panel; P pauses, period steps one frame while
 /// paused, and holding D shows the defaults; S, B and C fire a shock from the low orb, a burst
 /// and a comet (ADR 0246); N goes to the director's next look (ADR 0248); M marks where the
-/// owner heard the music change and U takes the last mark back (ADR 0274). A paused view still
+/// owner heard the music change and U takes the last mark back (ADR 0274); K takes a snapshot
+/// (ADR 0377). A paused view still
 /// draws, with no step, so the panel's changes and a resize show. The frames are drawn off the
 /// main thread, paced by the display (ADR 0278); `MTKView` sets up the layer and sizes its
 /// drawables.
@@ -31,6 +32,7 @@ final class VisualizerView: MTKView {
         case look = "n"
         case mark = "m"
         case unmark = "u"
+        case snapshot = "k"
     }
 
     /// The flock's frames, drawn on the render loop's queue (ADR 0278).
@@ -68,6 +70,8 @@ final class VisualizerView: MTKView {
     var frameDrawn: (Double) -> Void = { _ in }
     /// The T key.
     var togglePanel: () -> Void = {}
+    /// The K key.
+    var takeSnapshot: () -> Void = {}
     /// Whether the tuning panel is open, so the frames report what it shows.
     var panelShown: () -> Bool = { false }
     /// What the window shows and whether the stats line does; the frames keep their own.
@@ -194,6 +198,7 @@ final class VisualizerView: MTKView {
         case .look: post(.nextLook)
         case .mark: mark()
         case .unmark: unmark()
+        case .snapshot: takeSnapshot()
         }
     }
 
@@ -235,7 +240,7 @@ final class VisualizerView: MTKView {
     }
 
     /// Writes `text` to the director's log.
-    private func note(_ text: String) {
+    func note(_ text: String) {
         post(.note(text))
     }
 
@@ -245,6 +250,24 @@ final class VisualizerView: MTKView {
         collect()
         loop.post(input)
         loop.flush()
+    }
+
+    /// Keeps the next frame drawn, and the track playing and how far into it playback is now,
+    /// for a snapshot (ADR 0377); `done` hears them, or why there's none, on main. Fails at
+    /// once while the view isn't drawing, when no frame would come.
+    func capture(
+        then done:
+            @escaping @MainActor (Result<FrameCapture, any Error>, VisualizedTrack?, Double?)
+            -> Void
+    ) {
+        let playing = track()
+        let seconds = song?.position(at: CACurrentMediaTime())?.seconds
+        guard model.isDrawing else {
+            let problem = VisualizerError(
+                description: "The visualizer isn't drawing: show its window to take a snapshot.")
+            return done(.failure(problem), playing, seconds)
+        }
+        post(.capture { result in Task { @MainActor in done(result, playing, seconds) } })
     }
 
     static let noMarks = "no mark: marks are kept only in a development build, not under --home"

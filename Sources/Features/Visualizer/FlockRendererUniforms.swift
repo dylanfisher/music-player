@@ -194,6 +194,7 @@ extension FlockRenderer {
         camera.eyeDistance = eyeDistance
         camera.aspect = Float(width) / Float(max(height, 1))
         let pose = rig.step(camera)
+        self.pose = pose
         // A cut moves the camera in one frame (ADR 0250); the scene's trails, drawn from the
         // last camera, start over.
         if pose.cut { (trailWeight, slowTrailsClear) = (0, true) }

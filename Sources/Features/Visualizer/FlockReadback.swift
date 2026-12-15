@@ -76,7 +76,7 @@ extension FlockRenderer {
 
     /// `count` halves in `shared` as floats. Swift has no `Float16` on Intel, so they are
     /// widened with vImage.
-    private static func widen(_ shared: MTLBuffer, count values: Int) throws -> [Float] {
+    static func widen(_ shared: MTLBuffer, count values: Int) throws -> [Float] {
         var floats = [Float](repeating: 0, count: values)
         let status = floats.withUnsafeMutableBytes { output in
             var source = vImage_Buffer(
