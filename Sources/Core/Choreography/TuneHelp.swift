@@ -156,8 +156,9 @@ extension Tune {
             "How much the whole picture brightens on a kick: on each kick the drums tracker "
                 + "hears, wherever it falls, and not on a snare; where it hears none, on the beat."
         case .cameraPunch:
-            "How far the camera zooms in on a kick, as a share of the field of view. Its kicks "
-                + "are the light pulse's."
+            "How far the camera zooms in on a kick, as a share of the field of view. 0 keeps the "
+                + "field of view still on a kick, so only particles move. Its kicks are the light "
+                + "pulse's."
         case .kickHardness:
             "How hard the kick hits: it scales the kick's shock, brightness pulse, camera "
                 + "punch and thump; the shock stops growing at 0.75 of the onset kick. With the "

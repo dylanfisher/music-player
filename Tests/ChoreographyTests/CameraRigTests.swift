@@ -196,6 +196,17 @@ import simd
         #expect(abs(size(3, hold: 0) / size(1.5, hold: 0) - 0.5) < 0.01)
     }
 
+    /// At the tuning's defaults a full kick leaves the field of view as it was: the renderer's
+    /// punch is the lever times the kick and the beat (ADR 0373). Mutation: the lever's default
+    /// back to 0.04.
+    @Test func aKickLeavesTheFieldOfViewAloneAtDefaults() {
+        let punch = TuningValues().float(.cameraPunch) * 1 * 1
+        let still = Self.pose { $0.punch = 0 }
+        let kicked = Self.pose { $0.punch = punch }
+        #expect(punch == 0)
+        #expect(kicked.fieldOfView == still.fieldOfView)
+    }
+
     /// The depth cue's range and the light read the eye's distance from the flock's center:
     /// the floored distance while the camera looks at the center, and more with the eye moved
     /// along with a target off it. Mutation: `depth` stays `floored`.
