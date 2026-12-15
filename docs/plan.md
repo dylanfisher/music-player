@@ -590,9 +590,13 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
     (baseline above).
 20. **Landing: not started.** The full gate has not passed end to end.
 21. **Deferred: not started**, by design.
-22. **Snapshots from the tuning panel: not started** (the owner, 2026-12-15). Queued after the
-    gate's fix and the steer pass's bisect, ahead of items 12 and 10. A button in the tuning
-    panel, with a key, in a development build only:
+22. **Snapshots from the tuning panel: landed** (ADR 0377; 61c4fe48, the list 8375dbea). Take
+    Snapshot (K) in the panel and K in the window; `./scripts/visualizer-snapshots` lists them.
+    The PNG is the screen's frame toned again for SDR through the clips' second tone; the JSON's
+    look, directed values, camera and reading are their types' fields read by reflection. No
+    camera move is held as a kind, so the move is the tween, the stutter and the cuts' frame.
+    The owner asked for it on 2026-12-15. A button in the tuning panel, with a key, in a
+    development build only:
     - It pauses the song, and asks for a note in a box with Save and Cancel. Cancel saves
       nothing; both leave the song paused.
     - Save writes one folder per snapshot under `ListeningMarks.developmentFolder`, in
