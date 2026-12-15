@@ -525,8 +525,8 @@ item's results:
    attractor (ADR 0303) and the Möbius strip (ADR 0304) landed, with a fix round that frames the
    knot and the strip whole (362cd37e); cymatics (ADR 0332), the sub-flocks (ADR 0333) and the
    nova (ADR 0350) landed under items 11 and 12, and the mirror's planes (ADR 0351, 7237d2d0,
-   5422734d). Left: the bands drop, the landscape's 16 rings and the survey's easy uniforms. The
-   attractor's stills barely changed.
+   5422734d). Left: the bands drop, the landscape's 16 rings and the survey's easy uniforms,
+   each waiting for a spec (see item 4's detail). The attractor's stills barely changed.
 5. **`SongStripViewTests` ordering failure: not reproduced.** The suite passed ten runs alone
    and two whole `VisualizerTests` runs (load 55 to 64 on 18 cores) (209dd668). The likeliest
    cause is `theLayersReachTheLanesAfterTheMap`'s two 0.5 s polling loops waiting on the
@@ -888,6 +888,29 @@ Landed before the items, on 2026-12-12, to d5c4bc65. `./scripts/check --changed`
        issue goes only when its test passes without it.
      - **Left for later slices:** the bands drop, the landscape's 16 rings, cymatics' mode
        table, the sub-flocks' slots, the mirror's planes, and the easy uniforms of the survey.
+       Cymatics, the sub-flocks and the mirror landed under items 11 and 12.
+     - **Not built, waiting for a spec** (2026-12-15, read at 00cb8901): the plan names the
+       other three and the survey gives only their constants, with no ranges and no music.
+       - The bands drop: the counts 2, 3, 5, 8, one a beat (`MacroEvents.bandCounts`). The
+         shader needs whole counts, as the knot's windings. Missing: what is drawn per drop
+         (the first count, the growth, the beats a step), its ranges, a stream for it (the
+         drop's one draw, `variant`, is the tilt's), and what the music moves.
+         `DirectorDropTests.theBandsCountJumpsOnEachBeat` matches the four counts exactly,
+         so the spec has to say what it checks instead.
+       - The landscape's 16 rings: one ring a band of the analysis's 16 (`shapeBandRings`,
+         `FlockUniforms.shapeBands`). The song's pulls (ADR 0293, 0.6 to 1 a showing at
+         defaults) already take the particles part way off the rings toward even places.
+         Missing: whether the rings stay at all, a count's range, and how 16 bands map onto
+         another count.
+       - The easy uniforms: some are done since the survey: the helix's coil (ADR 0335),
+         the wave terrain's height and length (ADR 0289), the tunnel's radius as its walls
+         (ADR 0352), the rings as hoops (ADR 0354, waiting), the shatter's clump count.
+         Still constants: the galaxy's arms (`round(variant)` on the field path), scatter
+         0.35 and thickness 0.08; the sphere's lobes, still ignored on the field path (the
+         survey's gap); the torus's 0.55 and 0.2 on the places path; the lattice's thirds;
+         the field, vortex and shells multipliers; the drop moves' 0.32 sphere, spring 14 and
+         5.3, the shatter's and shockwave's timings and the 3 by 3 by 3 grid. Missing: which
+         of these to draw, their ranges, what the music moves, and how many commits.
      - Result, torus knot (ADR 0302): a field form with its proportions drawn per showing.
        Stills in `.build/item4/knot/` (before in `.build/item4/before/`, `sheet.png` beside
        them). Before: a small clean tube in the middle on grain, on both tracks. After, on 02
