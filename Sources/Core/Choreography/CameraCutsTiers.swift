@@ -42,7 +42,9 @@ extension CameraCuts {
 
     /// Medium music: at a section's start, a jump to a view of the shape showing on the
     /// section's first beat (`due`), or with none an eased view change; on another phrase's
-    /// downbeat a rotation. Calm music's path runs after the tweens (`followPath`).
+    /// downbeat a rotation, or where the riff leads (`lock`), on a beat after each change of
+    /// its figure the riff's (ADR 0365). Calm music's path runs after the tweens
+    /// (`followPath`).
     mutating func stepSofter(
         _ tier: CameraTier, moment: Moment, blocked: Bool, cadence: Bool, due: Bool, rate: Float,
         dt: Float
@@ -53,9 +55,17 @@ extension CameraCuts {
         // The medium tier draws from its own stream (`softRandom`).
         swap(&random, &softRandom)
         defer { swap(&random, &softRandom) }
+        let riffLed = lock(moment) == .riff
         if moment.sectionStart, !blocked, !views.isEmpty || tween == nil, random.next() < rate {
             if views.isEmpty { startGentleTween(moment) } else { sectionJump = true }
-        } else if moment.downbeat, !moment.sectionStart, !cadence, random.next() < rate {
+        } else if riffLed, due, riffChanged, !moment.sectionStart, !cadence,
+            random.next() < rate
+        {
+            turnWithTheRiff(
+                views, moment: moment, stride: CameraPattern.Count.stride(moment.beatSeconds))
+        } else if !riffLed, moment.downbeat, !moment.sectionStart, !cadence,
+            random.next() < rate
+        {
             startRotation(views, moment: moment, beats: ShotMove.row(.rotation).beats)
         } else if tween == nil, views.isEmpty {
             let share = SongCues.share(dt, Self.cuttingSeconds)

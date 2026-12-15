@@ -571,9 +571,10 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
     moves (186a9cd8, 9c32ec95), cuts on shots (ADR 0316, 6eb2cd8f), the tiers (ADR 0317,
     d7878939), the push across a build (ADR 0318, cca80ef4), patterns as data (ADR 0319,
     36976632), the creep, stutter and fill rows with tempo folding (ADR 0342, 9e5ba7bc), the
-    camera's plan from the score (ADR 0343, eb2ca8ed) and the push after the floor (ADR 0344,
-    164b1720). Open: audition keys, the build, backbeat and riff rows, and the plan details
-    ADR 0343 lists as waiting.
+    camera's plan from the score (ADR 0343, eb2ca8ed), the push after the floor (ADR 0344,
+    164b1720) and the build, backbeat and riff rows (ADR 0365). Open: audition keys, the riff
+    row on real music (it never fires on the corpus), and the plan details ADR 0343 lists as
+    waiting.
 16. **99w2 to 99w4, stereo and voice: landed, with a weak result.** The stereo feed
     (9895bfd5), the centre mask (ADR 0320, eae16cb0), stereo visuals (650108e6), the voice
     figure (ADR 0321, 1c57a966), the stereo sides as a force (ADR 0322, d499d038, left off by
@@ -2103,6 +2104,31 @@ and `field-after/`.
       `AmbienceGPUTests.theLitShareHoldsOnACalmSignal` passes. Stills in
       `.build/item15/rows/push/` (`sheet-push.png`, the push off on top): the helix nearer
       and cut wider by the frame at 190 and 192 s; the drop's frames at 193 s and on alike.
+    - **Result, 99v2c, the build, backbeat and riff rows** (ADR 0365): three rows a lead picks,
+      odds 0, so every draw takes the row it took before. A sequence locks to the most
+      confident lead over four on the floor's: the backbeat on the deep map's sure bar (a bar
+      of four of the pattern's beats, or of two where drum and bass's tempo grid halves the
+      felt one), its row counted from the sure bar's beat; the riff at the lead voice's 0.5,
+      an arrival on the beat after each change of its figure, and in the medium tier in place
+      of the phrase's rotations. The build counts back from the planned drop while the score
+      prepares for it, the one exception to rule 8's gathering hold: gaps of 4, 2, 1 and a half
+      beat, the last beat held, each jump a cut along the line of sight in to 0.8 and back out
+      (shots turned the camera's up, which the build's rise climbs along), holding while the
+      music rests, no ease back at the drop. Not built: the far jump at the drop
+      (the drop's own move frames it) and the push quickening (ADR 0344's push stays).
+      `CameraLeadTests`, each failing under its mutation: the build's gaps (the form counted
+      forward; no rule 8 exception; the ease back at the drop; jumps on shots; the 8th cutting
+      in), the fold (not folded), the burst, the tier and the rest (the build exempt from the
+      burst; the rest not held), the backbeat's beats (the sure
+      bar's beat left out) and its giving way to the kick and the plan's hold, the lock (the
+      kick left out; the riff from any confidence), the riff's turns in a sequence (on every
+      beat) and on medium music (never riff-led), the sure bar's beat (no length check; no
+      fold). `DirectorSurveyTests.theBuildsSequenceRunsBeforeTheDrop` wires the drop. On the
+      corpus survey (`director-survey.md`'s camera's patterns table, sequences started per
+      track): the build on 01 (2), 17 (5), 23 (2), 25 (1), 27 (1) and 30 (4), the backbeat on
+      27 (5) and 28 (3), the riff on none: no track's riff figure reaches 0.5 where the camera
+      moves, as the trackers' run found (under 1% of hops). Stills in `.build/item15/rows2/`
+      (`build/sheet.png`, `backbeat/sheet.png`, the row on top, off below).
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
     - **Implementation plan** (2026-12-13, ADR 0320). The live stereo measure is 99w1's (pan per
       band group, width, onset bias, tested in `LiveAnalyzerTests`); what is missing is the

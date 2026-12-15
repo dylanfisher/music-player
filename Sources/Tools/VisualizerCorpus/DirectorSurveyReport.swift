@@ -1,3 +1,4 @@
+import Choreography
 import Foundation
 
 /// The director's survey as Markdown (99v-a), in `director-survey.md`: per kind of moment
@@ -23,7 +24,7 @@ enum DirectorSurveyReport {
             frames it, before the floor, which needs the GPU.\n\n
             """
         out += kinds(tracks) + camera(tracks) + looks(tracks) + grid(tracks) + neighbours(tracks)
-        out += moves(tracks)
+        out += moves(tracks) + patterns(tracks)
         out += drops(tracks, listed: listed) + maps(tracks)
         return out
     }
@@ -232,6 +233,28 @@ enum DirectorSurveyReport {
             .map { "\($0.key) \(share($0.value, all.count))" }.joined(separator: ", ")
             + " of \(all.count) drops; \(pairs.count) pairs of neighbouring drops, "
             + "the same move \(share(same, pairs.count)).\n\n"
+    }
+
+    /// The camera's patterns (ADR 0365): each track's sequences started by pattern, from the
+    /// log's `camera pattern` lines, and the riff's turns, in sequences and on medium music.
+    static func patterns(_ tracks: [DirectorSurvey.Track]) -> String {
+        let started = tracks.map { track in
+            track.log.compactMap { line in
+                line.range(of: CameraCuts.startedNote).map { String(line[$0.upperBound...]) }
+            }
+        }
+        let names = Set(started.joined()).sorted()
+        func line(_ cells: [String]) -> String { "|" + cells.map { " \($0) |" }.joined() + "\n" }
+        var out =
+            "## The camera's patterns\n\nSequences started by pattern, and the riff's turns.\n\n"
+        out += line(["corpus track"] + names + ["riff turns"])
+        out += line(Array(repeating: "-", count: names.count + 2))
+        for (track, patterns) in zip(tracks, started) {
+            let counts = names.map { name in patterns.filter { $0 == name }.count }
+            let turns = track.log.filter { $0.hasSuffix(CameraCuts.riffNote) }.count
+            out += line([track.id] + (counts + [turns]).map(String.init))
+        }
+        return out + "\n"
     }
 
     /// Every drop on the tracks `listed`, then on the rest in brief.

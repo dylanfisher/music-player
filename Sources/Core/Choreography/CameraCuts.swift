@@ -87,10 +87,13 @@ package struct CameraCuts {
         /// the camera out to far, 0 to 1.
         var planned: CameraPlan.Pick?
         var pull: Float = 0
+        /// The leads a sequence may lock to besides the kick, and the planned drop a build
+        /// counts back from (ADR 0365).
+        var leads = Leads()
     }
 
     /// The rhythmic beat pattern for a hard-music jump sequence.
-    enum Pattern: Equatable {
+    enum Pattern: String, Equatable {
         /// Small consistent step/nudge on beats 1–3 and an opposite-side jump on beat 4.
         case nudgeAndFlip
         /// Clean jump on beat 1 of every 4-beat bar.
@@ -103,6 +106,12 @@ package struct CameraCuts {
         case stutterSnap
         /// A jump on the bar, and on each beat of the phrase's last bar.
         case fill
+        /// Jumps on the sure bar's second and fourth beats.
+        case backbeat
+        /// An arrival on each change of the riff's figure.
+        case riff
+        /// Jumps whose gaps halve toward the planned drop, then a hold.
+        case build
     }
 
     /// An active beat-locked jump sequence.
@@ -155,6 +164,8 @@ package struct CameraCuts {
     /// How far the camera closes in across a build, as a share of the distance, at its full
     /// preparation (ADR 0318).
     static let buildPush: Float = 0.2
+    /// The share of the distance a build's jump cuts in to (ADR 0365).
+    static let buildIn: Float = 0.8
     /// The distances a jump picks between, as shares of the directed distance.
     static let distances: ClosedRange<Float> = 0.7...1.3
     /// Rhythmic sequence lengths in beats.
@@ -185,7 +196,7 @@ package struct CameraCuts {
 
     package internal(set) var frame = Frame()
     /// The active rhythmic jump sequence, if one is running.
-    private(set) var activeSequence: Sequence?
+    var activeSequence: Sequence?
     var tween: Tween?
     /// Whether an eased view change runs, for a corpus run's survey (`DirectorTrace`).
     var isTweening: Bool { tween != nil }
@@ -238,6 +249,22 @@ package struct CameraCuts {
     var softRandom: SeededRandom
     /// The stutter zoom under way, until its snap back or the sequence's end.
     var stutter: CameraStutter?
+    /// The seconds to a build's jump on the 8th after its beat, while one is due, and the
+    /// distance the build started from.
+    var eighth: Float?
+    var buildDistance: Float = 1
+    /// The riff's figure changed since the last beat, so the riff's row moves on the next.
+    var riffChanged = false
+    /// The pattern of a sequence that started this step, and whether the riff's row turned,
+    /// for the log.
+    var started: Pattern?
+    var riffTurned = false
+    /// The log's words for a sequence started, before its pattern, and for the riff's turn.
+    package static let startedNote = "camera pattern "
+    package static let riffNote = "camera riff turn"
+    /// Rows a lead or the drop would take that are left out; only for a still that shows a
+    /// row by its absence.
+    var offRows: Set<Pattern> = []
 
     init(seed: UInt32) {
         self.seed = seed
@@ -271,13 +298,16 @@ package struct CameraCuts {
     }
 
     /// Ends the running sequence, easing back, and starts the rest its cuts earned.
-    private mutating func finishSequence() {
+    /// A build's sequence ends on its drop without the ease back: its last shot holds into
+    /// the drop, whose move frames the flock.
+    mutating func finishSequence(returning: Bool = true) {
         activeSequence = nil
         stutter = nil
+        eighth = nil
         let dense = 60 * density / Self.aimedCuts
         restBeats = Int((Float(sequenceCuts) * Self.restPerCut * dense).rounded())
         sequenceCuts = 0
-        startReturnTween()
+        if returning { startReturnTween() }
     }
 
     /// Whether music this hard and calm runs rhythmic jump sequences at all.
@@ -297,6 +327,8 @@ package struct CameraCuts {
     /// The frame for a step of `dt` at `moment`, cutting or tweening by `rate`, 0 for off.
     package mutating func step(dt: Float, moment: Moment, rate: Float) -> Frame {
         seconds += dt
+        (started, riffTurned) = (nil, false)
+        if moment.leads.riffChanged { riffChanged = true }
         // While the plan holds, the push between cuts lets go as it came in: the camera stands
         // back at its shot.
         sinceCut =
@@ -311,6 +343,7 @@ package struct CameraCuts {
             restBeats = 0
             tween = nil
             stutter = nil
+            eighth = nil
             (path, pathing) = (nil, 0)
             return frame
         }
@@ -325,10 +358,14 @@ package struct CameraCuts {
         let soft: CameraTier = old && tier == .calm ? .medium : tier
         pathing += ((soft == .calm ? 1 : 0) - pathing) * SongCues.share(dt, Self.cuttingSeconds)
         cutting += ((isHard ? 1 : 0) - cutting) * SongCues.share(dt, Self.cuttingSeconds)
+        // The build's sequence is the one exception to rule 8's hold while the flock gathers
+        // for a planned event: it counts back to that drop.
+        let building = isHard && moment.leads.toDrop != nil && !offRows.contains(.build)
         let cadence =
             moment.burst || moment.beatsSinceBurst < Self.afterBurstBeats
-            || moment.preparation >= Self.preparing
+            || (moment.preparation >= Self.preparing && !building)
         let blocked = cadence || moment.holding
+        if !building, activeSequence?.pattern == .build { finishSequence(returning: false) }
 
         timing = moment
         let late = moment.beatBegan && !firedEarly
@@ -342,6 +379,7 @@ package struct CameraCuts {
         let stride = CameraPattern.Count.stride(moment.beatSeconds)
         let foldedBar = stride == 1 || firing % (Director.barBeats * stride) == 0
         if let distance = stutter?.step(dt: dt) { cutDistance = distance }
+        stepEighth(dt: dt)
 
         if blocked || !isHard { endSequence() }
         if !isHard || cadence { waiting = false }
@@ -361,6 +399,8 @@ package struct CameraCuts {
             {
                 waiting = true
             }
+        } else if building, !blocked {
+            stepBuild(moment, due: due)
         } else if !blocked {
             if waiting {
                 if barDue, foldedBar {
@@ -395,6 +435,7 @@ package struct CameraCuts {
             }
         }
 
+        if due { riffChanged = false }
         if frame.cut { sequenceCuts += 1 }
         density += ((frame.cut ? 1 : 0) - density * dt) / Self.densitySeconds
         advanceTween(dt: dt)
@@ -413,6 +454,65 @@ package struct CameraCuts {
         return frame
     }
 
+    /// The build's sequence (ADR 0365), counted back from the planned drop: started at once,
+    /// with no draw and no ease back from the sequence it ends, on the first step the build is
+    /// heard; on each of the pattern's beats, the row's step that many beats before the drop.
+    /// Its jumps cut along the line of sight, in to `buildIn` of the distance it started from
+    /// and back out by turns, the last before the hold out: the angle and elevation stay, so
+    /// the camera's up that the build's rise climbs along (ADR 0325) stays too. It holds while
+    /// the music rests.
+    private mutating func stepBuild(_ moment: Moment, due: Bool) {
+        waiting = false
+        if activeSequence?.pattern != .build {
+            if activeSequence != nil { finishSequence(returning: false) }
+            activeSequence = Sequence(
+                pattern: .build, totalBeats: .max, sign: 1, nudgeAngle: 0, nudgeElevation: 0,
+                count: CameraPattern.Count(beatSeconds: moment.beatSeconds))
+            buildDistance = cutDistance
+            started = .build
+        }
+        if moment.leads.resting { eighth = nil }
+        guard due, !moment.leads.resting, let sequence = activeSequence,
+            let toDrop = moment.leads.toDrop
+        else { return }
+        // The beats from the beat that fires to the drop, in the pattern's beats.
+        let ahead = moment.beatDue == true ? (moment.timeToBeat ?? 0) / moment.beatSeconds : 0
+        let beats = Int((toDrop - ahead).rounded())
+        let stride = sequence.count.stride
+        guard beats % stride == 0 else { return }
+        let row = CameraPattern.row(.build)
+        let step = row.step(fromDrop: beats / stride)
+        guard [.jump, .eighths].contains(step) else { return }
+        // The jumps left to the drop, this one among them, say in or out.
+        punch(in: row.jumps(through: beats / stride) % 2 == 0)
+        if step == .eighths {
+            eighth =
+                (moment.beatDue == true ? moment.timeToBeat ?? 0 : 0)
+                + 0.5 * Float(stride) * moment.beatSeconds
+        }
+    }
+
+    /// A build's jump along the line of sight: in to `buildIn` of the distance the build
+    /// started from, or back out to it.
+    private mutating func punch(in closer: Bool) {
+        frame.cut = true
+        sinceCut = 0
+        tween = nil
+        cutDistance = buildDistance * (closer ? Self.buildIn : 1)
+    }
+
+    /// A build's jump on the 8th after its beat, in the frame that contains it: out, after
+    /// the beat's in.
+    private mutating func stepEighth(dt: Float) {
+        guard let left = eighth else { return }
+        guard left < dt else {
+            eighth = left - dt
+            return
+        }
+        eighth = nil
+        punch(in: false)
+    }
+
     /// Starts a sequence on the clock's beat `beat`.
     private mutating func startSequence(_ moment: Moment, beat: Int) {
         var sequence = makeSequence()
@@ -424,6 +524,8 @@ package struct CameraCuts {
         }
         sequence.count = CameraPattern.Count(
             beat: beat, phraseBeats: moment.phraseBeats, beatSeconds: moment.beatSeconds)
+        lock(&sequence, moment: moment)
+        started = sequence.pattern
         applySequenceBeat(sequence, moment: moment)
         activeSequence = sequence
         tween = nil
@@ -452,11 +554,23 @@ package struct CameraCuts {
         let row = CameraPattern.row(
             moment.planned?.fills == true ? .fill : sequence.pattern)
         let count = sequence.count
-        let step = row.step(sequence.beatIndex, count: count)
+        play(
+            row.step(sequence.beatIndex, count: count), row: row, sequence: sequence,
+            moment: moment)
+    }
+
+    /// Plays `step` of `row` on the sequence's beat.
+    mutating func play(
+        _ step: CameraPattern.Step, row: CameraPattern, sequence: Sequence, moment: Moment
+    ) {
+        let count = sequence.count
         let views = moment.formation.shotViews
         // A move of its own ends a stutter left without its snap.
         if ![.rest, .stutter, .snap].contains(step) { stutter = nil }
         switch step {
+        case .riff:
+            turnWithTheRiff(views, moment: moment, stride: count.stride)
+            return
         case .ease:
             let beats = row.beatsToNext(after: sequence.beatIndex, count: count) * count.stride
             startRotation(views, moment: moment, beats: Float(beats))
@@ -488,7 +602,7 @@ package struct CameraCuts {
             return
         }
         switch step {
-        case .rest, .ease, .stutter, .snap:
+        case .rest, .ease, .stutter, .snap, .eighths, .riff:
             return
         case .lead, .nudge, .flip:
             frame.cut = true
@@ -509,16 +623,26 @@ package struct CameraCuts {
                     + (Self.distances.upperBound - Self.distances.lowerBound) * random.next()
             }
         case .jump:
-            frame.cut = true
-            sinceCut = 0
-            tween = nil
-            let turn = (1 + random.next()) / 3 * 2 * .pi
-            frame.angle = Self.wrapAngle(frame.angle + (random.next() < 0.5 ? turn : -turn))
-            frame.elevation = (random.next() * 2 - 1) * Self.maxElevation
-            cutDistance =
-                Self.distances.lowerBound
-                + (Self.distances.upperBound - Self.distances.lowerBound) * random.next()
+            jump(moment)
         }
+    }
+
+    /// A jump: to a view of the shape showing, or with none to a free turn and elevation.
+    mutating func jump(_ moment: Moment) {
+        let views = moment.formation.shotViews
+        guard views.isEmpty else {
+            cut(to: views, moment: moment, jumpCut: false, turning: 0)
+            return
+        }
+        frame.cut = true
+        sinceCut = 0
+        tween = nil
+        let turn = (1 + random.next()) / 3 * 2 * .pi
+        frame.angle = Self.wrapAngle(frame.angle + (random.next() < 0.5 ? turn : -turn))
+        frame.elevation = (random.next() * 2 - 1) * Self.maxElevation
+        cutDistance =
+            Self.distances.lowerBound
+            + (Self.distances.upperBound - Self.distances.lowerBound) * random.next()
     }
 
     /// Jumps to a shot of `views` drawn after the one the camera shows (`drawShot`): its way

@@ -64,6 +64,9 @@ package struct SongPlan {
         /// How far into the preparation for the next event the position is, 0 to 1, times
         /// its size.
         package var prepare: Float = 0
+        /// The seconds to the planned drop the preparation is for; nil while none prepares,
+        /// or for an arrival.
+        var toDrop: Double?
         /// Whether the position jumped, a seek or the plan's first step.
         package var sought = false
         /// Whether this is the plan's first step, which jumped from no position: the music
@@ -300,6 +303,7 @@ package struct SongPlan {
             let into = 1 - (next.seconds - seconds) / lead
             if into > 0 {
                 step.prepare = Float(into) * next.size
+                if next.isDrop { step.toDrop = next.seconds - seconds }
                 if announcedSection != start(of: next) {
                     announcedSection = start(of: next)
                     step.announced = next

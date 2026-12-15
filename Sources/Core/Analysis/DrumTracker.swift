@@ -78,7 +78,7 @@ package struct DrumTracker {
     /// The most each confidence reaches: the snare is the hard one, and the kick stays under
     /// `TrackerRun.leading`, a hint, since a sequenced bass with no drums still strikes kicks
     /// (ADR 0261).
-    static let kickTrust: Float = 0.4
+    package static let kickTrust: Float = 0.4
     static let hatTrust: Float = 0.7
     static let snareTrust: Float = 0.5
     /// A kick's rise, in the live analysis's 0-to-1 dB scale, at which its strength is whole.

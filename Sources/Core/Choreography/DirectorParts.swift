@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 
 extension Director {
@@ -203,15 +204,30 @@ extension Director {
     }
 
     /// Steps the camera's cuts (ADR 0250, 0316) on the shown formation and the beat the clock
-    /// expects, and writes their frame to `direction`. Out of `step`'s frame, whose stack a
-    /// debug build fills.
+    /// expects, and writes their frame to `direction`, the leads its patterns lock to as
+    /// last heard (ADR 0365), the seconds `toDrop` the planned drop a build prepares for, and
+    /// whether the music rests.
+    /// Out of `step`'s frame, whose stack a debug build fills.
     @inline(never)
     mutating func stepCuts(
         _ direction: inout Direction, dt: Float, began: Bool, downbeat: Bool, sectionStart: Bool,
-        beat: Float, base: TuningValues, position: Double?
+        beat: Float, base: TuningValues, position: Double?, toDrop: Double?, resting: Bool
     ) {
         // The camera's plan where the track has a map and the director plans from it.
         let camera = position.flatMap { _ in plan?.camera }
+        let riff = trackers.riff
+        let counted = !riff.inSeconds
+        let backbeat = position.flatMap { position in
+            plan?.phrases?.backbeat(
+                at: position, beatSeconds: beat, stride: CameraPattern.Count.stride(beat))
+        }
+        let leads = CameraCuts.Leads(
+            kick: trackers.pattern.fourOnTheFloorConfidence / DrumTracker.kickTrust,
+            barBeat: backbeat?.beat, downbeat: backbeat?.confidence ?? 0,
+            riff: counted ? riff.figureConfidence : 0,
+            riffBeats: max(riff.changeBeats, riff.figureBeats),
+            riffChanged: counted && riff.changed, toDrop: toDrop.map { Float($0) / beat },
+            resting: resting)
         direction.camera = cuts.step(
             dt: dt,
             moment: CameraCuts.Moment(
@@ -226,7 +242,9 @@ extension Director {
                 phraseBeats: phraseBeats,
                 planned: position.flatMap { position in
                     camera?.pick(at: position, phraseSeconds: Double(phraseBeats) * Double(beat))
-                }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0
+                }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0, leads: leads
             ).expecting(clock, dt: dt), rate: base.float(.cameraCuts))
+        if let started = cuts.started { note(CameraCuts.startedNote + started.rawValue) }
+        if cuts.riffTurned { note(CameraCuts.riffNote) }
     }
 }

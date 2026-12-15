@@ -17,6 +17,10 @@ extension SongPlan {
         /// The grid's beat of the first phrase downbeat at or after its first beat.
         let firstBeat: Int
         let beatsPerPhrase: Int
+        /// How sure the bar's downbeat is, and how much its snare falls on its third beat
+        /// (half time), for the backbeat (`backbeat(at:beatSeconds:stride:)`).
+        let downbeat: Float
+        let halfTime: Float
 
         /// The phrases of `bars`, nil where they aren't sure.
         init?(_ bars: DeepMap.Bars?) {
@@ -26,6 +30,8 @@ extension SongPlan {
             grid = bars.grid
             beatsPerPhrase = Self.bars * bars.beatsPerBar
             firstBeat = bars.beat(ofBar: bars.phraseFirstBar % Self.bars)
+            downbeat = bars.downbeatConfidence
+            halfTime = min(max(bars.halfTimeFeel, 0), 1)
         }
 
         /// A phrase's length in seconds.
@@ -37,6 +43,27 @@ extension SongPlan {
             let beat = (seconds - grid.firstSeconds) / grid.beatSeconds - Double(firstBeat)
             guard beat >= 0, seconds <= grid.seconds(ofBeat: grid.count - 1) else { return nil }
             return Int(beat / Double(beatsPerPhrase))
+        }
+
+        /// Where the backbeat stands at `seconds`: the bar's beat nearest it, counted in the
+        /// clock's beats of `beatSeconds` folded by `stride` from the bar's downbeat, and how sure
+        /// the bar's even beats are its backbeat. A bar of four of those beats is the bar, its
+        /// half-time snare on the third beat, not on 2 and 4. A bar of two is half the felt
+        /// one, as drum and bass's bars on its tempo grid are to the felt grid the director
+        /// follows: the snare on its third beat of the tempo grid is the felt backbeat. Nil for
+        /// another length (another meter, or a grid the bars' doesn't divide), a beat off the
+        /// fold, or where nothing says where a bar starts.
+        func backbeat(
+            at seconds: Double, beatSeconds: Float, stride: Int
+        ) -> (beat: Int, confidence: Float)? {
+            let beat = Double(beatSeconds) * Double(stride)
+            let length = self.seconds / Double(Self.bars) / beat
+            guard let bar = [4, 2].first(where: { abs(length - Double($0)) < 0.1 * Double($0) }),
+                let phrase = index(at: seconds)
+            else { return nil }
+            let clock = Int(((seconds - start(of: phrase)) / Double(beatSeconds)).rounded())
+            guard clock % stride == 0 else { return nil }
+            return (clock / stride % bar, bar == 4 ? downbeat * (1 - halfTime) : downbeat)
         }
 
         /// The seconds of phrase `index`'s downbeat.

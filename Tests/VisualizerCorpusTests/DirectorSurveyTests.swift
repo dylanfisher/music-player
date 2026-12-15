@@ -130,6 +130,34 @@ struct DirectorSurveyTests {
         #expect(Set(moves) == Set(DropMove.allCases.map(\.rawValue)), "\(Set(moves).sorted())")
     }
 
+    /// The director passes the planned drop's anchor to the camera (ADR 0365): over the hard
+    /// track's breakdown the build's sequence starts before the drop at 24 s, and the survey's
+    /// patterns table counts it. Mutation: the director passing no drop fails.
+    @Test func theBuildsSequenceRunsBeforeTheDrop() throws {
+        let parts: [(start: Double, kind: SongSection.Kind, intensity: Float)] = [
+            (0, .main, 0.9), (12, .breakdown, 0.15), (24, .drop, 0.95),
+        ]
+        let first = Self.map(duration: 40, parts)
+        var deep = Self.deep([], sections: first.sections)
+        deep.bars?.grid = try #require(first.beats)
+        let map = Self.map(duration: 40, parts, deep: deep)
+        let fps = 60.0
+        var recorder = MoveRecorder(framesPerSecond: fps)
+        let run = DirectorTimeline.run(
+            track: VisualizedTrack(title: "generated", artist: nil, genre: "Drum & Bass"),
+            seed: 1, map: map, framesPerSecond: fps,
+            observe: { recorder.record(seconds: $0, direction: $1, trace: $2) },
+            features: { frame in
+                frame > Int(30 * fps) ? nil : Self.hard(Double(frame) / fps, lull: 12..<24)
+            })
+        let builds = run.log.filter { $0.hasSuffix(CameraCuts.startedNote + "build") }
+        #expect(builds.count == 1, "\(run.log.filter { $0.contains("camera") })")
+        let survey = DirectorSurvey.analyse(
+            id: "generated", title: "generated", character: "hard", map: map, note: "made",
+            recorder: recorder, seconds: run.seconds, log: run.log)
+        #expect(DirectorSurveyReport.patterns([survey]).contains("| generated |"))
+    }
+
     /// The move the director, planning from `map` with `seed`, answers the largest drop with,
     /// if the survey reads it as `theLargestDropIsAnsweredByItsMove` claims.
     static func answer(_ map: SongMap, seed: UInt32) throws -> String? {

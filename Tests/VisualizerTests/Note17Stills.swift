@@ -62,6 +62,8 @@ struct Note17Stills {
         var view: ShapeOrganic.View?
         /// Whether the build pushes the camera in (ADR 0318).
         var pushes = true
+        /// The lead rows left out (ADR 0365), for a strip with a row off.
+        var off: Set<CameraCuts.Pattern> = []
     }
 
     /// The flat plate pinned bent through `bend`, nothing else drawn.
@@ -129,7 +131,24 @@ struct Note17Stills {
             Shot(
                 name: "camera-calm", formation: .torus, track: calm,
                 seconds: [20, 25, 30, 35, 40, 45, 50, 55, 60]),
-        ] + tiers
+        ] + tiers + leadRows
+
+    /// The build and backbeat rows (ADR 0365), each beside a run with the row off: the build
+    /// before the harder track's drop at 295.2 s, and the backbeat on Ed Rush's Chubrub from
+    /// its first sequence at 19 s, a frame a beat, the helix showing.
+    static let leadRows = [false, true].flatMap { off in
+        [
+            Shot(
+                name: off ? "row-build-off" : "row-build", formation: .helix, track: harder,
+                seconds: [287.9, 289.9, 291.6, 292.6, 293.1, 293.5, 294, 294.4, 294.9, 295.5],
+                off: off ? [.build] : []),
+            Shot(
+                name: off ? "row-backbeat-off" : "row-backbeat", formation: .helix,
+                track: "27-edrush-chubrub",
+                seconds: [19.3, 20, 20.7, 21.4, 22, 22.7, 23.4, 24.1, 24.8, 25.5],
+                off: off ? [.backbeat] : []),
+        ]
+    }
 
     /// The camera's tiers (99v2d, ADR 0317) and its push across a build (ADR 0318): the calm
     /// path on the calm track, a medium track's rotations, and the build before a drop on the
@@ -366,6 +385,7 @@ struct Note17Stills {
             onStep: { frame, _ in
                 // The director is made at the track's start, after the shot is set up.
                 render.renderer.director.cuts.pushesOnBuilds = shot.pushes
+                render.renderer.director.cuts.offRows = shot.off
                 let director = render.renderer.director
                 if director.cuts.tier != tier {
                     tier = director.cuts.tier
