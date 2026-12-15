@@ -577,7 +577,8 @@ item's results:
     a tenth of the flock at the guard from 2.3% to 1.0% of the time on eight tracks. Place off
     centre was measured and not built. Tracers past a hard edge were built and dropped
     (d21f0dc3). The mirror and the tunnel on hard music are framed from outside the form (ADR
-    0382). Open: the flat, evenly lit body that is left on track 24 at 295 s (ADR 0346, not
+    0382). The hoops' dimness on hard music at 30 s is measured: the figure magnified by the
+    lens's wander and the push between cuts, waiting on a decision. Open: the flat, evenly lit body that is left on track 24 at 295 s (ADR 0346, not
     changed); several bands inside a sphere are not built.
 12. **The rest of 99u: partly landed.** The figure in the frame (ADR 0331, 49fddd31), cymatics as a
     standing wave (ADR 0332, ffbfb03c), the sub-flocks as forces (ADR 0333, df64b789) and the nova
@@ -1849,6 +1850,23 @@ and `field-after/`.
        (bound 0.75), as every field form forced into that run falls short (ADR 0354).
      - Stills in `.build/item11-12/columns-rings/rings/`: before, a stacked striped ball on
        black; after, on hard at 12 s two hoops of two sizes crossing in depth, warm and cool.
+     - Measured, not built (2026-12-15): the hoops dim on 06 at 30 s. Not the light: the
+       particles' light is 0.45 at 12 s and 0.43 at 30 s, the occupancy light held at 3.95, the
+       exposure 1. Not the flock off the guide: 81% and 75% of it within a quarter radius,
+       and with the tendrils, looseness and thickness pinned at 0 (27% within a tenth at
+       both) the 30 s frame is darker still; depth dimming at 0 changes nothing (99th
+       percentile luma 102 to 107). The figure is magnified 1.45 times: the director's field
+       of view wander takes the lens from 1.29 to 1.08 rad and the cuts' push between cuts
+       the camera from 1.66 to 1.45, so the same particles spread over about twice the
+       pixels (99th percentile luma 155 to 102) and the figure overflows the frame (inside
+       1.00 to 0.88, span 0.79 to 1.21). A figure read whole keeps its one distance only
+       against the build's push (ADR 0302). With the push between cuts held off it too, the
+       30 s frame reads 0.96 inside, span 1.06, luma 116, fog 0.036 to 0: better, still a
+       haze while the lens wanders. Holding the push and the lens for every figure read
+       whole (the knot, the strip, cymatics, the sub-flocks, the pillars, the hoops) changes
+       stills the owner passed, so it waits for his decision. Stills and logs in
+       `.build/item11/hoops/` (`exp-nopush`, `exp-tight`, `exp-dim0`) and the before in
+       `.build/item11/framing/before/`.
    - Result, a hard track's quiet stretch holds a field form present (ADR 0359): on 06 at
      30 s every rebuilt field form was a dim haze. Not a drop's move (06's drop is at 55 s):
      on its quiet intro the prominence wandered to about half and the gathered flock's
