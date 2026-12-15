@@ -748,9 +748,12 @@ import simd
     /// bound of its own: with the other guides' code compiled out the compiler orders the
     /// sphere's arithmetic otherwise, which it doesn't for the helix's. Measured one step from
     /// the same particles at 4,096 on an M5 Max: positions 3.0e-8, velocities 2.16e-6, lights
-    /// 4.9e-4 (an M1 Max within them); these are about twice that.
+    /// 4.9e-4 (an M1 Max within them); these are about twice that. With soft speed limits on,
+    /// the default, the bulk's floor lifts a slow particle at once and scales its step's
+    /// rounding by the floor over its speed: velocities 5.79e-6 on an M5 Max, so their bound is
+    /// 7e-6, which the owner allowed on 2026-12-15 (ADR 0294).
     static let sphereRounding = (
-        positions: Float(1e-7), velocities: Float(5e-6), lights: Float(1e-3)
+        positions: Float(1e-7), velocities: Float(7e-6), lights: Float(1e-3)
     )
 
     /// How far the sphere's kernel may step particles from the fields' kernel's in the fade

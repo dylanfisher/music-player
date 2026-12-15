@@ -174,7 +174,7 @@ package enum Tune: String, CaseIterable {
         switch self {
         case .timestep: Self.choice("Timestep", .diagnostics, TimestepMode.smoothed)
         case .streaks: Self.choice("Streaks", .diagnostics, StreakMode.joined)
-        case .softLimits: Self.toggle("Soft speed limits", .diagnostics, false)
+        case .softLimits: Self.toggle("Soft speed limits", .diagnostics, true)
         case .sceneCap: Self.toggle("Cap the scene's size", .diagnostics, false)
         case .upscale: Self.choice("Upscale filter", .diagnostics, UpscaleFilter.linear)
         case .trails: Self.toggle("Trails", .diagnostics, false)
