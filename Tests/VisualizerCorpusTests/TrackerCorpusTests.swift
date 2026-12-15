@@ -24,14 +24,27 @@ struct TrackerCorpusTests {
             let started = Date()
             let source = try TrackFeatures(url: url)
             var run: TrackerRun?
+            // The analyzer is the test's own, so each hop's level is kept beside the trackers'.
+            let analyzer = LiveAnalyzer()
+            var levels: [Float] = []
+            var hop = [Float](repeating: 0, count: LiveAnalyzer.hopSamples)
+            var fill = 0
             try source.readMono { mono, rateHz in
                 if run == nil { run = TrackerRun(rateHz: rateHz) }
-                run!.add(mono)
+                for sample in mono {
+                    hop[fill] = sample
+                    fill += 1
+                    guard fill == hop.count else { continue }
+                    fill = 0
+                    hop.withUnsafeBufferPointer { analyzer.add($0, sampleRateHz: rateHz) }
+                    run!.record(analyzer.features)
+                    levels.append(analyzer.features.level)
+                }
             }
             let beats = try mapFile(at: url).beats
             let hops = try #require(run).finish(beats: beats)
             let seconds = Date().timeIntervalSince(started)
-            let figures = TrackerFigures(id: track.id, hops: hops, beats: beats)
+            let figures = TrackerFigures(id: track.id, hops: hops, beats: beats, levels: levels)
             lines.append(
                 figures.line
                     + String(format: "  (%.0f s for %.0f s)", seconds, source.durationSeconds))
@@ -55,6 +68,9 @@ struct TrackerFigures {
     var id: String
     var hops: [TrackerHop]
     var beats: BeatGrid?
+    /// Each hop's level, the live analysis's loudness on its 0-to-1 dB scale; none to leave
+    /// the timeline's column at 0.
+    var levels: [Float] = []
 
     /// The rate the hops were heard at, from their spacing; nan with fewer than two.
     var rateHz: Double {
@@ -172,37 +188,50 @@ struct TrackerFigures {
     }
 
     /// Each second: the share of its hops with a confident melody and their median key; the
-    /// riff's figure and change; the sweep's peak confidence; and the drums' hits.
+    /// riff's figure and change; the sweep's peak confidence, its resonance's median in Hz and
+    /// its widest extent in octaves; the drums' hits; the level's mean on the analysis's 0-to-1
+    /// dB scale; and whether a surge came (`!`) or four on the floor held (`4`).
     var timeline: String {
-        var lines = ["second  mel  key   fig chg  sweep  kick hat snare"]
+        var lines = ["second  mel  key   fig chg  sweep  resHz  ext  kick hat snare  level 4otf"]
         var second = 0
         var index = 0
         while index < hops.count {
             var keys: [Float] = []
+            var resonances: [Float] = []
             var count = 0
             var last = hops[index]
-            var sweep: Float = 0
+            var (sweep, extent, level): (Float, Float, Float) = (0, 0, 0)
             var (kicks, hats, snares) = (0, 0, 0)
+            var (four, surge) = (false, false)
             while index < hops.count, hops[index].seconds < Double(second + 1) {
                 let hop = hops[index]
                 if hop.melody.confidence >= Self.clear { keys.append(hop.melody.key) }
                 sweep = max(sweep, hop.sweep.confidence)
+                extent = max(extent, hop.sweep.extentOctaves)
+                if hop.sweep.resonanceHz > 0 { resonances.append(hop.sweep.resonanceHz) }
+                level += index < levels.count ? levels[index] : 0
                 if hop.drums.kickConfidence >= Self.hit { kicks += 1 }
                 if hop.drums.hatConfidence >= Self.hit { hats += 1 }
                 if hop.drums.snareConfidence >= Self.hit { snares += 1 }
+                four = four || hop.pattern.fourOnTheFloor
+                surge = surge || hop.surge
                 last = hop
                 count += 1
                 index += 1
             }
             keys.sort()
+            resonances.sort()
             lines.append(
                 String(
-                    format: "%5d  %4.2f %5.1f  %3.0f %3.0f  %4.2f   %3d %3d %3d", second,
+                    format: "%5d  %4.2f %5.1f  %3.0f %3.0f  %4.2f  %5.0f %4.2f   %3d %3d %3d"
+                        + "   %4.2f  %@", second,
                     Double(keys.count) / Double(max(count, 1)),
                     keys.isEmpty ? 0 : keys[keys.count / 2],
                     last.riff.figureConfidence >= Self.clear ? last.riff.figureBeats : 0,
                     last.riff.changeConfidence >= Self.clear ? last.riff.changeBeats : 0, sweep,
-                    kicks, hats, snares))
+                    resonances.isEmpty ? 0 : resonances[resonances.count / 2], extent,
+                    kicks, hats, snares, level / Float(max(count, 1)),
+                    surge ? "!" : four ? "4" : "."))
             second += 1
         }
         return phases + lines.joined(separator: "\n") + "\n"
