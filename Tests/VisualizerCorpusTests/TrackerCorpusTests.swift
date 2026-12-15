@@ -8,7 +8,8 @@ import Testing
 /// ids, comma-separated, or `all`: each track read once through the trackers' offline run
 /// and its beat grid from its map, the figures per track in
 /// `.build/visualizer-corpus/trackers.txt` and each track's per-second readings in
-/// `trackers/<id>.txt`. Published accuracy on dance music doesn't exist, so these are ours.
+/// `trackers/<id>.txt`; `VISUALIZER_TRACKERS_SECONDS` limits each to its first seconds.
+/// Published accuracy on dance music doesn't exist, so these are ours.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_TRACKERS"] != nil))
 struct TrackerCorpusTests {
     @Test func measureTheTrackers() throws {
@@ -18,6 +19,9 @@ struct TrackerCorpusTests {
             asked == "all" ? nil : asked.split(separator: ",").map(String.init))
         let folder = CorpusPaths.results.appendingPathComponent("trackers", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // `VISUALIZER_TRACKERS_SECONDS` reads only each track's first seconds.
+        let limit = ProcessInfo.processInfo.environment["VISUALIZER_TRACKERS_SECONDS"].flatMap(
+            Double.init)
         var lines = [TrackerFigures.header]
         for track in tracks {
             let url = try CorpusManifest.file(of: track, in: CorpusPaths.folder)
@@ -32,6 +36,7 @@ struct TrackerCorpusTests {
             try source.readMono { mono, rateHz in
                 if run == nil { run = TrackerRun(rateHz: rateHz) }
                 for sample in mono {
+                    if let limit, Double(levels.count * hop.count) / rateHz >= limit { return }
                     hop[fill] = sample
                     fill += 1
                     guard fill == hop.count else { continue }

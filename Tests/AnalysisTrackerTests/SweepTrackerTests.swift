@@ -86,6 +86,38 @@ import Testing
             "\(Self.share(readings, over: 0.1 * SweepReading.trust))")
     }
 
+    /// The extent of the readings, their median and highest.
+    static func extents(_ readings: [SweepReading]) -> (median: Float, highest: Float) {
+        let sorted = readings.map(\.extentOctaves).sorted()
+        return (sorted[sorted.count / 2], sorted.last!)
+    }
+
+    /// A resonance that stays at 800 Hz while, for 50 ms every 0.7 s, a hop or
+    /// a few read another harmonic far above, is no sweep: the extent is the travel of a
+    /// resonance, not a jump between harmonics.
+    @Test func aSteadyResonanceWithHopsToAnotherHarmonicIsNot() {
+        let saw = TrackerAudio.saw(seconds: 6, gain: 0.4) { _ in TrackerAudio.hz(45) }
+        let jumping = TrackerAudio.filtered(saw, q: 8) {
+            $0.truncatingRemainder(dividingBy: 0.7) < 0.05 ? 2400 : 800
+        }
+        let readings = Self.readings(jumping, from: 2)
+        let median = Self.extents(readings).median
+        #expect(median < 0.3, "median extent \(median)")
+        #expect(
+            Self.share(readings, over: 0.3 * SweepReading.trust) <= 0.05,
+            "\(Self.share(readings, over: 0.3 * SweepReading.trust))")
+    }
+
+    /// A filter swept from 300 to 3000 Hz over bars still reads its travel: its extent over
+    /// two seconds is a good part of the octaves the filter covers in them.
+    @Test func aFilterSweptOverBarsKeepsItsExtent() {
+        let saw = TrackerAudio.saw(seconds: 8, gain: 0.4) { _ in TrackerAudio.hz(45) }
+        let readings = Self.readings(
+            TrackerAudio.filtered(saw, q: 8, Self.swing(300, 3000, seconds: 4)), from: 2)
+        let (median, highest) = Self.extents(readings)
+        #expect(median > 1.2 && highest > 1.5 && highest < 3.5, "extent \(median), \(highest)")
+    }
+
     /// The sweep is a hint: however sure it is, it never reaches the confidence that leads.
     @Test func theSweepCannotLead() {
         #expect(SweepReading.trust < TrackerRun.leading)

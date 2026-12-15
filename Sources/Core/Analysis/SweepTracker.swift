@@ -67,6 +67,12 @@ struct SweepTracker {
     /// The extent is over the last `extentSeconds`, the cycle over the last `cycleSeconds`.
     static let extentSeconds = 2.0
     static let cycleSeconds = 8.0
+    /// The extent is the travel of the medians of this many equal windows of the
+    /// `extentSeconds`, so a hop or a few that read another harmonic, under half a window,
+    /// move no median and no extent; a window with fewer counted hops than `fewestInWindow`
+    /// has none.
+    static let extentWindows = 8
+    static let fewestInWindow = 3
     /// The resonance crosses its mean by this much, in octaves, to count a crossing.
     static let crossingOctaves: Float = 0.15
     /// The resonances of the last few counted hops, whose median is the one followed.
@@ -85,6 +91,7 @@ struct SweepTracker {
     /// `cycleSeconds`, nan for a hop that didn't count.
     private var history: [Float]
     private var newest = 0
+    private var windowValues: [Float]
     private var reading = SweepReading.none
     private var coverage: Float = 0
     private var straightness: Float = 0
@@ -100,6 +107,8 @@ struct SweepTracker {
         prominenceKeep = Float(exp(-hopSeconds / Double(Self.prominenceSeconds)))
         history = [Float](
             repeating: .nan, count: max(1, Int((Self.cycleSeconds / hopSeconds).rounded())))
+        windowValues = [Float](
+            repeating: 0, count: Int(Self.extentSeconds / hopSeconds) / Self.extentWindows + 1)
     }
 
     /// Hears one hop's `spectrum`, a power spectrum of `points` as `PowerSpectrum` gives it.
@@ -202,10 +211,36 @@ struct SweepTracker {
         return (Float(bass), Float(bass) * (place + 1), residual[peak])
     }
 
+    /// From the lowest to the highest of the medians of the counted hops in each of the
+    /// `extentWindows` windows of the last `extentHops`, in octaves; 0 with fewer than two
+    /// windows read.
+    private mutating func travelOfWindowMedians(extentHops: Int) -> Float {
+        let size = extentHops / Self.extentWindows
+        var (low, high): (Float, Float) = (.infinity, -.infinity)
+        for window in 0..<Self.extentWindows {
+            var count = 0
+            for back in (window * size)..<((window + 1) * size) {
+                let value = history[(newest - back + history.count) % history.count]
+                guard !value.isNaN else { continue }
+                var place = count
+                while place > 0 && windowValues[place - 1] > value {
+                    windowValues[place] = windowValues[place - 1]
+                    place -= 1
+                }
+                windowValues[place] = value
+                count += 1
+            }
+            guard count >= Self.fewestInWindow else { continue }
+            let median = windowValues[count / 2]
+            low = min(low, median)
+            high = max(high, median)
+        }
+        return high > low ? high - low : 0
+    }
+
     /// The extent over the last `extentSeconds` and the cycle over the whole history.
     private mutating func measureMotion() {
         let extentHops = Int(Self.extentSeconds / hopSeconds)
-        var (low, high): (Float, Float) = (.infinity, -.infinity)
         var (sum, counted): (Float, Int) = (0, 0)
         var (path, covered): (Float, Int) = (0, 0)
         var previous: Float?
@@ -213,8 +248,6 @@ struct SweepTracker {
             let value = history[(newest - back + history.count) % history.count]
             guard !value.isNaN else { continue }
             if back < extentHops {
-                low = min(low, value)
-                high = max(high, value)
                 if let previous { path += abs(value - previous) }
                 previous = value
                 covered += 1
@@ -222,7 +255,7 @@ struct SweepTracker {
             sum += value
             counted += 1
         }
-        reading.extentOctaves = high > low ? high - low : 0
+        reading.extentOctaves = travelOfWindowMedians(extentHops: extentHops)
         coverage = Float(covered) / Float(extentHops)
         straightness = path > 0 ? reading.extentOctaves / path : 0
         reading.cycleSeconds = 0

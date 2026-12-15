@@ -1174,6 +1174,19 @@ Landed before the items, on 2026-12-12, to d5c4bc65. `./scripts/check --changed`
       have to come first: the sweep's extent read robustly (a percentile range, or the
       second's medians over bars) and checked on Higher State's sweeps; the surge read as a
       swell in level over beats rather than a kick after a riff.
+      **The extent read robustly (2026-12-14).** The extent is now the travel of the medians
+      of eight 0.25 s windows of the 2 s, so a read of another harmonic under about 0.12 s moves
+      no median (`SweepTracker.extentWindows`). Four windows were tried first: TMA3 fell to 0 s
+      at or over half the cap but Higher State's real sweep fell with it (its peak 0.16 of the
+      0.4 cap), as the older windows lag the rise. First 180 s, seconds at or over half the cap
+      (0.2): TMA3 120 before, 4 after (146 to 148 s and 179 s, extent 3.2 to 3.5 at 284 to
+      322 Hz, jumps lasting longer than a window remain); Higher State 11 before, 3 after.
+      Higher State's real rise, 1512 Hz at 163 s to 3449 Hz at 166 s, fired at the cap or near
+      it before (confidence 0.39 to 0.40, extent 1.0 to 1.5, jitter included) and reads 0.25, 0.28, 0.30 and 0.10 now (extent
+      0.85 to 1.18); the jump-driven firings at 132, 150, 151, 157 to 161 s are gone. Caps, the
+      floor and the surge are untouched. Not done: the 0.4 cap and the lead floor are the
+      owner's; the extent over 3 octaves with a steady median resonance still happens on TMA3
+      where a harmonic holds for a window or more.
    4. **The melody's path** (slice 6): a force in the steer pass that a few percent of the
       particles gather toward, round a point the place's lead's key gives on `PitchMap`'s
       diagonal inside the flock, with a wide, noisy core and no line (organic, not drawn).
