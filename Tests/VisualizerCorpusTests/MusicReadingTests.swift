@@ -307,7 +307,12 @@ struct MusicReadingTests {
         #expect(pixel(x: 60, y: 4) == [0, 0, 0])
         #expect(pixel(x: 70, y: 25) == [0, 0, 0])
     }
+}
 
+/// The framework's timed run, in a suite whose name ends in `Alone`: scripts/test runs it after
+/// every other test of the run has ended, so the 5 s bound measures the framework and not the
+/// tests beside it (ADR 0376).
+struct MusicTimingAlone {
     static var hasMusicUnderstanding: Bool {
         if #available(macOS 27, *) { return true }
         return false

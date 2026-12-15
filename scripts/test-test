@@ -26,6 +26,10 @@ gpus=$(./scripts/test --gpu-targets)
 grep -qx VisualizerTests <<<"$gpus" || fail "--gpu-targets missed VisualizerTests: $gpus"
 ! grep -qx LogTests <<<"$gpus" || fail "--gpu-targets included LogTests: $gpus"
 
+# The suites that run alone (ADR 0376): MusicTimingAlone, in VisualizerCorpusTests, is found.
+alones=$(./scripts/test --alone-suites)
+grep -qx 'VisualizerCorpusTests MusicTimingAlone' <<<"$alones" || fail "--alone-suites missed MusicTimingAlone: $alones"
+
 # The load: a quiet Mac gets the load line alone, a busy one the notice too, naming the GPU
 # targets and the rerun, and a load that isn't a number stops the run.
 out=$(TEST_LOAD=0 ./scripts/test --load)
