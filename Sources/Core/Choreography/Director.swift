@@ -993,7 +993,7 @@ package struct Director {
         stepDrumWaves(
             &direction, kickFires: kickFires, features: features, beat: beat, dt: dt, base: base)
         stepRise(&direction, base: base, dt: dt, beat: beat)
-        stepBreath(&direction, base: base, dt: dt, beat: beat)
+        stepBreath(&direction, base: base, dt: dt, beat: beat, gridded: grid != nil)
         return direction
     }
 }

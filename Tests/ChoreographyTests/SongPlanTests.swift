@@ -174,6 +174,39 @@ import Testing
             swelled.frames[after].direction.topSpeed > flat.frames[after].direction.topSpeed)
     }
 
+    /// Calm music with no kick on a planned grid, which falls to a near silent breakdown from
+    /// 40 s to 70 s: the low and mid bands quiet, no onsets.
+    static func calmWithBreakdown(_ seconds: Double) -> LiveFeatures {
+        var features = DirectorTests.ambient(seconds)
+        features.onsets[0] = 0
+        guard seconds >= 40, seconds < 70 else { return features }
+        features.bands *= 0.3
+        features.level = 0.3
+        features.onsets = .zero
+        return features
+    }
+
+    /// The breath stands down where the grid keeps the clock locked through a breakdown with
+    /// no music (ADR 0412) and is whole on the calm music around it. Fails if the breath's
+    /// target isn't scaled by the intensity: the locked clock breathes through the breakdown.
+    @Test func theBreathStandsDownWhereThereIsNoMusic() {
+        let map = Self.map(
+            duration: 90,
+            [
+                Part(start: 0, kind: .main, intensity: 0.6),
+                Part(start: 40, kind: .breakdown, intensity: 0),
+                Part(start: 70, kind: .main, intensity: 0.6),
+            ], calm: 0.8)
+        let run = Self.run(seconds: 90, map: map, source: Self.calmWithBreakdown)
+        func breath(_ seconds: ClosedRange<Double>) -> [Float] {
+            run.frames.filter { seconds.contains($0.time) }.map(\.direction.breath.x)
+        }
+        #expect(run.locked[Int(55 * Self.fps)])
+        #expect(breath(30...40).allSatisfy { $0 > 0.95 }, "\(breath(30...40).min() ?? 0)")
+        #expect(breath(50...70).allSatisfy { $0 < 0.01 }, "\(breath(50...70).max() ?? 0)")
+        #expect(breath(85...90).allSatisfy { $0 > 0.95 }, "\(breath(85...90).min() ?? 0)")
+    }
+
     /// A map handed over 30 s in moves no directed value faster than the director's own limit.
     @Test func aMapArrivingMidSongMovesNothingInAFrame() {
         let run = Self.run(seconds: 36, map: Self.dropMap, mapAt: 30, source: DirectorTests.hard)
