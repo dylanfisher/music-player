@@ -45,7 +45,9 @@ import Testing
     }
 
     static func picks(_ map: SongMap, seed: UInt32 = 7, families: [GenreFamily] = []) -> [Picks] {
-        Score.lay(map: map, reading: TrackReading(map: map, families: families), seed: seed).leads
+        let reading = TrackReading(map: map, families: families)
+        let dropLed = SongPlan.leadsWithDrops(families: families, reading: reading)
+        return Score.lay(map: map, reading: reading, dropLed: dropLed, seed: seed).leads
     }
 
     /// Each section's leads are from what the map hears in it: the piano leads the hue, the

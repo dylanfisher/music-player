@@ -118,7 +118,8 @@ import Testing
         let reading = TrackReading(map: map, families: [.house])
         func plan(_ seed: UInt32) -> CameraPlan {
             CameraPlan.lay(
-                score: Score.lay(map: map, reading: reading, seed: seed), beatSeconds: 0.5)
+                score: Score.lay(map: map, reading: reading, dropLed: false, seed: seed),
+                beatSeconds: 0.5)
         }
         #expect(plan(7) == plan(7))
         #expect((1...10 as ClosedRange<UInt32>).contains { plan($0) != plan(7) })

@@ -40,8 +40,9 @@ struct Score: Equatable {
         return seed ^ sectionSalt ^ key
     }
 
-    /// The score of `map`, read as `reading`, for a track seeded `seed`.
-    static func lay(map: SongMap, reading: TrackReading, seed: UInt32) -> Score {
+    /// The score of `map`, read as `reading`, for a track seeded `seed`, whose drops lead
+    /// where `dropLed` (`SongPlan.leadsWithDrops`).
+    static func lay(map: SongMap, reading: TrackReading, dropLed: Bool, seed: UInt32) -> Score {
         let sections = map.sections
         let grid = map.beats
         let starts = sections.indices.map { index in
@@ -52,7 +53,7 @@ struct Score: Equatable {
         let looks = SongPlan.Phrases(map.deep?.bars).map { _ in
             SongPlan.looks(at: starts, deep: map.deep)
         }
-        let (planned, fakes) = Self.events(of: map)
+        let (planned, fakes) = Self.events(of: map, dropLed: dropLed)
         let events = budget(planned, map: map, reading: reading)
         let roots = SongPlan.roots(of: sections, at: looks ?? starts, deep: map.deep)
         let streams = sections.map { stream(seed: seed, start: $0.startSeconds) }
@@ -67,23 +68,41 @@ struct Score: Equatable {
     }
 
     /// The events of `map`: its drops by rank, or a track's largest rises where it has no drop
-    /// the deep map doesn't read as a fake; and apart, the fakes, sure from `leastFake`.
-    static func events(of map: SongMap) -> (events: [SongPlan.Event], fakes: [SongPlan.Event]) {
+    /// the deep map doesn't read as a fake; and apart, the fakes, sure from `leastFake`. A
+    /// section the map names a drop is one only where the map has a beat grid or the track's
+    /// drops lead (`dropLed`, ADR 0414): the map names drops on loudness alone, and on a track
+    /// with no steady beat a loud crash after a lull is no drop. There it is an arrival, ranked
+    /// with the map's arrivals by its rise, as on a track whose drops are all fakes.
+    static func events(
+        of map: SongMap, dropLed: Bool
+    ) -> (events: [SongPlan.Event], fakes: [SongPlan.Event]) {
         typealias Event = SongPlan.Event
         let sections = map.sections
+        let dropsCount = map.beats != nil || map.beatSpans != nil || dropLed
+        func dropRank(_ index: Int) -> Int? { dropsCount ? sections[index].dropRank : nil }
+        let arrivalRanks: [Int: Int] =
+            dropsCount
+            ? sections.indices.reduce(into: [:]) { $0[$1] = sections[$1].arrivalRank }
+            : Dictionary(
+                uniqueKeysWithValues: sections.indices.filter {
+                    sections[$0].dropRank != nil || sections[$0].arrivalRank != nil
+                }.sorted {
+                    sections[$0].rise != sections[$1].rise
+                        ? sections[$0].rise > sections[$1].rise : $0 < $1
+                }.enumerated().map { ($1, $0 + 1) })
         let readings = map.deep?.drops ?? []
         func reading(_ index: Int) -> DeepMap.DropReading? {
             readings.first { $0.section == index }
         }
         func isFake(_ index: Int) -> Bool {
-            sections[index].dropRank != nil && (reading(index)?.fake ?? 0) >= SongPlan.leastFake
+            dropRank(index) != nil && (reading(index)?.fake ?? 0) >= SongPlan.leastFake
         }
         // A track whose drops are all fakes swells as one with none does.
-        let hasDrops = sections.indices.contains { sections[$0].dropRank != nil && !isFake($0) }
+        let hasDrops = sections.indices.contains { dropRank($0) != nil && !isFake($0) }
         let planned = sections.indices.compactMap { index -> Event? in
             let section = sections[index]
             let at = SongPlan.beatOnOrAfter(section.startSeconds, in: map.beats)
-            if let rank = section.dropRank {
+            if let rank = dropRank(index) {
                 let stop = SongPlan.stop(at: at, in: map.deep)
                 // A real drop after a fake builds up from what came before the fake: the track
                 // pulled back into it.
@@ -98,7 +117,7 @@ struct Score: Equatable {
                         before: SongPlan.dropSeconds(of: section, map: map),
                         after: index > 0 ? sections[index - 1].startSeconds : 0, in: map))
             }
-            if !hasDrops, let rank = section.arrivalRank, rank <= SongPlan.swellRanks {
+            if !hasDrops, let rank = arrivalRanks[index], rank <= SongPlan.swellRanks {
                 return Event(
                     kind: .arrival(rank: rank), seconds: at,
                     section: index, size: rank == 1 ? 1 : SongPlan.lesserSize)

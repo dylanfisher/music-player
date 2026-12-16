@@ -125,9 +125,9 @@ import Testing
     @Test func aScoreIsLaidTheSameFromTheSameSeed() {
         let map = Self.fakeThenReal(read: true, split: true)
         let reading = TrackReading(map: map, families: [.house])
-        let laid = Score.lay(map: map, reading: reading, seed: 7)
-        #expect(laid == Score.lay(map: map, reading: reading, seed: 7))
-        let other = Score.lay(map: map, reading: reading, seed: 8)
+        let laid = Score.lay(map: map, reading: reading, dropLed: false, seed: 7)
+        #expect(laid == Score.lay(map: map, reading: reading, dropLed: false, seed: 7))
+        let other = Score.lay(map: map, reading: reading, dropLed: false, seed: 8)
         #expect(zip(laid.streams, other.streams).allSatisfy { $0 != $1 })
         #expect(laid.starts == other.starts && laid.looks == other.looks)
         #expect(laid.roots == other.roots && laid.events == other.events)

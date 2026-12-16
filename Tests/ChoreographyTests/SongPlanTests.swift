@@ -147,6 +147,45 @@ import Testing
         #expect(Self.bursts(run).isEmpty, "\(Self.bursts(run))")
     }
 
+    /// A map with no steady beat whose loud part after a lull at 40 s it names a drop, and an
+    /// arrival at 70 s that rose less.
+    static func crashMap(grid: Bool) -> SongMap {
+        var map = Self.map(
+            duration: 100,
+            [
+                Part(start: 0, kind: .main, intensity: 0.5),
+                Part(start: 30, kind: .breakdown, intensity: 0.1),
+                Part(start: 40, kind: .drop, intensity: 0.9, dropRank: 1),
+                Part(start: 60, kind: .breakdown, intensity: 0.2),
+                Part(start: 70, kind: .main, intensity: 0.8, arrivalRank: 1),
+            ], grid: grid, calm: 0.3)
+        map.sections[2].rise = 0.8
+        map.sections[4].rise = 0.6
+        return map
+    }
+
+    /// A section the map names a drop is a drop only where the map has a beat grid or the
+    /// track's drops lead (ADR 0414); on a track with no steady beat it is an arrival, ranked
+    /// with the map's own by its rise. Fails if `Score.events(of:dropLed:)` takes every ranked
+    /// section as a drop.
+    @Test func aLoudPartWithNoBeatIsAnArrivalUnlessDropsLead() {
+        func kinds(_ map: SongMap, dropLed: Bool) -> [String] {
+            Score.events(of: map, dropLed: dropLed).events.map {
+                "\($0.kind) \(Int($0.seconds))"
+            }
+        }
+        let beatless = Self.crashMap(grid: false)
+        #expect(
+            kinds(beatless, dropLed: false) == ["arrival(rank: 1) 40", "arrival(rank: 2) 70"],
+            "\(kinds(beatless, dropLed: false))")
+        #expect(kinds(beatless, dropLed: true) == ["drop(rank: 1) 40"])
+        #expect(kinds(Self.crashMap(grid: true), dropLed: false) == ["drop(rank: 1) 40"])
+        // Played, the beatless map's loud part swells and doesn't burst.
+        let run = Self.run(seconds: 50, map: beatless, source: DirectorTests.ambient)
+        #expect(Self.bursts(run).isEmpty, "\(Self.bursts(run))")
+        #expect(run.frames.contains { $0.direction.event == .swell && abs($0.time - 40) < 0.1 })
+    }
+
     static let arrivalMap = map(
         duration: 120,
         [

@@ -176,7 +176,8 @@ package struct SongPlan {
         phrases = Phrases(map.deep?.bars)
         let grid = map.beats
         reading = TrackReading(map: map, families: families)
-        score = Score.lay(map: map, reading: reading, seed: seed)
+        dropLed = Self.leadsWithDrops(families: families, reading: reading)
+        score = Score.lay(map: map, reading: reading, dropLed: dropLed, seed: seed)
         camera = CameraPlan.lay(score: score, beatSeconds: grid?.beatSeconds ?? 0.5)
         let events = score.events
         let top = events.first { $0.size == 1 }
@@ -195,13 +196,17 @@ package struct SongPlan {
         } else {
             beatOffset = 0
         }
-        dropLed =
-            families.contains { $0.prior.drops >= GenreFamily.dropLedPrior } || reading.dropLed
         range = map.mixRange
         let character = map.character
         traits = TrackCharacter.Traits(
             hardness: character.hardness, pace: character.pace, drops: character.drops,
             calm: character.calm)
+    }
+
+    /// Whether the tags name a genre known for its drops, or the reading is mostly of kinds
+    /// whose drops lead.
+    static func leadsWithDrops(families: [GenreFamily], reading: TrackReading) -> Bool {
+        families.contains { $0.prior.drops >= GenreFamily.dropLedPrior } || reading.dropLed
     }
 
     /// "127 BPM, 6 sections, 2 drops", for the log.
