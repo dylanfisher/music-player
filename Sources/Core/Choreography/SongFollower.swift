@@ -7,24 +7,28 @@ import Playback
 /// the map's first part to its second argument as soon as it is made, before the deep map
 /// (ADR 0274); `position` is where playback is, with the item and file it belongs to and
 /// whether it plays, nil with nothing loaded; `timings` is how long the map of a path took, as
-/// far as it has come, nil for one not asked for lately (ADR 0418).
+/// far as it has come, nil for one not asked for lately (ADR 0418); `upcoming` is the paths of
+/// the tracks that play next, at most so many, in order (ADR 0420).
 public struct SongSource {
     public var map:
         @MainActor (String, _ first: @escaping @Sendable (SongMap) -> Void) async throws
             -> SongMap
     public var position: @MainActor () async -> PlayedPosition?
     package var timings: @MainActor (String) -> SongMapTimings?
+    package var upcoming: @MainActor (Int) async -> [String]
 
     package init(
         map:
             @escaping @MainActor (String, _ first: @escaping @Sendable (SongMap) -> Void)
             async throws -> SongMap,
         position: @escaping @MainActor () async -> PlayedPosition?,
-        timings: @escaping @MainActor (String) -> SongMapTimings? = { _ in nil }
+        timings: @escaping @MainActor (String) -> SongMapTimings? = { _ in nil },
+        upcoming: @escaping @MainActor (Int) async -> [String] = { _ in [] }
     ) {
         self.map = map
         self.position = position
         self.timings = timings
+        self.upcoming = upcoming
     }
 }
 
@@ -117,9 +121,16 @@ package struct SongPosition: Equatable {
 /// from where the track has played. `map` is the whole once it is ready. The sound layers
 /// come last, with the whole (ADR 0279): `layered` hears the first map with them, after
 /// `mapped` where the same map is news to both, as when the whole comes from the store.
+///
+/// Once the map of the track playing is whole, with its layers, the maps of the next
+/// `mappedAhead` tracks in the queue are made, one at a time, so a track is mapped before it
+/// plays (ADR 0420). A change of track stops that; a change of the queue that takes away the
+/// track being mapped ahead stops its map and goes on with the queue as it is.
 @MainActor
 package final class SongFollower {
     static let pollSeconds = 0.25
+    /// The tracks after the one playing that are mapped ahead, at most.
+    static let mappedAhead = 2
 
     private let source: SongSource
     private let clock: () -> Double
@@ -127,6 +138,12 @@ package final class SongFollower {
     /// The item the position's reports are of, nil until the first.
     private var item: Int?
     private var task: Task<Void, Never>?
+    /// Maps the tracks ahead, once the track playing is mapped.
+    private var ahead: Task<Void, Never>?
+    /// The track whose map is being made ahead, nil when none is.
+    private(set) var mappingAhead: String?
+    /// Whether the queue is being asked whether `mappingAhead` still comes.
+    private var askingQueue = false
     private var polling = false
     private var lastPoll = -Double.infinity
     private var position = PlayPosition()
@@ -162,6 +179,7 @@ package final class SongFollower {
         self.path = path
         startOver()
         map = nil
+        stopMappingAhead()
         fetchMap()
     }
 
@@ -183,6 +201,7 @@ package final class SongFollower {
             do {
                 let map = try await source.map(path, first)
                 self?.took(map, of: path)
+                self?.mapAhead(after: path)
             } catch is CancellationError {
                 return
             } catch {
@@ -211,6 +230,59 @@ package final class SongFollower {
     /// Whether playback played at the last report of it.
     package var isPlaying: Bool { position.playing }
 
+    /// Maps the tracks coming after `playing`, one at a time, while it plays: as the queue
+    /// stands before each, the first not yet tried, up to `mappedAhead`.
+    private func mapAhead(after playing: String) {
+        guard path == playing else { return }
+        stopMappingAhead()
+        let source = source
+        ahead = Task(priority: .utility) { [weak self] in
+            var tried: Set<String> = [playing]
+            while !Task.isCancelled {
+                let coming = await source.upcoming(Self.mappedAhead)
+                guard let next = self?.next(after: playing, in: coming, tried: tried) else {
+                    return
+                }
+                tried.insert(next)
+                // try?: a map that fails was logged where it was asked for, and a cancel ends
+                // the loop at its condition; the next track is tried either way.
+                _ = try? await source.map(next) { _ in }
+            }
+        }
+    }
+
+    /// The first of `coming` not in `tried`, which is then the track mapped ahead; nil, and
+    /// none mapped ahead, once the track playing isn't `playing` or the loop was stopped.
+    private func next(after playing: String, in coming: [String], tried: Set<String>)
+        -> String?
+    {
+        guard path == playing, !Task.isCancelled else { return nil }
+        mappingAhead = coming.first { !tried.contains($0) }
+        return mappingAhead
+    }
+
+    private func stopMappingAhead() {
+        ahead?.cancel()
+        ahead = nil
+        mappingAhead = nil
+    }
+
+    /// Asks the queue whether the track being mapped ahead still comes, and when it doesn't,
+    /// stops its map and maps ahead again from the queue as it is.
+    private func checkAhead() {
+        guard let mapping = mappingAhead, !askingQueue, let playing = path else { return }
+        askingQueue = true
+        let source = source
+        Task { [weak self] in
+            let coming = await source.upcoming(Self.mappedAhead)
+            guard let self else { return }
+            self.askingQueue = false
+            guard self.mappingAhead == mapping, self.path == playing, !coming.contains(mapping)
+            else { return }
+            self.mapAhead(after: playing)
+        }
+    }
+
     /// The played position at `now`, asking the app again when it's due.
     package func position(at now: Double) -> SongPosition? {
         if !polling, now - lastPoll >= Self.pollSeconds {
@@ -224,6 +296,7 @@ package final class SongFollower {
                 self.polling = false
                 guard self.generation == asked else { return }
                 self.take(reported)
+                self.checkAhead()
             }
         }
         return position.position(at: now)

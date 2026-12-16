@@ -1855,3 +1855,20 @@ private func loadedURLs(_ output: FakeOutput) -> [URL] {
     #expect(await engine.edit(.remove(0), ifQueueIs: state.queue, order: state.order))
     #expect((await engine.state).queue.count == 2)
 }
+
+/// What plays next, for the visualizer's maps ahead (ADR 0420): in play order, at most the
+/// count asked, wrapping under repeat all but never to the track loaded, and none with
+/// nothing loaded.
+@Test func upcomingIsWhatPlaysNext() async {
+    let output = FakeOutput()
+    let stopped = PlaybackEngine(output: output, shuffled: { $0 })
+    await stopped.setQueue(urls)
+    #expect(await stopped.upcoming(2).isEmpty)
+    let engine = await playing(urls, output)
+    #expect(await engine.upcoming(1) == [urls[1]])
+    #expect(await engine.upcoming(5) == [urls[1], urls[2]])
+    await engine.play(at: 1)
+    #expect(await engine.upcoming(2) == [urls[2]])
+    await engine.setRepeat(.all)
+    #expect(await engine.upcoming(5) == [urls[2], urls[0]])
+}

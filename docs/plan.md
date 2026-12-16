@@ -669,6 +669,8 @@ item's results:
 24. **Full-track analysis as fast as it can be: started.** Each map is timed, in the log and
     in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).
+    While the visualizer is open, the next two tracks in the queue are mapped once the one
+    playing is (ADR 0420).
 
 Detail, item by item (the numbers below are the build-order numbers):
 

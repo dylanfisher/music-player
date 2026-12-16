@@ -305,3 +305,96 @@ import Testing
         #expect(mapped.count == 1)
     }
 }
+
+/// Maps ahead (ADR 0420): a stand-in source whose queue the test sets, whose maps of the paths
+/// in `held` wait until released or cancelled, and which records the asks in order, the
+/// cancels, and the most maps at once.
+@MainActor final class AheadSource {
+    var queue: [String] = []
+    var held: Set<String> = []
+    private(set) var asked: [String] = []
+    private(set) var cancelled: [String] = []
+    private(set) var running = 0
+    private(set) var mostAtOnce = 0
+
+    var source: SongSource {
+        SongSource(
+            map: { [self] path, _ in try await map(path) }, position: { nil },
+            upcoming: { [self] count in Array(queue.prefix(count)) })
+    }
+
+    func release(_ path: String) { held.remove(path) }
+
+    private func map(_ path: String) async throws -> SongMap {
+        asked.append(path)
+        running += 1
+        mostAtOnce = max(mostAtOnce, running)
+        defer { running -= 1 }
+        do {
+            for _ in 0..<6000 where held.contains(path) {
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+        } catch {
+            cancelled.append(path)
+            throw error
+        }
+        return SongFollowerTests.deepened(SongPlanTests.dropMap)
+    }
+}
+
+extension SongFollowerTests {
+    /// Waits, up to 10 s of real time, for `done`: the maps ahead run on tasks of their own.
+    @MainActor static func waitFor(_ done: () -> Bool) async throws {
+        for _ in 0..<1000 where !done() { try await Task.sleep(nanoseconds: 10_000_000) }
+    }
+
+    /// Once the track playing is mapped, the next two in the queue are mapped, in order, one at
+    /// a time, and no third. Fails if the cap isn't kept, if two run at once, or if a map
+    /// ahead starts before the track playing has its map.
+    @MainActor @Test func theNextTwoTracksAreMappedAheadOneAtATime() async throws {
+        let stand = AheadSource()
+        stand.queue = ["/b.flac", "/c.flac", "/d.flac"]
+        stand.held = ["/a.flac", "/b.flac"]
+        let follower = SongFollower(source: stand.source, clock: { 0 })
+        follower.follow(path: "/a.flac")
+        try await Self.waitFor { stand.asked == ["/a.flac"] }
+        // Nothing ahead while the track playing has no map.
+        for _ in 0..<20 { await Task.yield() }
+        #expect(stand.asked == ["/a.flac"])
+        stand.release("/a.flac")
+        try await Self.waitFor { stand.asked == ["/a.flac", "/b.flac"] }
+        #expect(follower.mappingAhead == "/b.flac")
+        stand.release("/b.flac")
+        try await Self.waitFor { follower.mappingAhead == nil && stand.running == 0 }
+        #expect(stand.asked == ["/a.flac", "/b.flac", "/c.flac"])
+        #expect(stand.mostAtOnce == 1)
+        follower.follow(path: nil)
+    }
+
+    /// A queue change that takes away the track being mapped ahead stops its map and maps
+    /// what comes now; a change of track stops the maps ahead.
+    @MainActor @Test func aQueueChangeDropsWhatNoLongerComes() async throws {
+        let stand = AheadSource()
+        stand.queue = ["/b.flac", "/c.flac"]
+        stand.held = ["/b.flac", "/d.flac"]
+        let follower = SongFollower(source: stand.source, clock: { 0 })
+        follower.follow(path: "/a.flac")
+        try await Self.waitFor { follower.mappingAhead == "/b.flac" }
+        stand.queue = ["/d.flac", "/c.flac"]
+        // The queue is asked again with the position's poll.
+        var now = 0.0
+        try await Self.waitFor {
+            now += SongFollower.pollSeconds
+            _ = follower.position(at: now)
+            // b's map hears its cancel on a turn of its own.
+            return follower.mappingAhead == "/d.flac" && !stand.cancelled.isEmpty
+        }
+        #expect(stand.cancelled == ["/b.flac"])
+        stand.queue = []
+        follower.follow(path: "/e.flac")
+        try await Self.waitFor { stand.cancelled.count == 2 }
+        #expect(stand.cancelled == ["/b.flac", "/d.flac"])
+        #expect(follower.mappingAhead == nil)
+        follower.follow(path: nil)
+    }
+}

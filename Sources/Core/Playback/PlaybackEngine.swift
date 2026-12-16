@@ -589,6 +589,22 @@ public actor PlaybackEngine {
         return position.seconds
     }
 
+    /// The files that play after the track loaded, in play order, at most `count`: what plays
+    /// next as the queue stands, wrapping under repeat all, never the loaded track again; none
+    /// with nothing loaded. The visualizer maps them ahead (ADR 0420).
+    public func upcoming(_ count: Int) -> [URL] {
+        guard let current = currentItem?.position else { return [] }
+        var urls: [URL] = []
+        var position = current
+        while urls.count < count, let next = queue.position(after: position, natural: false),
+            next != current
+        {
+            urls.append(queue.url(at: next))
+            position = next
+        }
+        return urls
+    }
+
     /// Where playback is with which item it belongs to and whether it plays, for the
     /// visualizer's map (ADR 0249): at a gapless change the position can be the next item's
     /// before the engine has heard it started, and the same file played twice is two items.
