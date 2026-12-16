@@ -26,7 +26,16 @@ import Testing
 ///   line, as the owner saw it (`SnapshotRender`), in `snapshots/<folder name>/`, the figures
 ///   of all of them in `snapshots/snapshots.tsv`; `VISUALIZER_CORPUS_PARTICLES` another count
 ///   than the snapshot's or this Mac's tier; `VISUALIZER_CORPUS_POSE` `free` leaves the camera
-///   to the director instead of holding it at the snapshot's pose (ADR 0408).
+///   to the director instead of holding it at the snapshot's pose (ADR 0408). To find what
+///   makes the owner's flock differ from the render's (ADR 0410): `VISUALIZER_CORPUS_FORCE`
+///   directed values to hold at the snapshot's, comma-separated (`SnapshotForce`), over the
+///   `VISUALIZER_CORPUS_FORCE_SECONDS` before the still (10); `VISUALIZER_CORPUS_LEAD`, a
+///   track id and seconds, a track run before the snapshot's; `VISUALIZER_CORPUS_FPS`, the
+///   frames a second the flock steps at (120); `VISUALIZER_CORPUS_HEADROOM`, the screen's
+///   headroom the frame is drawn at; `VISUALIZER_CORPUS_PAUSE`, the second the song pauses
+///   at and for how long, the flock stepping on silence, as while a note is written;
+///   `VISUALIZER_CORPUS_THINNING`, the density field's thinning (`FeatureScale`);
+///   `VISUALIZER_CORPUS_BURST`, a second into the track a whole burst is fired at.
 ///
 /// The results go under `.build/visualizer-corpus/`, or `VISUALIZER_CORPUS_OUT`.
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated; `VISUALIZER_CORPUS_FOLDER` another
@@ -141,6 +150,32 @@ struct CorpusRenderTests {
             Issue.record("VISUALIZER_CORPUS_POSE is pinned or free, not \(other)")
             return
         }
+        var held = SnapshotRender.Held()
+        let environment = Self.environment
+        held.force = (environment["VISUALIZER_CORPUS_FORCE"] ?? "").split(separator: ",").map(
+            String.init)
+        held.forceSeconds =
+            environment["VISUALIZER_CORPUS_FORCE_SECONDS"].flatMap(Double.init)
+            ?? held.forceSeconds
+        held.framesPerSecond =
+            environment["VISUALIZER_CORPUS_FPS"].flatMap(Double.init)
+            ?? held.framesPerSecond
+        held.headroom = environment["VISUALIZER_CORPUS_HEADROOM"].flatMap(Float.init)
+        held.splatThinning = environment["VISUALIZER_CORPUS_THINNING"].flatMap(Int.init)
+        held.burstAt = environment["VISUALIZER_CORPUS_BURST"].flatMap(Double.init)
+        if let pause = environment["VISUALIZER_CORPUS_PAUSE"], !pause.isEmpty {
+            let parts = pause.split(separator: " ").compactMap { Double($0) }
+            try #require(parts.count == 2, "VISUALIZER_CORPUS_PAUSE is a second and seconds")
+            (held.pauseAt, held.pauseSeconds) = (parts[0], parts[1])
+        }
+        if let lead = environment["VISUALIZER_CORPUS_LEAD"], !lead.isEmpty {
+            let parts = lead.split(separator: " ").map(String.init)
+            let seconds = try #require(
+                parts.count == 2 ? Double(parts[1]) : nil,
+                "VISUALIZER_CORPUS_LEAD is a track id and seconds")
+            held.lead = try Self.load(try manifest.tracks([parts[0]])[0], hash: hash)
+            held.leadSeconds = seconds
+        }
         let out = Self.results.appendingPathComponent("snapshots", isDirectory: true)
         var table = SnapshotRender.header + "\n"
         for folder in folders {
@@ -154,7 +189,7 @@ struct CorpusRenderTests {
             let loaded = try Self.load(track, hash: hash)
             let result = try SnapshotRender.run(
                 moment, loaded: loaded, particles: moment.particles(given: given, tier: tier),
-                posed: posed,
+                posed: posed, held: held,
                 title: "\(track.id): \(loaded.identity.description)",
                 folder: out.appendingPathComponent(folder.lastPathComponent, isDirectory: true))
             let line = SnapshotRender.line(moment, result)

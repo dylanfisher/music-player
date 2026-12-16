@@ -108,6 +108,10 @@ extension FlockRenderer {
                 features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
                 focus: whiteCount.newFocus(), position: songPosition?.seconds,
                 seeks: songPosition?.seeks ?? 0)
+            if let directing, var held = direction {
+                directing(&held)
+                direction = held
+            }
         } else {
             if wasDirected { restingShapes = director.shapes }
             direction = nil

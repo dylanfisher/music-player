@@ -94,6 +94,44 @@ struct SnapshotMomentTests {
         #expect(moment.particles(given: nil, tier: 4_000_000) == 2_000_000)
     }
 
+    /// The director's values and what the app measured are read by their names, the measures
+    /// under `measured.` and `pacing.` (ADR 0410), and set beside a render's, two numbers
+    /// differing past a tenth of the larger of their sizes and 1, a word by its text, and a
+    /// value only one side has. Fails if the measures lose their prefix, or the tolerance is
+    /// absolute for large values or relative for small ones.
+    @Test func theDirectedValuesAreSetBesideTheRenders() throws {
+        let folder = try Self.folder {
+            $0.replacingOccurrences(
+                of: #""directed" : null,"#,
+                with: #""directed" : {"field.kind" : "cloud", "field.weight" : 0.78, "#
+                    + #""ambience.cloudSeconds" : 444}, "measured" : {"occupancy" : 0.4, "#
+                    + #""occupancyLight" : 1.5, "scatter" : 0, "floor" : {"reach" : 0.75}, "#
+                    + #""flockSeconds" : 1480, "trackSeconds" : 38.5}, "pacing" : {"step" : 0.01, "#
+                    + #""nominal" : 0.008, "frames" : 300, "dropped" : 4},"#)
+        }
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let moment = try #require(try SnapshotMoment.read(folder, manifest: Self.manifest))
+        #expect(moment.directed["field.weight"] == .number(0.78))
+        #expect(moment.measured["measured.floor.reach"] == .number(0.75))
+        #expect(moment.measured["measured.contrast"] == SnapshotValue.none)
+        #expect(moment.measured["pacing.dropped"] == .number(4))
+        #expect(moment.measured["pacing.worstSeconds"] == SnapshotValue.none)
+        let rows = DirectedDifference.rows(
+            snapshot: moment.directed,
+            render: [
+                "field.kind": .text("haze"), "field.weight": .number(0.7),
+                "ambience.cloudSeconds": .number(404), "spread": .number(0),
+            ])
+        #expect(
+            rows.map(\.name) == ["ambience.cloudSeconds", "field.kind", "field.weight", "spread"])
+        #expect(rows.map(\.differs) == [false, true, false, true])
+        #expect(DirectedDifference.differ(.number(0.5), .number(0.61)))
+        #expect(!DirectedDifference.differ(.number(0.5), .number(0.59)))
+        #expect(DirectedDifference.differ(.number(444), .number(399)))
+        #expect(rows[1].line == "field.kind\tcloud\thaze\t*")
+        #expect(rows[3].line == "spread\t-\t0.0\t*")
+    }
+
     /// A snapshot of a track the corpus doesn't hold is skipped, not failed; one whose look
     /// names no choice the panel has fails, and so does one without its camera's pose.
     @Test func aTrackOutsideTheCorpusIsSkipped() throws {

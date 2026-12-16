@@ -257,6 +257,9 @@ final class FlockRenderer {
     /// draws the owner's framing (ADR 0408); nil, the rig's. Its matrix is made again at the
     /// frame's aspect, and a frame whose held camera differs from the last frame's cuts.
     var pinnedPose: CameraRig.Pose?
+    /// Changes what the director directed each step, so a snapshot's render can hold some of
+    /// its values at the owner's (ADR 0410); nil, as in the app, changes nothing.
+    var directing: ((inout Direction) -> Void)?
     /// The nearest the camera comes to the flock, by its reach as last counted.
     var cameraFloor = CameraFloor()
     /// The form's body as drawn, eased to the director's (`FormBody.Follow`).

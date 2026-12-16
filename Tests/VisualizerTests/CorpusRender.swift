@@ -113,10 +113,12 @@ final class CorpusRender {
     /// `onGrid` gets each drawn frame's grid in order; `onHeld` each frame `holds` names, with
     /// the frame still in `target` (and `hdrTarget` for one `hdr` names); `onStep` each frame
     /// once its director has stepped, with the look it started, if one did, so a caller can
-    /// plan frames still to come from the run's own director.
+    /// plan frames still to come from the run's own director. `position` gives a frame's
+    /// second in the song, by default its own, so a run can hold it through a pause.
     func run(
         features: [LiveFeatures], framesPerSecond: Double,
-        last: Int? = nil, draws: (Int) -> Bool, holds: (Int) -> Bool = { _ in false },
+        last: Int? = nil, position: ((Int) -> Double)? = nil, draws: (Int) -> Bool,
+        holds: (Int) -> Bool = { _ in false },
         hdr: (Int) -> Bool = { _ in false }, imageEvery: Int? = nil,
         onGrid: (Grid) throws -> Void = { _ in },
         onHeld: (Int, Double) throws -> Void = { _, _ in },
@@ -162,7 +164,8 @@ final class CorpusRender {
                     let heard = shaping.features(
                         live: live, mode: .live, smoothingSeconds: renderer.tuning[.audioSmoothing],
                         dt: dt)
-                    renderer.songPosition = SongPosition(seconds: seconds, seeks: 0)
+                    renderer.songPosition = SongPosition(
+                        seconds: position?(frame) ?? seconds, seeks: 0)
                     if draws(frame) {
                         if let steps, stepped > 0 {
                             steps.commit()

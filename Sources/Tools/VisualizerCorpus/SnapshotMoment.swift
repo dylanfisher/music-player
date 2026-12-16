@@ -27,6 +27,12 @@ struct SnapshotMoment: Equatable {
     var drawn: VisualizerSnapshot.Drawn?
     /// The camera's pose at the frame kept, which the render holds the camera at.
     var pose: Pose
+    /// What the director directed at the frame kept, by its names, which the render's own are
+    /// compared with (ADR 0410); empty in a snapshot without them.
+    var directed: SnapshotFields = [:]
+    /// What the app measured of the flock and how its frames ran, under `measured.` and
+    /// `pacing.`; empty in a snapshot taken before they were recorded.
+    var measured: SnapshotFields = [:]
 
     /// The camera's pose at the frame kept, as `CameraRig.Pose` recorded it under `pose.`.
     struct Pose: Equatable {
@@ -133,7 +139,21 @@ struct SnapshotMoment: Equatable {
         return SnapshotMoment(
             folder: folder, trackID: id, seconds: seconds, seed: seed, mapGiven: mapGiven,
             tuning: tuning, width: width, height: height, drawn: snapshot.frame.drawn,
-            pose: pose)
+            pose: pose, directed: snapshot.frame.directed ?? [:],
+            measured: measuredFields(snapshot.frame.measured, snapshot.frame.pacing))
+    }
+
+    /// `measured` and `pacing` by name, under `measured.` and `pacing.`, either missing
+    /// leaving its names out.
+    static func measuredFields(
+        _ measured: VisualizerSnapshot.Measured?, _ pacing: VisualizerSnapshot.Pacing?
+    ) -> SnapshotFields {
+        var fields: SnapshotFields = [:]
+        for (name, value) in measured?.fields ?? [:] { fields["measured." + name] = value }
+        if let pacing {
+            fields.merge(SnapshotValue.fields(of: pacing, named: "pacing")) { first, _ in first }
+        }
+        return fields
     }
 
     /// The particles to draw: `given`, or the snapshot's own count, or the tier's, `tier`.
