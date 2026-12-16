@@ -76,7 +76,10 @@ enum SwarmShaders {
                 float phase = u.motion.w * circleTurn + 6.2831853 * random01(seed ^ 0x27d4eb2fu);
                 way += circling * circleGain * (cos(phase) * across + sin(phase) * along);
             }
-            return u.order.x * noiseShare * u.motion.y * way;
+            float3 jitter = u.order.x * noiseShare * u.motion.y * way;
+            // Past the grain's count it shrinks with the count (ADR 0416). Under a branch, so
+            // at 1 the expression is the old one and the compiler fuses it as it did.
+            return u.fine.x < 1.0 ? u.fine.x * jitter : jitter;
         }
 
         // A front pushes particles on along its way, a little aside, and lights them, at its

@@ -156,6 +156,21 @@ struct SnapshotMoment: Equatable {
         return fields
     }
 
+    /// The moment with `pairs`, `name=value` pairs split by commas as
+    /// `VISUALIZER_CORPUS_TUNE` gives them, over its tuning, so a lever is rendered at a value
+    /// of its own; throws naming a pair whose name or value the panel doesn't take.
+    func tuned(_ pairs: String) throws -> SnapshotMoment {
+        var moment = self
+        for pair in pairs.split(separator: ",") {
+            let parts = pair.split(separator: "=", omittingEmptySubsequences: false)
+            guard parts.count == 2, let tune = Tune(rawValue: String(parts[0])) else {
+                throw CorpusError.badSnapshot("VISUALIZER_CORPUS_TUNE's \(pair) names no setting")
+            }
+            moment.tuning[tune] = try TuningValues.value(String(parts[1]), of: tune).get()
+        }
+        return moment
+    }
+
     /// The particles to draw: `given`, or the snapshot's own count, or the tier's, `tier`.
     func particles(given: Int?, tier: Int) -> Int {
         given ?? drawn?.particles ?? tuning.particles(tier: tier)

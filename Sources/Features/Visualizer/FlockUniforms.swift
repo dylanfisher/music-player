@@ -332,4 +332,8 @@ struct FlockUniforms {
     /// less 1, z its lobing less its rest's, each times Shape Proportions; w the burst's throw
     /// times Nova Burst; all 0 while no nova is up.
     var nova = SIMD4<Float>.zero
+    /// Fine structure at high counts (ADR 0416, `FineStructure.uniform`): x the share of their
+    /// jitter the particles keep, y what the formations' pull is multiplied by; z and w unused;
+    /// (1, 1, 0, 0) for none.
+    var fine = SIMD4<Float>(1, 1, 0, 0)
 }

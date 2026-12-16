@@ -42,7 +42,9 @@
 #                                                snapshots/<folder>/ (ADR 0406); the camera held
 #                                                at the snapshot's pose, or with
 #                                                VISUALIZER_CORPUS_POSE=free where the director
-#                                                puts it (ADR 0408)
+#                                                puts it (ADR 0408); VISUALIZER_CORPUS_TUNE=
+#                                                name=value,... sets those settings over each
+#                                                snapshot's own, for a lever's before and after
 #   ./scripts/visualizer-corpus picture-baseline sheets|full [id...]
 #                                                the depth twice and with a second seed; records
 #                                                its figures and noise floor in the baseline;

@@ -649,6 +649,11 @@ extension Tune {
                 + "own depth, so loud music thins the flock out there instead of piling it on a "
                 + "hard sphere at the edge of the space. One showing in ten keeps the hard edge, "
                 + "and the director gives hard music the most. 0 keeps the hard edge throughout."
+        case .fineStructure:
+            "Past half a million particles, how much finer the strands, sheets and shells are "
+                + "drawn: the more particles, the less each wanders from its strand, so a dense "
+                + "flock draws thin bright lines instead of felt. 0 draws them as thick as at "
+                + "half a million."
         case .calmStructure:
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
                 + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "

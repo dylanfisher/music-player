@@ -111,6 +111,7 @@ enum FlockShaders {
             float4 voiceShape;
             float4 stereoSides, stereoPan;
             float4 nova;
+            float4 fine;
         };
 
         struct Orb {

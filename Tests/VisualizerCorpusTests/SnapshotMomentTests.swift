@@ -132,6 +132,20 @@ struct SnapshotMomentTests {
         #expect(rows[3].line == "spread\t-\t0.0\t*")
     }
 
+    /// `VISUALIZER_CORPUS_TUNE`'s pairs go over the snapshot's tuning, and a pair the panel
+    /// doesn't take fails. Fails if a pair is dropped.
+    @Test func aRenderTunesTheSettingsItIsGiven() throws {
+        let folder = try Self.folder { $0 }
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let moment = try #require(try SnapshotMoment.read(folder, manifest: Self.manifest))
+        let tuned = try moment.tuned("fineStructure=0.25,denseGrain=0.5")
+        #expect(tuned.tuning[.fineStructure] == 0.25)
+        #expect(tuned.tuning[.denseGrain] == 0.5)
+        #expect(tuned.tuning[.formation] == moment.tuning[.formation])
+        #expect(throws: CorpusError.self) { try moment.tuned("teapot=1") }
+        #expect(throws: TuningProblem.self) { try moment.tuned("fineStructure=2") }
+    }
+
     /// A snapshot of a track the corpus doesn't hold is skipped, not failed; one whose look
     /// names no choice the panel has fails, and so does one without its camera's pose.
     @Test func aTrackOutsideTheCorpusIsSkipped() throws {

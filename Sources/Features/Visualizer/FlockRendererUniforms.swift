@@ -459,6 +459,10 @@ extension FlockRenderer {
         // Dense Light, and in its spare y the bands' weight on cymatics' standing waves
         // (ADR 0332).
         uniforms.dense = SIMD4(t.float(.denseLight), t.float(.cymaticsBands), 0, 0)
+        // Past the grain's count the strands thin and the formations' pull stiffens
+        // (ADR 0416), after every stage that sets the pull.
+        uniforms.fine = FineStructure.uniform(count: count, lever: t.float(.fineStructure))
+        uniforms.form *= uniforms.fine.y
         return uniforms
     }
 

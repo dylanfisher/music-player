@@ -36,6 +36,8 @@ import Testing
 ///   at and for how long, the flock stepping on silence, as while a note is written;
 ///   `VISUALIZER_CORPUS_THINNING`, the density field's thinning (`FeatureScale`);
 ///   `VISUALIZER_CORPUS_BURST`, a second into the track a whole burst is fired at.
+///   `VISUALIZER_CORPUS_TUNE`, `name=value` pairs split by commas, sets those settings over
+///   each snapshot's own, so a before and after of a lever render the same moments.
 ///
 /// The results go under `.build/visualizer-corpus/`, or `VISUALIZER_CORPUS_OUT`.
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated; `VISUALIZER_CORPUS_FOLDER` another
@@ -179,7 +181,10 @@ struct CorpusRenderTests {
         let out = Self.results.appendingPathComponent("snapshots", isDirectory: true)
         var table = SnapshotRender.header + "\n"
         for folder in folders {
-            guard let moment = try SnapshotMoment.read(folder, manifest: manifest) else {
+            guard
+                let moment = try SnapshotMoment.read(folder, manifest: manifest)?.tuned(
+                    Self.environment["VISUALIZER_CORPUS_TUNE"] ?? "")
+            else {
                 print(
                     "visualizer corpus snapshot \(folder.lastPathComponent): skipped, its track "
                         + "isn't in the corpus")

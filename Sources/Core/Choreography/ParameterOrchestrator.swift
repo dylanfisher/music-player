@@ -104,6 +104,8 @@ struct ParameterOrchestrator {
         var cameraRollCeiling: Float = 0
         // The bound's band (ADR 0346).
         var edgeBand: Float = 0
+        // Fine structure at high counts (ADR 0416).
+        var fineStructure: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -187,6 +189,7 @@ struct ParameterOrchestrator {
                 case .cameraTurnCeiling: cameraTurnCeiling
                 case .cameraRollCeiling: cameraRollCeiling
                 case .edgeBand: edgeBand
+                case .fineStructure: fineStructure
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -271,6 +274,7 @@ struct ParameterOrchestrator {
                 case .cameraTurnCeiling: cameraTurnCeiling = newValue
                 case .cameraRollCeiling: cameraRollCeiling = newValue
                 case .edgeBand: edgeBand = newValue
+                case .fineStructure: fineStructure = newValue
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -695,6 +699,12 @@ struct ParameterOrchestrator {
         // calm music, whose flock reaches it less often.
         Spec(
             tune: .edgeBand, calmFactor: 0.6...0.9, hardFactor: 0.85...1, wanderSeconds: 150),
+        // Fine structure at high counts (ADR 0416), last for the same reason: nearly whole on
+        // hard music, whose edges it sharpens, and a little less on calm music, whose soft
+        // sheets the owner keeps for a chosen moment.
+        Spec(
+            tune: .fineStructure, calmFactor: 0.8...0.95, hardFactor: 0.9...1,
+            wanderSeconds: 160),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.
