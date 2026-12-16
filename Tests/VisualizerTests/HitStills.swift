@@ -28,7 +28,9 @@ import Testing
 ///   `VISUALIZER_HIT_TO` seconds, or with neither over the strongest build's rise (ADR 0325)
 ///   and a second past its peak, or for Pulse Breath two beats of a full breath (ADR 0327), and
 ///   the times in `VISUALIZER_HIT_EXTRA`, every lever at its default and then with the
-///   `VISUALIZER_HIT_LEVER` value at 0, in `<id>-span.png`, `<id>-span/` and `<id>-span.txt`.
+///   `VISUALIZER_HIT_LEVER` value at 0, in `<id>-span.png`, `<id>-span/` and `<id>-span.txt`;
+///   for Pulse Breath or Build Release with `VISUALIZER_HIT_AT`, every frame drawn and its own
+///   read (ADR 0328), of the span's whole breaths or of the track's releases.
 /// `VISUALIZER_HIT_KIND` (kick, snare or hat) sets the hit the strips are around,
 /// `VISUALIZER_HIT_PARTICLES` the flock's size, `VISUALIZER_HIT_FORMATION` a `Formation` the
 /// panel holds, and `VISUALIZER_HIT_LEVERS` the levers measured alone, by name.
@@ -144,6 +146,7 @@ struct HitStills {
         var frames: [(Int, [Float])] = []
         var fired = Fired()
         var lastPulse: Float = 0
+        var lastRelease: Float = 0
         let last = strip.map { min(($0.max() ?? 0) + 1, features.count) }
         _ = try render.run(
             features: features, framesPerSecond: fps, last: drawsAll ? nil : last,
@@ -164,6 +167,8 @@ struct HitStills {
                 let pulse = direction.lowOnset ?? 0
                 if pulse == 1, lastPulse < 1 { fired.pulses.append(seconds) }
                 lastPulse = pulse
+                if direction.release > 0, lastRelease == 0 { fired.releases.append(seconds) }
+                lastRelease = direction.release
             })
         return (curve, frames, fired)
     }
@@ -182,6 +187,8 @@ struct HitStills {
         /// Each frame's rise (ADR 0325), and its breath (ADR 0327): size, phase, beat.
         var rises: [Float] = []
         var breaths: [SIMD3<Float>] = []
+        /// The times the build's release started (ADR 0325).
+        var releases: [Double] = []
 
         /// How many of `times` from `after` land from 10 ms before to 50 ms after a kick, one
         /// of `offBeat`, a snare or a hat, and how many on none.
@@ -567,8 +574,10 @@ extension HitStills {
         let features = CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps)
         let lever = try #require(
             Tune(rawValue: Self.environment["VISUALIZER_HIT_LEVER"] ?? "buildRise"))
-        // The breath's own read needs every frame drawn, for the motion.
-        let measures = lever == .pulseBreath && Self.environment["VISUALIZER_HIT_AT"] != nil
+        // The breath's and the release's own reads need every frame drawn, for the motion.
+        let measures =
+            [.pulseBreath, .buildRelease].contains(lever)
+            && Self.environment["VISUALIZER_HIT_AT"] != nil
         func run(zeroed: [Tune], strip: [Int]?, drawsAll: Bool = false) throws -> (
             strip: [(Int, [Float])], fired: Fired, motion: [Float]
         ) {
@@ -623,7 +632,11 @@ extension HitStills {
         for (name, zeroed) in [("on", [Tune]()), ("\(lever.rawValue) 0", [lever])] {
             let result = try run(zeroed: zeroed, strip: frames, drawsAll: measures)
             motions.append(result.motion)
-            if beats.isEmpty { beats = Self.wholeBeats(result.fired.breaths, in: span) }
+            if beats.isEmpty {
+                beats =
+                    lever == .buildRelease
+                    ? result.fired.releases : Self.wholeBeats(result.fired.breaths, in: span)
+            }
             sheet += try Self.rows(
                 result.strip, hit: Double(span.lowerBound) / Self.fps, name: name,
                 folder: out.appendingPathComponent("\(id)-span", isDirectory: true))
@@ -641,7 +654,9 @@ extension HitStills {
                 beats, motion: motions[0], without: motions[1], framesPerSecond: Self.fps)
             text += String(
                 format:
-                    "\nown read of the beats in the span with a whole breath, against %@ 0 (ADR 0328): %d beats, reads %.2f, null %.2f, median response %.2f\n",
+                    "\nown read of %@, against %@ 0 (ADR 0328): %d hits, reads %.2f, null %.2f, median response %.2f\n",
+                lever == .buildRelease
+                    ? "the track's releases" : "the beats in the span with a whole breath",
                 lever.rawValue, figure.hits, figure.reads, figure.nullReads,
                 figure.medianResponse)
         }
