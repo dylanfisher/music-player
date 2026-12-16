@@ -24,13 +24,17 @@ typealias DisplayLinkMaker = () throws -> (any DisplayLink)?
 
 /// Ticks at the refresh of the display the window is on, from a link it makes once a display
 /// is active (ADR 0278). Until then it ticks nothing: a sleeping display isn't an error. After
-/// a display wakes or the screens change, `displaysChanged` makes the link if there was none
-/// and restarts it if it's ticking.
+/// a display wakes or the screens change, `displaysChanged` makes the link if there was none,
+/// and restarts it only when it was just made, a display woke, or the window's display or its
+/// refresh changed: the screens' parameters change with each step of the screen's brightness,
+/// and a restart there drops frames (ADR 0422).
 final class DisplayTicks: FrameTicks {
     private let makeLink: DisplayLinkMaker
     private var link: (any DisplayLink)?
     /// The display the window was last on.
     private var display: CGDirectDisplayID?
+    /// Whether the window moved to another display since the link last restarted.
+    private var moved = false
     /// What each tick calls, from `start` until `stop`.
     private var tick: (@Sendable () -> Void)?
 
@@ -43,9 +47,12 @@ final class DisplayTicks: FrameTicks {
         }
     }
 
-    /// Ticks at `display`'s refresh from now on, after the window moved to it.
+    /// Ticks at `display`'s refresh from now on, after the window moved to it; the same
+    /// display again changes nothing.
     func follow(display: CGDirectDisplayID) {
+        guard display != self.display else { return }
         self.display = display
+        moved = true
         link?.follow(display: display)
     }
 
@@ -59,11 +66,16 @@ final class DisplayTicks: FrameTicks {
         link?.stop()
     }
 
-    /// Makes the link if no display was active before, and restarts it if it's ticking. A link
-    /// running when its display slept isn't documented to resume on its own, and a stop and a
-    /// start cost little.
-    func displaysChanged() {
+    /// Makes the link if no display was active before, and restarts it if it's ticking and it
+    /// was just made, a display `woke`, the window moved to another display, or its display's
+    /// refresh changed, `refreshed`. A link running when its display slept isn't documented to
+    /// resume on its own; any other change of the screens, as each step of the brightness is,
+    /// leaves it ticking.
+    func displaysChanged(woke: Bool, refreshed: Bool) {
+        var restart = woke || refreshed || moved
+        moved = false
         if link == nil {
+            restart = true
             do {
                 link = try makeLink()
             } catch {
@@ -74,7 +86,7 @@ final class DisplayTicks: FrameTicks {
             guard let link else { return }
             if let display { link.follow(display: display) }
         }
-        guard let link, let tick else { return }
+        guard restart, let link, let tick else { return }
         link.stop()
         link.start(tick)
     }

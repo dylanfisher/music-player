@@ -58,16 +58,17 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
             playedAudio, track, song, marks, tuning, displayLinks, pipelines)
         window.keepsFrame(as: Self.title)
         // A display waking or arriving may be the first to draw to, or may leave the link
-        // stopped: the view makes or restarts it.
-        let screens: [(NotificationCenter, Notification.Name)] = [
-            (.default, NSApplication.didChangeScreenParametersNotification),
-            (NSWorkspace.shared.notificationCenter, NSWorkspace.screensDidWakeNotification),
+        // stopped: the view makes it, or after a wake restarts it. The screens' parameters
+        // change with each step of the brightness too (ADR 0422).
+        let screens: [(NotificationCenter, Notification.Name, woke: Bool)] = [
+            (.default, NSApplication.didChangeScreenParametersNotification, false),
+            (NSWorkspace.shared.notificationCenter, NSWorkspace.screensDidWakeNotification, true),
         ]
-        observers = screens.map { center, name in
+        observers = screens.map { center, name, woke in
             (
                 center,
                 center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.view?.screenChanged() }
+                    MainActor.assumeIsolated { self?.view?.screenChanged(woke: woke) }
                 }
             )
         }

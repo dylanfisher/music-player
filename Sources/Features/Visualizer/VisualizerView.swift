@@ -359,10 +359,12 @@ final class VisualizerView: MTKView {
     }
 
     /// Reads the screen's frame rate and headroom again, after the window moved to another
-    /// screen, a screen's settings changed or a display woke, and ticks at its refresh, making
-    /// the display link if no display was active before.
-    func screenChanged() {
+    /// screen, a screen's settings changed or a display, having slept, `woke`, and ticks at its
+    /// refresh, making the display link if no display was active before. The link restarts
+    /// only where the display, its refresh or a wake asks for it (ADR 0422).
+    func screenChanged(woke: Bool = false) {
         screenChanges.record(CACurrentMediaTime())
+        var refreshed = false
         if let screen = window?.screen {
             if let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
                 as? CGDirectDisplayID
@@ -373,10 +375,13 @@ final class VisualizerView: MTKView {
                 logger.error(
                     "the screen \(screen.localizedName, privacy: .public) has no display number")
             }
-            preferredFramesPerSecond = screen.maximumFramesPerSecond
+            if screen.maximumFramesPerSecond != preferredFramesPerSecond {
+                preferredFramesPerSecond = screen.maximumFramesPerSecond
+                refreshed = true
+            }
             headroom = screen.maximumExtendedDynamicRangeColorComponentValue
         }
-        ticks.displaysChanged()
+        ticks.displaysChanged(woke: woke, refreshed: refreshed)
     }
 
     /// After each frame main hears of: shows the stats line and the panel's readouts, and sends

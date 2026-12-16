@@ -165,6 +165,53 @@ import Testing
         #expect(link.tick != nil)
     }
 
+    /// A change of the screens' parameters with the window's display the same, as each step of
+    /// the screen's brightness posts, leaves the link ticking, untouched (ADR 0422). Fails if
+    /// the view restarts the link, or follows the display again, on every such change.
+    @Test func aChangeOfTheScreensParametersLeavesTheLinkTicking() async throws {
+        let displays = StandInDisplays()
+        displays.isActive = true
+        let controller = VisualizerWindow(
+            playedAudio: { nil }, track: { nil },
+            tuning: TuningPanelModel(overriding: TuningValues()), displayLinks: displays.make)
+        controller.showWindow(nil)
+        defer { controller.window?.close() }
+        await controller.opening?.value
+        let view = try #require(controller.window?.contentView as? VisualizerView)
+        view.update(open: true, visible: true, miniaturized: false)
+        let link = try #require(displays.link)
+        #expect(link.isRunning)
+        let before = link.calls.count
+        for _ in 0..<3 {
+            NotificationCenter.default.post(
+                name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+        }
+        #expect(Array(link.calls.dropFirst(before)) == [])
+        #expect(link.isRunning && link.tick != nil)
+    }
+
+    /// The ticks restart the link only when it was just made, a display woke, the window moved
+    /// to another display or its refresh changed (ADR 0422). Fails if a move or a new refresh
+    /// leaves the link as it was, or if a change with neither restarts it.
+    @Test func theTicksRestartOnlyForAWakeAMoveOrANewRefresh() throws {
+        let displays = StandInDisplays()
+        displays.isActive = true
+        let ticks = try DisplayTicks(makeLink: displays.make)
+        let link = try #require(displays.link)
+        ticks.start {}
+        var before = link.calls.count
+        ticks.follow(display: 1)
+        ticks.displaysChanged(woke: false, refreshed: false)
+        #expect(Array(link.calls.dropFirst(before)) == [.follow(1), .stop, .start])
+        before = link.calls.count
+        ticks.follow(display: 1)
+        ticks.displaysChanged(woke: false, refreshed: false)
+        #expect(link.calls.count == before)
+        ticks.displaysChanged(woke: false, refreshed: true)
+        ticks.displaysChanged(woke: true, refreshed: false)
+        #expect(Array(link.calls.dropFirst(before)) == [.stop, .start, .stop, .start])
+    }
+
     /// The window comes back while its pipelines compile, with the preparing line where the
     /// flock will be, and attaches the flock once they're ready (ADR 0284).
     @Test func theWindowShowsAtOnceAndAttachesTheFlockWhenItsPipelinesAreReady() async throws {
@@ -553,6 +600,7 @@ final class StandInLink: DisplayLink {
         /// A start while the link was running, which started nothing.
         case startWhileRunning
         case stop
+        case follow(CGDirectDisplayID)
     }
 
     private(set) var tick: (@Sendable () -> Void)?
@@ -560,7 +608,7 @@ final class StandInLink: DisplayLink {
     /// Each start and stop, in order.
     private(set) var calls: [Call] = []
 
-    func follow(display: CGDirectDisplayID) {}
+    func follow(display: CGDirectDisplayID) { calls.append(.follow(display)) }
     func start(_ tick: @escaping @Sendable () -> Void) {
         self.tick = tick
         calls.append(isRunning ? .startWhileRunning : .start)
