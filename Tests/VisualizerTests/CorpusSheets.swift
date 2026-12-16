@@ -205,7 +205,8 @@ enum CorpusSheets {
         }
         let planned = plan(moments, trackSeconds: trackSeconds, framesPerSecond: framesPerSecond)
         var sheet: [ContactSheet.Still] = []
-        var index = "file\tseconds\tmoment\tkind\tlabel\tdrawn\tlook\tsection\tleads\tfog\tlit\tsharp\n"
+        var index =
+            "file\tseconds\tmoment\tkind\tlabel\tdrawn\tlook\tsection\tleads\tfog\tlit\tsharp\n"
         for (number, still) in planned.enumerated() {
             guard let image = stills[still.still] else {
                 throw CorpusError.badRender("no still at \(still.seconds) s")
