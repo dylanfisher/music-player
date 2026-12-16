@@ -96,9 +96,14 @@ import simd
         { $0.tuning[.palette] = Double(Palette.allCases.firstIndex(of: palette)!) }
     }
 
+    /// The palettes' own split, with the Formation Light at 0: under it a free flock is toned
+    /// by side as well (ADR 0396), which `theFormationLightTonesAFreeComplementBySide` pins.
     @Test func complementAndTriadSplitTheFlockIntoTwoAndThreeHues() throws {
         for (kind, count) in [(Palette.complement, 2), (Palette.triad, 3)] {
-            let lights = try Self.renderer(palette(kind)).readLights()
+            let lights = try Self.renderer {
+                self.palette(kind)($0)
+                $0.tuning[.formationLight] = 0
+            }.readLights()
             let found = Self.clusters(lights).sorted()
             #expect(found.count == count, "\(kind): \(found)")
             guard found.count == count else { continue }
@@ -107,6 +112,32 @@ import simd
                 #expect(abs((second - first) - 12 / Float(count)) < 1.5, "\(kind): \(found)")
             }
         }
+    }
+
+    /// Under the Formation Light a free flock in the complement is toned by side (ADR 0396), as
+    /// an older formation is (ADR 0298), so a dense stretch keeps a hue instead of adding its
+    /// particles' opposite hues up to gray: the particles on the light's side lean warmer, red
+    /// over blue, than those on the other by over 0.2 of their light. Fails if the free looks
+    /// aren't relit, where the complement's two hues lie the same on both sides.
+    @Test func theFormationLightTonesAFreeComplementBySide() throws {
+        let renderer = try Self.renderer(palette(.complement))
+        let u = try #require(renderer.lastStep)
+        let view = SIMD3(u.noteShape.x, u.noteShape.y, u.noteShape.z)
+        let way = SIMD3(u.shapeLight.x, u.shapeLight.y, u.shapeLight.z)
+        let aside = way - simd_dot(way, view) * view
+        var warmth: [Bool: (sum: Float, count: Float)] = [:]
+        for (light, position) in zip(try renderer.readLights(), try renderer.readPositions()) {
+            let color = Self.rgb(light)
+            guard color.max() > 1e-4 else { continue }
+            let lit = simd_dot(SIMD3(position.x, position.y, position.z), aside) > 0
+            let was = warmth[lit] ?? (0, 0)
+            warmth[lit] = (was.sum + (color.x - color.z) / color.max(), was.count + 1)
+        }
+        let near = try #require(warmth[true])
+        let far = try #require(warmth[false])
+        let gap = near.sum / near.count - far.sum / far.count
+        #expect(u.form == .zero && u.shapeLight.w > 0)
+        #expect(gap > 0.2, "warmth on the light's side over the other's \(gap)")
     }
 
     @Test func shadowsAreCoolWhereSlowAndWarmWhereFast() throws {

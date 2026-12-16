@@ -334,17 +334,34 @@ enum FlockOneBodyShaders {
         // 0.49, the lower half pastel).
         constant float oneBodyGrayLayers = 2.0;
 
+        // The least `formationGray` gives at the music's full level (ADR 0396), by the level:
+        // a palette of one family on loud music still takes this much of the tone, the focus
+        // plane and the crowd's cap, so a filled body in one saturated hue isn't one flat,
+        // evenly lit ball. Quiet music keeps its light, the calm haze its white.
+        constant float oneBodyGrayFloor = 0.5;
+
         // How far a formation particle's color is being grayed, 0 to 1, from what the frame's
         // color already says (ADR 0298): the layers' near-gray kick, by the share of the color
         // it takes (`1 − tint.w`), doubled; a palette of opposite hues a particle each, the
         // complement or the triad, whose hues add up to gray on a dense element; and the hit's
         // wash toward white, by how struck the particle is, `struck`. A vivid palette of one
-        // family with no hit gives 0.
+        // family with no hit gives `oneBodyGrayFloor` times the music's level; the black and
+        // white palettes, mono and the melody's, by their share in a cross-fade, none.
         static float formationGray(float struck, constant FlockUniforms &u) {
             float layered = saturate(oneBodyGrayLayers * (1.0 - u.tint.w));
             float from = (u.palette.x == 7.0 || u.palette.x == 8.0) ? 1.0 - u.palette.z : 0.0;
             float to = (u.palette.y == 7.0 || u.palette.y == 8.0) ? u.palette.z : 0.0;
-            return saturate(max(max(layered, from + to), struck * u.flock.w));
+            float plainFrom = (u.palette.x == 1.0 || u.palette.x == 6.0) ? 1.0 - u.palette.z : 0.0;
+            float plainTo = (u.palette.y == 1.0 || u.palette.y == 6.0) ? u.palette.z : 0.0;
+            float least = oneBodyGrayFloor * u.oneBody.y * (1.0 - plainFrom - plainTo);
+            return saturate(max(max(max(layered, from + to), struck * u.flock.w), least));
+        }
+
+        // The share of the flock `lightFormations` relights (ADR 0396): all of it while an
+        // older formation pulls; under a free look, the share no shape holds, since a held
+        // particle takes `organicLight`.
+        static float formationLitShare(constant FlockUniforms &u) {
+            return any(u.form != 0.0) ? 1.0 : 1.0 - saturate(u.shapeLook.w);
         }
 
         // A formation particle at `p` lit as the field forms are, by the Formation Light value
@@ -372,7 +389,8 @@ enum FlockOneBodyShaders {
             return mix(light, lit, u.shapeLight.w * gray);
         }
 
-        // The steer kernel's lights, the formations' relit by `formationLit`, in a pass of its
+        // The steer kernel's lights, the formations' and a free look's relit by `formationLit`
+        // (a free look's by the share no shape holds), in a pass of its
         // own after the steer, which the renderer runs only with the Formation Light over 0:
         // in the steer kernel its code moved the compiler's rounding of the sheets' light at
         // 0. A struck particle's flash keeps its light and takes the tone too.
@@ -385,7 +403,7 @@ enum FlockOneBodyShaders {
             float3 p = positions[id].xyz;
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             half4 light = lights[id];
-            float gray = formationGray(float(light.a), u);
+            float gray = formationGray(float(light.a), u) * formationLitShare(u);
             float3 lit = formationLit(float3(light.rgb), p, depth, velocities[id].w / u.steer.z,
                                       gray, u);
             lights[id] = half4(half3(lit), light.a);
@@ -394,9 +412,10 @@ enum FlockOneBodyShaders {
         """
 
     /// Whether the steer's lights take the older formations' light (ADR 0298): the Formation
-    /// Light over 0, the formations treated as one body, and one of them in the look.
+    /// Light over 0, the formations treated as one body, and one of them in the look, or a free
+    /// look with some of the flock no shape holds (ADR 0396).
     static func relights(_ u: FlockUniforms) -> Bool {
-        u.shapeLight.w > 0 && u.oneBody.x > 0 && u.form != .zero
+        u.shapeLight.w > 0 && u.oneBody.x > 0 && (u.form != .zero || u.shapeLook.w < 1)
     }
 
     /// The terrains' field round their free particles, after `ShapeHold`, which it fills.

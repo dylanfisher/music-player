@@ -310,6 +310,30 @@ import simd
         #expect(try on.readLights() != off.readLights())
     }
 
+    /// The Formation Light reaches a free look's lights too, under a vivid palette of one
+    /// family with no layers' gray and no hit's wash (ADR 0396): the shells on hard music, the
+    /// steer's palette held to the hues, relight from a run with the panel's value at 0, while
+    /// the particles step bit for bit the same. Fails if `relights` or the kernel leaves a free
+    /// look out, or if `formationGray` gives such a palette 0.
+    @Test func theFormationLightReachesAVividFreeLook() throws {
+        let vivid: (inout FlockUniforms) -> Void = {
+            $0.palette = SIMD4(Palette.hues.index, Palette.hues.index, 0, $0.palette.w)
+            $0.tint.w = 1
+            $0.flock.w = 0
+        }
+        let on = try Self.heard(.shells, music: "hard", frames: 240) { $0.steerUniforms = vivid }
+        let off = try Self.heard(.shells, music: "hard", frames: 240) {
+            $0.steerUniforms = vivid
+            $0.tuning[.formationLight] = 0
+        }
+        let step = try #require(on.lastStep)
+        #expect(step.form == .zero)
+        #expect(step.shapeLook.w == 0)
+        #expect(step.shapeLight.w > 0)
+        #expect(try on.readPositions() == off.readPositions())
+        #expect(try on.readLights() != off.readLights())
+    }
+
     /// The Edge Swing (ADR 0330) reaches the bound's softness through the director, the
     /// renderer's follow and the calm share: on hard music the kernel's `body.x` is the
     /// showing's softness moved by the music's push as far as the directed value, and with
