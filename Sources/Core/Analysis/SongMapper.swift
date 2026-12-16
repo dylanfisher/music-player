@@ -10,17 +10,17 @@ private let logger = moduleLogger()
 /// holds one for the file as its size and modification time describe it, or else read from
 /// the file once, which it only reads, on a task of its own at utility priority, cancelled with
 /// the task that awaits it. The system frameworks read the file's sound layers (ADR 0279) on
-/// a task of their own beside that read, one file at a time.
+/// a task of their own beside that read, one file at a time. A file on a network volume is
+/// fetched once into a scratch copy, which the map and the layers' readers read (ADR 0419).
 public final class SongMapper: Sendable {
     /// Reads a file into its map, as `mapFile` does; a stand-in for tests. Its last argument
     /// hears the seconds inside the reads and inside the analysis.
     typealias Mapping =
-        @Sendable (
-            URL, FileLatency?, (Double) -> Void, (SongMap) -> Void, (Double, Double) -> Void
-        ) throws -> SongMap
+        @Sendable (URL, (Double) -> Void, (SongMap) -> Void, (Double, Double) -> Void) throws
+        -> SongMap
 
     private let store: SongMapStore
-    private let latency: FileLatency?
+    private let scratch: ScratchCopies
     private let readers: LayerReaders
     private let mapping: Mapping
     /// Seconds on a steady clock, which times each map (ADR 0418).
@@ -30,34 +30,38 @@ public final class SongMapper: Sendable {
     private let turns = Turns()
     private let timed = TimingsRecord()
 
-    /// A mapper whose layers come from this Mac's frameworks.
-    public convenience init(store: SongMapStore) {
-        self.init(store: store, readers: .system)
+    /// A mapper whose layers come from this Mac's frameworks, which copies a file on a network
+    /// volume into `scratchDirectory` to map it.
+    public convenience init(store: SongMapStore, scratchDirectory: URL) {
+        self.init(
+            store: store, scratch: ScratchCopies(directory: scratchDirectory), readers: .system)
     }
 
-    /// `latency` makes every read wait as on a network volume, for benchmarks.
     package convenience init(
-        store: SongMapStore, latency: FileLatency? = nil, readers: LayerReaders,
+        store: SongMapStore, scratch: ScratchCopies, readers: LayerReaders,
         clock: @escaping @Sendable () -> Double = steadySeconds
     ) {
         self.init(
-            store: store, latency: latency, readers: readers, clock: clock,
-            mapping: {
-                try mapFile(
-                    at: $0, latency: $1, clock: clock, progress: $2, first: $3, spent: $4)
-            })
+            store: store, scratch: scratch, readers: readers, clock: clock,
+            mapping: { try mapFile(at: $0, clock: clock, progress: $1, first: $2, spent: $3) })
     }
 
     init(
-        store: SongMapStore, latency: FileLatency?, readers: LayerReaders,
+        store: SongMapStore, scratch: ScratchCopies, readers: LayerReaders,
         clock: @escaping @Sendable () -> Double = steadySeconds,
         mapping: @escaping Mapping
     ) {
         self.store = store
-        self.latency = latency
+        self.scratch = scratch
         self.readers = readers
         self.clock = clock
         self.mapping = mapping
+    }
+
+    /// Removes, on a task of its own, the scratch copies a run that quit while it mapped left
+    /// behind (ADR 0419).
+    public func sweepScratchInBackground() {
+        scratch.sweepInBackground()
     }
 
     /// How long the last ask for the map of the file at `path` took, as far as it has come,
@@ -66,8 +70,8 @@ public final class SongMapper: Sendable {
         timed.timings(of: path)
     }
 
-    /// The map of the file at `path`. `progress` hears the share read, and 1 for a map found
-    /// in the store. `first` hears the map without its deep map as soon as it is made, before
+    /// The map of the file at `path`. `progress` hears the share read, or fetched for a file
+    /// on a network volume, and 1 for a map found in the store. `first` hears the map without its deep map as soon as it is made, before
     /// the deep map (ADR 0274), then the map with its deep map before its sound layers, which
     /// can take longer (ADR 0279), or a stored map once. The map is stored when its deep map is
     /// made and again once its layers are read; a stored map whose layers weren't read, as when
@@ -106,25 +110,54 @@ public final class SongMapper: Sendable {
         let clock = clock
         let timed = timed
         timed.start(path, SongMapTimings(fileBytes: stamp.sizeBytes))
+        let fetched: @Sendable (Double) -> Void = { seconds in
+            timed.update(path) { $0.fetchSeconds = seconds }
+        }
+        let unheard: @Sendable (Double) -> Void = { _ in }
         if let kept = await offMain({ self.store.map(path: path, stamp: stamp) }) {
             timed.update(path) { $0.cached = true }
             progress(1)
             first(kept)
             guard kept.layers == nil, !kept.layersFailed else { return kept }
-            let reading: Result<LayerReaders.Reading, any Error>
-            do { reading = .success(try await read(file)) } catch { reading = .failure(error) }
-            return try await withLayers(
-                kept, reading: reading, path: path, stamp: stamp, started: started)
+            return try await scratch.reading(
+                file, clock: clock, progress: unheard, fetched: fetched
+            ) { local, _ in
+                let reading: Result<LayerReaders.Reading, any Error>
+                do {
+                    reading = .success(try await self.read(local))
+                } catch {
+                    reading = .failure(error)
+                }
+                return try await self.withLayers(
+                    kept, reading: reading, path: path, stamp: stamp, started: started)
+            }
         }
-        let latency = latency
+        return try await scratch.reading(
+            file, clock: clock, progress: progress, fetched: fetched
+        ) { local, copied in
+            try await self.mapped(
+                local, path: path, stamp: stamp, started: started,
+                progress: copied ? unheard : progress, first: first)
+        }
+    }
+
+    /// The map of `local`, the bytes of the file at `path` as `stamp` describes it, or a copy
+    /// of them, with its layers, stored under `path`.
+    private func mapped(
+        _ local: URL, path: String, stamp: FileStamp, started: Double,
+        progress: @escaping @Sendable (Double) -> Void,
+        first: @escaping @Sendable (SongMap) -> Void
+    ) async throws -> SongMap {
+        let clock = clock
+        let timed = timed
         let mapping = mapping
-        async let read = read(file)
+        async let read = read(local)
         let firstPart: @Sendable (SongMap) -> Void = { map in
             timed.update(path) { $0.firstSeconds = $0.firstSeconds ?? clock() - started }
             first(map)
         }
         let map = try await offMain {
-            try mapping(file, latency, progress, firstPart) { reading, analysis in
+            try mapping(local, progress, firstPart) { reading, analysis in
                 timed.update(path) {
                     $0.readSeconds = reading
                     $0.analysisSeconds = analysis
@@ -216,17 +249,22 @@ private final class TimingsRecord: @unchecked Sendable {
     }
 }
 
-/// Runs one body at a time, in the order they ask. A task cancelled while it waits leaves the
-/// queue at once, and one cancelled as its turn comes hands the turn on without running.
-private actor Turns {
-    private var busy = false
+/// Runs `limit` bodies at a time, in the order they ask. A task cancelled while it waits leaves
+/// the queue at once, and one cancelled as its turn comes hands the turn on without running.
+actor Turns {
+    private let limit: Int
+    private var running = 0
     private var waiting: [(id: UUID, turn: CheckedContinuation<Void, any Error>)] = []
 
     /// How many wait for a turn.
     var waitingCount: Int { waiting.count }
 
+    init(limit: Int = 1) {
+        self.limit = limit
+    }
+
     func take<T: Sendable>(_ body: @Sendable () async throws -> T) async throws -> T {
-        if busy {
+        if running == limit {
             let id = UUID()
             try await withTaskCancellationHandler {
                 try await queue(id)
@@ -234,10 +272,10 @@ private actor Turns {
                 Task { await self.leave(id) }
             }
         } else {
-            busy = true
+            running += 1
         }
         defer {
-            if waiting.isEmpty { busy = false } else { waiting.removeFirst().turn.resume() }
+            if waiting.isEmpty { running -= 1 } else { waiting.removeFirst().turn.resume() }
         }
         try Task.checkCancellation()
         return try await body()

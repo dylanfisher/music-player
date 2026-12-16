@@ -9,6 +9,8 @@ package struct SongMapTimings: Sendable, Equatable {
     var fileBytes: Int
     /// The map came whole from the store, so nothing was read.
     var cached = false
+    /// Fetching the file from its network volume into a scratch copy (ADR 0419).
+    var fetchSeconds: Double?
     /// Inside the decoder's reads: the file's bytes coming in and AudioToolbox decoding them.
     var readSeconds: Double?
     /// Inside the map's analysis of what was read, before the first part is made.
@@ -31,11 +33,11 @@ package struct SongMapTimings: Sendable, Equatable {
     /// One line of the times, as the log and the panel show them.
     package var line: String {
         let size = String(format: "%.1f MB", Double(fileBytes) / 1_000_000)
-        if cached, readSeconds == nil, instrumentsSeconds == nil, soundsSeconds == nil {
+        if cached, fetchSeconds == nil, instrumentsSeconds == nil, soundsSeconds == nil {
             return "\(size), from the store"
         }
         let parts: [(String, Double?)] = [
-            ("reads", readSeconds), ("analysis", analysisSeconds),
+            ("fetch", fetchSeconds), ("reads", readSeconds), ("analysis", analysisSeconds),
             ("first part at", firstSeconds), ("whole at", wholeSeconds),
             (SoundLayers.Reader.musicUnderstanding.name, instrumentsSeconds),
             (SoundLayers.Reader.soundAnalysis.name, soundsSeconds), ("done at", doneSeconds),

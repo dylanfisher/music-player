@@ -179,8 +179,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var thumbnails = ThumbnailStore(directory: paths.thumbnailDirectory)
     /// The Spectrum window's spectrograms, kept beside the thumbnails (ADR 0115).
     lazy var spectrograms = SpectrogramStore(directory: paths.spectrogramDirectory)
-    /// The visualizer's song maps, kept beside the spectrograms (ADR 0249).
-    lazy var songMapper = SongMapper(store: SongMapStore(directory: paths.songMapDirectory))
+    /// The visualizer's song maps, kept beside the spectrograms (ADR 0249), and the scratch
+    /// copies of tracks on a share being mapped (ADR 0419).
+    lazy var songMapper = SongMapper(
+        store: SongMapStore(directory: paths.songMapDirectory),
+        scratchDirectory: paths.songMapScratchDirectory)
     /// Made on first use by `measuresCache()`, `fileAnalyzer()` and `libraryPass()`.
     var measures: MeasuresCache?
     var analyzer: FileAnalyzer?
@@ -462,6 +465,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyRendererSetting()
         thumbnails.trimInBackground()
         spectrograms.trimInBackground()
+        songMapper.sweepScratchInBackground()
         startScripting()
         applyReceiverSetting()
         applyRemoteSetting()

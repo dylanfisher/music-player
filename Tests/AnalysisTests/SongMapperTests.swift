@@ -1,21 +1,27 @@
 import Foundation
 import HALOutput
+import Metadata
 import Testing
 
 @testable import Analysis
 @testable import Fixtures
 
 /// A folder of its own holding a WAV of `audio` at `factor` times its rate, and a mapper that
-/// counts the files it maps.
+/// counts the files it maps and records the URLs it maps and the reads of the originals. With
+/// `network`, or `latency`, the file is taken as on a network volume and copied to `copies`
+/// (ADR 0419).
 private struct Scratch {
     let directory: URL
     let file: URL
     let store: SongMapStore
+    let copies: URL
     let mapper: SongMapper
     let mappings = Count()
+    let mapped = URLs()
+    let originalReads = OriginalReads()
 
     init(
-        _ audio: SongAudio, factor: Int = 1, latency: FileLatency? = nil,
+        _ audio: SongAudio, factor: Int = 1, latency: FileLatency? = nil, network: Bool = false,
         readers: LayerReaders = .none, clock: @escaping @Sendable () -> Double = steadySeconds
     ) throws {
         directory = FileManager.default.temporaryDirectory
@@ -25,15 +31,27 @@ private struct Scratch {
         try audio.writeWAV(to: file, factor: factor)
         store = SongMapStore(
             directory: directory.appendingPathComponent("SongMaps", isDirectory: true))
+        copies = directory.appendingPathComponent("Scratch", isDirectory: true)
         let mappings = mappings
+        let mapped = mapped
+        let originalReads = originalReads
         mapper = SongMapper(
-            store: store, latency: latency, readers: readers, clock: clock,
-            mapping: { file, latency, progress, first, spent in
+            store: store,
+            scratch: ScratchCopies(
+                directory: copies, isLocal: { _ in !network }, latency: latency,
+                readOriginal: { originalReads.add($0, bytes: $1) }),
+            readers: readers, clock: clock,
+            mapping: { file, progress, first, spent in
                 mappings.add()
+                mapped.add(file)
                 return try mapFile(
-                    at: file, latency: latency, clock: clock, progress: progress, first: first,
-                    spent: spent)
+                    at: file, clock: clock, progress: progress, first: first, spent: spent)
             })
+    }
+
+    /// The scratch copies left in their folder.
+    func copiesLeft() -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: copies.path)) ?? []
     }
 
     /// The map the store holds for `file`.
@@ -74,6 +92,27 @@ private func clicks(bpm: Double, seconds: Double) -> SongAudio {
     let second = Shares()
     #expect(try await scratch.mapper.map(of: scratch.file.path) { second.append($0) } == mapped)
     #expect(second.values == [1])
+}
+
+/// URLs handed to a reader, from any thread. `all` is guarded by `lock`.
+private final class URLs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var all: [URL] = []
+
+    func add(_ url: URL) { lock.withLock { all.append(url) } }
+    var values: [URL] { lock.withLock { all } }
+}
+
+/// The reads of original files by the scratch copies, each with its bytes. `all` is guarded
+/// by `lock`.
+private final class OriginalReads: @unchecked Sendable {
+    private let lock = NSLock()
+    private var all: [(url: URL, bytes: Int)] = []
+
+    func add(_ url: URL, bytes: Int) { lock.withLock { all.append((url, bytes)) } }
+    var count: Int { lock.withLock { all.count } }
+    var bytes: Int { lock.withLock { all.map(\.bytes).reduce(0, +) } }
+    var paths: Set<String> { lock.withLock { Set(all.map(\.url.path)) } }
 }
 
 /// What `first` was handed, in order. `handed` is guarded by `lock`.
@@ -331,6 +370,8 @@ private func waitFor(_ done: () throws -> Bool) async throws {
     task.cancel()
     await #expect(throws: CancellationError.self) { try await task.value }
     #expect(scratch.storedFiles().isEmpty)
+    // The latency makes the file a network one: the cancel came during its fetch.
+    #expect(scratch.mappings.value == 0 && scratch.copiesLeft().isEmpty)
 }
 
 @Test func aFileThatIsntAudioThrows() async throws {
@@ -338,4 +379,76 @@ private func waitFor(_ done: () throws -> Bool) async throws {
     try Data("not audio".utf8).write(to: scratch.file)
     await #expect(throws: (any Error).self) { try await scratch.mapper.map(of: scratch.file.path) }
     #expect(scratch.storedFiles().isEmpty)
+}
+
+/// The bytes and modification time of `file`, to show it untouched.
+private func fingerprint(_ file: URL) throws -> (Data, FileStamp) {
+    (try Data(contentsOf: file), try fileStamp(file.path))
+}
+
+/// A file on a network volume is read from it once, in large reads, into a scratch copy that
+/// the map and both layer readers read; the copy is gone once the map is stored, and the
+/// original is untouched (ADR 0419). Fails if a reader is handed the original, if the copy is
+/// kept, or if the copy is read in small pieces or twice.
+@Test func aNetworkFileIsFetchedOnceAndEveryReaderReadsTheCopy() async throws {
+    let handed = URLs()
+    let readers = LayerReaders(
+        instruments: { file in
+            handed.add(file)
+            return SoundLayersTests.instrumentsJSON
+        },
+        sounds: { file in
+            handed.add(file)
+            return SoundLayersTests.voiceWindows(8) { _ in 0.9 }
+        })
+    let scratch = try Scratch(clicks(bpm: 128, seconds: 30), network: true, readers: readers)
+    let (bytes, stamp) = try fingerprint(scratch.file)
+    let mapped = try await scratch.mapper.map(of: scratch.file.path)
+    #expect(mapped.layers?.voice != nil)
+    #expect(scratch.originalReads.paths == [scratch.file.path])
+    #expect(scratch.originalReads.bytes == bytes.count)
+    let reads = (bytes.count + ScratchCopies.readBytes - 1) / ScratchCopies.readBytes
+    #expect(scratch.originalReads.count == reads)
+    let read = scratch.mapped.values + handed.values
+    #expect(read.count == 3 && Set(read.map(\.path)).count == 1)
+    #expect(read.first?.deletingLastPathComponent().path == scratch.copies.path)
+    #expect(read.first?.lastPathComponent.hasPrefix(".") == true)
+    #expect(read.first?.pathExtension == "wav")
+    #expect(scratch.copiesLeft().isEmpty)
+    let (after, afterStamp) = try fingerprint(scratch.file)
+    #expect(after == bytes && afterStamp == stamp)
+    #expect(try scratch.stored() == mapped)
+    #expect(scratch.mapper.timings(of: scratch.file.path)?.fetchSeconds != nil)
+}
+
+/// A file on a local volume is read where it is: nothing is copied.
+@Test func aLocalFileIsNotCopied() async throws {
+    let scratch = try Scratch(clicks(bpm: 128, seconds: 6))
+    _ = try await scratch.mapper.map(of: scratch.file.path)
+    #expect(scratch.originalReads.count == 0)
+    #expect(scratch.mapped.values.map(\.path) == [scratch.file.path])
+    #expect(scratch.copiesLeft().isEmpty)
+    #expect(scratch.mapper.timings(of: scratch.file.path)?.fetchSeconds == nil)
+}
+
+/// A copy whose map fails, and one of a file that can't be opened, leave no scratch file and
+/// store nothing; the original is untouched.
+@Test func aFailedMapOrFetchLeavesNoCopy() async throws {
+    let scratch = try Scratch(clicks(bpm: 128, seconds: 5), network: true)
+    try Data("not audio".utf8).write(to: scratch.file)
+    let (bytes, stamp) = try fingerprint(scratch.file)
+    await #expect(throws: (any Error).self) { try await scratch.mapper.map(of: scratch.file.path) }
+    #expect(scratch.mappings.value == 1)
+    #expect(scratch.copiesLeft().isEmpty && scratch.storedFiles().isEmpty)
+    let (after, afterStamp) = try fingerprint(scratch.file)
+    #expect(after == bytes && afterStamp == stamp)
+
+    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: scratch.file.path)
+    defer {
+        try? FileManager.default.setAttributes(  // try?: the folder is temporary
+            [.posixPermissions: 0o644], ofItemAtPath: scratch.file.path)
+    }
+    await #expect(throws: POSIXError.self) { try await scratch.mapper.map(of: scratch.file.path) }
+    #expect(scratch.mappings.value == 1)
+    #expect(scratch.copiesLeft().isEmpty && scratch.storedFiles().isEmpty)
 }

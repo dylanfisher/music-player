@@ -68,4 +68,8 @@ public struct AppPaths: Sendable {
     public var spectrogramDirectory: URL { cacheDirectory.appendingPathComponent("Spectrograms") }
     /// The visualizer's song maps (ADR 0249).
     public var songMapDirectory: URL { cacheDirectory.appendingPathComponent("Song Maps") }
+    /// The scratch copies of tracks on a network volume being mapped (ADR 0419).
+    public var songMapScratchDirectory: URL {
+        cacheDirectory.appendingPathComponent("Song Map Scratch")
+    }
 }

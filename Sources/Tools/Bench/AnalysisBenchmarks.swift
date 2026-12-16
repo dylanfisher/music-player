@@ -100,8 +100,14 @@ private func songMapRun(_ fixture: AnalysisFixture, latency: FileLatency? = nil)
     // A first read, so the file is in the page cache, as a second look at a local file is.
     _ = try Data(contentsOf: url)
     return try withScratchDirectory("song-map") { directory in
-        let store = SongMapStore(directory: directory)
-        let mapper = SongMapper(store: store, latency: latency, readers: .none)
+        let store = SongMapStore(
+            directory: directory.appendingPathComponent("Maps", isDirectory: true))
+        let mapper = SongMapper(
+            store: store,
+            scratch: ScratchCopies(
+                directory: directory.appendingPathComponent("Scratch", isDirectory: true),
+                latency: latency),
+            readers: .none)
         let before = try footprintMB()
         let peak = PeakFootprint()
         var map: SongMap?

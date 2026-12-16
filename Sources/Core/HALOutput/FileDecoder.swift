@@ -112,7 +112,7 @@ public struct FileLatency: Sendable {
     public var openSeconds: Double
     public var readSeconds: Double
     /// The largest read macOS's SMB client asks for.
-    static let blockBytes: Int64 = 1 << 20
+    package static let blockBytes: Int64 = 1 << 20
     /// Called on the decoding thread after each block's wait, so a test can act while a refill
     /// is reading.
     var blockRead: @Sendable () -> Void = {}

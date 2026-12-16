@@ -667,7 +667,8 @@ item's results:
     into felt (Grain at High Counts, ADR 0407, in the panel at 0), and a camera inside a body
     that fills the frame.
 24. **Full-track analysis as fast as it can be: started.** Each map is timed, in the log and
-    in the tuning panel under the analysis line (ADR 0418).
+    in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
+    fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).
 
 Detail, item by item (the numbers below are the build-order numbers):
 
