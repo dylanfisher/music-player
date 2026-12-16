@@ -18,8 +18,10 @@ import simd
 /// the share the best affine map of where the particles were before the event explains, which
 /// a shear, a skew, a scale or a turn of the whole body holds whole: 1 is a body moving as one
 /// sheet, near 0 particles moved each their own way. The frames of both runs are in
-/// `<id>-<event>.png`, the table in `<id>-<event>-rigid.txt`. `VISUALIZER_RIGID_FRAMES`, frames
-/// after the event joined by commas, sets the strip's frames.
+/// `<id>-<event>.png`, the table in `<id>-<event>-rigid.txt`, with each run's own motion from
+/// the frame before the event (`ownMotion`), which shows a body swelling as one sheet (ADR
+/// 0398). `VISUALIZER_RIGID_FRAMES`, frames after the event joined by commas, sets the strip's
+/// frames.
 extension HitStills {
     /// An answer whose move is measured: the values that make it, at 0 in the second run, and
     /// whether it starts in a step of `direction`, given whether it did in the step before.
@@ -146,6 +148,18 @@ extension HitStills {
                 (Double(frames[index]) / Self.fps - hit) * 1000, figure.rms, figure.translation,
                 figure.affine)
         }
+        for (label, runs) in [("on", on), ("off", without)] {
+            text +=
+                "\(label), its own motion: ms  rms move  affine  radius  r25    r50    r90    dark\n"
+            for index in 0..<frames.count {
+                text += String(
+                    format: "%+5.0f  %8.4f  %6.2f  %6.3f  %5.3f  %5.3f  %5.3f  %4.2f\n",
+                    arguments: [(Double(frames[index]) / Self.fps - hit) * 1000]
+                        + Self.ownMotion(
+                            runs.positions[index], from: runs.positions[0],
+                            pixels: runs.strip[index].1))
+            }
+        }
         try text.write(
             to: out.appendingPathComponent("\(id)-\(name)-rigid.txt"), atomically: true,
             encoding: .utf8)
@@ -165,6 +179,31 @@ extension HitStills {
                         "%@ %@ at %.3f s: every lever at its default (top), its answer at 0 (bottom)",
                     id, name, hit)),
             to: out.appendingPathComponent("\(id)-\(name).png", isDirectory: false))
+    }
+
+    /// A run's own motion at `places` from `before`, the frame before the event: its rms move
+    /// and the share of it an affine map explains; the flock's rms radius about its centroid and
+    /// its particles' distances from it at the quarter, the half and nine tenths, in radii; and
+    /// the share of `pixels` (RGBA) darker than a tenth of the frame's 99th percentile's light.
+    /// A body that swells as one sheet grows its three distances alike.
+    static func ownMotion(_ places: [SIMD3<Float>], from before: [SIMD3<Float>], pixels: [Float])
+        -> [CVarArg]
+    {
+        let figure = rigidity(zip(places, before).map { $0 - $1 }, at: before)
+        let centroid = places.reduce(SIMD3<Float>.zero, +) / Float(places.count)
+        let distances = places.map { simd_length($0 - centroid) / FlockSpace.sphereRadius }.sorted()
+        let radius = (distances.reduce(0.0) { $0 + Double($1 * $1) } / Double(distances.count))
+            .squareRoot()
+        func quantile(_ q: Double) -> Float { distances[Int(Double(distances.count - 1) * q)] }
+        // Every fourth pixel.
+        let lights = stride(from: 0, to: pixels.count, by: 16).map {
+            0.2126 * pixels[$0] + 0.7152 * pixels[$0 + 1] + 0.0722 * pixels[$0 + 2]
+        }
+        let top = lights.sorted()[lights.count * 99 / 100]
+        let dark = Double(lights.filter { $0 < 0.1 * top }.count) / Double(lights.count)
+        return [
+            figure.rms, figure.affine, radius, quantile(0.25), quantile(0.5), quantile(0.9), dark,
+        ]
     }
 
     /// The size of `moves` in radii, and the shares of their summed squares that the mean move
