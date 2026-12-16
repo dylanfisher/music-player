@@ -143,6 +143,7 @@ struct DirectorTimelineTests {
         var direction = Direction(base: TuningValues())
         (direction.release, direction.rise, direction.compression) = (0.7, 0.2, 0.4)
         direction.look.shape.takeover = 0.3
+        direction.spread = 0.9
         let trace = DirectorTrace(
             formation: .sheets, palette: .hues, lookProgress: 1, intensity: 0.5, fast: 0,
             traits: .neutral, isBreakdown: false, bpm: 0, isLocked: false, mids: 0, spinRate: 0,
@@ -163,6 +164,7 @@ struct DirectorTimelineTests {
         #expect(read["reach"] == "2.000" && read["held"] == "0.250" && read["scatter"] == "0.500")
         #expect(read["release"] == "0.700" && read["rise"] == "0.200")
         #expect(read["compress"] == "0.400" && read["takeover"] == "0.300")
+        #expect(read["spread"] == "0.900")
         #expect(rows[1]["floored"] == "-" && rows[1]["release"] == "0.700")
     }
 }

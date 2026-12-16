@@ -72,10 +72,11 @@ struct TimelineRecorder {
         "time\tint\tfast\tcalm\thard\tbpm\tlock\tbreak\tformation\tpalette\tstrobe\tlight\tkick\thue"
         + "\tleads\tgini\tdark\tcompact\t" + cameraHeader
 
-    /// The camera's columns and the director's values that move it: a drop's release and a
-    /// build's rise, a drop's compression, the takeover's weight and the macro-event's.
+    /// The camera's columns and the director's values that move it or the flock's size: a
+    /// drop's release and a build's rise, a drop's compression, the takeover's weight, the
+    /// macro-event's and the director's spread.
     static let cameraHeader =
-        CameraReading.header + "\trelease\trise\tcompress\ttakeover\tmacro"
+        CameraReading.header + "\trelease\trise\tcompress\ttakeover\tmacro\tspread"
 
     init(framesPerSecond: Double) {
         self.framesPerSecond = framesPerSecond
@@ -202,7 +203,8 @@ struct TimelineRecorder {
     static func cameraColumns(_ direction: Direction, camera: CameraReading?) -> String {
         (camera?.columns ?? CameraReading.none)
             + String(
-                format: "\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f", direction.release, direction.rise,
-                direction.compression, direction.look.shape.takeover, direction.macro.weight)
+                format: "\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f", direction.release,
+                direction.rise, direction.compression, direction.look.shape.takeover,
+                direction.macro.weight, direction.spread)
     }
 }
