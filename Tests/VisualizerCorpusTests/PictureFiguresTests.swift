@@ -222,6 +222,27 @@ struct PictureFiguresTests {
         #expect(spot.offset > 0.3)
     }
 
+    /// A short thin bright line on black reads sharp and a soft Gaussian blob reads soft, each
+    /// on its side of the owner's snapshots' split at about 0.1 and inside the band (ADR 0400).
+    /// Fails with the lit filter taken out of the sharpness: the line's edges are under a
+    /// hundredth of the frame, so the 99th percentile over every pixel is 0.
+    @Test func aThinBrightLineReadsSharpAndASoftBlobDoesNot() {
+        let (width, height) = (160, 90)
+        let line = PictureDescriptors(
+            pixels: Self.pixels(width, height) { x, y in
+                x >= 70 && x < 90 && (y == 44 || y == 45) ? SIMD3(repeating: 0.3) : .zero
+            }, width: width, height: height)
+        let blob = PictureDescriptors(
+            pixels: Self.pixels(width, height) { x, y in
+                let (dx, dy) = (Float(x - 80), Float(y - 45))
+                return SIMD3(repeating: 0.6 * exp(-(dx * dx + dy * dy) / (2 * 18 * 18)))
+            }, width: width, height: height)
+        #expect(line.sharpness > 0.3)
+        #expect(blob.sharpness < 0.05)
+        #expect(Scorecard.sharpnessBand.contains(line.sharpness))
+        #expect(blob.sharpness > 0)
+    }
+
     /// Haze from edge to edge is fog, dim or bright; a form on black, a lattice of points on
     /// black and a black frame are not, and grain with black between its strokes is less.
     @Test func fogIsEvenLightWithNoBlack() {
@@ -275,9 +296,9 @@ struct PictureFiguresTests {
     }
 
     @Test func theNearestDistanceFindsTheTwoTracksThatLookAlike() {
-        let a = PictureDescriptors(values: [10, 5, 0.1, 0.2, 0.5, 0.6, 0.1])
-        let b = PictureDescriptors(values: [10.5, 5, 0.1, 0.2, 0.5, 0.6, 0.1])
-        let c = PictureDescriptors(values: [40, 2, 0.3, 0.05, 0.9, 0.1, 0.3])
+        let a = PictureDescriptors(values: [10, 5, 0.1, 0.2, 0.5, 0.6, 0.1, 0.1])
+        let b = PictureDescriptors(values: [10.5, 5, 0.1, 0.2, 0.5, 0.6, 0.1, 0.1])
+        let c = PictureDescriptors(values: [40, 2, 0.3, 0.05, 0.9, 0.1, 0.3, 0.3])
         let nearest = Scorecard.nearest(["a": a, "b": b, "c": c])
         #expect(nearest.least?.0 == "a")
         #expect(nearest.least?.1 == "b")

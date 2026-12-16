@@ -205,7 +205,7 @@ enum CorpusSheets {
         }
         let planned = plan(moments, trackSeconds: trackSeconds, framesPerSecond: framesPerSecond)
         var sheet: [ContactSheet.Still] = []
-        var index = "file\tseconds\tmoment\tkind\tlabel\tdrawn\tlook\tsection\tleads\tfog\n"
+        var index = "file\tseconds\tmoment\tkind\tlabel\tdrawn\tlook\tsection\tleads\tfog\tlit\tsharp\n"
         for (number, still) in planned.enumerated() {
             guard let image = stills[still.still] else {
                 throw CorpusError.badRender("no still at \(still.seconds) s")
@@ -234,6 +234,8 @@ enum CorpusSheets {
                     still.moment.kind.rawValue, label, drawnLooks[still.still] ?? "-",
                     still.moment.look, still.moment.section, still.moment.leads,
                     fog[still.still].map { String(format: "%.3f", $0) } ?? "-",
+                    grids[still.still].map { String(format: "%.3f", $0.lit) } ?? "-",
+                    descriptors[still.still].map { String(format: "%.3f", $0.sharpness) } ?? "-",
                 ].joined(separator: "\t") + "\n"
             try writeStrip(
                 still, name: name, thumbs: thumbs, grids: grids, title: title,

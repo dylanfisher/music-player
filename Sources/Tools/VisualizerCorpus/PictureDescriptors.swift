@@ -26,22 +26,29 @@ struct PictureDescriptors: Equatable, Codable {
     var mirror: Double
     /// How far the center of light is from the frame's, in frame heights.
     var offset: Double
+    /// The 99th percentile of the lightness's change a pixel, taken as `edges` takes it, over
+    /// the pixels not dark: high where a thin dense edge crosses the light, low in a soft
+    /// cloud (ADR 0400).
+    var sharpness: Double
 
-    var values: [Double] { [colorfulness, entropy, edges, contrast, dark, mirror, offset] }
+    /// In `Scorecard.row`'s order of figures.
+    var values: [Double] {
+        [colorfulness, entropy, edges, contrast, dark, mirror, offset, sharpness]
+    }
 
     init(
         colorfulness: Double, entropy: Double, edges: Double, contrast: Double, dark: Double,
-        mirror: Double, offset: Double
+        mirror: Double, offset: Double, sharpness: Double
     ) {
         (self.colorfulness, self.entropy, self.edges, self.contrast) =
             (colorfulness, entropy, edges, contrast)
-        (self.dark, self.mirror, self.offset) = (dark, mirror, offset)
+        (self.dark, self.mirror, self.offset, self.sharpness) = (dark, mirror, offset, sharpness)
     }
 
     init(values: [Double]) {
         self.init(
             colorfulness: values[0], entropy: values[1], edges: values[2], contrast: values[3],
-            dark: values[4], mirror: values[5], offset: values[6])
+            dark: values[4], mirror: values[5], offset: values[6], sharpness: values[7])
     }
 
     /// Display P3's relative luminance of linear red, green and blue.
@@ -98,15 +105,21 @@ struct PictureDescriptors: Equatable, Codable {
             return sum - p * log2(p)
         }
         var edgeCount = 0
+        var litSteps: [Float] = []
         for y in 1..<max(height - 1, 1) {
             for x in 1..<max(width - 1, 1) {
                 let at = y * width + x
                 let dx = (lightness[at + 1] - lightness[at - 1]) / 2
                 let dy = (lightness[at + width] - lightness[at - width]) / 2
-                if Double((dx * dx + dy * dy).squareRoot()) >= Self.edgeStep { edgeCount += 1 }
+                let step = (dx * dx + dy * dy).squareRoot()
+                if Double(step) >= Self.edgeStep { edgeCount += 1 }
+                if Double(lightness[at]) >= Self.darkLightness { litSteps.append(step) }
             }
         }
         edges = Double(edgeCount) / Double(max((width - 2) * (height - 2), 1))
+        litSteps.sort()
+        sharpness =
+            litSteps.isEmpty ? 0 : Double(litSteps[Int(0.99 * Double(litSteps.count - 1))])
         let values = lightness.map(Double.init)
         let mean = values.reduce(0, +) / n
         contrast = (values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / n).squareRoot()

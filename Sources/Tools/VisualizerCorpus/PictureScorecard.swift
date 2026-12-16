@@ -14,6 +14,10 @@ extension Scorecard {
     static let focusBand =
         Double(FocusFigure.band.lowerBound)...Double(FocusFigure.band.upperBound)
 
+    /// The sharpness figure's band, against collapse only: the owner's 38 snapshots read 0.035
+    /// to 0.32, and a frame blurred to haze or left black reads under it (ADR 0400).
+    static let sharpnessBand = 0.02...0.6
+
     /// The picture's figures, the full run's then the sheets'.
     static let picture =
         fullRun + descriptors() + stills(prefix: sheetsPrefix)
@@ -67,6 +71,8 @@ extension Scorecard {
             Definition(figure: .dark, side: .picture, band: always(0.05...0.995), prefix: prefix),
             Definition(figure: .mirror, side: .picture, band: always(-1...0.95), prefix: prefix),
             Definition(figure: .offset, side: .picture, band: always(0...0.4), prefix: prefix),
+            Definition(
+                figure: .sharpness, side: .picture, band: always(sharpnessBand), prefix: prefix),
             Definition(figure: .nearest, side: .picture, band: always(nil), prefix: prefix),
         ]
     }
@@ -97,7 +103,7 @@ extension Scorecard {
     /// The descriptors' figures of `descriptors`, under `prefix`.
     static func row(_ descriptors: PictureDescriptors, prefix: String = "") -> Row {
         let figures: [Figure] = [
-            .colorfulness, .entropy, .edges, .contrast, .dark, .mirror, .offset,
+            .colorfulness, .entropy, .edges, .contrast, .dark, .mirror, .offset, .sharpness,
         ]
         return Dictionary(
             uniqueKeysWithValues: zip(figures, descriptors.values).map {

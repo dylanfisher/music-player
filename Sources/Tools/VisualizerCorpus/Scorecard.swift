@@ -66,6 +66,7 @@ enum Scorecard {
         case dark = "dark share"
         case mirror = "mirror r"
         case offset = "light offset"
+        case sharpness = "lit edge p99"
         case nearest = "nearest track distance"
         case gpuMean = "gpu ms mean"
         case gpuWorst = "gpu ms worst"
