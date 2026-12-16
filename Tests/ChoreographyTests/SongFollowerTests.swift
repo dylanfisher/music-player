@@ -119,6 +119,33 @@ import Testing
         #expect(asked == 2)
     }
 
+    /// The panel shows how long the map of the track playing took (ADR 0418): the follower
+    /// asks the source for the times of the path it follows, and none with nothing playing.
+    @MainActor @Test func theTimesShownAreThoseOfTheTrackPlaying() {
+        var timings = SongMapTimings(fileBytes: 41_200_000)
+        timings.readSeconds = 38.25
+        timings.firstSeconds = 40.5
+        let follower = SongFollower(
+            source: SongSource(
+                map: { _, _ in
+                    try await Task.sleep(nanoseconds: 60_000_000_000)
+                    throw Failure()
+                },
+                position: { nil }, timings: { $0 == "/a.flac" ? timings : nil }),
+            clock: { 0 })
+        #expect(follower.timings == nil)
+        follower.follow(path: "/a.flac")
+        #expect(follower.timings == timings)
+        let readouts = TuningReadouts(
+            nominalSeconds: 1.0 / 120, particles: 1, headroom: 1, timestep: .fixed,
+            stepSeconds: 1.0 / 120, features: .untapped, analysisTimings: follower.timings,
+            gpuName: "", system: "")
+        #expect(readouts.lines.last == "  41.2 MB, reads 38.2 s, first part at 40.5 s")
+        follower.follow(path: "/b.flac")
+        #expect(follower.timings == nil)
+        follower.follow(path: nil)
+    }
+
     struct Failure: Error, CustomStringConvertible {
         var description: String { "unreadable" }
     }

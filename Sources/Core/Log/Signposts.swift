@@ -25,6 +25,8 @@ public enum Interval: CaseIterable, Sendable {
     case launchWindow
     /// At launch, once the first rows show: starting playback, scripting and the watcher.
     case launchServices
+    /// The visualizer's map of one track, from the ask to its sound layers (ADR 0418).
+    case songMap
 
     /// The signpost's name, which is also how the stall log names the interval.
     var name: StaticString {
@@ -39,6 +41,7 @@ public enum Interval: CaseIterable, Sendable {
         case .launchSettings: "launch settings"
         case .launchWindow: "launch window"
         case .launchServices: "launch services"
+        case .songMap: "song mapping"
         }
     }
 }

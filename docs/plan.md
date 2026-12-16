@@ -666,6 +666,8 @@ item's results:
     soft frames come from three things: a look with no shape, four million particles merging
     into felt (Grain at High Counts, ADR 0407, in the panel at 0), and a camera inside a body
     that fills the frame.
+24. **Full-track analysis as fast as it can be: started.** Each map is timed, in the log and
+    in the tuning panel under the analysis line (ADR 0418).
 
 Detail, item by item (the numbers below are the build-order numbers):
 
@@ -2502,6 +2504,20 @@ and `field-after/`.
        for the owner to snapshot.
     7. **Small swimmers:** the head-and-tail cells the flock makes when the song is paused,
        moving round the larger forces while it plays. A prototype for the owner to snapshot.
+24. **Full-track analysis as fast as it can be.** The owner, 2026-12-16: "i want to prioritize
+    figuring out why track analysis takes so long. on my current connection it can take 5
+    minutes or more to do it. lets make sure we try to get full track analysis as fast as
+    possible, since that determines the quality of the visualizer. its possible this is the
+    slow smb connection, but then i wonder if we can be more efficient preloading the full
+    track ahead of time to do analaysis." In order, a commit and an ADR each:
+    1. **Measure** (ADR 0418): each map's read, analysis, first part, whole and layer readers'
+       seconds, logged and shown in the tuning panel.
+    2. **Fetch once, analyse locally** (ADR 0419): on a miss, a file on a network volume is
+       copied once, in large reads, to a scratch file of the app's own, which the map and both
+       layer readers read; deleted when they end.
+    3. **Map the next track ahead** (ADR 0420): once the playing track's map is stored, the
+       next two in the queue, one at a time.
+    4. **A skip doesn't waste the work** (ADR 0421): a map past its fetch runs on to the store.
 
 **Notes that still hold.**
 

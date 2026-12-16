@@ -45,7 +45,8 @@ extension AppDelegate {
                         throw error
                     }
                 },
-                position: { [weak self] in await self?.engine?.playedPosition() }),
+                position: { [weak self] in await self?.engine?.playedPosition() },
+                timings: { [songMapper] in songMapper.timings(of: $0) }),
             marks: Self.listeningMarks,
             snapshots: Self.visualizerSnapshots,
             pausePlayback: { [weak self] in self?.dispatcher?.run(.pause) },

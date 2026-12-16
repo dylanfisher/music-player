@@ -12,19 +12,23 @@ private let logger = moduleLogger()
 /// the task that awaits it. The system frameworks read the file's sound layers (ADR 0279) on
 /// a task of their own beside that read, one file at a time.
 public final class SongMapper: Sendable {
-    /// Reads a file into its map, as `mapFile` does; a stand-in for tests.
+    /// Reads a file into its map, as `mapFile` does; a stand-in for tests. Its last argument
+    /// hears the seconds inside the reads and inside the analysis.
     typealias Mapping =
         @Sendable (
-            URL, FileLatency?, (Double) -> Void, (SongMap) -> Void
+            URL, FileLatency?, (Double) -> Void, (SongMap) -> Void, (Double, Double) -> Void
         ) throws -> SongMap
 
     private let store: SongMapStore
     private let latency: FileLatency?
     private let readers: LayerReaders
     private let mapping: Mapping
+    /// Seconds on a steady clock, which times each map (ADR 0418).
+    private let clock: @Sendable () -> Double
     /// The layers' readers take turns, so the last track's reader has stopped before the next
     /// track's starts: two at once would each take a core.
     private let turns = Turns()
+    private let timed = TimingsRecord()
 
     /// A mapper whose layers come from this Mac's frameworks.
     public convenience init(store: SongMapStore) {
@@ -33,21 +37,33 @@ public final class SongMapper: Sendable {
 
     /// `latency` makes every read wait as on a network volume, for benchmarks.
     package convenience init(
-        store: SongMapStore, latency: FileLatency? = nil, readers: LayerReaders
+        store: SongMapStore, latency: FileLatency? = nil, readers: LayerReaders,
+        clock: @escaping @Sendable () -> Double = steadySeconds
     ) {
         self.init(
-            store: store, latency: latency, readers: readers,
-            mapping: { try mapFile(at: $0, latency: $1, progress: $2, first: $3) })
+            store: store, latency: latency, readers: readers, clock: clock,
+            mapping: {
+                try mapFile(
+                    at: $0, latency: $1, clock: clock, progress: $2, first: $3, spent: $4)
+            })
     }
 
     init(
         store: SongMapStore, latency: FileLatency?, readers: LayerReaders,
+        clock: @escaping @Sendable () -> Double = steadySeconds,
         mapping: @escaping Mapping
     ) {
         self.store = store
         self.latency = latency
         self.readers = readers
+        self.clock = clock
         self.mapping = mapping
+    }
+
+    /// How long the last ask for the map of the file at `path` took, as far as it has come,
+    /// nil for a file not asked for lately (ADR 0418).
+    package func timings(of path: String) -> SongMapTimings? {
+        timed.timings(of: path)
     }
 
     /// The map of the file at `path`. `progress` hears the share read, and 1 for a map found
@@ -57,35 +73,76 @@ public final class SongMapper: Sendable {
     /// made and again once its layers are read; a stored map whose layers weren't read, as when
     /// the track was skipped, has only its layers read. A reader that fails is logged, and the
     /// map stored as failed, so it isn't read again at this revision. Throws what reading the
-    /// file throws; nothing is stored then.
+    /// file throws; nothing is stored then. How long each step took is logged at the end, and
+    /// `timings(of:)` has it as it goes (ADR 0418).
     public func map(
         of path: String, progress: @escaping @Sendable (Double) -> Void = { _ in },
         first: @escaping @Sendable (SongMap) -> Void = { _ in }
     ) async throws -> SongMap {
+        try await signposted(.songMap) {
+            let started = clock()
+            do {
+                let map = try await timedMap(
+                    of: path, started: started, progress: progress, first: first)
+                let line = timed.timings(of: path)?.line ?? "no times"
+                logger.info("mapped \(path): \(line, privacy: .public)")
+                return map
+            } catch {
+                let line = timed.timings(of: path)?.line ?? "no times"
+                let how = error is CancellationError ? "was stopped" : "failed"
+                let after = how + String(format: " after %.1f s: ", clock() - started) + line
+                logger.info("map of \(path) \(after, privacy: .public)")
+                throw error
+            }
+        }
+    }
+
+    private func timedMap(
+        of path: String, started: Double, progress: @escaping @Sendable (Double) -> Void,
+        first: @escaping @Sendable (SongMap) -> Void
+    ) async throws -> SongMap {
         let stamp = try await offMain { try fileStamp(path) }
         let file = URL(fileURLWithPath: path, isDirectory: false)
+        let clock = clock
+        let timed = timed
+        timed.start(path, SongMapTimings(fileBytes: stamp.sizeBytes))
         if let kept = await offMain({ self.store.map(path: path, stamp: stamp) }) {
+            timed.update(path) { $0.cached = true }
             progress(1)
             first(kept)
             guard kept.layers == nil, !kept.layersFailed else { return kept }
             let reading: Result<LayerReaders.Reading, any Error>
             do { reading = .success(try await read(file)) } catch { reading = .failure(error) }
-            return try await withLayers(kept, reading: reading, path: path, stamp: stamp)
+            return try await withLayers(
+                kept, reading: reading, path: path, stamp: stamp, started: started)
         }
         let latency = latency
         let mapping = mapping
         async let read = read(file)
-        let map = try await offMain { try mapping(file, latency, progress, first) }
+        let firstPart: @Sendable (SongMap) -> Void = { map in
+            timed.update(path) { $0.firstSeconds = $0.firstSeconds ?? clock() - started }
+            first(map)
+        }
+        let map = try await offMain {
+            try mapping(file, latency, progress, firstPart) { reading, analysis in
+                timed.update(path) {
+                    $0.readSeconds = reading
+                    $0.analysisSeconds = analysis
+                }
+            }
+        }
         await offMain {
             // Another ask for the file may have stored it whole meanwhile.
             guard let kept = self.store.map(path: path, stamp: stamp),
                 kept.layers != nil || kept.layersFailed
             else { return self.store.store(map, path: path, stamp: stamp) }
         }
+        timed.update(path) { $0.wholeSeconds = clock() - started }
         first(map)
         let reading: Result<LayerReaders.Reading, any Error>
         do { reading = .success(try await read) } catch { reading = .failure(error) }
-        return try await withLayers(map, reading: reading, path: path, stamp: stamp)
+        return try await withLayers(
+            map, reading: reading, path: path, stamp: stamp, started: started)
     }
 
     /// How many readers wait for their turn.
@@ -95,17 +152,22 @@ public final class SongMapper: Sendable {
 
     private func read(_ file: URL) async throws -> LayerReaders.Reading {
         let readers = readers
-        return try await turns.take { try await readers.read(file) }
+        let clock = clock
+        return try await turns.take { try await readers.read(file, clock: clock) }
     }
 
     /// `map` with the layers `reading` gives, or marked as failed, stored again.
     private func withLayers(
         _ map: SongMap, reading: Result<LayerReaders.Reading, any Error>,
-        path: String, stamp: FileStamp
+        path: String, stamp: FileStamp, started: Double
     ) async throws -> SongMap {
         var map = map
         do {
             let layers = try reading.get()
+            timed.update(path) {
+                $0.instrumentsSeconds = layers.instrumentsSeconds
+                $0.soundsSeconds = layers.soundsSeconds
+            }
             try Task.checkCancellation()
             let durationSeconds = map.durationSeconds
             map.layers = try await offMain { try layers.layers(durationSeconds: durationSeconds) }
@@ -119,7 +181,38 @@ public final class SongMapper: Sendable {
             map.layersFailed = true
         }
         await offMain { [map] in self.store.store(map, path: path, stamp: stamp) }
+        timed.update(path) { $0.doneSeconds = self.clock() - started }
         return map
+    }
+}
+
+/// The times of the last `kept` files asked for, the latest ask's of each. `all` is guarded
+/// by `lock`.
+private final class TimingsRecord: @unchecked Sendable {
+    /// More than the tracks mapped at once: the one playing, the ones ahead and one skipped.
+    static let kept = 8
+
+    private let lock = NSLock()
+    private var all: [(path: String, timings: SongMapTimings)] = []
+
+    /// Starts the times of a new ask for `path`.
+    func start(_ path: String, _ timings: SongMapTimings) {
+        lock.withLock {
+            all.removeAll { $0.path == path }
+            all.append((path, timings))
+            if all.count > Self.kept { all.removeFirst() }
+        }
+    }
+
+    func update(_ path: String, _ change: (inout SongMapTimings) -> Void) {
+        lock.withLock {
+            guard let index = all.lastIndex(where: { $0.path == path }) else { return }
+            change(&all[index].timings)
+        }
+    }
+
+    func timings(of path: String) -> SongMapTimings? {
+        lock.withLock { all.last { $0.path == path }?.timings }
     }
 }
 
@@ -177,10 +270,14 @@ private let shortestRead = 0.98
 /// cancelled, `AnalysisError.dsd` for a DSD file, `.nonFiniteSample` for a float sample that
 /// isn't a number, `.noAudio` for a file with none and `.shortRead` for one that decodes to
 /// under 98% of its stated length. `progress` hears the share read, at
-/// most every hundredth, and `first` the map before its deep map is made.
+/// most every hundredth, and `first` the map before its deep map is made. `spent` hears the
+/// seconds on `clock` inside the decoder's reads and inside the analysis of what they gave,
+/// before the first part is made (ADR 0418).
 package func mapFile(
-    at url: URL, latency: FileLatency? = nil, progress: (Double) -> Void = { _ in },
-    first: (SongMap) -> Void = { _ in }
+    at url: URL, latency: FileLatency? = nil,
+    clock: () -> Double = steadySeconds,
+    progress: (Double) -> Void = { _ in }, first: (SongMap) -> Void = { _ in },
+    spent: (_ readSeconds: Double, _ analysisSeconds: Double) -> Void = { _, _ in }
 ) throws -> SongMap {
     guard !dsdFileExtensions.contains(url.pathExtension.lowercased()) else {
         throw AnalysisError.dsd
@@ -199,14 +296,20 @@ package func mapFile(
     defer { chunk.deallocate() }
     var framesRead: Int64 = 0
     var reported = -1
+    var readSeconds = 0.0
+    var analysisSeconds = 0.0
     while true {
         try Task.checkCancellation()
+        let reading = clock()
         let got = try readHop(decoder, into: chunk, frames: analysisReadFrames)
+        let read = clock()
+        readSeconds += read - reading
         guard got > 0 else { break }
         var sum: Float = 0
         vDSP_sve(chunk, 1, &sum, vDSP_Length(got * channels))
         guard sum.isFinite else { throw AnalysisError.nonFiniteSample }
         decimator.add(chunk, frames: got, at: UInt64(framesRead)) { mono, _ in builder.add(mono) }
+        analysisSeconds += clock() - read
         framesRead += Int64(got)
         if decoder.lengthFrames > 0 {
             let share = Int(100 * framesRead / decoder.lengthFrames)
@@ -220,5 +323,6 @@ package func mapFile(
     if decoder.lengthFrames > 0, Double(framesRead) < shortestRead * Double(decoder.lengthFrames) {
         throw AnalysisError.shortRead(read: framesRead, stated: decoder.lengthFrames)
     }
+    spent(readSeconds, analysisSeconds)
     return builder.finish(durationSeconds: Double(framesRead) / rateHz, first: first)
 }

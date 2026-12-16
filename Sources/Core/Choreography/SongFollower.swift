@@ -6,21 +6,25 @@ import Playback
 /// file itself. `map` maps the file at a path, from the cache or by reading it once, handing
 /// the map's first part to its second argument as soon as it is made, before the deep map
 /// (ADR 0274); `position` is where playback is, with the item and file it belongs to and
-/// whether it plays, nil with nothing loaded.
+/// whether it plays, nil with nothing loaded; `timings` is how long the map of a path took, as
+/// far as it has come, nil for one not asked for lately (ADR 0418).
 public struct SongSource {
     public var map:
         @MainActor (String, _ first: @escaping @Sendable (SongMap) -> Void) async throws
             -> SongMap
     public var position: @MainActor () async -> PlayedPosition?
+    package var timings: @MainActor (String) -> SongMapTimings?
 
-    public init(
+    package init(
         map:
             @escaping @MainActor (String, _ first: @escaping @Sendable (SongMap) -> Void)
             async throws -> SongMap,
-        position: @escaping @MainActor () async -> PlayedPosition?
+        position: @escaping @MainActor () async -> PlayedPosition?,
+        timings: @escaping @MainActor (String) -> SongMapTimings? = { _ in nil }
     ) {
         self.map = map
         self.position = position
+        self.timings = timings
     }
 }
 
@@ -148,6 +152,9 @@ package final class SongFollower {
         self.source = source
         self.clock = clock
     }
+
+    /// How long the map of the track playing took, as far as it has come (ADR 0418).
+    package var timings: SongMapTimings? { path.flatMap { source.timings($0) } }
 
     /// The track playing now: a new path cancels the last map and starts this one's.
     package func follow(path: String?) {

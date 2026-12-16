@@ -45,6 +45,9 @@ package struct LayerReaders: Sendable {
     struct Reading: Sendable {
         var instruments: Data?
         var sounds: [SoundLabels.Window]?
+        /// The seconds inside each reader, nil for one this Mac hasn't (ADR 0418).
+        var instrumentsSeconds: Double?
+        var soundsSeconds: Double?
 
         /// The layers of a track `durationSeconds` long: Music Understanding's, which hears
         /// all three parts, else SoundAnalysis's voice, else none.
@@ -80,18 +83,24 @@ package struct LayerReaders: Sendable {
 
     /// The reading of `file` by every reader the system has, one after the other: Music
     /// Understanding, then SoundAnalysis, which names what plays on every Mac. Off the
-    /// calling thread, at utility priority.
-    func read(_ file: URL) async throws -> Reading {
+    /// calling thread, at utility priority. `clock` times each reader, in seconds.
+    func read(_ file: URL, clock: @Sendable () -> Double = steadySeconds) async throws -> Reading {
         var reading = Reading()
         if let instruments {
+            let started = clock()
             let task = Task.detached(priority: .utility) { try await instruments(file) }
             reading.instruments = try await withTaskCancellationHandler {
                 try await task.value
             } onCancel: {
                 task.cancel()
             }
+            reading.instrumentsSeconds = clock() - started
         }
-        if let sounds { reading.sounds = try await sounds(file) }
+        if let sounds {
+            let started = clock()
+            reading.sounds = try await sounds(file)
+            reading.soundsSeconds = clock() - started
+        }
         return reading
     }
 }

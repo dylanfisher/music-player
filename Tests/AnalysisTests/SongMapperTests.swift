@@ -16,7 +16,7 @@ private struct Scratch {
 
     init(
         _ audio: SongAudio, factor: Int = 1, latency: FileLatency? = nil,
-        readers: LayerReaders = .none
+        readers: LayerReaders = .none, clock: @escaping @Sendable () -> Double = steadySeconds
     ) throws {
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("song-mapper-\(UUID().uuidString)", isDirectory: true)
@@ -27,10 +27,12 @@ private struct Scratch {
             directory: directory.appendingPathComponent("SongMaps", isDirectory: true))
         let mappings = mappings
         mapper = SongMapper(
-            store: store, latency: latency, readers: readers,
-            mapping: { file, latency, progress, first in
+            store: store, latency: latency, readers: readers, clock: clock,
+            mapping: { file, latency, progress, first, spent in
                 mappings.add()
-                return try mapFile(at: file, latency: latency, progress: progress, first: first)
+                return try mapFile(
+                    at: file, latency: latency, clock: clock, progress: progress, first: first,
+                    spent: spent)
             })
     }
 
@@ -82,6 +84,53 @@ private final class Handed: @unchecked Sendable {
     func hand(_ map: SongMap) { lock.withLock { handed.append(map) } }
     var maps: [SongMap] { lock.withLock { handed } }
     var map: SongMap? { maps.last }
+}
+
+/// A clock that moves on a second each time it is read. `now` is guarded by `lock`.
+private final class Ticks: @unchecked Sendable {
+    private let lock = NSLock()
+    private var now = 0.0
+
+    var clock: @Sendable () -> Double {
+        { [self] in
+            lock.withLock {
+                now += 1
+                return now
+            }
+        }
+    }
+}
+
+/// Each step of a map is timed on the mapper's clock, and the times kept for the panel
+/// (ADR 0418): the reads, the analysis between them, the first part, the whole and each layer
+/// reader, then a second ask from the store with nothing read.
+@Test func aMapsStepsAreTimed() async throws {
+    let readers = LayerReaders(
+        instruments: { _ in SoundLayersTests.instrumentsJSON },
+        sounds: { _ in SoundLayersTests.voiceWindows(8) { _ in 0.9 } })
+    let ticks = Ticks()
+    let scratch = try Scratch(
+        clicks(bpm: 128, seconds: 6), readers: readers, clock: ticks.clock)
+    let path = scratch.file.path
+    _ = try await scratch.mapper.map(of: path)
+    let timings = try #require(scratch.mapper.timings(of: path))
+    #expect(timings.fileBytes == (try fileStamp(path)).sizeBytes)
+    #expect(!timings.cached)
+    // Every read and every hop's analysis is at least one tick.
+    let read = try #require(timings.readSeconds)
+    let analysis = try #require(timings.analysisSeconds)
+    #expect(read >= 2 && analysis >= 1)
+    let first = try #require(timings.firstSeconds)
+    let whole = try #require(timings.wholeSeconds)
+    let done = try #require(timings.doneSeconds)
+    #expect(read + analysis < first && first < whole && whole < done)
+    // The map's own reads tick the clock too while the readers run beside it.
+    #expect((timings.instrumentsSeconds ?? 0) >= 1 && (timings.soundsSeconds ?? 0) >= 1)
+    #expect(timings.line.contains("reads \(String(format: "%.1f", read)) s"))
+    _ = try await scratch.mapper.map(of: path)
+    let again = try #require(scratch.mapper.timings(of: path))
+    #expect(again.cached && again.readSeconds == nil && again.firstSeconds == nil)
+    #expect(again.line.hasSuffix("from the store"))
 }
 
 /// A map from the store goes to `first` whole, its deep map with it, as no part of it is

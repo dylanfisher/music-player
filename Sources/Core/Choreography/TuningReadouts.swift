@@ -44,6 +44,8 @@ package struct TuningReadouts {
     package var cast: TrackCast?
     /// How far the analysis of the track playing has come.
     package var analysis: AnalysisStatus?
+    /// How long the map of the track playing took, as far as it has come (ADR 0418).
+    package var analysisTimings: SongMapTimings?
     package var gpuName: String
     package var system: String
 
@@ -54,8 +56,8 @@ package struct TuningReadouts {
         features: LiveFeatures, occupancy: Double? = nil, focus: FocusFigure? = nil,
         director: [String]? = nil,
         beatSource: BeatSource? = nil, look: LookStatus? = nil, leads: LeadVoice? = nil,
-        cast: TrackCast? = nil, analysis: AnalysisStatus? = nil, gpuName: String,
-        system: String
+        cast: TrackCast? = nil, analysis: AnalysisStatus? = nil,
+        analysisTimings: SongMapTimings? = nil, gpuName: String, system: String
     ) {
         self.frames = frames
         self.nominalSeconds = nominalSeconds
@@ -76,6 +78,7 @@ package struct TuningReadouts {
         self.leads = leads
         self.cast = cast
         self.analysis = analysis
+        self.analysisTimings = analysisTimings
         self.gpuName = gpuName
         self.system = system
     }
@@ -120,6 +123,7 @@ package struct TuningReadouts {
             ]) + (beatSource.map { ["  " + $0.text] } ?? [])
             + (look?.lines.map { "  " + $0 } ?? []) + (leads.map { ["  " + $0.line] } ?? [])
             + (cast.map { ["  " + $0.line] } ?? []) + (analysis.map { [$0.text] } ?? [])
+            + (analysisTimings.map { ["  " + $0.line] } ?? [])
     }
 
     /// The readouts as one comment line of the settings text.
@@ -138,6 +142,7 @@ package struct TuningReadouts {
             } ?? "")
             + (leads.map { " \($0.line)," } ?? "") + (cast.map { " \($0.line)," } ?? "")
             + (analysis.map { " \($0.text)," } ?? "")
+            + (analysisTimings.map { " \($0.line)," } ?? "")
             + " \(gpuName), \(system)"
     }
 }
