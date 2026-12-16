@@ -244,6 +244,8 @@ final class FlockRenderer {
     var snareThrow = SnareThrow()
     var pulseBreath = PulseBreath()
     var hatSparkle = HatSparkle()
+    /// The drops' releases started, and whether one runs (ADR 0387).
+    var releases: (count: UInt32, running: Bool) = (0, false)
     var huePhase: Float = 0
     /// The camera's one rig, which owns the orbit (ADR 0315).
     var rig = CameraRig()

@@ -153,6 +153,10 @@ extension FlockRenderer {
         events.advance(dt: dt, tuning: t)
         snareThrow.advance(dt: dt)
         hatSparkle.advance(dt: dt)
+        // Each drop's release its own number, which picks its strengths (ADR 0387).
+        let releasing = (direction?.release ?? 0) > 0
+        if releasing, !releases.running { releases.count &+= 1 }
+        releases.running = releasing
         // The kick's hardness, from the panel and, with the director on, the intensity.
         let kick = base.float(.kickHardness) * (direction?.kick ?? 1)
         let minor = direction?.shockScale ?? 1
@@ -477,7 +481,7 @@ extension FlockRenderer {
         let rise = BuildRise.uniform(rise: direction?.rise ?? 0)
         uniforms.pulse = SIMD4(rise.x, rise.y, 0, 0)
         uniforms.hat = hatSparkle.uniform(dt: dt)
-        uniforms.release = BuildRise.release(direction?.release ?? 0)
+        uniforms.release = BuildRise.release(direction?.release ?? 0, number: releases.count)
         uniforms.lift = BuildRise.center(
             rise: direction?.rise ?? 0, release: direction?.release ?? 0, up: up)
     }

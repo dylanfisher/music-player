@@ -55,17 +55,18 @@ struct PulseBreath {
     static let source = """
         // What a build and the beat do to `p` together: the acceleration of the build's rise
         // (ADR 0325), the drop's throw (ADR 0325), the breath's swell out from the center
-        // (ADR 0357) and, if `sparkled`, the hat's jolt (ADR 0326); `glow` is raised by the
-        // hat's light.
-        static float3 buildAndBreath(
+        // (ADR 0357) and, if `sparkled`, the hat's jolt (ADR 0326) in xyz, and in w the speed
+        // the drop's throw lets past the top speed (ADR 0387); `glow` is raised by the hat's
+        // light.
+        static float4 buildAndBreath(
             float3 p, uint identity, float sparkled, constant FlockUniforms &u,
             thread float &glow
         ) {
-            float3 shaped = u.breath.x * p;
-            if (u.pulse.x > 0.0) shaped += risePull(p, u);
-            if (u.release.x > 0.0) shaped += releaseThrow(p, u);
+            float4 shaped = float4(u.breath.x * p, 0.0);
+            if (u.pulse.x > 0.0) shaped.xyz += risePull(p, u);
+            if (u.release.x > 0.0) shaped += releaseThrow(p, identity, u);
             if (sparkled > 0.0) {
-                shaped += hatJolt(identity, u);
+                shaped.xyz += hatJolt(identity, u);
                 glow = max(glow, u.hat.z);
             }
             return shaped;

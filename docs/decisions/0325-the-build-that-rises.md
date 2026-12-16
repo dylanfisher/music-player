@@ -1,7 +1,8 @@
 # 0325. The build that rises
 
 - **Date:** 2026-12-13
-- **Status:** accepted
+- **Status:** accepted; its release's throw of every particle alike superseded by ADR 0387's
+  throw of each particle
 
 ## Context
 

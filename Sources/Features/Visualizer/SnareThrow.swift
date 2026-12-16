@@ -77,11 +77,10 @@ struct SnareThrow {
     }
 
     static let source = """
-        // The snare's throw (ADR 0370): how hard it throws particle `identity` at `p`, 0 to 3:
-        // by its own number, most a little and a few far, and by a band through the body new
-        // to each snare.
-        static float snareStrength(float3 p, uint identity, constant FlockUniforms &u) {
-            uint seed = uint(u.snareWay.w) * 7919u;
+        // How hard a throw picked by `seed` throws particle `identity` at `p`, 0 to 3: by its
+        // own number, most a little and a few far, and by a band through the body new to each
+        // throw (ADR 0370; the release's too, ADR 0387).
+        static float throwStrength(float3 p, uint identity, uint seed) {
             float3 across = inBall(random01(seed + 1u), random01(seed + 2u), random01(seed + 3u));
             // A smoothed triangle wave, not a sine: with `sin` the light came out two units in
             // its last place apart on a kernel pinned to a form and on the rebuilt one, which
@@ -92,6 +91,11 @@ struct SnareThrow {
             float band = tip * tip * (3.0 - 2.0 * tip);
             float pick = random01(identity * 37u + seed);
             return 3.0 * pick * pick * pick * pick * band;
+        }
+
+        // How hard the snare's throw throws particle `identity` at `p` (ADR 0370).
+        static float snareStrength(float3 p, uint identity, constant FlockUniforms &u) {
+            return throwStrength(p, identity, uint(u.snareWay.w) * 7919u);
         }
 
         // xyz the acceleration the snare's throw gives particle `identity` at `p`, w the speed

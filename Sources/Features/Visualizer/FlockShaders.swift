@@ -888,7 +888,8 @@ enum FlockShaders {
             float4 swept = snareThrow(p, identity, u);
             acceleration += kicked.xyz + swept.xyz;
             // The build's rise, the drop's throw, the breath and the hat's jolt (ADR 0325-0357).
-            acceleration += buildAndBreath(p, identity, sparkled, u, glow);
+            float4 built = buildAndBreath(p, identity, sparkled, u, glow);
+            acceleration += built.xyz;
             if (u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
             acceleration += voicePull(p, identity, u) + stereoPull(p, identity, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
@@ -905,7 +906,7 @@ enum FlockShaders {
             float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top) + u.kick.w * kicked.w + u.snare.w * swept.w;
-            top += (sparkled > 0.0 ? u.hat.w : 0.0) + u.release.y + length(p * u.breath.y);
+            top += (sparkled > 0.0 ? u.hat.w : 0.0) + built.w + length(p * u.breath.y);
 
             float3 banded = boundBand(from, r, v + acceleration * dt, wall, boundSoft, top,
                                       boundScale, stored.w, dt, u); // last of the forces

@@ -4,8 +4,9 @@ import Choreography
 /// flock is pulled toward a center that climbs along the camera's up with the rise
 /// (`FlockUniforms.lift`), in proportion to each particle's distance from it, and wound about
 /// the line of sight, both growing with the rise, so the body draws in, climbs in the frame and
-/// turns faster toward the drop. At the drop the rise falls to 0 and the release throws the flock out from
-/// the center, as hard as the rise had gathered it, easing out over two beats. Against the
+/// turns faster toward the drop. At the drop the rise falls to 0 and the release throws the
+/// flock's particles out from the center, each its own way and strength, as hard as the rise
+/// had gathered it, easing out over two beats. Against the
 /// kick's wave and the snare's throw, which pass in a fraction of a second, it acts over the
 /// build's bars.
 enum BuildRise {
@@ -23,16 +24,22 @@ enum BuildRise {
         SIMD2(gather, swirl) * max(rise, 0)
     }
 
-    /// The release's throw out from the center at a release of 1, in units a second squared,
-    /// and the speed it may add past the top speed, in units a second: against a top speed of
-    /// 0.45, a gathered flock flies out across the sphere within a beat.
+    /// The release's throw (ADR 0387): at a release of 1, a particle of strength 1 is pushed
+    /// at `throwing` units a second squared along its own way, out from the center and turned
+    /// aside by up to `aside` along each axis, and may pass the top speed by `throwSpeed` units
+    /// a second. Its strength is `throwStrength`'s, the snare's spread (ADR 0370), so some fly
+    /// far, many a little and some not at all, and the body is never scaled as one sheet: a
+    /// push of every particle alike read as a zoom. Against a top speed of 0.45, a strong
+    /// particle flies out across the sphere within a beat.
     static let throwing: Float = 10
     static let throwSpeed: Float = 1.5
+    static let aside: Float = 1
 
-    /// The lane for `release` (`Direction.release`): x the throw, y the speed past the top.
-    static func release(_ release: Float) -> SIMD4<Float> {
-        let size = max(release, 0)
-        return SIMD4(throwing * size, throwSpeed * size, 0, 0)
+    /// The lane for `release` (`Direction.release`), the drop's `number`th: x the push, y the
+    /// speed past the top, w the number, which picks its strengths and ways; 0 for none.
+    static func release(_ release: Float, number: UInt32) -> SIMD4<Float> {
+        guard release > 0 else { return .zero }
+        return SIMD4(throwing * release, throwSpeed * release, 0, Float(number % 4096))
     }
 
     /// The lane for the center the rise gathers to and the release throws from: `up`, the
@@ -52,10 +59,20 @@ enum BuildRise {
             return -u.pulse.x * from + u.pulse.y * cross(view, from);
         }
 
-        // The release's throw at `p`, out from the climbed center.
-        static float3 releaseThrow(float3 p, constant FlockUniforms &u) {
+        // The release's throw on particle `identity` at `p` (ADR 0387): xyz its push, out from
+        // the climbed center and turned aside its own way, w the speed it may add past the top
+        // speed; each particle its own strength.
+        static float4 releaseThrow(float3 p, uint identity, constant FlockUniforms &u) {
+            uint number = uint(u.release.w);
             float3 out = p - u.lift.xyz;
-            return u.release.x * out / max(length(out), 1e-4);
+            uint seed = identity * 43u + number * 5003u;
+            // A point in a cube, not `inBall`, whose `sin` and `cos` put the light on a kernel
+            // pinned to a form and on the rebuilt one two units apart (ADR 0363).
+            float3 turn =
+                2.0 * float3(random01(seed), random01(seed + 1u), random01(seed + 2u)) - 1.0;
+            float3 way = out / max(length(out), 1e-4) + \(aside) * turn;
+            float strength = throwStrength(p, identity, number * 7907u + 13u);
+            return float4(u.release.x * strength * way, u.release.y * strength * length(way));
         }
 
         """

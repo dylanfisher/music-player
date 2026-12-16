@@ -563,7 +563,10 @@ item's results:
     was replaced by a throw of each particle (ADR 0370, 41af3e10) after the owner saw the shear
     as a lens effect; a measure of how rigidly an answer moves the flock (a8942b9b) backs it. The
     camera's punch on a kick is 0 by default (ADR 0373, efd7d13d). The breath is folded on
-    a fast clock, one breath over 2 beats under 0.4 s, no deeper (ADR 0380).
+    a fast clock, one breath over 2 beats under 0.4 s, no deeper (ADR 0380). The release,
+    measured as a whole-flock scale (affine share 0.88 at the drop on 06 and 18), throws each
+    particle its own way and strength as the snare does (ADR 0387): 0.14 to 0.19 there, its
+    size held.
 11. **The rest of the form as a body: partly landed.** Edge Swing (ADR 0330, 5aabe735) landed
     at default 0 because it softened the edge on calm music enough to fail `CellsClumpTests`;
     scaled by how far the music isn't calm, it is on at 1 (ADR 0374, b59a973c). Body Throw (ADR
@@ -1616,6 +1619,19 @@ build, so the rise is under 0.1 and the release gives way to the field. 18's hal
 across the drop, Build Release 1 against 0, matches frame for frame: the gathered ball opens to
 fill the frame within 0.4 s in both, thrown by the rise letting go and the drop's own burst
 (3.0). Stills in `/Users/dylanfisher/projects/music-player/.build/item10-rest/round3/release/`.
+
+Result (the release as a throw of each particle, ADR 0387): the release pushed every particle
+alike out from the climbed center, a scale of the body: by the rigidity measure, affine share
+0.88/0.86/0.79/0.42 at 0/67/150/400 ms on 06 at 192.4 s and 0.89/0.88/0.89/0.79 on 18 at
+74.5 s. Each particle now takes the snare's strength (`throwStrength`) and a turn aside of its
+own: 0.14/0.14/0.11/0.04 and 0.15/0.13/0.14/0.04, rms move at 150 ms 0.070 to 0.076 and 0.077
+to 0.100. The generated bar has no drop, so 18 stands in for it. Own read against Build
+Release 0: 0.00 before and after on both. Wiring tests
+`aDropsReleaseThrowsParticlesEachTheirOwnWay` (replaces `aDropThrowsOutWhatTheBuildGathered`;
+mutation: every particle alike, 0.46 against a bound of 0.25, fails it) and
+`theReleasePushesOnceAndRingsNot`. Stills in
+`/private/tmp/claude-501/s/685908227486/scratchpad/release/before/` and `after/`
+(`<id>-span.png`).
 
 Result (round 3, the snare as a shear, ADR 0356): the sweep became a shear of the whole flock
 along the camera's right by its height along the up, 0.6 radii at size 1, struck over 10 ms

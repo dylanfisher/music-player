@@ -747,6 +747,7 @@ import simd
         var radius: Float
         var center: SIMD3<Float>
         var step: FlockUniforms
+        var positions: [SIMD3<Float>]
     }
 
     func runBuild(rise strength: Double, release: Double = 1, until seconds: Double) throws
@@ -783,7 +784,7 @@ import simd
             rise: rise, burstFrame: burstFrame, releaseFrame: releaseFrame, release: most,
             radius: mean(stored.map { simd_length($0) }),
             center: stored.reduce(.zero, +) / Float(stored.count),
-            step: try #require(made.lastStep))
+            step: try #require(made.lastStep), positions: stored)
     }
 
     /// A build's rise (ADR 0325) reaches the steer pass through the director, from a map whose
@@ -808,13 +809,17 @@ import simd
             "climbed \(climbed) along the camera's up at a rise of \(risen.rise)")
     }
 
-    /// The drop throws out what the build gathered (ADR 0325): the release starts on the
-    /// drop's burst frame, as large as the rise was, and a beat after the drop the stored
-    /// flock is further out than in the same run with Build Release 0, whose lane is 0. Fails
-    /// if the renderer leaves `release` at 0 (mean radii equal) or the director starts the
-    /// release on a frame of its own.
-    @Test func aDropThrowsOutWhatTheBuildGathered() throws {
-        let after = Self.buildDrop + 0.5
+    /// The drop throws out what the build gathered, its particles each their own way (ADR 0325,
+    /// 0387): the release starts on the drop's burst frame, as large as the rise was, and a
+    /// tenth of a second after the drop the stored flock has moved out from the center the
+    /// throw pushed from, against the same run with Build Release 0, whose lane is 0, but
+    /// unevenly, so the best affine map of where the particles were explains under a quarter
+    /// of their moves (0.09 here; 0.46 with every particle thrown alike). Fails if the
+    /// renderer leaves `release` at 0 (no move), if the director starts the release on a frame
+    /// of its own, or if every particle is thrown alike (`throwStrength` 1 and no turn aside
+    /// in `releaseThrow`), a scale of the whole body.
+    @Test func aDropsReleaseThrowsParticlesEachTheirOwnWay() throws {
+        let after = Self.buildDrop + 0.1
         let thrown = try runBuild(rise: 1, until: after)
         let held = try runBuild(rise: 1, release: 0, until: after)
         let burst = try #require(thrown.burstFrame, "no burst at the drop")
@@ -822,9 +827,36 @@ import simd
             thrown.releaseFrame == burst, "released on \(String(describing: thrown.releaseFrame))")
         #expect(thrown.release > 0.3 && thrown.step.release.x > 0, "release \(thrown.release)")
         #expect(held.release == 0 && held.step.release == .zero)
+        let center = SIMD3(thrown.step.lift.x, thrown.step.lift.y, thrown.step.lift.z)
+        let moves = zip(thrown.positions, held.positions).map { $0 - $1 }
+        let out = zip(moves, held.positions).map { simd_dot($0, simd_normalize($1 - center)) }
         #expect(
-            thrown.radius > 1.1 * held.radius,
-            "mean radius \(thrown.radius) against \(held.radius) with Build Release 0")
+            mean(out) > 0.005 * FlockSpace.sphereRadius,
+            "a mean move of \(mean(out)) out from the center")
+        let affine = HitStills.rigidity(moves, at: held.positions).affine
+        #expect(affine < 0.25, "an affine map explains \(affine) of the moves")
+    }
+
+    /// The release's throw (ADR 0387) gives one push and rings not: through a release every
+    /// step's push is outward, the number that picks its particles' ways holds, and the speed
+    /// it lets past the top speed falls from its peak to nothing at its end. Fails if the
+    /// throw pulled back or picked new ways while it ran.
+    @Test func theReleasePushesOnceAndRingsNot() {
+        var release = BuildRelease()
+        release.start(gathered: 0.8)
+        let beat: Float = 0.5
+        var lanes: [SIMD4<Float>] = []
+        for _ in 0..<Int(BuildRelease.beats * beat / Self.step) + 2 {
+            lanes.append(BuildRise.release(release.step(dt: Self.step, beat: beat), number: 7))
+        }
+        let running = lanes.filter { $0 != .zero }
+        #expect(running.count > 10)
+        #expect(running.allSatisfy { $0.x > 0 && $0.w == 7 })
+        let allowances = running.map(\.y)
+        let peak = allowances.indices.max { allowances[$0] < allowances[$1] }!
+        #expect(zip(allowances[peak...], allowances[peak...].dropFirst()).allSatisfy { $0 >= $1 })
+        #expect(allowances.last! < 0.05 * allowances[peak])
+        #expect(lanes.last == .zero)
     }
 
     /// A director-heard hat's sparkle (ADR 0326) jolts a scattered share of the stored flock:

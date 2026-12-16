@@ -299,8 +299,9 @@ struct FlockUniforms {
     /// particle's own way, y which share it jolts, z its light, w the speed it adds past the
     /// top speed; all 0 for none.
     var hat = SIMD4<Float>.zero
-    /// The build's release at a drop (ADR 0325, `BuildRise.release`): x the acceleration out
-    /// from `lift`, y the speed it adds past the top speed; 0 for none; zw unused.
+    /// The build's release at a drop (ADR 0325, 0387, `BuildRise.release`): x the push a
+    /// particle of strength 1 takes along its own way out from `lift`, y the speed it may add
+    /// past the top speed, w the release's number; 0 for none; z unused.
     var release = SIMD4<Float>.zero
     /// xyz: the center the build's rise gathers the flock to and the release throws it from,
     /// climbing along the camera's up (ADR 0325, `BuildRise.center`); w: unused.
