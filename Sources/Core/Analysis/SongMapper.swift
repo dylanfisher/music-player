@@ -29,6 +29,7 @@ public final class SongMapper: Sendable {
     /// track's starts: two at once would each take a core.
     private let turns = Turns()
     private let timed = TimingsRecord()
+    private let flights = MapFlights()
 
     /// A mapper whose layers come from this Mac's frameworks, which copies a file on a network
     /// volume into `scratchDirectory` to map it.
@@ -71,14 +72,17 @@ public final class SongMapper: Sendable {
     }
 
     /// The map of the file at `path`. `progress` hears the share read, or fetched for a file
-    /// on a network volume, and 1 for a map found in the store. `first` hears the map without its deep map as soon as it is made, before
-    /// the deep map (ADR 0274), then the map with its deep map before its sound layers, which
-    /// can take longer (ADR 0279), or a stored map once. The map is stored when its deep map is
-    /// made and again once its layers are read; a stored map whose layers weren't read, as when
-    /// the track was skipped, has only its layers read. A reader that fails is logged, and the
-    /// map stored as failed, so it isn't read again at this revision. Throws what reading the
-    /// file throws; nothing is stored then. How long each step took is logged at the end, and
-    /// `timings(of:)` has it as it goes (ADR 0418).
+    /// on a network volume, and 1 for a map found in the store. `first` hears the map without
+    /// its deep map as soon as it is made, before the deep map (ADR 0274), then the map with
+    /// its deep map before its sound layers, which can take longer (ADR 0279), or a stored map
+    /// once. The map is stored when its deep map is made and again once its layers are read;
+    /// a stored map whose layers weren't read, as when the track was skipped, has only its
+    /// layers read. A reader that fails is logged, and the map stored as failed, so it isn't
+    /// read again at this revision. Throws what reading the file throws; nothing is stored
+    /// then. How long each step took is logged at the end, and `timings(of:)` has it as it
+    /// goes (ADR 0418). Asks for a file while its map is made wait for that one map, and a
+    /// cancelled ask whose map has fetched its file can let it run on to its store
+    /// (`MapFlights`, ADR 0421).
     public func map(
         of path: String, progress: @escaping @Sendable (Double) -> Void = { _ in },
         first: @escaping @Sendable (SongMap) -> Void = { _ in }
@@ -86,8 +90,7 @@ public final class SongMapper: Sendable {
         try await signposted(.songMap) {
             let started = clock()
             do {
-                let map = try await timedMap(
-                    of: path, started: started, progress: progress, first: first)
+                let map = try await joined(path, progress: progress, first: first)
                 let line = timed.timings(of: path)?.line ?? "no times"
                 logger.info("mapped \(path): \(line, privacy: .public)")
                 return map
@@ -101,27 +104,75 @@ public final class SongMapper: Sendable {
         }
     }
 
-    private func timedMap(
-        of path: String, started: Double, progress: @escaping @Sendable (Double) -> Void,
+    /// Straggling maps running now (ADR 0421).
+    var stragglerCount: Int { flights.stragglerCount }
+
+    /// The asks waiting for a map being made.
+    var waitingAsks: Int { flights.waitingCount }
+
+    /// The map from the store when it is whole, else the map being made, joined or started.
+    private func joined(
+        _ path: String, progress: @escaping @Sendable (Double) -> Void,
         first: @escaping @Sendable (SongMap) -> Void
     ) async throws -> SongMap {
-        let stamp = try await offMain { try fileStamp(path) }
+        while true {
+            let stamp = try await offMain { try fileStamp(path) }
+            if let kept = await offMain({ self.store.map(path: path, stamp: stamp) }),
+                kept.layers != nil || kept.layersFailed
+            {
+                timed.start(path, SongMapTimings(fileBytes: stamp.sizeBytes))
+                timed.update(path) { $0.cached = true }
+                progress(1)
+                first(kept)
+                return kept
+            }
+            let joined = flights.join(
+                path: path, stamp: stamp, progress: progress, first: first
+            ) { flight in
+                Task.detached(priority: .utility) {
+                    let result: Result<SongMap, any Error>
+                    do {
+                        result = .success(try await self.timedMap(path, stamp: stamp, flight))
+                    } catch {
+                        result = .failure(error)
+                    }
+                    self.flights.land(flight, path: path, stamp: stamp, result)
+                }
+            }
+            switch joined {
+            case .started(let flight, let id), .joined(let flight, let id):
+                return try await flight.wait(id)
+            case .ending(let flight):
+                // A skipped map running on to its store: the next look finds it there.
+                await flight.ended()
+                try Task.checkCancellation()
+            }
+        }
+    }
+
+    private func timedMap(_ path: String, stamp: FileStamp, _ flight: MapFlights.Flight)
+        async throws -> SongMap
+    {
         let file = URL(fileURLWithPath: path, isDirectory: false)
         let clock = clock
         let timed = timed
+        let started = clock()
         timed.start(path, SongMapTimings(fileBytes: stamp.sizeBytes))
         let fetched: @Sendable (Double) -> Void = { seconds in
             timed.update(path) { $0.fetchSeconds = seconds }
         }
+        let progress: @Sendable (Double) -> Void = { flight.progress($0) }
         let unheard: @Sendable (Double) -> Void = { _ in }
         if let kept = await offMain({ self.store.map(path: path, stamp: stamp) }) {
             timed.update(path) { $0.cached = true }
+            _ = flight.deepMapStored()
             progress(1)
-            first(kept)
+            flight.hand(kept)
             guard kept.layers == nil, !kept.layersFailed else { return kept }
             return try await scratch.reading(
                 file, clock: clock, progress: unheard, fetched: fetched
             ) { local, _ in
+                flight.fetchEnded()
                 let reading: Result<LayerReaders.Reading, any Error>
                 do {
                     reading = .success(try await self.read(local))
@@ -135,47 +186,63 @@ public final class SongMapper: Sendable {
         return try await scratch.reading(
             file, clock: clock, progress: progress, fetched: fetched
         ) { local, copied in
-            try await self.mapped(
+            flight.fetchEnded()
+            return try await self.mapped(
                 local, path: path, stamp: stamp, started: started,
-                progress: copied ? unheard : progress, first: first)
+                progress: copied ? unheard : progress, flight: flight)
         }
     }
 
     /// The map of `local`, the bytes of the file at `path` as `stamp` describes it, or a copy
-    /// of them, with its layers, stored under `path`.
+    /// of them, with its layers, stored under `path`. A map that straggles ends at its store.
     private func mapped(
         _ local: URL, path: String, stamp: FileStamp, started: Double,
-        progress: @escaping @Sendable (Double) -> Void,
-        first: @escaping @Sendable (SongMap) -> Void
+        progress: @escaping @Sendable (Double) -> Void, flight: MapFlights.Flight
     ) async throws -> SongMap {
         let clock = clock
         let timed = timed
         let mapping = mapping
-        async let read = read(local)
-        let firstPart: @Sendable (SongMap) -> Void = { map in
-            timed.update(path) { $0.firstSeconds = $0.firstSeconds ?? clock() - started }
-            first(map)
-        }
-        let map = try await offMain {
-            try mapping(local, progress, firstPart) { reading, analysis in
-                timed.update(path) {
-                    $0.readSeconds = reading
-                    $0.analysisSeconds = analysis
+        let reading = Task { try await self.read(local) }
+        flight.layers { reading.cancel() }
+        do {
+            return try await withTaskCancellationHandler {
+                let firstPart: @Sendable (SongMap) -> Void = { map in
+                    timed.update(path) { $0.firstSeconds = $0.firstSeconds ?? clock() - started }
+                    flight.hand(map)
                 }
+                let map = try await offMain {
+                    try mapping(local, progress, firstPart) { reading, analysis in
+                        timed.update(path) {
+                            $0.readSeconds = reading
+                            $0.analysisSeconds = analysis
+                        }
+                    }
+                }
+                // Marked before the store, so a skip that sees the map stored stops the layers
+                // and waits for them, as one after the store always did; the store is made
+                // either way.
+                let goesOn = flight.deepMapStored()
+                await offMain {
+                    // Another ask for the file may have stored it whole meanwhile.
+                    guard let kept = self.store.map(path: path, stamp: stamp),
+                        kept.layers != nil || kept.layersFailed
+                    else { return self.store.store(map, path: path, stamp: stamp) }
+                }
+                timed.update(path) { $0.wholeSeconds = clock() - started }
+                guard goesOn else { throw CancellationError() }
+                flight.hand(map)
+                return try await withLayers(
+                    map, reading: await reading.result, path: path, stamp: stamp,
+                    started: started)
+            } onCancel: {
+                reading.cancel()
             }
+        } catch {
+            // The copy is removed once this returns, so the readers stop first.
+            reading.cancel()
+            _ = await reading.result
+            throw error
         }
-        await offMain {
-            // Another ask for the file may have stored it whole meanwhile.
-            guard let kept = self.store.map(path: path, stamp: stamp),
-                kept.layers != nil || kept.layersFailed
-            else { return self.store.store(map, path: path, stamp: stamp) }
-        }
-        timed.update(path) { $0.wholeSeconds = clock() - started }
-        first(map)
-        let reading: Result<LayerReaders.Reading, any Error>
-        do { reading = .success(try await read) } catch { reading = .failure(error) }
-        return try await withLayers(
-            map, reading: reading, path: path, stamp: stamp, started: started)
     }
 
     /// How many readers wait for their turn.

@@ -398,3 +398,26 @@ extension SongFollowerTests {
         follower.follow(path: nil)
     }
 }
+
+extension SongFollowerTests {
+    /// The track being mapped ahead that starts playing keeps its map ahead going, which the
+    /// mapper joins with the new ask (ADR 0421); the loop ahead ends once it is done.
+    @MainActor @Test func theTrackMappedAheadThatPlaysKeepsItsMap() async throws {
+        let stand = AheadSource()
+        stand.queue = ["/b.flac", "/c.flac"]
+        stand.held = ["/b.flac"]
+        let follower = SongFollower(source: stand.source, clock: { 0 })
+        follower.follow(path: "/a.flac")
+        try await Self.waitFor { follower.mappingAhead == "/b.flac" }
+        stand.queue = ["/c.flac"]
+        follower.follow(path: "/b.flac")
+        try await Self.waitFor { stand.asked.count == 3 }
+        #expect(stand.asked == ["/a.flac", "/b.flac", "/b.flac"])
+        stand.release("/b.flac")
+        try await Self.waitFor { stand.asked.count == 4 && stand.running == 0 }
+        #expect(stand.cancelled.isEmpty)
+        // Ahead of b now, from the queue as it is, and the old loop added nothing.
+        #expect(stand.asked == ["/a.flac", "/b.flac", "/b.flac", "/c.flac"])
+        follower.follow(path: nil)
+    }
+}

@@ -22,7 +22,8 @@ private struct Scratch {
 
     init(
         _ audio: SongAudio, factor: Int = 1, latency: FileLatency? = nil, network: Bool = false,
-        readers: LayerReaders = .none, clock: @escaping @Sendable () -> Double = steadySeconds
+        readers: LayerReaders = .none, clock: @escaping @Sendable () -> Double = steadySeconds,
+        beforeMapping: @escaping @Sendable () -> Void = {}
     ) throws {
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("song-mapper-\(UUID().uuidString)", isDirectory: true)
@@ -44,6 +45,7 @@ private struct Scratch {
             mapping: { file, progress, first, spent in
                 mappings.add()
                 mapped.add(file)
+                beforeMapping()
                 return try mapFile(
                     at: file, clock: clock, progress: progress, first: first, spent: spent)
             })
@@ -287,12 +289,18 @@ private func waitFor(_ done: () throws -> Bool) async throws {
 }
 
 /// The next track's reader starts only once the last one's has stopped. Tracks skipped while
-/// they wait for their turn leave at once and never start a reader.
+/// they wait for their turn leave at once and never start a reader. Three tracks, since asks
+/// for one file wait for one map (ADR 0421).
 @Test func successiveTracksDontReadAtOnce() async throws {
     let reader = HeldReader()
     let scratch = try Scratch(clicks(bpm: 128, seconds: 6), readers: reader.readers)
-    let next = scratch.directory.appendingPathComponent("next.wav", isDirectory: false)
-    try clicks(bpm: 100, seconds: 6).writeWAV(to: next)
+    let nexts = try (0..<3).map { index in
+        let next = scratch.directory.appendingPathComponent(
+            "next\(index).wav", isDirectory: false)
+        try clicks(bpm: 100 + Double(index), seconds: 6).writeWAV(to: next)
+        return next
+    }
+    let next = nexts[0]
     func waiting(_ count: Int) async throws {
         for _ in 0..<6000 where await scratch.mapper.waitingReaders != count {
             try await Task.sleep(nanoseconds: 10_000_000)
@@ -300,7 +308,7 @@ private func waitFor(_ done: () throws -> Bool) async throws {
     }
     let playing = Task { try await scratch.mapper.map(of: scratch.file.path) }
     try await waitFor { reader.callCount == 1 }
-    let skipped = (0..<3).map { _ in Task { try await scratch.mapper.map(of: next.path) } }
+    let skipped = nexts.map { next in Task { try await scratch.mapper.map(of: next.path) } }
     try await waiting(3)
     for task in skipped { task.cancel() }
     for task in skipped {
@@ -451,4 +459,90 @@ private func fingerprint(_ file: URL) throws -> (Data, FileStamp) {
     await #expect(throws: POSIXError.self) { try await scratch.mapper.map(of: scratch.file.path) }
     #expect(scratch.mappings.value == 1)
     #expect(scratch.copiesLeft().isEmpty && scratch.storedFiles().isEmpty)
+}
+
+/// Holds each map, once its file is fetched, until released, up to 60 s, and counts the maps
+/// that reached it. Every field is guarded by `lock`.
+private final class MappingGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var open = false
+    private var reached = 0
+
+    var entered: Int { lock.withLock { reached } }
+    func release() { lock.withLock { open = true } }
+
+    /// Called on the map's own thread, which it holds.
+    func pass() {
+        lock.withLock { reached += 1 }
+        for _ in 0..<6000 where !lock.withLock({ open }) { usleep(10_000) }
+    }
+}
+
+/// A skip after the fetch lets the map run on to its store while the skipped ask returns at
+/// once; coming back to the track waits for it and then finds its map stored, with no second
+/// decode (ADR 0421). Fails if a cancel past the fetch stops the map, or if the ask waits
+/// for it.
+@Test func aSkipAfterTheFetchRunsOnToTheStore() async throws {
+    let gate = MappingGate()
+    let scratch = try Scratch(
+        clicks(bpm: 128, seconds: 20), network: true, beforeMapping: gate.pass)
+    let path = scratch.file.path
+    let skipped = Task { try await scratch.mapper.map(of: path) }
+    try await waitFor { gate.entered == 1 }
+    skipped.cancel()
+    // It returns while its map is still held at the gate.
+    await #expect(throws: CancellationError.self) { try await skipped.value }
+    #expect(scratch.mapper.stragglerCount == 1)
+    let back = Task { try await scratch.mapper.map(of: path) }
+    gate.release()
+    let map = try await back.value
+    #expect(map.deep != nil && scratch.mappings.value == 1)
+    #expect(scratch.mapper.stragglerCount == 0)
+    try await waitFor { scratch.copiesLeft().isEmpty }
+    #expect(scratch.copiesLeft().isEmpty)
+}
+
+/// One skipped map runs on at a time: a second skipped past its fetch while the first runs
+/// on is cancelled, waits for its map to stop, and stores nothing.
+@Test func onlyOneSkippedMapRunsOn() async throws {
+    let gate = MappingGate()
+    let scratch = try Scratch(
+        clicks(bpm: 128, seconds: 20), network: true, beforeMapping: gate.pass)
+    let other = scratch.directory.appendingPathComponent("other.wav", isDirectory: false)
+    try clicks(bpm: 100, seconds: 20).writeWAV(to: other)
+    let first = Task { try await scratch.mapper.map(of: scratch.file.path) }
+    try await waitFor { gate.entered == 1 }
+    first.cancel()
+    await #expect(throws: CancellationError.self) { try await first.value }
+    let second = Task { try await scratch.mapper.map(of: other.path) }
+    try await waitFor { gate.entered == 2 }
+    second.cancel()
+    #expect(scratch.mapper.stragglerCount == 1)
+    gate.release()
+    await #expect(throws: CancellationError.self) { try await second.value }
+    try await waitFor { scratch.mapper.stragglerCount == 0 }
+    #expect(try scratch.stored()?.deep != nil)
+    #expect(scratch.storedFiles().count == 1)
+    #expect(scratch.copiesLeft().isEmpty)
+}
+
+/// Two asks for one file wait for one map, and one of them cancelled leaves the other's.
+@Test func asksForOneFileWaitForOneMap() async throws {
+    let gate = MappingGate()
+    let scratch = try Scratch(
+        clicks(bpm: 128, seconds: 20), network: true, beforeMapping: gate.pass)
+    let path = scratch.file.path
+    let handed = Handed()
+    let asks = [
+        Task { try await scratch.mapper.map(of: path) },
+        Task { try await scratch.mapper.map(of: path, first: { handed.hand($0) }) },
+    ]
+    try await waitFor { gate.entered == 1 && scratch.mapper.waitingAsks == 2 }
+    asks[0].cancel()
+    await #expect(throws: CancellationError.self) { try await asks[0].value }
+    gate.release()
+    let map = try await asks[1].value
+    #expect(scratch.mappings.value == 1 && scratch.mapper.stragglerCount == 0)
+    #expect(handed.maps.map { $0.deep != nil } == [false, true])
+    #expect(map == (try scratch.stored()))
 }

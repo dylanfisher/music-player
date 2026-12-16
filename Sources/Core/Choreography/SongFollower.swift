@@ -124,8 +124,9 @@ package struct SongPosition: Equatable {
 ///
 /// Once the map of the track playing is whole, with its layers, the maps of the next
 /// `mappedAhead` tracks in the queue are made, one at a time, so a track is mapped before it
-/// plays (ADR 0420). A change of track stops that; a change of the queue that takes away the
-/// track being mapped ahead stops its map and goes on with the queue as it is.
+/// plays (ADR 0420). A change of track stops that, but for the map of the track that now
+/// plays (ADR 0421); a change of the queue that takes away the track being mapped ahead stops
+/// its map and goes on with the queue as it is.
 @MainActor
 package final class SongFollower {
     static let pollSeconds = 0.25
@@ -179,7 +180,9 @@ package final class SongFollower {
         self.path = path
         startOver()
         map = nil
-        stopMappingAhead()
+        // The track mapped ahead that now plays keeps its map going: the new ask joins it
+        // (ADR 0421), and its loop ends once it is done.
+        stopMappingAhead(keepingMapOf: path)
         fetchMap()
     }
 
@@ -261,8 +264,8 @@ package final class SongFollower {
         return mappingAhead
     }
 
-    private func stopMappingAhead() {
-        ahead?.cancel()
+    private func stopMappingAhead(keepingMapOf kept: String? = nil) {
+        if mappingAhead == nil || mappingAhead != kept { ahead?.cancel() }
         ahead = nil
         mappingAhead = nil
     }

@@ -666,11 +666,14 @@ item's results:
     soft frames come from three things: a look with no shape, four million particles merging
     into felt (Grain at High Counts, ADR 0407, in the panel at 0), and a camera inside a body
     that fills the frame.
-24. **Full-track analysis as fast as it can be: started.** Each map is timed, in the log and
-    in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
+24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
+    timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).
     While the visualizer is open, the next two tracks in the queue are mapped once the one
-    playing is (ADR 0420).
+    playing is (ADR 0420). Asks for one file wait for one map, and a skip past the fetch lets
+    the map run on to its store, one at a time (ADR 0421). Proposed next, not built: a
+    progressive map from partial audio, an idle pass over the library, keeping old-revision
+    maps after a revision bump, and mapping from playback's own decoded audio.
 
 Detail, item by item (the numbers below are the build-order numbers):
 
