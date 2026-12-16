@@ -25,7 +25,7 @@ soft sprite of `spriteWidth` is drawn only in a field takeover's morph, under
 judged here was in a takeover, so a radius that shrinks with the count would leave every one
 of them bit for bit as it was. A one-pixel line can't be drawn thinner.
 
-**Grain at High Counts** (`denseGrain`, 0 to 1, default 0.75, in the panel's particles
+**Grain at High Counts** (`denseGrain`, 0 to 1, default 0, in the panel's particles
 group beside the sprite radius): past `FlockRenderer.grainCount` (500,000) particles, a share
 of them `grainCount` over the count, picked by their own number (`fract(w · 4099)`, apart
 from the brightness law's and the accents' picks), takes the light the rest give up; the
@@ -86,3 +86,14 @@ order, at load 3 to 12 from other worktrees), the particles pass's mean read 2.5
 on hard with the grain at 0.75 against 3.9 and 4.0 ms at 0, 3.9 and 3.2 ms on burst against
 4.2 and 4.4 ms, and 1.0 and 1.6 ms on calm against 1.3 and 1.6 ms. The spread between runs
 is as large as the difference, so the read is no cost, not a saving.
+
+## The default is 0
+
+A blind judge saw six of the moments at 0 and at 0.75, the order drawn per pair, and chose
+the grain in three and the smooth draw in three. The grain gave the soft mid-frames an edge
+(sheets, a vortex, the torus knot's ribbons) and cost the others their smooth body and clean
+dark (confetti on the cells seen close, specks in a ring's hole). By the quality round's rule a
+change the judge does not prefer does not become the picture, so the value ships at 0, which
+is today's draw bit for bit at every count. It stays in the panel for the owner to try on
+their own screen: 0.75 is the setting the figures above were taken at.
+

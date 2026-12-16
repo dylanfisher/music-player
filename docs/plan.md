@@ -657,6 +657,15 @@ item's results:
     0396), landed: tone and depth, no sharp edge yet. The tracks are in the corpus (ids 32 to
     38, and 02 for "Breathe"), with their timelines and a moments file each at the snapshots'
     seconds.
+    The sharpness figure (ADR 0400) and the flicker figures (ADR 0402) are in the scorecard;
+    the highlights that flickered are spaced and softened (ADR 0403). A thin companion shape in
+    the soft looks was reverted (ADR 0401), as were the pump by hardness and the bar accent's
+    swell (the judge saw no difference) and a core kept through a drop's scatter (the judge
+    preferred the old). `visualizer-corpus snapshot` renders a snapshot's moment at the app's
+    count and size with its seed and look (ADR 0406), not yet its camera pose. The owner's
+    soft frames come from three things: a look with no shape, four million particles merging
+    into felt (Grain at High Counts, ADR 0407, in the panel at 0), and a camera inside a body
+    that fills the frame.
 
 Detail, item by item (the numbers below are the build-order numbers):
 
