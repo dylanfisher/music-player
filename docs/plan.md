@@ -653,6 +653,8 @@ item's results:
       one wiring test that the button pauses and a Save leaves both files. The frame's capture
       is judged on one real snapshot. The folder joins AGENTS.md's Boundaries beside the
       marks, with an ADR.
+23. **The owner's snapshots, round 1: not started.** Its first fix, the flat bodies, is built
+    and unjudged; the eight tracks are not in the corpus yet.
 
 Detail, item by item (the numbers below are the build-order numbers):
 
@@ -2463,6 +2465,32 @@ and `field-after/`.
 20. **Landing:** the full gate, the phase gate, a minor version bump, `main`.
 21. **Deferred until after the performance passes:** 99x (the cursor orb, live mode), 99y1 to 99y3
     (the live recorder, a display each, AirPlay). 99o stays skipped.
+22. **Snapshots from the tuning panel** (ADR 0377), the item under Where the work stands.
+23. **The owner's snapshots, round 1** (2026-12-15, 38 notes; `./scripts/visualizer-snapshots`
+    lists them). A snapshot's note is guidance, as a listening mark is: a moment or a
+    behaviour to have more or less of, never a bound or a test, unless the owner says so. The
+    eight tracks they were taken on join the corpus (ADR 0273), so each fix is rendered at the
+    owner's own moments, before and after, with the quality round's blind judge. In order:
+    1. **A sharp feature in every frame**, the more surely the faster the song: a dense thin
+       edge, filament or shell against dark. The soft grainy cloud is for a chosen moment (the
+       field before a drop), not where a look rests; a frame close in needs a hard edge
+       somewhere. A measure of it joins the scorecard. The galaxy has volume of its own, not
+       only light. The flat bodies of quality round 1 are this item's first fix.
+    2. **Less strobe**, of both kinds: the sparkle and sparks on single particles, and the
+       whole frame's light pumping. A measure that tells them apart.
+    3. **The picture follows the music:** no pulse once the beat has stopped; a swell on the
+       beat, not beside it; a lone heavy kick in a breakdown hits harder; the bass pushes
+       harder for 8 to 16 beats after a big drop; a crash is not read as a drop on a track of
+       lulls and crashes; a quiet synth swell brightens or saturates slowly; high synth blips
+       show as highlights; the colour stays before a drop.
+    4. **The camera's pace:** smooth short and medium moves, few cuts, in an opening that leads
+       to a drop; after a run of cuts, a stay on a shape with hard edges.
+    5. **Trails on a few particles only**, so a fast song is not blurred.
+    6. **Leaving the frame** (rule 17's allowance): particles near the bound no longer whip
+       round it on slow music; some escape, slow and are gone, and come back dark. A prototype
+       for the owner to snapshot.
+    7. **Small swimmers:** the head-and-tail cells the flock makes when the song is paused,
+       moving round the larger forces while it plays. A prototype for the owner to snapshot.
 
 **Notes that still hold.**
 
@@ -2834,7 +2862,10 @@ viewer can read in the picture, which the rules above don't cover.
     scale in a draw pass, and no warp of the picture around a point (a lens, a ripple, a
     bulge) in any pass, and no move of the composed frame, which is what the sway (ADR 0253)
     is. The camera's moves stay: they move the view through the projection, not the picture
-    after it. Break this only when the owner says so, not on a spec's word.
+    after it. Break this only when the owner says so, not on a spec's word. The owner, on
+    2026-12-15, allowed one thing: a particle may leave the frame and come back into being
+    elsewhere, so that soft trails lead off the edge (escaping the pull, slowing, and gone).
+    The move back is not drawn: the particle is dark while it jumps.
 
 The finished parts (99a to 99n, 99p to 99t3 and 99z) and every Result paragraph up to 99r2
 are in [plan-archive.md](plan-archive.md#99-a-particle-visualizer-finished-parts), unchanged. The
