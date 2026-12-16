@@ -43,6 +43,10 @@ enum FlockOrganicShaders {
         // How far the knot's tube and the strip's edge reach from the axis, in shape radii
         // (`ShapeProportions.reach`, ADR 0302).
         constant float organicWholeReach = \(ShapeProportions.reach);
+        // How far cymatics' standing wave bends each axis, in shape radii, and how fast its
+        // bend turns along the other two, in radians a radius (ADR 0390).
+        constant float organicBend = 0.25;
+        constant float organicBendRate = 2.5;
         // What the free flock's light is multiplied by with a shape fully present, so the form
         // has black around it instead of grain; and with the camera inside the form or close,
         // where the flock round the camera is the frame's depth and the form isn't an object
@@ -244,19 +248,27 @@ enum FlockOrganicShaders {
         // subtracted, so their nodal surfaces curve through each other in depth as a Chladni
         // figure does on a plate. Past `organicWholeReach` the wave is held off zero, so no
         // node lies outside the figure. `gradient` takes its slope.
+        // Each axis is bent by a wave along the other two (ADR 0390): unbent, every mode was
+        // even about the center's three planes, so the nearest node jumped across each plane
+        // and the flock split and its tone flipped on it, a straight cross through the form.
         static float organicStanding(float3 s, float3 k, float3 w, thread float3 &gradient) {
             float3 ks[3] = {k, k.yzx, k.zxy};
+            float3 across = organicBendRate * (s.yzx + s.zxy) + float3(0.7, 2.9, 4.6);
+            float3 bent = s + organicBend * sin(across);
+            float3 slope = organicBend * organicBendRate * cos(across);
             float f = 0.0;
-            gradient = float3(0.0);
+            float3 g = float3(0.0);
             for (int i = 0; i < 3; i++) {
-                float3 phase = M_PI_F * ks[i] * s;
+                float3 phase = M_PI_F * ks[i] * bent;
                 float3 c = cos(phase);
                 float3 sn = sin(phase);
                 float weight = i == 2 ? -w[i] : w[i];
                 f += weight * c.x * c.y * c.z;
-                gradient -= weight * M_PI_F * ks[i]
+                g -= weight * M_PI_F * ks[i]
                     * float3(sn.x * c.y * c.z, c.x * sn.y * c.z, c.x * c.y * sn.z);
             }
+            // The slope through the bend: each axis's bend moves with the other two.
+            gradient = g + dot(g, slope) - g * slope;
             float past = dot(s, s) - organicWholeReach * organicWholeReach;
             if (past > 0.0) {
                 float hold = 3.0 * (w.x + w.y + w.z);

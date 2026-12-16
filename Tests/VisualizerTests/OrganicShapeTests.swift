@@ -606,6 +606,74 @@ import simd
         return made
     }
 
+    /// Cymatics' field pushes the flock with no straight seam (ADR 0390). A flock spread
+    /// evenly, under the field at full prominence, is stepped once; seen down each axis of the
+    /// form's frame, in a 32 by 32 grid over the middle, each cell's mean way of the push along
+    /// the view's two axes. A straight seam is a column of cells whose push steps the same way
+    /// as its neighbor's down the whole column: no column of 16 cells or more steps by over
+    /// 0.2 on average (0.13 after, 0.36 unbent). Fails if the standing wave isn't bent: each
+    /// mode is even about the form's middle planes, and the nearest node jumps across planes
+    /// of the frame.
+    @Test func cymaticsPushesWithNoStraightSeam() throws {
+        let made = try FlockShapeTests.live(
+            .cymatics, frames: 1, particles: 100_000, organic: true
+        ) { $0.steerUniforms = { $0.organicA.x = 1 } }
+        let u = try #require(made.lastStep)
+        let a = SIMD3(u.axis.x, u.axis.y, u.axis.z)
+        let b = simd_normalize(simd_cross(a, abs(a.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)))
+        let axes = [a, b, simd_cross(a, b)]
+        let middle =
+            SIMD3(u.thrown.x, u.thrown.y, u.thrown.z)
+            + u.shapeWeights.z
+            * (u.organicF.x * axes[0] + u.organicF.y * axes[1] + u.organicF.z * axes[2])
+        let before = try made.readVelocities()
+        try Self.step(made, frames: 1)
+        let positions = try made.readPositions()
+        let after = try made.readVelocities()
+        let cells = 32
+        var straightest: Float = 0
+        for view in 0..<3 {
+            let across = [0, 1, 2].filter { $0 != view }
+            for way in across {
+                var push = [Float](repeating: 0, count: cells * cells)
+                var count = [Float](repeating: 0, count: cells * cells)
+                for (p, (v0, v1)) in zip(positions, zip(before, after)) {
+                    let from = SIMD3(p.x, p.y, p.z) - middle
+                    let s = SIMD3(axes.map { simd_dot(from, $0) }) / u.shapeWeights.z
+                    let cell = across.map {
+                        Int(((s[$0] + 0.8) / 1.6 * Float(cells)).rounded(.down))
+                    }
+                    guard simd_length(s) < 0.8, cell.allSatisfy((0..<cells).contains) else {
+                        continue
+                    }
+                    let dv = SIMD3(v1.x - v0.x, v1.y - v0.y, v1.z - v0.z)
+                    push[cell[1] * cells + cell[0]] +=
+                        simd_dot(dv, axes[way]) / max(simd_length(dv), 1e-9)
+                    count[cell[1] * cells + cell[0]] += 1
+                }
+                func mean(_ x: Int, _ y: Int) -> Float? {
+                    count[y * cells + x] > 20 ? push[y * cells + x] / count[y * cells + x] : nil
+                }
+                for column in 0..<(cells - 1) {
+                    var step: Float = 0
+                    var rows: Float = 0
+                    for row in 0..<cells {
+                        let pair =
+                            way == across[0]
+                            ? (mean(column, row), mean(column + 1, row))
+                            : (mean(row, column), mean(row, column + 1))
+                        guard let near = pair.0, let far = pair.1 else { continue }
+                        step += far - near
+                        rows += 1
+                    }
+                    if rows >= 16 { straightest = max(straightest, abs(step / rows)) }
+                }
+            }
+        }
+        print("CYMATICS straightest seam \(straightest)")
+        #expect(straightest < 0.2)
+    }
+
     /// The particles' median distance from the nearest line of a lattice no showing drew,
     /// which has no tilt, turn or shift.
     static func offLines(_ positions: [SIMD4<Float>], _ u: FlockUniforms) -> Float {
