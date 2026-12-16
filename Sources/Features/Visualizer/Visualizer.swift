@@ -156,6 +156,7 @@ public final class Visualizer {
         guard let snapshots else { return view.note(Self.noSnapshots) }
         let taken = Date()
         let values = tuning.values
+        let wasPlaying = view.isPlaying
         pausePlayback()
         view.capture { [weak self] result, playing, seconds in
             guard let self else { return }
@@ -171,7 +172,7 @@ public final class Visualizer {
                     track: playing.map {
                         VisualizerSnapshot.Track(
                             path: $0.path, artist: $0.artist, title: $0.title, seconds: seconds)
-                    }, tuning: values, frame: capture.frame)
+                    }, tuning: values, frame: view.noting(capture.frame, playing: wasPlaying))
                 snapshots.save(snapshot, png: capture.png) { saved in
                     Task { @MainActor in self.snapshotSaved(saved) }
                 }

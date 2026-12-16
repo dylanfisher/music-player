@@ -29,12 +29,40 @@ extension FlockRenderer {
             splatThinning: splatThinning)
         guard let direction else {
             return VisualizerSnapshot.Frame(
-                look: nil, directed: nil, camera: camera, reading: nil, drawn: drawn)
+                look: nil, directed: nil, camera: camera, reading: nil, drawn: drawn,
+                measured: snapshotMeasured)
         }
         camera.merge(director.snapshotCamera) { first, _ in first }
         return VisualizerSnapshot.Frame(
             look: director.snapshotLook, directed: SnapshotValue.fields(of: direction, named: ""),
-            camera: camera, reading: director.snapshotReading(direction), drawn: drawn)
+            camera: camera, reading: director.snapshotReading(direction), drawn: drawn,
+            measured: snapshotMeasured)
+    }
+
+    /// What a snapshot records of the flock as the frames last measured it (ADR 0410).
+    var snapshotMeasured: VisualizerSnapshot.Measured {
+        VisualizerSnapshot.Measured(
+            occupancy: occupancy, lit: litShare, contrast: contrast, reach: flockReach,
+            fog: measuredFog, occupancyLight: occupancyLight, scatter: events.scatter,
+            floor: SnapshotValue.fields(of: cameraFloor, named: ""), flockSeconds: seconds,
+            trackSeconds: director.trackSeconds)
+    }
+
+    /// The steer kernel the last step stepped with, as `FlockPipelines.steer(for:)` picks it:
+    /// the one its uniforms want, or the rebuilt forms' in place of a pinned one not ready, or
+    /// the plain one while it compiles; "no step yet" before the first.
+    var snapshotSteerKernel: String {
+        guard let u = lastStep else { return "no step yet" }
+        let wanted = SteerKernel.kernel(
+            kinds: u.shapeKinds, weights: SIMD2(u.shapeWeights.x, u.shapeWeights.y),
+            field: u.organicA.x > 0, mingle: u.mingle.y > 0)
+        let ready = pipelines.steers.ready
+        let used =
+            [wanted, SteerKernel(wanted.variant, mingle: wanted.mingle)].first(where: ready.contains)
+            ?? SteerKernel(.plain)
+        return [
+            "\(used.variant)", used.mingle ? "with a mingle" : nil, used.pinned.map { "\($0)" },
+        ].compactMap { $0 }.joined(separator: " ")
     }
 
     /// `pixels`, RGBA floats in extended linear Display P3, rows from the top, as an image.
@@ -103,9 +131,13 @@ extension FlockFrames {
     }
 
     /// After the frame is encoded on `commands` at `headroom`: copies `target` for the
-    /// captures waiting, and hands them the frame once the GPU is done, its PNG made off the
-    /// frames' thread.
-    func finishCapture(_ target: MTLTexture, headroom: Float, on commands: MTLCommandBuffer) {
+    /// captures waiting, and hands them the frame, with how the frames before it ran,
+    /// `pacing`, and what the frames and the Mac were doing, `conditions`, once the GPU is
+    /// done, its PNG made off the frames' thread.
+    func finishCapture(
+        _ target: MTLTexture, headroom: Float, pacing: VisualizerSnapshot.Pacing,
+        conditions: VisualizerSnapshot.Conditions, on commands: MTLCommandBuffer
+    ) {
         renderer.secondTone = nil
         let waiting = captures
         captures = []
@@ -127,7 +159,10 @@ extension FlockFrames {
             to: halves, destinationOffset: 0, destinationBytesPerRow: rowBytes,
             destinationBytesPerImage: rowBytes * height)
         blit.endEncoding()
-        let frame = renderer.snapshotFrame(width: width, height: height, headroom: headroom)
+        var drawn = renderer.snapshotFrame(width: width, height: height, headroom: headroom)
+        drawn.pacing = pacing
+        drawn.conditions = conditions
+        let frame = drawn
         let copy = CopiedFrame(halves: halves)
         commands.addCompletedHandler { done in
             let failed = done.error.map { "\($0)" }

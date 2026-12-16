@@ -169,6 +169,41 @@ import Testing
         #expect(abs((summary?.spreadSeconds ?? 0) - 1.0 / 240) < 1e-9)
     }
 
+    /// A snapshot's pacing (ADR 0410): of the 60 Hz frames of the last 3 s, the two that took
+    /// two intervals and the one that took five are dropped, the hitch before the window isn't,
+    /// and the step is the last one, clamped. Fails if the dropped frames are counted outside
+    /// the window or at a single interval.
+    @Test func aSnapshotsPacingCountsTheFramesDropped() {
+        let nominal = 1.0 / 60
+        var model = VisualizerModel(particles: 1000)
+        var now = 1.0
+        _ = model.step(now: now, nominal: nominal, timestep: .measured, halving: false)
+        // The hitch at frame 5 ends 3.3 s before the last frame.
+        for frame in 0..<200 {
+            now += [5: 3, 100: 2, 150: 2, 190: 5][frame].map { Double($0) * nominal } ?? nominal
+            _ = model.step(now: now, nominal: nominal, timestep: .measured, halving: false)
+        }
+        let pacing = model.pacing(now: now, nominal: nominal)
+        #expect(pacing.dropped == 3)
+        #expect(pacing.nominal == nominal)
+        #expect(abs((pacing.worstSeconds ?? 0) - 5 * nominal) < 1e-9)
+        #expect(pacing.frames > 160 && pacing.frames <= 180)
+        #expect(pacing.step == Float(nominal))
+        #expect(VisualizerModel(particles: 1000).pacing(now: 0, nominal: nominal).frames == 0)
+    }
+
+    /// A snapshot's counts of recent changes (ADR 0410): only those of the last minute count,
+    /// at most the latest 64, and the last is timed. Fails if the window or the cap is lost.
+    @Test func recentTimesCountTheLastMinute() {
+        var times = RecentTimes()
+        #expect(times.count(now: 0) == 0 && times.secondsSince(now: 0) == nil)
+        for time in [0.0, 30, 59, 100] { times.record(time) }
+        #expect(times.count(now: 100) == 2)
+        #expect(times.secondsSince(now: 104) == 4)
+        for time in 0..<100 { times.record(200 + Double(time) / 10) }
+        #expect(times.count(now: 210) == RecentTimes.capacity)
+    }
+
     @Test func theRingKeepsTheLast240OldestFirst() {
         var stats = FrameStats()
         for frame in 0..<300 { stats.record(interval: Double(frame), at: Double(frame)) }

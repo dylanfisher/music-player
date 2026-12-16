@@ -49,6 +49,21 @@ package struct FrameStats {
             frames: frames)
     }
 
+    /// An interval longer than this many of the screen's is a frame dropped.
+    static let droppedIntervals = 1.5
+
+    /// The frames of the `windowSeconds` before `now` that took longer than
+    /// `droppedIntervals` of `nominal`.
+    package func dropped(now: Double, nominal: Double) -> Int {
+        var dropped = 0
+        eachInterval { interval, time in
+            if now - time <= Self.windowSeconds, interval > Self.droppedIntervals * nominal {
+                dropped += 1
+            }
+        }
+        return dropped
+    }
+
     /// Each interval the ring holds and when it ended, oldest first.
     package func eachInterval(_ body: (_ interval: Double, _ time: Double) -> Void) {
         let start = (next - count + Self.capacity) % Self.capacity
@@ -57,4 +72,28 @@ package struct FrameStats {
             body(intervals[index], times[index])
         }
     }
+}
+
+/// When something happened, for a snapshot's count of how often it did in the last
+/// `windowSeconds` and how long ago it last did (ADR 0410). It keeps the latest `capacity`
+/// times, so a count stops there.
+package struct RecentTimes: Sendable {
+    package static let windowSeconds = 60.0
+    package static let capacity = 64
+    private var times: [Double] = []
+
+    package init() {}
+
+    package mutating func record(_ time: Double) {
+        if times.count == Self.capacity { times.removeFirst() }
+        times.append(time)
+    }
+
+    /// How many of the times are within `windowSeconds` before `now`.
+    package func count(now: Double) -> Int {
+        times.reduce(0) { $0 + (now - $1 <= Self.windowSeconds ? 1 : 0) }
+    }
+
+    /// How long before `now` the last was, nil before the first.
+    package func secondsSince(now: Double) -> Double? { times.last.map { now - $0 } }
 }

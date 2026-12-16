@@ -133,6 +133,16 @@ package struct VisualizerModel {
         return lastStep
     }
 
+    /// How the frames before one drawn at `now` ran, for a snapshot (ADR 0410), against
+    /// `nominal`, the screen's interval.
+    package func pacing(now: Double, nominal: Double) -> VisualizerSnapshot.Pacing {
+        let summary = frames.summary(now: now)
+        return VisualizerSnapshot.Pacing(
+            step: lastStep, nominal: nominal, averageSeconds: summary?.averageSeconds,
+            worstSeconds: summary?.worstSeconds, frames: summary?.frames ?? 0,
+            dropped: frames.dropped(now: now, nominal: nominal))
+    }
+
     /// `interval` as a whole number of `nominal` frame intervals, at least one: a callback a
     /// millisecond late still shows one frame, and a dropped frame shows two.
     static func wholeFrames(_ interval: Double, nominal: Double) -> Double {

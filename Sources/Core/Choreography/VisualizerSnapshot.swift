@@ -47,16 +47,142 @@ package struct VisualizerSnapshot: Codable, Equatable, Sendable {
         /// How the frame was drawn, which a render of the moment needs to draw it the same
         /// way (ADR 0406); nil in a snapshot whose writer didn't record it.
         package var drawn: Drawn?
+        /// What the app measured of the flock at the frame, and how its frames were paced
+        /// (ADR 0410); nil in a snapshot whose writer didn't record them.
+        package var measured: Measured?
+        package var pacing: Pacing?
+        /// What the frames and the Mac were doing around the frame (ADR 0410); nil in a
+        /// snapshot whose writer didn't record it.
+        package var conditions: Conditions?
 
         package init(
             look: SnapshotFields?, directed: SnapshotFields?, camera: SnapshotFields,
-            reading: SnapshotFields?, drawn: Drawn? = nil
+            reading: SnapshotFields?, drawn: Drawn? = nil, measured: Measured? = nil,
+            pacing: Pacing? = nil, conditions: Conditions? = nil
         ) {
             self.look = look
             self.directed = directed
             self.camera = camera
             self.reading = reading
             self.drawn = drawn
+            self.measured = measured
+            self.pacing = pacing
+            self.conditions = conditions
+        }
+    }
+
+    /// What the app measured of the flock at a frame (ADR 0410), the values the director, the
+    /// light and the camera's floor heard: the GPU's last occupancy count, each nil before the
+    /// first (the share of the sphere's cells holding particles, the share of the frame's cells
+    /// they fall in, the contrast, the flock's reach and the frame's fog); the light the
+    /// occupancy gave the frame; a burst's scatter, 0 to 1; the camera's floor by its names; and
+    /// the seconds the flock had stepped since it was made and since the track started.
+    package struct Measured: Codable, Equatable, Sendable {
+        package var occupancy: Float?
+        package var lit: Float?
+        package var contrast: Float?
+        package var reach: Float?
+        package var fog: Float?
+        package var occupancyLight: Float
+        package var scatter: Float
+        package var floor: SnapshotFields
+        package var flockSeconds: Float
+        package var trackSeconds: Float
+
+        package init(
+            occupancy: Float?, lit: Float?, contrast: Float?, reach: Float?, fog: Float?,
+            occupancyLight: Float, scatter: Float, floor: SnapshotFields, flockSeconds: Float,
+            trackSeconds: Float
+        ) {
+            (self.occupancy, self.lit, self.contrast) = (occupancy, lit, contrast)
+            (self.reach, self.fog, self.occupancyLight) = (reach, fog, occupancyLight)
+            (self.scatter, self.floor) = (scatter, floor)
+            (self.flockSeconds, self.trackSeconds) = (flockSeconds, trackSeconds)
+        }
+
+        /// Its values by name, the floor's under `floor.`, as a render's are compared with
+        /// them (ADR 0410).
+        package var fields: SnapshotFields {
+            var fields = SnapshotValue.fields(
+                of: (
+                    occupancy: occupancy, lit: lit, contrast: contrast, reach: reach, fog: fog,
+                    occupancyLight: occupancyLight, scatter: scatter, flockSeconds: flockSeconds,
+                    trackSeconds: trackSeconds
+                ), named: "")
+            for (name, value) in floor { fields["floor." + name] = value }
+            return fields
+        }
+    }
+
+    /// How the frames before a snapshot's ran (ADR 0410): the step the frame took, after the
+    /// clamp, and the screen's interval; and over the frames of the last
+    /// `FrameStats.windowSeconds`, the intervals' average and worst, nil without one, how many
+    /// there were, and how many took more than `FrameStats.droppedIntervals` intervals.
+    package struct Pacing: Codable, Equatable, Sendable {
+        package var step: Float
+        package var nominal: Double
+        var averageSeconds: Double?
+        var worstSeconds: Double?
+        package var frames: Int
+        package var dropped: Int
+
+        init(
+            step: Float, nominal: Double, averageSeconds: Double?, worstSeconds: Double?,
+            frames: Int, dropped: Int
+        ) {
+            (self.step, self.nominal) = (step, nominal)
+            (self.averageSeconds, self.worstSeconds) = (averageSeconds, worstSeconds)
+            (self.frames, self.dropped) = (frames, dropped)
+        }
+    }
+
+    /// What the frames and the Mac were doing around a snapshot's frame (ADR 0410), for a
+    /// stutter or a soft frame the owner saw. The frames': the screen's rate; the frame
+    /// before's CPU time, from its start to its commit, this frame's wait for its drawable and
+    /// the GPU's time of the last frame it reported, each nil before there is one; how often
+    /// the density field's thinning changed in the last `RecentTimes.windowSeconds` and how
+    /// long since it last did; the steer kernel the frame stepped with and how many are ready;
+    /// whether the frame drew the HDR accents; how long since a map or its layers last arrived;
+    /// and whether the particle count is the panel's, not the device's. The Mac's: its thermal
+    /// state, Low Power Mode, the 1, 5 and 15 minute load averages, and whether the build is a
+    /// debug one. And main's, nil until it sets them: whether playback was paused when the
+    /// snapshot was asked for, how often the screen's parameters changed in the last
+    /// `RecentTimes.windowSeconds`, and how long the window has been open.
+    package struct Conditions: Codable, Equatable, Sendable {
+        package var framesPerSecond: Int
+        package var cpuMilliseconds: Double?
+        package var drawableWaitMilliseconds: Double?
+        package var gpuMilliseconds: Double?
+        package var thinningChanges: Int
+        package var thinningSeconds: Double?
+        package var steerKernel: String
+        package var readyKernels: Int
+        package var accents: Bool
+        package var mapSeconds: Double?
+        package var particlesSet: Bool
+        package var thermalState: String
+        package var lowPower: Bool
+        package var loadAverage: [Double]
+        package var debugBuild: Bool
+        package var paused: Bool?
+        package var screenChanges: Int?
+        package var windowSeconds: Double?
+
+        package init(
+            framesPerSecond: Int, cpuMilliseconds: Double?, drawableWaitMilliseconds: Double?,
+            gpuMilliseconds: Double?, thinningChanges: Int, thinningSeconds: Double?,
+            steerKernel: String, readyKernels: Int, accents: Bool, mapSeconds: Double?,
+            particlesSet: Bool, thermalState: String, lowPower: Bool, loadAverage: [Double],
+            debugBuild: Bool
+        ) {
+            (self.framesPerSecond, self.cpuMilliseconds) = (framesPerSecond, cpuMilliseconds)
+            self.drawableWaitMilliseconds = drawableWaitMilliseconds
+            self.gpuMilliseconds = gpuMilliseconds
+            (self.thinningChanges, self.thinningSeconds) = (thinningChanges, thinningSeconds)
+            (self.steerKernel, self.readyKernels) = (steerKernel, readyKernels)
+            (self.accents, self.mapSeconds, self.particlesSet) = (accents, mapSeconds, particlesSet)
+            (self.thermalState, self.lowPower) = (thermalState, lowPower)
+            (self.loadAverage, self.debugBuild) = (loadAverage, debugBuild)
         }
     }
 

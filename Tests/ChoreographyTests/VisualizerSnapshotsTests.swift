@@ -27,7 +27,43 @@ import Testing
             tuning: tuning,
             frame: .init(
                 look: SnapshotValue.fields(of: look, named: ""), directed: nil, camera: camera,
-                reading: ["section.index": .number(2), "plan": SnapshotValue.none]))
+                reading: ["section.index": .number(2), "plan": SnapshotValue.none],
+                measured: measured,
+                pacing: .init(
+                    step: 1.0 / 60, nominal: 1.0 / 120, averageSeconds: 0.0125,
+                    worstSeconds: 1.0 / 30, frames: 240, dropped: 3),
+                conditions: conditions))
+    }
+
+    private static var conditions: VisualizerSnapshot.Conditions {
+        var conditions = VisualizerSnapshot.Conditions(
+            framesPerSecond: 120, cpuMilliseconds: 2.5, drawableWaitMilliseconds: 0.25,
+            gpuMilliseconds: nil, thinningChanges: 2, thinningSeconds: 14, steerKernel: "field",
+            readyKernels: 9, accents: true, mapSeconds: 30, particlesSet: false,
+            thermalState: "nominal", lowPower: false, loadAverage: [3.5, 2, 1.25],
+            debugBuild: true)
+        conditions.paused = false
+        conditions.screenChanges = 4
+        return conditions
+    }
+
+    private static let measured = VisualizerSnapshot.Measured(
+        occupancy: 0.4, lit: 0.9, contrast: nil, reach: 0.8, fog: 0.6, occupancyLight: 1.5,
+        scatter: 0.25, floor: ["reach": .number(0.75), "heldBack": .number(0)],
+        flockSeconds: 1480, trackSeconds: 38.5)
+
+    /// What the app measured (ADR 0410) by name: each count, one not taken as none, and the
+    /// floor's under `floor.`. Fails if the floor's names lose their prefix or a count is
+    /// left out.
+    @Test func theMeasuredValuesAreNamedAsTheRendersAre() {
+        let fields = Self.measured.fields
+        #expect(fields["occupancy"] == .number(0.4))
+        #expect(fields["contrast"] == SnapshotValue.none)
+        #expect(fields["floor.reach"] == .number(0.75))
+        #expect(fields["reach"] == .number(0.8))
+        #expect(fields["flockSeconds"] == .number(1480))
+        #expect(fields["trackSeconds"] == .number(38.5))
+        #expect(fields.count == 11)
     }
 
     /// The JSON reads back as it was written, every kind of value in it. Fails if a flag reads

@@ -81,6 +81,10 @@ final class VisualizerView: MTKView {
     private(set) var headroom: CGFloat = 1
     /// The frame the snapshot shows, over the Metal layer a window snapshot can't read.
     private var still: NSImageView?
+    /// When the view, made for each window opened, was made, and when the screen changed, for
+    /// a snapshot (ADR 0410).
+    private let opened = CACurrentMediaTime()
+    private var screenChanges = RecentTimes()
 
     init(
         renderer: FlockRenderer, playedAudio: @escaping () -> (any PlayedAudio)?,
@@ -270,6 +274,21 @@ final class VisualizerView: MTKView {
         post(.capture { result in Task { @MainActor in done(result, playing, seconds) } })
     }
 
+    /// Whether playback played at its last report, nil without a song to follow.
+    var isPlaying: Bool? { song?.isPlaying }
+
+    /// `frame` with what main knows of a snapshot's conditions (ADR 0410): whether playback
+    /// was paused when it was asked for, from `playing` then, how often the screen changed in
+    /// the last minute, and how long the window has been open.
+    func noting(_ frame: VisualizerSnapshot.Frame, playing: Bool?) -> VisualizerSnapshot.Frame {
+        var noted = frame
+        let now = CACurrentMediaTime()
+        noted.conditions?.paused = playing.map { !$0 }
+        noted.conditions?.screenChanges = screenChanges.count(now: now)
+        noted.conditions?.windowSeconds = now - opened
+        return noted
+    }
+
     static let noMarks = "no mark: marks are kept only in a development build, not under --home"
 
     /// Letting go of D ends the hold whatever modifiers are down by then, or a Shift pressed
@@ -343,6 +362,7 @@ final class VisualizerView: MTKView {
     /// screen, a screen's settings changed or a display woke, and ticks at its refresh, making
     /// the display link if no display was active before.
     func screenChanged() {
+        screenChanges.record(CACurrentMediaTime())
         if let screen = window?.screen {
             if let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
                 as? CGDirectDisplayID

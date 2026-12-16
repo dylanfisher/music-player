@@ -196,7 +196,7 @@ final class FlockRenderer {
     /// The weight of the frames the scene's running average holds; 0 for a scene with none.
     var trailWeight: Float = 0
     /// Whether the last frame drew the HDR accents (`FlockAccentPipelines.Built.fade`).
-    private var drewAccents = false
+    private(set) var drewAccents = false
     /// The slow trails' own picture (ADR 0248, 99i3), the size of the scene; whether it must
     /// start clear; and the seconds since a particle last left a trail in it, after which
     /// it's dark and is neither drawn nor added.

@@ -43,7 +43,8 @@ package struct PlayPosition {
     private var value: Double?
     private var at = 0.0
     private var behind = 0.0
-    private var playing = false
+    /// Whether the last report said playback plays.
+    private(set) var playing = false
     private var reportedAt = 0.0
     /// How many reports were seeks since the first.
     private(set) var seeks = 0
@@ -199,6 +200,9 @@ package final class SongFollower {
         if news { mapped(map) }
         if layers { layered(map) }
     }
+
+    /// Whether playback played at the last report of it.
+    package var isPlaying: Bool { position.playing }
 
     /// The played position at `now`, asking the app again when it's due.
     package func position(at now: Double) -> SongPosition? {

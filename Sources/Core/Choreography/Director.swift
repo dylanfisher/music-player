@@ -133,7 +133,7 @@ package struct Director {
     private var driftRate: Float = 1
     private var seconds: Float = 0
     /// Seconds into the track, for the log.
-    private(set) var trackSeconds: Float = 0
+    package private(set) var trackSeconds: Float = 0
     /// When the last phrase's downbeat came, in `trackSeconds`, and how long the phrase before
     /// it ran: a clock that hasn't locked counts beats slower than its 120 BPM.
     var phraseAt: Float = 0

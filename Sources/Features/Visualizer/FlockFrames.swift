@@ -96,6 +96,12 @@ final class FlockFrames: RenderBody {
     private var framesPerSecond = 60
     private var position = PlayPosition()
     private var panelShown = false
+    /// When the density field's thinning changed and a map or its layers arrived, the frame
+    /// before's CPU time and this frame's wait for its drawable, for a snapshot (ADR 0410).
+    private var thinningChanged = RecentTimes()
+    private var mapArrived = RecentTimes()
+    private var cpuSeconds: Double?
+    private var drawableWait: Double?
     /// The snapshots waiting for a frame to be drawn.
     var captures: [FrameCapture.Done] = []
 
@@ -160,8 +166,12 @@ final class FlockFrames: RenderBody {
             case .panel(let shown): panelShown = shown
             case .position(let report): position.take(report)
             case .restart: renderer.restartTrack()
-            case .map(let map): renderer.useMap(map)
-            case .layers(let map): renderer.useLayers(map)
+            case .map(let map):
+                mapArrived.record(CACurrentMediaTime())
+                renderer.useMap(map)
+            case .layers(let map):
+                mapArrived.record(CACurrentMediaTime())
+                renderer.useLayers(map)
             case .note(let text): renderer.note(text)
             case .fire(let event): renderer.fire(event)
             case .nextLook: renderer.nextLook()
@@ -204,26 +214,61 @@ final class FlockFrames: RenderBody {
                 halving: tuning.isOn(.halving)) ?? 0
         if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
         model.observe(sample: gpuTimes.sample, nominal: nominal, now: now)
+        if model.scale.splatThinning != renderer.splatThinning { thinningChanged.record(now) }
         renderer.splatThinning = model.scale.splatThinning
         model.drawNote = renderer.tileNote
         features = shaping.features(
             live: live, mode: tuning.choice(.audio, as: AudioMode.self),
             smoothingSeconds: tuning[.audioSmoothing], dt: Double(dt))
         let layer = layer
-        guard let drawable = drawableLock.withLock({ layer?.nextDrawable() }),
-            let commands = renderer.makeCommandBuffer()
-        else { return report(now: now, panel: panelShown) }
+        let asked = CACurrentMediaTime()
+        let next = drawableLock.withLock { layer?.nextDrawable() }
+        drawableWait = CACurrentMediaTime() - asked
+        guard let drawable = next, let commands = renderer.makeCommandBuffer() else {
+            return report(now: now, panel: panelShown)
+        }
         let capture = startCapture(width: drawable.texture.width, height: drawable.texture.height)
         renderer.encodeFrame(
             into: drawable.texture, features: features, dt: dt, headroom: headroom, on: commands)
-        if let capture { finishCapture(capture, headroom: headroom, on: commands) }
+        if let capture {
+            finishCapture(
+                capture, headroom: headroom, pacing: model.pacing(now: now, nominal: nominal),
+                conditions: conditions(now: now), on: commands)
+        }
         commands.present(drawable)
         let times = gpuTimes
         commands.addCompletedHandler { done in
             times.record(done.gpuEndTime - done.gpuStartTime, at: CACurrentMediaTime())
         }
         commands.commit()
+        cpuSeconds = CACurrentMediaTime() - now
         return report(now: now, panel: panelShown)
+    }
+
+    /// What a snapshot of the frame drawn at `now` records of the frames and the Mac
+    /// (ADR 0410).
+    private func conditions(now: Double) -> VisualizerSnapshot.Conditions {
+        var load = [0.0, 0, 0]
+        let loads = Int(getloadavg(&load, 3))
+        #if DEBUG
+            let debug = true
+        #else
+            let debug = false
+        #endif
+        return VisualizerSnapshot.Conditions(
+            framesPerSecond: framesPerSecond, cpuMilliseconds: cpuSeconds.map { $0 * 1000 },
+            drawableWaitMilliseconds: drawableWait.map { $0 * 1000 },
+            gpuMilliseconds: gpuTimes.seconds.map { $0 * 1000 },
+            thinningChanges: thinningChanged.count(now: now),
+            thinningSeconds: thinningChanged.secondsSince(now: now),
+            steerKernel: renderer.snapshotSteerKernel,
+            readyKernels: renderer.pipelines.steers.ready.count,
+            accents: renderer.drewAccents,
+            mapSeconds: mapArrived.secondsSince(now: now),
+            particlesSet: tuning.changes.contains(.particles),
+            thermalState: "\(ProcessInfo.processInfo.thermalState)",
+            lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
+            loadAverage: Array(load.prefix(max(loads, 0))), debugBuild: debug)
     }
 
     private func report(now: Double, panel: Bool) -> FrameReport {

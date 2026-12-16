@@ -58,6 +58,15 @@ import Testing
             return view
         }
 
+        /// Ticks `frames` frames, each given time to draw.
+        func tick(_ frames: Int) async throws {
+            for _ in 0..<frames {
+                let tick = try #require(displays.link?.tick)
+                tick()
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+        }
+
         /// Presses K in `view`, then ticks a frame until the note is asked for.
         func pressK(in view: VisualizerView) async throws {
             let event = try #require(
@@ -81,6 +90,8 @@ import Testing
         let harness = Harness(note: "the rings read well")
         let view = try await harness.shown()
         defer { harness.visualizer.window?.close() }
+        // Frames before the one kept, for its pacing and the frame before's CPU time.
+        try await harness.tick(4)
         try await harness.pressK(in: view)
         #expect(harness.problems.isEmpty)
         #expect(harness.pauses.value == 1)
@@ -117,6 +128,31 @@ import Testing
         #expect(drawn.particles == view.model.particles)
         #expect(drawn.headroom == Float(view.headroom))
         #expect(drawn.splatThinning >= 1)
+        // What the flock measured and how the frames ran (ADR 0410): the flock has stepped
+        // as long as the track, frames were timed before the one kept, and its step is
+        // clamped.
+        let measured = try #require(snapshot.frame.measured)
+        #expect(measured.flockSeconds > 0)
+        #expect(measured.trackSeconds > 0 && measured.trackSeconds <= measured.flockSeconds)
+        #expect(measured.occupancyLight > 0)
+        #expect(measured.floor["drive"] != nil)
+        let pacing = try #require(snapshot.frame.pacing)
+        #expect(pacing.frames > 0 && pacing.dropped <= pacing.frames)
+        #expect(pacing.step > 0 && pacing.step <= Float(VisualizerModel.maxStepSeconds))
+        #expect((pacing.worstSeconds ?? 0) >= (pacing.averageSeconds ?? .infinity))
+        // What the frames, the Mac and main knew (ADR 0410): frames ran before the one kept,
+        // on a kernel the pipelines have ready; the window is open; with no song followed,
+        // no pause is known.
+        let conditions = try #require(snapshot.frame.conditions)
+        #expect(conditions.framesPerSecond == view.preferredFramesPerSecond)
+        #expect(conditions.cpuMilliseconds.map { $0 > 0 } == true)
+        #expect(conditions.drawableWaitMilliseconds.map { $0 >= 0 } == true)
+        #expect(conditions.steerKernel != "no step yet" && conditions.readyKernels >= 1)
+        #expect(conditions.particlesSet == false)
+        #expect(conditions.loadAverage.count == 3)
+        #expect(conditions.paused == nil)
+        #expect(conditions.screenChanges.map { $0 >= 1 } == true)
+        #expect(conditions.windowSeconds.map { $0 > 0 } == true)
     }
 
     /// Fails if Cancel writes anything, or K doesn't pause the song.
