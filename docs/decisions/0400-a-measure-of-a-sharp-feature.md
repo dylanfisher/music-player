@@ -44,7 +44,8 @@ edge share puts 16 on their side, of the edge share over the lit pixels 17, of t
 percentile 17, and the focus figure did worse too. All 38 snapshots read 0.035 to 0.32.
 
 The cause found beside it: every sharp frame has a shape in its look, and 6 of the 8 soft
-frames have none (the free looks and the sheets). ADR 0401 acts on that.
+frames have none (the free looks and the sheets). ADR 0401 tried a thin form inside
+those looks and was reverted.
 
 ## Alternatives considered
 
