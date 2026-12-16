@@ -119,8 +119,8 @@ package struct Director {
     private var orbsAtOnce = false
     /// How long the breakdown now has lasted, for a build.
     private var breakdownSeconds: Float = 0
-    /// The kick a drop gives where drops matter, decaying over a beat.
-    private var dropKick: Float = 0
+    /// The 16 beats after a drop's burst, where the bass pushes harder (ADR 0413).
+    var afterDrop = AfterDrop()
     /// The mids and highs, eased.
     private(set) var mids = Eased(0)
     private var highs = Eased(0)
@@ -469,10 +469,8 @@ package struct Director {
             let size = planned.map { $0.size * (dropLed ? Self.dropLedBurst : 1) } ?? 1
             direction.burst =
                 orchestratedNow.directorBurst * (reason == .drop ? 1 + heavy : 1) * size
-            if reason == .drop {
-                dropKick = heavy * min(size, 1)
-                release.start(gathered: wound.value)
-            }
+            afterDrop.burst(reason == .drop ? heavy * min(size, 1) : nil)
+            if reason == .drop { release.start(gathered: wound.value) }
             sinceBurst = 0
             event = .burst(reason)
             note(
@@ -757,7 +755,7 @@ package struct Director {
         shown.hardness += (traits.hardness - shown.hardness) * shownShare
         shown.calm += (traits.calm - shown.calm) * shownShare
         let shownCut = TrackCharacter.smooth(shown.hardness, LookDirector.hardCuts)
-        dropKick *= exp(-dt / beat)
+        afterDrop.step(dt: dt, beat: beat)
         var mid: Float = 0
         for band in Orbs.groups[1] { mid += features.bands[band] }
         var high: Float = 0
@@ -945,7 +943,7 @@ package struct Director {
         // The hardest kick is kept for the strongest section.
         direction.kick = max(
             drive * drive.squareRoot() * (0.6 + 0.6 * shown.hardness) * soft
-                * (heldBack ? Self.heldKick : 1), dropKick, 0.5 * contrastFrame.surge)
+                * (heldBack ? Self.heldKick : 1), afterDrop.kick, 0.5 * contrastFrame.surge)
         direction.orbCount =
             base.isOn(.directorOrbs) ? Float(looks.look.orbs) : base.float(.orbCount)
         driveShapes(

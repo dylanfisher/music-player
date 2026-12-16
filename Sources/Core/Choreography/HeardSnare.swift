@@ -26,21 +26,24 @@ struct HeardSnare {
 
 extension Director {
     /// The kick's wave, the snare's sweep and the hat's sparkle on `direction`, after every stage that can hold the
-    /// flock: none within `CameraCuts.afterBurstBeats` of a burst or comet (rule 8), and given
-    /// way to a takeover, a macro-event, a field or a drop's move as the lead-in is. The sweep
-    /// is signed by its sense. Out of line, so `step`'s frame stays small.
+    /// flock: none within `CameraCuts.afterBurstBeats` of a burst or comet (rule 8), the kick's
+    /// wave none within `AfterDrop.waveBeats` of a drop's burst (ADR 0413), and given way to a
+    /// takeover, a macro-event, a field or a drop's move as the lead-in is. The sweep is signed
+    /// by its sense. The kick's forces are lifted after a drop. Out of line, so `step`'s frame
+    /// stays small.
     @inline(never)
     mutating func stepDrumWaves(
         _ direction: inout Direction, kickFires: Bool, features: LiveFeatures, beat: Float,
         dt: Float, base: TuningValues
     ) {
+        liftAfterDrop(&direction)
         let giveWay = heldShare(direction)
-        let calmed =
-            direction.burst > 0 || direction.comet > 0
-            || sinceBurst < CameraCuts.afterBurstBeats * beat
+        let event = direction.burst > 0 || direction.comet > 0
+        let calmed = event || sinceBurst < CameraCuts.afterBurstBeats * beat
+        let kickCalmed = event || sinceBurst < afterDrop.waveCalmBeats * beat
         let kickSize = KickWave.size(
             strength: base.float(.kickWave), kick: direction.kick, giveWay: giveWay)
-        direction.kickWave = kickFires && !calmed ? kickSize : 0
+        direction.kickWave = kickFires && !kickCalmed ? kickSize : 0
         let drums = features.isTapped ? features.drums : .none
         let sense = heardSnare.step(drums: drums, dt: dt)
         let snareSize = KickWave.size(
