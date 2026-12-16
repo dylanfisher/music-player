@@ -648,6 +648,11 @@ extension Tune {
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
                 + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "
                 + "them and loosens the flock's own gathering. 0 leaves them as they were."
+        case .latticeBend:
+            "How far the lattice's lines bend and wander: each showing draws a slow bend that "
+                + "differs along each line and from line to line and drifts over time, so the "
+                + "lines read as strands rather than a drawn grid. 0 leaves them straight, as "
+                + "they were."
         case .formationLight:
             "How far the sheets, lattice, rings and columns are lit as the helix and the "
                 + "galaxy are: warm toward the light and cool away, dimmer off the middle of the "

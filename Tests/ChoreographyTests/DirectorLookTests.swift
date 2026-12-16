@@ -173,6 +173,44 @@ extension DirectorTests {
         #expect(drawn.allSatisfy { FormationMeasures.drags.contains($0.drag) })
     }
 
+    /// Every showing bends its lattice's lines (ADR 0388), spread over the bend's and the
+    /// drift's ranges, and drawing them moves none of the structure's draws: the structure and
+    /// the drag are the first two numbers of their own stream, as before the bend.
+    @Test func everyShowingBendsItsLatticeLines() {
+        var random = SeededRandom(seed: 0x0388)
+        let drawn = (0..<400).map { _ in FormationMeasures.drawn(&random) }
+        #expect(drawn.allSatisfy { FormationMeasures.bends.contains($0.bend) })
+        #expect(drawn.allSatisfy { FormationMeasures.drifts.contains($0.drift) })
+        #expect(drawn.contains { $0.bend < 0.32 } && drawn.contains { $0.bend > 0.48 })
+        #expect(drawn.contains { $0.drift < 0.22 } && drawn.contains { $0.drift > 0.38 })
+        for measures in drawn {
+            var own = SeededRandom(
+                seed: UInt32(measures.seed * 16_777_216) ^ FormationMeasures.structureSeed)
+            let structures = FormationMeasures.structures
+            let drags = FormationMeasures.drags
+            #expect(
+                measures.structure
+                    == structures.lowerBound
+                    + own.next() * (structures.upperBound - structures.lowerBound))
+            #expect(
+                measures.drag == drags.lowerBound + own.next()
+                    * (drags.upperBound - drags.lowerBound))
+        }
+    }
+
+    /// The bend reaches the shader as the showing's bend under the panel's lever and its
+    /// drift (ADR 0388); at the lever's 0, or for the panel's formation, which drew none,
+    /// nothing at all.
+    @Test func theLatticeBendFollowsItsLever() {
+        var random = SeededRandom(seed: 3)
+        let drawn = FormationMeasures.drawn(&random)
+        let eased = FormationMeasures.Eased()
+        #expect(eased.bend(drawn, lever: 1) == SIMD4(drawn.bend, drawn.drift, 0, 0))
+        #expect(eased.bend(drawn, lever: 0.5) == SIMD4(0.5 * drawn.bend, drawn.drift, 0, 0))
+        #expect(eased.bend(drawn, lever: 0) == .zero)
+        #expect(eased.bend(FormationMeasures(), lever: 1) == .zero)
+    }
+
     /// A burst after a takeover's gather never takes over again at once, however much drops
     /// matter.
     @Test func aBurstNeverTakesOverTwiceRunning() {

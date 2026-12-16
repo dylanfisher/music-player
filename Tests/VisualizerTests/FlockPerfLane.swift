@@ -180,6 +180,7 @@ enum FlockPerfLane {
         ("terrain", { ($0.terrainBend, $0.terrainWave.z) = (.zero, 0) }),
         ("fountain", { ($0.fountain, $0.fountainBody) = (.zero, .zero) }),
         ("firm", { $0.formFirm = .zero }),
+        ("bend", { $0.formBend = .zero }),
     ]
 
     static func steerOff(_ name: String) -> ((inout FlockUniforms) -> Void)? {

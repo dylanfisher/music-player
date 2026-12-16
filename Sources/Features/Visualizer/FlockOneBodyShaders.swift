@@ -134,6 +134,30 @@ enum FlockOneBodyShaders {
             return float3(pull, way, bunch);
         }
 
+        // The most a lattice line's own bend (ADR 0388) takes it off its even place, in
+        // spacings: inside its cell, so a particle near the cell's edge isn't pulled across it
+        // to a line that has left.
+        constant float oneBodyBendReach = 0.45;
+        // How many radians of the bend's waves a spacing along a line takes, and a spacing
+        // across: a wave about eight spacings long, so a line sways across the flock rather
+        // than wriggling, and neighbouring lines bent alike but not the same. At 1.2 and 0.8
+        // the hard stills read as a sponge, at 0.5 along as a bowed grid.
+        constant float oneBodyBendAlong = 0.8;
+        constant float oneBodyBendAcross = 0.5;
+
+        // How far the lattice's line through `cell` along `along` bends off straight at
+        // `local` (ADR 0388), in the formations' frame and across the line only: a slow wave
+        // along the line, other on each line, drifting with the time `t` at `bend.y`, as far
+        // as `bend.x` spacings, eased so it never leaves the line's cell.
+        static float3 oneBodyLatticeBend(float3 cell, float3 along, float3 local, float spacing,
+                                         float t, float phase, float4 bend) {
+            float3 keep = 1.0 - along;
+            float3 x = oneBodyBendAcross * cell * keep
+                + along * (oneBodyBendAlong * dot(local, along) / spacing + 2.3 * phase);
+            float3 wave = bend.x * organicWave3(x + phase, bend.y * t) / oneBodyBendReach;
+            return spacing * oneBodyBendReach * tanh(wave) * keep;
+        }
+
         // What the older formations do to a particle under the Form and Field lever.
         struct FormationBody {
             float3 pull;
@@ -248,10 +272,16 @@ enum FlockOneBodyShaders {
                 float3 element = oneBodyElement(key, t, uneven, phase);
                 float3 moved = spacing * oneBodyBunch * uneven
                     * organicWave3(key * 0.5 + phase, 0.25 * t);
-                oneBodyElementPull(form.y, (off - moved) * keep, along, element, vl, firmStiff,
+                // The particle's offset from its line's bent place (ADR 0388); `off` itself at
+                // no bend, so the straight lattice's positions step as they did.
+                float3 bent = off;
+                if (u.formBend.x > 0.0) {
+                    bent -= oneBodyLatticeBend(cell, along, local, spacing, t, phase, u.formBend);
+                }
+                oneBodyElementPull(form.y, (bent - moved) * keep, along, element, vl, firmStiff,
                                    stream, spacing, lever, pull, near, weights);
-                pull += oneBodyElementDrag((off - moved) * keep, along, vl, u.formFirm.y, spacing,
-                                           lever);
+                pull += oneBodyElementDrag((bent - moved) * keep, along, vl, u.formFirm.y,
+                                           spacing, lever);
             }
             if (u.form.z > 0.0) {
                 // Rings about the axis, stacked along it, driven round by the circulation. They

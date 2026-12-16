@@ -93,7 +93,7 @@ enum FlockShaders {
             float4 fountainBend;
             float4 terrainBend;
             float4 terrainWave;
-            float4 formFirm;
+            float4 formFirm, formBend;
             float4 softSpeed;
             float4 melodyPath;
             float4 shapeForm;

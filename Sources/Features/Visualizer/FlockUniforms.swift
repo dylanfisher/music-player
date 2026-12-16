@@ -267,6 +267,9 @@ struct FlockUniforms {
     /// across the columns, per second, w the share of the flock's density pull given up. All 0
     /// leaves them as they were.
     var formFirm = SIMD4<Float>.zero
+    /// How the lattice's lines bend (`FormationMeasures.Eased.bend`, ADR 0388): x how far, in
+    /// spacings, y how fast the bend drifts; zw unused. x at 0 leaves the lines as they were.
+    var formBend = SIMD4<Float>.zero
     /// The soft speed limits (ADR 0294, `FlockSpeedShaders`), read only with them on: x the
     /// knee, as a share of the top speed; y what the steering forces are multiplied by; z the panel's top speed, which a force's part along
     /// the velocity is scaled against; w the factor a scatter raised the top speed by.

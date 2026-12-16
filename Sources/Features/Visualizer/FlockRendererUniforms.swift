@@ -390,7 +390,7 @@ extension FlockRenderer {
         Self.encodeStructure(
             &uniforms, eased: formEased, measures: measures, shape: shape, ambience: ambience,
             pull: t.float(.formationPull), rings: rings, lever: t.float(.calmStructure),
-            hardness: direction == nil ? 0 : director.shown.hardness)
+            bend: t.float(.latticeBend), hardness: direction == nil ? 0 : director.shown.hardness)
         uniforms.form.w *= 1 - pillars
         uniforms.form.z *= 1 - hoops
         // The melody's path (99v-c) as far as the panel lets it, none with the director off.
@@ -543,7 +543,7 @@ extension FlockRenderer {
     static func encodeStructure(
         _ uniforms: inout FlockUniforms, eased: FormationMeasures.Eased,
         measures: FormationMeasures, shape: LookShape, ambience: Ambience.Frame, pull: Float,
-        rings: Float, lever: Float, hardness: Float
+        rings: Float, lever: Float, bend: Float, hardness: Float
     ) {
         let firm = eased.structure(measures, lever: lever, hardness: hardness)
         let firmPull = pull * ambience.formationPull(firm: firm) * rings
@@ -551,6 +551,7 @@ extension FlockRenderer {
         uniforms.form.w = shape.columns * firmPull
         uniforms.formFirm = eased.firmness(
             measures, firm: firm, lattice: shape.lattice, columns: shape.columns)
+        uniforms.formBend = eased.bend(measures, lever: bend)
     }
 
     /// What the formation's pull is multiplied by: 1 away from the clump line, falling to

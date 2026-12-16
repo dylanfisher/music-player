@@ -27,6 +27,12 @@ package struct FormationMeasures: Equatable {
     /// How fast motion across a line of the lattice or a column dies away by the structure,
     /// per second.
     var drag: Float = 3
+    /// How far the lattice's lines bend off straight (ADR 0388), in spacings: a slow wave a few
+    /// spacings long, other on each line, larger than the unevenness's. The panel's formation
+    /// has 0.
+    var bend: Float = 0
+    /// How fast that bend drifts, in radians a second of its slowest wave.
+    var drift: Float = 0
 
     package init() {}
 
@@ -38,6 +44,11 @@ package struct FormationMeasures: Equatable {
     static let circulations: ClosedRange<Float> = 0.05...0.25
     static let spins: ClosedRange<Float> = -0.12...0.12
     static let drags: ClosedRange<Float> = 2...4
+    /// A showing's bend of the lattice's lines and its drift (ADR 0388), chosen by stills of
+    /// hard music: under 0.3 the lines still read as a ruled grid; past 0.5 neighbouring lines
+    /// run together.
+    static let bends: ClosedRange<Float> = 0.3...0.5
+    static let drifts: ClosedRange<Float> = 0.2...0.4
     /// A showing's structure: from 0.6, the least at which 02's lattice and columns show lines
     /// at 12 s and not streaks, to crisp lines.
     static let structures: ClosedRange<Float> = 0.6...1
@@ -64,6 +75,10 @@ package struct FormationMeasures: Equatable {
         measures.structure =
             structures.lowerBound + own.next() * (structures.upperBound - structures.lowerBound)
         measures.drag = drags.lowerBound + own.next() * (drags.upperBound - drags.lowerBound)
+        // Drawn last from the structure's stream, so the structure and the drag stay as they
+        // were drawn.
+        measures.bend = bends.lowerBound + own.next() * (bends.upperBound - bends.lowerBound)
+        measures.drift = drifts.lowerBound + own.next() * (drifts.upperBound - drifts.lowerBound)
         return measures
     }
 
@@ -122,6 +137,14 @@ package struct FormationMeasures: Equatable {
             let drag = measures.drag * (0.7 + 0.6 * level) * firm
             let alone = min(Self.firmAlone * firm, 1) * min(lattice + columns, 1)
             return SIMD4(firm, drag * lattice, drag * columns, alone)
+        }
+
+        /// For the shader (ADR 0388): x how far the lattice's lines bend, in spacings, the
+        /// showing's bend under the panel's `lever`, and y how fast the bend drifts. All 0 at
+        /// the lever's 0 or for the panel's formation, which leaves the lines as they were.
+        package func bend(_ measures: FormationMeasures, lever: Float) -> SIMD4<Float> {
+            let bend = measures.bend * lever
+            return bend > 0 ? SIMD4(bend, measures.drift, 0, 0) : .zero
         }
 
         /// How many times the firmness the share of the flock's density pull given up is: even

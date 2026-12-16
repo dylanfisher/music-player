@@ -561,6 +561,25 @@ import simd
         #expect(spread[1] < 0.8 * spread[0], "\(spread)")
     }
 
+    /// A showing's bend of the lattice's lines (ADR 0388) reaches the steer kernel and moves
+    /// the flock: on hard music, with the director on, the kernel gets the showing's bend and
+    /// drift, and the particles step otherwise than with the Lattice Bend lever at 0, which
+    /// sends none. Fails if the kernel drops the bend from the lines' places.
+    @Test func theLatticeBendReachesTheKernel() throws {
+        let bent = try Self.heard(.lattice, music: "hard", frames: 60) { _ in }
+        let straight = try Self.heard(.lattice, music: "hard", frames: 60) {
+            $0.tuning[.latticeBend] = 0
+        }
+        let measures = bent.director.looks.geometry.measures
+        let step = try #require(bent.lastStep)
+        #expect(step.form.y > 0)
+        #expect(step.formBend == SIMD4(measures.bend, measures.drift, 0, 0))
+        #expect(FormationMeasures.bends.contains(measures.bend))
+        #expect(try #require(straight.lastStep).formBend == .zero)
+        #expect(
+            Self.farthest(try bent.readPositions(), try straight.readPositions()) > 1e-3)
+    }
+
     /// A renderer of 1,024 particles with the director on and `formation` held, after
     /// `frames` of the synthetic hard or ambient music: in silence the director lets a
     /// formation go.
