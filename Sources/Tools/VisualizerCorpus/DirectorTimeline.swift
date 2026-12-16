@@ -39,6 +39,8 @@ enum DirectorTimeline {
         var shaping = AudioShaping()
         var causes = CauseRecorder(framesPerSecond: framesPerSecond)
         var recorder = TimelineRecorder(framesPerSecond: framesPerSecond)
+        // The camera as the director's values pose it, with no floor: that needs the GPU.
+        var rig = CameraRig()
         var log = director.log.lines
         var written = director.log.written
         var frame = 0
@@ -56,7 +58,15 @@ enum DirectorTimeline {
                 position: map == nil ? nil : seconds)
             let trace = director.trace(direction)
             observe(seconds, direction, trace)
-            let started = recorder.record(seconds: seconds, direction: direction, trace: trace)
+            let pose = rig.step(
+                CameraRig.Inputs(
+                    dt: Float(1 / framesPerSecond),
+                    DirectedTuning(base: base, direction: direction),
+                    orbits: base.isOn(.cameraOrbit), look: direction.look,
+                    organic: direction.shapeOrganic, ambience: direction.ambience,
+                    direction: direction, move: direction.camera))
+            let started = recorder.record(
+                seconds: seconds, direction: direction, trace: trace, camera: CameraReading(pose))
             causes.record(
                 seconds: seconds, features: heard, direction: direction, trace: trace,
                 lookStarted: started)

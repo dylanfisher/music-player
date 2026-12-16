@@ -211,7 +211,8 @@ final class CorpusRender {
                     }
                     let trace = renderer.director.trace(direction)
                     let started = recorder.record(
-                        seconds: seconds, direction: direction, trace: trace, focus: renderer.focus)
+                        seconds: seconds, direction: direction, trace: trace, focus: renderer.focus,
+                        camera: camera)
                     causes.record(
                         seconds: seconds, features: heard, direction: direction, trace: trace,
                         lookStarted: started)
@@ -254,6 +255,14 @@ final class CorpusRender {
             thread.start()
             finished.wait()
             return try outcome!.get()
+        }
+    }
+
+    /// The camera the last frame was posed from, its floor and the burst's scatter; nil before
+    /// a frame.
+    var camera: CameraReading? {
+        renderer.pose.map {
+            CameraReading($0, floor: renderer.cameraFloor, scatter: renderer.events.scatter)
         }
     }
 

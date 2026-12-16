@@ -131,6 +131,9 @@ enum CorpusSheets {
         // and those that held to theirs.
         var waiting: [Int: Planned] = [:]
         var kept = Set<Int>()
+        // The camera ten times a second and on every frame drawn, for `camera.tsv`.
+        var cameraLog = "time\t" + TimelineRecorder.cameraHeader + "\n"
+        let cameraEvery = max(Int(framesPerSecond / TimelineRecorder.seriesPerSecond), 1)
         let result = try render.run(
             features: CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond),
             framesPerSecond: framesPerSecond, draws: { drawn.contains($0) },
@@ -156,6 +159,13 @@ enum CorpusSheets {
                     height: PictureDescriptors.height)
             },
             onStep: { frame, look in
+                if frame % cameraEvery == 0 || drawn.contains(frame),
+                    let direction = render.renderer.direction
+                {
+                    cameraLog +=
+                        String(format: "%.3f\t", Double(frame) / framesPerSecond)
+                        + TimelineRecorder.cameraColumns(direction, camera: render.camera) + "\n"
+                }
                 guard looks == .own else { return }
                 for (start, still) in waiting where still.still < frame {
                     kept.insert(start)
@@ -239,6 +249,12 @@ enum CorpusSheets {
             encoding: .utf8)
         try CauseLog.text(result.causes).write(
             to: folder.appendingPathComponent("render-causes.tsv", isDirectory: false),
+            atomically: true, encoding: .utf8)
+        try cameraLog.write(
+            to: folder.appendingPathComponent("camera.tsv", isDirectory: false),
+            atomically: true, encoding: .utf8)
+        try result.recorder.rows.joined(separator: "\n").appending("\n").write(
+            to: folder.appendingPathComponent("timeline.tsv", isDirectory: false),
             atomically: true, encoding: .utf8)
         let atStills = planned.compactMap { grids[$0.still] }
         let n = Double(max(atStills.count, 1))

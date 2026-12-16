@@ -69,7 +69,7 @@ package struct CameraFloor: Equatable {
     var engaged: Float { drive * drive * (3 - 2 * drive) }
     private var drive: Float = 1
     /// How much of the nearer framing the counted fog has taken back, 0 to 1.
-    private(set) var heldBack: Float = 0
+    package private(set) var heldBack: Float = 0
 
     package init() {}
 

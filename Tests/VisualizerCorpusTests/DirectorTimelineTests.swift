@@ -135,4 +135,34 @@ struct DirectorTimelineTests {
         let parsed = try CauseLog.parse(CauseLog.text(causes))
         #expect(CauseLog.text(parsed) == CauseLog.text(causes))
     }
+
+    /// The timeline's rows carry the camera under its header's names: the frame's camera where
+    /// the run reads one, `-` where it doesn't, and the director's values that move it.
+    @Test func theRowsCarryTheCamera() throws {
+        var recorder = TimelineRecorder(framesPerSecond: 2)
+        var direction = Direction(base: TuningValues())
+        (direction.release, direction.rise, direction.compression) = (0.7, 0.2, 0.4)
+        direction.look.shape.takeover = 0.3
+        let trace = DirectorTrace(
+            formation: .sheets, palette: .hues, lookProgress: 1, intensity: 0.5, fast: 0,
+            traits: .neutral, isBreakdown: false, bpm: 0, isLocked: false, mids: 0, spinRate: 0,
+            keyPull: 0)
+        _ = recorder.record(
+            seconds: 0.5, direction: direction, trace: trace,
+            camera: CameraReading(
+                framed: 3, floored: 4.5, fieldOfView: 1, reach: 2, heldBack: 0.25, scatter: 0.5))
+        _ = recorder.record(seconds: 1, direction: direction, trace: trace)
+        let names = TimelineRecorder.rowHeader.split(separator: "\t").map(String.init)
+        let rows = recorder.rows.dropFirst().map {
+            Dictionary(
+                uniqueKeysWithValues: zip(names, $0.split(separator: "\t").map(String.init)))
+        }
+        #expect(recorder.rows.allSatisfy { $0.split(separator: "\t").count == names.count })
+        let read = try #require(rows.first)
+        #expect(read["framed"] == "3.000" && read["floored"] == "4.500" && read["fov"] == "1.000")
+        #expect(read["reach"] == "2.000" && read["held"] == "0.250" && read["scatter"] == "0.500")
+        #expect(read["release"] == "0.700" && read["rise"] == "0.200")
+        #expect(read["compress"] == "0.400" && read["takeover"] == "0.300")
+        #expect(rows[1]["floored"] == "-" && rows[1]["release"] == "0.700")
+    }
 }

@@ -70,7 +70,12 @@ struct TimelineRecorder {
 
     static let rowHeader =
         "time\tint\tfast\tcalm\thard\tbpm\tlock\tbreak\tformation\tpalette\tstrobe\tlight\tkick\thue"
-        + "\tleads\tgini\tdark\tcompact"
+        + "\tleads\tgini\tdark\tcompact\t" + cameraHeader
+
+    /// The camera's columns and the director's values that move it: a drop's release and a
+    /// build's rise, a drop's compression, the takeover's weight and the macro-event's.
+    static let cameraHeader =
+        CameraReading.header + "\trelease\trise\tcompress\ttakeover\tmacro"
 
     init(framesPerSecond: Double) {
         self.framesPerSecond = framesPerSecond
@@ -97,10 +102,11 @@ struct TimelineRecorder {
     /// The frame at `seconds`; returns the look's label when one started. `formed` says
     /// whether the shape's particles sit on it, measured on the GPU; without it a shape is
     /// formed once its weight reaches `formedWeight`. `focus` is the frame's focus figure as
-    /// the renderer last counted it, nil with no GPU.
+    /// the renderer last counted it, nil with no GPU; `camera` the frame's camera, nil for a
+    /// run that reads none.
     mutating func record(
         seconds: Double, direction: Direction, trace: DirectorTrace, formed: Bool? = nil,
-        focus: FocusFigure? = nil
+        focus: FocusFigure? = nil, camera: CameraReading? = nil
     ) -> String? {
         frame += 1
         let dt = 1 / framesPerSecond
@@ -156,7 +162,9 @@ struct TimelineRecorder {
         }
         if frame % max(Int(framesPerSecond / Self.rowsPerSecond), 1) == 0 {
             rows.append(
-                Self.row(seconds, direction: direction, trace: trace, lead: lead, focus: focus))
+                Self.row(
+                    seconds, direction: direction, trace: trace, lead: lead, focus: focus,
+                    camera: camera))
         }
         return started
     }
@@ -175,7 +183,7 @@ struct TimelineRecorder {
 
     private static func row(
         _ seconds: Double, direction: Direction, trace: DirectorTrace, lead: HueLead,
-        focus: FocusFigure?
+        focus: FocusFigure?, camera: CameraReading?
     ) -> String {
         let figures =
             focus.map { String(format: "%.3f\t%.3f\t%.3f", $0.gini, $0.dark, $0.compact) }
@@ -187,6 +195,14 @@ struct TimelineRecorder {
             trace.bpm, trace.isLocked ? "L" : "-", trace.isBreakdown ? "B" : "-",
             trace.formation.rawValue, trace.palette.rawValue, direction.look.strobe,
             log2(max(direction.light, 1e-6)), direction.kick, lead.rawValue, leads(trace.leads),
-            figures)
+            figures) + "\t" + cameraColumns(direction, camera: camera)
+    }
+
+    /// `camera`'s columns and `direction`'s that move it, in `cameraHeader`'s order.
+    static func cameraColumns(_ direction: Direction, camera: CameraReading?) -> String {
+        (camera?.columns ?? CameraReading.none)
+            + String(
+                format: "\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f", direction.release, direction.rise,
+                direction.compression, direction.look.shape.takeover, direction.macro.weight)
     }
 }
