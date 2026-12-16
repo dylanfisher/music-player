@@ -97,6 +97,55 @@ import simd
         #expect(mirror < 0.5 * ribbons, "\(mirror) against \(ribbons)")
     }
 
+    /// The mirror's images land in a slab about its plane, not on the plane (ADR 0389).
+    /// A haze's wind across the plane, as a calm look's carries the flock, steers each folded
+    /// particle toward the plane from both sides; with half the flock folded, the folded
+    /// particles counted in 0.01-wide bins within 0.2 of the plane have no bin past three
+    /// times their mean. Fails if the fold reflects across the plane itself: the folded
+    /// flock piles onto it, a straight line through the body, ten times the mean.
+    @Test func theMirrorsImagesDontPileOnItsPlane() throws {
+        let made = try FlockShapeTests.live(.mirror, frames: 1, particles: Self.particles) {
+            $0.tuning[.cameraOrbit] = 0
+        }
+        let normal = try Self.foldNormal(made)
+        made.ambience.mirror = 0.5
+        made.ambience.steer = 2
+        made.ambience.windAxis = -normal
+        made.ambience.windSpeed = 0.3
+        // Few layers, slid so the wind blows one way through the whole sphere.
+        made.ambience.layerAxis = simd_normalize(simd_cross(normal, SIMD3(0, 0.3, 1)))
+        made.ambience.layers = 0.5
+        made.ambience.layerPhase = SIMD2(repeating: .pi / 2)
+        for _ in 0..<480 {
+            let commands = try #require(made.makeCommandBuffer())
+            made.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        let step = try #require(made.lastStep)
+        #expect(step.fold.x == 0.5)
+        var bins = [Float](repeating: 0, count: 40)
+        for p in try made.readPositions() {
+            let point = SIMD3(p.x, p.y, p.z)
+            let pick = p.w * 104.729 - (p.w * 104.729).rounded(.down)
+            let bin = Int(((simd_dot(point, normal) + 0.2) / 0.01).rounded(.down))
+            guard pick < step.fold.x, bins.indices.contains(bin) else { continue }
+            bins[bin] += 1
+        }
+        let mean = bins.reduce(0, +) / Float(bins.count)
+        print("MIRROR folded across its plane \(bins)")
+        #expect(bins.max()! < 3 * mean, "most \(bins.max()!) against a mean of \(mean)")
+    }
+
+    /// The normal of the mirror's plane that splits the camera's view left from right, from
+    /// the last step's view with the aim's shift taken off, as the fold finds it.
+    static func foldNormal(_ renderer: FlockRenderer) throws -> SIMD3<Float> {
+        let step = try #require(renderer.lastStep)
+        let view = step.viewProjection
+        let columns = [view.columns.0, view.columns.1, view.columns.2]
+        return simd_normalize(SIMD3(columns.map { $0.x - step.body.y * $0.w }))
+    }
+
     /// The share of lit particles whose color is saturated, and the mean light.
     static func colors(_ lights: [SIMD4<Float>]) -> (saturated: Float, mean: SIMD3<Float>) {
         var saturated: Float = 0

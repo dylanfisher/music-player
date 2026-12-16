@@ -586,54 +586,7 @@ enum FlockShaders {
             return x - spacing * rint(x / spacing);
         }
 
-        // Where `p` folds to in the mirror's symmetry (ADR 0248), in the camera's frame so the
-        // symmetry faces the screen: across the plane that splits it left from right, then
-        // top from bottom, then near from far, or into one sector of a turn about the line
-        // of sight, a kaleidoscope; `back` takes what was worked out there back.
-        struct Fold {
-            float3 p;
-            float3x3 back;
-        };
-
-        static Fold foldOf(float3 p, constant FlockUniforms &u) {
-            // The view-projection's first two rows are the camera's right and up, scaled, once
-            // the aim's shift (`u.body.yz`) is taken off them.
-            float4x4 m = u.viewProjection;
-            for (int i = 0; i < 3; i++) {
-                m[i][0] -= u.body.y * m[i][3];
-                m[i][1] -= u.body.z * m[i][3];
-            }
-            float3 b = normalize(float3(m[0][0], m[1][0], m[2][0]));
-            float3 c = normalize(float3(m[0][1], m[1][1], m[2][1]));
-            float3 a = cross(b, c);
-            float3x3 frame = float3x3(b, c, a);
-            float3 local = transpose(frame) * p;
-            float3x3 undo = float3x3(1.0);
-            uint planes = uint(u.fold.y);
-            if (planes == 0u) {
-                float sector = 2.0 * M_PI_F / max(u.fold.z, 2.0);
-                float angle = atan2(local.y, local.x);
-                float turn = -sector * floor(angle / sector);
-                float co = cos(turn);
-                float si = sin(turn);
-                float2x2 rotate = float2x2(float2(co, si), float2(-si, co));
-                local.xy = rotate * local.xy;
-                undo = float3x3(float3(co, -si, 0), float3(si, co, 0), float3(0, 0, 1));
-            } else {
-                for (uint plane = 0; plane < min(planes, 3u); plane++) {
-                    if (local[plane] < 0.0) {
-                        local[plane] = -local[plane];
-                        undo[plane][plane] = -1.0;
-                    }
-                }
-            }
-            Fold fold;
-            fold.p = frame * local;
-            fold.back = frame * undo * transpose(frame);
-            return fold;
-        }
-
-        // The haze's banks (ADR 0248, 99j): a density field of a few cells, four plane waves
+        \(FlockFoldShaders.source)// The haze's banks (ADR 0248, 99j): a density field of a few cells, four plane waves
         // along tetrahedral ways in the frame of the haze's wind and layers, which turn over
         // minutes, their phases sliding. A particle steers up the field's slope toward where
         // it is high, `u.bank.z` and over, where it stops, so the banks fill evenly instead
@@ -695,7 +648,7 @@ enum FlockShaders {
             float3x3 back = float3x3(1.0);
             float3 q = p;
             if (folded) {
-                Fold fold = foldOf(p, u);
+                Fold fold = foldOf(p, identity, u);
                 q = fold.p;
                 back = fold.back;
             }
