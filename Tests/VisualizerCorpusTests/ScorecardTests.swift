@@ -6,7 +6,7 @@ import Testing
 /// The scorecard's bands, its baseline and what a run prints (ADR 0273).
 struct ScorecardTests {
     @Test func aPlantedFigureOutsideItsBandIsFlagged() {
-        let row: Scorecard.Row = ["bursts a minute": 0.5, "strobe share": 0]
+        let row: Scorecard.Row = ["bursts a minute": 0.5, "hard-beat share": 0]
         let calm = ScorecardReport.findings(
             ["calm": row], characters: ["calm": .calm], definitions: Scorecard.director,
             baseline: nil)

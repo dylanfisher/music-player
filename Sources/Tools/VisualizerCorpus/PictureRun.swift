@@ -91,6 +91,7 @@ struct PictureRun {
             .uncausedRuns: Double(flicker.failures.count),
             .motion: Double(MotionCurve.median(curve.motion)), .stuck: curve.stuckShare,
             .jumps: Double(jumps.count) / minutes, .flicker: curve.flickerShare,
+            .frameFlicker: LightFlicker.wholeFrame(curve.light, framesPerSecond: framesPerSecond),
             .followsPeak: follows.peak, .followsLag: follows.lag * 1000,
             .onsetsMoved: follows.onsetsMoved, .movesOnset: follows.movesOnset,
         ]

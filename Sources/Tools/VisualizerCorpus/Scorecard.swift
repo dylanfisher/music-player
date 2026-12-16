@@ -11,7 +11,10 @@ enum Scorecard {
         case longestWithoutLook = "longest without a look (s)"
         case bursts = "bursts a minute"
         case comets = "comets a minute"
-        case strobe = "strobe share"
+        case hardBeat = "hard-beat share"
+        case pumps = "pumps a second"
+        case shocks = "mid and high shocks a second"
+        case sparkles = "hat sparkles a second"
         case cuts = "cuts a minute"
         case planned = "planned a minute"
         case onShape = "on shape share"
@@ -48,6 +51,8 @@ enum Scorecard {
         case stuck = "stuck share"
         case jumps = "jumps a minute"
         case flicker = "flicker share"
+        case frameFlicker = "frame flicker"
+        case cellBlinks = "cell blinks a second"
         case followsPeak = "follows r"
         case followsLag = "follows lag (ms)"
         case onsetsMoved = "onsets moved share"
@@ -114,7 +119,14 @@ enum Scorecard {
             figure: .longestWithoutLook, side: .director, band: calm(0...300, else: 0...180)),
         Definition(figure: .bursts, side: .director, band: calm(0...0.1, else: 0...1.5)),
         Definition(figure: .comets, side: .director, band: calm(0...0.5, else: 0...2)),
-        Definition(figure: .strobe, side: .director, band: calm(0...0.01, else: 0...0.6)),
+        // The share of the track the look asks for the hard beat's strobe, which follows the
+        // track's hardness; it measures no flicker (ADR 0402), so it has no band.
+        Definition(figure: .hardBeat, side: .director, band: always(nil)),
+        // What lights single particles or the frame on the beat, without the GPU: the
+        // picture's `frameFlicker` and `cellBlinks` measure what they do (ADR 0402).
+        Definition(figure: .pumps, side: .director, band: always(nil)),
+        Definition(figure: .shocks, side: .director, band: always(nil)),
+        Definition(figure: .sparkles, side: .director, band: always(nil)),
         Definition(figure: .cuts, side: .director, band: calm(0...3, else: 0...30)),
         Definition(figure: .planned, side: .director, band: always(nil)),
         Definition(figure: .onShape, side: .director, band: always(0.15...0.9)),
@@ -145,7 +157,10 @@ enum Scorecard {
         }
         let starts = recorder.looks.map(\.seconds) + [run.seconds]
         let longest = zip(starts, starts.dropFirst()).map { $1 - $0 }.max() ?? run.seconds
-        let strobe = run.causes.filter { $0.kind == .strobe }.reduce(0) { $0 + $1.end - $1.start }
+        let hardBeat = run.causes.filter { $0.kind == .strobe }.reduce(0) {
+            $0 + $1.end - $1.start
+        }
+        let seconds = max(run.seconds, 1e-6)
         let held = recorder.showings.reduce(0) { $0 + $1.held }
         let hue = recorder.hueSeconds.values.reduce(0, +)
         var figures: [Figure: Double] = [
@@ -153,7 +168,10 @@ enum Scorecard {
             .longestWithoutLook: longest,
             .bursts: count(.burst) / minutes,
             .comets: count(.comet) / minutes,
-            .strobe: strobe / max(run.seconds, 1e-6),
+            .hardBeat: hardBeat / seconds,
+            .pumps: count(.pump) / seconds,
+            .shocks: count(.shock) / seconds,
+            .sparkles: count(.sparkle) / seconds,
             .cuts: count(.camera) / minutes,
             .planned: count(.planned) / minutes,
             .onShape: held / max(run.seconds, 1e-6),

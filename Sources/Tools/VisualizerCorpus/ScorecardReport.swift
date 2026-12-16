@@ -86,7 +86,10 @@ enum ScorecardReport {
             "longest " + value(.longestWithoutLook, "%.0f s"),
             "bursts/min " + value(.bursts, "%.2f"),
             "comets/min " + value(.comets, "%.2f"),
-            "strobe " + value(.strobe, "%.0f%%", 100),
+            "hard beat " + value(.hardBeat, "%.0f%%", 100),
+            "pumps/s " + value(.pumps, "%.1f"),
+            "shocks/s " + value(.shocks, "%.1f"),
+            "sparkles/s " + value(.sparkles, "%.1f"),
             "cuts/min " + value(.cuts, "%.1f"),
             "shape " + value(.onShape, "%.0f%%", 100) + " in " + value(.showings, "%.0f")
                 + " (" + value(.countedShowings, "%.0f%%", 100) + " count, form "

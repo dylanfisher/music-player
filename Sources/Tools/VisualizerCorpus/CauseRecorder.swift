@@ -69,6 +69,15 @@ struct CauseRecorder {
         if DirectorTrace.isOnset(kick, after: lastKick), direction.kick > Self.hitWeight {
             instant(.hit, String(format: "%.2f", direction.kick))
         }
+        // The pump follows the low onset the renderer reads: the beat clock's ticks while it is
+        // locked, and each low onset, the heard kick's or the band's, while it isn't.
+        let locked = trace.isLocked && direction.lowOnset != nil
+        let ticked = locked && trace.beatPhase < lastPhase
+        if ticked || (!trace.isLocked && DirectorTrace.isOnset(kick, after: lastKick)) {
+            let depth = pumpDepth(direction)
+            if depth >= Self.pumpOver { instant(.pump, String(format: "%.2f", depth)) }
+        }
+        lastPhase = trace.beatPhase
         lastKick = kick
         for (group, name) in [(1, "mid"), (2, "high")]
         where DirectorTrace.isOnset(features.onsets[group], after: lastOnsets[group])
@@ -77,12 +86,9 @@ struct CauseRecorder {
             instant(.shock, String(format: "%@ %.2f", name, direction.shockScale))
         }
         lastOnsets = features.onsets
-        // The low onset the renderer's pump follows is the beat clock's only while it's locked.
-        if trace.isLocked, trace.beatPhase < lastPhase, direction.lowOnset != nil {
-            let depth = pumpDepth(direction)
-            if depth >= Self.pumpOver { instant(.pump, String(format: "%.2f", depth)) }
+        if direction.hatSparkle > 0 {
+            instant(.sparkle, String(format: "%.2f", direction.hatSparkle))
         }
-        lastPhase = trace.beatPhase
         if let lookStarted {
             close(.look, at: seconds)
             states[.look] = (seconds, lookStarted, 0)

@@ -206,7 +206,9 @@ enum CorpusSheets {
         let planned = plan(moments, trackSeconds: trackSeconds, framesPerSecond: framesPerSecond)
         var sheet: [ContactSheet.Still] = []
         var index =
-            "file\tseconds\tmoment\tkind\tlabel\tdrawn\tlook\tsection\tleads\tfog\tlit\tsharp\n"
+            "file\tseconds\tmoment\tkind\tlabel\tdrawn\tlook\tsection\tleads\tfog\tlit\tsharp\t"
+            + "frame flicker\tcell blinks\n"
+        var flickers: [(frame: Double, cells: Double)] = []
         for (number, still) in planned.enumerated() {
             guard let image = stills[still.still] else {
                 throw CorpusError.badRender("no still at \(still.seconds) s")
@@ -237,9 +239,12 @@ enum CorpusSheets {
                     fog[still.still].map { String(format: "%.3f", $0) } ?? "-",
                     grids[still.still].map { String(format: "%.3f", $0.lit) } ?? "-",
                     descriptors[still.still].map { String(format: "%.3f", $0.sharpness) } ?? "-",
-                ].joined(separator: "\t") + "\n"
+                ].joined(separator: "\t")
+            let flicker = flicker(still, grids: grids, framesPerSecond: framesPerSecond)
+            flickers.append(flicker)
+            index += String(format: "\t%.3f\t%.4f\n", flicker.frame, flicker.cells)
             try writeStrip(
-                still, name: name, thumbs: thumbs, grids: grids, title: title,
+                still, name: name, thumbs: thumbs, grids: grids, flicker: flicker, title: title,
                 framesPerSecond: framesPerSecond, folder: folder)
         }
         for (page, image) in try ContactSheet.pages(sheet, title: title).enumerated() {
@@ -288,6 +293,13 @@ enum CorpusSheets {
             row[Scorecard.sheetsPrefix + Scorecard.Figure.fog.rawValue] =
                 fogs.reduce(0, +) / Double(fogs.count)
         }
+        if !flickers.isEmpty {
+            let n = Double(flickers.count)
+            row[Scorecard.sheetsPrefix + Scorecard.Figure.frameFlicker.rawValue] =
+                flickers.reduce(0) { $0 + $1.frame } / n
+            row[Scorecard.sheetsPrefix + Scorecard.Figure.cellBlinks.rawValue] =
+                flickers.reduce(0) { $0 + $1.cells } / n
+        }
         let mean = PictureDescriptors.mean(planned.compactMap { descriptors[$0.still] })
         if let mean { row.merge(Scorecard.row(mean, prefix: Scorecard.sheetsPrefix)) { $1 } }
         return Result(
@@ -295,10 +307,23 @@ enum CorpusSheets {
             renderSeconds: Date().timeIntervalSince(started), moments: moments)
     }
 
-    /// The strip of `still`: its frames' thumbnails and m(t) over the frames drawn for it.
+    /// The two flickers (`LightFlicker`, ADR 0402) over the frames drawn for `still`.
+    static func flicker(_ still: Planned, grids: [Int: LightGrid], framesPerSecond: Double)
+        -> (frame: Double, cells: Double)
+    {
+        let drawn = still.drawn.compactMap { grids[$0] }
+        return (
+            LightFlicker.wholeFrame(drawn.map(\.mean), framesPerSecond: framesPerSecond),
+            LightFlicker.cellBlinks(drawn, framesPerSecond: framesPerSecond)
+        )
+    }
+
+    /// The strip of `still`: its frames' thumbnails and m(t) over the frames drawn for it, with
+    /// its two flickers.
     static func writeStrip(
         _ still: Planned, name: String, thumbs: [Int: CGImage], grids: [Int: LightGrid],
-        title: String, framesPerSecond: Double, folder: URL
+        flicker: (frame: Double, cells: Double), title: String, framesPerSecond: Double,
+        folder: URL
     ) throws {
         var motion: [(Double, Float)] = []
         for frame in still.drawn.dropFirst() {
@@ -317,6 +342,8 @@ enum CorpusSheets {
         }
         let strip = try ContactSheet.strip(
             spaced: images(still.spaced), consecutive: images(still.consecutive), motion: motion,
+            figures: String(
+                format: "frame flicker %.2f, cell blinks %.3f/s", flicker.frame, flicker.cells),
             spacedSeconds: still.spaced.map { Double($0) / framesPerSecond },
             consecutiveSeconds: still.consecutive.map { Double($0) / framesPerSecond },
             title: "\(title)  \(ContactSheet.clock(still.seconds))  \(still.moment.kind.rawValue): "

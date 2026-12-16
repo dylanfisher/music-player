@@ -43,6 +43,8 @@ extension Scorecard {
         Definition(figure: .stuck, side: .picture, band: calm(0...0.2, else: 0...0.05)),
         Definition(figure: .jumps, side: .picture, band: always(0...1)),
         Definition(figure: .flicker, side: .picture, band: calm(0...0.2, else: 0...0.5)),
+        // Reported only until the owner's strobe moments give it a band (ADR 0402).
+        Definition(figure: .frameFlicker, side: .picture, band: always(nil)),
         Definition(figure: .followsPeak, side: .picture, band: always(nil)),
         Definition(figure: .followsLag, side: .picture, band: always(-20...100)),
         Definition(figure: .onsetsMoved, side: .picture, band: always(nil)),
@@ -94,6 +96,9 @@ extension Scorecard {
             Definition(figure: .empty, side: .picture, band: always(0...0.01), prefix: prefix),
             Definition(
                 figure: .emptyAfterStart, side: .picture, band: always(0...0), prefix: prefix),
+            // Over the frames drawn for each still, the mean of the stills' (ADR 0402).
+            Definition(figure: .frameFlicker, side: .picture, band: always(nil), prefix: prefix),
+            Definition(figure: .cellBlinks, side: .picture, band: always(nil), prefix: prefix),
         ]
     }
 

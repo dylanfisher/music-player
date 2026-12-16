@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 
+@testable import Analysis
 @testable import Choreography
 @testable import VisualizerCorpus
 
@@ -98,7 +99,8 @@ struct DirectorTimelineTests {
     }
 
     /// Each tick of the locked beat clock is a pump while the pump moves the light enough; not
-    /// when the clock isn't locked, nor when the kick's share is too small to pump.
+    /// when the clock isn't locked and no low onset rises, nor when the kick's share is too
+    /// small to pump.
     @Test func theBeatClocksTicksArePumpsWhileThePumpDrivesTheLight() {
         func pumps(locked: Bool, kick: Float) -> [Cause] {
             var causes = CauseRecorder(framesPerSecond: Self.framesPerSecond)
@@ -124,6 +126,36 @@ struct DirectorTimelineTests {
         #expect(pumped.first?.detail == "0.33")
         #expect(pumps(locked: false, kick: 1).isEmpty)
         #expect(pumps(locked: true, kick: 0.1).isEmpty)
+    }
+
+    /// With the clock not locked the pump follows the low onset, so each onset that rises is a
+    /// pump (ADR 0402), and each sparkle the director starts is a sparkle.
+    /// Mutation: logging pumps only on the locked clock's ticks, as before, logs none here.
+    @Test func anUnlockedLowOnsetIsAPumpAndEachSparkleIsLogged() {
+        var causes = CauseRecorder(framesPerSecond: Self.framesPerSecond)
+        for frame in 1...40 {
+            var direction = Direction(base: TuningValues())
+            direction.kick = 1
+            direction.hatSparkle = frame % 10 == 3 ? 0.5 : 0
+            // A low onset every fifth frame, decaying between.
+            let onset: Float = frame % 5 == 0 ? 1 : 0.1
+            let features = LiveFeatures(
+                bands: SIMD16(repeating: 0.5), level: 0.5, onsets: SIMD3(onset, 0, 0),
+                isTapped: true)
+            let trace = DirectorTrace(
+                formation: .sphere, palette: .hues, lookProgress: 1, intensity: 0.8, fast: 0,
+                traits: .neutral, isBreakdown: false, bpm: 0, isLocked: false, mids: 0,
+                spinRate: 0, keyPull: 0)
+            causes.record(
+                seconds: Double(frame) / Self.framesPerSecond, features: features,
+                direction: direction, trace: trace, lookStarted: nil)
+        }
+        causes.finish(at: 4)
+        let pumps = causes.causes.filter { $0.kind == .pump }.map(\.start)
+        #expect(pumps == stride(from: 0.5, through: 4, by: 0.5).map { $0 })
+        let sparkles = causes.causes.filter { $0.kind == .sparkle }
+        #expect(sparkles.map(\.start) == [0.3, 1.3, 2.3, 3.3])
+        #expect(sparkles.first?.detail == "0.50")
     }
 
     @Test func theCausesNameTheBurstAndEachLook() throws {

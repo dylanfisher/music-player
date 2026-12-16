@@ -122,9 +122,10 @@ enum ContactSheet {
     static let chartHeight = 110
 
     /// A moment's strip: the spaced row, the consecutive row, and m(t) around them, with each
-    /// row's frames marked. `motion` is (seconds, m) of the frames drawn.
+    /// row's frames marked. `motion` is (seconds, m) of the frames drawn; `figures` is printed
+    /// under the chart.
     static func strip(
-        spaced: [CGImage], consecutive: [CGImage], motion: [(Double, Float)],
+        spaced: [CGImage], consecutive: [CGImage], motion: [(Double, Float)], figures: String,
         spacedSeconds: [Double], consecutiveSeconds: [Double], title: String
     ) throws -> CGImage {
         let width = StripPlan.frames * stripThumbWidth
@@ -181,7 +182,9 @@ enum ContactSheet {
         }
         context.strokePath()
         StillImage.label(
-            String(format: "m(t), top %.4f; blue: the spaced frames, orange: the consecutive", top),
+            String(
+                format: "m(t), top %.4f; blue: the spaced frames, orange: the consecutive; %@",
+                top, figures),
             in: context, x: 8, y: 4, size: 11, gray: 0.7)
         guard let image = context.makeImage() else { throw CorpusError.badImage("a strip") }
         return image

@@ -29,7 +29,7 @@
         "sheets white share" : 0.0777863779676693,
         "showings" : 13,
         "showings counted share" : 0.3076923076923077,
-        "strobe share" : 0.9977011494252874
+        "hard-beat share" : 0.9977011494252874
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -57,7 +57,7 @@
         "sheets white share" : 0.0036228770022432855,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -85,7 +85,7 @@
         "sheets white share" : 0.031865921876851645,
         "showings" : 1,
         "showings counted share" : 0.025641025641025605,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "02-vapourspace-breathe" : {
@@ -115,7 +115,7 @@
         "sheets white share" : 0.05343157316868504,
         "showings" : 11,
         "showings counted share" : 0.6363636363636364,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -143,7 +143,7 @@
         "sheets white share" : 2.9160201342567915e-05,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -171,7 +171,7 @@
         "sheets white share" : 0.0025004701375211102,
         "showings" : 1,
         "showings counted share" : 0.11363636363636365,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "03-tma3-incandescent" : {
@@ -201,7 +201,7 @@
         "sheets white share" : 0.09995938952152546,
         "showings" : 8,
         "showings counted share" : 1,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -229,7 +229,7 @@
         "sheets white share" : 0.0080564718406934,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -257,7 +257,7 @@
         "sheets white share" : 0.016662331845529454,
         "showings" : 1,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "04-peakgabber-untitled12" : {
@@ -287,7 +287,7 @@
         "sheets white share" : 0.07432055613026023,
         "showings" : 12,
         "showings counted share" : 1,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -315,7 +315,7 @@
         "sheets white share" : 0.00017701615191374753,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -343,7 +343,7 @@
         "sheets white share" : 0.013333529680967335,
         "showings" : 6,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "05-harry-hunt-c-u-soon" : {
@@ -394,7 +394,7 @@
         "sheets white share" : 0.09733691852953699,
         "showings" : 4,
         "showings counted share" : 0.75,
-        "strobe share" : 0,
+        "hard-beat share" : 0,
         "stuck share" : 0,
         "uncaused flash runs" : 5,
         "uncaused flashes a minute" : 10.229508196721312,
@@ -447,7 +447,7 @@
         "sheets white share" : 0.0032696901924080396,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0,
+        "hard-beat share" : 0,
         "stuck share" : 0,
         "uncaused flash runs" : 0,
         "uncaused flashes a minute" : 0,
@@ -500,7 +500,7 @@
         "sheets white share" : 0.03591111416204107,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0,
+        "hard-beat share" : 0,
         "stuck share" : 0,
         "uncaused flash runs" : 0,
         "uncaused flashes a minute" : 3.3442622950819665,
@@ -555,7 +555,7 @@
         "sheets white share" : 0.01864117122821833,
         "showings" : 9,
         "showings counted share" : 0.4444444444444444,
-        "strobe share" : 0,
+        "hard-beat share" : 0,
         "stuck share" : 0.012759360839494395,
         "uncaused flash runs" : 3,
         "uncaused flashes a minute" : 11.805389935606962,
@@ -608,7 +608,7 @@
         "sheets white share" : 0.0007518838515113077,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0,
+        "hard-beat share" : 0,
         "stuck share" : 0,
         "uncaused flash runs" : 0,
         "uncaused flashes a minute" : 0.42928690674934344,
@@ -661,7 +661,7 @@
         "sheets white share" : 0.010175491571710833,
         "showings" : 1,
         "showings counted share" : 0.06944444444444442,
-        "strobe share" : 0,
+        "hard-beat share" : 0,
         "stuck share" : 0.012759360839494395,
         "uncaused flash runs" : 1,
         "uncaused flashes a minute" : 0.6439303601240152,
@@ -695,7 +695,7 @@
         "sheets white share" : 0.06334481603485272,
         "showings" : 14,
         "showings counted share" : 1,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -723,7 +723,7 @@
         "sheets white share" : 0.0009252455445517699,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -751,7 +751,7 @@
         "sheets white share" : 0.005524218473289613,
         "showings" : 2,
         "showings counted share" : 0.16666666666666663,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "08-gottsching-mittelspiel" : {
@@ -781,7 +781,7 @@
         "sheets white share" : 0.06122715055773204,
         "showings" : 7,
         "showings counted share" : 0.5714285714285714,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -809,7 +809,7 @@
         "sheets white share" : 7.154246453534852e-05,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -837,7 +837,7 @@
         "sheets white share" : 0.003336932922882792,
         "showings" : 1,
         "showings counted share" : 0.0714285714285714,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "09-coolio-gangstas-paradise" : {
@@ -867,7 +867,7 @@
         "sheets white share" : 0.047167402880101385,
         "showings" : 6,
         "showings counted share" : 0.5,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -895,7 +895,7 @@
         "sheets white share" : 0.0002949509895794761,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -923,7 +923,7 @@
         "sheets white share" : 0.011214727252687837,
         "showings" : 0,
         "showings counted share" : 0.16666666666666663,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "10-pcb-delay-offset" : {
@@ -953,7 +953,7 @@
         "sheets white share" : 0.03496154432351057,
         "showings" : 11,
         "showings counted share" : 0.7272727272727273,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -981,7 +981,7 @@
         "sheets white share" : 0.0002899428681811325,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0.1388888888888889,
@@ -1009,7 +1009,7 @@
         "sheets white share" : 0.012868181061159611,
         "showings" : 1,
         "showings counted share" : 0.14393939393939392,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "11-led-zeppelin-black-dog" : {
@@ -1039,7 +1039,7 @@
         "sheets white share" : 0.04237255615925682,
         "showings" : 10,
         "showings counted share" : 0.8,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1067,7 +1067,7 @@
         "sheets white share" : 2.2335335441110715e-05,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -1095,7 +1095,7 @@
         "sheets white share" : 0.013648230038475498,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "12-nirvana-teen-spirit" : {
@@ -1125,7 +1125,7 @@
         "sheets white share" : 0.06358363875187933,
         "showings" : 8,
         "showings counted share" : 0.875,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1153,7 +1153,7 @@
         "sheets white share" : 0.0004119159644827841,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -1181,7 +1181,7 @@
         "sheets white share" : 0.021113394311844155,
         "showings" : 1,
         "showings counted share" : 0.09722222222222221,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "13-atcq-award-tour" : {
@@ -1211,7 +1211,7 @@
         "sheets white share" : 0.06922926370953064,
         "showings" : 9,
         "showings counted share" : 0.6666666666666666,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1239,7 +1239,7 @@
         "sheets white share" : 0.0009857621780611225,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -1267,7 +1267,7 @@
         "sheets white share" : 0.015289045092246552,
         "showings" : 2,
         "showings counted share" : 0.19047619047619047,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "14-mj-billie-jean" : {
@@ -1297,7 +1297,7 @@
         "sheets white share" : 0.059418238316928704,
         "showings" : 8,
         "showings counted share" : 0.625,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1325,7 +1325,7 @@
         "sheets white share" : 0.0009876031794452261,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -1353,7 +1353,7 @@
         "sheets white share" : 0.011043108938798007,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "15-miles-so-what" : {
@@ -1383,7 +1383,7 @@
         "sheets white share" : 0.04339117530581951,
         "showings" : 12,
         "showings counted share" : 0.6666666666666666,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1411,7 +1411,7 @@
         "sheets white share" : 0.00011221483032386459,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -1439,7 +1439,7 @@
         "sheets white share" : 0.00021713219589750837,
         "showings" : 3,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "16-nirvana-where-did-you-sleep" : {
@@ -1469,7 +1469,7 @@
         "sheets white share" : 0.03222667037698557,
         "showings" : 7,
         "showings counted share" : 0.7142857142857143,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1497,7 +1497,7 @@
         "sheets white share" : 0.0001889967461465858,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -1525,7 +1525,7 @@
         "sheets white share" : 0.013587754166413411,
         "showings" : 0,
         "showings counted share" : 0.1428571428571429,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "17-josh-wink-higher-state" : {
@@ -1555,7 +1555,7 @@
         "sheets white share" : 0.027853039700622268,
         "showings" : 17,
         "showings counted share" : 0.23529411764705882,
-        "strobe share" : 0.9975109418328822
+        "hard-beat share" : 0.9975109418328822
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1583,7 +1583,7 @@
         "sheets white share" : 0.0003853844973112537,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -1611,7 +1611,7 @@
         "sheets white share" : 0.008181762194199835,
         "showings" : 1,
         "showings counted share" : 0.01470588235294118,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "18-goldie-inner-city-life" : {
@@ -1641,7 +1641,7 @@
         "sheets white share" : 0.04543021491474519,
         "showings" : 15,
         "showings counted share" : 0.5333333333333333,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1669,7 +1669,7 @@
         "sheets white share" : 0.0001220741745730572,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -1697,7 +1697,7 @@
         "sheets white share" : 0.010330575699815478,
         "showings" : 2,
         "showings counted share" : 0.05490196078431375,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "19-parker-koko" : {
@@ -1727,7 +1727,7 @@
         "sheets white share" : 0.05906686133874411,
         "showings" : 7,
         "showings counted share" : 0.7142857142857143,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1755,7 +1755,7 @@
         "sheets white share" : 0.00038497055224566423,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -1783,7 +1783,7 @@
         "sheets white share" : 0.0034928863222541476,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "20-floyd-happiest-days" : {
@@ -1813,7 +1813,7 @@
         "sheets white share" : 0.07141646527452394,
         "showings" : 4,
         "showings counted share" : 1,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1841,7 +1841,7 @@
         "sheets white share" : 0.0004134076298214495,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -1869,7 +1869,7 @@
         "sheets white share" : 0.04110176871836302,
         "showings" : 0,
         "showings counted share" : 0.25,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "21-floyd-another-brick-2" : {
@@ -1899,7 +1899,7 @@
         "sheets white share" : 0.05745625590743332,
         "showings" : 9,
         "showings counted share" : 0.6666666666666666,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1927,7 +1927,7 @@
         "sheets white share" : 7.128271870929931e-05,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0.158311345646438,
@@ -1955,7 +1955,7 @@
         "sheets white share" : 0.01179737174670338,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "22-burial-archangel" : {
@@ -1977,7 +1977,7 @@
         "seconds to form by weight" : 3.85,
         "showings" : 5,
         "showings counted share" : 0.6,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -1997,7 +1997,7 @@
         "seconds to form by weight" : 0,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0.2516514627241271,
@@ -2017,7 +2017,7 @@
         "seconds to form by weight" : 0,
         "showings" : 2,
         "showings counted share" : 0.11428571428571432,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "23-edrush-mystery-machine" : {
@@ -2039,7 +2039,7 @@
         "seconds to form by weight" : 0,
         "showings" : 14,
         "showings counted share" : 0.6428571428571429,
-        "strobe share" : 0.9970497619269909
+        "hard-beat share" : 0.9970497619269909
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -2059,7 +2059,7 @@
         "seconds to form by weight" : 0,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -2079,7 +2079,7 @@
         "seconds to form by weight" : 3.2916666666666665,
         "showings" : 1,
         "showings counted share" : 0.24285714285714288,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "24-daft-punk-one-more-time" : {
@@ -2101,7 +2101,7 @@
         "seconds to form by weight" : 1,
         "showings" : 9,
         "showings counted share" : 0.5555555555555556,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -2121,7 +2121,7 @@
         "seconds to form by weight" : 0,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -2141,7 +2141,7 @@
         "seconds to form by weight" : 0.21666666666666856,
         "showings" : 0,
         "showings counted share" : 0.33333333333333326,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "25-kaito-release-your-body" : {
@@ -2163,7 +2163,7 @@
         "seconds to form by weight" : 0,
         "showings" : 15,
         "showings counted share" : 0.8,
-        "strobe share" : 0.996007469895035
+        "hard-beat share" : 0.996007469895035
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -2183,7 +2183,7 @@
         "seconds to form by weight" : 0,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -2203,7 +2203,7 @@
         "seconds to form by weight" : 0,
         "showings" : 4,
         "showings counted share" : 0.3454545454545455,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "26-basic-channel-quadrant-dub" : {
@@ -2225,7 +2225,7 @@
         "seconds to form by weight" : 1.691666666666606,
         "showings" : 17,
         "showings counted share" : 0.8235294117647058,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -2245,7 +2245,7 @@
         "seconds to form by weight" : 0,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -2265,7 +2265,7 @@
         "seconds to form by weight" : 5.684341886080802e-14,
         "showings" : 1,
         "showings counted share" : 0.07352941176470584,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "27-edrush-chubrub" : {
@@ -2287,7 +2287,7 @@
         "seconds to form by weight" : 3.2916666666666665,
         "showings" : 3,
         "showings counted share" : 0.3333333333333333,
-        "strobe share" : 0.990032818767473
+        "hard-beat share" : 0.990032818767473
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -2307,7 +2307,7 @@
         "seconds to form by weight" : 0,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -2327,7 +2327,7 @@
         "seconds to form by weight" : 0,
         "showings" : 3,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "28-edrush-full-force" : {
@@ -2349,7 +2349,7 @@
         "seconds to form by weight" : 1.3666666666666671,
         "showings" : 6,
         "showings counted share" : 0.8333333333333334,
-        "strobe share" : 0.9870869730345614
+        "hard-beat share" : 0.9870869730345614
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -2369,7 +2369,7 @@
         "seconds to form by weight" : 0,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -2386,7 +2386,7 @@
         "planned a minute" : 0,
         "showings" : 3,
         "showings counted share" : 0.5,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "30-edrush-wormhole" : {
@@ -2408,7 +2408,7 @@
         "seconds to form by weight" : 0,
         "showings" : 13,
         "showings counted share" : 0.7692307692307693,
-        "strobe share" : 0.9963942307692307
+        "hard-beat share" : 0.9963942307692307
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -2428,7 +2428,7 @@
         "seconds to form by weight" : 0,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -2448,7 +2448,7 @@
         "seconds to form by weight" : 0,
         "showings" : 1,
         "showings counted share" : 0.016483516483516425,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     },
     "31-beethoven-op74-presto" : {
@@ -2470,7 +2470,7 @@
         "seconds to form by weight" : 0,
         "showings" : 9,
         "showings counted share" : 0.8888888888888888,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "rerun" : {
         "bursts a minute" : 0,
@@ -2490,7 +2490,7 @@
         "seconds to form by weight" : 0,
         "showings" : 0,
         "showings counted share" : 0,
-        "strobe share" : 0
+        "hard-beat share" : 0
       },
       "seeds" : {
         "bursts a minute" : 0,
@@ -2510,7 +2510,7 @@
         "seconds to form by weight" : 2.0916666666666686,
         "showings" : 2,
         "showings counted share" : 0.11111111111111116,
-        "strobe share" : 0
+        "hard-beat share" : 0
       }
     }
   }

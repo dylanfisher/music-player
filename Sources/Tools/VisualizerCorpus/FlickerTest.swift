@@ -6,15 +6,15 @@ import Foundation
 /// with none inside a second fail the run.
 ///
 /// A cause covers a flash only when it is near in time and could make a flash that large. An
-/// onset (a hit, a shock, an accent) covers one flash, the first after it, and only of its
-/// reach: a shock is at one point, so it covers a small flash, and a hit covers more the harder
-/// the kick. The beat strobe covers a frame-wide flash only on an onset it can take, since it
+/// onset (a hit, a shock, a hat's sparkle, an accent) covers one flash, the first after it, and
+/// only of its reach: a shock is at one point and a sparkle scattered and small, so each covers
+/// a small flash, and a hit covers more the harder the kick. The beat strobe covers a frame-wide flash only on an onset it can take, since it
 /// flashes on the beat; it is on nearly all of a hard track, and without that it would excuse
 /// every flash there. A cut, a burst, a comet, a planned event, a phrase's event and a move of
 /// the director's light cover any flash in their reach of time; a macro-event or a takeover
 /// covers its arrival and its leaving, not all it lasts. A look easing in covers none: it eases
-/// (rule 4). The beat pump covers a flash just after a tick of the locked beat clock while it
-/// moves the brightness, named last so a flash an event meant is the event's. Uncaused flashes
+/// (rule 4). The beat pump covers a flash just after a beat it lights while it moves the
+/// brightness, named last so a flash an event meant is the event's. Uncaused flashes
 /// evenly spaced, as on a timer, stay uncaused and are named apart.
 enum FlickerTest {
     /// When a cause can cover a flash, in seconds from the cause, and how much of the frame.
@@ -54,7 +54,7 @@ enum FlickerTest {
             return Rule(
                 before: frameSlack, after: onsetSeconds,
                 reach: { min(hitReach + weight($0), 1) }, once: true)
-        case .shock:
+        case .shock, .sparkle:
             return Rule(
                 before: frameSlack, after: onsetSeconds, reach: { _ in shockReach }, once: true)
         case .accent:
@@ -153,7 +153,8 @@ enum FlickerTest {
                 && cause.start - rule.before <= flash.peak && flash.peak <= cause.end + rule.after
             {
                 let strobe =
-                    strobing && rule.once && cause.kind != .shock && flash.share >= strobeShare
+                    strobing && rule.once && ![.shock, .sparkle].contains(cause.kind)
+                    && flash.share >= strobeShare
                 guard strobe || flash.share <= rule.reach(cause) else { continue }
                 // A cause that covers many flashes first, so an onset is kept for the next one;
                 // of those the pump last, so an event that meant the flash is named.

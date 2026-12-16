@@ -6,7 +6,8 @@ import Foundation
 /// went off. What a flash may follow, and for how long after, is the matcher's to say.
 struct Cause: Equatable {
     enum Kind: String, CaseIterable {
-        /// The look asks for the beat strobe (Beat strobe, hard music).
+        /// The look asks for the beat strobe (Beat strobe, hard music): a hard beat, not a
+        /// measure of flicker (`LightFlicker` measures that).
         case strobe
         /// A low onset the flock follows, with the kick's weight.
         case hit
@@ -14,10 +15,13 @@ struct Cause: Equatable {
         case shock
         /// A bar's downbeat accent on the light.
         case accent
-        /// A tick of the locked beat clock while the beat pump moves the picture's brightness
-        /// by `CauseRecorder.pumpOver` or more, with its depth: the most the pump multiplies
-        /// the brightness by, less 1.
+        /// A beat the pump lights while it moves the picture's brightness by
+        /// `CauseRecorder.pumpOver` or more, with its depth: the most the pump multiplies the
+        /// brightness by, less 1. A tick of the beat clock while it is locked, a low onset
+        /// while it isn't.
         case pump
+        /// A hat's sparkle the director starts, with its size.
+        case sparkle
         /// The director's light moved by more than `CauseRecorder.lightStops` in an eighth of a
         /// second: a surge, a swell, a build's dimming.
         case light
