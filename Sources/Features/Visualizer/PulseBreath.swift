@@ -63,7 +63,7 @@ struct PulseBreath {
             thread float &glow
         ) {
             float4 shaped = float4(u.breath.x * p, 0.0);
-            if (u.pulse.x > 0.0) shaped.xyz += risePull(p, u);
+            if (u.pulse.x > 0.0) shaped.xyz += risePull(p, identity, u);
             if (u.release.x > 0.0) shaped += releaseThrow(p, identity, u);
             if (sparkled > 0.0) {
                 shaped.xyz += hatJolt(identity, u);

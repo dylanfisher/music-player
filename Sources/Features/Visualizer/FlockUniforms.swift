@@ -304,7 +304,8 @@ struct FlockUniforms {
     /// past the top speed, w the release's number; 0 for none; z unused.
     var release = SIMD4<Float>.zero
     /// xyz: the center the build's rise gathers the flock to and the release throws it from,
-    /// climbing along the camera's up (ADR 0325, `BuildRise.center`); w: unused.
+    /// climbing along the camera's up (ADR 0325, `BuildRise.center`); w: the drops' releases
+    /// started, which picks the gather's strengths (ADR 0392).
     var lift = SIMD4<Float>.zero
     /// The beat's breath (ADR 0357, `PulseBreath.uniform`): x the acceleration out from the
     /// center per unit of distance, y the swell's rate per unit of distance, for the speed it

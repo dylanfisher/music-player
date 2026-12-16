@@ -890,6 +890,32 @@ import simd
         #expect(affine < 0.25, "an affine map explains \(affine) of the moves")
     }
 
+    /// A build's gather (ADR 0392) draws each particle in by its own strength toward a point
+    /// of its own: 50 frames of a rise's pull, set on the steer pass, move the stored flock in
+    /// toward the center against the same run without it, but unevenly, so the best affine map
+    /// of where the particles were explains under 0.7 of their moves (0.60 here; 0.84 with
+    /// every particle pulled alike to the center). Fails if `risePull` pulls every particle
+    /// alike (strength 1 and no point of its own), a shrink of the whole body.
+    @Test func aBuildsGatherDrawsParticlesInEachByItsOwnStrength() throws {
+        func run(pulled: Bool) throws -> [SIMD3<Float>] {
+            let made = try renderer(particles: 16384)
+            try step(made, 300)
+            try step(made, 50) {
+                guard pulled else { return }
+                $0.steerUniforms = { u in u.pulse = SIMD4(BuildRise.gather * 0.8, 0, 0, 0) }
+            }
+            return try positions(made)
+        }
+        let gathered = try run(pulled: true)
+        let still = try run(pulled: false)
+        let moves = zip(gathered, still).map { $0 - $1 }
+        let inward = zip(moves, still).map { -simd_dot($0, simd_normalize($1)) }
+        let affine = HitStills.rigidity(moves, at: still).affine
+        #expect(
+            mean(inward) > 0.05 * FlockSpace.sphereRadius, "a mean move of \(mean(inward)) in")
+        #expect(affine < 0.7, "an affine map explains \(affine) of the moves")
+    }
+
     /// A director-heard hat's sparkle (ADR 0326) jolts a scattered share of the stored flock:
     /// at the middle of the jolt about `HatSparkle.share` of the particles have moved over a
     /// quarter of its most from the run with Hat Sparkle 0, which matches the run with no hat

@@ -483,7 +483,10 @@ extension FlockRenderer {
         uniforms.hat = hatSparkle.uniform(dt: dt)
         uniforms.release = BuildRise.release(direction?.release ?? 0, number: releases.count)
         uniforms.lift = BuildRise.center(
-            rise: direction?.rise ?? 0, release: direction?.release ?? 0, up: up)
+            rise: direction?.rise ?? 0, release: direction?.release ?? 0, up: up,
+            // The releases before this build's, so its gather keeps its strengths while the
+            // rise lets go after its own release starts.
+            releases: releases.count &- (releases.running ? 1 : 0))
     }
 
     /// The fountain jet's body under the panel's levers (ADR 0290): each lever scales its

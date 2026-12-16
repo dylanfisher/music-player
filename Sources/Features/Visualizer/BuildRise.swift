@@ -2,16 +2,25 @@ import Choreography
 
 /// The build's rise as `FlockUniforms.pulse` holds it (ADR 0325, rule 17): over a build the
 /// flock is pulled toward a center that climbs along the camera's up with the rise
-/// (`FlockUniforms.lift`), in proportion to each particle's distance from it, and wound about
-/// the line of sight, both growing with the rise, so the body draws in, climbs in the frame and
+/// (`FlockUniforms.lift`), in proportion to each particle's distance from it and to a strength
+/// of its own (ADR 0392), so the body is drawn in unevenly, not shrunk as one sheet, and wound
+/// about the line of sight, both growing with the rise, so the body draws in, climbs in the frame and
 /// turns faster toward the drop. At the drop the rise falls to 0 and the release throws the
 /// flock's particles out from the center, each its own way and strength, as hard as the rise
 /// had gathered it, easing out over two beats. Against the
 /// kick's wave and the snare's throw, which pass in a fraction of a second, it acts over the
 /// build's bars.
 enum BuildRise {
-    /// The pull toward the center at a rise of 1, in its distances a second squared.
+    /// The pull toward the center at a rise of 1, in its distances a second squared, on a
+    /// particle of the mean strength.
     static let gather: Float = 24
+    /// How far from the center, along each axis at most, the point a particle is drawn to
+    /// lies, in units: each its own (ADR 0392).
+    static let gatherAside: Float = 0.5
+    /// How far the gather's strengths spread about their mean of 1 (`spreadStrength`). Its
+    /// whole spread, or a point of its own a unit out, left the body no smaller after a build,
+    /// since most particles are pulled weakly, and the point's spread does more of the work.
+    static let gatherSpread: Float = 0.3
     /// The turn about the line of sight at a rise of 1, in radians a second squared, which the
     /// top speed holds to a turn of a steady pace.
     static let swirl: Float = 18
@@ -44,19 +53,25 @@ enum BuildRise {
 
     /// The lane for the center the rise gathers to and the release throws from: `up`, the
     /// camera's, times `lift` and the rise, or the release while it is larger, so the throw
-    /// starts where the build left the body and the center comes down as it eases out.
-    static func center(rise: Float, release: Float, up: SIMD3<Float>) -> SIMD4<Float> {
-        SIMD4(up * lift * min(max(rise, release, 0), 1), 0)
+    /// starts where the build left the body and the center comes down as it eases out; w the
+    /// drops' releases before this build's, `releases`, which picks the gather's strengths.
+    static func center(rise: Float, release: Float, up: SIMD3<Float>, releases: UInt32)
+        -> SIMD4<Float>
+    {
+        SIMD4(up * lift * min(max(rise, release, 0), 1), Float(releases % 4096))
     }
 
     static let source = """
-        // The acceleration the build's rise gives a particle at `p`: in toward the climbing
-        // center in proportion to its distance, and around the line of sight, which
-        // `u.noteShape` holds.
-        static float3 risePull(float3 p, constant FlockUniforms &u) {
+        // The acceleration the build's rise gives particle `identity` at `p`: in toward the
+        // climbing center in proportion to its distance and to its own strength (ADR 0392), and
+        // around the line of sight, which `u.noteShape` holds.
+        static float3 risePull(float3 p, uint identity, constant FlockUniforms &u) {
             float3 view = u.noteShape.xyz;
             float3 from = p - u.lift.xyz;
-            return -u.pulse.x * from + u.pulse.y * cross(view, from);
+            uint number = uint(u.lift.w);
+            float strength = spreadStrength(p, identity, number * 7883u + 31u, \(gatherSpread));
+            float3 own = \(gatherAside) * throwTurn(identity * 53u + number * 3001u);
+            return -u.pulse.x * strength * (from - own) + u.pulse.y * cross(view, from);
         }
 
         // The release's throw on particle `identity` at `p` (ADR 0387): xyz its push, out from

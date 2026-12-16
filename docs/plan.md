@@ -566,7 +566,11 @@ item's results:
     a fast clock, one breath over 2 beats under 0.4 s, no deeper (ADR 0380). The release,
     measured as a whole-flock scale (affine share 0.88 at the drop on 06 and 18), throws each
     particle its own way and strength as the snare does (ADR 0387): 0.14 to 0.19 there, its
-    size held.
+    size held. After a quality round read the drop as a zoom on about 10 of 30 tracks, the
+    burst's shock throws each particle its own way (ADR 0391; affine at its peak 0.66 to 0.22
+    on 11 at 98.0 s, 0.29 to 0.04 on 06, its move larger) and the build's gather draws each in
+    toward a point of its own (ADR 0392; 0.81 to 0.57 on 06, 0.98 to 0.26 on 11, the gather
+    held to a tenth smaller by its test).
 11. **The rest of the form as a body: partly landed.** Edge Swing (ADR 0330, 5aabe735) landed
     at default 0 because it softened the edge on calm music enough to fail `CellsClumpTests`;
     scaled by how far the music isn't calm, it is on at 1 (ADR 0374, b59a973c). Body Throw (ADR
