@@ -60,6 +60,15 @@ NAS or the library. Runs there read them only, through `scripts/remote`, and bri
 results. The app has no config on `mbp2021`, so the folder check there finds no watched or sync
 folder and says so; Caches and the checkout's copy are still fenced.
 
+**Amended 2026-12-15: seven more tracks, 37 in all.** The owner took 38 snapshot notes on
+eight tracks and confirmed them: "you can read the nas, add those". Vapourspace's "Breathe" was
+already id 02, so ids 32 to 38 are Andrés's "Genos Pimp Suite" and "Love Hurts", Caspa's
+"Bushido" remix, Emahoy's "The Homeless Wanderer", Vapourspace's "Steam" and "Worm", and
+Vladislav Delay's "Otan Osaa" (lots of lulls and crashes; the director reads a crash at 0:35 as
+a drop, which plan item 23 fixes). Each was copied with `./scripts/visualizer-corpus copy`, 152
+MB in all, and sent to `mbp2021` over its Tailscale name with `rsync -a`, the files alone, as
+on 2026-12-11. Their windows are the snapshots' moments. Their timelines ran with the others'.
+
 **A missing track fails the run** with its id and path. Nothing is skipped with a note.
 
 AGENTS.md's boundary names the copy: it reads the library, as the Discogs survey's runs do, and

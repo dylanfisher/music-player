@@ -683,6 +683,215 @@
           "why": "a run of the owner's marks"
         }
       ]
+    },
+    {
+      "id": "32-andres-genos-pimp-suite",
+      "source": "Andrés/Andrés/02 Genos Pimp Suite.flac",
+      "why": "\"Genos Pimp Suite\": house, three snapshots in its second half; the owner's snapshots, 2026-12-15.",
+      "character": "mixed",
+      "expectedReading": [
+        "dance"
+      ],
+      "windows": [
+        {
+          "startSeconds": 158.8,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 2:42.8"
+        },
+        {
+          "startSeconds": 172.8,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 2:56.8"
+        },
+        {
+          "startSeconds": 182.3,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 3:06.3"
+        }
+      ]
+    },
+    {
+      "id": "33-andres-love-hurts",
+      "source": "Andrés/Andrés/03 Love Hurts.flac",
+      "why": "\"Love Hurts\": a fast house track where the owner took 13 snapshots, on strobe, a swell after the beat stopped and hard edges; the owner's snapshots, 2026-12-15.",
+      "character": "mixed",
+      "expectedReading": [
+        "dance",
+        "songs"
+      ],
+      "windows": [
+        {
+          "startSeconds": 24.8,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 0:28.8"
+        },
+        {
+          "startSeconds": 56.2,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 1:00.2"
+        },
+        {
+          "startSeconds": 78.9,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 1:22.9"
+        },
+        {
+          "startSeconds": 109.5,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 1:53.5"
+        },
+        {
+          "startSeconds": 138.0,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 2:22.0"
+        },
+        {
+          "startSeconds": 237.1,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 4:01.1"
+        }
+      ]
+    },
+    {
+      "id": "34-caspa-bushido",
+      "source": "Caspa/Way Of The Dub (Caspa Rmx) _ Bushido (Caspa Rmx)/02 Bushido (Caspa Rmx).mp3",
+      "why": "Caspa's remix of \"Bushido\": dubstep, four snapshots; the owner's snapshots, 2026-12-15.",
+      "character": "hard",
+      "expectedReading": [
+        "breaksAndBass"
+      ],
+      "windows": [
+        {
+          "startSeconds": 14.0,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 0:18.0"
+        },
+        {
+          "startSeconds": 42.7,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 0:46.7"
+        },
+        {
+          "startSeconds": 61.3,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 1:05.3"
+        },
+        {
+          "startSeconds": 144.7,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 2:28.7"
+        }
+      ]
+    },
+    {
+      "id": "35-emahoy-homeless-wanderer",
+      "source": "Emahoy Tsegue Maryam Guebrou/Éthiopiques 21 - Piano Solo/01 The Homeless Wanderer.flac",
+      "why": "\"The Homeless Wanderer\": solo piano, one snapshot where the notes hit a small hard shape; the owner's snapshots, 2026-12-15.",
+      "character": "calm",
+      "expectedReading": [
+        "soloInstrument"
+      ],
+      "windows": [
+        {
+          "startSeconds": 53.3,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 0:57.3"
+        }
+      ]
+    },
+    {
+      "id": "36-vapourspace-steam",
+      "source": "Vapourspace/Sweep/03 Steam.flac",
+      "why": "\"Steam\": techno with a big drop, eight snapshots on color, camera dwell and elongated shapes; the owner's snapshots, 2026-12-15.",
+      "character": "mixed",
+      "expectedReading": [
+        "dance"
+      ],
+      "windows": [
+        {
+          "startSeconds": 14.399999999999999,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 0:18.4"
+        },
+        {
+          "startSeconds": 110.2,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 1:54.2"
+        },
+        {
+          "startSeconds": 142.0,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 2:26.0"
+        },
+        {
+          "startSeconds": 234.9,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 3:58.9"
+        },
+        {
+          "startSeconds": 262.6,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 4:26.6"
+        },
+        {
+          "startSeconds": 340.5,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 5:44.5"
+        },
+        {
+          "startSeconds": 346.9,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 5:50.9"
+        }
+      ]
+    },
+    {
+      "id": "37-vapourspace-worm",
+      "source": "Vapourspace/Sweep/04 Worm.flac",
+      "why": "\"Worm\": slower techno, one snapshot on particles whipping at the frame's edge; the owner's snapshots, 2026-12-15.",
+      "character": "mixed",
+      "expectedReading": [
+        "dance"
+      ],
+      "windows": [
+        {
+          "startSeconds": 29.0,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 0:33.0"
+        }
+      ]
+    },
+    {
+      "id": "38-vladislav-delay-otan-osaa",
+      "source": "Vladislav Delay/Demo(n) Tracks/01 Otan Osaa.flac",
+      "why": "\"Otan Osaa\": lots of lulls and crashes, which the director read as a drop at 0:40; five snapshots; the owner's snapshots, 2026-12-15.",
+      "character": "mixed",
+      "expectedReading": [
+        "ambient",
+        "breaksAndBass"
+      ],
+      "windows": [
+        {
+          "startSeconds": 35.9,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 0:39.9"
+        },
+        {
+          "startSeconds": 69.3,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 1:13.3"
+        },
+        {
+          "startSeconds": 159.2,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 2:43.2"
+        },
+        {
+          "startSeconds": 180.5,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 3:04.5"
+        }
+      ]
     }
   ]
 }

@@ -653,8 +653,10 @@ item's results:
       one wiring test that the button pauses and a Save leaves both files. The frame's capture
       is judged on one real snapshot. The folder joins AGENTS.md's Boundaries beside the
       marks, with an ADR.
-23. **The owner's snapshots, round 1: not started.** Its first fix, the flat bodies, is built
-    and unjudged; the eight tracks are not in the corpus yet.
+23. **The owner's snapshots, round 1: started.** Its first fix, the flat bodies' light (ADR
+    0396), landed: tone and depth, no sharp edge yet. The tracks are in the corpus (ids 32 to
+    38, and 02 for "Breathe"), with their timelines and a moments file each at the snapshots'
+    seconds.
 
 Detail, item by item (the numbers below are the build-order numbers):
 
