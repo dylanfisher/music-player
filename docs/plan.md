@@ -666,6 +666,16 @@ item's results:
     soft frames come from three things: a look with no shape, four million particles merging
     into felt (Grain at High Counts, ADR 0407, in the panel at 0), and a camera inside a body
     that fills the frame.
+    A spike at 4,000,000 tried three levers. The owner: "fine structure and focal shell look
+    best. fine structure in all cases looks better, and focal shell looks good on
+    `2026-12-15T20-12-28 (control, liked)`. fine structure looks better in the other examples
+    when the form is more amorphous." On Studio 1's "Green": "too long out of focus. the shapes
+    are intereseting, but on a sharp minimal techno song like this the shape needs to come back
+    into focus more often". Light by place showed nothing and is dropped. Fine structure (ADR
+    0416), on by default, thins the strands past 500,000 particles, bit for bit as before at or
+    under it: the soft sheets 0.073 to 0.119, the torus 0.090 to 0.125, the vortex and a field
+    still under 0.10. The focal shell (ADR 0417), directed, follows the body's depth and comes
+    back into focus on a phrase, or on sharp music a bar; a small gain in the stills.
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).

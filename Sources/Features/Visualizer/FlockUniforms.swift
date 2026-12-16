@@ -336,4 +336,7 @@ struct FlockUniforms {
     /// jitter the particles keep, y what the formations' pull is multiplied by; z and w unused;
     /// (1, 1, 0, 0) for none.
     var fine = SIMD4<Float>(1, 1, 0, 0)
+    /// The focal shell's band (ADR 0417, `FocalShell.band`): x its strength, y its middle's
+    /// depth from the eye, z its deviation, w the gain that keeps the total light; 0 for none.
+    var focal = SIMD4<Float>.zero
 }

@@ -649,6 +649,11 @@ extension Tune {
                 + "own depth, so loud music thins the flock out there instead of piling it on a "
                 + "hard sphere at the edge of the space. One showing in ten keeps the hard edge, "
                 + "and the director gives hard music the most. 0 keeps the hard edge throughout."
+        case .focalShell:
+            "How much the light gathers in a thin band through the flock's depth, the rest "
+                + "dimmed and the total kept, so one slice of a shape stands sharp. The director "
+                + "gives hard, sparse music and shapes the most and calm music little, and brings "
+                + "the band back into focus on a phrase, or on hard music a bar. 0 for none."
         case .fineStructure:
             "Past half a million particles, how much finer the strands, sheets and shells are "
                 + "drawn: the more particles, the less each wanders from its strand, so a dense "

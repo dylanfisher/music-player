@@ -28,6 +28,9 @@ final class OccupancyCount: @unchecked Sendable {
     let screen: MTLBuffer
     /// The flock's light in each of `reachBins` shells about the center.
     let radii: MTLBuffer
+    /// The flock's light in each of `FocalShell.depthBins` slabs across the view, about its
+    /// centre's depth, for the focal shell (ADR 0417).
+    let depths: MTLBuffer
     /// The cells whose centers lie inside the sphere, the count's whole.
     let sphereCells: Int
     private let lock = NSLock()
@@ -37,6 +40,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var lastContrast: Float?
     private var lastReach: Float?
     private var lastFog: Float?
+    private var lastDepths: [Float]?
     private weak var carrier: MTLCommandBuffer?
     /// The number of the last count begun.
     private var generation = 0
@@ -54,6 +58,12 @@ final class OccupancyCount: @unchecked Sendable {
             let radii = device.makeBuffer(
                 length: Self.reachBins * MemoryLayout<UInt32>.size, options: .storageModeShared)
         else { throw VisualizerError(description: "The GPU couldn't hold the flock's reach.") }
+        guard
+            let depths = device.makeBuffer(
+                length: FocalShell.depthBins * MemoryLayout<UInt32>.size,
+                options: .storageModeShared)
+        else { throw VisualizerError(description: "The GPU couldn't hold the flock's depths.") }
+        self.depths = depths
         self.buffer = buffer
         self.screen = screen
         self.radii = radii
@@ -75,6 +85,7 @@ final class OccupancyCount: @unchecked Sendable {
         buffer.contents().storeBytes(of: 0, as: UInt32.self)
         memset(screen.contents(), 0, screen.length)
         memset(radii.contents(), 0, radii.length)
+        memset(depths.contents(), 0, depths.length)
         return generation
     }
 
@@ -114,9 +125,12 @@ final class OccupancyCount: @unchecked Sendable {
         let reach = CameraFloor.reach(
             of: Array(UnsafeBufferPointer(start: shells, count: Self.reachBins)),
             width: FlockSpace.gridHalfWidth / Float(Self.reachBins))
+        let slabs = depths.contents().bindMemory(to: UInt32.self, capacity: FocalShell.depthBins)
+        let depthBins = (0..<FocalShell.depthBins).map { Float(slabs[$0]) }
         lock.lock()
         defer { lock.unlock() }
         guard number == generation else { return }
+        lastDepths = depthBins
         last = Float(occupied) / Float(sphereCells)
         lastLit = Float(lit) / Float(Self.screenCells)
         lastContrast = contrast
@@ -147,6 +161,14 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return lastReach
+    }
+
+    /// The last count's light by slab across the view (`depths`), or nil before the first is
+    /// read.
+    var depthBins: [Float]? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastDepths
     }
 
     /// The last count's fog (`CameraFloor.fog`), or nil before the first is read.

@@ -50,7 +50,7 @@ package enum Tune: String, CaseIterable {
         jetEntrainment, jetGirth, jetKink, jetBillows,
         terrainBend, terrainSaddle, terrainTwist, terrainWaves, terrainPulls, shapeProportions,
         bodyThrow,
-        edgeBand, fineStructure
+        edgeBand, fineStructure, focalShell
     case selfStir, orbPairing, orbFade,
         monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
@@ -438,6 +438,9 @@ package enum Tune: String, CaseIterable {
         // Past `FlockRenderer.grainCount` particles, how far the wander that thickens strands
         // and sheets shrinks with the count (ADR 0416); the director moves it a little.
         case .fineStructure: Self.number("Fine structure", .look, 0...1, 1)
+        // How much of the light the focal shell takes, which the director scales by the
+        // music and the look and pulls into focus on a phrase or a bar (ADR 0417).
+        case .focalShell: Self.number("Focal shell", .look, 0...1, 1)
         // What each showing's drawn structure of a calm lattice and calm columns is
         // multiplied by (ADR 0291).
         case .calmStructure: Self.number("Calm structure", .look, 0...1, 1)

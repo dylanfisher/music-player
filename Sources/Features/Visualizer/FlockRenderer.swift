@@ -229,6 +229,8 @@ final class FlockRenderer {
     var kickPush = KickPush()
     var thrownBody = ThrownBody()
     var snareThrow = SnareThrow()
+    /// The body's surfaces the focal shell's band is drawn on, eased (ADR 0417).
+    var focalBody: SIMD3<Float>?
     var pulseBreath = PulseBreath()
     var hatSparkle = HatSparkle()
     /// The drops' releases started, and whether one runs (ADR 0387).

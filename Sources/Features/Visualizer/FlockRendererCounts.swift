@@ -15,6 +15,7 @@ extension FlockRenderer {
         encoder.setBuffer(count.buffer, offset: 0, index: 1)
         encoder.setBuffer(count.screen, offset: 0, index: 2)
         encoder.setBuffer(count.radii, offset: 0, index: 3)
+        encoder.setBuffer(count.depths, offset: 0, index: 4)
         dispatchOverAtlas(encoder)
     }
 

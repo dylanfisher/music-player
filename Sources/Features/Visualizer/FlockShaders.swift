@@ -112,6 +112,7 @@ enum FlockShaders {
             float4 stereoSides, stereoPan;
             float4 nova;
             float4 fine;
+            float4 focal;
         };
 
         struct Orb {
@@ -139,6 +140,7 @@ enum FlockShaders {
         constant uint screenColumns = \(OccupancyCount.screenColumns);
         constant uint screenRows = \(OccupancyCount.screenRows);
         constant uint reachBins = \(OccupancyCount.reachBins);
+        \(FlockFocalShaders.source)
         // At the softest bound (`u.body.x` 1), how far inside the reach its spring starts, as
         // a share of the reach, and how much of its pull it gives up.
         constant float boundSoftStart = 0.35;
@@ -299,6 +301,7 @@ enum FlockShaders {
                                   device atomic_uint *occupied [[buffer(1)]],
                                   device atomic_uint *screen [[buffer(2)]],
                                   device atomic_uint *radii [[buffer(3)]],
+                                  device atomic_uint *depths [[buffer(4)]],
                                   uint2 pixel [[thread_position_in_grid]]) {
             uint cells = uint(u.grid.x);
             uint columns = uint(u.grid.y);
@@ -322,6 +325,8 @@ enum FlockShaders {
                     atomic_fetch_add_explicit(&screen[frame.y * screenColumns + frame.x],
                                               uint(density * 16.0 + 0.5),
                                               memory_order_relaxed);
+                    atomic_fetch_add_explicit(&depths[focalSlab(clip.w, u)],
+                                              uint(density * 16.0 + 0.5), memory_order_relaxed);
                 }
             }
             if (length(center) > u.bounds.x || density < u.hits.w) return;
@@ -560,7 +565,7 @@ enum FlockShaders {
             }
             // The brightness law: (k + 1) xᵏ of the particle's own number, whose mean is 1.
             float k = u.palette.w;
-            float law = (k + 1.0) * pow(max(stored.w, 1e-3), k);
+            float law = (k + 1.0) * pow(max(stored.w, 1e-3), k) * focalLight(depth, u);
             // Past `grainCount` particles, a share of them that many, by their own number, take
             // the light the rest give up by the grain's strength, so strands stay distinct
             // where a denser flock would merge them into felt (ADR 0407). At the count or

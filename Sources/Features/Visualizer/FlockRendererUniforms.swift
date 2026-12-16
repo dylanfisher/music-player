@@ -463,6 +463,8 @@ extension FlockRenderer {
         // (ADR 0416), after every stage that sets the pull.
         uniforms.fine = FineStructure.uniform(count: count, lever: t.float(.fineStructure))
         uniforms.form *= uniforms.fine.y
+        uniforms.focal = focalBand(
+            direction?.focal ?? .none, centre: uniforms.viewProjection.columns.3.w, dt: dt)
         return uniforms
     }
 
