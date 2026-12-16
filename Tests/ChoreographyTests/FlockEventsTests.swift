@@ -67,6 +67,43 @@ import simd
         #expect(started[1].shape.z < started[0].shape.z)
     }
 
+    /// High onsets rising every tenth of a second start shocks no more than
+    /// `FlockEvents.minorGapSeconds` apart, lit by `FlockEvents.minorLight` of a kick's of the
+    /// same size, while kicks as fast start a shock each (ADR 0403). Mutations: no gap starts
+    /// ten high shocks; a minor shock lit as a kick's reads the kick's light.
+    @Test func minorShocksAreSpacedAndLitLessThanAKicks() {
+        var tuning = TuningValues()
+        tuning[.minorShocks] = 1
+        var orbs = Orbs()
+        orbs.update(Self.quiet, at: 3)
+        func run(_ group: Int) -> (started: Int, light: Float) {
+            var events = FlockEvents()
+            events.advance(dt: Self.step, tuning: tuning)
+            events.follow(onsets: .zero, isTapped: true, orbs: orbs, dt: Self.step)
+            var (started, light): (Int, Float) = (0, 0)
+            for frame in 0..<60 {
+                var onsets = SIMD3<Float>.zero
+                onsets[group] = frame % 6 == 0 ? 1 : 0
+                events.follow(onsets: onsets, isTapped: true, orbs: orbs, dt: Self.step)
+                // A shock started this step has not widened yet.
+                let new = events.shapes.shocks.filter { $0.shape.z > 0 && $0.center.w == 0 }
+                if !new.isEmpty {
+                    started += 1
+                    light = max(light, new.map(\.shape.z).max() ?? 0)
+                }
+                events.advance(dt: Self.step, tuning: tuning)
+            }
+            return (started, light)
+        }
+        let kicks = run(0)
+        let highs = run(2)
+        #expect(kicks.started == 10, "\(kicks.started) kicks' shocks")
+        #expect(highs.started == 4, "\(highs.started) high shocks")
+        #expect(
+            abs(highs.light - FlockEvents.minorLight * kicks.light) < 1e-4,
+            "\(highs.light) against \(kicks.light)")
+    }
+
     /// The first step with something tapped only notes the onsets: a pulse still decaying from
     /// before isn't a new onset.
     @Test func theFirstTappedStepStartsNoShock() {

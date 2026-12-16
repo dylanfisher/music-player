@@ -50,6 +50,14 @@ package struct FlockEvents {
         now - before > minimumRise
     }
 
+    /// The least time between two onsets' shocks of the mid group, and of the high (ADR 0403):
+    /// a hat or a shaker rolling at 6 to 8 onsets a second lit a new shell on most frames'
+    /// neighbours, which read as particles flickering. The kick's group has none.
+    package static let minorGapSeconds: Float = 0.25
+    /// A mid or high onset's shock lights what it passes by this share of what a kick's of the
+    /// same size lights, so a minor shell glints where a kick's flashes; its push is the same.
+    static let minorLight: Float = 0.45
+
     private struct RunningShock {
         var center: SIMD3<Float>
         var age: Float
@@ -72,6 +80,9 @@ package struct FlockEvents {
         var life: Float = 0
         /// A burst's number, which picks each particle's strength and way (ADR 0391).
         var number: UInt32 = 0
+        /// The share of its light it gives what it passes: `minorLight` for a mid or high
+        /// onset's, 1 for any other.
+        var light: Float = 1
     }
 
     /// What a comet started with, kept while it runs (rule 3).
@@ -106,6 +117,8 @@ package struct FlockEvents {
     package init() {}
     private var lastOnsets = SIMD3<Float>.zero
     private var wasTapped = false
+    /// The seconds since each group's onsets last started shocks.
+    private var sinceShocks = SIMD3<Float>(repeating: .infinity)
     /// The values the last step used, which a start between steps reads.
     private var tuning = DirectedTuning(base: TuningValues(), direction: nil)
 
@@ -236,9 +249,11 @@ package struct FlockEvents {
     }
 
     /// Starts a shock at each orb whose onset rose since the last call, sized by the rise
-    /// times its group's share of `scales`, mid and high onsets' by the minor share too. A step of zero only notes the onsets, so a
-    /// pause doesn't keep up a backlog of beats, and so does the first step with something
-    /// tapped, where a pulse still decaying from before isn't a new onset.
+    /// times its group's share of `scales`, mid and high onsets' by the minor share too, and
+    /// lit by `minorLight` of a kick's; a mid or high onset within `minorGapSeconds` of its
+    /// group's last shocks starts none. A step of zero only notes the onsets, so a pause
+    /// doesn't keep up a backlog of beats, and so does the first step with something tapped,
+    /// where a pulse still decaying from before isn't a new onset.
     package mutating func follow(
         onsets: SIMD3<Float>, isTapped: Bool, orbs: Orbs, dt: Float,
         scales: SIMD3<Float> = SIMD3(repeating: 1)
@@ -248,13 +263,21 @@ package struct FlockEvents {
             wasTapped = isTapped
         }
         guard dt > 0, isTapped, wasTapped else { return }
+        sinceShocks += SIMD3(repeating: dt)
         for group in 0..<3 {
             let rise = onsets[group] - lastOnsets[group]
             guard Self.isOnset(onsets[group], after: lastOnsets[group]) else { continue }
-            let size = (group == 0 ? rise : rise * tuning.float(.minorShocks)) * scales[group]
+            let minor = group > 0
+            guard !minor || sinceShocks[group] >= Self.minorGapSeconds else { continue }
+            let size = (minor ? rise * tuning.float(.minorShocks) : rise) * scales[group]
             guard size > 0 else { continue }
+            sinceShocks[group] = 0
             for (index, orb) in orbs.orbs.enumerated() where orbs.onsets[index] == group {
-                startShock(at: orb.position, size: size)
+                place(
+                    started(
+                        RunningShock(
+                            center: orb.position, age: 0, size: size, isBurst: false,
+                            light: minor ? Self.minorLight : 1)))
             }
         }
     }
@@ -280,7 +303,7 @@ package struct FlockEvents {
             shocks[index] = Shock(
                 center: SIMD4(shock.center, shock.speed * shock.age),
                 shape: SIMD4(
-                    acceleration, shock.width, min(shock.size, 1) * fade,
+                    acceleration, shock.width, min(shock.size, 1) * fade * shock.light,
                     shock.isBurst ? -Float(shock.number % 4096 + 1) : 0))
         }
         // From outside the grid on one side to outside it on the other.

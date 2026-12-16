@@ -25,6 +25,8 @@ struct CauseRecorder {
     private var lights: [Float] = []
     private var lastKick: Float = 0
     private var lastOnsets = SIMD3<Float>.zero
+    /// The seconds each group last started a shock.
+    private var lastShocks = SIMD3<Double>(repeating: -.infinity)
     private var lastPhase: Float = 0
 
     /// A recorder for a director stepped at `framesPerSecond` with the panel's `base`.
@@ -79,11 +81,15 @@ struct CauseRecorder {
         }
         lastPhase = trace.beatPhase
         lastKick = kick
+        // As the renderer's shocks follow them: a group's onset within its gap of the last
+        // shock it started starts none.
         for (group, name) in [(1, "mid"), (2, "high")]
         where DirectorTrace.isOnset(features.onsets[group], after: lastOnsets[group])
             && direction.shockScale > Self.hitWeight
+            && seconds - lastShocks[group] >= Double(FlockEvents.minorGapSeconds) - 1e-6
         {
             instant(.shock, String(format: "%@ %.2f", name, direction.shockScale))
+            lastShocks[group] = seconds
         }
         lastOnsets = features.onsets
         if direction.hatSparkle > 0 {

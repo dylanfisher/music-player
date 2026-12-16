@@ -52,6 +52,8 @@ extension Director {
             ? KickWave.size(
                 strength: base.float(.hatSparkle), kick: direction.kick, giveWay: giveWay)
             : 0
+        direction.hatSparkleLight = HeardHat.share(
+            hardCut: TrackCharacter.smooth(shown.hardness, LookDirector.hardCuts))
     }
 
     /// The share of the flock a takeover, a macro-event, a field or a drop's move holds, which

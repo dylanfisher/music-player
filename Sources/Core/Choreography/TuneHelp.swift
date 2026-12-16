@@ -476,9 +476,10 @@ extension Tune {
                 + "the further the build had drawn it in, and settles over two beats. 0 throws "
                 + "none."
         case .hatSparkle:
-            "On each hat the drums tracker hears, a scattered share of the flock jumps a little "
-                + "way, each particle its own way, and back, lit as it goes. Larger on hard "
-                + "music, near nothing on calm. 0 jolts none."
+            "On a hat the drums tracker hears, at most one every 0.4 seconds, a scattered share "
+                + "of the flock jumps a little way, each particle its own way, and back, its "
+                + "light rising and fading. Larger on hard music, near nothing on calm, and dimmer "
+                + "on music that is loud but not hard. 0 jolts none."
         case .pulseBreath:
             "Where the beat is steady and no kick is heard, as on calm and medium music, the "
                 + "flock swells out on each beat and settles back before the next, never drawing in "

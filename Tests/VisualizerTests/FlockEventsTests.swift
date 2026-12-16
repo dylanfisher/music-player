@@ -979,6 +979,36 @@ import simd
             "\(share) of the flock moved over a quarter of \(most)")
     }
 
+    /// A sparkle's light rises and fades (ADR 0403): under half its brightest on its first
+    /// step, at its brightest after `HatSparkle.rise`, still over a third of it a fifth of a
+    /// second in, long after the jolt's force has stopped, and out, the sparkle ended, before
+    /// `HeardHat.gapSeconds`, so the director's next sparkle always starts. It falls by no more
+    /// than a tenth of its brightest a step at 60 a second.
+    /// Mutation: the light following the jolt's move, as before, is out within a tenth of a
+    /// second.
+    @Test func aSparklesLightRisesAndFades() {
+        var sparkle = HatSparkle()
+        sparkle.start(size: 1, light: 0.5)
+        let brightest = HatSparkle.light * 0.5
+        var lights: [Float] = []
+        var jolts: [Float] = []
+        for _ in 0..<Int((HeardHat.gapSeconds / Self.step).rounded()) {
+            sparkle.advance(dt: Self.step)
+            let lane = sparkle.uniform(dt: Self.step)
+            lights.append(lane.z)
+            jolts.append(abs(lane.x) + lane.w)
+        }
+        let at = { (seconds: Float) in lights[Int((seconds / Self.step).rounded()) - 1] }
+        #expect(lights[0] < 0.5 * brightest, "\(lights[0])")
+        #expect(abs(at(HatSparkle.rise) - brightest) < 0.05 * brightest)
+        #expect(at(0.2) > brightest / 3, "\(at(0.2))")
+        #expect(jolts[Int((0.2 / Self.step).rounded())...].allSatisfy { $0 == 0 })
+        #expect(lights.last == 0)
+        #expect(zip(lights, lights.dropFirst()).allSatisfy { $0 - $1 < 0.1 * brightest })
+        sparkle.start(size: 1, light: 1)
+        #expect(sparkle.uniform(dt: Self.step).y == 2, "the next hat's sparkle did not start")
+    }
+
     /// The pulse's breath (ADR 0357) reaches the steer pass through the director: on a low
     /// onset each beat of 0.5 s with no kick the tracker hears, the clock locks, and once the
     /// breath is whole and its swell at its most, the stored flock's mean distance from the

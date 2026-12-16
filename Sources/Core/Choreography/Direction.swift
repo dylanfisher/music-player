@@ -120,6 +120,9 @@ package struct Direction: Equatable {
     package var snareTwist: Float = 0
     /// The size of a hat's sparkle to start this frame, 0 for none (ADR 0326).
     package var hatSparkle: Float = 0
+    /// The share of its light a sparkle started this frame keeps, by the track's hardness: 1
+    /// on a hard track, `HeardHat.softShare` on one that is not (ADR 0403).
+    package var hatSparkleLight: Float = 1
     /// The pulse's breath (ADR 0327): x its size, 0 for none; y the breath's phase, 0 up to 1,
     /// over a beat or, on a fast clock, a few (ADR 0380); z the beat's length in seconds.
     package var breath = SIMD3<Float>.zero
