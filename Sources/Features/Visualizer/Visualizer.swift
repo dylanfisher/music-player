@@ -126,6 +126,8 @@ public final class Visualizer {
             view.takeSnapshot = { [weak self] in self?.takeSnapshot() }
             view.frameDrawn = { [weak self] now in self?.panel?.frameDrawn(now) }
             view.panelShown = { [weak self] in self?.panel?.window?.isVisible == true }
+            // A development build's long frames go to a file beside its snapshots too.
+            if let snapshots = self?.snapshots { view.logFrames(to: .beside(snapshots)) }
         }
         controller = made
         tuning.changed()

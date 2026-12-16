@@ -116,7 +116,7 @@ final class FlockRenderer {
     private let tonePipeline: MTLRenderPipelineState
     let countPipeline: MTLComputePipelineState
     /// The lines drawn tile by tile in compute (ADR 0251).
-    private var lineTiles: LineTiles?
+    private(set) var lineTiles: LineTiles?
     private(set) var trailTiles: LineTiles?
     /// Whether the lines may be drawn in compute: on an Apple GPU whose tiles could be made,
     /// or the tests' say.

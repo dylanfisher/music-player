@@ -142,6 +142,13 @@ extension LookStatus {
 }
 
 extension Director {
+    /// How many times the look changed, and the look's formation and palette, for the frame
+    /// journal (ADR 0423).
+    package var lookChanges: Int { looks.changes }
+    package var lookName: String {
+        "\(looks.look.formation.rawValue)/\(looks.look.palette.rawValue)"
+    }
+
     /// The look on screen and the change that brought it, as of the last step.
     package var lookStatus: LookStatus {
         LookStatus(

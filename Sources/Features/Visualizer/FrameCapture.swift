@@ -57,9 +57,8 @@ extension FlockRenderer {
             kinds: u.shapeKinds, weights: SIMD2(u.shapeWeights.x, u.shapeWeights.y),
             field: u.organicA.x > 0, mingle: u.mingle.y > 0)
         let ready = pipelines.steers.ready
-        let used =
-            [wanted, SteerKernel(wanted.variant, mingle: wanted.mingle)].first(where: ready.contains)
-            ?? SteerKernel(.plain)
+        let fallback = SteerKernel(wanted.variant, mingle: wanted.mingle)
+        let used = [wanted, fallback].first(where: ready.contains) ?? SteerKernel(.plain)
         return [
             "\(used.variant)", used.mingle ? "with a mingle" : nil, used.pinned.map { "\($0)" },
         ].compactMap { $0 }.joined(separator: " ")

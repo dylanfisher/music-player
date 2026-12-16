@@ -70,8 +70,8 @@ final class DisplayTicks: FrameTicks {
     /// was just made, a display `woke`, the window moved to another display, or its display's
     /// refresh changed, `refreshed`. A link running when its display slept isn't documented to
     /// resume on its own; any other change of the screens, as each step of the brightness is,
-    /// leaves it ticking.
-    func displaysChanged(woke: Bool, refreshed: Bool) {
+    /// leaves it ticking. Returns whether it restarted the link.
+    @discardableResult func displaysChanged(woke: Bool, refreshed: Bool) -> Bool {
         var restart = woke || refreshed || moved
         moved = false
         if link == nil {
@@ -81,14 +81,15 @@ final class DisplayTicks: FrameTicks {
             } catch {
                 logger.error(
                     "nothing draws: \(String(describing: error), privacy: .public)")
-                return
+                return false
             }
-            guard let link else { return }
+            guard let link else { return false }
             if let display { link.follow(display: display) }
         }
-        guard restart, let link, let tick else { return }
+        guard restart, let link, let tick else { return false }
         link.stop()
         link.start(tick)
+        return true
     }
 }
 

@@ -66,6 +66,15 @@ final class FlockSteerPipelines: @unchecked Sendable {
         }
     }
 
+    /// How many kernels are ready and how many failed, for the frame journal (ADR 0423).
+    var counts: (ready: Int, failed: Int) {
+        lock.withLock {
+            var failed = 0
+            for case .failed in slots.values { failed += 1 }
+            return (readyKernels.count, failed)
+        }
+    }
+
     /// Whether every kernel is ready: none compiling, none failed.
     var isComplete: Bool { lock.withLock { readyKernels.count == SteerKernel.all.count } }
 

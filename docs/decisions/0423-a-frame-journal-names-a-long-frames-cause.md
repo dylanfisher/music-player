@@ -1,0 +1,56 @@
+# 0423. A frame journal names a long frame's cause
+
+- **Date:** 2026-12-16
+- **Status:** accepted
+
+## Context
+
+The owner: "i am seeing some songs have big frame drops for periods of 2-3 seconds at some
+points, intermittently. i see this on a variety of songs, and can't tell what the cause is."
+The stats line and the tuning panel's chart show that frames were slow, not why, and by the time
+the owner opens the panel the stall is over. A snapshot (ADR 0410) records the conditions at one
+frame the owner picked, not the seconds before a stall.
+
+## Decision
+
+**The frames keep a journal of their last seconds, and a long frame dumps the last 3 s of it**
+(`FrameJournal`, `FrameLog`, in `Sources/Core/Choreography/FrameJournal.swift`; fed by
+`FlockFrames`).
+
+- **The ring.** 1,024 entries, about 5 s of frames at 120 a second and the events between them,
+  allocated once; a frame costs one store. A frame entry holds the interval since the frame
+  before, its CPU time from its start to its commit, its wait for `nextDrawable`, the GPU time
+  the last completed handler reported, the density field's thinning, the particle count, the
+  headroom and how many times the look had changed. The GPU time is read from the sample the
+  frame already takes for `FrameStats`, so the journal adds no lock.
+- **The events,** stored as they happen on the frames' thread: a look change, with the look's
+  formation and palette; a map or its layers arriving, with the time `useMap`/`useLayers` took;
+  a screen change and whether the display link restarted (ADR 0422), posted from main; a
+  thinning step; a rebuild for a new particle count; the tile lists growing; a capture; and the
+  steer kernels' ready and failed counts when they change, read every 30 frames, since that read
+  takes the pipelines' lock.
+- **The trigger.** A frame whose interval is longer than 3 of the screen's intervals asks for a
+  dump of the entries of the last 3 s, at most once each 5 s, so a stall of 2 to 3 s gives one
+  dump from its first long frame and the next from inside it if it runs on. The first frame
+  after the window was hidden or closed isn't timed.
+- **The dump** is copied out of the ring on the frames' thread, the only allocation, once per
+  5 s at most, and written by `FrameLog` on a utility queue: to the unified log at notice,
+  public (it holds look names and numbers, no paths or tags), and in a development build, the
+  one that keeps snapshots, appended to `visualizer-frames.log` in the development folder,
+  beside `visualizer-snapshots/`. The file is opened to append and never rewritten, like the
+  marks (ADR 0274); AGENTS.md's Boundaries name it.
+
+The unified log (category `Choreography`) and the file show each dump: a line per entry, its
+time before the long frame in seconds, so what came just before the stall is at the bottom.
+
+## Consequences
+
+The next time the owner sees a stall, the cause is in the file without a snapshot or a
+reproduction: a map taken on the frames' thread, a link restart, a thinning step, a rebuild, a
+kernel compiled, or nothing of the frames' own, which points at the GPU (the GPU and CPU times)
+or the system (a long drawable wait with short frames).
+
+`FrameJournalTests` covers the ring, the trigger at 3 intervals, the rate limit, the dump's
+reach and wording, and the file only growing; each test fails under a named mutation (no rate
+limit, a trigger at one interval, a dump of the whole ring, a file opened to truncate). The
+feeding in `FlockFrames` has no test of its own.

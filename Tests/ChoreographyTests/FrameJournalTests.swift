@@ -1,0 +1,115 @@
+import Foundation
+import Testing
+
+@testable import Choreography
+
+/// The frame journal (ADR 0423): a ring of the last frames and events, a dump of the last 3 s
+/// after a frame longer than 3 of the screen's intervals, at most one each 5 s, and the file a
+/// development build appends the dumps to. The clock is the times the tests pass.
+@Suite struct FrameJournalTests {
+    private static let nominal = 1.0 / 60
+
+    private static func frame(_ interval: Double, look: Int = 0) -> FrameJournal.Frame {
+        FrameJournal.Frame(
+            interval: interval, cpu: 0.003, drawableWait: 0.0005, gpu: 0.006, thinning: 1,
+            particles: 4_000_000, headroom: 3.2, look: look)
+    }
+
+    /// Runs `seconds` of frames at the screen's interval from `start`, returning the dumps
+    /// asked for and the time of the last frame.
+    private static func steady(
+        _ journal: inout FrameJournal, from start: Double, seconds: Double
+    ) -> (dumps: Int, end: Double) {
+        var now = start
+        var dumps = 0
+        while now < start + seconds {
+            now += nominal
+            if journal.record(frame(nominal), at: now, nominal: nominal) != nil { dumps += 1 }
+        }
+        return (dumps, now)
+    }
+
+    /// Fails if the ring grows past its capacity or loses its order.
+    @Test func theRingKeepsTheLatestOldestFirst() {
+        var journal = FrameJournal()
+        for index in 0..<(FrameJournal.capacity + 100) {
+            journal.record(.rebuild(particles: index), at: Double(index))
+        }
+        let entries = journal.entries(since: -.infinity)
+        #expect(entries.count == FrameJournal.capacity)
+        #expect(entries.first?.entry == .event(.rebuild(particles: 100)))
+        #expect(entries.map(\.time) == entries.map(\.time).sorted())
+    }
+
+    /// A frame of 3 intervals or less asks for nothing; one longer asks for a dump. Fails if
+    /// the trigger is at a single interval or never.
+    @Test func onlyAFrameLongerThanThreeIntervalsAsksForADump() {
+        var journal = FrameJournal()
+        let (dumps, end) = Self.steady(&journal, from: 10, seconds: 4)
+        #expect(dumps == 0)
+        let three = journal.record(
+            Self.frame(3 * Self.nominal), at: end + 0.05, nominal: Self.nominal)
+        #expect(three == nil)
+        let longer = journal.record(Self.frame(0.2), at: end + 0.25, nominal: Self.nominal)
+        #expect(longer != nil)
+    }
+
+    /// A second long frame within 5 s of a dump asks for none; one after does. Fails if every
+    /// long frame dumps, or the limit never lifts.
+    @Test func dumpsComeAtMostOnceEachFiveSeconds() {
+        var journal = FrameJournal()
+        var (_, now) = Self.steady(&journal, from: 0, seconds: 4)
+        var dumps: [Bool] = []
+        for interval in [0.2, 4, 1.5] {
+            now += interval
+            let dump = journal.record(Self.frame(interval), at: now, nominal: Self.nominal)
+            dumps.append(dump != nil)
+        }
+        #expect(dumps == [true, false, true])
+    }
+
+    /// The dump holds the last 3 s, the events between the frames among them, and reads them
+    /// by name. Fails if it reaches further back, drops an event, or misnames one.
+    @Test func theDumpHoldsTheLastThreeSecondsAndNamesWhatHappened() throws {
+        var journal = FrameJournal()
+        journal.record(.look("cells/triad"), at: 1)
+        var (_, now) = Self.steady(&journal, from: 1, seconds: 4)
+        journal.record(.map(seconds: 0.085), at: now + 0.001)
+        journal.record(.screen(restarted: true), at: now + 0.002)
+        journal.record(.thinning(from: 1, to: 2), at: now + 0.003)
+        now += 0.3
+        let recorded = journal.record(Self.frame(0.3, look: 4), at: now, nominal: Self.nominal)
+        let dump = try #require(recorded)
+        #expect(dump.allSatisfy { now - $0.time <= FrameJournal.dumpSeconds })
+        // 2.7 s of frames before the long one, the three events and the long frame.
+        #expect(dump.count > 160 && dump.count < 170)
+        #expect(!dump.contains { $0.entry == .event(.look("cells/triad")) })
+        let text = FrameJournal.text(dump, end: now)
+        #expect(text.contains("map taken in 85.0 ms"))
+        #expect(text.contains("screen changed, link restarted"))
+        #expect(text.contains("thinning 1 to 2"))
+        #expect(
+            text.hasSuffix(
+                "  0.000 s frame 300.0 ms, cpu 3.0, wait 0.5, gpu 6.0, thinning 1, "
+                    + "4000000 particles, headroom 3.20, look 4"))
+    }
+
+    /// The development build's file only grows: a second dump is appended after the first.
+    /// Fails if a dump rewrites the file or isn't written.
+    @Test func theLogFileIsAppendedTo() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "frame-log-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let log = FrameLog(file: folder.appendingPathComponent(FrameLog.fileName))
+        let entries = [FrameJournal.Stamped(time: 9, entry: .event(.capture))]
+        for _ in 0..<2 {
+            let failed: (any Error)? = await withCheckedContinuation { done in
+                log.dump(entries, end: 10) { done.resume(returning: $0) }
+            }
+            #expect(failed == nil)
+        }
+        let text = try String(contentsOf: try #require(log.file), encoding: .utf8)
+        #expect(text.components(separatedBy: "a long frame at").count == 3)
+        #expect(text.components(separatedBy: " -1.000 s capture").count == 3)
+    }
+}

@@ -243,6 +243,11 @@ final class VisualizerView: MTKView {
         }
     }
 
+    /// Has the frames write their journal's dumps to `log` (ADR 0423).
+    func logFrames(to log: FrameLog) {
+        post(.frameLog(log))
+    }
+
     /// Writes `text` to the director's log.
     func note(_ text: String) {
         post(.note(text))
@@ -381,7 +386,9 @@ final class VisualizerView: MTKView {
             }
             headroom = screen.maximumExtendedDynamicRangeColorComponentValue
         }
-        ticks.displaysChanged(woke: woke, refreshed: refreshed)
+        let restarted = ticks.displaysChanged(woke: woke, refreshed: refreshed)
+        loop.post(.screen(restarted: restarted))
+        loop.flush()
     }
 
     /// After each frame main hears of: shows the stats line and the panel's readouts, and sends

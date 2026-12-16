@@ -1,0 +1,205 @@
+import Foundation
+import Log
+
+private let logger = moduleLogger()
+
+/// The last seconds of the visualizer's frames and what happened between them (ADR 0423), in a
+/// ring that never grows, so a frame costs one store. A frame whose interval is longer than
+/// `longIntervals` of the screen's asks for a dump of the last `dumpSeconds`, at most once each
+/// `dumpEverySeconds`, which names what came before it: a look change, a map that took long to
+/// take, a screen change that restarted the link, a thinning step, a rebuild, a tile list that
+/// grew, a capture, a steer kernel that became ready or failed.
+package struct FrameJournal: Sendable {
+    /// What a frame did: the seconds since the frame before, its CPU time from its start to its
+    /// commit, its wait for a drawable, the GPU's time of the last frame it reported, nil before
+    /// one, and what it drew with.
+    package struct Frame: Equatable, Sendable {
+        package var interval: Double
+        package var cpu: Double
+        package var drawableWait: Double
+        package var gpu: Double?
+        package var thinning: Int
+        package var particles: Int
+        package var headroom: Float
+        /// How many times the director's look had changed.
+        package var look: Int
+
+        package init(
+            interval: Double, cpu: Double, drawableWait: Double, gpu: Double?, thinning: Int,
+            particles: Int, headroom: Float, look: Int
+        ) {
+            (self.interval, self.cpu, self.drawableWait) = (interval, cpu, drawableWait)
+            (self.gpu, self.thinning, self.particles) = (gpu, thinning, particles)
+            (self.headroom, self.look) = (headroom, look)
+        }
+    }
+
+    package enum Event: Equatable, Sendable {
+        /// The director's look changed to the one named.
+        case look(String)
+        /// A map, or a map with its sound layers, arrived, and taking it took `seconds`.
+        case map(seconds: Double)
+        case layers(seconds: Double)
+        /// The screens changed, and whether the display link restarted (ADR 0422).
+        case screen(restarted: Bool)
+        case thinning(from: Int, to: Int)
+        /// The particles were made again for a new count.
+        case rebuild(particles: Int)
+        /// The tiles' lists grew to hold `entries` in all.
+        case tiles(entries: Int)
+        case capture
+        /// How many steer kernels are ready and how many failed, when either changed.
+        case kernels(ready: Int, failed: Int)
+    }
+
+    package enum Entry: Equatable, Sendable {
+        case frame(Frame)
+        case event(Event)
+    }
+
+    /// An entry and when it happened, on the frames' clock.
+    package struct Stamped: Equatable, Sendable {
+        package var time: Double
+        package var entry: Entry
+    }
+
+    /// About 5 s of frames at 120 a second, and the events between them.
+    package static let capacity = 1024
+    static let longIntervals = 3.0
+    static let dumpSeconds = 3.0
+    static let dumpEverySeconds = 5.0
+
+    private var ring = [Stamped](
+        repeating: Stamped(time: 0, entry: .event(.capture)), count: capacity)
+    private var next = 0
+    private var count = 0
+    private var lastDump = -Double.infinity
+
+    package init() {}
+
+    package mutating func record(_ event: Event, at time: Double) {
+        store(Stamped(time: time, entry: .event(event)))
+    }
+
+    /// Records `frame`, ended at `time`, and returns the dump it asks for: nil unless its
+    /// interval is longer than `longIntervals` of `nominal` and no dump was made in the
+    /// `dumpEverySeconds` before.
+    package mutating func record(_ frame: Frame, at time: Double, nominal: Double) -> [Stamped]? {
+        store(Stamped(time: time, entry: .frame(frame)))
+        guard frame.interval > Self.longIntervals * nominal,
+            time - lastDump >= Self.dumpEverySeconds
+        else { return nil }
+        lastDump = time
+        return entries(since: time - Self.dumpSeconds)
+    }
+
+    /// The entries at or after `start`, oldest first.
+    package func entries(since start: Double) -> [Stamped] {
+        let first = (next - count + Self.capacity) % Self.capacity
+        return (0..<count).map { ring[(first + $0) % Self.capacity] }.filter { $0.time >= start }
+    }
+
+    private mutating func store(_ stamped: Stamped) {
+        ring[next] = stamped
+        next = (next + 1) % Self.capacity
+        count = min(count + 1, Self.capacity)
+    }
+
+    /// `entries`, a dump ending at `end`, as lines: each entry's time before the end, a frame's
+    /// times in milliseconds and what it drew with, an event's name and values.
+    package static func text(_ entries: [Stamped], end: Double) -> String {
+        entries.map { stamped in
+            let ago = String(format: "%7.3f s ", stamped.time - end)
+            switch stamped.entry {
+            case .frame(let f):
+                return ago
+                    + String(
+                        format: "frame %.1f ms, cpu %.1f, wait %.1f, gpu %@, thinning %d, "
+                            + "%d particles, headroom %.2f, look %d",
+                        f.interval * 1000, f.cpu * 1000, f.drawableWait * 1000,
+                        f.gpu.map { String(format: "%.1f", $0 * 1000) } ?? "-", f.thinning,
+                        f.particles, f.headroom, f.look)
+            case .event(let event):
+                return ago + description(event)
+            }
+        }.joined(separator: "\n")
+    }
+
+    private static func description(_ event: Event) -> String {
+        switch event {
+        case .look(let name): "the look changed to \(name)"
+        case .map(let seconds): String(format: "map taken in %.1f ms", seconds * 1000)
+        case .layers(let seconds): String(format: "layers taken in %.1f ms", seconds * 1000)
+        case .screen(let restarted): "screen changed, link \(restarted ? "restarted" : "kept")"
+        case .thinning(let from, let to): "thinning \(from) to \(to)"
+        case .rebuild(let particles): "rebuilt for \(particles) particles"
+        case .tiles(let entries): "tile lists grew to \(entries) entries"
+        case .capture: "capture"
+        case .kernels(let ready, let failed): "steer kernels: \(ready) ready, \(failed) failed"
+        }
+    }
+}
+
+/// Where a frame journal's dumps go (ADR 0423): the unified log, at notice, and in a
+/// development build `visualizer-frames.log` in the development folder, beside the snapshots'
+/// folder, which only grows: each dump is appended, nothing in it rewritten. Each dump is
+/// written on a queue of its own, off the frames' thread, in the order asked.
+package struct FrameLog: Sendable {
+    package static let fileName = "visualizer-frames.log"
+    private static let queue = DispatchQueue(label: "FrameLog", qos: .utility)
+
+    /// The file appended to, nil for the unified log alone.
+    package let file: URL?
+
+    package init(file: URL?) {
+        self.file = file
+    }
+
+    /// The log beside `snapshots`' folder.
+    package static func beside(_ snapshots: VisualizerSnapshots) -> FrameLog {
+        FrameLog(
+            file: snapshots.folder.deletingLastPathComponent().appendingPathComponent(
+                fileName, isDirectory: false))
+    }
+
+    /// Writes the dump `entries`, ending at the long frame at `end`, taken at `taken`, then
+    /// calls `done` with what went wrong, if anything, on the queue.
+    package func dump(
+        _ entries: [FrameJournal.Stamped], end: Double, taken: Date = Date(),
+        then done: @escaping @Sendable ((any Error)?) -> Void = { _ in }
+    ) {
+        let file = file
+        Self.queue.async {
+            let text =
+                "a long frame at \(taken.formatted(.iso8601)), the last "
+                + "\(Int(FrameJournal.dumpSeconds)) s:\n" + FrameJournal.text(entries, end: end)
+            logger.notice("\(text, privacy: .public)")
+            guard let file else { return done(nil) }
+            do {
+                try Self.append(text + "\n\n", to: file)
+                done(nil)
+            } catch {
+                let problem = String(describing: error)
+                logger.error("couldn't append to the frame log: \(problem, privacy: .private)")
+                done(error)
+            }
+        }
+    }
+
+    /// Appends `text` to `file`, made if it isn't there; opened to append, so nothing already
+    /// in it can be overwritten.
+    private static func append(_ text: String, to file: URL) throws {
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let descriptor = open(file.path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
+        guard descriptor >= 0 else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: file.path])
+        }
+        defer { close(descriptor) }
+        let bytes = Array(text.utf8)
+        let written = bytes.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
+        guard written == bytes.count else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: file.path])
+        }
+    }
+}
