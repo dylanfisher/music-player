@@ -65,12 +65,8 @@ enum BuildRise {
         static float4 releaseThrow(float3 p, uint identity, constant FlockUniforms &u) {
             uint number = uint(u.release.w);
             float3 out = p - u.lift.xyz;
-            uint seed = identity * 43u + number * 5003u;
-            // A point in a cube, not `inBall`, whose `sin` and `cos` put the light on a kernel
-            // pinned to a form and on the rebuilt one two units apart (ADR 0363).
-            float3 turn =
-                2.0 * float3(random01(seed), random01(seed + 1u), random01(seed + 2u)) - 1.0;
-            float3 way = out / max(length(out), 1e-4) + \(aside) * turn;
+            float3 way = out / max(length(out), 1e-4)
+                + \(aside) * throwTurn(identity * 43u + number * 5003u);
             float strength = throwStrength(p, identity, number * 7907u + 13u);
             return float4(u.release.x * strength * way, u.release.y * strength * length(way));
         }

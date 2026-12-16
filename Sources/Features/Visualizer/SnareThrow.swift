@@ -93,6 +93,19 @@ struct SnareThrow {
             return 3.0 * pick * pick * pick * pick * band;
         }
 
+        // A turn aside of a thrown particle's own, picked by `seed`: a point in the cube from
+        // -1 to 1 on each axis, not `inBall`, whose `sin` and `cos` put the light on a kernel
+        // pinned to a form and on the rebuilt one two units apart (ADR 0363, 0387).
+        static float3 throwTurn(uint seed) {
+            return 2.0 * float3(random01(seed), random01(seed + 1u), random01(seed + 2u)) - 1.0;
+        }
+
+        // `throwStrength` about a mean of 1, its spread by `spread`: 1 for every particle at
+        // 0, the whole spread at 1 (ADR 0391, 0392).
+        static float spreadStrength(float3 p, uint identity, uint seed, float spread) {
+            return 1.0 + spread * (throwStrength(p, identity, seed) / \(meanStrength) - 1.0);
+        }
+
         // How hard the snare's throw throws particle `identity` at `p` (ADR 0370).
         static float snareStrength(float3 p, uint identity, constant FlockUniforms &u) {
             return throwStrength(p, identity, uint(u.snareWay.w) * 7919u);
@@ -128,4 +141,7 @@ struct SnareThrow {
     /// What a particle's strength is multiplied by for its light, which is whole from 1: most
     /// particles are thrown a little, and lit by their strength alone the throw lit few.
     static let lit: Float = 4
+    /// The mean of `throwStrength` over the flock, 3 · 1/5 · 1/2: a push that keeps its mean
+    /// size with each particle its own strength divides that strength by it (ADR 0391, 0392).
+    static let meanStrength: Float = 0.3
 }

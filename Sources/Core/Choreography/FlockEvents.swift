@@ -6,7 +6,8 @@ package struct Shock: Equatable {
     package var center: SIMD4<Float>
     /// x: the outward acceleration at its shell, y: the shell's width, z: how far it lights
     /// what it passes, 0 for a slot with no shock, which the shaders skip; w: 0, or for a
-    /// kick's wave (ADR 0286) its front's speed, and then x is its amplitude (`wave`).
+    /// kick's wave (ADR 0286) its front's speed, and then x is its amplitude (`wave`), or for a
+    /// burst less its number and 1, which picks each particle's strength and way (ADR 0391).
     package var shape: SIMD4<Float>
 
     package static let none = Shock(center: .zero, shape: .zero)
@@ -69,6 +70,8 @@ package struct FlockEvents {
         var width: Float = 0
         var kick: Float = 0
         var life: Float = 0
+        /// A burst's number, which picks each particle's strength and way (ADR 0391).
+        var number: UInt32 = 0
     }
 
     /// What a comet started with, kept while it runs (rule 3).
@@ -118,7 +121,9 @@ package struct FlockEvents {
     package mutating func startBurst(size: Float) {
         guard size > 0 else { return }
         let center = randomInBall() * tuning.float(.eventAim)
-        place(started(RunningShock(center: center, age: 0, size: size, isBurst: true)))
+        place(
+            started(
+                RunningShock(center: center, age: 0, size: size, isBurst: true, number: started)))
         burst = (0, size, false, tuning.float(.burstSeconds))
     }
 
@@ -134,7 +139,8 @@ package struct FlockEvents {
         let center = randomInBall() * tuning.float(.eventAim)
         guard let slot = slot(own: { $0.isParting || $0.isShake }) else { return }
         shocks[slot] = started(
-            RunningShock(center: center, age: 0, size: size, isBurst: true, isShake: true))
+            RunningShock(
+                center: center, age: 0, size: size, isBurst: true, isShake: true, number: started))
     }
 
     /// Starts a kick's wave (ADR 0286, 0292): a front from a point near the center that crosses
@@ -273,7 +279,9 @@ package struct FlockEvents {
             let acceleration = kick * shock.speed / (shock.width * Float.pi.squareRoot()) * fade
             shocks[index] = Shock(
                 center: SIMD4(shock.center, shock.speed * shock.age),
-                shape: SIMD4(acceleration, shock.width, min(shock.size, 1) * fade, 0))
+                shape: SIMD4(
+                    acceleration, shock.width, min(shock.size, 1) * fade,
+                    shock.isBurst ? -Float(shock.number % 4096 + 1) : 0))
         }
         // From outside the grid on one side to outside it on the other.
         let half = FlockSpace.gridHalfWidth

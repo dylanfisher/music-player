@@ -859,6 +859,37 @@ import simd
         #expect(lanes.last == .zero)
     }
 
+    /// A burst's shock (ADR 0391) pushes each particle its own way: 50 frames after a burst,
+    /// once its shell has crossed the flock, the stored flock has moved out from the shock's
+    /// start against the same run with Burst Kick 0, whose scatter is the same, but unevenly,
+    /// so the best affine map of where the particles were explains under a quarter of their
+    /// moves (0.14 here; 0.34 with every particle pushed alike). Fails if `shockWay` returns
+    /// every particle's way from the start alike for a burst too, a dilation of the body.
+    @Test func aBurstThrowsParticlesEachTheirOwnWay() throws {
+        func run(kick: Double) throws -> (positions: [SIMD3<Float>], start: SIMD3<Float>) {
+            var tuning = TuningValues()
+            tuning[.burstKick] = kick
+            let made = try renderer(particles: 16384, tuning)
+            try step(made, 300)
+            var start = SIMD3<Float>.zero
+            try step(made, 50) {
+                $0.events.startBurst(size: 1)
+                let shock = $0.events.shapes.shocks.first { $0.shape.z > 0 }
+                start = SIMD3(shock?.center.x ?? 0, shock?.center.y ?? 0, shock?.center.z ?? 0)
+            }
+            return (try positions(made), start)
+        }
+        let thrown = try run(kick: TuningValues()[.burstKick])
+        let still = try run(kick: 0)
+        let moves = zip(thrown.positions, still.positions).map { $0 - $1 }
+        let out = zip(moves, still.positions).map {
+            simd_dot($0, simd_normalize($1 - thrown.start))
+        }
+        let affine = HitStills.rigidity(moves, at: still.positions).affine
+        #expect(mean(out) > 0.05 * FlockSpace.sphereRadius, "a mean move of \(mean(out)) out")
+        #expect(affine < 0.25, "an affine map explains \(affine) of the moves")
+    }
+
     /// A director-heard hat's sparkle (ADR 0326) jolts a scattered share of the stored flock:
     /// at the middle of the jolt about `HatSparkle.share` of the particles have moved over a
     /// quarter of its most from the run with Hat Sparkle 0, which matches the run with no hat

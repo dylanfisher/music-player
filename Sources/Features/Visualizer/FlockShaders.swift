@@ -609,7 +609,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -826,16 +826,7 @@ enum FlockShaders {
             float glow = max(waveGlow(p, u), snareGlow(p, identity, u));
             // A hat jolts a scattered share and lights it (ADR 0326).
             float sparkled = hatShare(identity, u);
-            for (uint index = 0; index < shockCount; index++) {
-                Shock shock = shocks[index];
-                if (shock.shape.z <= 0.0 || shock.shape.w > 0.0) continue;
-                float3 offset = p - shock.center.xyz;
-                float distance = length(offset);
-                float across = (distance - shock.center.w) / shock.shape.y;
-                float shell = exp(-across * across);
-                acceleration += shock.shape.x * shell * offset / max(distance, 1e-4);
-                hit = max(hit, shock.shape.z * shell);
-            }
+            acceleration += shockPush(p, identity, shocks, hit);
             for (uint index = 0; index < cometCount; index++) {
                 Comet comet = comets[index];
                 if (comet.shape.y <= 0.0 && comet.swirl.x <= 0.0) continue;
