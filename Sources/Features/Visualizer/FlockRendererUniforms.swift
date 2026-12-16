@@ -10,6 +10,19 @@ extension FlockRenderer {
     /// and dims the rest, so the strands that read at this count still read at more (ADR 0407).
     static let grainCount: Float = 500_000
 
+    /// With the director on, the most the kick's weight scales the low onset's shocks at the
+    /// default Kick Hardness: harder shocks, with the looks' attraction, packed hard techno into
+    /// a clump. The bound moves with the hardness, so turning it up still hardens the shocks,
+    /// and the beat's light, the camera's punch and the thump go on with the weight whole.
+    static let shockKickMost: Float = 0.75
+
+    /// The low onset's shock scale for the kick's weight `kick` at Kick Hardness `hardness`:
+    /// all of it with the director off, as the panel asks; with it on, bounded.
+    static func shockScale(kick: Float, hardness: Float, directed: Bool) -> Float {
+        guard directed else { return kick }
+        return min(kick, shockKickMost * hardness / Float(Tune.kickHardness.defaultValue))
+    }
+
     /// SDR headroom compensation (ADR 0255): below `sdrHeadroomEnd`, base/mid particle exposure
     /// eases down toward `sdrExposureFloor` while bright peaks at and above `sdrPeakLight` keep
     /// full gain so highlights, hits, and orbs pop clearly on SDR; EDR at or above

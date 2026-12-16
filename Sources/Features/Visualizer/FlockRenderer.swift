@@ -50,19 +50,6 @@ final class FlockRenderer {
     /// of them are below a hundredth of the dimmest light a particle adds.
     static let orbDrawnRadii: Float = 16
 
-    /// With the director on, the most the kick's weight scales the low onset's shocks at the
-    /// default Kick Hardness: harder shocks, with the looks' attraction, packed hard techno into
-    /// a clump. The bound moves with the hardness, so turning it up still hardens the shocks,
-    /// and the beat's light, the camera's punch and the thump go on with the weight whole.
-    static let shockKickMost: Float = 0.75
-
-    /// The low onset's shock scale for the kick's weight `kick` at Kick Hardness `hardness`:
-    /// all of it with the director off, as the panel asks; with it on, bounded.
-    static func shockScale(kick: Float, hardness: Float, directed: Bool) -> Float {
-        guard directed else { return kick }
-        return min(kick, shockKickMost * hardness / Float(Tune.kickHardness.defaultValue))
-    }
-
     /// The sprites' radius: in Sprites mode they ease from `width` to the takeover's
     /// `takeoverWidth` by `takeover`, as the lines hand over to its sprites in the others.
     static func spriteRadius(
