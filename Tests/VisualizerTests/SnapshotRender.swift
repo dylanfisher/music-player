@@ -91,8 +91,10 @@ enum SnapshotRender {
             at: folder.appendingPathComponent("strips", isDirectory: true),
             withIntermediateDirectories: true)
         try CorpusSheets.writeStrip(
-            planned, name: "strip", thumbs: thumbs, grids: grids, title: title,
-            framesPerSecond: framesPerSecond, folder: folder)
+            planned, name: "strip", thumbs: thumbs, grids: grids,
+            flicker: CorpusSheets.flicker(
+                planned, grids: grids, framesPerSecond: framesPerSecond),
+            title: title, framesPerSecond: framesPerSecond, folder: folder)
         // `writeStrip` writes into `strips/`; the one strip sits beside the still.
         try manager.moveItem(
             at: folder.appendingPathComponent("strips/strip.png", isDirectory: false),
