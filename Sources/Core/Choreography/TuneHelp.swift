@@ -334,6 +334,10 @@ extension Tune {
             "The longest a streak may get, in frames, whatever moves it."
         case .spriteWidth:
             "The soft sprites' radius in pixels. Lower is crisper."
+        case .denseGrain:
+            "Past half a million particles, how much of the light goes to half a million of "
+                + "them, so bright strands stand out of the denser flock instead of merging "
+                + "into felt. 0 spreads it evenly; the total light stays the same."
         case .brightness:
             "How much light each particle adds."
         case .whiteHot:

@@ -6,6 +6,10 @@ import simd
 /// The uniforms of a frame: the director's step, the orbs, the events and the camera, turned
 /// into what the shaders read (ADR 0244).
 extension FlockRenderer {
+    /// The count past which the Grain at High Counts gives the light to this many particles
+    /// and dims the rest, so the strands that read at this count still read at more (ADR 0407).
+    static let grainCount: Float = 500_000
+
     /// SDR headroom compensation (ADR 0255): below `sdrHeadroomEnd`, base/mid particle exposure
     /// eases down toward `sdrExposureFloor` while bright peaks at and above `sdrPeakLight` keep
     /// full gain so highlights, hits, and orbs pop clearly on SDR; EDR at or above
@@ -289,7 +293,8 @@ extension FlockRenderer {
                 t.float(.hitWhite)),
             draw: SIMD4(
                 base.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
-                base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0, 0),
+                base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0,
+                t.float(.denseGrain)),
             limits: SIMD4(
                 t.float(.headroom), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
                 direction?.whiteness ?? whiteness),

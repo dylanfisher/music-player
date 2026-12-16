@@ -560,6 +560,16 @@ enum FlockShaders {
             // The brightness law: (k + 1) xᵏ of the particle's own number, whose mean is 1.
             float k = u.palette.w;
             float law = (k + 1.0) * pow(max(stored.w, 1e-3), k);
+            // Past `grainCount` particles, a share of them that many, by their own number, take
+            // the light the rest give up by the grain's strength, so strands stay distinct
+            // where a denser flock would merge them into felt (ADR 0407). At the count or
+            // under, all of them are the share and nothing changes.
+            float grainShare = \(FlockRenderer.grainCount) / u.grid.w;
+            if (grainShare < 1.0 && u.draw.w > 0.0) {
+                float dim = 1.0 - u.draw.w;
+                law *= fract(stored.w * 4099.0) < grainShare
+                    ? (1.0 - (1.0 - grainShare) * dim) / grainShare : dim;
+            }
             // A calm haze goes toward white but for a few particles, by their own number, that
             // keep their color, fully saturated and brighter: the specks of tracer fire in the
             // white banks. A gray stays gray.

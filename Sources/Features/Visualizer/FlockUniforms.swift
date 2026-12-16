@@ -44,7 +44,7 @@ struct FlockUniforms {
     /// takes a particle.
     var flock: SIMD4<Float>
     /// x: the `StreakMode`'s index, y: a sprite's radius in pixels, z: 1 to upscale the scene
-    /// with the nearest pixel, 0 to filter it; w unused.
+    /// with the nearest pixel, 0 to filter it; w: the grain at high counts (ADR 0407).
     var draw: SIMD4<Float>
     /// x: the soft limits' ceiling as a share of the top speed (Speed Headroom, ADR 0294), y: 1
     /// for soft limits, 0 for a hard clamp,

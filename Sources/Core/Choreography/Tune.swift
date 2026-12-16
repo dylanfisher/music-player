@@ -57,7 +57,8 @@ package enum Tune: String, CaseIterable {
     // The look mingle.
     case mingleBars, mingleChurn, mingleLoose, mingleEdge
     // The particles' look.
-    case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
+    case particles, streakFrames, longestStreak, spriteWidth, denseGrain, brightness, whiteHot,
+        heat
     case trailSeconds, slowTrails, slowTrailSeconds, trailSpeed, tracerLength, tailFade
     case darkTrails, trailVariety, trailBias, slowTrailLight, slowTrailSpread
     // The orbs' light.
@@ -480,6 +481,9 @@ package enum Tune: String, CaseIterable {
         case .longestStreak:
             Self.number("Longest streak", .particles, 1...8, 6.218, Self.framesUnit)
         case .spriteWidth: Self.number("Sprite radius", .particles, 1...4, 2.53, "px")
+        // Past `FlockRenderer.grainCount` particles, the light taken from all but that many of
+        // them, by their own number, and given to those, the total kept (ADR 0407).
+        case .denseGrain: Self.number("Grain at high counts", .particles, 0...1, 0.75)
         // The light one particle adds in a frame for a million on 2560 by 1440.
         case .brightness: Self.number("Brightness", .particles, 0.02...1, 0.5326)
         // The share of the top speed past which a particle in a crowd goes toward white.
