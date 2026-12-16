@@ -32,6 +32,14 @@
 #                                                GPU: the clips <list> names (id, start, seconds,
 #                                                name, note a line, tab-separated), SDR and HDR,
 #                                                into folder (default .build/visualizer-corpus/clips)
+#   ./scripts/visualizer-corpus snapshot <folder...>
+#                                                GPU: each of the owner's snapshots, its track
+#                                                at its second as the owner saw it (the cast's
+#                                                seed, the map as it had come, the look pinned,
+#                                                the frame's size, 120 fps, this Mac's count or
+#                                                VISUALIZER_CORPUS_PARTICLES): the still, strip,
+#                                                pair and figures beside the owner's frame's, in
+#                                                snapshots/<folder>/ (ADR 0406)
 #   ./scripts/visualizer-corpus picture-baseline sheets|full [id...]
 #                                                the depth twice and with a second seed; records
 #                                                its figures and noise floor in the baseline;
@@ -80,7 +88,8 @@ cd "$(dirname "$0")/.."
 usage() {
   echo "usage: ./scripts/visualizer-corpus check | copy | timeline [id...] | baseline [id...]" \
     "| reading [id...] | survey [id...] | understanding [id...] | layers [id...] | vocal [id...]" \
-    "| sheets [id...] | full [id...] | prevalence [id...] | clips <list> [folder] | picture-baseline sheets|full [id...]" \
+    "| sheets [id...] | full [id...] | prevalence [id...] | clips <list> [folder] | snapshot <folder...>" \
+    "| picture-baseline sheets|full [id...]" \
     "| controls [id...] | lane [id...] | remote <host> sheets|full <id...>" >&2
   exit 2
 }
@@ -136,6 +145,13 @@ case "${1-}" in
     [ $# -ge 2 ] || usage
     VISUALIZER_CORPUS_CLIPS=$(cd "$(dirname "$2")" && pwd)/$(basename "$2") \
       VISUALIZER_CORPUS_CLIP_FOLDER=${3:-} render clips
+    ;;
+  snapshot)
+    [ $# -ge 2 ] || usage
+    shift
+    folders=""
+    for folder in "$@"; do folders+="$(cd "$folder" && pwd)"$'\n'; done
+    VISUALIZER_CORPUS_SNAPSHOTS=$folders render snapshot
     ;;
   remote)
     [ $# -ge 4 ] || usage

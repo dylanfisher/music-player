@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import TestSupport
 import Testing
 
@@ -105,6 +106,17 @@ import Testing
         #expect(snapshot.commit == "0123abc")
         #expect(snapshot.track?.path == "/m/a.flac")
         #expect(snapshot.frame.camera["pose.fieldOfView"] != nil)
+        // How the frame was drawn (ADR 0406): the PNG's own size, the renderer's count, the
+        // window's headroom and the frames' thinning.
+        let drawn = try #require(snapshot.frame.drawn)
+        let image = try #require(
+            CGImageSourceCreateWithData(png as CFData, nil).flatMap {
+                CGImageSourceCreateImageAtIndex($0, 0, nil)
+            })
+        #expect(drawn.width == image.width && drawn.height == image.height)
+        #expect(drawn.particles == view.model.particles)
+        #expect(drawn.headroom == Float(view.headroom))
+        #expect(drawn.splatThinning >= 1)
     }
 
     /// Fails if Cancel writes anything, or K doesn't pause the song.

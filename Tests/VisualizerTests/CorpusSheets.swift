@@ -48,8 +48,15 @@ enum CorpusSheets {
         var still: Int { spaced[0] }
 
         init(_ moment: FlaggedMoment, trackSeconds: Double, framesPerSecond: Double) {
+            self.init(
+                moment, seconds: StripPlan.stillSeconds(moment, trackSeconds: trackSeconds),
+                framesPerSecond: framesPerSecond)
+        }
+
+        /// The still of `moment` at `seconds`, not the delay its kind gives.
+        init(_ moment: FlaggedMoment, seconds: Double, framesPerSecond: Double) {
             self.moment = moment
-            seconds = StripPlan.stillSeconds(moment, trackSeconds: trackSeconds)
+            self.seconds = seconds
             spaced = StripPlan.spaced(from: seconds, framesPerSecond: framesPerSecond)
             consecutive = StripPlan.consecutive(from: seconds, framesPerSecond: framesPerSecond)
             drawn = StripPlan.drawn(from: seconds, framesPerSecond: framesPerSecond)

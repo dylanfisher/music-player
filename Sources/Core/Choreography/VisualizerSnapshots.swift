@@ -8,8 +8,8 @@ import Foundation
 ///
 /// Every save runs on one serial queue, off the main thread.
 public struct VisualizerSnapshots: Sendable {
-    static let pngName = "frame.png"
-    static let jsonName = "snapshot.json"
+    package static let pngName = "frame.png"
+    package static let jsonName = "snapshot.json"
     /// The Info.plist key `scripts/bundle` records the build's commit under, which reads it
     /// from here.
     public static let commitKey = "MusicPlayerCommit"

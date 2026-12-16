@@ -22,6 +22,10 @@ import Testing
 /// - `controls`: the judge's controls again from the last sheets baseline's stills.
 /// - `prevalence`: the ball's prevalence over each track (`CorpusPrevalence`), the tables in
 ///   `prevalence.md`.
+/// - `snapshot`: each of the owner's snapshots `VISUALIZER_CORPUS_SNAPSHOTS` names, a folder a
+///   line, as the owner saw it (`SnapshotRender`), in `snapshots/<folder name>/`, the figures
+///   of all of them in `snapshots/snapshots.tsv`; `VISUALIZER_CORPUS_PARTICLES` another count
+///   than the snapshot's or this Mac's tier.
 ///
 /// The results go under `.build/visualizer-corpus/`, or `VISUALIZER_CORPUS_OUT`.
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated; `VISUALIZER_CORPUS_FOLDER` another
@@ -77,12 +81,13 @@ struct CorpusRenderTests {
             try await FlockPipelines.accentsBuilt()
             try clips(manifest)
         case "prevalence": try prevalence(tracks)
+        case "snapshot": try snapshots(manifest)
         case "baseline": try baseline(tracks, manifest)
         case "controls":
             let pairs = try CorpusControls.write(results: Self.results, ids: tracks.map(\.id))
             print("visualizer corpus: \(pairs) control pairs")
         default:
-            let modes = "sheets, full, clips, baseline, controls or prevalence"
+            let modes = "sheets, full, clips, baseline, controls, prevalence or snapshot"
             Issue.record("VISUALIZER_CORPUS_RENDER is \(modes), not \(mode)")
         }
     }
@@ -115,6 +120,41 @@ struct CorpusRenderTests {
             to: Self.results.appendingPathComponent("prevalence.md", isDirectory: false),
             atomically: true, encoding: .utf8)
         print(text)
+    }
+
+    /// The snapshots `VISUALIZER_CORPUS_SNAPSHOTS` names, each rendered as the owner saw it; a
+    /// snapshot of a track the corpus doesn't hold is skipped with a line saying so.
+    func snapshots(_ manifest: CorpusManifest) throws {
+        let folders = try #require(
+            Self.environment["VISUALIZER_CORPUS_SNAPSHOTS"],
+            "VISUALIZER_CORPUS_SNAPSHOTS names folders"
+        ).split(separator: "\n").map { URL(fileURLWithPath: String($0), isDirectory: true) }
+        let hash = try FeatureCache.sourceHash()
+        let tier = FlockRenderer.particleCount(for: try FlockRenderer.systemDevice())
+        let given = Self.environment["VISUALIZER_CORPUS_PARTICLES"].flatMap(Int.init)
+        let out = Self.results.appendingPathComponent("snapshots", isDirectory: true)
+        var table = SnapshotRender.header + "\n"
+        for folder in folders {
+            guard let moment = try SnapshotMoment.read(folder, manifest: manifest) else {
+                print(
+                    "visualizer corpus snapshot \(folder.lastPathComponent): skipped, its track "
+                        + "isn't in the corpus")
+                continue
+            }
+            let track = try manifest.tracks([moment.trackID])[0]
+            let loaded = try Self.load(track, hash: hash)
+            let result = try SnapshotRender.run(
+                moment, loaded: loaded, particles: moment.particles(given: given, tier: tier),
+                title: "\(track.id): \(loaded.identity.description)",
+                folder: out.appendingPathComponent(folder.lastPathComponent, isDirectory: true))
+            let line = SnapshotRender.line(moment, result)
+            print("visualizer corpus snapshot " + line)
+            table += line + "\n"
+        }
+        try table.write(
+            to: out.appendingPathComponent("snapshots.tsv", isDirectory: false), atomically: true,
+            encoding: .utf8)
+        print(table)
     }
 
     /// One track's rendered figures and what it cost.

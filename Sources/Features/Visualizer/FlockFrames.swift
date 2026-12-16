@@ -216,7 +216,7 @@ final class FlockFrames: RenderBody {
         let capture = startCapture(width: drawable.texture.width, height: drawable.texture.height)
         renderer.encodeFrame(
             into: drawable.texture, features: features, dt: dt, headroom: headroom, on: commands)
-        if let capture { finishCapture(capture, on: commands) }
+        if let capture { finishCapture(capture, headroom: headroom, on: commands) }
         commands.present(drawable)
         let times = gpuTimes
         commands.addCompletedHandler { done in

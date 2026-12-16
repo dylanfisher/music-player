@@ -1,0 +1,51 @@
+{
+  "commit" : "0123abc",
+  "frame" : {
+    "camera" : {
+      "pose.fieldOfView" : 0.9
+    },
+    "directed" : null,
+    "look" : {
+      "look.arrangement" : "ring",
+      "look.camera" : "orbit",
+      "look.formation" : "torusKnot",
+      "look.law" : "power",
+      "look.orbs" : 4,
+      "look.palette" : "triad",
+      "progress" : 1,
+      "reason" : "gather"
+    },
+    "reading" : {
+      "cast.seed" : 3018490282,
+      "cast.source" : "sound"
+    }
+  },
+  "note" : "a written fixture, not a real snapshot",
+  "taken" : "2026-12-15T20:12:28-10:00",
+  "track" : {
+    "artist" : "A",
+    "path" : "/m/library/A/One.flac",
+    "seconds" : 61.25,
+    "title" : "One"
+  },
+  "tuning" : [
+    {
+      "default" : "tier",
+      "moved" : false,
+      "name" : "particles",
+      "value" : "tier"
+    },
+    {
+      "default" : "0",
+      "moved" : true,
+      "name" : "spread",
+      "value" : "0.5"
+    },
+    {
+      "default" : "smoothed",
+      "moved" : false,
+      "name" : "timestep",
+      "value" : "measured"
+    }
+  ]
+}

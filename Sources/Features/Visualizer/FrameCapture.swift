@@ -19,18 +19,22 @@ struct FrameCapture: Sendable {
 }
 
 extension FlockRenderer {
-    /// What a snapshot records of the frame just encoded.
-    func snapshotFrame() -> VisualizerSnapshot.Frame {
+    /// What a snapshot records of the frame just encoded, drawn into a `width` by `height`
+    /// drawable at `headroom`.
+    func snapshotFrame(width: Int, height: Int, headroom: Float) -> VisualizerSnapshot.Frame {
         var camera = SnapshotValue.fields(of: pose as Any, named: "pose")
         camera.merge(SnapshotValue.fields(of: rig, named: "rig")) { first, _ in first }
+        let drawn = VisualizerSnapshot.Drawn(
+            particles: particleCount, width: width, height: height, headroom: headroom,
+            splatThinning: splatThinning)
         guard let direction else {
             return VisualizerSnapshot.Frame(
-                look: nil, directed: nil, camera: camera, reading: nil)
+                look: nil, directed: nil, camera: camera, reading: nil, drawn: drawn)
         }
         camera.merge(director.snapshotCamera) { first, _ in first }
         return VisualizerSnapshot.Frame(
             look: director.snapshotLook, directed: SnapshotValue.fields(of: direction, named: ""),
-            camera: camera, reading: director.snapshotReading(direction))
+            camera: camera, reading: director.snapshotReading(direction), drawn: drawn)
     }
 
     /// `pixels`, RGBA floats in extended linear Display P3, rows from the top, as an image.
@@ -98,9 +102,10 @@ extension FlockFrames {
         }
     }
 
-    /// After the frame is encoded on `commands`: copies `target` for the captures waiting,
-    /// and hands them the frame once the GPU is done, its PNG made off the frames' thread.
-    func finishCapture(_ target: MTLTexture, on commands: MTLCommandBuffer) {
+    /// After the frame is encoded on `commands` at `headroom`: copies `target` for the
+    /// captures waiting, and hands them the frame once the GPU is done, its PNG made off the
+    /// frames' thread.
+    func finishCapture(_ target: MTLTexture, headroom: Float, on commands: MTLCommandBuffer) {
         renderer.secondTone = nil
         let waiting = captures
         captures = []
@@ -122,7 +127,7 @@ extension FlockFrames {
             to: halves, destinationOffset: 0, destinationBytesPerRow: rowBytes,
             destinationBytesPerImage: rowBytes * height)
         blit.endEncoding()
-        let frame = renderer.snapshotFrame()
+        let frame = renderer.snapshotFrame(width: width, height: height, headroom: headroom)
         let copy = CopiedFrame(halves: halves)
         commands.addCompletedHandler { done in
             let failed = done.error.map { "\($0)" }

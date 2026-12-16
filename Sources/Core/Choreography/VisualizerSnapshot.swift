@@ -44,15 +44,38 @@ package struct VisualizerSnapshot: Codable, Equatable, Sendable {
         package var directed: SnapshotFields?
         package var camera: SnapshotFields
         package var reading: SnapshotFields?
+        /// How the frame was drawn, which a render of the moment needs to draw it the same
+        /// way (ADR 0406); nil in a snapshot whose writer didn't record it.
+        package var drawn: Drawn?
 
         package init(
             look: SnapshotFields?, directed: SnapshotFields?, camera: SnapshotFields,
-            reading: SnapshotFields?
+            reading: SnapshotFields?, drawn: Drawn? = nil
         ) {
             self.look = look
             self.directed = directed
             self.camera = camera
             self.reading = reading
+            self.drawn = drawn
+        }
+    }
+
+    /// How a frame was drawn (ADR 0406): the particles drawn, the drawable's size in pixels,
+    /// the screen's headroom the frame was toned for, and how many times thinner the density
+    /// field's sample was for the frames' time (`FeatureScale`).
+    package struct Drawn: Codable, Equatable, Sendable {
+        package var particles: Int
+        package var width: Int
+        package var height: Int
+        package var headroom: Float
+        package var splatThinning: Int
+
+        package init(particles: Int, width: Int, height: Int, headroom: Float, splatThinning: Int) {
+            self.particles = particles
+            self.width = width
+            self.height = height
+            self.headroom = headroom
+            self.splatThinning = splatThinning
         }
     }
 

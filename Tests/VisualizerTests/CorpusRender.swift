@@ -57,6 +57,9 @@ final class CorpusRender {
     let target: MTLTexture
     /// The headroom `hdrTarget` is drawn at: HLG's for a clip, a screen's for an HDR still.
     var hdrHeadroom = ClipShaders.hlgHeadroom
+    /// The headroom `target` is drawn at: 1, or a snapshot's screen's, whose SDR picture is
+    /// then `hdrTarget`'s at an `hdrHeadroom` of 1, as the app keeps a snapshot's frame.
+    var headroom: Float = 1
     /// The HDR picture of a frame `hdr` names, drawn by the same tone pass at `hdrHeadroom`.
     private(set) lazy var hdrTarget: MTLTexture? = try? renderer.makeTarget(  // nil: no HDR clip
         width: target.width, height: target.height)
@@ -65,12 +68,13 @@ final class CorpusRender {
 
     init(
         particles: Int, track: VisualizedTrack, seed: UInt32, map: SongMap?,
-        width: Int = CorpusRender.width, height: Int = CorpusRender.height, memoryLog: URL? = nil
+        width: Int = CorpusRender.width, height: Int = CorpusRender.height,
+        tuning: TuningValues = TuningValues(), memoryLog: URL? = nil
     ) throws {
         memory = try MemoryGuard(log: memoryLog)
         let device = try FlockRenderer.systemDevice()
         renderer = try FlockRenderer(device: device, particleCount: particles)
-        renderer.tuning = TuningValues()
+        renderer.tuning = tuning
         renderer.follow(track: track, seed: seed)
         if let map { renderer.useMap(map) }
         frameGrid = try FrameGrid(
@@ -172,7 +176,8 @@ final class CorpusRender {
                         renderer.secondTone =
                             hdr(frame) ? hdrTarget.map { ($0, hdrHeadroom) } : nil
                         renderer.encodeFrame(
-                            into: target, features: heard, dt: Float(dt), headroom: 1, on: draw)
+                            into: target, features: heard, dt: Float(dt), headroom: headroom,
+                            on: draw)
                         renderer.secondTone = nil
                         draw.commit()
                         frameGrid.encodeGrid(of: target, into: gridBuffers[slot], on: read)
