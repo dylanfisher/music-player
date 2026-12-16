@@ -11,9 +11,11 @@ import Metal
 /// One of the owner's snapshots rendered as the owner saw it (ADR 0406): its track from the
 /// corpus at 120 frames a second to its second, from the cast's seed, the map withheld unless
 /// the cast had it, the look on screen pinned, at the snapshot's frame size and the count the
-/// app draws. Writes the still as the app writes a snapshot's frame (8-bit Display P3), its
-/// strip, the owner's frame and the still side by side, and the picture's figures of both,
-/// each read from its PNG the same way.
+/// app draws, and the camera held at the snapshot's pose from the frames drawn before the still
+/// (ADR 0408), unless the render leaves the director to place it. Writes the still as the app
+/// writes a snapshot's frame (8-bit Display P3), its strip, the owner's frame and the still
+/// side by side, and the picture's figures of both, each read from its PNG the same way, with
+/// the eye's distance and how far outside the flock it stood in each.
 enum SnapshotRender {
     static let framesPerSecond = 120.0
     /// The width each picture takes in the pair.
@@ -29,16 +31,34 @@ enum SnapshotRender {
 
     struct Result {
         var particles: Int
+        /// Whether the camera was held at the snapshot's pose.
+        var posed: Bool
         /// The look the render drew at the still, as a timeline labels it.
         var look: String
         var owner: Figures
         var render: Figures
+        /// The eye's distance from the flock's center and the share the look kept the camera
+        /// outside the flock, at the still.
+        var eye: Float
+        var outside: Float
         var renderSeconds: Double
     }
 
+    /// The pose `pose` records, as the rig makes one, its matrix at `aspect`.
+    static func pinned(_ pose: SnapshotMoment.Pose, aspect: Float) -> CameraRig.Pose {
+        var camera = FlockCamera(orientation: pose.orientation, distance: pose.distance)
+        (camera.target, camera.roll) = (pose.target, pose.roll)
+        return CameraRig.Pose(
+            camera: camera, fieldOfView: pose.fieldOfView, aim: pose.aim, outside: pose.outside,
+            framedDistance: pose.framedDistance, floored: pose.floored, depth: pose.depth,
+            cut: false,
+            viewProjection: camera.viewProjection(fieldOfView: pose.fieldOfView, aspect: aspect))
+    }
+
+    /// `posed`: the camera held at the snapshot's pose; without it, where the director puts it.
     static func run(
-        _ moment: SnapshotMoment, loaded: CorpusRun.Loaded, particles: Int, title: String,
-        folder: URL
+        _ moment: SnapshotMoment, loaded: CorpusRun.Loaded, particles: Int, posed: Bool = true,
+        title: String, folder: URL
     ) throws -> Result {
         let started = Date()
         let manager = FileManager.default
@@ -59,9 +79,11 @@ enum SnapshotRender {
                 look: "-", section: "-", leads: "-"),
             seconds: moment.seconds, framesPerSecond: framesPerSecond)
         let held = Set(still.spaced + still.consecutive)
+        let pose = pinned(moment.pose, aspect: Float(moment.width) / Float(moment.height))
         var grids: [Int: LightGrid] = [:]
         var thumbs: [Int: CGImage] = [:]
         var look = "-"
+        var stillPose: CameraRig.Pose?
         let stillURL = folder.appendingPathComponent("still.png", isDirectory: false)
         _ = try render.run(
             features: CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond),
@@ -78,12 +100,19 @@ enum SnapshotRender {
                         pixels, width: render.target.width, height: render.target.height),
                     longEdge: ContactSheet.stripThumbWidth)
                 guard frame == still.still else { return }
+                stillPose = render.renderer.pose
                 if let direction = render.renderer.direction {
                     look = TimelineRecorder.label(render.renderer.director.trace(direction))
                 }
                 let image = try FlockRenderer.image(
                     &pixels, width: render.target.width, height: render.target.height)
                 try FrameCapture.png(image).write(to: stillURL)
+            },
+            onStep: { frame, _ in
+                // Held from the frames drawn before the still, so the trails and the scene's
+                // average are built from the owner's framing; before them the director's own
+                // camera hears its counts.
+                if posed, frame + 1 >= still.drawn.lowerBound { render.renderer.pinnedPose = pose }
             })
         var planned = still
         planned.moment.look = look
@@ -107,8 +136,10 @@ enum SnapshotRender {
         try writePair(
             owner: ownerURL, render: stillURL, figures: (owner, drawn),
             to: folder.appendingPathComponent("pair.png", isDirectory: false))
+        guard let shown = stillPose else { throw CorpusError.badRender("no pose at the still") }
         let result = Result(
-            particles: particles, look: look, owner: owner, render: drawn,
+            particles: particles, posed: posed, look: look, owner: owner, render: drawn,
+            eye: shown.depth, outside: shown.outside,
             renderSeconds: Date().timeIntervalSince(started))
         try (header + "\n" + line(moment, result) + "\n").write(
             to: folder.appendingPathComponent("figures.tsv", isDirectory: false),
@@ -117,18 +148,21 @@ enum SnapshotRender {
     }
 
     static let header =
-        "snapshot\ttrack\tseconds\tparticles\tsize\tmap\tlook drawn\towner sharp\trender sharp"
-        + "\towner lit\trender lit\towner fog\trender fog\trender s"
+        "snapshot\ttrack\tseconds\tparticles\tsize\tmap\tcamera\tlook drawn\towner sharp"
+        + "\trender sharp\towner lit\trender lit\towner fog\trender fog\towner eye\trender eye"
+        + "\towner outside\trender outside\trender s"
 
     static func line(_ moment: SnapshotMoment, _ result: Result) -> String {
         [
             moment.folder.lastPathComponent, moment.trackID, String(format: "%.2f", moment.seconds),
             "\(result.particles)", "\(moment.width)x\(moment.height)",
-            moment.mapGiven ? "given" : "withheld", result.look,
+            moment.mapGiven ? "given" : "withheld", result.posed ? "posed" : "free", result.look,
             String(format: "%.3f", result.owner.sharpness),
             String(format: "%.3f", result.render.sharpness),
             String(format: "%.3f", result.owner.lit), String(format: "%.3f", result.render.lit),
             String(format: "%.3f", result.owner.fog), String(format: "%.3f", result.render.fog),
+            String(format: "%.2f", moment.pose.depth), String(format: "%.2f", result.eye),
+            String(format: "%.2f", moment.pose.outside), String(format: "%.2f", result.outside),
             String(format: "%.0f", result.renderSeconds),
         ].joined(separator: "\t")
     }

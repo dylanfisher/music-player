@@ -6,6 +6,7 @@ import simd
 @testable import Analysis
 @testable import Choreography
 @testable import Visualizer
+@testable import VisualizerCorpus
 
 /// Full 360° quaternion camera (ADR 0256): continuous pole-crossing basis, overhead and
 /// underneath orb projection, and piano glint unprojection from any angle.
@@ -204,6 +205,41 @@ import simd
         #expect(simd_length(try center(held: 0)) < 1e-4)
         let led = try center(held: 1)
         #expect(simd_length(led - FormBody.insideLook * SIMD2(0.3, 0.15)) < 0.01, "\(led)")
+    }
+
+    /// A snapshot's pose, read from a written `snapshot.json`, reaches the frame when a corpus
+    /// render holds the camera at it (ADR 0408): the frame's matrix is the one the snapshot
+    /// recorded, shifted by its aim, at the snapshot's aspect; the light reads its distances;
+    /// the first frame held cuts and the next doesn't. Mutations: the renderer ignoring
+    /// `pinnedPose` fails; the pose's orientation read in another order fails.
+    @Test func aSnapshotsPoseReachesTheFrame() throws {
+        let json = CorpusPaths.fixtures.appendingPathComponent(
+            "snapshot/snapshot.json", isDirectory: false)
+        let snapshot = try VisualizerSnapshot.decoded(Data(contentsOf: json))
+        let recorded = try SnapshotMoment.Pose.read(snapshot.frame.camera)
+        // The owner's frame was 1728 by 1056.
+        let (width, height) = (108, 66)
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1_000)
+        renderer.tuning[.director] = 0
+        _ = renderer.makeUniforms(
+            LiveFeatures.untapped, dt: 1.0 / 120, headroom: 1, width: width, height: height)
+        renderer.pinnedPose = SnapshotRender.pinned(
+            recorded, aspect: Float(width) / Float(height))
+        let u = renderer.makeUniforms(
+            LiveFeatures.untapped, dt: 1.0 / 120, headroom: 1, width: width, height: height)
+        let pose = try #require(renderer.pose)
+        #expect(pose.cut)
+        #expect(pose.camera.distance == recorded.distance && pose.outside == recorded.outside)
+        let drawn = FlockRenderer.aimed(recorded.viewProjection, at: recorded.aim)
+        for column in 0..<4 {
+            let off = simd_length(u.viewProjection[column] - drawn[column])
+            #expect(off < 1e-4, "column \(column) off by \(off)")
+        }
+        #expect(
+            pose.framedDistance == recorded.framedDistance && pose.depth == recorded.depth)
+        _ = renderer.makeUniforms(
+            LiveFeatures.untapped, dt: 1.0 / 120, headroom: 1, width: width, height: height)
+        #expect(renderer.pose?.cut == false)
     }
 
     /// A small flock with the director off and the panel's `spread`, stepped `frames` frames

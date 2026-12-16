@@ -214,7 +214,13 @@ extension FlockRenderer {
         camera.punch = t.float(.cameraPunch) * kick * beat
         camera.eyeDistance = eyeDistance
         camera.aspect = Float(width) / Float(max(height, 1))
-        let pose = rig.step(camera)
+        var pose = rig.step(camera)
+        if var pinned = pinnedPose {
+            pinned.cut = self.pose?.camera != pinned.camera
+            pinned.viewProjection = pinned.camera.viewProjection(
+                fieldOfView: pinned.fieldOfView, aspect: camera.aspect)
+            pose = pinned
+        }
         self.pose = pose
         // A cut moves the camera in one frame (ADR 0250); the scene's trails, drawn from the
         // last camera, start over.

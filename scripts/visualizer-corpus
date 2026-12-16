@@ -39,7 +39,10 @@
 #                                                the frame's size, 120 fps, this Mac's count or
 #                                                VISUALIZER_CORPUS_PARTICLES): the still, strip,
 #                                                pair and figures beside the owner's frame's, in
-#                                                snapshots/<folder>/ (ADR 0406)
+#                                                snapshots/<folder>/ (ADR 0406); the camera held
+#                                                at the snapshot's pose, or with
+#                                                VISUALIZER_CORPUS_POSE=free where the director
+#                                                puts it (ADR 0408)
 #   ./scripts/visualizer-corpus picture-baseline sheets|full [id...]
 #                                                the depth twice and with a second seed; records
 #                                                its figures and noise floor in the baseline;

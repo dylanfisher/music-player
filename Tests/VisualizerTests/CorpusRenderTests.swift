@@ -25,7 +25,8 @@ import Testing
 /// - `snapshot`: each of the owner's snapshots `VISUALIZER_CORPUS_SNAPSHOTS` names, a folder a
 ///   line, as the owner saw it (`SnapshotRender`), in `snapshots/<folder name>/`, the figures
 ///   of all of them in `snapshots/snapshots.tsv`; `VISUALIZER_CORPUS_PARTICLES` another count
-///   than the snapshot's or this Mac's tier.
+///   than the snapshot's or this Mac's tier; `VISUALIZER_CORPUS_POSE` `free` leaves the camera
+///   to the director instead of holding it at the snapshot's pose (ADR 0408).
 ///
 /// The results go under `.build/visualizer-corpus/`, or `VISUALIZER_CORPUS_OUT`.
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated; `VISUALIZER_CORPUS_FOLDER` another
@@ -132,6 +133,14 @@ struct CorpusRenderTests {
         let hash = try FeatureCache.sourceHash()
         let tier = FlockRenderer.particleCount(for: try FlockRenderer.systemDevice())
         let given = Self.environment["VISUALIZER_CORPUS_PARTICLES"].flatMap(Int.init)
+        let posed: Bool
+        switch Self.environment["VISUALIZER_CORPUS_POSE"] {
+        case nil, "", "pinned": posed = true
+        case "free": posed = false
+        case let other?:
+            Issue.record("VISUALIZER_CORPUS_POSE is pinned or free, not \(other)")
+            return
+        }
         let out = Self.results.appendingPathComponent("snapshots", isDirectory: true)
         var table = SnapshotRender.header + "\n"
         for folder in folders {
@@ -145,6 +154,7 @@ struct CorpusRenderTests {
             let loaded = try Self.load(track, hash: hash)
             let result = try SnapshotRender.run(
                 moment, loaded: loaded, particles: moment.particles(given: given, tier: tier),
+                posed: posed,
                 title: "\(track.id): \(loaded.identity.description)",
                 folder: out.appendingPathComponent(folder.lastPathComponent, isDirectory: true))
             let line = SnapshotRender.line(moment, result)

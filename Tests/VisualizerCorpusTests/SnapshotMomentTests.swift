@@ -45,8 +45,9 @@ struct SnapshotMomentTests {
 
     /// The track by the manifest, the second, the cast's seed, the map withheld for a cast
     /// drawn from the sound, the owner's moved setting, the five look choices pinned, the
-    /// PNG's size, and no drawn values in a snapshot without them. Mutations: the map given
-    /// whatever the cast's source fails; the camera move not pinned fails.
+    /// PNG's size, no drawn values in a snapshot without them, and the camera's pose (ADR
+    /// 0408). Mutations: the map given whatever the cast's source fails; the camera move not
+    /// pinned fails; the pose's distance read from its framed distance fails.
     @Test func aSnapshotsMomentIsReadFromItsJSONAndFrame() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -65,6 +66,13 @@ struct SnapshotMomentTests {
         #expect(moment.tuning[.timestep] == Tune.timestep.defaultValue)
         #expect(moment.width == 64 && moment.height == 36)
         #expect(moment.drawn == nil)
+        #expect(moment.pose.distance == 1.2428715 && moment.pose.framedDistance == 0.39882874)
+        #expect(moment.pose.fieldOfView == 1.0932575 && moment.pose.outside == 0.5)
+        #expect(
+            moment.pose.orientation.vector
+                == SIMD4(0.04221589, -0.26948908, 0.010495881, -0.96202046))
+        #expect(moment.pose.aim == SIMD2(-0.08252735, -0.010480478))
+        #expect(moment.pose.viewProjection.columns.3[2] == 1.1486148)
         #expect(moment.particles(given: nil, tier: 4_000_000) == 4_000_000)
         #expect(moment.particles(given: 500_000, tier: 4_000_000) == 500_000)
     }
@@ -87,7 +95,7 @@ struct SnapshotMomentTests {
     }
 
     /// A snapshot of a track the corpus doesn't hold is skipped, not failed; one whose look
-    /// names no choice the panel has fails.
+    /// names no choice the panel has fails, and so does one without its camera's pose.
     @Test func aTrackOutsideTheCorpusIsSkipped() throws {
         let outside = try Self.folder {
             $0.replacingOccurrences(of: "/m/library/A/One.flac", with: "/m/library/B/Two.flac")
@@ -100,6 +108,13 @@ struct SnapshotMomentTests {
         defer { try? FileManager.default.removeItem(at: unknown) }
         #expect(throws: TuningProblem.self) {
             try SnapshotMoment.read(unknown, manifest: Self.manifest)
+        }
+        let unposed = try Self.folder {
+            $0.replacingOccurrences(of: #""pose.camera.roll""#, with: #""pose.camera.spin""#)
+        }
+        defer { try? FileManager.default.removeItem(at: unposed) }
+        #expect(throws: CorpusError.self) {
+            try SnapshotMoment.read(unposed, manifest: Self.manifest)
         }
     }
 }

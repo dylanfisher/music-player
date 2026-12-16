@@ -253,6 +253,10 @@ final class FlockRenderer {
     /// Replaces the camera's distance, so a test can put the eye where the tuning's range never
     /// does, past an orb.
     var eyeDistance: Float?
+    /// A pose the camera is held at in place of the rig's, so a corpus render of a snapshot
+    /// draws the owner's framing (ADR 0408); nil, the rig's. Its matrix is made again at the
+    /// frame's aspect, and a frame whose held camera differs from the last frame's cuts.
+    var pinnedPose: CameraRig.Pose?
     /// The nearest the camera comes to the flock, by its reach as last counted.
     var cameraFloor = CameraFloor()
     /// The form's body as drawn, eased to the director's (`FormBody.Follow`).

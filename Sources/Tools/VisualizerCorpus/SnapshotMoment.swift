@@ -1,13 +1,15 @@
 import Choreography
 import Foundation
 import ImageIO
+import simd
 
 /// What a render of one of the owner's snapshots (ADR 0377) needs to draw its moment as the
 /// owner saw it (ADR 0406), read from its `snapshot.json` and the size of its `frame.png`:
 /// the corpus track and the second, the cast's seed, whether the map had come, the tuning
 /// with the look on screen pinned through the panel's look choices, and how the frame was
-/// drawn where the snapshot recorded it. The track is matched to the manifest by its path's
-/// text; the file at that path is never read.
+/// drawn where the snapshot recorded it, and the camera's pose at the frame kept (ADR 0408).
+/// The track is matched to the manifest by its path's text; the file at that path is never
+/// read.
 struct SnapshotMoment: Equatable {
     var folder: URL
     var trackID: String
@@ -23,6 +25,50 @@ struct SnapshotMoment: Equatable {
     var height: Int
     /// What the snapshot recorded of how the frame was drawn, nil in one taken before it was.
     var drawn: VisualizerSnapshot.Drawn?
+    /// The camera's pose at the frame kept, which the render holds the camera at.
+    var pose: Pose
+
+    /// The camera's pose at the frame kept, as `CameraRig.Pose` recorded it under `pose.`.
+    struct Pose: Equatable {
+        var orientation: simd_quatf
+        var distance: Float
+        var target: SIMD3<Float>
+        var roll: Float
+        var fieldOfView: Float
+        var aim: SIMD2<Float>
+        var outside: Float
+        var framedDistance: Float
+        var floored: Float
+        var depth: Float
+        /// The matrix the frame was drawn with, before the aim.
+        var viewProjection: simd_float4x4
+
+        /// The pose in `camera`, a snapshot's `frame.camera`; throws naming the first value
+        /// missing.
+        static func read(_ camera: SnapshotFields) throws -> Pose {
+            func number(_ name: String) throws -> Float {
+                guard case .number(let value) = camera["pose." + name] else {
+                    throw CorpusError.badSnapshot("its camera has no pose.\(name)")
+                }
+                return Float(value)
+            }
+            func vector(_ name: String, _ count: Int) throws -> [Float] {
+                try (0..<count).map { try number("\(name)[\($0)]") }
+            }
+            let orientation = try vector("camera.orientation.vector", 4)
+            let target = try vector("camera.target", 3)
+            let aim = try vector("aim", 2)
+            let columns = try (0..<4).map { try vector("viewProjection.columns.\($0)", 4) }
+            return Pose(
+                orientation: simd_quatf(vector: SIMD4(orientation)),
+                distance: try number("camera.distance"), target: SIMD3(target),
+                roll: try number("camera.roll"), fieldOfView: try number("fieldOfView"),
+                aim: SIMD2(aim), outside: try number("outside"),
+                framedDistance: try number("framedDistance"), floored: try number("floored"),
+                depth: try number("depth"),
+                viewProjection: simd_float4x4(columns.map { SIMD4($0) }))
+        }
+    }
 
     static let jsonName = VisualizerSnapshots.jsonName
     static let pngName = VisualizerSnapshots.pngName
@@ -78,11 +124,16 @@ struct SnapshotMoment: Equatable {
             }
             tuning[tune] = try TuningValues.value(text, of: tune).get()
         }
+        let pose: Pose
+        do { pose = try Pose.read(snapshot.frame.camera) } catch CorpusError.badSnapshot(let why) {
+            throw CorpusError.badSnapshot("\(folder.lastPathComponent): \(why)")
+        }
         let (width, height) = try size(
             of: folder.appendingPathComponent(pngName, isDirectory: false))
         return SnapshotMoment(
             folder: folder, trackID: id, seconds: seconds, seed: seed, mapGiven: mapGiven,
-            tuning: tuning, width: width, height: height, drawn: snapshot.frame.drawn)
+            tuning: tuning, width: width, height: height, drawn: snapshot.frame.drawn,
+            pose: pose)
     }
 
     /// The particles to draw: `given`, or the snapshot's own count, or the tier's, `tier`.
