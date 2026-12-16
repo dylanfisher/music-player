@@ -14,6 +14,14 @@ package struct SoundLayers: Sendable, Equatable, Codable {
         /// SoundAnalysis's classifier `.version1`: the strongest of its voice labels, 0 to 1,
         /// present where that is at least `SoundLabels.heardScore`.
         case soundAnalysis
+
+        /// The reader's name, as the panel's analysis line says it.
+        package var name: String {
+            switch self {
+            case .musicUnderstanding: "Music Understanding"
+            case .soundAnalysis: "SoundAnalysis"
+            }
+        }
     }
 
     /// A stretch of the track in seconds.

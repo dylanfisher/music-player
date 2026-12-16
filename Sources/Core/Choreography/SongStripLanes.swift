@@ -100,14 +100,6 @@ extension SongStrip {
 }
 
 extension SoundLayers.Reader {
-    /// The reader's name, as the panel's analysis line says it.
-    package var name: String {
-        switch self {
-        case .musicUnderstanding: "Music Understanding"
-        case .soundAnalysis: "SoundAnalysis"
-        }
-    }
-
     /// The reader's name in two letters, at a lane's edge.
     package var tag: String {
         switch self {
