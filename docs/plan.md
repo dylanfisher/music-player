@@ -682,6 +682,42 @@ item's results:
     after 10 cuts or more in 8 bars it stays 8 bars on a shape with a hard edge, changing to
     one on a bar's downbeat where the look has none. On the corpus's hard tracks with an
     early drop the opening's cuts fall from 27 to 32 a minute to 0 to 4.4.
+    Seven more notes on 2026-12-16, at 1c63f0aa, queued in this order:
+    - **The pulse's period** (part 2). "it most songs there is a consistent throbbing kind of
+      look. in some scenes, this is great, but in otheres, it should slow down"; and after:
+      "i want it to be slower, i mean just some division of the tempo, and in many cases
+      slower, like a subtle background pulsing matching every N loops". A directed period
+      from a beat up to 8 bars, never faster than a beat, chosen with the look.
+    - **The snare's spray as directed values** (part 3). It "usually sprays to one side, then
+      to the opposite", and should sometimes go "in increments going around 360 degrees, or
+      in various different ways"; it is "a pretty extreme effect compared to others (kick
+      drum is hardly noticeable)", so its size and spread vary too, "parameters that the
+      director can manipulate".
+    - **The piano's answer** (part 3), on a Beethoven sonata: the splashes are inconsistent on
+      a track that is all piano, they drew in a line where they "should move around the
+      scene", and the keys should not always be splashes but "represented in a variety of
+      ways in any given scene". That frame is also even grain with no edge, at intensity 0.06.
+    - **Small swimmers** (part 7), a clearer brief: "this kind of slow emergent behavior in
+      some of the director variations", the drums "a bit more subtle, or could be reflected
+      in the sperm creatures shooting off".
+    - Two liked frames, for the judges: rings on Vladislav Delay's "Otan Osaa" at 2:59, and
+      a lattice on Vapourspace's "Sweep" at 5:37, "just enough hint of grid like cellular
+      shape, but theres organic and sharp edges at the same time".
+    Also open from 2026-12-16:
+    - **A drop's scatter held short of the eye** was built twice and not landed (kept in
+      worktree `agent-a0b0b78b0d035aa17`, f2fd7901). A wall that keeps the eye outside
+      squeezes the flock under its size at the burst (affine 0.68 to 0.88 on 34 at 137 s)
+      and fails `hardTechnoStaysTightWithoutCollapsing`; a wall that cannot squeeze leaves
+      the eye inside on 34 at 55 s. What is left is the camera standing further back through
+      the gather before a drop, which waits on the owner.
+    - **The owner's three reports:** the stutter on a brightness change (ADR 0422, landed,
+      the owner's check next); frame drops of 2 to 3 s (the frame journal, ADR 0423, names
+      the cause in `visualizer-frames.log` the next time one is seen); track analysis (item
+      24).
+    - **Show in Finder freezes the window while the share is not answering:** the main thread
+      waits in `NSWorkspace.activateFileViewerSelecting` on a file under `/Volumes/music`
+      (sampled 2026-12-16). Outside this phase; the fix is the check made off the main
+      thread with a timeout.
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).
