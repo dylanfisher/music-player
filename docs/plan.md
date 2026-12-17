@@ -2549,7 +2549,7 @@ and `field-after/`.
       separation, flow scale, the filaments, the focal shell) as genes beside it. Everything
       downstream reads it as it reads the eased look now.
     - **Mutation and selection:** on a phrase's downbeat it draws a few mutations of the
-      genome from the track's seed (rule 5), each moving one gene by a small step, and takes
+      genome from the play's seed (below), each moving one gene by a small step, and takes
       the one that fits the music best now (energy, sharpness, the section's kind, the lead
       voice) and is furthest from where the track has lately been. It eases to it over bars.
       A value a driver leads isn't mutated (rule 13).
@@ -2582,15 +2582,19 @@ and `field-after/`.
          run time.
       6. **Scored by the picture, live** (a prototype, only if 4 and 5 leave mush): a
          contrast figure from the density grid the steer pass already fills, read back a
-         few times a second, as the fitness. It costs a readback and may break rule 5,
-         since the simulation isn't the same bit for bit from run to run; measure both
-         before keeping it.
+         few times a second, as the fitness. It costs a readback, and a test can't pin
+         it by the seed, since the simulation isn't the same bit for bit from run to run;
+         measure both before keeping it.
       7. **Homes.** The cast's looks are places the genome returns to: after some bars away
          from all of them, the pull to the nearest one grows, so it comes to rest on a look
          that is known to read before it leaves again.
-    - **Open, for the owner:** whether the genome carries over from one track to the next,
-      so an album is one journey. It reads against rule 5 (the same track, the same
-      picture), so the first slice starts each track from its own seed.
+    - **A new picture each play.** The owner, 2026-12-16: "the same track should not give
+      same picture". The evolving style breaks rule 5 on purpose: the app draws a new seed
+      for each play, and the genome carries over from one track to the next, so an album
+      is one journey and a track played twice goes two ways. The randomness still comes
+      from a `SeededRandom` whose seed is passed in, so a test pins it and one seed gives
+      one run. Whether the Scenes style also takes a seed per play is the owner's to say;
+      until then it keeps rule 5.
     - **First slice:** the switch, the genome over the free looks and the shape relay, with
       1 to 4. Palette, camera and orbs stay on today's picks. Judged on clips of two or
       three long tracks in both styles, with tests that the genome never jumps in a frame
