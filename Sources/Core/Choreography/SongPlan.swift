@@ -56,6 +56,8 @@ package struct SongPlan {
         var fake: Event?
         /// An event whose preparation began this step.
         var announced: Event?
+        /// A bass return whose beat the position reached this step (ADR 0437).
+        var bassReturn: BassReturn?
         /// Whether a phrase of the deep map's began this step (`Phrases`).
         var phrase = false
         /// A section whose look the position reached this step, where the deep map's bars
@@ -327,6 +329,7 @@ package struct SongPlan {
                     && !firedBefore.contains(start(of: $0))
             }
             if let fake = step.fake { firedBefore.insert(start(of: fake)) }
+            step.bassReturn = bassReturn(from: reached, to: seconds)
             step.phrase = phrases?.began(from: reached, to: seconds) ?? false
             step.sectionLook = sectionLooks?.indices.last { index in
                 index > lookedSection && sectionLooks![index] > reached

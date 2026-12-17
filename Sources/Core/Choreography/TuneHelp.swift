@@ -324,6 +324,10 @@ extension Tune {
         case .arrivalSwell:
             "How far the whole field widens, brightens and speeds up when a track with no "
                 + "drops reaches one of its two largest rises."
+        case .bassReturn:
+            "How hard the kick pushes and how much the light lifts where the map hears the "
+                + "bass come back after a thinned-out stretch with no drop there, falling "
+                + "away over two bars. 0 leaves it to the kick alone."
         case .particles:
             "How many particles there are: the device's tier, or a fixed count up to 5 "
                 + "million. More looks finer and costs more GPU time; the size stays."

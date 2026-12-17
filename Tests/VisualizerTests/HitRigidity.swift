@@ -41,6 +41,7 @@ extension HitStills {
         "rise": RigidEvent(tunes: [.buildRise]) { $0.rise > 0.01 },
         "breath": RigidEvent(tunes: [.pulseBreath]) { $0.breath.x > 0.01 },
         "burst": RigidEvent(tunes: [.burstKick]) { $0.burst > 0 && $0.burstShock },
+        "bassReturn": RigidEvent(tunes: [.bassReturn]) { $0.bassReturn > 0 },
     ]
 
     /// The strip's frames after the event: about 0, 17, 33, 50, 67, 100, 150, 250 and 400 ms.

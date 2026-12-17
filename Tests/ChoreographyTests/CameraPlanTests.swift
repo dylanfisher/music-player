@@ -19,6 +19,7 @@ import Testing
         Score(
             starts: starts, looks: nil, roots: roots ?? roles.map { _ in nil },
             streams: starts.map { Score.stream(seed: seed, start: $0) }, events: [], fakes: [],
+            bassReturns: [],
             roles: roles, ending: ending, leads: roles.map { _ in LeadVoice.Picks() })
     }
 

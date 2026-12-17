@@ -3,7 +3,8 @@
 /// ends (rule 4). It holds a floor under the director's kick (`kick`) and lifts the kick's
 /// forces by up to `forceLift` (`lift`); and while no other burst has come since, the kick's wave comes back `waveBeats`
 /// after it, not `CameraCuts.afterBurstBeats`. Only a drop's burst starts it: an entrance's or
-/// a macro-event's is no drop.
+/// a macro-event's is no drop. A bass return starts a lighter lift of its own (`bassReturn`,
+/// ADR 0437), and the floor and the lift follow whichever share is larger.
 struct AfterDrop {
     static let beats: Float = 16
     /// The beats the share holds whole: a drop's macro-event (a condense to a sphere) often
@@ -23,6 +24,7 @@ struct AfterDrop {
     private(set) var beatsSince = Float.infinity
     /// Whether the last burst was a drop's.
     private(set) var lastBurstWasDrop = false
+    var bassReturn = BassReturnLift()
 
     /// A burst: a drop's, of `drop` where drops matter, or another, nil.
     mutating func burst(_ drop: Float?) {
@@ -34,6 +36,7 @@ struct AfterDrop {
 
     mutating func step(dt: Float, beat: Float) {
         if dt > 0 { beatsSince += dt / beat }
+        bassReturn.step(dt: dt, beat: beat)
     }
 
     /// The drop's size, whole for `holdBeats`, then falling to 0 by `beats`.
@@ -42,10 +45,10 @@ struct AfterDrop {
     }
 
     /// The floor under the director's kick.
-    var kick: Float { share }
+    var kick: Float { max(share, bassReturn.share) }
 
     /// The factor on the kick's forces.
-    var lift: Float { 1 + Self.forceLift * share }
+    var lift: Float { 1 + Self.forceLift * kick }
 
     /// The beats after the last burst the kick's wave stays out.
     var waveCalmBeats: Float { lastBurstWasDrop ? Self.waveBeats : CameraCuts.afterBurstBeats }

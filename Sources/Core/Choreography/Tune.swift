@@ -40,7 +40,7 @@ package enum Tune: String, CaseIterable {
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
-    case planFromMap, planLead, arrivalSwell, mapLead, cameraCuts, melodyColor
+    case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
     case pianoNotes
     case ambientVariety, fieldTakeovers, fieldExcitement, macroEvents
     // The look.
@@ -412,6 +412,7 @@ package enum Tune: String, CaseIterable {
         case .planLead: Self.number("Build before a drop", .director, 2...32, 8, "beats")
         case .mapLead: Self.number("Map lead", .director, 0...0.5, 0, "s")
         case .arrivalSwell: Self.number("Calm track's peak swell", .director, 0...2, 1, "×")
+        case .bassReturn: Self.number("Bass return", .director, 0...2, 1, "×")
 
         // Each axis of the look, the director's pick or one fixed (ADR 0248).
         case .formation: Self.choice("Formation", .look, Formation.director)

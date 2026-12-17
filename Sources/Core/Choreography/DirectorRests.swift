@@ -8,10 +8,12 @@ extension Director {
     /// the director idle, so it would burst into the silence or not at all. Where the level
     /// since the drop was announced fell silent, it fires once the level is over its quietest
     /// by `SongCues.silentLevel`, or a beat past its time, whichever is first; where it never
-    /// did, a stop the map reads over a held sound, it fires on time. A seek drops it.
+    /// did, a stop the map reads over a held sound, it fires on time. A seek drops it. A bass
+    /// return the position crossed goes to the drums' stage (`noteBassReturn`).
     mutating func due(_ planned: SongPlan.Step, level: Float, at position: Double?)
         -> SongPlan.Event?
     {
+        noteBassReturn(planned.bassReturn)
         restLevel = planned.announced != nil ? level : min(restLevel, level)
         if planned.sought { restWait = nil }
         if let fired = planned.fired {

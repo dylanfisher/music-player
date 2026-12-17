@@ -24,6 +24,8 @@ struct Score: Equatable {
     /// and the drops the deep map reads as fakes.
     let events: [SongPlan.Event]
     let fakes: [SongPlan.Event]
+    /// The bass returns the director answers (ADR 0437), none at a planned event or a fake.
+    let bassReturns: [SongPlan.BassReturn]
     /// Each section's role in the arc and what the track's kind calls it (`roles(of:…)`).
     let roles: [Role]
     /// How the track ends (`ending(of:)`).
@@ -62,7 +64,9 @@ struct Score: Equatable {
             reading: reading)
         return Score(
             starts: starts, looks: looks, roots: roots, streams: streams, events: events,
-            fakes: fakes, roles: roles, ending: ending(of: map),
+            fakes: fakes,
+            bassReturns: SongPlan.bassReturns(of: map, events: events + fakes), roles: roles,
+            ending: ending(of: map),
             leads: leads(
                 of: map, roles: roles, roots: roots, streams: streams, reading: reading))
     }

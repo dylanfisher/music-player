@@ -46,6 +46,7 @@ extension Director {
     ) {
         stepLoneKick(
             &direction, kickFires: kickFires, features: features, beat: beat, dt: dt, base: base)
+        let returned = answerBassReturn(&direction, base: base, beat: beat)
         liftAfterDrop(&direction)
         stepSwimmers(&direction, base: base, dt: dt)
         direction.tracers = Tracers.share(lever: base.float(.tracers), pace: shown.pace)
@@ -55,7 +56,7 @@ extension Director {
         let kickCalmed = event || sinceBurst < afterDrop.waveCalmBeats * beat
         let kickSize = KickWave.size(
             strength: base.float(.kickWave), kick: direction.kick, giveWay: giveWay)
-        direction.kickWave = kickFires && !kickCalmed ? kickSize : 0
+        direction.kickWave = (kickFires || returned) && !kickCalmed ? kickSize : 0
         let drums = features.isTapped ? features.drums : .none
         heardSnare.spray.follow(seed: trackSeed, changes: looks.changes)
         direction.snareSpray = heardSnare.spray.draw
