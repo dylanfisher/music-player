@@ -32,6 +32,8 @@ package final class ScratchCopies: Sendable {
     /// How long a reader of a copy waits with no bytes coming before it fails
     /// (`ScratchFetch.available(through:)`).
     private let stallSeconds: Double
+    /// The priority of its steps on tasks of their own: utility, under playback and the UI.
+    private let priority: TaskPriority
     private let turns = Turns(limit: filesAtOnce)
     private let sweeping = Sweeping()
     /// Where each copy is listed while it exists, so playback can read it (ADR 0431).
@@ -51,7 +53,7 @@ package final class ScratchCopies: Sendable {
         directory: URL, isLocal: @escaping @Sendable (URL) throws -> Bool?,
         listed: LocalCopies? = nil, latency: FileLatency?,
         readOriginal: @escaping @Sendable (URL, Int) -> Void,
-        stallSeconds: Double = ScratchFetch.stallSeconds
+        stallSeconds: Double = ScratchFetch.stallSeconds, priority: TaskPriority = .utility
     ) {
         self.directory = directory
         self.isLocal = isLocal
@@ -59,6 +61,7 @@ package final class ScratchCopies: Sendable {
         self.latency = latency
         self.readOriginal = readOriginal
         self.stallSeconds = stallSeconds
+        self.priority = priority
     }
 
     /// How many asks wait for a copy.
@@ -87,13 +90,15 @@ package final class ScratchCopies: Sendable {
         fetched: @escaping @Sendable (Double) -> Void,
         _ body: @escaping @Sendable (URL, ScratchFetch?) async throws -> T
     ) async throws -> T {
-        if latency == nil, try await offMain({ try self.isLocal(file) }) != false {
+        if latency == nil,
+            try await offMain(priority: priority, { try self.isLocal(file) }) != false
+        {
             return try await body(file, nil)
         }
         await sweeping.done()
         return try await turns.take {
             let started = clock()
-            let opened = try await offMain { try self.open(file) }
+            let opened = try await offMain(priority: priority) { try self.open(file) }
             let fetch = opened.fetch
             listed?.add(opened.copy, of: file, fetch)
             // On a thread of its own, started before anything waits for it: its readers block

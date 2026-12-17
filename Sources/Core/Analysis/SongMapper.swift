@@ -32,6 +32,9 @@ public final class SongMapper: Sendable {
     private let turns = Turns()
     private let timed = TimingsRecord()
     private let flights = MapFlights()
+    /// The priority of each map's task and of every step of it: utility, under playback and
+    /// the UI. A step's task doesn't take on the priority of the task that awaits it.
+    private let priority: TaskPriority
 
     /// A mapper whose layers come from this Mac's frameworks, which copies a file on a network
     /// volume into `scratchDirectory` to map it, listing each copy in `copies` while it
@@ -59,12 +62,13 @@ public final class SongMapper: Sendable {
     init(
         store: SongMapStore, scratch: ScratchCopies, readers: LayerReaders,
         clock: @escaping @Sendable () -> Double = steadySeconds,
-        mapping: @escaping Mapping
+        priority: TaskPriority = .utility, mapping: @escaping Mapping
     ) {
         self.store = store
         self.scratch = scratch
         self.readers = readers
         self.clock = clock
+        self.priority = priority
         self.mapping = mapping
     }
 
@@ -127,8 +131,9 @@ public final class SongMapper: Sendable {
         first: @escaping @Sendable (SongMap) -> Void
     ) async throws -> SongMap {
         while true {
-            let stamp = try await offMain { try fileStamp(path) }
-            if let kept = await offMain({ self.store.map(path: path, stamp: stamp) }),
+            let stamp = try await offMain(priority: priority) { try fileStamp(path) }
+            if let kept = await offMain(
+                priority: priority, { self.store.map(path: path, stamp: stamp) }),
                 kept.layers != nil || kept.layersFailed
             {
                 timed.start(path, SongMapTimings(fileBytes: stamp.sizeBytes))
@@ -140,7 +145,7 @@ public final class SongMapper: Sendable {
             let joined = flights.join(
                 path: path, stamp: stamp, progress: progress, first: first
             ) { flight in
-                Task.detached(priority: .utility) {
+                Task.detached(priority: self.priority) {
                     let result: Result<SongMap, any Error>
                     do {
                         result = .success(try await self.timedMap(path, stamp: stamp, flight))
@@ -175,7 +180,9 @@ public final class SongMapper: Sendable {
         }
         let progress: @Sendable (Double) -> Void = { flight.progress($0) }
         let unheard: @Sendable (Double) -> Void = { _ in }
-        if let kept = await offMain({ self.store.map(path: path, stamp: stamp) }) {
+        if let kept = await offMain(
+            priority: priority, { self.store.map(path: path, stamp: stamp) })
+        {
             timed.update(path) { $0.cached = true }
             _ = flight.deepMapStored()
             progress(1)
@@ -235,7 +242,7 @@ public final class SongMapper: Sendable {
                     }
                     flight.hand(map)
                 }
-                let map = try await offMain {
+                let map = try await offMain(priority: priority) {
                     try mapping(local, fetch, progress, firstPart) { reading, analysis in
                         timed.update(path) {
                             $0.readSeconds = reading
@@ -250,7 +257,7 @@ public final class SongMapper: Sendable {
                 // and waits for them, as one after the store always did; the store is made
                 // either way.
                 let goesOn = flight.deepMapStored()
-                await offMain {
+                await offMain(priority: priority) {
                     // Another ask for the file may have stored it whole meanwhile.
                     guard let kept = self.store.map(path: path, stamp: stamp),
                         kept.layers != nil || kept.layersFailed
@@ -298,17 +305,24 @@ public final class SongMapper: Sendable {
             }
             try Task.checkCancellation()
             let durationSeconds = map.durationSeconds
-            map.layers = try await offMain { try layers.layers(durationSeconds: durationSeconds) }
-            map.sounds = try await offMain { try layers.names(durationSeconds: durationSeconds) }
+            map.layers = try await offMain(priority: priority) {
+                try layers.layers(durationSeconds: durationSeconds)
+            }
+            map.sounds = try await offMain(priority: priority) {
+                try layers.names(durationSeconds: durationSeconds)
+            }
             let mapped = map
-            map.beatSpans = try await offMain { try layers.beatSpans(on: mapped) }
+            map.beatSpans = try await offMain(priority: priority) {
+                try layers.beatSpans(on: mapped)
+            }
         } catch {
             // A reader stopped by the cancel throws what its framework throws then.
             if error is CancellationError || Task.isCancelled { throw CancellationError() }
             logger.error("couldn't read the sound layers of \(path): \(error)")
             map.layersFailed = true
         }
-        await offMain { [map] in self.store.store(map, path: path, stamp: stamp) }
+        await offMain(priority: priority) { [map] in self.store.store(map, path: path, stamp: stamp)
+        }
         timed.update(path) { $0.doneSeconds = self.clock() - started }
         return map
     }
