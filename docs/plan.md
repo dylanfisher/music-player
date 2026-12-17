@@ -682,6 +682,10 @@ item's results:
     after 10 cuts or more in 8 bars it stays 8 bars on a shape with a hard edge, changing to
     one on a bar's downbeat where the look has none. On the corpus's hard tracks with an
     early drop the opening's cuts fall from 27 to 32 a minute to 0 to 4.4.
+    Part 2's period is built (ADR 0429): the background pulse (the breath, the grid's low pulse
+    with no kick heard, the light pump on a heard kick) takes a period of 1 to 32 beats drawn
+    with each look, a bar or longer on most, on the period's downbeat, the shallower the
+    longer; Pulse Period scales it. The kick's wave and push stay on every kick.
     Seven more notes on 2026-12-16, at 1c63f0aa, queued in this order:
     - **The pulse's period** (part 2). "it most songs there is a consistent throbbing kind of
       look. in some scenes, this is great, but in otheres, it should slow down"; and after:
