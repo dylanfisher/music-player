@@ -11,8 +11,9 @@ import Testing
 /// over the track's cached features at the cache's rate, to
 /// `.build/visualizer-corpus/follows/<id>-<from>-<to>.tsv`: the clock, the breath's lane and
 /// its swell, the pulse's period, the kick and its wave, the low pulse, the pump's gate and
-/// the light, and the audio's low onset, level and the drum tracker's kick. No GPU; the copies
-/// are read only.
+/// the light, and the audio's low onset, level and the drum tracker's kick.
+/// `VISUALIZER_CORPUS_TUNE`, `name=value` pairs split by commas, sets those levers. No GPU; the
+/// copies are read only.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_FOLLOWS"] != nil), .largeStack)
 struct FollowsMusicMeasure {
     struct Window {
@@ -42,7 +43,8 @@ struct FollowsMusicMeasure {
             var director = Director(seed: loaded.seed)
             director.startTrack(loaded.identity, seed: loaded.seed)
             var shaping = AudioShaping()
-            let base = TuningValues()
+            let base = try SnapshotMoment.tuned(
+                TuningValues(), ProcessInfo.processInfo.environment["VISUALIZER_CORPUS_TUNE"] ?? "")
             let rate = loaded.cache.framesPerSecond
             for frame in 1...features.count {
                 let seconds = Double(frame) / rate
