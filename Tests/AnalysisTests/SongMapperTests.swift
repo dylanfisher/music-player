@@ -617,8 +617,11 @@ private final class MappingGate: @unchecked Sendable {
 /// A file that grows while its copy is fetched isn't the file its stamp describes: its map
 /// is decoded from the bytes it had, but not stored, and the ask fails (ADR 0419, ADR 0427).
 /// Fails if the map is stored before the fetch has checked the size (the `fetch?.whole()`
-/// before the store dropped).
-@Test(.timeLimit(.minutes(1))) func aFileThatGrowsWhileFetchedIsntStored() async throws {
+/// before the store dropped), or the ask throws anything else, as a reader's stall bound
+/// does for a fetch that hangs. Its time limit is a last guard, as long as the remote
+/// watchdog's: in a whole run of the suite on mbp2021 every thread of the tasks' pool was held
+/// by other tests' synthetic audio and analyses, and this test waited minutes for one.
+@Test(.timeLimit(.minutes(10))) func aFileThatGrowsWhileFetchedIsntStored() async throws {
     try await aboveTheSuite {
         let grown = Count()
         let scratch = try Scratch(
@@ -632,8 +635,12 @@ private final class MappingGate: @unchecked Sendable {
                 handle.write(Data(count: 1 << 20))
                 try! handle.close()
             })
-        await #expect(throws: ScratchCopyError.self) {
+        let error = await #expect(throws: ScratchCopyError.self) {
             try await scratch.mapper.map(of: scratch.file.path)
+        }
+        guard case .changedWhileCopied = error else {
+            Issue.record("expected the copy to be found changed, got \(String(describing: error))")
+            return
         }
         #expect(scratch.mappings.value == 1)
         #expect(scratch.storedFiles().isEmpty && scratch.copiesLeft().isEmpty)
