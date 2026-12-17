@@ -16,8 +16,11 @@ import Testing
         var cells: Float = 0
         var longestFree: Float = 0
         var longestCells: Float = 0
+        /// What the soft looks' rule scaled the band's aims by at the end (ADR 0426).
+        var aimScale: Float = 1
         var description: String {
             "free \(free) cells \(cells) longest free \(longestFree) s, cells \(longestCells) s"
+                + ", aims × \(aimScale)"
         }
     }
 
@@ -50,11 +53,13 @@ import Testing
         }
         run.free /= shown
         run.cells /= shown
+        run.aimScale = director.looks.band.visits.aimScale
         return run
     }
 
     /// Calm, hard, a test pattern's sections and hard music with drops, 6 minutes each on two
-    /// seeds: the free looks take 15 to 35% of each, the cells look 5 to 15% of at least half
+    /// seeds: the free looks take 15 to 35% of each, on music that reads sharp that band
+    /// times the soft looks' rule's factor on the aims (ADR 0426), the cells look 5 to 15% of at least half
     /// of them and no more than 15% of any, no free stretch passes 60 s and no cells
     /// stretch 45 s.
     @Test func theFreeLooksAndTheCellsKeepToTheirBands() {
@@ -69,7 +74,9 @@ import Testing
             for seed in [UInt32(3), 8] {
                 let run = Self.run(360, seed: seed, source)
                 count += 1
-                #expect(FreeTime.share.contains(run.free), "\(name) \(seed): \(run)")
+                let band = FreeTime.share
+                let scaled = band.lowerBound * run.aimScale...band.upperBound * run.aimScale
+                #expect(scaled.contains(run.free), "\(name) \(seed): \(run)")
                 #expect(run.cells <= FreeTime.cellsShare.upperBound, "\(name) \(seed): \(run)")
                 #expect(run.longestFree <= FreeTime.longest, "\(name) \(seed): \(run)")
                 #expect(run.longestCells <= FreeTime.cellsLongest, "\(name) \(seed): \(run)")

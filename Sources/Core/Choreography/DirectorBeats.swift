@@ -89,9 +89,10 @@ extension Director {
                 ? looks.band.isDue(
                     within: max(phraseSeconds, Float(phraseBeats) * beat), calm: traits.calm)
                 : moment.began
-                    && looks.band.atCap(
+                    && (looks.band.atCap(
                         within: moment.phraseSpan.map { -$0 }
-                            ?? 2 * max(beat, phraseSeconds / Float(phraseBeats))),
+                            ?? 2 * max(beat, phraseSeconds / Float(phraseBeats)))
+                        || count % Self.barBeats == 0 && looks.band.visits.isOver),
             changeLook(
                 .share, over: mingle ?? lookEase, base: base, hidden: takenOver,
                 mingle: mingle != nil)
@@ -101,6 +102,8 @@ extension Director {
             // cap first, so on any beat a stretch two beats from it (ADR 0275). On sure bars
             // the phrases are known and the stretch waits for one, up to a phrase past its
             // cap where one held the look on its downbeat.
+            // On sharp music a soft look's visit ends on the bar's downbeat nearest its cap
+            // (ADR 0426).
             event = event ?? .look(looks.look.formation)
         } else if planning {
             // A long section changes look within it on a phrase's downbeat, at the pace's

@@ -105,9 +105,11 @@ package struct FocalShell {
     }
 
     /// How much depth `shape` gives the band to work with: whole with a shape or a formation,
-    /// 0.6 on a free look, whose body is a cloud.
-    static func depth(of shape: LookShape) -> Float {
-        0.6 + 0.4 * shape.formed
+    /// 0.6 on a free look, whose body is a cloud; on sharp music, by `sharp` (the soft looks'
+    /// `SoftVisits.reach`), whole on any look, so the soft look's few bars come into focus
+    /// as fully as a shape does (ADR 0426).
+    static func depth(of shape: LookShape, sharp: Float = 0) -> Float {
+        0.6 + 0.4 * max(shape.formed, min(max(sharp, 0), 1))
     }
 
     /// The body's near surface, centre of light and far surface in `bins`, light by slab as
@@ -187,13 +189,22 @@ package struct FocalShell {
 
 extension Director {
     /// `direction` with the focal shell's frame, after every stage that sets the look.
+    /// The music's sharpness, read here once, also paces the soft looks' visits (ADR 0426),
+    /// for the next step's changes of look.
     mutating func focused(_ direction: Direction, base: TuningValues, dt: Float) -> Direction {
         var direction = direction
+        let onsets = intensity.onsetRate * clock.beatSeconds
+        looks.hear(
+            sharpness: FocalShell.sharpness(
+                hardness: shown.hardness, calm: shown.calm, onsets: onsets),
+            barSeconds: Float(Director.barBeats) * clock.beatSeconds,
+            resting: cues.isBreakdown || zone < 0, dt: dt)
         direction.focal = focalShell.step(
             FocalShell.Moment(
                 lever: base.float(.focalShell), hardness: shown.hardness, calm: shown.calm,
-                onsets: intensity.onsetRate * clock.beatSeconds,
-                depth: FocalShell.depth(of: direction.look.shape),
+                onsets: onsets,
+                depth: FocalShell.depth(
+                    of: direction.look.shape, sharp: looks.band.visits.reach),
                 beats: clock.beats, phraseAt: phraseAt, beat: clock.beatSeconds, dt: dt))
         return direction
     }

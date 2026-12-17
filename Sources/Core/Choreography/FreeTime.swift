@@ -37,13 +37,17 @@ struct FreeTime {
     private var formation = Formation.ribbons
     /// The track's length in seconds, when its map gives it.
     var length: Float?
+    /// The soft looks' visits on sharp music (ADR 0426), which lower the aims.
+    var visits = SoftVisits()
 
     init(length: Float? = nil) { self.length = length }
 
-    /// Counts `dt` seconds of `formation`; with `hidden`, under a macro-event or a field
-    /// takeover, none of them toward a share, a stretch or the look's hold.
-    mutating func step(dt: Float, formation: Formation, hidden: Bool = false) {
+    /// Counts `dt` seconds of `formation`, `soft` or not (`SoftVisits.isSoft`); with `hidden`,
+    /// under a macro-event or a field takeover, none of them toward a share, a stretch or the
+    /// look's hold.
+    mutating func step(dt: Float, formation: Formation, hidden: Bool = false, soft: Bool = false) {
         if formation != self.formation { (self.formation, held) = (formation, 0) }
+        visits.step(dt: dt, soft: soft, hidden: hidden)
         guard dt > 0, !hidden else { return }
         held += dt
         let isFree = Formation.free.contains(formation)
@@ -58,19 +62,27 @@ struct FreeTime {
     var freeShare: Float? { seconds >= Self.settling ? free / seconds : nil }
     var cellsShareNow: Float? { seconds >= Self.settling ? cells / seconds : nil }
 
+    /// The aims now: on sharp music lower, so soft looks are brief (ADR 0426).
+    var aimNow: ClosedRange<Float> { Self.scaled(Self.aim, by: visits.aimScale) }
+    var cellsAimNow: ClosedRange<Float> { Self.scaled(Self.cellsAim, by: visits.aimScale) }
+    private static func scaled(_ aim: ClosedRange<Float>, by scale: Float) -> ClosedRange<Float> {
+        aim.lowerBound * scale...aim.upperBound * scale
+    }
+
     /// What the director's weight for `formation` is multiplied by at the next pick.
     func weight(_ formation: Formation) -> Float {
         let isFree = Formation.free.contains(formation)
         // A free stretch past half its cap goes to a shape or a formation next.
         if isFree && freeStretch > Self.longest / 2 { return 0 }
-        var weight: Float = 1
+        var weight = visits.weight(formation)
+        let (aim, cellsAim) = (aimNow, cellsAimNow)
         if let share = freeShare {
-            if share < Self.aim.lowerBound && !isFree { return 0 }
-            if share > Self.aim.upperBound && isFree { return 0 }
+            if share < aim.lowerBound && !isFree { return 0 }
+            if share > aim.upperBound && isFree { return 0 }
             // The other free looks leave the cells look its room in the free looks' aim
             // while its share is short.
             if isFree && formation != .cells && cellsShort
-                && share - cells / seconds > Self.aim.upperBound - Self.cellsAim.lowerBound
+                && share - cells / seconds > aim.upperBound - cellsAim.lowerBound
             {
                 return 0
             }
@@ -78,8 +90,8 @@ struct FreeTime {
         guard formation == .cells else { return weight }
         guard cellsFit else { return 0 }
         if let share = cellsShareNow {
-            if share > Self.cellsAim.upperBound { return 0 }
-            if share < Self.cellsAim.lowerBound { weight *= Self.underCells }
+            if share > cellsAim.upperBound { return 0 }
+            if share < cellsAim.lowerBound { weight *= Self.underCells }
         }
         return weight
     }
@@ -89,13 +101,13 @@ struct FreeTime {
     /// minutes a showing alone passes it.
     var cellsFit: Bool {
         guard let length else { return true }
-        return (cells + Self.leastHold) / length <= Self.cellsAim.upperBound
+        return (cells + Self.leastHold) / length <= cellsAimNow.upperBound
     }
 
     /// Whether the cells look's share is under its aim and a showing fits.
     var cellsShort: Bool {
         guard let share = cellsShareNow else { return false }
-        return share < Self.cellsAim.lowerBound && cellsFit
+        return share < cellsAimNow.lowerBound && cellsFit
     }
 
     /// `weights`, a pick's formations and their weights, with the cells look's raised to all
@@ -123,16 +135,18 @@ struct FreeTime {
             let cellsShare = cellsShareNow
         else { return false }
         let isFree = Formation.free.contains(formation)
-        if isFree ? share > Self.aim.upperBound : share < Self.aim.lowerBound { return true }
-        if formation == .cells && cellsShare > Self.cellsAim.upperBound { return true }
-        return !isFree && share < Self.aim.upperBound && cellsShare < Self.cellsAim.lowerBound
-            && cellsFit
+        let (aim, cellsAim) = (aimNow, cellsAimNow)
+        if isFree ? share > aim.upperBound : share < aim.lowerBound { return true }
+        if formation == .cells && cellsShare > cellsAim.upperBound { return true }
+        return !isFree && share < aim.upperBound && cellsShare < cellsAim.lowerBound && cellsFit
     }
 
-    /// Whether the look is due to change, a stretch at its cap within `lead` seconds or a
-    /// share out of its aim; never a takeover. At a track's `calm`, a calm look's share waits
-    /// for its drift, which comes sooner for it and changes the formation.
+    /// Whether the look is due to change, a stretch at its cap within `lead` seconds, a soft
+    /// visit over (`SoftVisits.isOver`) or a share out of its aim; never a takeover. At a
+    /// track's `calm`, a calm look's share waits for its drift, which comes sooner for it and
+    /// changes the formation.
     func isDue(within lead: Float, calm: Float) -> Bool {
-        formation != .takeover && (atCap(within: lead) || (!Ambience.isCalm(calm) && outOfAim))
+        formation != .takeover
+            && (atCap(within: lead) || visits.isOver || (!Ambience.isCalm(calm) && outOfAim))
     }
 }

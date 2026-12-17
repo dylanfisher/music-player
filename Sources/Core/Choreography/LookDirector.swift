@@ -115,6 +115,12 @@ package struct LookDirector {
         set { band.length = newValue }
     }
 
+    /// Takes the music's sharpness, a bar's seconds and whether it rests over `dt`, for the soft
+    /// looks' visits.
+    mutating func hear(sharpness: Float, barSeconds: Float, resting: Bool, dt: Float) {
+        band.visits.hear(sharpness: sharpness, barSeconds: barSeconds, resting: resting, dt: dt)
+    }
+
     /// Whether the free flock's time is out of its aim in a way a change of formation would
     /// mend (`FreeTime.outOfAim`); never with a formation `fixed` holds, which no change moves.
     func outOfAim(fixed: Look?) -> Bool {
@@ -169,7 +175,7 @@ package struct LookDirector {
         if progress < 1 { (elapsed, easeTime) = (elapsed + min(dt, (1 - progress) * time), time) }
         progress = min(progress + dt / max(time, 1e-3), 1)
         cells.step(dt: dt, toward: shape.cells)
-        band.step(dt: dt, formation: look.formation, hidden: hidden)
+        band.step(dt: dt, formation: look.formation, hidden: hidden, soft: SoftVisits.isSoft(look))
         let paletteTime = fastest.map { min(paletteSeconds, $0) } ?? paletteSeconds
         paletteProgress = min(paletteProgress + dt / max(paletteTime, 1e-3), 1)
         if paletteProgress >= 1, let heldPalette {
@@ -261,7 +267,7 @@ package struct LookDirector {
             func banding(_ formation: Formation) -> Float {
                 guard !lifts else { return band.weight(formation) }
                 if formation == .cells && !band.cellsShort { return 0 }
-                let aim = FreeTime.aim
+                let aim = band.aimNow
                 if Formation.free.contains(formation), let share = band.freeShare,
                     share > (aim.lowerBound + aim.upperBound) / 2
                 {
