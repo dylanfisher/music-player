@@ -286,8 +286,7 @@ package struct Director {
         let made = SongPlan(
             map: map, families: character.families, phraseBeats: tunedPhraseBeats,
             seed: trackSeed, following: plan)
-        let news = plan == nil ? "map: " : plan?.map.deep == nil ? "deep map: " : "names: "
-        note(news + made.summary)
+        note(SongPlan.news(map, after: plan) + made.summary)
         note("reading: " + made.reading.summary)
         if let plan, let outcomes = SongPlan.summary(made.outcomes(from: plan)) {
             noteScore(outcomes)
@@ -332,11 +331,14 @@ package struct Director {
         }
         heard = features
         var direction = Direction(base: base)
-        let planning = plan != nil && position != nil && base.isOn(.planFromMap)
+        let uncovered = position.map { plan?.covers($0) == false } ?? false
+        let planning = plan != nil && position != nil && base.isOn(.planFromMap) && !uncovered
         if planning != wasPlanning {
             wasPlanning = planning
-            note(planning ? "planning from the map" : "live, without the map")
+            note(planning ? "planning from the map" : SongPlan.live(uncovered: uncovered))
         }
+        if planning, scoreFollow.pastCover, !jumped { plan?.rejoin() }  // ADR 0427
+        scoreFollow.pastCover = uncovered
         let grid = planning ? position.flatMap { plan?.grid(at: $0)?.grid } : nil
         // Apply the learned kick phase nudge to the plan's position as well as the beat clock so
         // planned drops, section boundaries and camera cuts land on the audible beat.

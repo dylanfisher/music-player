@@ -46,9 +46,11 @@ extension Director {
         next.measured = measured
         next.mood = swarm.frame.mood
         next.steerReady = steerReady
-        // With the switch off the director is the live one, which knows no length.
+        // With the switch off the director is the live one, which knows no length; nor does
+        // a partial map (ADR 0427).
         next.trackLength =
-            base.isOn(.planFromMap) ? plan.map { Float($0.map.durationSeconds) } : nil
+            base.isOn(.planFromMap) && plan?.map.partial == false
+            ? plan.map { Float($0.map.durationSeconds) } : nil
         return next
     }
 

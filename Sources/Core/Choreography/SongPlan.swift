@@ -93,6 +93,9 @@ package struct SongPlan {
     /// the part before.
     package static let fadeSeconds = 3.0
     static let fadeShare: Float = 0.5
+    /// The last seconds of a partial map the director doesn't plan from (ADR 0427): sections
+    /// and beats found near where the decode stopped are read from audio cut short.
+    static let partialMarginSeconds = 10.0
 
     package let map: SongMap
     /// The whole track laid out from the map, the reading and the track's seed (ADR 0313).
@@ -258,6 +261,32 @@ package struct SongPlan {
 
     func sectionIndex(at seconds: Double) -> Int {
         sectionStarts.lastIndex { $0 <= seconds } ?? 0
+    }
+
+    /// What the log calls `map` when it is planned from after `old`'s map.
+    static func news(_ map: SongMap, after old: SongPlan?) -> String {
+        if map.partial { return String(format: "map so far, to %.0f s: ", map.durationSeconds) }
+        return old == nil || old?.map.partial == true
+            ? "map: " : old?.map.deep == nil ? "deep map: " : "names: "
+    }
+
+    /// What the log says when the director stops planning: past a partial map's cover when
+    /// `uncovered` (ADR 0427), else without a map.
+    static func live(uncovered: Bool) -> String {
+        uncovered ? "live, past the map so far" : "live, without the map"
+    }
+
+    /// Whether the map vouches for `seconds`: all of a whole map, a partial one to
+    /// `partialMarginSeconds` before where it ends (ADR 0427).
+    package func covers(_ seconds: Double) -> Bool {
+        !map.partial || seconds < map.durationSeconds - Self.partialMarginSeconds
+    }
+
+    /// Forgets the position, so the next `advance` is the plan's first step, which joins the
+    /// music as a plan arriving mid-song does: after a time the director played live past
+    /// where a partial map ended (ADR 0427).
+    mutating func rejoin() {
+        position = nil
     }
 
     /// Follows the position to `seconds` after a step of `dt`, preparing `leadBeats` before

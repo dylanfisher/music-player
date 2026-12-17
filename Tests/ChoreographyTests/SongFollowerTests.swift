@@ -181,6 +181,43 @@ import Testing
         #expect(mapped == [first, whole])
     }
 
+    /// `map` cut to its first `seconds`, as a partial map (ADR 0427).
+    static func partial(_ seconds: Double) -> SongMap {
+        var map = SongPlanTests.map(
+            duration: seconds, [SongPlanTests.Part(start: 0, kind: .main, intensity: 0.9)])
+        map.partial = true
+        return map
+    }
+
+    /// Partial maps come before the first part while the file is fetched (ADR 0427): the
+    /// director hears each longer than the last, then the first part and the whole; a
+    /// shorter partial, or one after the track's whole map, is dropped. Fails if `took` drops
+    /// a second partial (as before, a first part after a first part was no news) or takes a
+    /// partial after the whole map.
+    @MainActor @Test func partialMapsAreHeardAsTheyGrowThenTheWhole() async throws {
+        let first = SongPlanTests.dropMap
+        let whole = Self.deepened(first)
+        let follower = SongFollower(
+            source: SongSource(
+                map: { [whole] _, hand in
+                    for seconds in [30.0, 60, 45, 90] { hand(Self.partial(seconds)) }
+                    hand(first)
+                    hand(Self.partial(100))
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                    return whole
+                }, position: { nil }), clock: { 0 })
+        var mapped: [SongMap] = []
+        follower.mapped = { mapped.append($0) }
+        follower.follow(path: "/a.flac")
+        for _ in 0..<400 where follower.map?.deep == nil {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        await Self.settle { false }
+        #expect(mapped.map(\.durationSeconds) == [30, 60, 90, 120, 120])
+        #expect(mapped.map(\.partial) == [true, true, true, false, false])
+        #expect(follower.map == whole)
+    }
+
     /// The map with its sound layers isn't replaced by the same deep map without them handed
     /// on late (ADR 0279).
     @MainActor @Test func aMapWithoutLayersDoesntReplaceOneWithThem() async throws {

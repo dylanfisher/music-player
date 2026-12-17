@@ -235,7 +235,8 @@ import Testing
     /// The analysis line through each stage the map arrives in. Fails if a failed reader
     /// reads as still running (the `layersFailed` branch dropped), if a first part reads as
     /// waiting for its layers (the `map.deep == nil` branch dropped), or if the parts listed
-    /// are all three whatever the reader gave (`filter` dropped).
+    /// are all three whatever the reader gave (`filter` dropped), or if a partial map reads
+    /// as a first part (the `map.partial` branch dropped).
     @Test func theAnalysisLineFollowsTheMapsStages() {
         var deep = SongPlanTests.dropMap
         deep.deep = SongFollowerTests.deepened(deep).deep
@@ -243,6 +244,9 @@ import Testing
         #expect(AnalysisStatus(map: nil, playing: false) == .nothingPlaying)
         #expect(status(nil) == .mapping)
         #expect(status(SongPlanTests.dropMap) == .deepMapping)
+        let partial = SongFollowerTests.partial(90)
+        #expect(status(partial) == .partial(90))
+        #expect(status(partial).text == "analysis map to 90 s so far, the file being fetched")
         #expect(status(deep) == .readingLayers)
         var failed = deep
         failed.layersFailed = true

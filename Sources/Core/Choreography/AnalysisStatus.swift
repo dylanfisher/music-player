@@ -7,6 +7,8 @@ import Analysis
 package enum AnalysisStatus: Equatable {
     case nothingPlaying
     case mapping
+    /// A partial map, of the audio to so many seconds, while the file is fetched (ADR 0427).
+    case partial(Double)
     case deepMapping
     case readingLayers
     /// The layers' reader failed on the file (`SongMap.layersFailed`).
@@ -34,6 +36,8 @@ package enum AnalysisStatus: Equatable {
             self = .done(
                 parts.lazy.compactMap { $0.1?.reader }.first,
                 parts.filter { $0.1 != nil }.map(\.0))
+        } else if map.partial {
+            self = .partial(map.durationSeconds)
         } else if map.deep == nil {
             self = .deepMapping
         } else {
@@ -47,6 +51,8 @@ package enum AnalysisStatus: Equatable {
             switch self {
             case .nothingPlaying: "–, nothing playing"
             case .mapping: "map being made"
+            case .partial(let seconds):
+                String(format: "map to %.0f s so far, the file being fetched", seconds)
             case .deepMapping: "map done, deep map being made, layers next"
             case .readingLayers: "map and deep map done, layers being read"
             case .layersFailed: "map and deep map done, the layers' reader failed"

@@ -61,6 +61,10 @@ public struct SongMap: Sendable, Equatable, Codable {
     package var character: SongCharacter
     /// The deep map (ADR 0274); nil in a map handed on before it is made, never in a stored one.
     package var deep: DeepMap?
+    /// A map of the audio decoded so far while the rest of the file is fetched (ADR 0427): it
+    /// ends at `durationSeconds`, where the decode had come to, not where the track does. It
+    /// has no deep map, so it is never stored, and it isn't encoded.
+    package var partial = false
     /// The voice, drums and bass (ADR 0279); nil until they are read, and in a map whose
     /// reader failed.
     package var layers: SoundLayers? {

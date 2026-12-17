@@ -28,9 +28,10 @@ extension Score {
     /// The ending of `map`: its last chord, where the deep map is sure of one in the last
     /// section; else the start of its fade; else a fade over its last section where it ends
     /// on an outro quieter than the part before and its last `fadeSeconds` quieter still;
-    /// else a cut.
+    /// else a cut. A partial map ends where the decode had come to, not where the track does,
+    /// so it has no ending (ADR 0427).
     static func ending(of map: SongMap) -> Ending {
-        guard let last = map.sections.last else { return .cut }
+        guard !map.partial, let last = map.sections.last else { return .cut }
         let sure = (map.deep?.moments ?? []).filter { moment in
             moment.confidence >= leastEnding && moment.seconds >= last.startSeconds
                 && moment.seconds < map.durationSeconds

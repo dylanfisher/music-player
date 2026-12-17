@@ -9,6 +9,10 @@ struct ScoreFollow {
     var sinceSeek: Float?
     /// The count of look changes at that seek: a look that changed since answers it.
     var changesAtSeek = 0
+    /// Whether the last step's position was past where a partial map vouches for (ADR 0427):
+    /// a plan made again from a longer one joins the music as it first did, not as after a
+    /// seek (`SongPlan.rejoin()`).
+    var pastCover = false
 }
 
 extension Director {
