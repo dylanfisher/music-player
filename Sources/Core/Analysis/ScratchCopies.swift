@@ -307,11 +307,17 @@ package final class ScratchFetch: FetchedBytes, @unchecked Sendable {
         return copied
     }
 
+    /// Whether no more bytes are coming short of the whole copy: the fetch failed, or was
+    /// stopped or stalled before it ended. A copy that came whole stays readable until it is
+    /// removed, though a map that fails or is cancelled after the fetch stops it (ADR 0431).
     package var hasFailed: Bool {
         condition.lock()
         defer { condition.unlock() }
-        if case .failure = outcome { return true }
-        return stopped
+        switch outcome {
+        case .success: return false
+        case .failure: return true
+        case nil: return stopped
+        }
     }
 
     /// Whether the copy is whole.

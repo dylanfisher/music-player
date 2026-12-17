@@ -90,7 +90,8 @@ struct ScratchCopiesTests {
     /// Copies of a file in several reads, slowed as on a share, with `readOriginal` hearing
     /// each read.
     private func slowScratch(
-        _ folder: Folder, listed: LocalCopies? = nil, stallSeconds: Double = ScratchFetch.stallSeconds,
+        _ folder: Folder, listed: LocalCopies? = nil,
+        stallSeconds: Double = ScratchFetch.stallSeconds,
         readOriginal: @escaping @Sendable (URL, Int) -> Void = { _, _ in }
     ) throws -> ScratchCopies {
         try Data(repeating: 7, count: 3 * ScratchCopies.readBytes).write(to: folder.file)
@@ -198,6 +199,26 @@ struct ScratchCopiesTests {
                 let fetch = try #require(fetch)
                 fetch.stop()
                 #expect(fetch.hasFailed)
+            }
+        }
+    }
+
+    /// A map that fails after its copy came whole stops the fetch, which doesn't make the
+    /// copy read as failed: playback reads it on until it is removed (ADR 0431). Fails if a
+    /// stop after the fetch's success reads as a failure.
+    @Test(.timeLimit(.minutes(1))) func aWholeCopyStaysReadableWhenItsMapFails() async throws {
+        let folder = try Folder()
+        let listed = LocalCopies()
+        let scratch = try slowScratch(folder, listed: listed)
+        await #expect(throws: Unread.self) {
+            try await scratch.reading(
+                folder.file, clock: steadySeconds, progress: unheard, fetched: unheard
+            ) { _, fetch in
+                let fetch = try #require(fetch)
+                try await fetch.whole()
+                fetch.stop()
+                #expect(!fetch.hasFailed)
+                throw Unread()
             }
         }
     }
