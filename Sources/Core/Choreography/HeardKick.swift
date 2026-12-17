@@ -22,6 +22,8 @@ struct HeardKick {
     private var sinceLow = Float.infinity
     /// How long a tracker kick has waited for its low onset, nil with none waiting.
     private var waiting: Float?
+    /// The floor a heavy kick over little else sets under the director's kick.
+    var lone = LoneKick()
 
     /// One step's hearing: the drums' hits and whether a low onset rose.
     struct Moment {

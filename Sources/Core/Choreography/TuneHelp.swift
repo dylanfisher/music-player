@@ -501,6 +501,11 @@ extension Tune {
                 + "most often on hard music played hard, each pulse on a downbeat and the gentler "
                 + "the longer. A kick's own wave and push stay on every kick. This multiplies "
                 + "the period; 0 pulses on every beat, as before."
+        case .loneKick:
+            "A heavy kick heard with little else playing, as when a song breaks down to its "
+                + "kick, throws the flock about as hard as a loud part's kick, where otherwise "
+                + "the quiet would leave it barely moving. 0 leaves the kick to the music's "
+                + "drive."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

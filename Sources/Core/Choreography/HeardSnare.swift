@@ -42,6 +42,8 @@ extension Director {
         _ direction: inout Direction, kickFires: Bool, features: LiveFeatures, beat: Float,
         dt: Float, base: TuningValues
     ) {
+        stepLoneKick(
+            &direction, kickFires: kickFires, features: features, beat: beat, dt: dt, base: base)
         liftAfterDrop(&direction)
         stepSwimmers(&direction, base: base, dt: dt)
         direction.tracers = Tracers.share(lever: base.float(.tracers), pace: shown.pace)
