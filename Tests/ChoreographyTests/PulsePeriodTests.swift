@@ -225,4 +225,46 @@ import Testing
         #expect(PulsePeriod.scaled(8, lever: 4) == 32)
         #expect(PulsePeriod.scaled(2, lever: 0.25) == 1)
     }
+
+    /// A breath of one beat on calm music on a grid, at Pulse Period 0: with Breath on the
+    /// Beat whole its phase passes the renderer's top (half) a fifth into the beat and its
+    /// depth is cut to two fifths; at 0 its phase is the clock's and its depth whole, as
+    /// before. Fails if `stepBreath` doesn't pass the lever to `breath`.
+    @Test func aBreathOfABeatFollowsBreathOnTheBeat() {
+        func run(_ lever: Double) -> SongPlanTests.Run {
+            var base = TuningValues()
+            base[.pulsePeriod] = 0
+            base[.breathOnBeat] = lever
+            // `SongPlanTests.theBreathStandsDownWhereThereIsNoMusic`'s map, whose quiet part
+            // gives the intensity its range.
+            let map = SongPlanTests.map(
+                duration: 90,
+                [
+                    SongPlanTests.Part(start: 0, kind: .main, intensity: 0.6),
+                    SongPlanTests.Part(start: 40, kind: .breakdown, intensity: 0),
+                    SongPlanTests.Part(start: 70, kind: .main, intensity: 0.6),
+                ], calm: 0.8)
+            return SongPlanTests.run(
+                seconds: 38, map: map, base: base, source: SongPlanTests.calmWithBreakdown)
+        }
+        let whole = run(1)
+        let old = run(0)
+        var checked = 0
+        for index in Int(20 * SongPlanTests.fps)..<whole.frames.count {
+            let phase = whole.phase[index]
+            let (on, off) = (
+                whole.frames[index].direction.breath, old.frames[index].direction.breath
+            )
+            guard on.x > 0.9, off.x > 0.9, old.phase[index] == phase else { continue }
+            checked += 1
+            #expect(abs(off.y - phase) < 1e-6 && abs(off.w - 1) < 1e-6, "\(off) at \(phase)")
+            let warped =
+                phase < Director.beatRise
+                ? 0.5 * phase / Director.beatRise
+                : 0.5 + 0.5 * (phase - Director.beatRise) / (1 - Director.beatRise)
+            #expect(abs(on.y - warped) < 1e-5, "\(on) at \(phase)")
+            #expect(abs(on.w - Director.beatRise / Director.breathSwell) < 1e-6)
+        }
+        #expect(checked > 300, "\(checked) frames breathing")
+    }
 }

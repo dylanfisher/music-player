@@ -28,7 +28,7 @@ package enum Tune: String, CaseIterable {
     case kickRipples, rippleSpeed, excitationWaves, kickWave, kickWaveSpeed, kickWaveWidth
     case kickWavePush, thumpPush, kickSpeedAllowance
     case snareTwist, snareTwistPush, snareSpeedAllowance, buildRise, buildRelease, hatSparkle,
-        pulseBreath, pulsePeriod, loneKick
+        pulseBreath, pulsePeriod, breathOnBeat, loneKick
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
     case burstKick, burstSeconds, burstSpeed, eventAim
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
@@ -304,6 +304,9 @@ package enum Tune: String, CaseIterable {
         case .pulsePeriod: Self.number("Pulse period", .events, 0...4, 1, "×")
         // A heavy kick heard over little else, as in a breakdown, hits as hard as a loud part's
         // kick; 0 leaves it to the drive, as before.
+        // A breath of one beat is out early in the beat, not at its middle; 0 swells over the
+        // first half, as before.
+        case .breathOnBeat: Self.number("Breath on the beat", .events, 0...1, 1)
         case .loneKick: Self.number("Lone kick", .events, 0...2, 1, "×")
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")

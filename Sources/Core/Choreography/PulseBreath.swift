@@ -23,8 +23,18 @@ extension Director {
         stepPulsePeriod(base: base)
         direction.pulsePeriod = pulsePeriod.period
         let size = base.float(.pulseBreath) * pulsePeriod.breathing.value * open
-        direction.breath = Self.breath(size, clock, period: pulsePeriod.period)
+        direction.breath = Self.breath(
+            size, clock, period: pulsePeriod.period, onBeat: base.float(.breathOnBeat))
     }
+
+    /// The share of the breath's period its swell rises over, where the renderer's shape
+    /// (`PulseBreath.shape`) rises over the first half and settles over the rest.
+    package static let breathSwell: Float = 0.5
+    /// The share of a beat a breath of one beat rises over with Breath on the Beat whole: so
+    /// the swell is out by a fifth of the beat, where one rising over half the beat was at its
+    /// most on the offbeat. The owner, on "Love Hurts" at 28.8 s: "i like the quick swelling of
+    /// the sphere shape here, but it seems like it might be slightly off tempo".
+    static let beatRise: Float = 0.2
 
     /// The breath of `size` on `clock` over the pulse's `period` in beats (ADR 0429): one
     /// breath a period, its phase the clock's count, so it starts on a bar line or a phrase's.
@@ -34,10 +44,26 @@ extension Director {
     /// the clock's own beat, which sets the swell's depth, so the fold makes it slower but no
     /// larger, and w is the period's depth against the fold (`PulsePeriod.depth`), so a longer
     /// period swells less as well as slower.
-    static func breath(_ size: Float, _ clock: BeatClock, period: Int = 1) -> SIMD4<Float> {
+    ///
+    /// A breath of one beat rises over `beatRise` of it at Breath on the Beat `onBeat` 1, from
+    /// half at 0: its phase is warped so the renderer's even shape rises that early, and its
+    /// depth (w) is cut by as much, so its swell is no faster, and lights the body no more,
+    /// than before. A breath over 2 beats or more is at its most on a beat already, and unchanged.
+    static func breath(_ size: Float, _ clock: BeatClock, period: Int = 1, onBeat: Float = 0)
+        -> SIMD4<Float>
+    {
         let fold = CameraPattern.Count.stride(clock.beatSeconds)
         let stride = max(period, fold)
-        let phase = (Float(clock.beats % stride) + clock.phase) / Float(stride)
-        return SIMD4(size, phase, clock.beatSeconds, PulsePeriod.depth(stride, floor: fold))
+        var phase = (Float(clock.beats % stride) + clock.phase) / Float(stride)
+        var depth = PulsePeriod.depth(stride, floor: fold)
+        if stride == 1, onBeat > 0 {
+            let rise = breathSwell - (breathSwell - beatRise) * min(onBeat, 1)
+            phase =
+                phase < rise
+                ? breathSwell * phase / rise
+                : breathSwell + (1 - breathSwell) * (phase - rise) / (1 - rise)
+            depth *= rise / breathSwell
+        }
+        return SIMD4(size, phase, clock.beatSeconds, depth)
     }
 }

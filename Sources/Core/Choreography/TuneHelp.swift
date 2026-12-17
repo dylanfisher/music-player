@@ -501,6 +501,11 @@ extension Tune {
                 + "most often on hard music played hard, each pulse on a downbeat and the gentler "
                 + "the longer. A kick's own wave and push stay on every kick. This multiplies "
                 + "the period; 0 pulses on every beat, as before."
+        case .breathOnBeat:
+            "Where the flock breathes once a beat, how early in the beat it is out: at 1 it "
+                + "swells out over the first fifth of the beat, a smaller swell, and settles over "
+                + "the rest, so it lands with the beat; 0 swells over the first half, at its "
+                + "most on the offbeat."
         case .loneKick:
             "A heavy kick heard with little else playing, as when a song breaks down to its "
                 + "kick, throws the flock about as hard as a loud part's kick, where otherwise "

@@ -1014,9 +1014,10 @@ import simd
     /// breath is whole and its swell at its most, the stored flock's mean distance from the
     /// center is more than the swell further out than in the run with Pulse Breath 0, whose
     /// lane is 0, and more than half the swell further out than where it settles at the end
-    /// of the beat. Fails if the renderer leaves `breath` at 0, or the kernel skips the swell's
-    /// push and keeps only the speed it lets past the top, which spreads the flock but swells
-    /// and settles nothing.
+    /// of the beat, at Breath on the Beat 0; at 1 the early swell's top is past the still
+    /// run's by the swell too. Fails if the renderer leaves `breath` at 0, or the kernel skips
+    /// the swell's push and keeps only the speed it lets past the top, which spreads the flock
+    /// but swells and settles nothing.
     @Test func thePulsesBreathSwellsTheStoredFlock() throws {
         let beatFrames = 30
         func features(_ frame: Int) -> LiveFeatures {
@@ -1029,7 +1030,7 @@ import simd
         /// The run up to the first frame after `after` frames whose breath `stop` takes, or
         /// `frames` frames.
         func run(
-            _ strength: Double, frames: Int? = nil, after: Int = 0,
+            _ strength: Double, frames: Int? = nil, after: Int = 0, onBeat: Double = 0,
             stop: (SIMD4<Float>) -> Bool = { _ in false }
         ) throws -> (frames: Int, radius: Float, step: FlockUniforms, swell: Float) {
             let made = try renderer()
@@ -1038,6 +1039,9 @@ import simd
             // A breath a beat: the swell measured is one beat's. The period's own wiring is
             // `theRendererReadsThePulsesPeriod`'s (ADR 0429).
             made.tuning[.pulsePeriod] = 0
+            // And the even swell, risen over half the beat and settled over the rest, whose
+            // settle this measures; the early rise's shape is `aBreathOfABeatIsOutOnTheBeat`'s.
+            made.tuning[.breathOnBeat] = onBeat
             var count = 0
             var swell: Float = 0
             let commands = try #require(made.makeCommandBuffer())
@@ -1067,6 +1071,12 @@ import simd
         #expect(
             breathing.radius > (1 + 0.5 * breathing.swell) * settled.radius,
             "mean radius \(breathing.radius) swelled against \(settled.radius) settled")
+        // With Breath on the Beat whole, the early swell reaches the stored flock too.
+        let early = try run(1, onBeat: 1) { whole($0) && PulseBreath.shape(phase: $0.y) > 0.95 }
+        let earlyStill = try run(0, frames: early.frames, onBeat: 1)
+        #expect(
+            early.radius > (1 + early.swell) * earlyStill.radius,
+            "mean radius \(early.radius) against \(earlyStill.radius) with Pulse Breath 0")
     }
 
     /// The renderer reads the pulse's period (ADR 0429): the director's pump gate scales the
@@ -1137,6 +1147,40 @@ import simd
             #expect(longer.travel < shorter.travel, "\(swells)")
         }
         #expect(abs(swells[1].turns - swells[0].turns / 4) <= 0.1, "\(swells)")
+    }
+
+    /// A breath of one beat with Breath on the Beat whole is at its most a fifth into each
+    /// beat, not at its middle, and swells no faster than at 0; a breath over a bar is the same
+    /// at both. Fails if the renderer's swell doesn't follow the depth the warp cuts
+    /// (`breath.w`), or the warp is left out.
+    @Test func aBreathOfABeatIsOutOnTheBeat() {
+        func swell(onBeat: Float, period: Int) -> (tops: [Float], fastest: Float) {
+            var clock = BeatClock()
+            let grid: Float = 0.5
+            var (tops, fastest, last, best, top): ([Float], Float, Float, Float, Float) =
+                ([], 0, 0, 0, 0)
+            var beats = clock.beats
+            for frame in 0..<Int(8 / Self.step) {
+                let beat = Double(Float(frame) * Self.step / grid)
+                _ = clock.follow(beat: beat, beatSeconds: grid, dt: Self.step)
+                let swelled = PulseBreath.swelled(
+                    Director.breath(1, clock, period: period, onBeat: onBeat))
+                if clock.beats != beats {
+                    if frame > 60 { tops.append(top) }
+                    (beats, best) = (clock.beats, 0)
+                }
+                if swelled > best { (best, top) = (swelled, clock.phase) }
+                if frame > 0 { fastest = max(fastest, abs(swelled - last)) }
+                last = swelled
+            }
+            return (tops, fastest)
+        }
+        let on = swell(onBeat: 1, period: 1)
+        let old = swell(onBeat: 0, period: 1)
+        #expect(!on.tops.isEmpty && on.tops.allSatisfy { abs($0 - 0.2) < 0.03 }, "\(on.tops)")
+        #expect(old.tops.allSatisfy { abs($0 - 0.5) < 0.03 }, "\(old.tops)")
+        #expect(on.fastest <= old.fastest * 1.01, "\(on.fastest) against \(old.fastest)")
+        #expect(swell(onBeat: 1, period: 4).fastest == swell(onBeat: 0, period: 4).fastest)
     }
 
     /// On a clock locked at 180 BPM the breath turns between swelling and settling no more

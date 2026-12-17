@@ -12,7 +12,7 @@ struct PulseBreath {
     /// How far the body swells at size 1, a share of each particle's distance from the center.
     static let depth: Float = 0.05
     /// The share of a beat the swell rises over from the beat; it settles over the rest.
-    static let swell: Float = 0.5
+    static let swell = Director.breathSwell
     /// A beat shorter than this, in seconds, swells less, in proportion, so the swell's speed,
     /// which lights the body, is never faster than a beat this long's: on a clock locked at
     /// 180 BPM a whole swell lit the body in a flash each beat.
