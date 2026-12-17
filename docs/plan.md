@@ -738,9 +738,10 @@ item's results:
     playing is (ADR 0420). Asks for one file wait for one map, and a skip past the fetch lets
     the map run on to its store, one at a time (ADR 0421). A file on a share is decoded as its
     copy is fetched, and partial maps of the audio so far reach the director, which plans from
-    each to 10 s before its end and is live past it (ADR 0427). Proposed next, not built: an
-    idle pass over the library, keeping old-revision maps after a revision bump, and mapping
-    from playback's own decoded audio.
+    each to 10 s before its end and is live past it (ADR 0427). Playback reads that copy
+    while it is fetched, so a track crosses the link once, and the fetch reads 1 MB at a time
+    (ADR 0431). Proposed next, not built: an idle pass over the library, keeping old-revision
+    maps after a revision bump, and mapping from playback's own decoded audio.
 25. **An evolving director style: not started.** Asked for by the owner on 2026-12-16; it comes
     after the items above.
 
@@ -2597,6 +2598,12 @@ and `field-after/`.
        it arrives; partial maps from 30 s of audio, each 10 s more, at most every 5 s; the
        director plans from a partial map to 10 s before its end and live past it, and joins
        again from a longer one. An MP4 with its index at the end waits for its whole fetch.
+    6. **Read the playing track once** (ADR 0431): playback decodes a lossless track from its
+       map's copy while the copy is fetched, waiting for the copy rather than reading the
+       share ahead of it, and reads the share after a seek far past it or a failed fetch; the
+       fetch reads 1 MB at a time. On the simulated shared link at 0.2 MB/s playback ran dry
+       for 239 s before and for about 5 s after, and the director plans from 60 s instead of
+       the end.
 25. **An evolving director style.** The owner, 2026-12-16: "instead of choosing new scenes each
     phase, it slowly and organically evolves of time ... a visual journey constantly creating
     new versions of itself exploring and emergent". It comes after the items above, and is a

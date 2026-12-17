@@ -34,10 +34,14 @@ public final class SongMapper: Sendable {
     private let flights = MapFlights()
 
     /// A mapper whose layers come from this Mac's frameworks, which copies a file on a network
-    /// volume into `scratchDirectory` to map it.
-    public convenience init(store: SongMapStore, scratchDirectory: URL) {
+    /// volume into `scratchDirectory` to map it, listing each copy in `copies` while it
+    /// exists, for playback to read (ADR 0431).
+    public convenience init(
+        store: SongMapStore, scratchDirectory: URL, copies: LocalCopies? = nil
+    ) {
         self.init(
-            store: store, scratch: ScratchCopies(directory: scratchDirectory), readers: .system)
+            store: store, scratch: ScratchCopies(directory: scratchDirectory, listed: copies),
+            readers: .system)
     }
 
     package convenience init(

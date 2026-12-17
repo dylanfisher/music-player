@@ -59,14 +59,17 @@ final class Rig: @unchecked Sendable {
     let engine: PlaybackEngine
     private let updates: Collected<PlaybackUpdate>
 
-    /// `formats` narrows what the device reports, and so what it plays tracks as.
-    init(speed: Double = 4, digitalVolume: Bool = false, formats: DeviceFormats? = nil)
-        async throws
-    {
+    /// `formats` narrows what the device reports, and so what it plays tracks as. `copies` lists
+    /// local copies for tracks to read.
+    init(
+        speed: Double = 4, digitalVolume: Bool = false, formats: DeviceFormats? = nil,
+        copies: LocalCopies? = nil
+    ) async throws {
         device = NullDevice(speed: speed, keepsSamples: true)
         if let formats { device.report(formats) }
         output = try DeviceOutput(
-            DeviceChoice(provider: device, digitalVolume: digitalVolume, gain: 1, formats: nil))
+            DeviceChoice(provider: device, digitalVolume: digitalVolume, gain: 1, formats: nil),
+            copies: copies)
         engine = PlaybackEngine(output: output)
         updates = Collected(await engine.updates())
     }

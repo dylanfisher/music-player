@@ -16,9 +16,10 @@ private let logger = moduleLogger()
 package final class ScratchCopies: Sendable {
     /// The track playing and one more: one ahead, or one skipped that runs on to its store.
     static let filesAtOnce = 2
-    /// Each read from the share. macOS's SMB client asks for up to 8 MB at a time from a
-    /// server that allows it, and a large read keeps the link busy between round trips.
-    static let readBytes = 4 << 20
+    /// Each read from the share. Playback waits on the fetch (ADR 0431), so a read takes no
+    /// longer than the ring buffer holds even on a link near the file's rate: 5 s at 0.2 MB/s,
+    /// where a 4 MB read took 20 s.
+    static let readBytes = 1 << 20
 
     let directory: URL
     /// Whether a file's volume is local, nil where the system doesn't say.
@@ -33,21 +34,28 @@ package final class ScratchCopies: Sendable {
     private let stallSeconds: Double
     private let turns = Turns(limit: filesAtOnce)
     private let sweeping = Sweeping()
+    /// Where each copy is listed while it exists, so playback can read it (ADR 0431).
+    private let listed: LocalCopies?
 
-    package convenience init(directory: URL, latency: FileLatency? = nil) {
+    /// `listed` hears each copy for as long as it exists.
+    package convenience init(
+        directory: URL, listed: LocalCopies? = nil, latency: FileLatency? = nil
+    ) {
         self.init(
             directory: directory,
             isLocal: { try $0.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal },
-            latency: latency, readOriginal: { _, _ in })
+            listed: listed, latency: latency, readOriginal: { _, _ in })
     }
 
     init(
         directory: URL, isLocal: @escaping @Sendable (URL) throws -> Bool?,
-        latency: FileLatency?, readOriginal: @escaping @Sendable (URL, Int) -> Void,
+        listed: LocalCopies? = nil, latency: FileLatency?,
+        readOriginal: @escaping @Sendable (URL, Int) -> Void,
         stallSeconds: Double = ScratchFetch.stallSeconds
     ) {
         self.directory = directory
         self.isLocal = isLocal
+        self.listed = listed
         self.latency = latency
         self.readOriginal = readOriginal
         self.stallSeconds = stallSeconds
@@ -87,6 +95,7 @@ package final class ScratchCopies: Sendable {
             let started = clock()
             let opened = try await offMain { try self.open(file) }
             let fetch = opened.fetch
+            listed?.add(opened.copy, of: file, fetch)
             // On a thread of its own, started before anything waits for it: its readers block
             // threads of the tasks' pool and of the dispatch queues, and a fetch queued behind
             // them could find none free and never run (ADR 0427).
@@ -105,7 +114,7 @@ package final class ScratchCopies: Sendable {
                     fetch.stop()
                 }
                 await fetch.ended()
-                remove(opened.copy)
+                remove(opened.copy, of: file)
                 if let failure = fetch.failure { throw failure }
                 return value
             } catch {
@@ -113,7 +122,7 @@ package final class ScratchCopies: Sendable {
                 let failure = fetch.failure
                 fetch.stop()
                 await fetch.ended()
-                remove(opened.copy)
+                remove(opened.copy, of: file)
                 throw failure ?? error
             }
         }
@@ -188,8 +197,10 @@ package final class ScratchCopies: Sendable {
         guard copied == size else { throw ScratchCopyError.changedWhileCopied(file.path) }
     }
 
-    /// Removes `copy`, logging a failure: the next sweep takes a file left behind.
-    private func remove(_ copy: URL) {
+    /// Takes `copy` off the list and removes it, logging a failure: the next sweep takes a file
+    /// left behind. A reader that has it open, as playback may, reads on to its end.
+    private func remove(_ copy: URL, of file: URL) {
+        listed?.remove(copy, of: file)
         do {
             try FileManager.default.removeItem(at: copy)
         } catch {
@@ -241,13 +252,13 @@ enum ScratchCopyError: Error, CustomStringConvertible {
 /// A scratch copy being fetched (ADR 0427): how many of its bytes are in so far, which a
 /// reader may read up to as they come, and how the fetch ended. Safe to use from any thread;
 /// every field is guarded by `condition`.
-package final class ScratchFetch: @unchecked Sendable {
+package final class ScratchFetch: FetchedBytes, @unchecked Sendable {
     /// How long a reader waits with no bytes coming before it fails: a share that hangs, or
     /// a fetch that never started, fails the map loudly rather than holding it for ever.
     static let stallSeconds = 120.0
 
     /// The original's size, and the copy's once it is whole.
-    let sizeBytes: Int64
+    package let sizeBytes: Int64
     private let file: URL
     private let stallSeconds: Double
     private let condition = NSCondition()
@@ -288,6 +299,19 @@ package final class ScratchFetch: @unchecked Sendable {
             }
             condition.wait(until: Date(timeIntervalSinceNow: left))
         }
+    }
+
+    package var copiedBytes: Int64 {
+        condition.lock()
+        defer { condition.unlock() }
+        return copied
+    }
+
+    package var hasFailed: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        if case .failure = outcome { return true }
+        return stopped
     }
 
     /// Whether the copy is whole.

@@ -90,12 +90,12 @@ struct ScratchCopiesTests {
     /// Copies of a file in several reads, slowed as on a share, with `readOriginal` hearing
     /// each read.
     private func slowScratch(
-        _ folder: Folder, stallSeconds: Double = ScratchFetch.stallSeconds,
+        _ folder: Folder, listed: LocalCopies? = nil, stallSeconds: Double = ScratchFetch.stallSeconds,
         readOriginal: @escaping @Sendable (URL, Int) -> Void = { _, _ in }
     ) throws -> ScratchCopies {
         try Data(repeating: 7, count: 3 * ScratchCopies.readBytes).write(to: folder.file)
         return ScratchCopies(
-            directory: folder.copies, isLocal: { _ in false },
+            directory: folder.copies, isLocal: { _ in false }, listed: listed,
             latency: FileLatency(openSeconds: 0, readSeconds: 0.02), readOriginal: readOriginal,
             stallSeconds: stallSeconds)
     }
@@ -173,6 +173,33 @@ struct ScratchCopiesTests {
             #expect("\(error)".contains(folder.file.path) && "\(error)".contains("first 1 bytes"))
         }
         #expect(folder.left().isEmpty)
+    }
+
+    /// A copy is listed for playback from when its fetch starts until it is removed, and a
+    /// stopped fetch tells playback no more is coming (ADR 0431). Fails if `reading` doesn't
+    /// list the copy or leaves it listed, or a stopped fetch reads as still coming.
+    @Test(.timeLimit(.minutes(1))) func aCopyIsListedForPlaybackWhileItExists() async throws {
+        let folder = try Folder()
+        let listed = LocalCopies()
+        let scratch = try slowScratch(folder, listed: listed)
+        try await scratch.reading(
+            folder.file, clock: steadySeconds, progress: unheard, fetched: unheard
+        ) { copy, fetch in
+            let shown = try #require(listed.copy(of: folder.file))
+            #expect(shown.url == copy)
+            #expect(shown.bytes === fetch)
+            #expect(!shown.bytes.hasFailed)
+        }
+        #expect(listed.copy(of: folder.file) == nil)
+        await #expect(throws: CancellationError.self) {
+            try await scratch.reading(
+                folder.file, clock: steadySeconds, progress: unheard, fetched: unheard
+            ) { _, fetch in
+                let fetch = try #require(fetch)
+                fetch.stop()
+                #expect(fetch.hasFailed)
+            }
+        }
     }
 
     /// The body runs while the copy is fetched, and reads its first bytes before the rest

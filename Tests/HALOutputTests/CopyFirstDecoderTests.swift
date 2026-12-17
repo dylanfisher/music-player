@@ -1,0 +1,267 @@
+import AudioToolbox
+import Foundation
+import Testing
+
+@testable import Fixtures
+@testable import HALOutput
+@testable import Playback
+
+/// A local copy fetched as a test says: `copied` bytes are in until it grows or fails.
+/// Guarded by `lock`.
+final class StubFetch: FetchedBytes, @unchecked Sendable {
+    let sizeBytes: Int64
+    private let lock = NSLock()
+    private var copied: Int64
+    private var failed = false
+    private var looks = 0
+
+    init(sizeBytes: Int64, copied: Int64) {
+        self.sizeBytes = sizeBytes
+        self.copied = copied
+    }
+
+    var copiedBytes: Int64 {
+        lock.withLock {
+            looks += 1
+            return copied
+        }
+    }
+    /// How many times a reader asked how much is in.
+    var lookCount: Int { lock.withLock { looks } }
+    var hasFailed: Bool { lock.withLock { failed } }
+    func grow(by bytes: Int64) { lock.withLock { copied = min(sizeBytes, copied + bytes) } }
+    func fail() { lock.withLock { failed = true } }
+}
+
+/// A minute of 16-bit 44.1 kHz FLAC with noise in it, about 5 MB, so a read of it spans many
+/// of `FileLatency`'s blocks; and a copy of it in a folder of its own, listed in `copies`.
+private struct CopiedTrack {
+    let file: URL
+    let copy: URL
+    let copies = LocalCopies()
+    let sizeBytes: Int64
+
+    init() throws {
+        file = try sineNoiseTrack(
+            sampleRateHz: 44_100, bitsPerSample: 16, channels: 2, seconds: 60,
+            in: try defaultPlaybackFixturesDirectory())
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("copy-first-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        copy = folder.appendingPathComponent(".copy.flac", isDirectory: false)
+        try FileManager.default.copyItem(at: file, to: copy)
+        sizeBytes = try #require(
+            FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int64)
+    }
+
+    /// Lists a copy holding `share` of the file, listed `secondsAgo`.
+    func list(holding share: Double, secondsAgo: Double = 0) -> StubFetch {
+        let fetch = StubFetch(sizeBytes: sizeBytes, copied: Int64(Double(sizeBytes) * share))
+        copies.add(
+            copy, of: file, fetch,
+            listedSeconds: ProcessInfo.processInfo.systemUptime - secondsAgo)
+        return fetch
+    }
+
+    /// A decoder of the file that counts each block it reads from it.
+    func decoder(_ blocks: BlockTally) throws -> CopyFirstDecoder {
+        var latency = FileLatency(openSeconds: 0, readSeconds: 0)
+        latency.blockRead = { blocks.add() }
+        let decoder = try FileDecoder(url: file, latency: latency)
+        let copyFirst = try #require(CopyFirstDecoder(decoder, url: file, copies: copies))
+        try copyFirst.setOutputFormat(stereo16)
+        return copyFirst
+    }
+}
+
+final class BlockTally: @unchecked Sendable {
+    private let lock = NSLock()
+    private var blocks = 0
+    func add() { lock.withLock { blocks += 1 } }
+    var count: Int { lock.withLock { blocks } }
+}
+
+private let stereo16 = AudioStreamBasicDescription(
+    mSampleRate: 44_100, mFormatID: kAudioFormatLinearPCM,
+    mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
+    mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2,
+    mBitsPerChannel: 16, mReserved: 0)
+
+/// Every frame from `decoder`'s place on, in reads of a ring-buffer chunk, as 16-bit samples.
+/// `waited` runs each time the decoder says to wait for its copy, and then the read is tried
+/// again; a wait with none fails the test.
+private func samples(_ decoder: any TrackDecoder, waited: (() -> Void)? = nil) throws
+    -> [Int16]
+{
+    var samples: [Int16] = []
+    var chunk = [Int16](repeating: 0, count: 32_768 * 2)
+    while true {
+        let read: UInt32
+        do {
+            read = try chunk.withUnsafeMutableBytes {
+                try decoder.read(into: $0.baseAddress!, frames: 32_768)
+            }
+        } catch is CopyFirstWaiting {
+            let waited = try #require(waited, "waited for the copy")
+            waited()
+            continue
+        }
+        if read == 0 { return samples }
+        samples += chunk.prefix(Int(read) * 2)
+    }
+}
+
+private func plain(_ url: URL, from frame: Int64 = 0) throws -> [Int16] {
+    let decoder = try FileDecoder(url: url)
+    try decoder.setOutputFormat(stereo16)
+    if frame > 0 { try decoder.seek(toFrame: frame) }
+    return try samples(decoder)
+}
+
+/// With a copy that holds the whole file, playback reads the copy, and the share only for the
+/// blocks opening it took. Fails if the decoder never takes the copy.
+@Test(.timeLimit(.minutes(1))) func aTrackIsReadFromItsCopyOnceTheCopyHoldsIt() throws {
+    let track = try CopiedTrack()
+    _ = track.list(holding: 1)
+    let blocks = BlockTally()
+    let decoder = try track.decoder(blocks)
+    let opened = blocks.count
+    #expect(try samples(decoder) == (try plain(track.file)))
+    #expect(blocks.count == opened, "read \(blocks.count - opened) blocks of the file")
+    #expect(decoder.readsCopy)
+}
+
+/// A decode that reaches the end of what the copy holds waits for more, rather than read the
+/// file ahead of the fetch, which would then read the same bytes again behind it (ADR 0431).
+/// Fails if the decoder reads the file while its copy is still coming.
+@Test(.timeLimit(.minutes(1))) func aDecodeAtTheCopysEndWaitsForMore() throws {
+    let track = try CopiedTrack()
+    let fetch = track.list(holding: 0.25)
+    let blocks = BlockTally()
+    let decoder = try track.decoder(blocks)
+    let opened = blocks.count
+    var waits = 0
+    let decoded = try samples(decoder) {
+        waits += 1
+        fetch.grow(by: 1 << 20)
+    }
+    #expect(decoded == (try plain(track.file)))
+    #expect(waits >= 3)
+    #expect(blocks.count == opened, "read \(blocks.count - opened) blocks of the file")
+}
+
+/// With under a second queued, a fetch whose first bytes haven't come isn't waited for: the
+/// read takes the file, so a track that starts just before its copy is listed doesn't go
+/// silent. Fails if the decoder waits for an unproven fetch with the queue nearly empty.
+@Test(.timeLimit(.minutes(1)))
+func aNearlyEmptyQueueReadsTheFileBeforeTheFetchHasBytes() throws {
+    let track = try CopiedTrack()
+    _ = track.list(holding: 0)
+    let blocks = BlockTally()
+    let decoder = try track.decoder(blocks)
+    decoder.queuedSeconds = 0.5
+    var chunk = [Int16](repeating: 0, count: 32_768 * 2)
+    let read = try chunk.withUnsafeMutableBytes {
+        try decoder.read(into: $0.baseAddress!, frames: 32_768)
+    }
+    #expect(read == 32_768)
+    #expect(Array(chunk) == Array(try plain(track.file).prefix(chunk.count)))
+    #expect(!decoder.readsCopy)
+}
+
+/// A fetch slower than twice the file's rate is waited for even with the queue nearly empty:
+/// reading the file beside it would keep it behind for the whole track. Fails if the decoder
+/// reads the file while a slow fetch is still coming.
+@Test(.timeLimit(.minutes(1))) func aSlowFetchIsWaitedForWithLittleQueued() throws {
+    let track = try CopiedTrack()
+    // A quarter of the file in 1000 s is far slower than the file plays.
+    let fetch = track.list(holding: 0.25, secondsAgo: 1000)
+    let blocks = BlockTally()
+    let decoder = try track.decoder(blocks)
+    let opened = blocks.count
+    decoder.queuedSeconds = 0.5
+    var waits = 0
+    let decoded = try samples(decoder) {
+        waits += 1
+        fetch.grow(by: 1 << 20)
+    }
+    #expect(decoded == (try plain(track.file)))
+    #expect(waits >= 3)
+    #expect(blocks.count == opened, "read \(blocks.count - opened) blocks of the file")
+}
+
+/// A fetch that fails partway: playback reads the rest from the file, from the frame the copy
+/// stopped at, without a sample lost or repeated (ADR 0431). Fails if the decoder throws the
+/// copy's failure on, ends the track where the copy stopped, or waits for a failed fetch.
+@Test(.timeLimit(.minutes(1))) func aFetchThatFailsMidTrackLeavesTheRestToTheFile() throws {
+    let track = try CopiedTrack()
+    let fetch = track.list(holding: 0.5)
+    let blocks = BlockTally()
+    let decoder = try track.decoder(blocks)
+    let opened = blocks.count
+    var waits = 0
+    let decoded = try samples(decoder) {
+        waits += 1
+        fetch.fail()
+    }
+    #expect(decoded == (try plain(track.file)))
+    #expect(waits == 1)
+    #expect(blocks.count > opened)
+    #expect(!decoder.readsCopy)
+}
+
+/// A seek far past what the copy holds reads the file at once, rather than wait for the fetch
+/// to get there, and a seek back into the copy reads the copy again. Fails if the decoder
+/// waits for the copy past its end, or never goes back to it.
+@Test(.timeLimit(.minutes(1))) func aSeekPastTheFetchedPartReadsTheFile() throws {
+    let track = try CopiedTrack()
+    _ = track.list(holding: 0.1)
+    let blocks = BlockTally()
+    let decoder = try track.decoder(blocks)
+    var chunk = [Int16](repeating: 0, count: 32_768 * 2)
+    _ = try chunk.withUnsafeMutableBytes { try decoder.read(into: $0.baseAddress!, frames: 4096) }
+    #expect(decoder.readsCopy)
+
+    let late = decoder.lengthFrames * 9 / 10
+    try decoder.seek(toFrame: late)
+    #expect(try samples(decoder) == (try plain(track.file, from: late)))
+    #expect(!decoder.readsCopy)
+
+    try decoder.seek(toFrame: 1000)
+    _ = try chunk.withUnsafeMutableBytes { try decoder.read(into: $0.baseAddress!, frames: 4096) }
+    #expect(decoder.readsCopy)
+    #expect(Array(chunk.prefix(8192)) == Array(try plain(track.file, from: 1000).prefix(8192)))
+}
+
+/// Frames of interleaved stereo samples without the silent ones an underrun leaves.
+private func sounding(_ samples: [Int32]) -> [Int32] {
+    stride(from: 0, to: samples.count - 1, by: 2)
+        .filter { samples[$0] != 0 || samples[$0 + 1] != 0 }
+        .flatMap { [samples[$0], samples[$0 + 1]] }
+}
+
+/// Playback reads the copy the output was given, waits for it where it hasn't come, and when
+/// the fetch fails partway plays on from the file, with no sample lost, repeated or failed
+/// (ADR 0431). Fails if the output never reads the copies it is given, or takes a wait for the
+/// copy as the track's failure.
+@Test(.timeLimit(.minutes(1))) func playbackReadsTheListedCopyAndPlaysThroughItsFailure()
+    async throws
+{
+    let track = try CopiedTrack()
+    let fetch = track.list(holding: 0.3)
+    let rig = try await Rig(speed: 30, copies: track.copies)
+    await rig.engine.setQueue([track.file])
+    await rig.engine.play()
+    // Playback has the copy's first third at once, then its second as the fetch brings it,
+    // then the file once the fetch fails.
+    try await Task.sleep(nanoseconds: 600_000_000)
+    fetch.grow(by: track.sizeBytes / 3)
+    try await Task.sleep(nanoseconds: 600_000_000)
+    fetch.fail()
+    try await rig.wait(for: .finished)
+
+    #expect(fetch.lookCount > 0)
+    #expect(!rig.events.contains { if case .trackFailed = $0 { true } else { false } })
+    let expected = sounding(try plain(track.file).map { Int32($0) << 16 })
+    #expect(sounding(rig.device.captured.flatMap(\.samples)) == expected)
+}

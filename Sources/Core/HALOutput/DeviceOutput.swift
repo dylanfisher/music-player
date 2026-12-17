@@ -172,6 +172,9 @@ public final class DeviceOutput: Output, @unchecked Sendable {
     /// Streams whose IO proc may still be called because stopping it failed. They are never freed.
     private var retired: [RenderStream] = []
     private let fileLatency: FileLatency?
+    /// The local copies being fetched for song maps, which a track reads instead of its file
+    /// when they hold its bytes (ADR 0431).
+    private let copies: LocalCopies?
     /// The play-to-first-sample interval: begun when a load or seek is posted, ended here once
     /// the device has taken a sample of the new audio, cancelled when none will follow.
     let firstSound: PendingInterval
@@ -188,25 +191,27 @@ public final class DeviceOutput: Output, @unchecked Sendable {
     let control: ControlSeam
     let tap = LiveTap()
 
-    /// `fileLatency` is for benchmarks: it makes PCM files read as from a NAS. `firstSound` is
-    /// for tests.
+    /// `copies` lists the local copies of tracks fetched for their song maps, which playback
+    /// reads instead of the share (ADR 0431). `fileLatency` is for benchmarks: it makes PCM
+    /// files read as from a NAS. `firstSound` is for tests.
     public convenience init(
-        _ choice: DeviceChoice, fileLatency: FileLatency? = nil,
+        _ choice: DeviceChoice, copies: LocalCopies? = nil, fileLatency: FileLatency? = nil,
         firstSound: PendingInterval = .firstSound
     ) throws {
         try self.init(
-            choice, fileLatency: fileLatency, firstSound: firstSound,
+            choice, copies: copies, fileLatency: fileLatency, firstSound: firstSound,
             diagnostics: OutputDiagnostics())
     }
 
     /// `diagnostics` and `control` are for tests.
     init(
-        _ choice: DeviceChoice, fileLatency: FileLatency? = nil,
+        _ choice: DeviceChoice, copies: LocalCopies? = nil, fileLatency: FileLatency? = nil,
         firstSound: PendingInterval = .firstSound, diagnostics: OutputDiagnostics,
         control: ControlSeam = ControlSeam()
     ) throws {
         self.choice = choice
         self.control = control
+        self.copies = copies
         self.fileLatency = fileLatency
         self.firstSound = firstSound
         self.diagnostics = diagnostics
@@ -391,7 +396,8 @@ public final class DeviceOutput: Output, @unchecked Sendable {
         let started = uptime()
         let track: Track
         do {
-            track = try reused ?? Track.open(item, latency: fileLatency, watch: watch)
+            track =
+                try reused ?? Track.open(item, latency: fileLatency, copies: copies, watch: watch)
             try refuseUntakeable(track)
         } catch {
             cannotPlay(item, error)
@@ -521,6 +527,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
 
     /// Starts decoding `track` into the ring buffer after whatever is there.
     private func feed(_ track: Track, into stream: RenderStream, atFrame frame: Int64) throws {
+        track.copyFirst?.waitsForCopy = stream.converter == nil
         try track.decoder.setOutputFormat(stream.decoderFormat)
         if frame > 0 { try track.decoder.seek(toFrame: frame) }
         let startByte = try stream.startTrack()
@@ -572,7 +579,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
     private func reusableTrack(for item: OutputItem) throws -> Track {
         let open = [feeding].compactMap { $0 } + segments.map(\.track)
         guard let track = open.first(where: { $0.item.id == item.id }) else {
-            return try Track.open(item, latency: fileLatency, watch: watch)
+            return try Track.open(item, latency: fileLatency, copies: copies, watch: watch)
         }
         try track.decoder.seek(toFrame: 0)
         return track
@@ -632,7 +639,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
         }
         if let item {
             do {
-                let track = try Track.open(item, latency: fileLatency, watch: watch)
+                let track = try Track.open(item, latency: fileLatency, copies: copies, watch: watch)
                 try refuseUntakeable(track)
                 next = track
             } catch {
@@ -664,8 +671,13 @@ public final class DeviceOutput: Output, @unchecked Sendable {
                     continue
                 }
                 let frames: UInt32
+                track.copyFirst?.queuedSeconds = stream.queuedSeconds
                 do {
                     frames = try stream.decode(track)
+                } catch is CopyFirstWaiting {
+                    // The track's local copy will have its next bytes soon: the next pass
+                    // tries again, and what is queued plays meanwhile (ADR 0431).
+                    return
                 } catch {
                     // A truncated file, or a NAS that went away: end the track where its audio
                     // stops and carry on with the next.

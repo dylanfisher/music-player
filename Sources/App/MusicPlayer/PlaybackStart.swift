@@ -18,7 +18,7 @@ extension AppDelegate {
             }
             let profile = try outputProfile(settings, switched: false)
             try save(profile)
-            let output = try DeviceOutput(try deviceChoice(profile))
+            let output = try DeviceOutput(try deviceChoice(profile), copies: scratchCopies)
             let engine = PlaybackEngine(output: output)
             showInUse(profile, settings)
             self.output = output

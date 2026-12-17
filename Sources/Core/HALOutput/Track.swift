@@ -10,6 +10,8 @@ private let logger = moduleLogger()
 struct Track {
     var item: OutputItem
     let decoder: any TrackDecoder
+    /// What `decoder` reads through when it reads a local copy (ADR 0431).
+    let copyFirst: CopyFirstDecoder?
     /// The rate its frames are counted at: the file's, or a DSD file's DoP carrier. The device
     /// runs at it unless the output converts.
     let sampleRateHz: Double
@@ -28,23 +30,29 @@ struct Track {
     /// header states, or nil when there's none and the length can't be checked.
     let checkedLengthFrames: Int64?
 
-    /// Opens `item`'s file, every call that reads it named to `watch`. A file that isn't at its
+    /// Opens `item`'s file, every call that reads it named to `watch`, reading the local copy
+    /// `copies` lists for it whenever the copy can serve (ADR 0431). A file that isn't at its
     /// path fails as missing, saying when its volume isn't mounted, whatever the decoder threw.
-    static func open(_ item: OutputItem, latency: FileLatency?, watch: StepWatch) throws -> Track {
+    static func open(
+        _ item: OutputItem, latency: FileLatency?, copies: LocalCopies? = nil, watch: StepWatch
+    ) throws -> Track {
         try watch.run(.opening(item.url)) {
             do {
-                return try Track(item, latency: latency, watch: watch)
+                return try Track(item, latency: latency, copies: copies, watch: watch)
             } catch {
                 throw MissingFileError(item.url) ?? error
             }
         }
     }
 
-    private init(_ item: OutputItem, latency: FileLatency?, watch: StepWatch) throws {
+    private init(
+        _ item: OutputItem, latency: FileLatency?, copies: LocalCopies?, watch: StepWatch
+    ) throws {
         self.item = item
         if dsdFileExtensions.contains(item.url.pathExtension.lowercased()) {
             let reader = try DSDReader(url: item.url)
             decoder = WatchedDecoder(reader, url: item.url, watch: watch)
+            copyFirst = nil
             sampleRateHz = reader.carrierRateHz
             channels = UInt32(reader.stream.channels)
             file = SignalFormat(
@@ -59,7 +67,8 @@ struct Track {
             return
         }
         let decoder = try FileDecoder(url: item.url, latency: latency)
-        self.decoder = WatchedDecoder(decoder, url: item.url, watch: watch)
+        copyFirst = copies.flatMap { CopyFirstDecoder(decoder, url: item.url, copies: $0) }
+        self.decoder = WatchedDecoder(copyFirst ?? decoder, url: item.url, watch: watch)
         sampleRateHz = decoder.fileFormat.mSampleRate
         channels = decoder.fileFormat.mChannelsPerFrame
         channelOrder = decoder.channelOrder

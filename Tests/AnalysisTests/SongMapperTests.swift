@@ -204,7 +204,7 @@ private final class Count: @unchecked Sendable {
     private let lock = NSLock()
     private var counted = 0
 
-    func add() { lock.withLock { counted += 1 } }
+    func add(_ amount: Int = 1) { lock.withLock { counted += amount } }
     var value: Int { lock.withLock { counted } }
 }
 
@@ -570,14 +570,15 @@ private final class MappingGate: @unchecked Sendable {
 /// cut short).
 @Test(.timeLimit(.minutes(2))) func aNetworkFileIsMappedInPartsWhileItIsFetched() async throws {
     let handed = Handed()
-    let reads = Count()
+    let copied = Count()
     // The fetch's last read waits, up to 90 s, for a partial map, so the decode, at utility
     // priority, is given the time it needs beside the other tests.
     let scratch = try Scratch(
         clicks(bpm: 128, seconds: 50), network: true,
-        readOriginal: { _, _ in
-            reads.add()
-            guard reads.value == 3 else { return }
+        readOriginal: { file, bytes in
+            copied.add(bytes)
+            let size = try? FileManager.default.attributesOfItem(atPath: file.path)[.size]
+            guard copied.value == size as? Int else { return }
             let until = Date(timeIntervalSinceNow: 90)
             while !handed.maps.contains(where: \.partial), Date() < until { usleep(10_000) }
         })

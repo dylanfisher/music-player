@@ -180,10 +180,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The Spectrum window's spectrograms, kept beside the thumbnails (ADR 0115).
     lazy var spectrograms = SpectrogramStore(directory: paths.spectrogramDirectory)
     /// The visualizer's song maps, kept beside the spectrograms (ADR 0249), and the scratch
-    /// copies of tracks on a share being mapped (ADR 0419).
+    /// copies of tracks on a share being mapped (ADR 0419), listed in `scratchCopies`.
     lazy var songMapper = SongMapper(
         store: SongMapStore(directory: paths.songMapDirectory),
-        scratchDirectory: paths.songMapScratchDirectory)
+        scratchDirectory: paths.songMapScratchDirectory, copies: scratchCopies)
+    /// The scratch copies being fetched, which playback reads instead of the share (ADR 0431).
+    let scratchCopies = LocalCopies()
     /// Made on first use by `measuresCache()`, `fileAnalyzer()` and `libraryPass()`.
     var measures: MeasuresCache?
     var analyzer: FileAnalyzer?
