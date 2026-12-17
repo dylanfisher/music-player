@@ -722,6 +722,14 @@ item's results:
     where the piano keeps returning, and no answer that moves to new places keeps it. The
     smaller slice landed (ADR 0432): the glints as they are, on through fast runs, at an even
     size; the blind judge preferred it in 3 of 3 pairs. The notes' line stays.
+    Part 3's first five notes and the soft kick are answered (ADR 0438): no pulse once the
+    beat stops and no drop on a crash already held; a breath of one beat now peaks a fifth of
+    a beat after the kick, not on the offbeat; a heavy kick heard over little else sets a
+    floor of 0.6 under the kick (Love Hurts 1:11, a wave of 0.03 to 0.48); a swimmers look
+    drawn on a drop no longer cuts the drop's kick, held whole for 8 beats; and each kick's
+    wave throws the particles each their own way and back, the kick's affine share 0.5 to 0.9
+    down to 0.01 to 0.44, its move 0.2 to 0.6 of the snare's. Levers: Breath on the Beat, Lone
+    Kick, Kick Throw.
     Seven more notes on 2026-12-16, at 1c63f0aa, queued in this order:
     - **The pulse's period** (part 2). "it most songs there is a consistent throbbing kind of
       look. in some scenes, this is great, but in otheres, it should slow down"; and after:
