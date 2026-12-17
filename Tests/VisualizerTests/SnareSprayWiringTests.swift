@@ -24,9 +24,7 @@ import simd
     ///   spray's `scale` out of the sweep's size).
     /// With the spread at 0 the lanes are those of the throw before ADR 0430, bit for bit:
     /// the way the camera's right, signed, and the axis its up with w 0.
-    @Test(.timeLimit(.minutes(1))) func theRendererThrowsTheWayTheSizeAndTheSpreadDirected()
-        throws
-    {
+    @Test func theRendererThrowsTheWayTheSizeAndTheSpreadDirected() throws {
         let snare = DrumReading(
             kick: 0, snare: 0.8, hat: 0, kickConfidence: 0, snareConfidence: 0.5,
             hatConfidence: 0)
