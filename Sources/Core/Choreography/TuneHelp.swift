@@ -671,6 +671,13 @@ extension Tune {
                 + "the shells, the ribbons, the cells) gathers into curved sheets and threads "
                 + "that drift and change, with dark between, so a dense cloud has edges. 0 "
                 + "leaves the cloud as it was."
+        case .swimmers:
+            "On some looks, more often on calm, slow music and rarely on hard music, a share "
+                + "of the particles leaves the shape and the music's large pushes for the slow "
+                + "balance of a paused song, and forms small head-and-tail cells that swim round "
+                + "and through the body; the drums move the body less then, and now and then a "
+                + "kick or snare shoots some cells off along their way. This multiplies the "
+                + "share and how much the drums give up. 0 for none."
         case .calmStructure:
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
                 + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "

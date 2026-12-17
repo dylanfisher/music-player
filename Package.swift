@@ -658,7 +658,9 @@ let package = Package(
         ),
         .testTarget(
             name: "VisualizerCorpusTests",
-            dependencies: ["Analysis", "Choreography", "Fixtures", "VisualizerCorpus"],
+            dependencies: [
+                "Analysis", "Choreography", "Fixtures", "TestSupport", "VisualizerCorpus",
+            ],
             // The manifest and the baseline, read and written by their paths, not bundled.
             exclude: ["Fixtures"],
             swiftSettings: strictSwift

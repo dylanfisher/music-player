@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -8,7 +9,7 @@ import Testing
 /// The director's survey (99v-a) on hand-built maps: the moments it reads, and the director
 /// over a generated hard track whose largest drop is answered by its burst, a takeover and the
 /// camera's zoom into it.
-struct DirectorSurveyTests {
+@Suite(.largeStack) struct DirectorSurveyTests {
     static let beat = 60.0 / 138
 
     /// A map of `duration` seconds in `parts`, each part's frames at its intensity, a grid at

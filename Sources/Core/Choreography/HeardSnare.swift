@@ -14,6 +14,9 @@ struct HeardSnare {
     /// How the snares throw on the look the director holds (ADR 0430), kept here so the
     /// director's own state stays as it was.
     var spray = SnareSpray()
+    /// The look's swimmers (ADR 0433), whose shoot-offs answer the kicks and snares, kept here
+    /// for the same reason.
+    var swimmers = Swimmers()
 
     /// The sense of the sweep a snare in `drums` starts, 1 or -1, nil for no snare heard.
     mutating func step(drums: DrumReading, dt: Float) -> Float? {
@@ -40,6 +43,7 @@ extension Director {
         dt: Float, base: TuningValues
     ) {
         liftAfterDrop(&direction)
+        stepSwimmers(&direction, base: base, dt: dt)
         let giveWay = heldShare(direction)
         let event = direction.burst > 0 || direction.comet > 0
         let calmed = event || sinceBurst < CameraCuts.afterBurstBeats * beat
@@ -68,6 +72,7 @@ extension Director {
             : 0
         direction.hatSparkleLight = HeardHat.share(
             hardCut: TrackCharacter.smooth(shown.hardness, LookDirector.hardCuts))
+        shootSwimmers(&direction, hit: (kickFires && !kickCalmed) || (sense != nil && !calmed))
     }
 
     /// The share of the flock a takeover, a macro-event, a field or a drop's move holds, which

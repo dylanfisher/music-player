@@ -1,0 +1,213 @@
+import Foundation
+
+/// Small swimmers (ADR 0433): on a look the director chooses, a share of the particles, by
+/// their own number, leave the formation and the music's large forces for the balance the
+/// flock has when the song is paused, where it forms small head-and-tail cells that swim
+/// round and through the body the rest still hold. The owner, 2026-12-16: "i wish we could
+/// replicate this kind of slow emergent behavior in some of the director variations. i
+/// imagine the effects of the drums and whatnot would be a bit more subtle, or could be
+/// reflected in the sperm creatures shooting off".
+///
+/// A draw comes with each change of look, from a stream of its own, so the director's other
+/// draws keep their order: whether the look has swimmers, likelier and larger on calm, slow
+/// music and rare and small on hard driving music; their share; how far the body's own answers
+/// to the drums are scaled down; and how often and how hard a kick or a snare shoots cells
+/// off. The share shown eases from where it was to the draw's over one or two bars, so the
+/// swimmers rise and fall through the change of look and none switches in a frame.
+package struct Swimmers {
+    /// One look's swimmers.
+    package struct Draw: Equatable, Sendable {
+        /// The share of the flock released, 0 for a look with none, 1 for a look of swimmers
+        /// only.
+        var share: Float = 0
+        /// What the body's answers to the drums are multiplied by while the swimmers hold.
+        var drums: Float = 1
+        /// The share of the kicks and snares that shoot cells off, how hard, and the share
+        /// of the swimmers each one shoots.
+        var shootChance: Float = 0
+        var shootSize: Float = 0
+        var shootShare: Float = 0
+        /// The bars the share eases over.
+        var bars: Float = 1.5
+
+        package static let none = Draw()
+    }
+
+    /// What the renderer reads each frame.
+    package struct Frame: Equatable, Sendable {
+        /// The share of the flock released now, eased.
+        package var share: Float = 0
+        /// What the body's answers to the drums are multiplied by now, eased; 1 for none.
+        package var drums: Float = 1
+        /// The size of a shoot-off to start this frame, 0 for none, and the share of the
+        /// swimmers it shoots.
+        package var shoot: Float = 0
+        package var shootShare: Float = 0
+
+        package static let none = Frame()
+    }
+
+    /// The share of looks with swimmers on the calmest, slowest music, and how much of that a
+    /// hard track played hard keeps.
+    static let calmChance: Float = 0.5
+    static let leastChance: Float = 0.08
+    static let drivenKeeps: Float = 0.25
+    /// The share a swimmers look releases, from the least to the most, the most on calm, slow
+    /// music; and the chance, on music at least `wholeQuiet` quiet, that a swimmers look is of
+    /// swimmers only.
+    static let shares: ClosedRange<Float> = 0.1...0.4
+    static let wholeChance: Float = 0.2
+    static let wholeQuiet: Float = 0.6
+    /// The body's drum answers' scale, the chance a hit shoots, its size and its share.
+    static let drumScales: ClosedRange<Float> = 0.3...0.7
+    static let shootChances: ClosedRange<Float> = 0.3...0.7
+    static let shootSizes: ClosedRange<Float> = 0.5...1
+    static let shootShares: ClosedRange<Float> = 0.15...0.5
+    static let easeBars: ClosedRange<Float> = 1...2
+    /// The stream's salt, apart from the director's own.
+    package static let salt: UInt32 = 0x0433_5A1D
+
+    private(set) var draw = Draw.none
+    /// Set by a measure to hold one draw whatever the look.
+    var pinned: Draw?
+    private(set) var frame = Frame.none
+    private var random = SeededRandom(seed: 1)
+    /// The hits' own stream, so how many hits a look heard moves no later look's draw.
+    private var hits = SeededRandom(seed: 1)
+    private var seed: UInt32?
+    private var changes = 0
+    /// The ease from the values shown at the last change of look to the draw's: its start, its
+    /// progress in seconds and its length.
+    private var from = Frame.none
+    private var elapsed: Float = 0
+    private var seconds: Float = 1
+
+    /// What a step reads of the music, as `PulsePeriod.Moment` does.
+    struct Moment {
+        var changes: Int
+        var seed: UInt32
+        var calm: Float
+        var pace: Float
+        var hardness: Float
+        var drive: Float
+        /// The beat's length in seconds, for the ease's bars.
+        var beat: Float
+        /// The panel's Swimmers: what the share and the departure from 1 of the drums' scale
+        /// are multiplied by.
+        var lever: Float
+    }
+
+    /// A particle's place in the order the swimmers are released in, 0 up to 1, by its own
+    /// number: the steer pass's `swims`, the same hash, so a share releases the same
+    /// particles all through a look and a larger share holds every one a smaller did.
+    static func pick(_ identity: UInt32) -> Float {
+        var x = identity &* 0x9E37_79B9 ^ salt
+        x ^= x >> 16
+        x &*= 0x7FEB_352D
+        x ^= x >> 15
+        x &*= 0x846C_A68B
+        x ^= x >> 16
+        return Float(x) * (1 / 4_294_967_296)
+    }
+
+    /// Whether `share` releases the particle `identity`.
+    static func released(_ identity: UInt32, share: Float) -> Bool { pick(identity) < share }
+
+    /// How quiet the music is for the draw, 0 to 1: calm, and slow.
+    static func quiet(calm: Float, pace: Float) -> Float {
+        min(max(0.6 * calm + 0.4 * (1 - pace), 0), 1)
+    }
+
+    /// The chance a look at `quiet` and `driving` (`PulsePeriod.driving`) has swimmers.
+    static func chance(quiet: Float, driving: Float) -> Float {
+        (leastChance + (calmChance - leastChance) * quiet) * (1 - (1 - drivenKeeps) * driving)
+    }
+
+    /// A look's draw from `random` for music at `quiet` and `driving`.
+    static func draw(_ random: inout SeededRandom, quiet: Float, driving: Float) -> Draw {
+        func within(_ range: ClosedRange<Float>, _ x: Float) -> Float {
+            range.lowerBound + (range.upperBound - range.lowerBound) * x
+        }
+        // Each draw takes as many numbers whatever it decides, so a look's draw depends on
+        // the music at that look alone.
+        let has = random.next() < chance(quiet: quiet, driving: driving)
+        let whole = random.next() < wholeChance && quiet >= wholeQuiet
+        let reach = quiet * (1 - 0.6 * driving)
+        let share = within(shares, reach * (0.5 + 0.5 * random.next()))
+        let drums = within(drumScales, random.next())
+        let chance = within(shootChances, random.next())
+        let size = within(shootSizes, random.next())
+        let shootShare = within(shootShares, random.next())
+        let bars = within(easeBars, random.next())
+        guard has else { return Draw(bars: bars) }
+        return Draw(
+            share: whole ? 1 : share, drums: drums, shootChance: chance, shootSize: size,
+            shootShare: shootShare, bars: bars)
+    }
+
+    /// Follows the director: a new seed starts the stream over; a new count of changes of look
+    /// draws again and starts the ease from what is shown; the ease steps by `dt`.
+    mutating func step(_ moment: Moment, dt: Float) {
+        if moment.seed != seed {
+            seed = moment.seed
+            random = SeededRandom(seed: moment.seed ^ Self.salt)
+            hits = SeededRandom(seed: moment.seed ^ Self.salt ^ 0x5EED_0B17)
+        }
+        if moment.changes != changes {
+            changes = moment.changes
+            draw = Self.draw(
+                &random, quiet: Self.quiet(calm: moment.calm, pace: moment.pace),
+                driving: PulsePeriod.driving(
+                    hardness: moment.hardness, calm: moment.calm, drive: moment.drive))
+            from = frame
+            elapsed = 0
+            seconds = max(draw.bars * 4 * moment.beat, 0.5)
+        }
+        if let pinned { draw = pinned }
+        if dt > 0 { elapsed = min(elapsed + dt, seconds) }
+        let lever = min(max(moment.lever, 0), 1)
+        let x = elapsed / seconds
+        let eased = x * x * (3 - 2 * x)
+        let share = draw.share * lever
+        let drums = 1 - (1 - draw.drums) * lever * (draw.share > 0 ? 1 : 0)
+        frame.share = from.share + (share - from.share) * eased
+        frame.drums = from.drums + (drums - from.drums) * eased
+        frame.shoot = 0
+        frame.shootShare = draw.shootShare
+    }
+
+    /// A kick or a snare of `size` heard this step: with the look's chance, a shoot-off of the
+    /// look's size times `size`, while any swimmers are out.
+    mutating func hit(size: Float) {
+        guard frame.share > 0, size > 0 else { return }
+        guard hits.next() < draw.shootChance else { return }
+        frame.shoot = draw.shootSize * min(size, 1)
+    }
+}
+
+extension Director {
+    /// The swimmers of the look on screen (ADR 0433), before the drums' answers are sized: the
+    /// share released, eased, and the body's answers to the drums scaled down by the share it
+    /// has come in by. Out of line, so `step`'s frame stays small.
+    @inline(never)
+    mutating func stepSwimmers(_ direction: inout Direction, base: TuningValues, dt: Float) {
+        heardSnare.swimmers.step(
+            Swimmers.Moment(
+                changes: looks.changes, seed: trackSeed, calm: shown.calm, pace: shown.pace,
+                hardness: shown.hardness, drive: drive, beat: clock.beatSeconds,
+                lever: base.float(.swimmers)),
+            dt: dt)
+        direction.kick *= heardSnare.swimmers.frame.drums
+    }
+
+    /// A shoot-off of the swimmers on a kick or a snare heard this step (ADR 0433), after the
+    /// drums' answers are sized.
+    @inline(never)
+    mutating func shootSwimmers(_ direction: inout Direction, hit: Bool) {
+        // Half its size on the softest music, whole at the hardest kick, before the swimmers
+        // scaled the kick: a calm track's hits still shoot.
+        let kick = direction.kick / max(heardSnare.swimmers.frame.drums, 1e-3)
+        if hit { heardSnare.swimmers.hit(size: 0.5 + 0.5 * min(kick, 1).squareRoot()) }
+        direction.swimmers = heardSnare.swimmers.frame
+    }
+}

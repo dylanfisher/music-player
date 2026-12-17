@@ -793,8 +793,12 @@ import Testing
     }
 
     /// Back from the pattern's breakdown, the light rises and the spread falls within a beat.
+    /// Swimmers off: the look the breakdown draws them for scales the kick down until the
+    /// next change of look (ADR 0433).
     @Test func theBeatComingBackLiftsThePictureWithinABeat() {
-        let frames = Self.run(seconds: 33, source: Self.pattern)
+        var base = TuningValues()
+        base[.swimmers] = 0
+        let frames = Self.run(seconds: 33, base: base, source: Self.pattern)
         let before = frames.first { abs($0.time - 31.9) < 0.01 }!.direction
         let after = frames.first { abs($0.time - 32.5) < 0.01 }!.direction
         #expect(after.light > 2 * before.light, "\(before.light) to \(after.light)")
