@@ -42,7 +42,7 @@ struct CauseRecorder {
         Direction.pump(
             DirectedTuning(base: base, direction: direction).float(.beatPulse)
                 * base.float(.kickHardness) * direction.kick * direction.look.strobe,
-            most: direction.pumpMost)
+            most: direction.pumpMost) * direction.pumpGate
     }
 
     /// The frame at `seconds`: the features the director heard, what it gave, its trace, and

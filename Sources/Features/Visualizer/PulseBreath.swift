@@ -18,10 +18,12 @@ struct PulseBreath {
     /// 180 BPM a whole swell lit the body in a flash each beat.
     static let slowest: Float = 0.6
 
-    /// How far the body has swelled for `breath` (`Direction.breath`, its size, phase and
-    /// beat), a share of each particle's distance from the center.
-    static func swelled(_ breath: SIMD3<Float>) -> Float {
-        depth * max(breath.x, 0) * min(max(breath.z, 0) / slowest, 1) * shape(phase: breath.y)
+    /// How far the body has swelled for `breath` (`Direction.breath`, its size, phase, beat
+    /// and the pulse's period's depth, ADR 0429), a share of each particle's distance from the
+    /// center.
+    static func swelled(_ breath: SIMD4<Float>) -> Float {
+        depth * max(breath.x, 0) * min(max(breath.z, 0) / slowest, 1) * max(breath.w, 0)
+            * shape(phase: breath.y)
     }
 
     /// The swell over the beat's `phase`, 0 at rest on the beat to 1 at its most.
@@ -36,14 +38,14 @@ struct PulseBreath {
     private var last: Float = 0
     private var lastRate: Float = 0
 
-    /// The lanes for `breath` (`Direction.breath`, its size, phase and beat) over a step of
+    /// The lanes for `breath` (`Direction.breath`, its size, phase, beat and depth) over a step of
     /// `dt` seconds, given way to the share of the flock a field form holds, `giveWay`
     /// (`FlockOrganicMotion.share`): a swell from the world's center fights a form's own
     /// framing, and a tunnel seen from inside lost a hundredth of the frame to it: x the acceleration out from the center per unit of distance, so a free
     /// particle follows the swell exactly, y the swell's rate over the step per unit of
     /// distance, for the speed it adds past the top speed; z and w unused. All 0 with no
     /// breath, which the steer pass skips.
-    mutating func uniform(breath: SIMD3<Float>, giveWay: Float, dt: Float) -> SIMD4<Float> {
+    mutating func uniform(breath: SIMD4<Float>, giveWay: Float, dt: Float) -> SIMD4<Float> {
         let swelled = Self.swelled(breath) * (1 - min(max(giveWay, 0), 1))
         guard dt > 0, swelled > 0 || last > 0 || lastRate != 0 else { return .zero }
         let rate = (swelled - last) / dt

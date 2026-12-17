@@ -28,7 +28,7 @@ package enum Tune: String, CaseIterable {
     case kickRipples, rippleSpeed, excitationWaves, kickWave, kickWaveSpeed, kickWaveWidth
     case kickWavePush, thumpPush, kickSpeedAllowance
     case snareTwist, snareTwistPush, snareSpeedAllowance, buildRise, buildRelease, hatSparkle,
-        pulseBreath
+        pulseBreath, pulsePeriod
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
     case burstKick, burstSeconds, burstSpeed, eventAim
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
@@ -299,6 +299,9 @@ package enum Tune: String, CaseIterable {
         // With the beat clock locked and no kick heard, the flock breathes out and in once a
         // beat (ADR 0327); 0 breathes none, as before.
         case .pulseBreath: Self.number("Pulse breath", .events, 0...1, 1)
+        // The director draws the beat's background pulse a period with each look (ADR 0429);
+        // this scales it, and 0 holds it at a beat, as before.
+        case .pulsePeriod: Self.number("Pulse period", .events, 0...4, 1, "×")
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
         // Toward white, so a hit shows where the flock is already as bright as SDR goes.

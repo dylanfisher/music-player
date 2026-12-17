@@ -65,7 +65,7 @@ package struct Director {
     /// The build's rise given way to all but a field takeover (ADR 0358).
     var wound = Eased(0)
     var release = BuildRelease()
-    var breathing = Eased(0)
+    var pulsePeriod = PulsePeriod()
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
@@ -406,7 +406,7 @@ package struct Director {
         }
         if dt > 0 {
             sinceLow = lowRose ? 0 : sinceLow + dt
-            beatKick *= exp(-dt / Self.beatKickSeconds)
+            beatKick *= exp(-dt / pulsePeriod.pulseSeconds)
         }
         let cue = cues.advance(
             low: low, level: features.level, lowOnset: lowRose, isTapped: tapped,

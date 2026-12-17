@@ -126,8 +126,15 @@ package struct Direction: Equatable {
     /// The focal shell's band (ADR 0417): how much, where and how wide.
     package var focal = FocalShell.Frame.none
     /// The pulse's breath (ADR 0327): x its size, 0 for none; y the breath's phase, 0 up to 1,
-    /// over a beat or, on a fast clock, a few (ADR 0380); z the beat's length in seconds.
-    package var breath = SIMD3<Float>.zero
+    /// over the pulse's period, on a fast clock a few beats at least (ADR 0380, ADR 0429); z
+    /// the beat's length in seconds; w the period's depth, 1 at a beat or the fold.
+    package var breath = SIMD4<Float>.zero
+    /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
+    /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
+    var pulsePeriod = 1
+    /// The share of the light pump the renderer gives the beat (ADR 0429): 1 but on a kick
+    /// heard off the pulse's period, where it is 0, or on its downbeat, the period's depth.
+    package var pumpGate: Float = 1
     /// How far into its rise a build has the flock, 0 to 1, times Build Rise (ADR 0325).
     package var rise: Float = 0
     /// The build's release at a drop, 0 to 1, times Build Release: the rise it had reached,

@@ -489,6 +489,13 @@ extension Tune {
                 + "flock swells out on each beat and settles back before the next, never drawing in "
                 + "past where it rests. Where kicks are heard the kick's own pushes carry the "
                 + "beat. 0 breathes none."
+        case .pulsePeriod:
+            "How many beats the background pulse takes (the breath, the brightness pulse and "
+                + "the low orb's throb), which the director picks with each look: a beat, 2, a "
+                + "bar, 2, 4 or 8 bars, mostly a bar or longer, longest on calm music and a beat "
+                + "most often on hard music played hard, each pulse on a downbeat and the gentler "
+                + "the longer. A kick's own wave and push stay on every kick. This multiplies "
+                + "the period; 0 pulses on every beat, as before."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

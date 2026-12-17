@@ -1030,11 +1030,14 @@ import simd
         /// `frames` frames.
         func run(
             _ strength: Double, frames: Int? = nil, after: Int = 0,
-            stop: (SIMD3<Float>) -> Bool = { _ in false }
+            stop: (SIMD4<Float>) -> Bool = { _ in false }
         ) throws -> (frames: Int, radius: Float, step: FlockUniforms, swell: Float) {
             let made = try renderer()
             made.tuning[.director] = 1
             made.tuning[.pulseBreath] = strength
+            // A breath a beat: the swell measured is one beat's. The period's own wiring is
+            // `theRendererReadsThePulsesPeriod`'s (ADR 0429).
+            made.tuning[.pulsePeriod] = 0
             var count = 0
             var swell: Float = 0
             let commands = try #require(made.makeCommandBuffer())
@@ -1050,7 +1053,7 @@ import simd
             let radius = mean(try positions(made).map { simd_length($0) })
             return (count, radius, try #require(made.lastStep), swell)
         }
-        let whole = { (breath: SIMD3<Float>) in breath.x > 0.95 }
+        let whole = { (breath: SIMD4<Float>) in breath.x > 0.95 }
         let breathing = try run(1) { whole($0) && PulseBreath.shape(phase: $0.y) > 0.95 }
         #expect(breathing.frames < 1800, "the breath never swelled whole")
         let settled = try run(1, after: breathing.frames) {
@@ -1066,22 +1069,74 @@ import simd
             "mean radius \(breathing.radius) swelled against \(settled.radius) settled")
     }
 
+    /// The renderer reads the pulse's period (ADR 0429): the director's pump gate scales the
+    /// beat's light pump in the particles' light, and the period's depth (`breath.w`) the
+    /// breath's lane. Each run is the director's for 4 frames with the gate and the depth set,
+    /// the low pulse held whole and a breath rising through its phase. Fails if the renderer
+    /// leaves out the gate, or the breath's depth.
+    @Test func theRendererReadsThePulsesPeriod() throws {
+        func run(gate: Float, depth: Float) throws -> FlockUniforms {
+            let made = try renderer()
+            made.tuning[.director] = 1
+            var frame = 0
+            made.directing = { direction in
+                direction.kick = 1
+                direction.pumpGate = gate
+                direction.lowOnset = 1
+                direction.breath = SIMD4(1, Float(frame) / 30, 0.5, depth)
+            }
+            let commands = try #require(made.makeCommandBuffer())
+            let tapped = LiveFeatures(
+                bands: SIMD16(repeating: 0.4), level: 0.4, onsets: SIMD3(1, 0, 0),
+                isTapped: true)
+            for _ in 0..<4 {
+                made.encodeStep(features: tapped, dt: Self.step, on: commands)
+                frame += 1
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try #require(made.lastStep)
+        }
+        let whole = try run(gate: 1, depth: 1)
+        let gated = try run(gate: 0, depth: 0.5)
+        #expect(whole.look.x > gated.look.x * 1.01, "\(whole.look.x) against \(gated.look.x)")
+        #expect(whole.breath.y > 0, "the breath's lane is 0")
+        #expect(
+            abs(gated.breath.y - 0.5 * whole.breath.y) < 1e-4 * abs(whole.breath.y),
+            "\(gated.breath.y) against \(whole.breath.y)")
+    }
+
     /// The breath's swell over 8 s of a clock following a grid at `bpm`, at Pulse Breath 1:
     /// the times a second it turns between swelling and settling, and its most, a share of
     /// each particle's distance.
-    static func breathSwell(bpm: Float) -> (turns: Float, most: Float) {
+    static func breathSwell(bpm: Float, period: Int = 1, seconds: Float = 8) -> (
+        turns: Float, most: Float, travel: Float
+    ) {
         var clock = BeatClock()
         let grid = 60 / bpm
-        let seconds: Float = 8
         var swells: [Float] = []
         for frame in 0..<Int(seconds / step) {
             let beat = Double(Float(frame) * step / grid)
             _ = clock.follow(beat: beat, beatSeconds: grid, dt: step)
-            swells.append(PulseBreath.swelled(Director.breath(1, clock)))
+            swells.append(PulseBreath.swelled(Director.breath(1, clock, period: period)))
         }
         let rates = zip(swells.dropFirst(), swells).map { $0 - $1 }.filter { $0 != 0 }
         let turns = zip(rates.dropFirst(), rates).filter { ($0 > 0) != ($1 > 0) }.count
-        return (Float(turns) / seconds, swells.max() ?? 0)
+        let travel = rates.reduce(0) { $0 + abs($1) }
+        return (Float(turns) / seconds, swells.max() ?? 0, travel / seconds)
+    }
+
+    /// The longer the pulse's period (ADR 0429), the shallower and slower the breath: over 32
+    /// s at 120 BPM its deepest swell and its travel a second, out and back, fall from a beat
+    /// to a bar to 4 bars, and a bar's breath turns a quarter as often as a beat's. Fails if
+    /// the renderer leaves out the period's depth (`breath.w`), or the period is not read.
+    @Test func theLongerThePeriodTheGentlerTheBreath() {
+        let swells = [1, 4, 16].map { Self.breathSwell(bpm: 120, period: $0, seconds: 32) }
+        for (shorter, longer) in zip(swells, swells.dropFirst()) {
+            #expect(longer.most < shorter.most, "\(swells)")
+            #expect(longer.travel < shorter.travel, "\(swells)")
+        }
+        #expect(abs(swells[1].turns - swells[0].turns / 4) <= 0.1, "\(swells)")
     }
 
     /// On a clock locked at 180 BPM the breath turns between swelling and settling no more
@@ -1107,7 +1162,7 @@ import simd
                 let beat = Double(Float(frame) * Self.step / grid)
                 _ = clock.follow(beat: beat, beatSeconds: grid, dt: Self.step)
                 let breath = Director.breath(0.7, clock)
-                guard breath == SIMD3(0.7, clock.phase, clock.beatSeconds) else {
+                guard breath == SIMD4(0.7, clock.phase, clock.beatSeconds, 1) else {
                     Issue.record("\(breath) at \(bpm) BPM, the clock's phase \(clock.phase)")
                     break
                 }

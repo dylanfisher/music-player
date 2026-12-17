@@ -17,20 +17,27 @@ extension Director {
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float, gridded: Bool
     ) {
         let music = gridded ? TrackCharacter.smooth(intensity.value, Self.breathMusic) : 1
-        breathing.target = clock.isLocked && !isIdle && !heardKick.hearing ? music : 0
-        breathing.step(SongCues.share(dt, Self.breathBeats * beat))
+        pulsePeriod.breathing.target = clock.isLocked && !isIdle && !heardKick.hearing ? music : 0
+        pulsePeriod.breathing.step(SongCues.share(dt, Self.breathBeats * beat))
         let open = 1 - min(max(heldShare(direction), 0), 1)
-        direction.breath = Self.breath(base.float(.pulseBreath) * breathing.value * open, clock)
+        stepPulsePeriod(base: base)
+        direction.pulsePeriod = pulsePeriod.period
+        let size = base.float(.pulseBreath) * pulsePeriod.breathing.value * open
+        direction.breath = Self.breath(size, clock, period: pulsePeriod.period)
     }
 
-    /// The breath of `size` on `clock` (ADR 0380): one breath a beat, but on a clock that
-    /// counts fast, folded as the camera's patterns are (`CameraPattern.Count.stride`), so a
-    /// beat under 0.4 s takes one breath over 2 of them; a swell and settle on each beat of a
-    /// 180 BPM clock flickered. z stays the clock's own beat, which sets the swell's depth, so
-    /// the fold makes it slower but no larger.
-    static func breath(_ size: Float, _ clock: BeatClock) -> SIMD3<Float> {
-        let stride = CameraPattern.Count.stride(clock.beatSeconds)
+    /// The breath of `size` on `clock` over the pulse's `period` in beats (ADR 0429): one
+    /// breath a period, its phase the clock's count, so it starts on a bar line or a phrase's.
+    /// On a clock that counts fast the period is at least the fold the camera's patterns take
+    /// (`CameraPattern.Count.stride`, ADR 0380), so a beat under 0.4 s takes one breath over 2
+    /// of them at least; a swell and settle on each beat of a 180 BPM clock flickered. z stays
+    /// the clock's own beat, which sets the swell's depth, so the fold makes it slower but no
+    /// larger, and w is the period's depth against the fold (`PulsePeriod.depth`), so a longer
+    /// period swells less as well as slower.
+    static func breath(_ size: Float, _ clock: BeatClock, period: Int = 1) -> SIMD4<Float> {
+        let fold = CameraPattern.Count.stride(clock.beatSeconds)
+        let stride = max(period, fold)
         let phase = (Float(clock.beats % stride) + clock.phase) / Float(stride)
-        return SIMD3(size, phase, clock.beatSeconds)
+        return SIMD4(size, phase, clock.beatSeconds, PulsePeriod.depth(stride, floor: fold))
     }
 }

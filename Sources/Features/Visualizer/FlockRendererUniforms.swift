@@ -288,7 +288,8 @@ extension FlockRenderer {
                     * (1
                         + Direction.pump(
                             t.float(.beatPulse) * kick * look.strobe,
-                            most: direction?.pumpMost ?? .infinity) * beat)
+                            most: direction?.pumpMost ?? .infinity) * beat
+                        * (direction?.pumpGate ?? 1))
                     * (direction?.light ?? 1) * occupancyLight
                     * CameraFloor.light(look: pose.framedDistance, floored: pose.depth)
                     * organic.nearLight, streak,

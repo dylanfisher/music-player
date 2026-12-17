@@ -186,7 +186,7 @@ struct HitStills {
         var sparkles: [Double] = []
         /// Each frame's rise (ADR 0325), and its breath (ADR 0327): size, phase, beat.
         var rises: [Float] = []
-        var breaths: [SIMD3<Float>] = []
+        var breaths: [SIMD4<Float>] = []
         /// The times the build's release started (ADR 0325).
         var releases: [Double] = []
 
@@ -678,7 +678,7 @@ extension HitStills {
 extension HitStills {
     /// The seconds of each beat in `span`'s frames where the breath (`Fired.breaths`: size,
     /// phase, beat) is whole: the frames its phase wraps on.
-    static func wholeBeats(_ breaths: [SIMD3<Float>], in span: ClosedRange<Int>) -> [Double] {
+    static func wholeBeats(_ breaths: [SIMD4<Float>], in span: ClosedRange<Int>) -> [Double] {
         span.filter {
             $0 > 0 && $0 < breaths.count && breaths[$0].x > 0.9
                 && breaths[$0].y < breaths[$0 - 1].y

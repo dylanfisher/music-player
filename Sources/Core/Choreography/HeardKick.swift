@@ -99,12 +99,19 @@ extension Director {
                 beatSeconds: beat, dt: dt))
         let locked = clock.isLocked && !isIdle
         if heard.hearing {
-            if heard.now { beatKick = 1 }
+            if heard.now {
+                beatKick = 1
+                pulsePeriod.heardKick(beats: clock.beats, phase: clock.phase)
+            }
             direction.lowOnset = beatKick
         } else {
-            if kicked { beatKick = 1 }
+            // The grid's pulse is the background's, once a period (ADR 0429).
+            if kicked, pulsePeriod.gridPulse(beats: clock.beats) {
+                beatKick = PulsePeriod.depth(pulsePeriod.period)
+            }
             if locked { direction.lowOnset = beatKick }
         }
+        direction.pumpGate = heard.hearing ? pulsePeriod.pumpGate : 1
         return heard.fires(gridPulse: locked ? kicked : lowRose)
     }
 }

@@ -842,7 +842,11 @@ import Testing
             }
             return features
         }
-        let frames = Self.run(seconds: 64, source: rolling)
+        // On every beat, as before the pulse's period (ADR 0429), which
+        // `PulsePeriodTests.theGridPulseLandsOnThePeriodsDownbeat` holds.
+        var base = TuningValues()
+        base[.pulsePeriod] = 0
+        let frames = Self.run(seconds: 64, base: base, source: rolling)
         #expect(frames.prefix(Int(Self.fps)).allSatisfy { $0.direction.lowOnset == nil })
         // Once locked, the onsets the flock follows rise on beats only.
         var rises: [Double] = []
