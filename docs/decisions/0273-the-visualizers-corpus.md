@@ -69,6 +69,13 @@ a drop, which plan item 23 fixes). Each was copied with `./scripts/visualizer-co
 MB in all, and sent to `mbp2021` over its Tailscale name with `rsync -a`, the files alone, as
 on 2026-12-11. Their windows are the snapshots' moments. Their timelines ran with the others'.
 
+**Amended 2026-12-17: five more tracks, 42 in all.** The owner took ten more snapshot notes and
+said of their tracks: "add them to corpus". Ed Rush & Optical's "Chubrub" was already id 27 and
+gains a window at its note (a first drop not heard). Ids 39 to 43 are Vladislav Delay's "Kaikki
+Hyvin", "Kotilainen" and "Onttola", Aleksi Perälä's "FI3AC2381010" and Traversable Wormhole's
+"Where 2D Meets 3D (Chris Liebing Remix)". Copied and sent to `mbp2021` as before; their
+windows are the snapshots' moments.
+
 **A missing track fails the run** with its id and path. Nothing is skipped with a note.
 
 AGENTS.md's boundary names the copy: it reads the library, as the Discogs survey's runs do, and

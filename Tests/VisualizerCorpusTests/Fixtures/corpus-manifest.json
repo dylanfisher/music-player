@@ -602,6 +602,11 @@
           "startSeconds": 129.0,
           "seconds": 8.0,
           "why": "the mix into the next track"
+        },
+        {
+          "startSeconds": 46.9,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 0:50.9: a first drop not heard"
         }
       ],
       "runsInto": "28-edrush-full-force"
@@ -890,6 +895,109 @@
           "startSeconds": 180.5,
           "seconds": 8.0,
           "why": "the owner's snapshot at 3:04.5"
+        }
+      ]
+    },
+    {
+      "id": "39-vladislav-delay-kaikki-hyvin",
+      "source": "Vladislav Delay/Demo(n) Tracks/02 Kaikki Hyvin.flac",
+      "why": "\"Kaikki Hyvin\": a change of look that reads as a jump in its first frames; the owner's snapshots, 2026-12-17.",
+      "character": "mixed",
+      "expectedReading": [
+        "ambient",
+        "breaksAndBass"
+      ],
+      "windows": [
+        {
+          "startSeconds": 197.3,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 3:21.3"
+        }
+      ]
+    },
+    {
+      "id": "40-vladislav-delay-kotilainen",
+      "source": "Vladislav Delay/Demo(n) Tracks/06 Kotilainen.flac",
+      "why": "\"Kotilainen\": a soft, washed-out passage where the piano's hits were too strong; the owner's snapshots, 2026-12-17.",
+      "character": "calm",
+      "expectedReading": [
+        "ambient"
+      ],
+      "windows": [
+        {
+          "startSeconds": 90.5,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 1:34.5"
+        }
+      ]
+    },
+    {
+      "id": "41-vladislav-delay-onttola",
+      "source": "Vladislav Delay/Demo(n) Tracks/07 Onttola.flac",
+      "why": "\"Onttola\": the piano's hits as punch-outs in a line, all alike; the owner's snapshots, 2026-12-17.",
+      "character": "mixed",
+      "expectedReading": [
+        "ambient",
+        "breaksAndBass"
+      ],
+      "windows": [
+        {
+          "startSeconds": 29.2,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 0:33.2"
+        }
+      ]
+    },
+    {
+      "id": "42-aleksi-perala-fi3ac2381010",
+      "source": "Aleksi Perälä/Alithia A'/01 FI3AC2381010.flac",
+      "why": "\"FI3AC2381010\": swimmers behind a body, the piano's hits on a cellular form and on a bunched one; three snapshots; the owner's snapshots, 2026-12-17.",
+      "character": "mixed",
+      "expectedReading": [
+        "ambient",
+        "dance"
+      ],
+      "windows": [
+        {
+          "startSeconds": 32.4,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 0:36.4"
+        },
+        {
+          "startSeconds": 56.7,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 1:00.7"
+        },
+        {
+          "startSeconds": 84.4,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 1:28.4"
+        }
+      ]
+    },
+    {
+      "id": "43-traversable-wormhole-where-2d-meets-3d",
+      "source": "Traversable Wormhole/CLR Special Edition - Traversable Wormhole Remixes/01 Where 2D Meets 3D (Chris Liebing Remix).flac",
+      "why": "\"Where 2D Meets 3D (Chris Liebing Remix)\": techno with a soft kick, a snare that scatters the whole flock, and a form shut in the sphere; three snapshots; the owner's snapshots, 2026-12-17.",
+      "character": "hard",
+      "expectedReading": [
+        "dance"
+      ],
+      "windows": [
+        {
+          "startSeconds": 34.0,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 0:38.0"
+        },
+        {
+          "startSeconds": 80.7,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 1:24.7"
+        },
+        {
+          "startSeconds": 253.3,
+          "seconds": 8.0,
+          "why": "the owner's snapshot at 4:17.3"
         }
       ]
     }
