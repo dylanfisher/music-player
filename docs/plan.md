@@ -880,6 +880,13 @@ item's results:
     after the items above and after item 26's first two slices, which give it its homes.
 26. **Auditioning looks: not started.** Asked for by the owner on 2026-12-17; its first two
     slices are built before item 25 (the owner, 2026-12-17: "in the order you propose").
+27. **The flock as a medium: not started.** Asked for by the owner on 2026-12-17 ("i like all
+    3 of these", "i also like phases of matter"): hits that travel through the body, a flock
+    that holds itself together, bonds that form and break, and phases of matter. Built after
+    item 23's open notes and before items 26 and 25, whose genes read its levers.
+28. **Spikes, maybe for later: not started.** The owner, 2026-12-17: particles that belong to
+    a part of the sound, asymmetric attraction between populations, memory in the space, and
+    anticipation, each as a spike before anything is planned from it.
 
 Detail, item by item (the numbers below are the build-order numbers):
 
@@ -2873,6 +2880,69 @@ and `field-after/`.
     - **Judged** by the owner using it for a session on two or three tracks after slice 2:
       whether a roll gives looks worth keeping more often than not, and whether a step is
       too small or too large. The step's sizes are panel values.
+
+27. **The flock as a medium.** The owner, 2026-12-17, on a list of what else to explore
+    ("overall behaviors, emergent qualities, physics, flocking"): "i like all 3 of these, lets
+    add those to plan where appropriate, making sure we they have appropriate parameters to
+    turn on/off or adjust intensity", and "i also like phases of matter". Most answers today
+    are forces applied from outside the flock (a ring from the centre, a throw, a pull toward
+    a form); these four make the flock a material the music disturbs. Each is a slice with a
+    lever whose 0 is the picture before it, bit for bit (rule 2), and whose value the
+    director directs (rule 7). Each exits as a visual slice does: stills and strips judged
+    blind at the owner's moments, one wiring test, the affine share of each hit, and frame
+    time before and after.
+    1. **Hits that travel.** A kick, a snare or a piano note enters the body at a point and
+       passes from neighbour to neighbour through the density grid, at a speed the director
+       sets, so a front crosses the form, bends round holes and reflects at edges. No part
+       moves with another, so it cannot be a sheet (the rule against rigid whole-body
+       motion), and the point it enters at can be the side it was panned to (item 16's open
+       stereo work). Levers: Hits travel (0, every particle at once as now, to 1, wholly
+       travelling) and Hit speed (body widths a beat). Open: whether the front is carried by
+       a field on the grid or by the particles' own velocities, decided by measurement.
+    2. **A flock that holds itself.** The bound's sphere gives way to the flock's own
+       attraction at range and repulsion close in, so the outline is what the flock settles
+       into: lobes, arms, a body that stretches and splits. It is the physics behind item
+       23's note on the bound's shape ("fish bowl"), which this slice answers; that note is
+       not built twice. Levers: Self-held (0, the bound as now, to 1, no bound but the
+       guard) and Hold range. The guard that brings a lost particle back dark stays.
+    3. **Bonds that form and break.** In a quiet passage near neighbours link into strands
+       and membranes; a hit tears them and they knit again over bars. It gives thin sharp
+       filaments on dark (item 23's first note) and gives the snare pieces to break off
+       (item 23's partial scatter). It runs on a share of the particles, as the tracers do,
+       for its cost. Levers: Bonds (the share, 0 none), Bond strength, and Knit time.
+    4. **Phases of matter.** One directed value, the flock's temperature, read by the
+       forces the swarm's mood sets today one by one (noise, alignment, cohesion, the
+       separation's reach, damping), with a lattice term at the cold end: frozen, a crystal
+       with hard edges; cool, a slow liquid; hot, a gas. How the director uses it:
+       - **The track's character sets the range:** a calm track lives between liquid and
+         haze, a hard one between crystal and shatter (rule 6).
+       - **The section moves it inside the range:** a build cools toward frozen, a drop is
+         the melt or the shatter, a breakdown is liquid, intensity is the slow baseline.
+         It replaces the mood's separate numbers per section kind with one axis; it adds no
+         second answer to a drop.
+       - **It is not part of the look:** a look says where matter gathers, the phase how it
+         behaves there, so one formation reads three ways.
+       - **It couples the three slices above:** in a solid a hit travels fast and cracks
+         bonds, in a liquid it ripples, in a gas it scatters.
+       - **For items 25 and 26 it is one gene,** continuous, so a mutation is a small step
+         and nothing is cut to; a roll in item 26 can move it.
+       Levers: Temperature (Director, or held at a value) and Phase range.
+28. **Spikes, maybe for later.** The owner, 2026-12-17: each "would need a spike to test";
+    the first "should be queued up as a maybe for later". A spike is a few days at most in a
+    worktree behind a lever at 0: clips or strips on four corpus tracks (one calm, one hard,
+    two between), frame time, and a page saying what it gave, what it cost and how the
+    director and item 25 would use it. Nothing lands from a spike unless the owner says so.
+    1. **Particles that belong to a part of the sound** (maybe, later): each particle tied
+       to a band or to a layer (bass, drums, voice) and answering mostly to it, so the mix
+       shows as populations that part, layer and meet. The swimmers are a first step.
+    2. **Asymmetric attraction between populations:** one group drawn to a second that
+       flees it, the numbers between groups directed by the music. The spike says what the
+       director would set (which numbers, on what) and whether item 25 can carry them as
+       genes; the owner isn't sure how it fits either.
+    3. **Memory in the space:** particles leave a slowly fading trace that later particles
+       follow, so a track wears its own paths and minute four is shaped by minute one.
+    4. **Anticipation:** the map knows a fill, a stop or a phrase's end is coming; the
+       flock leans, tenses or draws in just before it, as it does before a drop.
 
 **Notes that still hold.**
 
