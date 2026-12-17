@@ -114,6 +114,19 @@ enum DeepMapBuilder {
             }
             return moment
         }.sorted { $0.seconds < $1.seconds }
+        let drops = DropReader.read(
+            frames, sections: sections, deep: moments, grid: grid,
+            beatsPerBar: bars?.beatsPerBar ?? 4)
+        // Read after the drops, which it defers to, each placed after the moments at its time.
+        let returns = BassReturns.find(
+            frames, grid: grid, beatsPerBar: bars?.beatsPerBar ?? 4,
+            drops: drops.map(\.seconds)
+                + sections.filter { $0.kind == .drop }.map(\.startSeconds))
+        for moment in returns where moment.seconds <= durationSeconds {
+            moments.insert(
+                moment,
+                at: moments.firstIndex { $0.seconds > moment.seconds } ?? moments.endIndex)
+        }
         let shape = MomentFinder.shape(
             frames, sections: placed, letters: readings.map(\.letter), hasGrid: grid != nil)
         let chroma =
@@ -142,9 +155,7 @@ enum DeepMapBuilder {
             units: units.starts, surprise: DeepMath.codes(StructureFinder.surprise(units)),
             head: edge(frames, input, at: settleSeconds),
             tail: edge(frames, input, at: durationSeconds - edgeSeconds),
-            drops: DropReader.read(
-                frames, sections: sections, deep: moments, grid: grid,
-                beatsPerBar: bars?.beatsPerBar ?? 4))
+            drops: drops)
         return deep
     }
 

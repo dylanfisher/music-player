@@ -38,7 +38,8 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// How much steady noise and crackle between the notes there is, 0 to 1, and how sure.
     var grain: Float
     var grainConfidence: Float
-    /// Single moments: a stop, a fill, the largest hit, a key or tempo change, a riser.
+    /// Single moments: a stop, a fill, the largest hit, a key or tempo change, a riser, a bass
+    /// return.
     package var moments: [Moment]
     /// The spread of the track's loudness from its quiet tenth to its loudest twentieth, in dB.
     var loudnessRangeDB: Float
@@ -482,6 +483,9 @@ extension DeepMap {
             case filterSweep
             /// A jump into full energy that falls back within a few bars.
             case fakeDrop
+            /// The bass and the beat coming back after seconds of a thinned-out low end, with
+            /// no drop there (`BassReturns`).
+            case bassReturn
         }
 
         enum CodingKeys: String, CodingKey, CaseIterable {
