@@ -764,8 +764,10 @@ item's results:
     copy is fetched, and partial maps of the audio so far reach the director, which plans from
     each to 10 s before its end and is live past it (ADR 0427). Playback reads that copy
     while it is fetched, so a track crosses the link once, and the fetch reads 1 MB at a time
-    (ADR 0431). Proposed next, not built: an idle pass over the library, keeping old-revision
-    maps after a revision bump, and mapping from playback's own decoded audio.
+    (ADR 0431). After a revision bump, a file's map of up to three revisions back that still
+    decodes is handed to the director at once while the new one is made, which replaces it in
+    the store and the plan; maps ahead still make the new one (ADR 0436). Proposed next, not
+    built: an idle pass over the library, and mapping from playback's own decoded audio.
 25. **An evolving director style: not started.** Asked for by the owner on 2026-12-16; it comes
     after the items above.
 
@@ -2628,6 +2630,11 @@ and `field-after/`.
        copy that can't serve, with silence at a track's start bounded at 2 s; the fetch reads
        1 MB at a time. On the simulated shared link at 0.2 MB/s playback ran dry for 239 s
        before and for 3.3 s after, and the director plans from 60 s instead of the end.
+    7. **Keep older revisions' maps** (ADR 0436): with no map of this revision stored, the
+       newest of the three revisions before that still decodes goes to the director at once,
+       marked stale, while this revision's is made; the follower takes the new one at its
+       deep map, the store removes the older ones when it stores it, and the panel says "map
+       of an older analysis, this one's being made".
 25. **An evolving director style.** The owner, 2026-12-16: "instead of choosing new scenes each
     phase, it slowly and organically evolves of time ... a visual journey constantly creating
     new versions of itself exploring and emergent". It comes after the items above, and is a

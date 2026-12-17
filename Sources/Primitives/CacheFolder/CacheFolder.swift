@@ -89,6 +89,11 @@ public final class CacheFolder: @unchecked Sendable {
         remove(url)
     }
 
+    /// Removes the file under `key`, if there is one, as no longer needed.
+    public func remove(_ key: [String]) {
+        remove(fileURL(key))
+    }
+
     /// Removes the least recently used files until the folder is within its capacity, on a
     /// utility queue. Does nothing while a trim is under way.
     public func trimInBackground() {

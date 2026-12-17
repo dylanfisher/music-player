@@ -629,3 +629,16 @@ import Testing
             "drop fired at \(bursts[0]) against audible drop at \(80 + late)")
     }
 }
+
+extension SongPlanTests {
+    /// The log names an older revision's map and then this revision's (ADR 0436). Fails if
+    /// `news` doesn't look at `stale`: this revision's deep map reads as the names.
+    @Test func theLogNamesAnOlderMapAndThenThisRevisions() {
+        let deep = SongFollowerTests.deepened(Self.dropMap)
+        var older = deep
+        older.stale = true
+        let plan = SongPlan(map: older, families: [], phraseBeats: 16)
+        #expect(SongPlan.news(older, after: nil) == "map of an older analysis: ")
+        #expect(SongPlan.news(deep, after: plan) == "map of this analysis: ")
+    }
+}

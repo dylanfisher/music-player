@@ -65,6 +65,9 @@ public struct SongMap: Sendable, Equatable, Codable {
     /// ends at `durationSeconds`, where the decode had come to, not where the track does. It
     /// has no deep map, so it is never stored, and it isn't encoded.
     package var partial = false
+    /// A stored map made by an older revision of the analysis, handed on while this revision's
+    /// map is made (ADR 0436). It isn't encoded.
+    package var stale = false
     /// The voice, drums and bass (ADR 0279); nil until they are read, and in a map whose
     /// reader failed.
     package var layers: SoundLayers? {

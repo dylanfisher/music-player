@@ -9,6 +9,8 @@ package enum AnalysisStatus: Equatable {
     case mapping
     /// A partial map, of the audio to so many seconds, while the file is fetched (ADR 0427).
     case partial(Double)
+    /// A map of an older revision of the analysis while this revision's is made (ADR 0436).
+    case olderRevision
     case deepMapping
     case readingLayers
     /// The layers' reader failed on the file (`SongMap.layersFailed`).
@@ -27,7 +29,9 @@ package enum AnalysisStatus: Equatable {
             self = .mapping
             return
         }
-        if map.layersFailed {
+        if map.stale {
+            self = .olderRevision
+        } else if map.layersFailed {
             self = .layersFailed
         } else if let layers = map.layers {
             let parts: [(SongStrip.Part, SoundLayers.Layer?)] = [
@@ -53,6 +57,7 @@ package enum AnalysisStatus: Equatable {
             case .mapping: "map being made"
             case .partial(let seconds):
                 String(format: "map to %.0f s so far, the file being fetched", seconds)
+            case .olderRevision: "map of an older analysis, this one's being made"
             case .deepMapping: "map done, deep map being made, layers next"
             case .readingLayers: "map and deep map done, layers being read"
             case .layersFailed: "map and deep map done, the layers' reader failed"

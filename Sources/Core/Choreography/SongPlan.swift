@@ -266,6 +266,8 @@ package struct SongPlan {
     /// What the log calls `map` when it is planned from after `old`'s map.
     static func news(_ map: SongMap, after old: SongPlan?) -> String {
         if map.partial { return String(format: "map so far, to %.0f s: ", map.durationSeconds) }
+        if map.stale { return "map of an older analysis: " }
+        if old?.map.stale == true { return "map of this analysis: " }
         return old == nil || old?.map.partial == true
             ? "map: " : old?.map.deep == nil ? "deep map: " : "names: "
     }

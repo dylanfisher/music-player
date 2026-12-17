@@ -123,6 +123,8 @@ package struct SongPosition: Equatable {
 /// `mapped` where the same map is news to both, as when the whole comes from the store.
 /// While a file on a network volume is fetched, partial maps of the audio decoded so far come
 /// before the first part, each longer than the last (ADR 0427), and `mapped` hears each.
+/// After a change of the analysis, the file's map of an older revision comes first, and
+/// `mapped` hears it, then this revision's once its deep map is made (ADR 0436).
 ///
 /// Once the map of the track playing is whole, with its layers, the maps of the next
 /// `mappedAhead` tracks in the queue are made, one at a time, so a track is mapped before it
@@ -222,9 +224,21 @@ package final class SongFollower {
     /// of a first part after partial ones and of a deep map after a first part without one,
     /// and `layered` of the first with sound layers; a partial map after a longer one or after
     /// a map of the whole track, and a first part after the whole, are dropped, as is a map
-    /// without sound layers after one with them (ADR 0279).
+    /// without sound layers after one with them (ADR 0279). A map of an older revision
+    /// (`SongMap.stale`, ADR 0436) is taken before any but a partial map, and stands until this
+    /// revision's map has its deep map, which `mapped` hears, and `layered` too if it has its
+    /// layers; the partial maps and first part before that are dropped.
     private func took(_ map: SongMap, of path: String) {
-        guard self.path == path, map.deep != nil || self.map?.deep == nil,
+        guard self.path == path else { return }
+        if let had = self.map, had.stale || map.stale {
+            guard had.stale ? !map.stale && !map.partial && map.deep != nil : had.partial
+            else { return }
+            self.map = map
+            mapped(map)
+            if map.layers != nil { layered(map) }
+            return
+        }
+        guard map.deep != nil || self.map?.deep == nil,
             map.layers != nil || self.map?.layers == nil
         else { return }
         if map.partial, let had = self.map,

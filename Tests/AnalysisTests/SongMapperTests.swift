@@ -689,3 +689,70 @@ private let clicksMap: SongMap = {
     defer { try? FileManager.default.removeItem(at: url) }  // try?: a temporary file
     return try! mapFile(at: url)
 }()
+
+/// Stores, for `scratch`'s file as it is, the map of clicks at 100 BPM, as the revision of
+/// the analysis `back` revisions before this one made it, and returns it as handed on.
+private func storeOlderMap(_ scratch: Scratch, back: Int = 1) throws -> SongMap {
+    let other = scratch.directory.appendingPathComponent("older.wav", isDirectory: false)
+    try clicks(bpm: 100, seconds: 20).writeWAV(to: other)
+    var map = try mapFile(at: other)
+    SongMapStore(
+        directory: scratch.store.directory, capacityBytes: SongMapStore.capacityBytes,
+        revision: SongMapStore.analysisRevision - back
+    ).store(map, path: scratch.file.path, stamp: try fileStamp(scratch.file.path))
+    map.stale = true
+    return map
+}
+
+/// A file with only an older revision's map stored hands that map on at once, marked stale,
+/// before this revision's is decoded (ADR 0436). Fails if `joined` doesn't hand on the older
+/// map (its `first(older)` dropped).
+@Test func anOlderRevisionsMapIsHandedOnAtOnce() async throws {
+    try await aboveTheSuite {
+        let gate = MappingGate()
+        let scratch = try Scratch(clicks(bpm: 128, seconds: 20), beforeMapping: gate.pass)
+        let older = try storeOlderMap(scratch)
+        let handed = Handed()
+        let ask = Task {
+            try await scratch.mapper.map(of: scratch.file.path, first: { handed.hand($0) })
+        }
+        try await waitFor { gate.entered == 1 }
+        // The map of this revision is held before its decode.
+        #expect(handed.maps == [older])
+        #expect(abs((handed.map?.beats?.bpm ?? 0) - 100) < 0.1)
+        gate.release()
+        _ = try await ask.value
+    }
+}
+
+/// This revision's map, made once the older one is handed on, is what the ask returns and
+/// what the store keeps, and the older map is removed (ADR 0436); the next ask is a hit with
+/// nothing older handed on. Fails if the store keeps the older map (the removal in `store`
+/// dropped) or if the ask returns the older map.
+@Test func thisRevisionsMapReplacesTheOlderOne() async throws {
+    let scratch = try Scratch(clicks(bpm: 128, seconds: 20))
+    _ = try storeOlderMap(scratch)
+    let handed = Handed()
+    let map = try await scratch.mapper.map(of: scratch.file.path, first: { handed.hand($0) })
+    #expect(!map.stale && abs((map.beats?.bpm ?? 0) - 128) < 0.1)
+    #expect(handed.maps.map(\.stale) == [true] + handed.maps.dropFirst().map { _ in false })
+    #expect(try scratch.stored() == map)
+    #expect(scratch.storedFiles().count == 1)
+    let stamp = try fileStamp(scratch.file.path)
+    #expect(scratch.store.olderMap(path: scratch.file.path, stamp: stamp) == nil)
+    let again = Handed()
+    _ = try await scratch.mapper.map(of: scratch.file.path, first: { again.hand($0) })
+    #expect(again.maps == [map])
+}
+
+/// An ask that hears no parts, as the follower's maps of the tracks ahead ask (ADR 0420),
+/// still maps a file that has only an older revision's map, and stores this revision's.
+/// Fails if `joined` returns the older map as a hit.
+@Test func aFileWithOnlyAnOlderMapIsStillMappedAhead() async throws {
+    let scratch = try Scratch(clicks(bpm: 128, seconds: 20))
+    _ = try storeOlderMap(scratch)
+    let map = try await scratch.mapper.map(of: scratch.file.path)
+    #expect(scratch.mappings.value == 1)
+    #expect(!map.stale)
+    #expect(try scratch.stored() == map)
+}

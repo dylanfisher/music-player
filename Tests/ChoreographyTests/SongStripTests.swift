@@ -263,6 +263,18 @@ import Testing
         #expect(status(deep).text == "analysis map and deep map done, layers being read")
     }
 
+    /// An older revision's map, layers and all, reads as standing in while this revision's is
+    /// made (ADR 0436). Fails if the `map.stale` branch is dropped: it reads as done.
+    @Test func theAnalysisLineSaysAnOlderMapStandsIn() {
+        var older = SongPlanTests.dropMap
+        older.deep = SongFollowerTests.deepened(older).deep
+        older.layers = SoundLayers(voice: Self.layer([(20, 60)], reader: .soundAnalysis))
+        older.stale = true
+        let status = AnalysisStatus(map: older, playing: true)
+        #expect(status == .olderRevision)
+        #expect(status.text == "analysis map of an older analysis, this one's being made")
+    }
+
     /// The beat source for each thing the director can count by. Fails if the grid is taken
     /// while the director isn't planning (`planning ? plan : nil` to `plan`), if the map's
     /// tempo shows where it agrees (`> Self.tempoTolerance` to `>= 0`), or if a half tempo

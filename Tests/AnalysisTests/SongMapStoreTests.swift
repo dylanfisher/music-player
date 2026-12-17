@@ -127,3 +127,46 @@ func aDamagedMapIsDiscarded(damage: String) throws {
     let kept = try FileManager.default.contentsOfDirectory(atPath: directory.path)
     #expect(kept.count <= 3)
 }
+
+/// A store at `revision` in `directory`.
+private func store(_ directory: URL, revision: Int) -> SongMapStore {
+    SongMapStore(
+        directory: directory, capacityBytes: SongMapStore.capacityBytes, revision: revision)
+}
+
+/// A map of one of the `keptRevisions` revisions before comes back from `olderMap`, the newest
+/// first, marked stale, and never from `map`; one further back isn't looked for (ADR 0436).
+/// Fails if the older revisions looked at go back further, or not newest first.
+@Test func anOlderRevisionsMapComesBackMarkedStale() throws {
+    let directory = try scratchDirectory()
+    let now = 2 + SongMapStore.keptRevisions
+    var unread = groove
+    unread.layers = nil
+    store(directory, revision: now - 1).store(unread, path: "/music/a.flac", stamp: stamp)
+    store(directory, revision: now - 2).store(groove, path: "/music/a.flac", stamp: stamp)
+    store(directory, revision: 1).store(groove, path: "/music/b.flac", stamp: stamp)
+    let current = store(directory, revision: now)
+    #expect(current.map(path: "/music/a.flac", stamp: stamp) == nil)
+    var stale = unread
+    stale.stale = true
+    #expect(current.olderMap(path: "/music/a.flac", stamp: stamp) == stale)
+    #expect(current.olderMap(path: "/music/b.flac", stamp: stamp) == nil)
+}
+
+/// An older revision's map that doesn't decode as a map of this revision does is a miss, and
+/// is discarded (ADR 0436). Fails if `olderMap` hands on bytes that don't decode, or leaves
+/// them stored.
+@Test func anOlderMapThatDoesntDecodeIsAMiss() throws {
+    let directory = try scratchDirectory()
+    let older = store(directory, revision: 1)
+    older.store(groove, path: "/music/a.flac", stamp: stamp)
+    let url = older.fileURL(path: "/music/a.flac", stamp: stamp)
+    var plist = try #require(
+        try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil)
+            as? [String: Any])
+    plist["mood"] = 1.0
+    try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+        .write(to: url)
+    #expect(store(directory, revision: 2).olderMap(path: "/music/a.flac", stamp: stamp) == nil)
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+}

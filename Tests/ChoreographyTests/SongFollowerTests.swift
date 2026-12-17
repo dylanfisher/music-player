@@ -458,3 +458,46 @@ extension SongFollowerTests {
         follower.follow(path: nil)
     }
 }
+
+extension SongFollowerTests {
+    /// After a change of the analysis (ADR 0436): the older revision's map, with its layers, is
+    /// heard first; this revision's partial maps and first part are dropped while it stands;
+    /// this revision's deep map replaces it, and its layers are heard when they come. An older
+    /// map after this revision's whole map is dropped. Fails if `took` drops this revision's
+    /// deep map after the older map (the stale branch dropped: a map without layers after one
+    /// with them), or takes a partial map after the older map.
+    @MainActor @Test func anOlderMapStandsUntilThisRevisionsDeepMap() async throws {
+        let deep = Self.deepened(SongPlanTests.dropMap)
+        var layered = deep
+        layered.layers = SoundLayers(
+            voice: SoundLayers.Layer(
+                reader: .soundAnalysis,
+                strength: Data(
+                    count: SoundLayers.secondCount(durationSeconds: deep.durationSeconds)),
+                present: []))
+        var older = layered
+        older.stale = true
+        let follower = SongFollower(
+            source: SongSource(
+                map: { [deep, layered] _, hand in
+                    hand(older)
+                    hand(Self.partial(30))
+                    hand(SongPlanTests.dropMap)
+                    hand(deep)
+                    hand(layered)
+                    hand(older)
+                    try await Task.sleep(nanoseconds: 20_000_000)
+                    return layered
+                }, position: { nil }), clock: { 0 })
+        var heard: [String] = []
+        follower.mapped = { heard.append($0.stale ? "older" : $0 == deep ? "deep" : "other") }
+        follower.layered = { heard.append($0.stale ? "older's layers" : "layers") }
+        follower.follow(path: "/a.flac")
+        for _ in 0..<400 where follower.map != layered {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        await Self.settle { false }
+        #expect(heard == ["older", "older's layers", "deep", "layers"])
+        #expect(follower.map == layered)
+    }
+}

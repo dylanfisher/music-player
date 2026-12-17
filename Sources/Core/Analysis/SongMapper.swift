@@ -97,7 +97,9 @@ public final class SongMapper: Sendable {
     /// then. How long each step took is logged at the end, and `timings(of:)` has it as it
     /// goes (ADR 0418). Asks for a file while its map is made wait for that one map, and a
     /// cancelled ask whose map has fetched its file can let it run on to its store
-    /// (`MapFlights`, ADR 0421).
+    /// (`MapFlights`, ADR 0421). With no map of this revision stored, `first` hears the
+    /// file's map of an older revision first, marked stale, where the store has one; the ask
+    /// returns only this revision's map (ADR 0436).
     public func map(
         of path: String, progress: @escaping @Sendable (Double) -> Void = { _ in },
         first: @escaping @Sendable (SongMap) -> Void = { _ in }
@@ -130,17 +132,27 @@ public final class SongMapper: Sendable {
         _ path: String, progress: @escaping @Sendable (Double) -> Void,
         first: @escaping @Sendable (SongMap) -> Void
     ) async throws -> SongMap {
+        var lookedOlder = false
         while true {
             let stamp = try await offMain(priority: priority) { try fileStamp(path) }
-            if let kept = await offMain(
-                priority: priority, { self.store.map(path: path, stamp: stamp) }),
-                kept.layers != nil || kept.layersFailed
-            {
+            let kept = await offMain(
+                priority: priority, { self.store.map(path: path, stamp: stamp) })
+            if let kept, kept.layers != nil || kept.layersFailed {
                 timed.start(path, SongMapTimings(fileBytes: stamp.sizeBytes))
                 timed.update(path) { $0.cached = true }
                 progress(1)
                 first(kept)
                 return kept
+            }
+            // A map of an older revision is something to plan from while this one's is made
+            // (ADR 0436); the ask still waits for this revision's.
+            if kept == nil, !lookedOlder {
+                lookedOlder = true
+                if let older = await offMain(
+                    priority: priority, { self.store.olderMap(path: path, stamp: stamp) })
+                {
+                    first(older)
+                }
             }
             let joined = flights.join(
                 path: path, stamp: stamp, progress: progress, first: first
