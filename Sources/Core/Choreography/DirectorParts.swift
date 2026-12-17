@@ -205,8 +205,8 @@ extension Director {
 
     /// Steps the camera's cuts (ADR 0250, 0316) on the shown formation and the beat the clock
     /// expects, and writes their frame to `direction`, the leads its patterns lock to as
-    /// last heard (ADR 0365), the seconds `toDrop` the planned drop a build prepares for, and
-    /// whether the music rests.
+    /// last heard (ADR 0365), the seconds `toDrop` the planned drop a build prepares for,
+    /// whether the music rests, and whether the track is in its opening (ADR 0428).
     /// Out of `step`'s frame, whose stack a debug build fills.
     @inline(never)
     mutating func stepCuts(
@@ -242,7 +242,8 @@ extension Director {
                 phraseBeats: phraseBeats,
                 planned: position.flatMap { position in
                     camera?.pick(at: position, phraseSeconds: Double(phraseBeats) * Double(beat))
-                }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0, leads: leads
+                }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0, leads: leads,
+                opening: OpeningMoves.left(at: position, plan: plan)
             ).expecting(clock, dt: dt), rate: base.float(.cameraCuts))
         if let started = cuts.started { note(CameraCuts.startedNote + started.rawValue) }
         if cuts.riffTurned { note(CameraCuts.riffNote) }

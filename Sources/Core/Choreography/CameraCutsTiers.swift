@@ -57,7 +57,14 @@ extension CameraCuts {
         defer { swap(&random, &softRandom) }
         let riffLed = lock(moment) == .riff
         if moment.sectionStart, !blocked, !views.isEmpty || tween == nil, random.next() < rate {
-            if views.isEmpty { startGentleTween(moment) } else { sectionJump = true }
+            // In an opening an eased move takes the place of the jump (ADR 0428).
+            if moment.opening != nil {
+                openingMove(moment)
+            } else if views.isEmpty {
+                startGentleTween(moment)
+            } else {
+                sectionJump = true
+            }
         } else if riffLed, due, riffChanged, !moment.sectionStart, !cadence,
             random.next() < rate
         {

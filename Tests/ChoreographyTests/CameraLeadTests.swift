@@ -21,10 +21,12 @@ import Testing
 
     /// Steps `CameraCuts` at 60 frames a second for `beats` clock beats of `beatSeconds`,
     /// heard on the beat, phrases of 16 with a section every 64, the leads and the
-    /// preparation `moment` gives at each beat and frame into it, and a burst on `burst`.
+    /// preparation `moment` gives at each beat and frame into it, a burst on `burst`, and the
+    /// seconds left of an opening, `opening` (ADR 0428).
     static func run(
         beats: Int, beatSeconds: Float = 0.5, hardness: Float = 0.9, burst: Int? = nil,
         formation: Formation = .director, planned: CameraPlan.Pick? = nil, seed: UInt32 = 5,
+        opening: Float? = nil,
         moment: (Int, Int) -> (leads: CameraCuts.Leads, preparation: Float)
     ) -> Run {
         let perBeat = Int((beatSeconds / dt).rounded())
@@ -45,7 +47,8 @@ import Testing
                     burst: heard && beat == burst, beatsSinceBurst: sinceBurst ?? .infinity,
                     preparation: preparation, hardness: hardness, calm: 0.1,
                     formation: formation, beatSeconds: beatSeconds, turnCeiling: 2.5,
-                    beats: beat, phraseBeats: 16, planned: planned, leads: leads),
+                    beats: beat, phraseBeats: 16, planned: planned, leads: leads,
+                    opening: opening),
                 rate: 1)
             let at = Float(index) / Float(perBeat)
             if frame.cut {

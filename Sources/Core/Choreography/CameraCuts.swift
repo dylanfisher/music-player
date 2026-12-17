@@ -90,6 +90,9 @@ package struct CameraCuts {
         /// The leads a sequence may lock to besides the kick, and the planned drop a build
         /// counts back from (ADR 0365).
         var leads = Leads()
+        /// The seconds left of the track's opening, before its map's first planned drop
+        /// (`OpeningMoves`); nil out of one.
+        var opening: Float?
     }
 
     /// The rhythmic beat pattern for a hard-music jump sequence.
@@ -265,11 +268,14 @@ package struct CameraCuts {
     /// Rows a lead or the drop would take that are left out; only for a still that shows a
     /// row by its absence.
     var offRows: Set<Pattern> = []
+    /// The opening's eased moves (ADR 0428).
+    var openingMoves: OpeningMoves
 
     init(seed: UInt32) {
         self.seed = seed
         random = Self.random(seed)
         softRandom = SeededRandom(seed: seed ^ 0x50F7_C0DE)
+        openingMoves = OpeningMoves(seed: seed)
     }
 
     private static func random(_ seed: UInt32) -> SeededRandom {
@@ -282,6 +288,7 @@ package struct CameraCuts {
         self.seed = seed
         random = Self.random(seed)
         softRandom = SeededRandom(seed: seed ^ 0x50F7_C0DE)
+        openingMoves = OpeningMoves(seed: seed)
         (tier, tierSeconds, sawSection, paths, sectionJump) = (nil, 0, false, 0, false)
         waiting = false
         endSequence()
@@ -349,6 +356,9 @@ package struct CameraCuts {
         }
         let tier = decideTier(moment, dt: dt)
         let isHard = tier == .hard
+        openingMoves.step(dt: dt, moving: tween != nil)
+        // In an opening a sequence is drawn at a share of the rate (ADR 0428).
+        let drawn = moment.opening != nil ? OpeningMoves.cutShare * rate : rate
         // For a track's first seconds the softer tiers do what music that isn't hard always
         // did (`settleSeconds`), and so does calm music while no shape with views shows: the
         // path turns about a shape's views, and on the flock's own looks its turn evened out
@@ -395,7 +405,7 @@ package struct CameraCuts {
                 dt: dt)
         } else if moment.holding {
             if moment.downbeat, !cadence, !waiting, rested,
-                random.next() < (moment.sectionStart ? rate : 0.5 * rate)
+                random.next() < (moment.sectionStart ? drawn : 0.5 * drawn)
             {
                 waiting = true
             }
@@ -422,16 +432,20 @@ package struct CameraCuts {
                 } else if due {
                     activeSequence = sequence
                 }
-            } else if moment.downbeat {
-                if rested, random.next() < (moment.sectionStart ? rate : 0.5 * rate) {
-                    if moment.barLine, foldedBar {
-                        startSequence(moment, beat: firing)
-                    } else {
-                        waiting = true
-                    }
-                } else if moment.sectionStart {
-                    startGentleTween(moment)
+            } else if moment.downbeat,
+                rested, random.next() < (moment.sectionStart ? drawn : 0.5 * drawn)
+            {
+                if moment.barLine, foldedBar {
+                    startSequence(moment, beat: firing)
+                } else {
+                    waiting = true
                 }
+            } else if opensMove(moment, waiting: waiting) {
+                // In an opening an eased move takes the place of a cut or of the section's
+                // quick tween.
+                openingMove(moment)
+            } else if moment.downbeat, moment.sectionStart, moment.opening == nil {
+                startGentleTween(moment)
             }
         }
 
@@ -484,7 +498,12 @@ package struct CameraCuts {
         let step = row.step(fromDrop: beats / stride)
         guard [.jump, .eighths].contains(step) else { return }
         // The jumps left to the drop, this one among them, say in or out.
-        punch(in: row.jumps(through: beats / stride) % 2 == 0)
+        let closer = row.jumps(through: beats / stride) % 2 == 0
+        if moment.opening != nil {
+            easeBuild(in: closer, beats: beats / stride, row: row, moment: moment)
+            return
+        }
+        punch(in: closer)
         if step == .eighths {
             eighth =
                 (moment.beatDue == true ? moment.timeToBeat ?? 0 : 0)
@@ -522,6 +541,8 @@ package struct CameraCuts {
             guard let pattern = planned.pattern else { return }
             sequence.pattern = pattern
         }
+        // An opening's sequence is the shortest (ADR 0428).
+        if moment.opening != nil { sequence.totalBeats = Self.sequenceLengths[0] }
         sequence.count = CameraPattern.Count(
             beat: beat, phraseBeats: moment.phraseBeats, beatSeconds: moment.beatSeconds)
         lock(&sequence, moment: moment)
