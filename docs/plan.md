@@ -700,11 +700,11 @@ item's results:
     it lost on track 05 at share 0.4 (speckle in the dark ground) and with the whole flock
     released on a driving track, which the director doesn't draw. A swimmers look scales the
     body's drum answers to 0.3 to 0.7 until the next change of look, a drop included.
-    The piano's answer (ADR 0432) is not landed. Two rounds of new kinds and places lost to
-    the old frame, 8 of 8 and 10 of 10 torus pairs: the old frame's sharp dark void is the
-    glint's own push, held where the piano keeps returning, and no answer that moves to new
-    places keeps it. A smaller slice is being built: the glints as they are, on through fast
-    runs, at an even size. The notes' line stays.
+    The piano's new kinds and places are not landed. Two rounds lost to the old frame, 8 of 8
+    and 10 of 10 torus pairs: the old frame's sharp dark void is the glint's own push, held
+    where the piano keeps returning, and no answer that moves to new places keeps it. The
+    smaller slice landed (ADR 0432): the glints as they are, on through fast runs, at an even
+    size; the blind judge preferred it in 3 of 3 pairs. The notes' line stays.
     Seven more notes on 2026-12-16, at 1c63f0aa, queued in this order:
     - **The pulse's period** (part 2). "it most songs there is a consistent throbbing kind of
       look. in some scenes, this is great, but in otheres, it should slow down"; and after:
