@@ -707,7 +707,12 @@ item's results:
       ways in any given scene". That frame is also even grain with no edge, at intensity 0.06.
     - **Small swimmers** (part 7), a clearer brief: "this kind of slow emergent behavior in
       some of the director variations", the drums "a bit more subtle, or could be reflected
-      in the sperm creatures shooting off".
+      in the sperm creatures shooting off". Built (ADR 0433): the paused cells are the
+      density's separation at a whole spread's strength against its low settling density,
+      with no cohesion or alignment, under a top speed of 0.1; a look the director draws
+      (likelier on calm, slow music) releases 0.1 to 0.4 of the flock, or all of it, to that
+      balance, scales the body's drum answers down, and lets some kicks and snares shoot cells
+      off along their own headings. Swimmers in the panel; for the owner to snapshot.
     - Two liked frames, for the judges: rings on Vladislav Delay's "Otan Osaa" at 2:59, and
       a lattice on Vapourspace's "Sweep" at 5:37, "just enough hint of grid like cellular
       shape, but theres organic and sharp edges at the same time".

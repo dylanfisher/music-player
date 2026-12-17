@@ -22,6 +22,8 @@ import Testing
 /// times the steer pass at the first size with each named feature off in turn, and
 /// `VISUALIZER_PERF_WARM_OFF` keeps the named features off in it from the warm-up on.
 /// `VISUALIZER_PERF_SORT_STEPS` sorts the particles every that many steps, 0 for never.
+/// `VISUALIZER_PERF_SWIMMERS=<share>` holds the director to a swimmers look of that share
+/// (ADR 0433).
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF"] != nil), .serialized,
     .largeStack)
@@ -147,9 +149,16 @@ struct FlockPerfTests {
                 parts.count == 2 ? Tune(rawValue: String(parts[0])) : nil, "no tune in \(pair)")
             renderer.tuning[tune] = try #require(Double(parts[1]), "no value in \(pair)")
         }
+        let swimmers = environment["VISUALIZER_PERF_SWIMMERS"].flatMap(Float.init)
         var shaping = AudioShaping()
         var commands = try #require(renderer.makeCommandBuffer())
         for index in 0..<Int(20 * fps) {
+            // The renderer makes its director at its first directed frame.
+            if index == 1, let swimmers {
+                renderer.director.heardSnare.swimmers.pinned = Swimmers.Draw(
+                    share: swimmers, drums: 0.5, shootChance: 0.5, shootSize: 0.8,
+                    shootShare: 0.3)
+            }
             let features = shaping.features(
                 live: source(Double(index) / fps), mode: .live, smoothingSeconds: 0,
                 dt: 1 / fps)

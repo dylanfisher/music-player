@@ -35,7 +35,14 @@ import Testing
 ///   headroom the frame is drawn at; `VISUALIZER_CORPUS_PAUSE`, the second the song pauses
 ///   at and for how long, the flock stepping on silence, as while a note is written;
 ///   `VISUALIZER_CORPUS_THINNING`, the density field's thinning (`FeatureScale`);
-///   `VISUALIZER_CORPUS_BURST`, a second into the track a whole burst is fired at.
+///   `VISUALIZER_CORPUS_BURST`, a second into the track a whole burst is fired at;
+///   `VISUALIZER_CORPUS_SET`, `name=value` pairs of directed values (`SnapshotForce`'s names)
+///   set from `VISUALIZER_CORPUS_SET_AT` seconds into the run (0) to the still, and
+///   `VISUALIZER_CORPUS_AT`, another second of the track to draw the still at;
+///   `VISUALIZER_SWIMMERS`, a swimmers draw the director is held to, its share, drums' scale,
+///   shoot-off chance, size and share of places, comma-separated, and
+///   `VISUALIZER_SWIMMERS_SHOOT_AT`, a second into the track a whole shoot-off starts at
+///   (ADR 0433);
 ///   `VISUALIZER_CORPUS_TUNE`, `name=value` pairs split by commas, sets those settings over
 ///   each snapshot's own, so a before and after of a lever render the same moments; over the
 ///   panel's for a `full` run too.
@@ -171,6 +178,25 @@ struct CorpusRenderTests {
             try #require(parts.count == 2, "VISUALIZER_CORPUS_PAUSE is a second and seconds")
             (held.pauseAt, held.pauseSeconds) = (parts[0], parts[1])
         }
+        if let set = environment["VISUALIZER_CORPUS_SET"], !set.isEmpty {
+            held.set = try set.split(separator: ",").map { pair in
+                let parts = pair.split(separator: "=")
+                let value = try #require(
+                    parts.count == 2 ? Float(parts[1]) : nil,
+                    "VISUALIZER_CORPUS_SET is name=value pairs")
+                return (String(parts[0]), value)
+            }
+            held.setAt = environment["VISUALIZER_CORPUS_SET_AT"].flatMap(Double.init) ?? 0
+        }
+        if let swim = environment["VISUALIZER_SWIMMERS"], !swim.isEmpty {
+            let values = swim.split(separator: ",").compactMap { Float($0) }
+            try #require(
+                values.count == 5, "VISUALIZER_SWIMMERS is share,drums,chance,size,shot share")
+            held.swimmers = Swimmers.Draw(
+                share: values[0], drums: values[1], shootChance: values[2], shootSize: values[3],
+                shootShare: values[4])
+            held.shootAt = environment["VISUALIZER_SWIMMERS_SHOOT_AT"].flatMap(Double.init)
+        }
         if let lead = environment["VISUALIZER_CORPUS_LEAD"], !lead.isEmpty {
             let parts = lead.split(separator: " ").map(String.init)
             let seconds = try #require(
@@ -183,13 +209,16 @@ struct CorpusRenderTests {
         var table = SnapshotRender.header + "\n"
         for folder in folders {
             guard
-                let moment = try SnapshotMoment.read(folder, manifest: manifest)?.tuned(
+                var moment = try SnapshotMoment.read(folder, manifest: manifest)?.tuned(
                     Self.environment["VISUALIZER_CORPUS_TUNE"] ?? "")
             else {
                 print(
                     "visualizer corpus snapshot \(folder.lastPathComponent): skipped, its track "
                         + "isn't in the corpus")
                 continue
+            }
+            if let at = environment["VISUALIZER_CORPUS_AT"].flatMap(Double.init) {
+                moment.seconds = at
             }
             let track = try manifest.tracks([moment.trackID])[0]
             let loaded = try Self.load(track, hash: hash)

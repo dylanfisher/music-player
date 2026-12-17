@@ -46,6 +46,15 @@ enum SnapshotRender {
         /// A second into the track a whole burst is fired at, as the burst that brought the
         /// owner's look in.
         var burstAt: Double?
+        /// Directed values set, by `SnapshotForce`'s names, from `setAt` seconds into the run
+        /// to the still, so a render can take one force away at a time (ADR 0433).
+        var set: [(name: String, value: Float)] = []
+        var setAt = 0.0
+        /// A swimmers draw the director is held to from the first frame (ADR 0433).
+        var swimmers: Swimmers.Draw?
+        /// A second into the track a shoot-off of size 1 starts at, in the places the draw's
+        /// share picks.
+        var shootAt: Double?
 
         /// What it changes, for the table: "-" for nothing.
         var label: String {
@@ -60,6 +69,12 @@ enum SnapshotRender {
             if let headroom { parts.append("headroom \(headroom)") }
             if let splatThinning { parts.append("thinning \(splatThinning)") }
             if let burstAt { parts.append("burst at \(burstAt)s") }
+            if !set.isEmpty {
+                parts.append(
+                    "set " + set.map { "\($0.name)=\($0.value)" }.joined(separator: ",")
+                        + " from \(Int(setAt))s")
+            }
+            if let swimmers { parts.append("swimmers \(swimmers.share)") }
             if pauseSeconds > 0 {
                 parts.append("paused \(Int(pauseSeconds))s at \(Int(pauseAt))s")
             }
@@ -94,6 +109,8 @@ enum SnapshotRender {
         /// The director's values and the flock's measures at the owner's frame beside the
         /// render's at its still (ADR 0410).
         var differences: [DirectedDifference]
+        /// The head-and-tail cells at the still (ADR 0433).
+        var cells = SwimmerCells.Measure()
     }
 
     /// Runs the flock and the director over `lead`'s first `seconds`, undrawn, then starts the
@@ -178,6 +195,12 @@ enum SnapshotRender {
         var look = "-"
         var stillPose: CameraRig.Pose?
         var stillFields: SnapshotFields?
+        var cells = SwimmerCells.Measure()
+        let setters = SnapshotForce.paths
+        for (name, _) in options.set where setters[name] == nil {
+            throw CorpusError.badSnapshot("can't set \(name)")
+        }
+        let setFrom = Int(options.setAt * framesPerSecond)
         let stillURL = folder.appendingPathComponent("still.png", isDirectory: false)
         _ = try render.run(
             features: features, framesPerSecond: framesPerSecond, last: still.drawn.upperBound,
@@ -198,6 +221,15 @@ enum SnapshotRender {
                     longEdge: ContactSheet.stripThumbWidth)
                 guard frame == still.still else { return }
                 stillPose = render.renderer.pose
+                let positions = try render.renderer.readPositions()
+                let velocities = try render.renderer.readVelocities()
+                cells = SwimmerCells.measure(positions: positions, velocities: velocities)
+                if let swim = render.renderer.lastStep?.swim, swim.x > 0 {
+                    let released = SwimmerCells.measure(
+                        positions: positions, velocities: velocities,
+                        counted: { Swimmers.released(UInt32($0), share: swim.x) })
+                    print("visualizer corpus snapshot swimmers \(swim): \(released.line)")
+                }
                 stillFields = renderedFields(render.renderer, framesPerSecond: framesPerSecond)
                 if let direction = render.renderer.direction {
                     look = TimelineRecorder.label(render.renderer.director.trace(direction))
@@ -216,6 +248,20 @@ enum SnapshotRender {
                         + (burstAt > options.pauseAt ? paused : 0)
                 {
                     render.renderer.fire(.burst)
+                }
+                if frame == 1, let swimmers = options.swimmers {
+                    render.renderer.director.heardSnare.swimmers.pinned = swimmers
+                }
+                if let shootAt = options.shootAt, let swimmers = options.swimmers,
+                    frame + 1 == Int(shootAt * framesPerSecond)
+                {
+                    render.renderer.swimShoot.start(size: 1, share: swimmers.shootShare)
+                }
+                if !options.set.isEmpty, frame + 1 == setFrom {
+                    let set = options.set
+                    render.renderer.directing = { direction in
+                        for (name, value) in set { setters[name]?(&direction, value) }
+                    }
                 }
                 if !forced.isEmpty, frame + 1 == forceFrom {
                     render.renderer.directing = { direction in
@@ -255,7 +301,9 @@ enum SnapshotRender {
             particles: particles, posed: posed, held: options.label, look: look, owner: owner,
             render: drawn,
             eye: shown.depth, outside: shown.outside,
-            renderSeconds: Date().timeIntervalSince(started), differences: differences)
+            renderSeconds: Date().timeIntervalSince(started), differences: differences,
+            cells: cells)
+        print("visualizer corpus snapshot \(moment.folder.lastPathComponent) cells: \(cells.line)")
         try (header + "\n" + line(moment, result) + "\n").write(
             to: folder.appendingPathComponent("figures.tsv", isDirectory: false),
             atomically: true, encoding: .utf8)

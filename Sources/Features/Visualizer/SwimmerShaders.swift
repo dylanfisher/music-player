@@ -1,0 +1,126 @@
+import Choreography
+
+/// The swimmers in the steer pass (ADR 0433): the share of the flock the director releases,
+/// picked by each particle's own number as `Swimmers.pick` picks it, steps under the balance
+/// the flock has when the song is paused, and nothing else: the density's separation at a
+/// whole spread's strength against its settling density, with no cohesion or alignment, a slow
+/// flow, and a top speed `topShare` of the panel's, under the soft limits. Measured on the
+/// owner's paused snapshot, that balance alone gathers the flock into small head-and-tail cells
+/// that swim; the formation, the shapes, the orbs and every answer to the music are left out.
+/// A kick or a snare may shoot some cells off (`SwimShoot`): a push along each one's own
+/// velocity, picked by its place, so a cell goes as one.
+enum SwimmerShaders {
+    /// The swimmers' top speed, as a share of the panel's: the paused flock's 0.1 u/s at the
+    /// panel's 0.45. Cells still formed at a third, and fell away past it.
+    static let topShare: Float = 0.25
+    /// The side of the places a shoot-off picks by, in the flock's radii: about a cell and its
+    /// tail, so the particles of one cell mostly share it.
+    static let shootPlace: Float = 0.12
+    /// The share under which the swimmers' light is raised no more: a share `s` of the flock is
+    /// lit by 1/√s, at most twice, so a few cells show beside the body without the frame's
+    /// light passing the body's own.
+    static let lightShare: Float = 0.25
+
+    static let source = """
+        constant float swimTopShare = \(topShare);
+        constant float swimShootPlace = \(shootPlace);
+        constant float swimLightShare = \(lightShare);
+
+        // Whether the particle `identity` swims: its place in the release's order, the hash
+        // `Swimmers.pick` states, under the share released.
+        static bool swims(uint identity, constant FlockUniforms &u) {
+            return random01((identity * 0x9E3779B9u) ^ \(Swimmers.salt)u) < u.swim.x;
+        }
+
+        // Whether a running shoot-off pushes the particle at `p`: picked by its place, a share
+        // of places by the shoot-off's number.
+        static bool swimShot(float3 p, constant FlockUniforms &u) {
+            if (u.swim.y == 0.0 && u.swim.w == 0.0) return false;
+            int3 place = int3(floor(p / swimShootPlace));
+            uint seed = hash(uint(place.x) * 73856093u ^ uint(place.y) * 19349663u
+                             ^ uint(place.z) * 83492791u) + uint(u.swim.z) * 7919u;
+            return random01(seed) < fract(u.swim.z);
+        }
+
+        // One swimmer's step, in place of the flock's: `stored` and `v` as the steer pass read
+        // them.
+        static void swimStep(uint id, uint identity, float4 stored, float3 v,
+                             constant FlockUniforms &u, constant Orb *orbs,
+                             device float4 *positions, device float4 *velocities,
+                             device half4 *lights,
+                             texture3d<float, access::sample> atlas,
+                             texture3d<float, access::sample> field) {
+            float3 p = stored.xyz;
+            float dt = u.motion.x;
+            float4 here = densityAt(p, atlas, u);
+            float density = here.a;
+            float3 gradient = densityAt(p, field, u).rgb;
+            // The whole spread's settling density, by the share released: the paused flock
+            // settles at it whole, and a share of it at as much of it; at the whole, the body's
+            // particles crowd the cells apart.
+            float settle = u.swimFlock.y * u.swim.x;
+            float crowding = (settle - density) / max(settle, density);
+            // Separation where denser than the whole spread settles at; no cohesion where
+            // sparser, as at a whole spread, and no alignment.
+            float3 steered = (crowding < 0.0 ? u.swimFlock.x * crowding : 0.0) * gradient
+                / (density + 1.0);
+            steered += u.steer.w * (flowAt(p, u.motion.w, u.swimFlock.z) * u.swimFlock.w - v);
+            float top = swimTopShare * u.softSpeed.z;
+            if (swimShot(p, u)) {
+                float speed = length(v);
+                steered += u.swim.y * (speed > 1e-6 ? v / speed : float3(0.0));
+                top += u.swim.w;
+            }
+            float r = length(p);
+            float wall = u.reach.x * (1.0 - boundSoftStart * u.body.x);
+            float3 held = -boundSpring(p, r, wall, u.body.x, u) - gridEdgeBrake(p, v, dt, u);
+            float struck = float(lights[id].a) * u.hits.x;
+            if (u.limits.y > 0.5) {
+                v = softSpeed(v, steered, held, top, 0.0, softCeiling(stored.w, 1.0, u), struck,
+                              dt, u);
+            } else {
+                v += (steered + held) * dt;
+                float speed = length(v);
+                if (speed > top) v *= top / speed;
+            }
+            p += v * dt;
+            stopAtTheGuard(p, v, u);
+            positions[id] = float4(p, stored.w);
+            velocities[id] = float4(v, density);
+            // Lit as the paused flock is, its speed against its own top.
+            float depth = (u.viewProjection * float4(p, 1.0)).w;
+            float4 paced = float4(v * (u.motion.y / max(top, 1e-4)), density);
+            float3 light = particleLight(positions[id], paced, depth, u, orbs)
+                * rsqrt(max(u.swim.x, swimLightShare));
+            float brightest = max(light.r, max(light.g, light.b));
+            light = washed(light, saturate(u.flock.w * struck), u.tint.x, float3(brightest), false)
+                * (1.0 + u.hits.z * struck);
+            lights[id] = half4(half3(light), half(struck));
+        }
+
+        // The swimmers' step, a kernel of its own after the steer, which leaves them alone:
+        // inside the steer kernel its code moved the other kernels' rounding apart.
+        kernel void swimParticles(device float4 *positions [[buffer(0)]],
+                                  device float4 *velocities [[buffer(1)]],
+                                  constant FlockUniforms &u [[buffer(2)]],
+                                  constant Orb *orbs [[buffer(3)]],
+                                  device half4 *lights [[buffer(5)]],
+                                  texture3d<float, access::sample> atlas [[texture(0)]],
+                                  texture3d<float, access::sample> field [[texture(1)]],
+                                  const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
+                                  uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            uint identity = identities[id];
+            if (!swims(identity, u)) return;
+            swimStep(id, identity, positions[id], velocities[id].xyz, u, orbs, positions,
+                     velocities, lights, atlas, field);
+        }
+
+        """
+}
+
+extension FreeFilaments {
+    /// The filaments' source and the swimmers', which the steer pass's source takes as one:
+    /// one more piece there is past what the compiler type-checks in time.
+    static let withSwimmers = source + SwimmerShaders.source
+}

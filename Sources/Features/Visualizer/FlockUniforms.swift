@@ -341,4 +341,12 @@ struct FlockUniforms {
     /// The focal shell's band (ADR 0417, `FocalShell.band`): x its strength, y its middle's
     /// depth from the eye, z its deviation, w the gain that keeps the total light; 0 for none.
     var focal = SIMD4<Float>.zero
+    /// The swimmers (ADR 0433, `FlockRenderer.encodeSwimmers`): x the share of the flock
+    /// released, by each particle's own number; y the push along a shot swimmer's own way, z
+    /// the shoot-off's number with its share of places as the fraction, w the speed it lifts
+    /// the top by (`SwimShoot.lanes`); all 0 for none, which the steer pass skips.
+    var swim = SIMD4<Float>.zero
+    /// The paused flock's balance the swimmers step under: x the separation, y the settling
+    /// density, z the flow's scale and w its speed, each a whole spread's.
+    var swimFlock = SIMD4<Float>.zero
 }

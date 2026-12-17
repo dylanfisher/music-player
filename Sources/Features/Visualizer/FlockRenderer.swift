@@ -233,6 +233,7 @@ final class FlockRenderer {
     var focalBody: SIMD3<Float>?
     var pulseBreath = PulseBreath()
     var hatSparkle = HatSparkle()
+    var swimShoot = SwimShoot()
     /// The drops' releases started, and whether one runs (ADR 0387).
     var releases: (count: UInt32, running: Bool) = (0, false)
     var huePhase: Float = 0
@@ -853,6 +854,7 @@ final class FlockRenderer {
             shocks.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 6) }
             comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
             dispatch(encoder, kernel)
+            encodeSwimmerStep(encoder, steering)
             if FlockOneBodyShaders.relights(steering) {
                 encoder.setComputePipelineState(pipelines.formationLightPipeline)
                 dispatch(encoder, pipelines.formationLightPipeline)
@@ -930,7 +932,7 @@ final class FlockRenderer {
     }
 
     /// One thread a particle, in whole threadgroups: the Mac1 family has no uneven ones.
-    private func dispatch(
+    func dispatch(
         _ encoder: MTLComputeCommandEncoder, _ pipeline: MTLComputePipelineState,
         threads: Int? = nil
     ) {

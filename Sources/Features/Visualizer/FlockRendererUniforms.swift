@@ -473,6 +473,7 @@ extension FlockRenderer {
             free: 1 - look.shape.formed - look.shape.cells - look.shape.vortex)
         uniforms.focal = focalBand(
             direction?.focal ?? .none, centre: uniforms.viewProjection.columns.3.w, dt: dt)
+        encodeSwimmers(&uniforms, t: t, ambience: ambience, dt: dt)
         return uniforms
     }
 

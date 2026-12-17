@@ -113,6 +113,8 @@ enum FlockShaders {
             float4 nova;
             float4 fine;
             float4 focal;
+            float4 swim;
+            float4 swimFlock;
         };
 
         struct Orb {
@@ -625,7 +627,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(FreeFilaments.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(FreeFilaments.withSwimmers)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -656,6 +658,9 @@ enum FlockShaders {
             float dt = u.motion.x;
             // A step of zero redraws a still flock, which must keep its last streaks.
             if (dt > 0.0) previous[id] = stored;
+            // A swimmer steps under the paused flock's balance alone, in `swimParticles` after
+            // this (ADR 0433).
+            if (u.swim.x > 0.0 && swims(identity, u)) return;
 
             // Under the mirror, a share of the particles that grows with its weight steer as
             // their image in the folded part would, so the halves become each other's image.

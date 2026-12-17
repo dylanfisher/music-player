@@ -36,7 +36,7 @@ enum SnapshotForce {
             "spreadDensity": \.spreadDensity, "spreadSeparation": \.spreadSeparation,
             "spreadFlowScale": \.spreadFlowScale, "spreadFlowSpeed": \.spreadFlowSpeed,
             "formationPull": \.formationPull, "speedSpread": \.speedSpread,
-            "speedKnee": \.speedKnee, "selfStir": \.selfStir,
+            "speedKnee": \.speedKnee, "selfStir": \.selfStir, "orbRepulsion": \.orbRepulsion,
         ]
         for (name, path) in orchestrated {
             floats["orchestrated." + name] = Self.under(\.orchestrated, path)
