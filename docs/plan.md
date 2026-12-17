@@ -676,6 +676,12 @@ item's results:
     under it: the soft sheets 0.073 to 0.119, the torus 0.090 to 0.125, the vortex and a field
     still under 0.10. The focal shell (ADR 0417), directed, follows the body's depth and comes
     back into focus on a phrase, or on sharp music a bar; a small gain in the stills.
+    Part 4, the camera's pace, is built (ADR 0428): from a mapped track's start to its first
+    planned drop the camera cuts at a quarter of the rate, in the shortest sequences, and
+    eases in moves of one or two bars in their place, the build before that drop easing too;
+    after 10 cuts or more in 8 bars it stays 8 bars on a shape with a hard edge, changing to
+    one on a bar's downbeat where the look has none. On the corpus's hard tracks with an
+    early drop the opening's cuts fall from 27 to 32 a minute to 0 to 4.4.
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).

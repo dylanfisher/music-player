@@ -16,6 +16,13 @@ planned drop counts back with jumps whose gaps halve (ADR 0365), up to 14 cuts i
 bars. On the corpus's three hard tracks with an early drop the opening cut 27 to 32 times a
 minute and made no eased move at all.
 
+On a techno track (Vapourspace, "Steam", at 4:26) the owner wrote: "i like sometimes being able
+to spend more time on a interesting moment, like this, without shifting or changing camera
+again. this works especially well after the camera did do a big series of jumps. then, on an
+interesting shape (interesting here means we see well defined hard edges and unique angles) we
+get a chance to dwell on it and observe". After a sequence the camera rests a beat for each
+cut it made (ADR 0256), 2 to 4 beats after most, and the look changes as it would.
+
 ## Decision
 
 **An opening that leads to a drop is filmed in smooth moves** (`OpeningMoves`, Choreography).
@@ -39,30 +46,60 @@ with no drop, has none, so live direction and calm maps are as before. In it:
   jumps come closer, hold while the build's push (ADR 0318) closes in. Later builds count back
   in jumps as before.
 
+**After a run of cuts, a stay** (`CameraStay`, Choreography). A sequence that ends with 10
+cuts or more in its last 8 bars, more than one a bar, starts a stay of 8 bars: nothing cuts,
+no sequence or move starts (the stay is waited out as rule 8's moments are), and the
+look holds against the changes that come on a phrase or a bar (`onBeat`: the free flock's
+band, a soft visit's end, a change within a section); a mapped section's start, a burst and a
+takeover's end still change it. The stay is on a
+shape with a hard edge (`CameraStay.hasEdge`: `LookShape.formed` over 0, not soft as
+`SoftVisits` defines it, not seen from inside, not the tunnel): on a look without one it
+waits up to 2 bars, and on the first bar's downbeat the director changes to one of the cast's
+formations that has one, seen from outside (`Director.changeForStay`), then counts its 8 bars
+from it; with none to give it holds the camera the rest of its bars. A look still new or
+mingling can't change yet (`holdsLook`, ADR 0275's mingle), so while one shows the wait
+counts nothing: after a drop's burst the stay runs about 10 bars in all. A build ends a stay,
+as it is the exception to rule 8's hold: it counts back to a planned drop (ADR 0365's tests in
+`CameraLeadTests`, whose hard music runs a sequence before the build, caught the first
+version, in which the stay held the build's jumps back).
+
+The count and the window come from the corpus's sequences (the survey's director logs of 17,
+30, 34 and 36): a creep or a 16-beat sequence makes 2 to 4 cuts in 8 bars, a 32-beat sequence
+at a bar's pace and the fills 7 or 8, and the builds, the nudge-and-flips and the busiest fills
+10 to 17. Ten takes the last group only, the "big series of jumps"; eight would stay after
+nearly every long sequence. A stay begins where the sequence ends, so it follows the run
+rather than cutting it short. Most runs are builds, so most stays follow a drop's burst: the
+camera holds while the bass pushes the flock harder (ADR 0413).
+
 Nothing here answers a hit: the moves fall on bar lines between events, as the rotations of the
-medium tier do, and no kick, snare or drop starts one.
+medium tier do, no kick, snare or drop starts one, and a stay only takes moves away. A drop's
+own move (`DropMoves`) is not the camera's cuts and keeps its course.
 
 ## Evidence
 
 The director's survey (`./scripts/visualizer-corpus survey`, cached features, no GPU), before
-and after: the opening's length (to the first drop's burst), its cuts and eased moves a minute,
-and the most cuts in any 8 bars over the whole track.
+and after both rules: the opening's length (to the first drop's burst), its cuts and eased
+moves a minute, the most cuts in any 8 bars over the whole track, the track's cuts, and the
+stays, their count and mean length. A stay's length counts its wait.
 
-| track | opening | cuts a minute | moves a minute | most cuts in 8 bars |
-|---|---|---|---|---|
-| 06 caspa, louder (dubstep) | 55 s | 0 → 0 | 1.1 → 1.1 | 0 → 0 |
-| 17 josh wink (acid techno) | 30 s | 31.7 → 0 | 0 → 5.9 | 16 → 12 |
-| 18 goldie (drum and bass) | 75 s | 0 → 0 | 0.8 → 0.8 | 1 → 1 |
-| 30 ed rush, wormhole (drum and bass) | 21 s | 28.3 → 0 | 0 → 8.5 | 15 → 15 |
-| 34 caspa, bushido (dubstep) | 55 s | 27.2 → 4.4 | 1.1 → 7.6 | 17 → 17 |
-| 36 vapourspace, steam (techno) | 208 s | 4.6 → 1.2 | 2.3 → 6.9 | 11 → 10 |
-| 05 harry hunt (solo piano) | no drop | – | – | 0 → 0 |
-| 15 miles davis (jazz) | no drop | – | – | 0 → 0 |
+| track | opening | cuts a minute | moves a minute | most cuts in 8 bars | cuts | stays |
+|---|---|---|---|---|---|---|
+| 06 caspa, louder (dubstep) | 55 s | 0 → 0 | 1.1 → 1.1 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 17 josh wink (acid techno) | 30 s | 31.7 → 0 | 0 → 5.9 | 16 → 12 | 97 → 101 | 0 → 2, 21.4 s |
+| 18 goldie (drum and bass) | 75 s | 0 → 0 | 0.8 → 0.8 | 1 → 1 | 1 → 1 | 0 → 0 |
+| 30 ed rush, wormhole (drum and bass) | 21 s | 28.3 → 0 | 0 → 8.5 | 15 → 14 | 83 → 69 | 0 → 2, 17.6 s |
+| 34 caspa, bushido (dubstep) | 55 s | 27.2 → 4.4 | 1.1 → 7.6 | 17 → 17 | 93 → 76 | 0 → 3, 17.6 s |
+| 36 vapourspace, steam (techno) | 208 s | 4.6 → 1.2 | 2.3 → 6.9 | 11 → 10 | 55 → 32 | 0 → 1, 22.2 s |
+| 05 harry hunt (solo piano) | no drop | – | – | 0 → 0 | 0 → 0 | 0 → 0 |
+| 15 miles davis (jazz) | no drop | – | – | 0 → 0 | 0 → 0 | 0 → 0 |
 
 06 and 18 have maps with no steady beat: their camera is in the medium and calm tiers, which
 cut little in an opening already, and their surveys are unchanged, as are the calm tracks'.
 Bushido keeps one short sequence (4 cuts at 0:14); its build before the first drop eases
-where it cut 14 times.
+where it cut 14 times. Its three stays follow the runs into drops #1 and #3 and a busy
+jumpEase; each waits out the look the burst brought in, then holds 8 bars. The most cuts in 8
+bars is the run itself, which a stay follows, so it barely moves; the stays show in the
+track's cuts. Josh Wink's cuts rise by 4: its sequences after the opening draw differently.
 
 ## Tests
 
@@ -79,11 +116,36 @@ position has none (mutations: the drop not read, the stop not read, each fails).
 test changed: the director's generated tracks have no map, and the mapped ones that reach a
 drop keep their outcomes.
 
+`CameraStayTests` (Choreography, about a second): ten cuts in 8 bars make a run and nine don't,
+and a stay holds 8 bars, waiting up to 2 for an edge and counting from it (mutations: the run's
+count not read, the edge not waited for, each fails); a shape from outside has an edge, a free
+look, any look from inside and the tunnel don't; over 256 beats of hard music on 8 seeds no
+cut and no new move comes in a stay, of which there are at least 4 (mutation: the stay not
+waited out as rule 8's moments are fails); the director on the test pattern, a stay begun on
+a look without an edge 40 s in, changes to a look with one on a bar's downbeat within three
+bars on most of 6 seeds, and no change for the share comes while a stay holds (mutation: the
+look not changed for the stay fails); and `CameraLeadTests`' build tests fail with the build
+not ending a stay. One test changed: `LookMingleTests.aHardPhraseMinglesAlikeAfterASeek`
+plays a hard map through from 6 s and from a seek to 56 s and asks that the phrase at 58.4 s
+change alike; played through, the cuts before it make a run, and the stay holds that change.
+The test already pins the look's age on each step to keep what was played out of it; it now
+clears the stay on each step too. What it checks, the change's place on the map's grid,
+is as before.
+
+The corpus runs (`CorpusRun.eachTrack`) put each track on an operation queue's thread, 512
+KB, where a debug build's director overflowed its stack on the survey's 8 tracks once the stay
+was in (SIGBUS, as in ADR 0288). Each track now runs on a thread of its own with 8 MB, as the
+app's frames do.
+
 ## Alternatives considered
 
 - **An opening without a map, until the first drop heard on a track whose drops matter.** On
   live direction nothing says a drop is coming, and a techno track whose drop is never heard
   would stay in its opening; the owner's note was on a mapped track.
+- **A stay that cuts a run short**, starting at its tenth cut. The run is the sequence the
+  score drew; its end is where the camera would rest anyway.
+- **A stay on the look the run ended on, whatever it is.** The owner asked for a shape with
+  hard edges; a soft look's stay is the haze item 23's first part took time away from.
 - **The opening's patterns in the camera's score** (only `.everyFourBeats` there already). A
   plan changes the pattern of a sequence once it starts, not how often one starts nor the
   build's count-back.

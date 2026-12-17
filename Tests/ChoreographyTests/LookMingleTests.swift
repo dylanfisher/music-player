@@ -582,13 +582,15 @@ import simd
     /// Whether a hard track's phrase mingles is a matter of its place on the map's grid: the
     /// same phrase's change mingles or cuts alike played through from the start and after a
     /// seek to just before it. Fails with the phrases counted as played (`phraseIndex`
-    /// giving `idlePhrases`, which counts from each director's start).
+    /// giving `idlePhrases`, which counts from each director's start). The camera's stay
+    /// after a run of cuts (ADR 0428), which holds the look on what was played, is kept out.
     @Test func aHardPhraseMinglesAlikeAfterASeek() throws {
         let map = Self.map(duration: 80, calm: 0.1)
         func change(from: Double) throws -> Change {
             var director = DirectorPhraseTests.director(map, at: from)
             let changes = Self.play(&director, from: from, to: 62, base: Self.base()) {
                 $0.sinceLook = 200
+                $0.cuts.stay = CameraStay()
             }
             return try #require(changes.last { $0.seconds > 54 }, "\(changes)")
         }

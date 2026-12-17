@@ -63,7 +63,7 @@ package struct LookDirector {
     private(set) var earlier: (from: Look, progress: Float)?
     private(set) var elapsed: Float = 0
     private(set) var easeTime: Float = 2
-    private var lastFormation = Formation.ribbons
+    private(set) var lastFormation = Formation.ribbons
     private var fromShape = LookShape.of(.start)
     package private(set) var fromPalette = Palette.hues
     /// How far the change to `look` has eased, 0 to 1, and over how many seconds.

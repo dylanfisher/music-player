@@ -93,6 +93,9 @@ package struct CameraCuts {
         /// The seconds left of the track's opening, before its map's first planned drop
         /// (`OpeningMoves`); nil out of one.
         var opening: Float?
+        /// Whether the look shown has a hard edge (`CameraStay.hasEdge`); nil while it is new
+        /// or mingling and can't change yet.
+        var edge: Bool? = false
     }
 
     /// The rhythmic beat pattern for a hard-music jump sequence.
@@ -268,8 +271,9 @@ package struct CameraCuts {
     /// Rows a lead or the drop would take that are left out; only for a still that shows a
     /// row by its absence.
     var offRows: Set<Pattern> = []
-    /// The opening's eased moves (ADR 0428).
+    /// The opening's eased moves and the stay after a run of cuts (ADR 0428).
     var openingMoves: OpeningMoves
+    var stay = CameraStay()
 
     init(seed: UInt32) {
         self.seed = seed
@@ -292,6 +296,7 @@ package struct CameraCuts {
         (tier, tierSeconds, sawSection, paths, sectionJump) = (nil, 0, false, 0, false)
         waiting = false
         endSequence()
+        stay = CameraStay()
         restBeats = 0
         density = 0
         shot = CameraShot(offAxis: .pi / 2, around: 0)
@@ -304,7 +309,8 @@ package struct CameraCuts {
         finishSequence()
     }
 
-    /// Ends the running sequence, easing back, and starts the rest its cuts earned.
+    /// Ends the running sequence, easing back, and starts the rest its cuts earned, and after
+    /// a run of cuts a stay (`CameraStay`).
     /// A build's sequence ends on its drop without the ease back: its last shot holds into
     /// the drop, whose move frames the flock.
     mutating func finishSequence(returning: Bool = true) {
@@ -314,6 +320,7 @@ package struct CameraCuts {
         let dense = 60 * density / Self.aimedCuts
         restBeats = Int((Float(sequenceCuts) * Self.restPerCut * dense).rounded())
         sequenceCuts = 0
+        stay.begin()
         if returning { startReturnTween() }
     }
 
@@ -352,11 +359,13 @@ package struct CameraCuts {
             stutter = nil
             eighth = nil
             (path, pathing) = (nil, 0)
+            stay = CameraStay()
             return frame
         }
         let tier = decideTier(moment, dt: dt)
         let isHard = tier == .hard
         openingMoves.step(dt: dt, moving: tween != nil)
+        stay.step(dt: dt, barSeconds: Self.barSeconds(moment), edge: moment.edge)
         // In an opening a sequence is drawn at a share of the rate (ADR 0428).
         let drawn = moment.opening != nil ? OpeningMoves.cutShare * rate : rate
         // For a track's first seconds the softer tiers do what music that isn't hard always
@@ -371,9 +380,13 @@ package struct CameraCuts {
         // The build's sequence is the one exception to rule 8's hold while the flock gathers
         // for a planned event: it counts back to that drop.
         let building = isHard && moment.leads.toDrop != nil && !offRows.contains(.build)
+        // A build ends a stay as it is the exception to rule 8's hold: it counts back to a
+        // planned drop (ADR 0428).
+        if building { stay.end() }
+        // A stay after a run of cuts (ADR 0428) is waited out as rule 8's moments are.
         let cadence =
             moment.burst || moment.beatsSinceBurst < Self.afterBurstBeats
-            || (moment.preparation >= Self.preparing && !building)
+            || (moment.preparation >= Self.preparing && !building) || stay.isOn
         let blocked = cadence || moment.holding
         if !building, activeSequence?.pattern == .build { finishSequence(returning: false) }
 
@@ -450,7 +463,10 @@ package struct CameraCuts {
         }
 
         if due { riffChanged = false }
-        if frame.cut { sequenceCuts += 1 }
+        if frame.cut {
+            sequenceCuts += 1
+            stay.cut()
+        }
         density += ((frame.cut ? 1 : 0) - density * dt) / Self.densitySeconds
         advanceTween(dt: dt)
         followPath(soft, moment: moment, dt: dt)
