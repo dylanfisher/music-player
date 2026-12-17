@@ -684,6 +684,8 @@ item's results:
     the map run on to its store, one at a time (ADR 0421). Proposed next, not built: a
     progressive map from partial audio, an idle pass over the library, keeping old-revision
     maps after a revision bump, and mapping from playback's own decoded audio.
+25. **An evolving director style: not started.** Asked for by the owner on 2026-12-16; it comes
+    after the items above.
 
 Detail, item by item (the numbers below are the build-order numbers):
 
@@ -2534,6 +2536,65 @@ and `field-after/`.
     3. **Map the next track ahead** (ADR 0420): once the playing track's map is stored, the
        next two in the queue, one at a time.
     4. **A skip doesn't waste the work** (ADR 0421): a map past its fetch runs on to the store.
+25. **An evolving director style.** The owner, 2026-12-16: "instead of choosing new scenes each
+    phase, it slowly and organically evolves of time ... a visual journey constantly creating
+    new versions of itself exploring and emergent". It comes after the items above, and is a
+    second style beside today's director, not a replacement.
+    - **The switch:** a Director Style choice in the tuning panel, Scenes (today's, the
+      default) or Evolving, read each frame, so the owner can change it while a track plays
+      and compare the two on the same passage. The change between them eases (rule 4). With
+      Scenes chosen, no pixel and no test changes (rule 2).
+    - **The genome:** the evolving style never picks a `Look`. It keeps one `LookShape`, which
+      already holds every look as numbers, with the free looks' conditions (density,
+      separation, flow scale, the filaments, the focal shell) as genes beside it. Everything
+      downstream reads it as it reads the eased look now.
+    - **Mutation and selection:** on a phrase's downbeat it draws a few mutations of the
+      genome from the track's seed (rule 5), each moving one gene by a small step, and takes
+      the one that fits the music best now (energy, sharpness, the section's kind, the lead
+      voice) and is furthest from where the track has lately been. It eases to it over bars.
+      A value a driver leads isn't mutated (rule 13).
+    - **Through zero:** a formation or palette enters at weight 0 and leaves at weight 0, so
+      nothing is cut to. `ShapeMix` holds two shapes and the picture mixes two palettes, so
+      each is a relay: A, A and B, B, B and C. The gene pool is the track's cast (rule 15).
+    - **What the music does:** it sets the pace and the direction, not the moment of a pick.
+      Energy sets the step's size; a build tightens and a breakdown loosens; a drop is one
+      large mutation of the look on screen; a section that returns pulls toward the genome
+      it had before. Hits, bursts, comets and the camera's cuts stay as they are.
+    - **Against mush.** A point between two looks is weaker than either, and a plain wander
+      ends at the average of all of them. To try, each behind a value of its own, and kept or
+      dropped on stills:
+      1. **One leader.** The leading shape or free look holds at least about 0.7 of the look
+         except in a crossing. Dwells are long (phrases to sections) and crossings short (a
+         phrase), so the time spent in the middle is small.
+      2. **Mingle, don't average.** With two formations up, each particle steers by one
+         of them (ADR 0281), so both figures stay whole and shear through each other,
+         where a blend pulls every particle to a place between.
+      3. **Mutate a look's own genes first.** Most steps move what keeps a figure a figure:
+         its measures, spacing, axis, coil family, flow scale, the cells' conditions. A step
+         that brings in a second formation is the rare one.
+      4. **A sharpness floor.** Each genome gets a score from what makes a hard edge in it
+         (the formed share, the filaments, the focal shell, the brightness law's power, the
+         fine structure), and a mutation under the floor is not taken. When one loosens,
+         another must tighten. The floor rises with the music's sharpness (ADR 0426).
+      5. **Scored by the picture, offline.** A test run renders a sample of genomes and
+         scores each with the sharp-feature measure of item 23.1 and the legibility measures
+         of 99u; the scores set the floor's weights in 4, so the director needs no pixels at
+         run time.
+      6. **Scored by the picture, live** (a prototype, only if 4 and 5 leave mush): a
+         contrast figure from the density grid the steer pass already fills, read back a
+         few times a second, as the fitness. It costs a readback and may break rule 5,
+         since the simulation isn't the same bit for bit from run to run; measure both
+         before keeping it.
+      7. **Homes.** The cast's looks are places the genome returns to: after some bars away
+         from all of them, the pull to the nearest one grows, so it comes to rest on a look
+         that is known to read before it leaves again.
+    - **Open, for the owner:** whether the genome carries over from one track to the next,
+      so an album is one journey. It reads against rule 5 (the same track, the same
+      picture), so the first slice starts each track from its own seed.
+    - **First slice:** the switch, the genome over the free looks and the shape relay, with
+      1 to 4. Palette, camera and orbs stay on today's picks. Judged on clips of two or
+      three long tracks in both styles, with tests that the genome never jumps in a frame
+      and that it is further than a bound from where it was two minutes before. An ADR.
 
 **Notes that still hold.**
 
