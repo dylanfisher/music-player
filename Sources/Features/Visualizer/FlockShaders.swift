@@ -115,6 +115,7 @@ enum FlockShaders {
             float4 focal;
             float4 swim;
             float4 swimFlock;
+            float4 tracers;
         };
 
         struct Orb {

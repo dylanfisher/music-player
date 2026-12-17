@@ -24,6 +24,8 @@ package struct Direction: Equatable {
     package var flowStrength: Float
     package var flowScale: Float
     package var streakFrames: Float
+    /// The share of the flock that are tracers (ADR 0434, `Tracers.share`).
+    var tracers: Float
     package var cameraDistance: Float
     package var fieldOfView: Float
     package var orbitSpeed: Float
@@ -181,6 +183,7 @@ package struct Direction: Equatable {
         flowStrength = base.float(.flowStrength)
         flowScale = base.float(.flowScale)
         streakFrames = base.float(.streakFrames)
+        tracers = base.float(.tracers)
         cameraDistance = base.float(.cameraDistance)
         fieldOfView = base.float(.fieldOfView)
         orbitSpeed = base.float(.orbitSpeed)
@@ -224,6 +227,7 @@ package struct Direction: Equatable {
         case .flowStrength: flowStrength
         case .flowScale: flowScale
         case .streakFrames: streakFrames
+        case .tracers: tracers
         case .cameraDistance: cameraDistance
         case .fieldOfView: fieldOfView
         case .orbitSpeed: orbitSpeed

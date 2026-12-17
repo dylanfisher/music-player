@@ -349,4 +349,9 @@ struct FlockUniforms {
     /// The paused flock's balance the swimmers step under: x the separation, y the settling
     /// density, z the flow's scale and w its speed, each a whole spread's.
     var swimFlock = SIMD4<Float>.zero
+    /// Trails on a few particles only (ADR 0434, `FlockTracerShaders.uniform`): x the share of
+    /// the flock that are tracers, y the frames the rest's streaks span at most, z how many
+    /// times longer a tracer's streak is, w how many times its light its line carries;
+    /// (1, 0, 1, 1), every particle a tracer, draws each streak as before.
+    var tracers = SIMD4<Float>(1, 0, 1, 1)
 }

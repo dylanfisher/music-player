@@ -44,6 +44,7 @@ extension Director {
     ) {
         liftAfterDrop(&direction)
         stepSwimmers(&direction, base: base, dt: dt)
+        direction.tracers = Tracers.share(lever: base.float(.tracers), pace: shown.pace)
         let giveWay = heldShare(direction)
         let event = direction.burst > 0 || direction.comet > 0
         let calmed = event || sinceBurst < CameraCuts.afterBurstBeats * beat

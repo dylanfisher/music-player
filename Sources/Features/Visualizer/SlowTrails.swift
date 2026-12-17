@@ -70,7 +70,9 @@ extension FlockRenderer {
         _ uniforms: inout FlockUniforms, dt: Float, on commands: MTLCommandBuffer
     ) {
         let ambience = direction?.ambience ?? self.ambience
-        let trailing = Int(ambience.trailShare * Float(particleCount))
+        let share = FlockTracerShaders.slowTrailShare(
+            ambience.trailShare, tracers: uniforms.tracers.x)
+        let trailing = Int(share * Float(particleCount))
         let draws = ambience.trail > 0 && trailing > 0
         if dt > 0 { sinceTrail = draws ? 0 : sinceTrail + dt }
         // Past ten fade times, of the channel that fades last, a trail holds under a

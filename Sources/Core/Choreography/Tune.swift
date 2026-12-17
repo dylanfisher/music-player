@@ -58,7 +58,7 @@ package enum Tune: String, CaseIterable {
     case mingleBars, mingleChurn, mingleLoose, mingleEdge
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, denseGrain, brightness, whiteHot,
-        heat
+        heat, tracers
     case trailSeconds, slowTrails, slowTrailSeconds, trailSpeed, tracerLength, tailFade
     case darkTrails, trailVariety, trailBias, slowTrailLight, slowTrailSpread
     // The orbs' light.
@@ -511,6 +511,9 @@ package enum Tune: String, CaseIterable {
         case .slowTrailSeconds: Self.number("Slow trail length", .particles, 0.5...12, 4, "s")
         case .trailSpeed: Self.number("Trails end at speed", .particles, 0.02...1, 0.15, "u/s")
         case .tracerLength: Self.number("Tracer length", .particles, 0...4, 1.5, "×")
+        // The share of the flock that draws a streak, the rest sharp, fewer on faster music;
+        // 1 for every particle, as before (ADR 0434).
+        case .tracers: Self.number("Tracers", .particles, 0...1, 0.03)
         // The ceiling on white and what keeps the trails from filling the frame (ADR 0252).
         case .tailFade: Self.number("Tails fade when full", .particles, 0...6, 3, "stops")
         case .darkTrails: Self.number("Dark trails", .particles, 0...1, 0)

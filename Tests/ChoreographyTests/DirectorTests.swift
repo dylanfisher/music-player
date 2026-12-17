@@ -278,7 +278,7 @@ import Testing
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both.
-        #expect(moved.count == 34 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 35 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -301,9 +301,10 @@ import Testing
             // And everything moved, but what only the calm moves: the pattern isn't calm. The
             // force scale moves only with soft limits on (ADR 0294).
             // On some seeds the trail level stays at its floor of 0 all through, and what
-            // follows the level alone holds still.
+            // follows the level alone holds still. The tracers' share follows the track's pace
+            // alone, so it holds through a track (ADR 0434).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
-                && tune != .forceScale
+                && tune != .forceScale && tune != .tracers
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

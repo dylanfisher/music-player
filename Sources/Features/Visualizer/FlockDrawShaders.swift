@@ -35,7 +35,7 @@ extension FlockShaders {
                 * fract(number * 3571.0);
         }
 
-        // The longest streak drawn, in pixels, the largest point a sprite draws: a longer one
+        \(FlockTracerShaders.source)// The longest streak drawn, in pixels, the largest point a sprite draws: a longer one
         // is shortened to it, so a particle an event throws costs no more to draw than one
         // that fast across the screen at the top speed.
         constant float largestSprite = 48.0;
@@ -114,8 +114,8 @@ extension FlockShaders {
             Streak out;
             float4 stored = positions[id];
             float4 velocity = velocities[id];
-            float longer = tracerLonger(lights[id].rgb, stored.w, u);
-            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u, longer);
+            StreakScale scale = streakScale(lights[id].rgb, stored.w, u);
+            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u, scale.frames);
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
             // A streak with one end behind the eye is clipped to `nearW`, so the tiles and the
@@ -150,7 +150,7 @@ extension FlockShaders {
             out.head = head;
             out.tail = tail;
             out.color = half3(float3(lights[id].rgb)
-                              * (u.look.x / pixelsLit(head, tail, out.still, u)));
+                              * (u.look.x * scale.light / pixelsLit(head, tail, out.still, u)));
         #if \(accentMacro)
             out.accent = accentOf(out.color, lights[id].a, u);
         #endif

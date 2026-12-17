@@ -359,6 +359,11 @@ extension Tune {
         case .tracerLength:
             "How many times longer the saturated streaks of the mono and tracer palettes can "
                 + "be drawn; each particle draws its own share of it, and the share wanders."
+        case .tracers:
+            "The share of the particles that draw a line over their motion, a little longer "
+                + "and brighter than before, so each reads as a thin tracer; the rest draw as "
+                + "sharp points. Faster music has fewer. 1 draws every particle's line, as "
+                + "before; 0 none."
         case .tailFade:
             "How many stops shorter the slow trails' fade gets once they light half the "
                 + "frame, so old light leaves as new is drawn; 0 keeps their length."

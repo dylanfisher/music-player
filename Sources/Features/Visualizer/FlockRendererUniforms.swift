@@ -471,6 +471,7 @@ extension FlockRenderer {
         uniforms.fine.z = FreeFilaments.uniform(
             count: count, lever: t.float(.filaments),
             free: 1 - look.shape.formed - look.shape.cells - look.shape.vortex)
+        uniforms.tracers = FlockTracerShaders.uniform(share: t.float(.tracers))
         uniforms.focal = focalBand(
             direction?.focal ?? .none, centre: uniforms.viewProjection.columns.3.w, dt: dt)
         encodeSwimmers(&uniforms, t: t, ambience: ambience, dt: dt)

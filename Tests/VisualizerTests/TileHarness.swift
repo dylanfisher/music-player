@@ -49,6 +49,8 @@ struct TileHarness {
         uniforms.grid.w = Float(particles)
         uniforms.trail = SIMD4(1, 1, 0, 1)
         uniforms.raster = SIMD4(0, 0, 1, 0)
+        // Every particle a tracer (ADR 0434), so each line is drawn as placed.
+        uniforms.tracers = SIMD4(1, 0, 1, 1)
         return uniforms
     }
 

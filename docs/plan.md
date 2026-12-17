@@ -686,6 +686,12 @@ item's results:
     with no kick heard, the light pump on a heard kick) takes a period of 1 to 32 beats drawn
     with each look, a bar or longer on most, on the period's downbeat, the shallower the
     longer; Pulse Period scales it. The kick's wave and push stay on every kick.
+    Part 5, trails on a few particles, is built (ADR 0434): every particle drew a streak over
+    its motion, which on fast music made the flock felt. Now only the tracers, a share by each
+    particle's own number (Tracers, 3% on slow music, under 1% on fast), draw it, three times
+    longer and eight times as bright; the rest draw at most half a frame, and the slow trails
+    take no larger a share. Lit edge p99 on the fast moments 0.080 to 0.126, 0.109 to 0.184,
+    0.186 to 0.254 at 2,000,000; Tracers 1 draws the old frame bit for bit.
     Seven more notes on 2026-12-16, at 1c63f0aa, queued in this order:
     - **The pulse's period** (part 2). "it most songs there is a consistent throbbing kind of
       look. in some scenes, this is great, but in otheres, it should slow down"; and after:

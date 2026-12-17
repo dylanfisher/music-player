@@ -23,6 +23,9 @@ import Testing
         // Spread over the frame, so the trails can fill it.
         renderer.tuning[.spread] = 1
         renderer.tuning[.cameraDistance] = Tune.cameraDistance.range.lowerBound
+        // Every particle a tracer, so the slow trails' share is the ambience's whole one
+        // (ADR 0434).
+        renderer.tuning[.tracers] = 1
         var ambience = Ambience.Frame()
         ambience.trail = 1
         ambience.trailShare = 1
