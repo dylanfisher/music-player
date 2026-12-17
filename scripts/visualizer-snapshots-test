@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Checks scripts/visualizer-snapshots on snapshots planted in a temporary folder: newest first
 # with the track, the time into it, the note and both paths; a count and --since bound the
-# list; a stream with nothing known prints as such; a missing folder fails.
+# list; a stream with nothing known prints as such; a missing folder fails; --mark puts a
+# snapshot on the reviewed list once, --unreviewed leaves the marked out, and a name that is no
+# snapshot marks nothing.
 # ./scripts/check runs it.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -32,7 +34,7 @@ mkdir -p "$root/not-a-snapshot"
 out=$(TZ=Pacific/Honolulu ./scripts/visualizer-snapshots --folder "$root" 2>&1) || fail "the list failed: $out"
 [ "$(grep -c '^  png:  ' <<<"$out")" = 3 ] || fail "not three snapshots listed: $out"
 [ "$(head -1 <<<"$out" | cut -c1-19)" = "2026-12-15 14:30:05" ] || fail "the newest isn't first: $out"
-[ "$(tail -4 <<<"$out" | head -1)" = "2026-12-14 09:00:00  A – One at 1:15.2" ] ||
+[ "$(tail -5 <<<"$out" | head -1)" = "2026-12-14 09:00:00  A – One at 1:15.2" ] ||
   fail "the oldest isn't last with its track and time: $out"
 grep -qxF "  note: the rings read well" <<<"$out" || fail "a note is missing: $out"
 grep -qxF "  json: $root/2026-12-14T09-00-00/snapshot.json" <<<"$out" || fail "a JSON path is missing: $out"
@@ -47,6 +49,23 @@ out=$(TZ=Pacific/Honolulu ./scripts/visualizer-snapshots --since 2026-12-15 --fo
 [ "$(grep -c '^  png:  ' <<<"$out")" = 2 ] || fail "--since kept an earlier snapshot: $out"
 
 ./scripts/visualizer-snapshots --folder "$root/missing" >/dev/null 2>&1 && fail "a missing folder didn't fail"
+
+out=$(./scripts/visualizer-snapshots --unreviewed --folder "$root" 2>&1) || fail "--unreviewed failed: $out"
+[ "$(grep -c '^  png:  ' <<<"$out")" = 3 ] || fail "nothing is marked, yet --unreviewed left some out: $out"
+./scripts/visualizer-snapshots --mark nope --folder "$root" >/dev/null 2>&1 &&
+  fail "a name that is no snapshot was marked"
+[ ! -e "$root/reviewed.txt" ] || fail "a failed mark wrote the reviewed list"
+out=$(./scripts/visualizer-snapshots --mark 2026-12-14T09-00-00 2026-12-15T14-30-05 --folder "$root" 2>&1) ||
+  fail "--mark failed: $out"
+./scripts/visualizer-snapshots --mark 2026-12-14T09-00-00 --folder "$root" >/dev/null 2>&1 ||
+  fail "marking a marked snapshot failed"
+[ "$(wc -l <"$root/reviewed.txt" | tr -d ' ')" = 2 ] || fail "a snapshot is on the reviewed list twice or not at all"
+out=$(./scripts/visualizer-snapshots --unreviewed --folder "$root" 2>&1) || fail "--unreviewed failed: $out"
+[ "$(grep -c '^  png:  ' <<<"$out")" = 1 ] || fail "--unreviewed kept a marked snapshot: $out"
+grep -qxF "  name: 2026-12-15T14-30-05-2" <<<"$out" || fail "the unmarked snapshot isn't the one left: $out"
+out=$(./scripts/visualizer-snapshots --folder "$root" 2>&1) || fail "the list failed after a mark: $out"
+grep -qxF "  name: 2026-12-14T09-00-00  (reviewed)" <<<"$out" || fail "a marked snapshot isn't shown as reviewed: $out"
+[ "$(cat "$root/2026-12-14T09-00-00/frame.png")" = png ] || fail "a mark changed a snapshot"
 
 if [ "$problems" -gt 0 ]; then exit 1; fi
 echo "visualizer-snapshots-test: passed"

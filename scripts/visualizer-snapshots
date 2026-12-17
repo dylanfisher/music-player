@@ -2,22 +2,39 @@
 # Lists the snapshots taken from the visualizer's tuning panel (ADR 0377), newest first: for
 # each, when it was taken, the track and how far into it, the owner's note, and the paths of
 # its PNG and JSON, so "review the latest snapshots" is this, then a read of each.
-#   ./scripts/visualizer-snapshots [<count>] [--since <date>] [--folder <folder>]
+#   ./scripts/visualizer-snapshots [<count>] [--since <date>] [--unreviewed] [--folder <folder>]
+#   ./scripts/visualizer-snapshots --mark <snapshot folder name>... [--folder <folder>]
 # <count> bounds the list to the newest that many; --since keeps those taken at or after
-# <date>, local time, as 2026-12-15 or 2026-12-15T14:30. --folder reads another folder than
-# ~/Library/Application Support/MusicPlayerDev/visualizer-snapshots, for the test. Reads only.
+# <date>, local time, as 2026-12-15 or 2026-12-15T14:30; --unreviewed keeps those not yet
+# marked, which is what "review the latest snapshots" reads. --mark appends the named
+# snapshots to reviewed.txt in the folder, a name a line, once a review of them is written
+# up; it is the only thing this script writes, and it never touches a snapshot. --folder
+# reads another folder than ~/Library/Application Support/MusicPlayerDev/visualizer-snapshots,
+# for the test.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 folder="$HOME/Library/Application Support/MusicPlayerDev/visualizer-snapshots"
 count=""
 since=""
+unreviewed=""
+marks=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --since) since="${2:?--since needs a date}" && shift 2 ;;
     --folder) folder="${2:?--folder needs a folder}" && shift 2 ;;
+    --unreviewed) unreviewed=1 && shift ;;
+    --mark)
+      shift
+      while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do marks+=("$1") && shift; done
+      [ ${#marks[@]} -gt 0 ] || { echo "--mark needs a snapshot's folder name" >&2; exit 2; }
+      ;;
     [0-9]*) count="$1" && shift ;;
-    *) echo "usage: ./scripts/visualizer-snapshots [<count>] [--since <date>] [--folder <folder>]" >&2; exit 2 ;;
+    *)
+      echo "usage: ./scripts/visualizer-snapshots [<count>] [--since <date>] [--unreviewed]" \
+        "[--folder <folder>] | --mark <name>... [--folder <folder>]" >&2
+      exit 2
+      ;;
   esac
 done
 if [ ! -d "$folder" ]; then
@@ -25,12 +42,37 @@ if [ ! -d "$folder" ]; then
   exit 1
 fi
 
+# The reviewed list: the folder names of the snapshots a review has covered.
+reviewed="$folder/reviewed.txt"
+if [ ${#marks[@]} -gt 0 ]; then
+  for name in "${marks[@]}"; do
+    if [ ! -f "$folder/$name/snapshot.json" ]; then
+      echo "no snapshot named $name in $folder" >&2
+      exit 1
+    fi
+  done
+  added=0
+  for name in "${marks[@]}"; do
+    if ! grep -qxF "$name" "$reviewed" 2>/dev/null; then
+      printf '%s\n' "$name" >>"$reviewed"
+      added=$((added + 1))
+    fi
+  done
+  echo "marked $added reviewed (${#marks[@]} named)"
+  exit 0
+fi
+
 # The JSON's names are VisualizerSnapshot's, and the files' VisualizerSnapshots' pngName and
 # jsonName.
-python3 -I - "$folder" "$count" "$since" <<'EOF'
+python3 -I - "$folder" "$count" "$since" "$unreviewed" <<'EOF'
 import datetime, json, os, sys
 
-folder, count, since = sys.argv[1], sys.argv[2], sys.argv[3]
+folder, count, since, unreviewed = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+reviewed = set()
+reviewed_path = os.path.join(folder, "reviewed.txt")
+if os.path.isfile(reviewed_path):
+    with open(reviewed_path, encoding="utf-8") as file:
+        reviewed = {line.strip() for line in file if line.strip()}
 cutoff = None
 if since:
     try:
@@ -44,20 +86,22 @@ for name in os.listdir(folder):
     png_path = os.path.join(folder, name, "frame.png")
     if not os.path.isfile(json_path):
         continue
+    if unreviewed and name in reviewed:
+        continue
     with open(json_path, encoding="utf-8") as file:
         snapshot = json.load(file)
     taken = datetime.datetime.fromisoformat(snapshot["taken"])
     local = taken.astimezone().replace(tzinfo=None)
     if cutoff and local < cutoff:
         continue
-    snapshots.append((taken, local, snapshot, png_path, json_path))
+    snapshots.append((taken, local, snapshot, png_path, json_path, name))
 
 snapshots.sort(key=lambda found: found[0], reverse=True)
 if count:
     snapshots = snapshots[: int(count)]
 if not snapshots:
-    print("no snapshots" + (f" since {since}" if since else ""))
-for _, local, snapshot, png_path, json_path in snapshots:
+    print(("no unreviewed snapshots" if unreviewed else "no snapshots") + (f" since {since}" if since else ""))
+for _, local, snapshot, png_path, json_path, name in snapshots:
     track = snapshot.get("track")
     if track:
         who = f"{track['artist']} – " if track.get("artist") else ""
@@ -67,6 +111,7 @@ for _, local, snapshot, png_path, json_path in snapshots:
     else:
         playing = "nothing playing"
     print(f"{local:%Y-%m-%d %H:%M:%S}  {playing}")
+    print(f"  name: {name}" + ("  (reviewed)" if name in reviewed else ""))
     print(f"  note: {snapshot['note'] or '(none)'}")
     print(f"  png:  {png_path}")
     print(f"  json: {json_path}")

@@ -76,6 +76,13 @@ the key, never git. A build `scripts/bundle` didn't make has none, and the JSON 
 time, the track and the time into it, the note, and the PNG's and JSON's paths. "Review the
 latest snapshots" is that and a read of each.
 
+**Amended 2026-12-17: a reviewed list.** The owner asked that a review never read a snapshot
+twice. `--unreviewed` lists the snapshots not on `reviewed.txt` in the folder, and
+`--mark <name>...` appends a snapshot's folder name to it once the review of it is written up,
+in `docs/plan.md` or to the owner. The list is the script's only write; a snapshot is never
+changed. "Review the latest snapshots" is `--unreviewed`, a read of each, the write-up, then
+`--mark`.
+
 ## Alternatives considered
 
 - **Read the drawable.** A copy of it needs `framebufferOnly` off on the layer, which changes
