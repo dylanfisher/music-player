@@ -127,12 +127,12 @@ final class CopyFirstDecoder: TrackDecoder {
     }
 
     func seek(toFrame frame: Int64) throws {
-        nextFrame = frame
         // The copy may hold the new place though it didn't hold the old one.
         refused = nil
         if let local {
             do {
                 try local.seek(toFrame: frame)
+                nextFrame = frame
                 fileInPlace = false
                 return
             } catch {
@@ -140,6 +140,7 @@ final class CopyFirstDecoder: TrackDecoder {
             }
         }
         try file.seek(toFrame: frame)
+        nextFrame = frame
         fileInPlace = true
     }
 

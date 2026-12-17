@@ -265,3 +265,14 @@ private func sounding(_ samples: [Int32]) -> [Int32] {
     let expected = sounding(try plain(track.file).map { Int32($0) << 16 })
     #expect(sounding(rig.device.captured.flatMap(\.samples)) == expected)
 }
+
+/// A seek that fails leaves the decode where it was. Fails if the decoder takes the new place
+/// before the seek succeeds, which would read the rest from a place it never reached.
+@Test(.timeLimit(.minutes(1))) func aSeekThatFailsLeavesTheDecodeWhereItWas() throws {
+    let track = try CopiedTrack()
+    let decoder = try track.decoder(BlockTally())
+    var chunk = [Int16](repeating: 0, count: 4096 * 2)
+    _ = try chunk.withUnsafeMutableBytes { try decoder.read(into: $0.baseAddress!, frames: 4096) }
+    #expect(throws: (any Error).self) { try decoder.seek(toFrame: -1) }
+    #expect(decoder.nextFrame == 4096)
+}
