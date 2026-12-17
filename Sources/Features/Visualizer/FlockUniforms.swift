@@ -354,4 +354,8 @@ struct FlockUniforms {
     /// times longer a tracer's streak is, w how many times its light its line carries;
     /// (1, 0, 1, 1), every particle a tracer, draws each streak as before.
     var tracers = SIMD4<Float>(1, 0, 1, 1)
+    /// The kick's throw (`KickThrow.uniform`): x the acceleration a particle of strength 1
+    /// takes along its own way, y the speed it has been given, w the throw's number; all 0
+    /// with no throw.
+    var kickThrow = SIMD4<Float>.zero
 }

@@ -116,6 +116,7 @@ enum FlockShaders {
             float4 swim;
             float4 swimFlock;
             float4 tracers;
+            float4 kickThrow;
         };
 
         struct Orb {
@@ -628,7 +629,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(FreeFilaments.withSwimmers)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(FreeFilaments.withSwimmers)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -900,7 +901,9 @@ enum FlockShaders {
             kicked += u.thrownPull;
             // The snare's throw casts particles across the frame, each its own way (ADR 0370).
             float4 swept = snareThrow(p, identity, u);
-            acceleration += kicked.xyz + swept.xyz;
+            // And the kick's, each particle its own way (`KickThrow`).
+            float4 thrownKick = kickThrow(p, identity, u);
+            acceleration += kicked.xyz + swept.xyz + thrownKick.xyz;
             // The build's rise, the drop's throw, the breath and the hat's jolt (ADR 0325-0357).
             float4 built = buildAndBreath(p, identity, sparkled, u, glow);
             acceleration += built.xyz;
@@ -921,6 +924,7 @@ enum FlockShaders {
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top) + u.kick.w * kicked.w + u.snare.w * swept.w;
             top += (sparkled > 0.0 ? u.hat.w : 0.0) + built.w + length(p * u.breath.y);
+            top += thrownKick.w;
 
             float3 banded = boundBand(from, r, v + acceleration * dt, wall, boundSoft, top,
                                       boundScale, stored.w, dt, u); // last of the forces

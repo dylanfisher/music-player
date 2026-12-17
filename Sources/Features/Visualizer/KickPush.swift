@@ -11,6 +11,8 @@ struct KickPush {
 
     /// The thump's share at the last step that moved.
     private var lastThump: Float = 0
+    /// The kick's throw, each particle its own way, started with each kick's wave.
+    var thrown = KickThrow()
 
     /// The uniform for a step of `dt` seconds with the thump's share at `thump`, the panel's
     /// Thump times the kick and the low orb's eased onset.

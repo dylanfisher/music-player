@@ -173,6 +173,7 @@ extension FlockRenderer {
             lean: direction?.stereoPan ?? .zero, along: cameraRight)
         events.advance(dt: dt, tuning: t)
         snareThrow.advance(dt: dt)
+        kickPush.thrown.advance(dt: dt)
         hatSparkle.advance(dt: dt)
         // Each drop's release its own number, which picks its strengths (ADR 0387).
         let releasing = (direction?.release ?? 0) > 0
@@ -197,6 +198,7 @@ extension FlockRenderer {
             events.startPart(size: direction.field.part)
             events.startShake(size: direction.field.shake)
             events.startWave(size: direction.kickWave)
+            kickPush.thrown.start(size: direction.kickWave)
             snareThrow.start(
                 size: direction.snareTwist, way: direction.snareWay,
                 spread: direction.snareSpray.spread)
@@ -392,6 +394,7 @@ extension FlockRenderer {
         uniforms.organicD.w = fieldShare
         uniforms.breath = pulseBreath.uniform(
             breath: direction?.breath ?? .zero, giveWay: fieldShare, dt: dt)
+        uniforms.kickThrow = kickPush.thrown.uniform(dt: dt, tuning: t, giveWay: fieldShare)
         uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base, scatter: scatter)
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
         let measures = look.geometry.measures

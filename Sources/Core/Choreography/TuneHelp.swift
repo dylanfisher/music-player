@@ -506,6 +506,10 @@ extension Tune {
                 + "swells out over the first fifth of the beat, a smaller swell, and settles over "
                 + "the rest, so it lands with the beat; 0 swells over the first half, at its "
                 + "most on the offbeat."
+        case .kickThrow:
+            "With each kick's wave, the particles are thrown a short way, each its own way and "
+                + "most only a little, and the flock's forces take them back, so the kick moves "
+                + "the body's grain rather than the whole body. 0 throws none."
         case .loneKick:
             "A heavy kick heard with little else playing, as when a song breaks down to its "
                 + "kick, throws the flock about as hard as a loud part's kick, where otherwise "

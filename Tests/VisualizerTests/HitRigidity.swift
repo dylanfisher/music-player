@@ -35,7 +35,7 @@ extension HitStills {
 
     static let rigidEvents: [String: RigidEvent] = [
         "snare": RigidEvent(tunes: [.snareTwist]) { $0.snareTwist != 0 },
-        "kick": RigidEvent(tunes: [.kickWave, .thump]) { $0.kickWave > 0 },
+        "kick": RigidEvent(tunes: [.kickWave, .thump, .kickThrow]) { $0.kickWave > 0 },
         "hat": RigidEvent(tunes: [.hatSparkle]) { $0.hatSparkle > 0 },
         "release": RigidEvent(tunes: [.buildRelease]) { $0.release > 0 },
         "rise": RigidEvent(tunes: [.buildRise]) { $0.rise > 0.01 },
