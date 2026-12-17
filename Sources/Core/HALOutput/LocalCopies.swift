@@ -63,9 +63,9 @@ public final class LocalCopies: @unchecked Sendable {
 /// the file neither would get ahead. The file is read when the queue is nearly empty and the
 /// fetch isn't slow, for a place far past what the copy holds, as after a seek, and once the
 /// fetch has failed or was stopped. A copy that holds a fetch's read or more and still can't
-/// be opened isn't waited for, and one that can't be opened once whole, or is waited for
-/// `startLimitSeconds` with nothing decoded since the track opened or last seeked, is given up
-/// for the rest of the track. Only lossless files read the copy: their
+/// be opened isn't waited for, and one that can't be opened once whole, differs from the file
+/// opened, or is waited for `startLimitSeconds` with nothing decoded since the track opened or
+/// last seeked is given up for the rest of the track. Only lossless files read the copy: their
 /// frames decode the same from either, so a switch between them is bit-exact. Use from one
 /// thread.
 final class CopyFirstDecoder: TrackDecoder {
@@ -267,6 +267,17 @@ final class CopyFirstDecoder: TrackDecoder {
         } catch {
             unopenable = (copy.url, bytes)
             refuse(copy, bytes, error)
+            return
+        }
+        // A file replaced on the share after playback opened it isn't spliced in.
+        let ours = file.fileFormat
+        let theirs = decoder.fileFormat
+        guard decoder.lengthFrames == file.lengthFrames, theirs.mFormatID == ours.mFormatID,
+            theirs.mSampleRate == ours.mSampleRate,
+            theirs.mChannelsPerFrame == ours.mChannelsPerFrame,
+            theirs.mBitsPerChannel == ours.mBitsPerChannel
+        else {
+            giveUp("isn't the file playback opened")
             return
         }
         do {

@@ -394,3 +394,16 @@ private func moovLastTrack() throws -> URL {
     #expect(throws: (any Error).self) { try decoder.seek(toFrame: -1) }
     #expect(decoder.nextFrame == 4096)
 }
+
+/// A copy that isn't the file playback opened, as when the file was replaced on the share
+/// between the two opens, is never read. Fails if the copy is taken without comparing it.
+@Test(.timeLimit(.minutes(1))) func aCopyOfAnotherFileIsntRead() throws {
+    let track = try CopiedTrack()
+    let other = try sineNoiseTrack(
+        sampleRateHz: 48_000, bitsPerSample: 16, channels: 2, seconds: 60,
+        in: try defaultPlaybackFixturesDirectory())
+    _ = try list(try Data(contentsOf: other), as: track, holding: 1)
+    let decoder = try track.decoder(BlockTally())
+    #expect(try samples(decoder) == (try plain(track.file)))
+    #expect(!decoder.readsCopy)
+}
