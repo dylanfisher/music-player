@@ -118,6 +118,10 @@ package struct Direction: Equatable {
     /// The size of a snare's sweep to start this frame, signed by the way it goes, 0 for none
     /// (ADR 0296).
     package var snareTwist: Float = 0
+    /// The way of the last snare's sweep, x along the camera's right and y its up, a unit
+    /// that `snareTwist`'s sign turns; and the look's spray it was drawn from (ADR 0430).
+    package var snareWay = SIMD2<Float>(1, 0)
+    package var snareSpray = SnareSpray.Draw.sides
     /// The size of a hat's sparkle to start this frame, 0 for none (ADR 0326).
     package var hatSparkle: Float = 0
     /// The share of its light a sparkle started this frame keeps, by the track's hardness: 1

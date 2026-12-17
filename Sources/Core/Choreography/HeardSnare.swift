@@ -11,6 +11,9 @@ struct HeardSnare {
 
     private var sinceSnare = Float.infinity
     private var sense: Float = -1
+    /// How the snares throw on the look the director holds (ADR 0430), kept here so the
+    /// director's own state stays as it was.
+    var spray = SnareSpray()
 
     /// The sense of the sweep a snare in `drums` starts, 1 or -1, nil for no snare heard.
     mutating func step(drums: DrumReading, dt: Float) -> Float? {
@@ -28,9 +31,9 @@ extension Director {
     /// The kick's wave, the snare's sweep and the hat's sparkle on `direction`, after every stage that can hold the
     /// flock: none within `CameraCuts.afterBurstBeats` of a burst or comet (rule 8), the kick's
     /// wave none within `AfterDrop.waveBeats` of a drop's burst (ADR 0413), and given way to a
-    /// takeover, a macro-event, a field or a drop's move as the lead-in is. The sweep is signed
-    /// by its sense. The kick's forces are lifted after a drop. Out of line, so `step`'s frame
-    /// stays small.
+    /// takeover, a macro-event, a field or a drop's move as the lead-in is. The sweep's way,
+    /// size and spread follow the look's spray (ADR 0430). The kick's forces are lifted after
+    /// a drop. Out of line, so `step`'s frame stays small.
     @inline(never)
     mutating func stepDrumWaves(
         _ direction: inout Direction, kickFires: Bool, features: LiveFeatures, beat: Float,
@@ -45,10 +48,18 @@ extension Director {
             strength: base.float(.kickWave), kick: direction.kick, giveWay: giveWay)
         direction.kickWave = kickFires && !kickCalmed ? kickSize : 0
         let drums = features.isTapped ? features.drums : .none
+        heardSnare.spray.follow(seed: trackSeed, changes: looks.changes)
+        direction.snareSpray = heardSnare.spray.draw
         let sense = heardSnare.step(drums: drums, dt: dt)
-        let snareSize = KickWave.size(
-            strength: base.float(.snareTwist), kick: direction.kick, giveWay: giveWay)
-        direction.snareTwist = sense.map { calmed ? 0 : $0 * snareSize } ?? 0
+        let snareSize =
+            KickWave.size(
+                strength: base.float(.snareTwist), kick: direction.kick, giveWay: giveWay)
+            * heardSnare.spray.scale
+        direction.snareTwist = 0
+        if let sense, !calmed {
+            let thrown = heardSnare.spray.next(sense: sense)
+            (direction.snareTwist, direction.snareWay) = (thrown.sign * snareSize, thrown.way)
+        }
         let hat = heardHat.step(drums: drums, dt: dt)
         direction.hatSparkle =
             hat && !calmed
