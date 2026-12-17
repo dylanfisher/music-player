@@ -9,8 +9,8 @@ package final class FileDecoder {
     /// Frames at the file's own rate.
     package let lengthFrames: Int64
     private let file: ExtAudioFileRef
-    /// Set when the file is read through `FileLatency`'s callbacks, which it must outlive.
-    private let slowFile: SlowFile?
+    /// Set when the file is read through callbacks that wait, which it must outlive.
+    private let waitingFile: WaitingFile?
     private let channels: ChannelReading
     private var bytesPerFrame: UInt32 = 0
     /// The frame the next `read` starts at. The client format keeps the file's rate, so a frame
@@ -18,21 +18,36 @@ package final class FileDecoder {
     private(set) var nextFrame: Int64 = 0
 
     /// With `latency`, every read AudioToolbox makes waits as on a network volume.
-    package init(url: URL, latency: FileLatency? = nil) throws {
+    package convenience init(url: URL, latency: FileLatency? = nil) throws {
+        try self.init(
+            url: url, waitingFile: try latency.map { try WaitingFile(url: url, latency: $0) })
+    }
+
+    /// Reads a file while it is still being written, as a scratch copy is fetched (ADR 0427):
+    /// each read AudioToolbox makes first waits until `available` says the bytes up to where it
+    /// ends are there, and fails when it returns false. `sizeBytes` is the size the file will
+    /// have once it is whole.
+    package convenience init(
+        url: URL, sizeBytes: Int64, available: @escaping (_ end: Int64) -> Bool
+    ) throws {
+        try self.init(
+            url: url,
+            waitingFile: try WaitingFile(url: url, sizeBytes: sizeBytes, available: available))
+    }
+
+    private init(url: URL, waitingFile: WaitingFile?) throws {
         var file: ExtAudioFileRef?
-        if let latency {
-            let slowFile = try SlowFile(url: url, latency: latency)
-            self.slowFile = slowFile
+        self.waitingFile = waitingFile
+        if let waitingFile {
             do {
                 try throwIfError(
                     "ExtAudioFileWrapAudioFileID",
-                    ExtAudioFileWrapAudioFileID(try slowFile.openAudioFile(), false, &file))
+                    ExtAudioFileWrapAudioFileID(try waitingFile.openAudioFile(), false, &file))
             } catch {
-                slowFile.close()
+                waitingFile.close()
                 throw error
             }
         } else {
-            slowFile = nil
             try throwIfError("ExtAudioFileOpenURL", ExtAudioFileOpenURL(url as CFURL, &file))
         }
         let opened = file!
@@ -58,7 +73,7 @@ package final class FileDecoder {
             lengthFrames = length
         } catch {
             ExtAudioFileDispose(opened)
-            slowFile?.close()
+            waitingFile?.close()
             throw error
         }
     }
@@ -68,7 +83,7 @@ package final class FileDecoder {
 
     deinit {
         ExtAudioFileDispose(file)
-        slowFile?.close()
+        waitingFile?.close()
     }
 
     /// Sets the format `read` produces. Must be interleaved PCM with the file's channel count.
@@ -123,35 +138,66 @@ public struct FileLatency: Sendable {
     }
 }
 
-/// A file AudioToolbox reads through callbacks that wait `FileLatency`'s time.
-private final class SlowFile {
+/// A file AudioToolbox reads through callbacks, each of which first waits: `FileLatency`'s
+/// time, or until the bytes it asks for have been written.
+private final class WaitingFile {
     private let descriptor: Int32
     private let size: Int64
-    private let readSeconds: Double
-    private let blockRead: @Sendable () -> Void
+    /// Called before each read with where it starts and how many bytes it asks for, on the
+    /// thread that reads the file; false fails the read.
+    private let before: (_ position: Int64, _ count: Int64) -> Bool
     private var audioFile: AudioFileID?
-    /// The blocks read so far. AudioToolbox calls back on the thread that reads the file.
-    private var fetched: Set<Int64> = []
 
     init(url: URL, latency: FileLatency) throws {
         Thread.sleep(forTimeInterval: latency.openSeconds)
-        descriptor = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW)
+        descriptor = try Self.open(url)
+        var status = stat()
+        guard fstat(descriptor, &status) == 0 else {
+            Darwin.close(descriptor)
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        size = Int64(status.st_size)
+        // The blocks read so far.
+        var fetched: Set<Int64> = []
+        before = { position, count in
+            guard count > 0 else { return true }
+            let blocks =
+                position / FileLatency.blockBytes...(position + count - 1)
+                / FileLatency.blockBytes
+            for block in blocks where fetched.insert(block).inserted {
+                Thread.sleep(forTimeInterval: latency.readSeconds)
+                latency.blockRead()
+            }
+            return true
+        }
+    }
+
+    init(url: URL, sizeBytes: Int64, available: @escaping (_ end: Int64) -> Bool) throws {
+        descriptor = try Self.open(url)
+        size = sizeBytes
+        // AudioToolbox asks past the end at times; only what the file will hold is waited for.
+        before = { position, count in available(min(sizeBytes, position + count)) }
+    }
+
+    private static func open(_ url: URL) throws -> Int32 {
+        let descriptor = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW)
         guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         var status = stat()
         guard fstat(descriptor, &status) == 0, status.st_mode & S_IFMT == S_IFREG else {
             Darwin.close(descriptor)
             throw POSIXError(.EINVAL)
         }
-        size = Int64(status.st_size)
-        readSeconds = latency.readSeconds
-        blockRead = latency.blockRead
+        return descriptor
     }
 
     /// Opens the file for AudioToolbox, which reads it through this object until `close()`.
     func openAudioFile() throws -> AudioFileID {
         let read: AudioFile_ReadProc = { client, position, count, buffer, actual in
-            let file = Unmanaged<SlowFile>.fromOpaque(client).takeUnretainedValue()
-            file.fetch(position, count: Int64(count))
+            let file = Unmanaged<WaitingFile>.fromOpaque(client).takeUnretainedValue()
+            guard file.before(position, Int64(count)) else {
+                actual.pointee = 0
+                return OSStatus(kAudioFileUnspecifiedError)
+            }
             let bytes = pread(file.descriptor, buffer, Int(count), position)
             guard bytes >= 0 else {
                 actual.pointee = 0
@@ -161,7 +207,7 @@ private final class SlowFile {
             return noErr
         }
         let size: AudioFile_GetSizeProc = { client in
-            Unmanaged<SlowFile>.fromOpaque(client).takeUnretainedValue().size
+            Unmanaged<WaitingFile>.fromOpaque(client).takeUnretainedValue().size
         }
         var opened: AudioFileID?
         try throwIfError(
@@ -170,17 +216,6 @@ private final class SlowFile {
                 Unmanaged.passUnretained(self).toOpaque(), read, nil, size, nil, 0, &opened))
         audioFile = opened
         return opened!
-    }
-
-    /// Waits for each block of the range not read before.
-    private func fetch(_ position: Int64, count: Int64) {
-        guard count > 0 else { return }
-        let blocks =
-            position / FileLatency.blockBytes...(position + count - 1) / FileLatency.blockBytes
-        for block in blocks where fetched.insert(block).inserted {
-            Thread.sleep(forTimeInterval: readSeconds)
-            blockRead()
-        }
     }
 
     func close() {

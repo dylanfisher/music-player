@@ -13,11 +13,13 @@ private let logger = moduleLogger()
 /// a task of their own beside that read, one file at a time. A file on a network volume is
 /// fetched once into a scratch copy, which the map and the layers' readers read (ADR 0419).
 public final class SongMapper: Sendable {
-    /// Reads a file into its map, as `mapFile` does; a stand-in for tests. Its last argument
-    /// hears the seconds inside the reads and inside the analysis.
+    /// Reads a file into its map, as `mapFile` does; a stand-in for tests. It hears the fetch
+    /// of a scratch copy, nil for a file read where it is, and its last argument hears the
+    /// seconds inside the reads and inside the analysis.
     typealias Mapping =
-        @Sendable (URL, (Double) -> Void, (SongMap) -> Void, (Double, Double) -> Void) throws
-        -> SongMap
+        @Sendable (
+            URL, ScratchFetch?, (Double) -> Void, (SongMap) -> Void, (Double, Double) -> Void
+        ) throws -> SongMap
 
     private let store: SongMapStore
     private let scratch: ScratchCopies
@@ -44,7 +46,10 @@ public final class SongMapper: Sendable {
     ) {
         self.init(
             store: store, scratch: scratch, readers: readers, clock: clock,
-            mapping: { try mapFile(at: $0, clock: clock, progress: $1, first: $2, spent: $3) })
+            mapping: {
+                try mapFile(
+                    at: $0, fetch: $1, clock: clock, progress: $2, first: $3, spent: $4)
+            })
     }
 
     init(
@@ -72,7 +77,9 @@ public final class SongMapper: Sendable {
     }
 
     /// The map of the file at `path`. `progress` hears the share read, or fetched for a file
-    /// on a network volume, and 1 for a map found in the store. `first` hears the map without
+    /// on a network volume, and 1 for a map found in the store. `first` hears, for a file
+    /// fetched from a network volume, partial maps of the audio decoded so far while it is
+    /// fetched (ADR 0427), then the map without
     /// its deep map as soon as it is made, before the deep map (ADR 0274), then the map with
     /// its deep map before its sound layers, which can take longer (ADR 0279), or a stored map
     /// once. The map is stored when its deep map is made and again once its layers are read;
@@ -160,6 +167,7 @@ public final class SongMapper: Sendable {
         timed.start(path, SongMapTimings(fileBytes: stamp.sizeBytes))
         let fetched: @Sendable (Double) -> Void = { seconds in
             timed.update(path) { $0.fetchSeconds = seconds }
+            flight.fetchEnded()
         }
         let progress: @Sendable (Double) -> Void = { flight.progress($0) }
         let unheard: @Sendable (Double) -> Void = { _ in }
@@ -171,8 +179,10 @@ public final class SongMapper: Sendable {
             guard kept.layers == nil, !kept.layersFailed else { return kept }
             return try await scratch.reading(
                 file, clock: clock, progress: unheard, fetched: fetched
-            ) { local, _ in
-                flight.fetchEnded()
+            ) { local, fetch in
+                if fetch == nil { flight.fetchEnded() }
+                // The layers' readers read the copy whole.
+                try await fetch?.whole()
                 let reading: Result<LayerReaders.Reading, any Error>
                 do {
                     reading = .success(try await self.read(local))
@@ -185,39 +195,53 @@ public final class SongMapper: Sendable {
         }
         return try await scratch.reading(
             file, clock: clock, progress: progress, fetched: fetched
-        ) { local, copied in
-            flight.fetchEnded()
+        ) { local, fetch in
+            if fetch == nil { flight.fetchEnded() }
             return try await self.mapped(
-                local, path: path, stamp: stamp, started: started,
-                progress: copied ? unheard : progress, flight: flight)
+                local, fetch: fetch, path: path, stamp: stamp, started: started,
+                progress: fetch != nil ? unheard : progress, flight: flight)
         }
     }
 
     /// The map of `local`, the bytes of the file at `path` as `stamp` describes it, or a copy
-    /// of them, with its layers, stored under `path`. A map that straggles ends at its store.
+    /// of them that `fetch` fills, with its layers, stored under `path`. The map is decoded as
+    /// the copy's bytes arrive; the layers' readers wait for it whole (ADR 0427). A map that
+    /// straggles ends at its store.
     private func mapped(
-        _ local: URL, path: String, stamp: FileStamp, started: Double,
+        _ local: URL, fetch: ScratchFetch?, path: String, stamp: FileStamp, started: Double,
         progress: @escaping @Sendable (Double) -> Void, flight: MapFlights.Flight
     ) async throws -> SongMap {
         let clock = clock
         let timed = timed
         let mapping = mapping
-        let reading = Task { try await self.read(local) }
+        let reading = Task {
+            try await fetch?.whole()
+            return try await self.read(local)
+        }
         flight.layers { reading.cancel() }
         do {
             return try await withTaskCancellationHandler {
                 let firstPart: @Sendable (SongMap) -> Void = { map in
-                    timed.update(path) { $0.firstSeconds = $0.firstSeconds ?? clock() - started }
+                    timed.update(path) {
+                        if map.partial {
+                            $0.firstPartialSeconds = $0.firstPartialSeconds ?? clock() - started
+                        } else {
+                            $0.firstSeconds = $0.firstSeconds ?? clock() - started
+                        }
+                    }
                     flight.hand(map)
                 }
                 let map = try await offMain {
-                    try mapping(local, progress, firstPart) { reading, analysis in
+                    try mapping(local, fetch, progress, firstPart) { reading, analysis in
                         timed.update(path) {
                             $0.readSeconds = reading
                             $0.analysisSeconds = analysis
                         }
                     }
                 }
+                // The map is stored for the file as its stamp describes it, which only a whole
+                // copy has been checked against.
+                try await fetch?.whole()
                 // Marked before the store, so a skip that sees the map stored stops the layers
                 // and waits for them, as one after the store always did; the store is made
                 // either way.
@@ -371,7 +395,9 @@ private let shortestRead = 0.98
 
 /// Decodes the file at `url` on the path the file analysis takes, mixes and decimates it as
 /// the tap does, and maps it. Reads from the calling thread; `latency` makes every read wait
-/// as on a network volume. Throws `CancellationError` at the next read once the task is
+/// as on a network volume. With `fetch`, `url` is a scratch copy being fetched: each read
+/// waits for its bytes, and while the copy isn't whole `first` hears partial maps of the
+/// audio decoded so far (`PartialMaps`, ADR 0427). Throws `CancellationError` at the next read once the task is
 /// cancelled, `AnalysisError.dsd` for a DSD file, `.nonFiniteSample` for a float sample that
 /// isn't a number, `.noAudio` for a file with none and `.shortRead` for one that decodes to
 /// under 98% of its stated length. `progress` hears the share read, at
@@ -379,7 +405,7 @@ private let shortestRead = 0.98
 /// seconds on `clock` inside the decoder's reads and inside the analysis of what they gave,
 /// before the first part is made (ADR 0418).
 package func mapFile(
-    at url: URL, latency: FileLatency? = nil,
+    at url: URL, latency: FileLatency? = nil, fetch: ScratchFetch? = nil,
     clock: () -> Double = steadySeconds,
     progress: (Double) -> Void = { _ in }, first: (SongMap) -> Void = { _ in },
     spent: (_ readSeconds: Double, _ analysisSeconds: Double) -> Void = { _, _ in }
@@ -387,7 +413,10 @@ package func mapFile(
     guard !dsdFileExtensions.contains(url.pathExtension.lowercased()) else {
         throw AnalysisError.dsd
     }
-    let decoder = try FileDecoder(url: url, latency: latency)
+    let decoder =
+        try fetch.map { fetch in
+            try FileDecoder(url: url, sizeBytes: fetch.sizeBytes) { fetch.available(through: $0) }
+        } ?? FileDecoder(url: url, latency: latency)
     let channels = Int(decoder.fileFormat.mChannelsPerFrame)
     let rateHz = decoder.fileFormat.mSampleRate
     guard let decimator = TapDecimator(floatChannels: channels, sampleRateHz: rateHz) else {
@@ -403,6 +432,7 @@ package func mapFile(
     var reported = -1
     var readSeconds = 0.0
     var analysisSeconds = 0.0
+    var partials = PartialMaps(startedAt: clock())
     while true {
         try Task.checkCancellation()
         let reading = clock()
@@ -416,6 +446,12 @@ package func mapFile(
         decimator.add(chunk, frames: got, at: UInt64(framesRead)) { mono, _ in builder.add(mono) }
         analysisSeconds += clock() - read
         framesRead += Int64(got)
+        if let fetch, !fetch.isWhole {
+            let decoded = Double(framesRead) / rateHz
+            partials.hand(
+                decodedSeconds: decoded, clock: clock,
+                make: { builder.finish(durationSeconds: decoded, partial: true) }, first)
+        }
         if decoder.lengthFrames > 0 {
             let share = Int(100 * framesRead / decoder.lengthFrames)
             if share > reported {
@@ -430,4 +466,38 @@ package func mapFile(
     }
     spent(readSeconds, analysisSeconds)
     return builder.finish(durationSeconds: Double(framesRead) / rateHz, first: first)
+}
+
+/// When the decode of a copy being fetched hands on a partial map (ADR 0427): the first once
+/// `firstSeconds` of audio are decoded, enough for a beat grid and a section or two, then each
+/// `stepSeconds` of audio more, but never sooner than `gapSeconds` after the last, nor than
+/// `costShare` times what the last took to make, so the partial maps take at most a
+/// twentieth of the decode's thread however long the track, and the director plans again at
+/// most every few seconds.
+struct PartialMaps {
+    static let firstSeconds = 30.0
+    static let stepSeconds = 10.0
+    static let gapSeconds = 5.0
+    static let costShare = 20.0
+
+    private var nextSeconds = firstSeconds
+    private var notBefore: Double
+
+    init(startedAt: Double) {
+        notBefore = startedAt
+    }
+
+    /// Hands `first` the partial map `make` makes of the `decodedSeconds` of audio decoded so
+    /// far, when one is due.
+    mutating func hand(
+        decodedSeconds: Double, clock: () -> Double, make: () -> SongMap,
+        _ first: (SongMap) -> Void
+    ) {
+        let now = clock()
+        guard decodedSeconds >= nextSeconds, now >= notBefore else { return }
+        first(make())
+        let took = clock() - now
+        nextSeconds = decodedSeconds + Self.stepSeconds
+        notBefore = now + max(Self.gapSeconds, Self.costShare * took)
+    }
 }

@@ -2,7 +2,7 @@ import Foundation
 
 /// How long the map of one track took (ADR 0418), for the log and the tuning panel, so a slow
 /// map shows where its time went: reading the file or analysing it. Every time is in seconds;
-/// `firstSeconds`, `wholeSeconds` and `doneSeconds` count from the ask, the rest are the time
+/// `firstPartialSeconds`, `firstSeconds`, `wholeSeconds` and `doneSeconds` count from the ask, the rest are the time
 /// spent inside one step. A step not taken, or not reached yet, is nil.
 package struct SongMapTimings: Sendable, Equatable {
     /// The file's size.
@@ -15,6 +15,9 @@ package struct SongMapTimings: Sendable, Equatable {
     var readSeconds: Double?
     /// Inside the map's analysis of what was read, before the first part is made.
     var analysisSeconds: Double?
+    /// From the ask to the first partial map, of the audio decoded while the file is fetched
+    /// (ADR 0427).
+    var firstPartialSeconds: Double?
     /// From the ask to the map's first part.
     var firstSeconds: Double?
     /// From the ask to the map with its deep map, which is stored then.
@@ -38,7 +41,8 @@ package struct SongMapTimings: Sendable, Equatable {
         }
         let parts: [(String, Double?)] = [
             ("fetch", fetchSeconds), ("reads", readSeconds), ("analysis", analysisSeconds),
-            ("first part at", firstSeconds), ("whole at", wholeSeconds),
+            ("first partial at", firstPartialSeconds), ("first part at", firstSeconds),
+            ("whole at", wholeSeconds),
             (SoundLayers.Reader.musicUnderstanding.name, instrumentsSeconds),
             (SoundLayers.Reader.soundAnalysis.name, soundsSeconds), ("done at", doneSeconds),
         ]

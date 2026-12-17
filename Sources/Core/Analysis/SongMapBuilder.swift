@@ -144,8 +144,12 @@ final class SongMapBuilder {
 
     /// The map of the samples added, which last `durationSeconds`: its frames, beats, sections
     /// and character, handed to `first` as soon as they are made, then with its deep map
-    /// (ADR 0274), which changes none of them.
-    func finish(durationSeconds: Double, first: (SongMap) -> Void = { _ in }) -> SongMap {
+    /// (ADR 0274), which changes none of them. With `partial`, the map of the samples added
+    /// so far, marked partial and without a deep map, and the builder takes more samples after
+    /// it (ADR 0427).
+    func finish(
+        durationSeconds: Double, partial: Bool = false, first: (SongMap) -> Void = { _ in }
+    ) -> SongMap {
         let count = SongMap.frameCount(durationSeconds: durationSeconds)
         let bands = LiveAnalyzer.bandCount
         var level = [Float](repeating: 0, count: count)
@@ -233,11 +237,15 @@ final class SongMapBuilder {
         let lowPeaks = BeatGrid.peaks(
             deep.lowFlux, firstSeconds: deep.firstHopSeconds, hopSeconds: deep.hopSeconds
         ).times.filter { $0 >= 0 && $0 <= durationSeconds }
-        first(
-            SongMap(
-                durationSeconds: durationSeconds, frames: frames, beats: beats,
-                sections: sections, peakStretches: peakStretches, character: character,
-                lowPeaks: lowPeaks))
+        var firstPart = SongMap(
+            durationSeconds: durationSeconds, frames: frames, beats: beats,
+            sections: sections, peakStretches: peakStretches, character: character,
+            lowPeaks: lowPeaks)
+        if partial {
+            firstPart.partial = true
+            return firstPart
+        }
+        first(firstPart)
         deep.chroma = chroma
         deep.bands = bandMeans
         let deepMap = DeepMapBuilder.build(

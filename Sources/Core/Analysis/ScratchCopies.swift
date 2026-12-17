@@ -10,7 +10,8 @@ private let logger = moduleLogger()
 /// sequential reads, into a scratch file of the app's own, and every reader reads that. The
 /// original is only read: never written, renamed or deleted. A scratch file is deleted when
 /// the work on it ends, however it ends, and the folder is swept of any a quit left behind
-/// before the first copy. A copy's name is hidden, so a folder scan never lists it. At most `filesAtOnce` are kept at a time; an ask past that waits.
+/// before the first copy. A copy's name is hidden, so a folder scan never lists it. At most `filesAtOnce` are
+/// kept at a time; an ask past that waits.
 /// A file on a local volume is read where it is. Safe to use from any thread.
 package final class ScratchCopies: Sendable {
     /// The track playing and one more: one ahead, or one skipped that runs on to its store.
@@ -60,69 +61,103 @@ package final class ScratchCopies: Sendable {
     }
 
     /// Runs `body` on the bytes of `file`: a scratch copy of them when the file is on a network
-    /// volume, the file itself on a local one. `body` hears the URL to read and whether it is a
-    /// copy. `fetched` hears the seconds the copy took on `clock`, once it is whole; nothing
-    /// for a local file. `progress` hears the share copied. The copy is deleted once `body`
-    /// returns or throws, and when the copy fails or is cancelled. Throws what the copy throws,
-    /// or what `body` throws.
+    /// volume, the file itself on a local one. `body` hears the URL to read and, for a copy,
+    /// the fetch that fills it, which runs beside `body` (ADR 0427): `body` reads the copy as
+    /// its bytes arrive (`ScratchFetch.available(through:)`) or waits for it whole. `fetched`
+    /// hears the seconds the copy took on `clock`, once it is whole; nothing for a local file.
+    /// `progress` hears the share copied. The fetch is stopped when `body` throws or the task
+    /// is cancelled, and the copy is deleted once both have ended. Throws what the copy throws,
+    /// or what `body` throws; a copy that is whole only when `body` returns, or a failed copy.
     func reading<T: Sendable>(
         _ file: URL, clock: @escaping @Sendable () -> Double,
         progress: @escaping @Sendable (Double) -> Void,
         fetched: @escaping @Sendable (Double) -> Void,
-        _ body: @escaping @Sendable (URL, _ copied: Bool) async throws -> T
+        _ body: @escaping @Sendable (URL, ScratchFetch?) async throws -> T
     ) async throws -> T {
         if latency == nil, try await offMain({ try self.isLocal(file) }) != false {
-            return try await body(file, false)
+            return try await body(file, nil)
         }
         await sweeping.done()
         return try await turns.take {
             let started = clock()
-            let copy = try await offMain { try self.copy(file, progress: progress) }
-            defer { self.remove(copy) }
-            fetched(clock() - started)
-            return try await body(copy, true)
+            let opened = try await offMain { try self.open(file) }
+            let fetch = opened.fetch
+            // On a thread of its own, not the tasks' pool: it blocks on the share, as the
+            // decode beside it blocks on it.
+            DispatchQueue.global(qos: .utility).async {
+                let outcome = Result { try self.pump(file, opened, progress: progress) }
+                if case .success = outcome { fetched(clock() - started) }
+                fetch.end(outcome)
+            }
+            do {
+                let value = try await withTaskCancellationHandler {
+                    try await body(opened.copy, fetch)
+                } onCancel: {
+                    fetch.stop()
+                }
+                await fetch.ended()
+                remove(opened.copy)
+                if let failure = fetch.failure { throw failure }
+                return value
+            } catch {
+                // A fetch that failed, or was stopped by a cancel, is why `body` failed.
+                let failure = fetch.failure
+                fetch.stop()
+                await fetch.ended()
+                remove(opened.copy)
+                throw failure ?? error
+            }
         }
     }
 
-    /// Copies `file` into a new scratch file, in `readBytes` reads, checking for a cancel
-    /// between them, and returns the copy. A copy that fails or is cancelled is removed.
-    private func copy(_ file: URL, progress: (Double) -> Void) throws -> URL {
+    /// An original opened for its copy, and the new scratch file it is copied into.
+    private struct Opened: Sendable {
+        var copy: URL
+        var source: Int32
+        var target: Int32
+        var fetch: ScratchFetch
+    }
+
+    /// Opens `file` and a new scratch file for its copy.
+    private func open(_ file: URL) throws -> Opened {
         if let latency { Thread.sleep(forTimeInterval: latency.openSeconds) }
         let source = Darwin.open(file.path, O_RDONLY | O_NOFOLLOW)
         guard source >= 0 else { throw posixError() }
-        defer { Darwin.close(source) }
-        var status = stat()
-        guard fstat(source, &status) == 0 else { throw posixError() }
-        guard status.st_mode & S_IFMT == S_IFREG else { throw POSIXError(.EINVAL) }
-        let size = Int(status.st_size)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let copy = directory.appendingPathComponent(
-            "." + UUID().uuidString
-                + (file.pathExtension.isEmpty ? "" : "." + file.pathExtension),
-            isDirectory: false)
-        let target = Darwin.open(copy.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
-        guard target >= 0 else { throw posixError() }
         do {
-            defer { Darwin.close(target) }
-            try pump(from: file, source, size: size, to: target, progress: progress)
+            var status = stat()
+            guard fstat(source, &status) == 0 else { throw posixError() }
+            guard status.st_mode & S_IFMT == S_IFREG else { throw POSIXError(.EINVAL) }
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: true)
+            let copy = directory.appendingPathComponent(
+                "." + UUID().uuidString
+                    + (file.pathExtension.isEmpty ? "" : "." + file.pathExtension),
+                isDirectory: false)
+            let target = Darwin.open(copy.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+            guard target >= 0 else { throw posixError() }
+            return Opened(
+                copy: copy, source: source, target: target,
+                fetch: ScratchFetch(sizeBytes: Int64(status.st_size)))
         } catch {
-            remove(copy)
+            Darwin.close(source)
             throw error
         }
-        return copy
     }
 
-    /// Reads `source`, `size` bytes, into `target`.
-    private func pump(
-        from file: URL, _ source: Int32, size: Int, to target: Int32,
-        progress: (Double) -> Void
-    ) throws {
+    /// Reads the original into its copy in `readBytes` reads, telling the fetch of each,
+    /// checking between them whether it was stopped, and closes both.
+    private func pump(_ file: URL, _ opened: Opened, progress: (Double) -> Void) throws {
+        defer {
+            Darwin.close(opened.source)
+            Darwin.close(opened.target)
+        }
+        let size = Int(opened.fetch.sizeBytes)
         let buffer = UnsafeMutableRawPointer.allocate(byteCount: Self.readBytes, alignment: 16)
         defer { buffer.deallocate() }
         var copied = 0
         while true {
-            try Task.checkCancellation()
-            let got = Darwin.read(source, buffer, Self.readBytes)
+            if opened.fetch.isStopped { throw CancellationError() }
+            let got = Darwin.read(opened.source, buffer, Self.readBytes)
             if got < 0, errno == EINTR { continue }
             guard got >= 0 else { throw posixError() }
             guard got > 0 else { break }
@@ -133,12 +168,13 @@ package final class ScratchCopies: Sendable {
             readOriginal(file, got)
             var written = 0
             while written < got {
-                let wrote = Darwin.write(target, buffer + written, got - written)
+                let wrote = Darwin.write(opened.target, buffer + written, got - written)
                 if wrote < 0, errno == EINTR { continue }
                 guard wrote > 0 else { throw posixError() }
                 written += wrote
             }
             copied += got
+            opened.fetch.add(Int64(got))
             if size > 0 { progress(min(1, Double(copied) / Double(size))) }
         }
         guard copied == size else { throw ScratchCopyError.changedWhileCopied(file.path) }
@@ -186,6 +222,124 @@ enum ScratchCopyError: Error, CustomStringConvertible {
         switch self {
         case .changedWhileCopied(let path): "\(path) changed while it was copied"
         }
+    }
+}
+
+/// A scratch copy being fetched (ADR 0427): how many of its bytes are in so far, which a
+/// reader may read up to as they come, and how the fetch ended. Safe to use from any thread;
+/// every field is guarded by `condition`.
+package final class ScratchFetch: @unchecked Sendable {
+    /// The original's size, and the copy's once it is whole.
+    let sizeBytes: Int64
+    private let condition = NSCondition()
+    private var copied: Int64 = 0
+    private var outcome: Result<Void, any Error>?
+    private var stopped = false
+    private var waiting: [UUID: CheckedContinuation<Void, any Error>] = [:]
+    private var endings: [CheckedContinuation<Void, Never>] = []
+
+    init(sizeBytes: Int64) {
+        self.sizeBytes = sizeBytes
+    }
+
+    /// Blocks until the copy holds the bytes up to `end`: true then, false once the fetch has
+    /// failed or was stopped.
+    func available(through end: Int64) -> Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        while true {
+            if case .failure = outcome { return false }
+            if copied >= end || outcome != nil { return true }
+            condition.wait()
+        }
+    }
+
+    /// Whether the copy is whole.
+    var isWhole: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        if case .success = outcome { return true }
+        return false
+    }
+
+    /// Why the fetch failed, nil while it runs and once it is whole.
+    var failure: (any Error)? {
+        condition.lock()
+        defer { condition.unlock() }
+        if case .failure(let error) = outcome { return error }
+        return nil
+    }
+
+    /// Waits for the copy to be whole. Throws what the fetch threw, or `CancellationError`
+    /// when the task is cancelled first.
+    func whole() async throws {
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation {
+                (done: CheckedContinuation<Void, any Error>) in
+                condition.lock()
+                if let outcome {
+                    condition.unlock()
+                    done.resume(with: outcome)
+                } else if Task.isCancelled {
+                    condition.unlock()
+                    done.resume(throwing: CancellationError())
+                } else {
+                    waiting[id] = done
+                    condition.unlock()
+                }
+            }
+        } onCancel: {
+            condition.lock()
+            let done = waiting.removeValue(forKey: id)
+            condition.unlock()
+            done?.resume(throwing: CancellationError())
+        }
+    }
+
+    /// Waits for the fetch to end, however it ends.
+    func ended() async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            condition.lock()
+            if outcome == nil {
+                endings.append(done)
+                condition.unlock()
+            } else {
+                condition.unlock()
+                done.resume()
+            }
+        }
+    }
+
+    /// Asks the fetch to stop before its next read.
+    func stop() {
+        condition.lock()
+        stopped = true
+        condition.unlock()
+    }
+
+    fileprivate var isStopped: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return stopped
+    }
+
+    fileprivate func add(_ bytes: Int64) {
+        condition.lock()
+        copied += bytes
+        condition.broadcast()
+        condition.unlock()
+    }
+
+    fileprivate func end(_ ended: Result<Void, any Error>) {
+        condition.lock()
+        outcome = ended
+        let (done, ending) = (waiting.values, endings)
+        (waiting, endings) = ([:], [])
+        condition.broadcast()
+        condition.unlock()
+        for done in done { done.resume(with: ended) }
+        for ending in ending { ending.resume() }
     }
 }
 

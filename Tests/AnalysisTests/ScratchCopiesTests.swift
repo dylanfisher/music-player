@@ -1,4 +1,5 @@
 import Foundation
+import HALOutput
 import Testing
 
 @testable import Analysis
@@ -65,8 +66,9 @@ struct ScratchCopiesTests {
             Task {
                 try await scratch.reading(
                     folder.file, clock: steadySeconds, progress: unheard, fetched: unheard
-                ) { copy, copied in
-                    #expect(copied)
+                ) { copy, fetch in
+                    #expect(fetch != nil)
+                    try await fetch?.whole()
                     #expect(try Data(contentsOf: copy) == Data(contentsOf: folder.file))
                     try await gate.pass()
                     return copy
@@ -82,6 +84,58 @@ struct ScratchCopiesTests {
         var copies: Set<URL> = []
         for task in tasks { copies.insert(try await task.value) }
         #expect(copies.count == 3 && gate.entered == 3)
+        #expect(folder.left().isEmpty)
+    }
+
+    /// Copies of a file in several reads, slowed as on a share, with `readOriginal` hearing
+    /// each read.
+    private func slowScratch(
+        _ folder: Folder, readOriginal: @escaping @Sendable (URL, Int) -> Void = { _, _ in }
+    ) throws -> ScratchCopies {
+        try Data(repeating: 7, count: 3 * ScratchCopies.readBytes).write(to: folder.file)
+        return ScratchCopies(
+            directory: folder.copies, isLocal: { _ in false },
+            latency: FileLatency(openSeconds: 0, readSeconds: 0.02), readOriginal: readOriginal)
+    }
+
+    /// The body runs while the copy is fetched, and reads its first bytes before the rest
+    /// have come (ADR 0427). Fails if the body waits for the whole copy, as it once did.
+    @Test(.timeLimit(.minutes(1))) func theBodyReadsTheCopyAsItIsFetched() async throws {
+        let folder = try Folder()
+        let scratch = try slowScratch(folder)
+        let wholeAtFirstBytes = try await scratch.reading(
+            folder.file, clock: steadySeconds, progress: unheard, fetched: unheard
+        ) { copy, fetch in
+            let fetch = try #require(fetch)
+            #expect(fetch.available(through: 1))
+            let whole = fetch.isWhole
+            try await fetch.whole()
+            #expect(try Data(contentsOf: copy) == Data(contentsOf: folder.file))
+            return whole
+        }
+        #expect(!wholeAtFirstBytes)
+        #expect(folder.left().isEmpty)
+    }
+
+    private struct Unread: Error {}
+
+    /// A file that shrinks while it is copied fails the copy: a reader waiting for bytes past
+    /// its new end hears it at once, and the copy's error is what the ask throws, not the
+    /// reader's (ADR 0427). Fails if `reading` throws the body's error over the fetch's.
+    @Test(.timeLimit(.minutes(1))) func aCopyThatFailsIsWhyItsReaderFails() async throws {
+        let folder = try Folder()
+        let scratch = try slowScratch(folder) { file, _ in
+            // The test's own temporary file, cut after its first read.
+            truncate(file.path, off_t(ScratchCopies.readBytes + 1000))
+        }
+        await #expect(throws: ScratchCopyError.self) {
+            try await scratch.reading(
+                folder.file, clock: steadySeconds, progress: unheard, fetched: unheard
+            ) { _, fetch in
+                guard let fetch, fetch.available(through: fetch.sizeBytes) else { throw Unread() }
+                return true
+            }
+        }
         #expect(folder.left().isEmpty)
     }
 

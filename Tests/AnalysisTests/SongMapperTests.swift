@@ -23,7 +23,8 @@ private struct Scratch {
     init(
         _ audio: SongAudio, factor: Int = 1, latency: FileLatency? = nil, network: Bool = false,
         readers: LayerReaders = .none, clock: @escaping @Sendable () -> Double = steadySeconds,
-        beforeMapping: @escaping @Sendable () -> Void = {}
+        beforeMapping: (@Sendable () -> Void)? = nil,
+        readOriginal: @escaping @Sendable (URL, Int) -> Void = { _, _ in }
     ) throws {
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("song-mapper-\(UUID().uuidString)", isDirectory: true)
@@ -40,14 +41,26 @@ private struct Scratch {
             store: store,
             scratch: ScratchCopies(
                 directory: copies, isLocal: { _ in !network }, latency: latency,
-                readOriginal: { originalReads.add($0, bytes: $1) }),
+                readOriginal: {
+                    originalReads.add($0, bytes: $1)
+                    readOriginal($0, $1)
+                }),
             readers: readers, clock: clock,
-            mapping: { file, progress, first, spent in
+            mapping: { file, fetch, progress, first, spent in
                 mappings.add()
                 mapped.add(file)
-                beforeMapping()
+                if let beforeMapping {
+                    // It holds a map once its file is fetched: on this thread, as a task waiting
+                    // here could find no thread free to run on.
+                    let until = Date(timeIntervalSinceNow: 60)
+                    while let fetch, !fetch.isWhole, fetch.failure == nil, Date() < until {
+                        usleep(1000)
+                    }
+                    beforeMapping()
+                }
                 return try mapFile(
-                    at: file, clock: clock, progress: progress, first: first, spent: spent)
+                    at: file, fetch: fetch, clock: clock, progress: progress, first: first,
+                    spent: spent)
             })
     }
 
@@ -378,8 +391,10 @@ private func waitFor(_ done: () throws -> Bool) async throws {
     task.cancel()
     await #expect(throws: CancellationError.self) { try await task.value }
     #expect(scratch.storedFiles().isEmpty)
-    // The latency makes the file a network one: the cancel came during its fetch.
-    #expect(scratch.mappings.value == 0 && scratch.copiesLeft().isEmpty)
+    // The latency makes the file a network one: the cancel came during its fetch, which
+    // stopped short of the whole file.
+    #expect(scratch.originalReads.bytes < (try fileStamp(scratch.file.path)).sizeBytes)
+    #expect(scratch.copiesLeft().isEmpty)
 }
 
 @Test func aFileThatIsntAudioThrows() async throws {
@@ -546,3 +561,106 @@ private final class MappingGate: @unchecked Sendable {
     #expect(handed.maps.map { $0.deep != nil } == [false, true])
     #expect(map == (try scratch.stored()))
 }
+
+/// A file on a network volume is decoded as its copy's bytes arrive, and maps of the audio
+/// decoded so far are handed on before the fetch ends, each partial and longer than the last;
+/// the map stored and returned is the whole one (ADR 0427). Fails if no partial map is handed
+/// on while the fetch runs (the `PartialMaps.hand` call dropped), or if the decoder doesn't
+/// wait for the bytes it reads (`available` made to say yes at once: the decode reads a file
+/// cut short).
+@Test(.timeLimit(.minutes(2))) func aNetworkFileIsMappedInPartsWhileItIsFetched() async throws {
+    let handed = Handed()
+    let reads = Count()
+    // The fetch's last read waits, up to 90 s, for a partial map, so the decode, at utility
+    // priority, is given the time it needs beside the other tests.
+    let scratch = try Scratch(
+        clicks(bpm: 128, seconds: 50), network: true,
+        readOriginal: { _, _ in
+            reads.add()
+            guard reads.value == 3 else { return }
+            let until = Date(timeIntervalSinceNow: 90)
+            while !handed.maps.contains(where: \.partial), Date() < until { usleep(10_000) }
+        })
+    let map = try await scratch.mapper.map(of: scratch.file.path, first: { handed.hand($0) })
+    let partials = handed.maps.filter(\.partial)
+    #expect(!partials.isEmpty)
+    let lengths = partials.map(\.durationSeconds)
+    #expect(handed.maps.prefix(partials.count).map(\.partial) == partials.map { _ in true })
+    #expect(partials.map(\.deep) == partials.map { _ in nil })
+    #expect(lengths.first.map { $0 >= PartialMaps.firstSeconds } == true)
+    #expect(lengths == lengths.sorted() && Set(lengths).count == lengths.count)
+    #expect(lengths.last.map { $0 < map.durationSeconds } == true)
+    #expect(!map.partial && map.deep != nil && abs(map.durationSeconds - 50) < 0.1)
+    #expect(try scratch.stored() == map)
+    let timings = try #require(scratch.mapper.timings(of: scratch.file.path))
+    #expect(timings.firstPartialSeconds != nil)
+    #expect(timings.line.contains("first partial at"))
+    #expect(scratch.copiesLeft().isEmpty)
+}
+
+/// A file that grows while its copy is fetched isn't the file its stamp describes: its map
+/// is decoded from the bytes it had, but not stored, and the ask fails (ADR 0419, ADR 0427).
+/// Fails if the map is stored before the fetch has checked the size (the `fetch?.whole()`
+/// before the store dropped).
+@Test(.timeLimit(.minutes(1))) func aFileThatGrowsWhileFetchedIsntStored() async throws {
+    let grown = Count()
+    let scratch = try Scratch(
+        clicks(bpm: 128, seconds: 20), latency: FileLatency(openSeconds: 0, readSeconds: 0.3),
+        readOriginal: { file, _ in
+            guard grown.value == 0 else { return }
+            grown.add()
+            // try!: the test's own temporary file
+            let handle = try! FileHandle(forWritingTo: file)
+            handle.seekToEndOfFile()
+            handle.write(Data(count: 1 << 20))
+            try! handle.close()
+        })
+    await #expect(throws: ScratchCopyError.self) {
+        try await scratch.mapper.map(of: scratch.file.path)
+    }
+    #expect(scratch.mappings.value == 1)
+    #expect(scratch.storedFiles().isEmpty && scratch.copiesLeft().isEmpty)
+}
+
+/// Partial maps come once `firstSeconds` of audio are decoded, then each `stepSeconds` more,
+/// never sooner than `gapSeconds` after the last nor than `costShare` times what the last
+/// took (ADR 0427). Fails if the gap or the cost share isn't kept.
+@Test func partialMapsComeAtTheirCadence() {
+    final class Now: @unchecked Sendable {
+        var seconds = 0.0
+    }
+    let now = Now()
+    var partials = PartialMaps(startedAt: 0)
+    var made: [Double] = []
+    let map = clicksMap
+    func at(_ seconds: Double, decoded: Double, taking cost: Double = 0) {
+        now.seconds = seconds
+        partials.hand(
+            decodedSeconds: decoded, clock: { now.seconds },
+            make: {
+                made.append(decoded)
+                now.seconds += cost
+                return map
+            }, { _ in })
+    }
+    at(0, decoded: 29)
+    at(1, decoded: 30, taking: 0.01)
+    at(2, decoded: 39)
+    at(3, decoded: 45)
+    at(6, decoded: 46, taking: 1)
+    at(12, decoded: 70)
+    at(27, decoded: 80)
+    #expect(made == [30, 46, 80])
+}
+
+/// A short map, made once, for what only needs a map to hand on.
+private let clicksMap: SongMap = {
+    var audio = SongAudio(seconds: 2)
+    audio.kick(at: 0.5, gain: 0.5)
+    let url = FileManager.default.temporaryDirectory
+        .appendingPathComponent("clicks-\(UUID().uuidString).wav", isDirectory: false)
+    // try!: the temporary file is the test's own
+    try! audio.writeWAV(to: url)
+    defer { try? FileManager.default.removeItem(at: url) }  // try?: a temporary file
+    return try! mapFile(at: url)
+}()

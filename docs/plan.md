@@ -681,9 +681,11 @@ item's results:
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).
     While the visualizer is open, the next two tracks in the queue are mapped once the one
     playing is (ADR 0420). Asks for one file wait for one map, and a skip past the fetch lets
-    the map run on to its store, one at a time (ADR 0421). Proposed next, not built: a
-    progressive map from partial audio, an idle pass over the library, keeping old-revision
-    maps after a revision bump, and mapping from playback's own decoded audio.
+    the map run on to its store, one at a time (ADR 0421). A file on a share is decoded as its
+    copy is fetched, and partial maps of the audio so far reach the director, which plans from
+    each to 10 s before its end and is live past it (ADR 0427). Proposed next, not built: an
+    idle pass over the library, keeping old-revision maps after a revision bump, and mapping
+    from playback's own decoded audio.
 25. **An evolving director style: not started.** Asked for by the owner on 2026-12-16; it comes
     after the items above.
 
@@ -2536,6 +2538,10 @@ and `field-after/`.
     3. **Map the next track ahead** (ADR 0420): once the playing track's map is stored, the
        next two in the queue, one at a time.
     4. **A skip doesn't waste the work** (ADR 0421): a map past its fetch runs on to the store.
+    5. **A map of the part fetched so far** (ADR 0427): the decode reads the scratch copy as
+       it arrives; partial maps from 30 s of audio, each 10 s more, at most every 5 s; the
+       director plans from a partial map to 10 s before its end and live past it, and joins
+       again from a longer one. An MP4 with its index at the end waits for its whole fetch.
 25. **An evolving director style.** The owner, 2026-12-16: "instead of choosing new scenes each
     phase, it slowly and organically evolves of time ... a visual journey constantly creating
     new versions of itself exploring and emergent". It comes after the items above, and is a
