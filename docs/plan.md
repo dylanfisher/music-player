@@ -824,6 +824,7 @@ item's results:
       and Harry Hunt. Proposed, to design: a bass return as a moment of the deep map's own
       (a step in the low band and the level after 4 s or more of thinned low end), answered
       by a lighter move than a drop's burst, with the corpus's drops before and after.
+      Built 2026-12-17 (ADR 0437, item 17's result).
     - **Swimmers:** liked as a background (Perälä 0:36). The owner asked whether they are a
       separate layer. They are the same particles in the same simulation and share the
       density grid with the body, so each pushes the other apart; but a released particle
@@ -2706,6 +2707,12 @@ and `field-after/`.
       `BeatGridTests.hipHopUnderAnOpenHatOnEveryOffbeatIsNotDoubled`,
       `drumAndBassWithHatsOnTheFeltBeatsIsDoubled`. Margins are narrow: Full Force's kick gap is
       0.05, where the ramp starts.
+    - **Result, a bass return** (ADR 0437): Chubrub's first drop at 0:49 is the bass and the
+      beat back after 11 s of thinned low end, which the sections read as main. Now a moment of
+      the deep map's (`BassReturns`, revision 5), answered on its beat by the kick's own forces,
+      no build, no burst. Ten on six tracks of the corpus, each a return by the sheets; none on
+      tracks with no grid; the drops unchanged on all 42. At 2 million particles the lit edge
+      and fog are unchanged; the answer's affine share, at most 0.18, is under a kick's.
 18. **Quality round** over the corpus, then the retrospective.
 19. **Performance pass**, many agents: plan, build, review, toward 120 fps at 120 Hz full screen
     in HDR, judged on worst frames beside the mean. Then **a second pass in a fresh context**.
