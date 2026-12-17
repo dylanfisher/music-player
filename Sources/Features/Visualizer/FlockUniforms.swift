@@ -287,10 +287,11 @@ struct FlockUniforms {
     /// strength 1 takes along its way, y the speed it has been given that may pass the top
     /// speed, z its light, w the share of that speed that may pass; all 0 for none.
     var snare = SIMD4<Float>.zero
-    /// xyz: the way the snare throws, the camera's right signed by the throw's way; w: the
-    /// throw's number, which picks its band and each particle's strength.
+    /// xyz: the way the snare throws in the camera's plane, signed (ADR 0430); w: the throw's
+    /// number, which picks its band and each particle's strength.
     var snareWay = SIMD4<Float>.zero
-    /// xyz: the axis the throw fans out along from the middle, the camera's up; w: unused.
+    /// xyz: the axis the throw fans out along from the middle, across its way in the camera's
+    /// plane; w: its spread, 0 to 1 (ADR 0430).
     var snareAxis = SIMD4<Float>.zero
     /// The flock's whole-body pulse: x the build's pull toward `lift` and y its turn about
     /// the line of sight (ADR 0325, `BuildRise`), 0 for none; zw unused.

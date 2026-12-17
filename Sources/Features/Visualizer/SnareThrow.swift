@@ -7,7 +7,9 @@ import Foundation
 /// particle's strength comes from its own number and from where it lies in a band of the body
 /// new to each snare, so some fly far, many a little and some not at all: the body is never
 /// moved as one sheet, as a shear or a shift of the whole would move it. One push, no ringing.
-/// Each snare throws the other way. One runs at a time.
+/// Each throw's way in the camera's plane and its spread are the director's (ADR 0430): along
+/// the camera's right, each snare the other way, unless the look's spray turns it. One runs at
+/// a time.
 struct SnareThrow {
     /// The speed a particle of strength 1 is thrown at, at size 1 and Snare Twist Push 1, in
     /// radii a second.
@@ -23,16 +25,19 @@ struct SnareThrow {
     /// The light on a thrown particle of strength 1 at the push's end, at size 1.
     static let light: Float = 6
 
-    /// The running throw's age in seconds and its size, signed by its way.
-    private var running: (age: Float, size: Float)?
+    /// The running throw's age in seconds, its size signed by its way, its way in the
+    /// camera's right and up, and its spread, 0 to 1.
+    private var running: (age: Float, size: Float, way: SIMD2<Float>, spread: Float)?
     /// The throws started, which picks each one's band and strengths.
     private var count: UInt32 = 0
 
     /// Starts a throw of `size`, signed by its way, unless one is running: replacing it would
-    /// end its push in a frame (rule 4).
-    mutating func start(size: Float) {
+    /// end its push in a frame (rule 4). `way` is a unit, x along the camera's right and y its
+    /// up, which the sign turns; `spread`, 0 to 1, from a spray along it to one every way
+    /// (`Direction.snareWay`, `SnareSpray.Draw.spread`).
+    mutating func start(size: Float, way: SIMD2<Float> = SIMD2(1, 0), spread: Float = 0) {
         guard size != 0, running == nil else { return }
-        running = (0, min(max(size, -1), 1))
+        running = (0, min(max(size, -1), 1), way, min(max(spread, 0), 1))
         count &+= 1
     }
 
@@ -53,8 +58,9 @@ struct SnareThrow {
     /// acceleration a particle of strength 1 takes along its way this step; y the speed it has
     /// been given that may pass the top speed, falling after the push; z the light, at the
     /// push's end its size times `light`; w the share of that speed Snare Speed Allowance lets
-    /// past. `way`: xyz the camera's right signed by the throw's way, w the throw's number;
-    /// `axis`: xyz the camera's up. All 0 with no throw, which the steer pass skips.
+    /// past. `way`: xyz the throw's way in the camera's plane, signed, w the throw's number;
+    /// `axis`: xyz the way across it in that plane, which the throw fans out along, w its
+    /// spread. All 0 with no throw, which the steer pass skips.
     func uniform(dt: Float, tuning t: some TuningReading, camera: FlockCamera) -> (
         snare: SIMD4<Float>, way: SIMD4<Float>, axis: SIMD4<Float>
     ) {
@@ -66,13 +72,15 @@ struct SnareThrow {
         let next = thrown.age + dt
         let now = Self.given(next)
         let fading = exp(-max(next - Self.push, 0) / Self.coast)
-        let way: Float = thrown.size < 0 ? -1 : 1
+        let sign: Float = thrown.size < 0 ? -1 : 1
+        let way = thrown.way.x * camera.right + thrown.way.y * camera.up
+        let across = -thrown.way.y * camera.right + thrown.way.x * camera.up
         return (
             SIMD4(
                 most * (now - Self.given(thrown.age)) / dt, most * now * fading,
                 Self.light * abs(thrown.size) * now * fading,
                 t.float(.snareSpeedAllowance)),
-            SIMD4(way * camera.right, Float(count % 4096)), SIMD4(camera.up, 0)
+            SIMD4(sign * way, Float(count % 4096)), SIMD4(across, thrown.spread)
         )
     }
 
@@ -106,20 +114,24 @@ struct SnareThrow {
             return 1.0 + spread * (throwStrength(p, identity, seed) / \(meanStrength) - 1.0);
         }
 
-        // How hard the snare's throw throws particle `identity` at `p` (ADR 0370).
+        \(SnareSpread.source)// How hard the snare's throw throws particle `identity` at `p` (ADR 0370).
         static float snareStrength(float3 p, uint identity, constant FlockUniforms &u) {
             return throwStrength(p, identity, uint(u.snareWay.w) * 7919u);
         }
 
         // xyz the acceleration the snare's throw gives particle `identity` at `p`, w the speed
         // it has given, which the snare's allowance lets past the top speed: along the throw's
-        // way, each particle turned aside its own way and fanned out from the middle.
+        // way, each particle turned aside its own way and fanned out from the middle; with a
+        // spread (ADR 0430), less along the way and more each its own way, every way at 1.
         static float4 snareThrow(float3 p, uint identity, constant FlockUniforms &u) {
             if (u.snare.x == 0.0 && u.snare.y == 0.0) return 0.0;
             uint seed = identity * 41u + uint(u.snareWay.w) * 6007u;
-            float3 way = u.snareWay.xyz
-                + \(aside) * inBall(random01(seed), random01(seed + 1u), random01(seed + 2u))
-                + \(fan) * dot(p, u.snareAxis.xyz) / \(FlockSpace.sphereRadius) * u.snareAxis.xyz;
+            float3 aside = inBall(random01(seed), random01(seed + 1u), random01(seed + 2u));
+            float3 way = u.snareAxis.w > 0.0
+                ? sprayWay(p, aside, u)
+                : u.snareWay.xyz + \(Self.aside) * aside
+                    + \(fan) * dot(p, u.snareAxis.xyz) / \(FlockSpace.sphereRadius)
+                        * u.snareAxis.xyz;
             float strength = snareStrength(p, identity, u);
             return float4(u.snare.x * strength * way, u.snare.y * strength * length(way));
         }

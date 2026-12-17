@@ -696,7 +696,11 @@ item's results:
       to the opposite", and should sometimes go "in increments going around 360 degrees, or
       in various different ways"; it is "a pretty extreme effect compared to others (kick
       drum is hardly noticeable)", so its size and spread vary too, "parameters that the
-      director can manipulate".
+      director can manipulate". Built (ADR 0430): with each change of look the director draws
+      a scheme (sides 0.3, steps of 45 to 137.5° 0.3, a drift 0.2, every way at once 0.2), a
+      size of 0.4 to 1 of the old throw and a spread; no scheme raises the affine share. The
+      kick still reads at a fifth or less of the snare, and Kick Wave Push did not move it:
+      the owner's call on a kick that throws each particle its own way.
     - **The piano's answer** (part 3), on a Beethoven sonata: the splashes are inconsistent on
       a track that is all piano, they drew in a line where they "should move around the
       scene", and the keys should not always be splashes but "represented in a variety of

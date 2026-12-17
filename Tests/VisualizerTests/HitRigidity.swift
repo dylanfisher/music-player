@@ -21,7 +21,8 @@ import simd
 /// `<id>-<event>.png`, the table in `<id>-<event>-rigid.txt`, with each run's own motion from
 /// the frame before the event (`ownMotion`), which shows a body swelling as one sheet (ADR
 /// 0398). `VISUALIZER_RIGID_FRAMES`, frames after the event joined by commas, sets the strip's
-/// frames.
+/// frames. `VISUALIZER_SNARE_SPRAY=<scheme>,<size>,<spread>,<turn in degrees>` holds the
+/// snare's spray (ADR 0430) at that draw in both runs, its files named by it too.
 extension HitStills {
     /// An answer whose move is measured: the values that make it, at 0 in the second run, and
     /// whether it starts in a step of `direction`, given whether it did in the step before.
@@ -47,10 +48,28 @@ extension HitStills {
         } ?? [0, 1, 2, 3, 4, 6, 9, 15, 24]
     }
 
+    /// The spray `VISUALIZER_SNARE_SPRAY` holds, nil for the director's own.
+    static var pinnedSpray: SnareSpray.Draw? {
+        get throws {
+            guard let text = environment["VISUALIZER_SNARE_SPRAY"] else { return nil }
+            let parts = text.split(separator: ",").map(String.init)
+            let scheme = try #require(parts.first.flatMap(SnareSpray.Scheme.init), "\(text)")
+            let numbers = parts.dropFirst().compactMap(Float.init)
+            try #require(numbers.count == 3, "\(text)")
+            return SnareSpray.Draw(
+                scheme: scheme, turn: numbers[2] * .pi / 180, size: numbers[0],
+                spread: numbers[1])
+        }
+    }
+
     @Test func measureAnAnswersRigidity() throws {
         guard let id = Self.environment["VISUALIZER_HIT_RIGID"] else { return }
-        let name = Self.environment["VISUALIZER_RIGID_EVENT"] ?? "snare"
-        let event = try #require(Self.rigidEvents[name], "no event \(name)")
+        let event = try #require(
+            Self.rigidEvents[Self.environment["VISUALIZER_RIGID_EVENT"] ?? "snare"])
+        let spray = try Self.pinnedSpray
+        let name =
+            (Self.environment["VISUALIZER_RIGID_EVENT"] ?? "snare")
+            + (Self.environment["VISUALIZER_SNARE_SPRAY"].map { "-" + $0 } ?? "")
         let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_HIT_STILLS"]))
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let features: [LiveFeatures]
@@ -86,6 +105,9 @@ extension HitStills {
                 features: features, framesPerSecond: Self.fps, last: last,
                 draws: { _ in draws }, holds: { _ in draws },
                 onStep: { frame, _ in
+                    // The renderer makes its director at its first directed frame, so the
+                    // spray is held again on each.
+                    probe.renderer.director.heardSnare.spray.pinned = spray
                     guard start == nil, let direction = probe.renderer.direction else { return }
                     let now = event.starts(direction)
                     if now, !before, Double(frame) / Self.fps >= from { start = frame }
@@ -106,6 +128,8 @@ extension HitStills {
         let frames = [first - 1] + Self.rigidFrames.map { first + $0 }
         let last = frames.max()! + 1
         // The two runs: positions and pictures at the strip's frames.
+        // The director's values for the hit, at its frame in the first run.
+        var values = ""
         func run(off: Bool) throws -> (positions: [[SIMD3<Float>]], strip: [(Int, [Float])]) {
             let render = try CorpusRender(
                 particles: Self.particles, track: track, seed: seed, map: map)
@@ -122,8 +146,18 @@ extension HitStills {
                     strip.append((frame, try render.pixels()))
                 },
                 onStep: { frame, _ in
+                    render.renderer.director.heardSnare.spray.pinned = spray
                     if frame == first, let direction = render.renderer.direction {
                         started = event.starts(direction)
+                        guard !off else { return }
+                        let tuning = DirectedTuning(
+                            base: render.renderer.tuning, direction: direction)
+                        values = String(
+                            format:
+                                "kick %.2f, kick wave %.2f, Kick Wave Push %.2f, Thump Push %.2f, snare %.2f, Snare Twist Push %.2f, spray %@\n",
+                            direction.kick, direction.kickWave, tuning.float(.kickWavePush),
+                            tuning.float(.thumpPush), direction.snareTwist,
+                            tuning.float(.snareTwistPush), "\(direction.snareSpray)")
                     }
                     if off, frame == first - 1 {
                         for tune in event.tunes { render.renderer.tuning[tune] = 0 }
@@ -138,15 +172,16 @@ extension HitStills {
         let alike = zip(on.positions[0], without.positions[0]).allSatisfy { $0 == $1 }
         var text = String(
             format:
-                "%@, %@ at %.3f s (frame %d), %d particles; the runs alike before it: %@\nms     rms move  translation  affine\n",
+                "%@, %@ at %.3f s (frame %d), %d particles; the runs alike before it: %@\nms     rms move  translation  affine  light\n",
             id, name, hit, first, Self.particles, alike ? "yes" : "no")
+        text = values + text
         for index in 1..<frames.count {
             let moves = zip(on.positions[index], without.positions[index]).map { $0 - $1 }
             let figure = Self.rigidity(moves, at: on.positions[0])
             text += String(
-                format: "%+4.0f  %9.4f  %11.2f  %6.2f\n",
+                format: "%+4.0f  %9.4f  %11.2f  %6.2f  %5.3f\n",
                 (Double(frames[index]) / Self.fps - hit) * 1000, figure.rms, figure.translation,
-                figure.affine)
+                figure.affine, Self.lightChange(on.strip[index].1, from: without.strip[index].1))
         }
         for (label, runs) in [("on", on), ("off", without)] {
             text +=
@@ -179,6 +214,24 @@ extension HitStills {
                         "%@ %@ at %.3f s: every lever at its default (top), its answer at 0 (bottom)",
                     id, name, hit)),
             to: out.appendingPathComponent("\(id)-\(name).png", isDirectory: false))
+    }
+
+    /// How much the answer changed the frame's light: the rms of the change in each pixel's
+    /// luminance between `on` and `off` (RGBA), over the mean luminance of `off`.
+    static func lightChange(_ on: [Float], from off: [Float]) -> Double {
+        var (squares, total) = (0.0, 0.0)
+        for index in stride(from: 0, to: min(on.count, off.count), by: 4) {
+            func light(_ pixels: [Float]) -> Double {
+                Double(
+                    0.2126 * pixels[index] + 0.7152 * pixels[index + 1] + 0.0722
+                        * pixels[index + 2])
+            }
+            let change = light(on) - light(off)
+            squares += change * change
+            total += light(off)
+        }
+        let count = Double(on.count / 4)
+        return total > 0 ? (squares / count).squareRoot() / (total / count) : 0
     }
 
     /// A run's own motion at `places` from `before`, the frame before the event: its rms move

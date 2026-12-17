@@ -197,7 +197,9 @@ extension FlockRenderer {
             events.startPart(size: direction.field.part)
             events.startShake(size: direction.field.shake)
             events.startWave(size: direction.kickWave)
-            snareThrow.start(size: direction.snareTwist)
+            snareThrow.start(
+                size: direction.snareTwist, way: direction.snareWay,
+                spread: direction.snareSpray.spread)
             hatSparkle.start(size: direction.hatSparkle, light: direction.hatSparkleLight)
         }
         // The low orb's onset, eased over the attack, brightens the picture and narrows the
