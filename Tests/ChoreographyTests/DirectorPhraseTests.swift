@@ -163,6 +163,7 @@ import Testing
     /// A free look at its cap held through its sure phrase's downbeat and the next one, as a
     /// change just made holds a look, changes once the hold lets go, on the clock's beat, a
     /// phrase past its cap: not at the third downbeat.
+    /// On ambient music: a soft visit over on sharp music leaves the hold (ADR 0426).
     @Test func aFreeLookHeldOnItsDownbeatsWaitsAtMostAPhrase() throws {
         let map = Self.map(duration: 50) {
             Self.deep(grid: $0.beats!, phraseFirstBar: 2, downbeat: 0.9, sections: $0.sections)
@@ -183,7 +184,7 @@ import Testing
             let time = from + Double(index) / 20
             if time < released { director.sinceLook = 0 }
             _ = director.step(
-                features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
+                features: DirectorTests.ambient(time), occupancy: nil, dt: 0.05,
                 base: TuningValues(), position: time)
             if first == nil, director.looks.changes != count, director.looks.lastReason == .share {
                 first = time

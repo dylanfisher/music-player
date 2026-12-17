@@ -8,11 +8,32 @@ extension Director {
     /// count as shown, and a beat for its ease (99u's Time on shape).
     static let shapeFloorBeats: Float = 9
 
+    /// How long a change on this beat mingles (`mingleSeconds`), after a stretch at its cap, or a
+    /// soft visit over (ADR 0426), ends a running mingle as a boundary does. Out of `onBeat`'s
+    /// frame, which a debug build fills (ADR 0288).
+    @inline(never) mutating func mingleThisBeat(moment: BeatMoment, base: TuningValues) -> Float? {
+        let beat = moment.beat
+        let mingle = mingleSeconds(
+            hardCut: moment.hardCut, beat: beat, base: base,
+            hardPhrase: (
+                phraseIndex(at: moment.mappedPosition, sure: moment.phraseSpan != nil),
+                moment.phraseSpan ?? Float(phraseBeats) * beat
+            ))
+        if looks.mingle != nil, looks.band.atCap(within: 0) || looks.band.visits.isOver {
+            looks.unmingle(over: beat)
+        }
+        return mingle
+    }
+
+    /// Whether the look on screen is held, as `holdsLook`, except by a soft visit that is over
+    /// (ADR 0426). Out of `onBeat`'s frame (ADR 0288).
+    @inline(never) var holdsLookNow: Bool { holdsLook && !looks.band.visits.isOver }
+
     /// Whether a look's showing, a shape's or an older formation's, is younger than
     /// `shapeFloorBeats`: live bursts, comets, macro-events, takeovers, camera cuts and changes
     /// of look wait for it or pick another moment. A planned drop, a hand's pick and a new
     /// track still come at once (rule 3).
-    var holdsLook: Bool {
+    @inline(never) var holdsLook: Bool {
         sinceLook < Self.shapeFloorBeats * clock.beatSeconds
     }
 
