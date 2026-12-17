@@ -131,10 +131,55 @@ public struct FileLatency: Sendable {
     /// Called on the decoding thread after each block's wait, so a test can act while a refill
     /// is reading.
     var blockRead: @Sendable () -> Void = {}
+    /// The one link every reader given this latency shares, as playback and a scratch copy's
+    /// fetch share the owner's link to the NAS (ADR 0431); nil gives each reader a link of its
+    /// own.
+    package var link: SimulatedLink?
 
     public init(openSeconds: Double, readSeconds: Double) {
         self.openSeconds = openSeconds
         self.readSeconds = readSeconds
+    }
+
+    /// Waits as reading `blocks` blocks takes: on the shared link, behind every block asked for
+    /// before them, or on a link of its own.
+    package func wait(blocks: Int) {
+        guard blocks > 0 else { return }
+        if let link {
+            link.carry(seconds: readSeconds * Double(blocks))
+        } else {
+            Thread.sleep(forTimeInterval: readSeconds * Double(blocks))
+        }
+    }
+}
+
+/// A link that carries one request at a time, in the order they were asked, for benchmarks
+/// and tests: two readers on it each wait for the other's requests, as on a real share. Each
+/// request ends at a time set when it is asked, on a strict timer: a utility thread's sleep
+/// wakes about 100 ms late, which a read from a share doesn't. `freeAt` is guarded by `lock`.
+package final class SimulatedLink: @unchecked Sendable {
+    /// When the last request asked ends, on the uptime clock.
+    private var freeAt = 0.0
+    private let lock = NSLock()
+
+    package init() {}
+
+    /// Waits for the requests asked before this one, then holds the link for `seconds`.
+    package func carry(seconds: Double) {
+        let ends = lock.withLock {
+            freeAt = max(freeAt, ProcessInfo.processInfo.systemUptime) + seconds
+            return freeAt
+        }
+        let left = ends - ProcessInfo.processInfo.systemUptime
+        guard left > 0 else { return }
+        let done = DispatchSemaphore(value: 0)
+        let timer = DispatchSource.makeTimerSource(
+            flags: .strict, queue: .global(qos: .userInteractive))
+        timer.schedule(deadline: .now() + left, leeway: .nanoseconds(0))
+        timer.setEventHandler { done.signal() }
+        timer.resume()
+        done.wait()
+        timer.cancel()
     }
 }
 
@@ -165,7 +210,7 @@ private final class WaitingFile {
                 position / FileLatency.blockBytes...(position + count - 1)
                 / FileLatency.blockBytes
             for block in blocks where fetched.insert(block).inserted {
-                Thread.sleep(forTimeInterval: latency.readSeconds)
+                latency.wait(blocks: 1)
                 latency.blockRead()
             }
             return true

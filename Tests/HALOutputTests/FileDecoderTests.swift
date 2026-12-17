@@ -195,3 +195,13 @@ private func allSamples(_ decoder: FileDecoder) throws -> [Int32] {
     #expect(slow.lengthFrames == (try FileDecoder(url: url).lengthFrames))
     #expect(try allSamples(slow) == (try allSamples(FileDecoder(url: url))))
 }
+
+/// Two readers on one simulated link take turns on it, as playback and a fetch do on a share,
+/// so their waits add up (ADR 0431). Fails if the link carries requests at the same time.
+@Test(.timeLimit(.minutes(1))) func readersOnOneLinkWaitForEachOther() {
+    var latency = FileLatency(openSeconds: 0, readSeconds: 0.1)
+    latency.link = SimulatedLink()
+    let started = Date()
+    DispatchQueue.concurrentPerform(iterations: 3) { _ in latency.wait(blocks: 1) }
+    #expect(Date().timeIntervalSince(started) >= 0.3)
+}

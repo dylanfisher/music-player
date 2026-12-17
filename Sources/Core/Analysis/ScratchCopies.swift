@@ -171,10 +171,8 @@ package final class ScratchCopies: Sendable {
             if got < 0, errno == EINTR { continue }
             guard got >= 0 else { throw posixError() }
             guard got > 0 else { break }
-            if let latency {
-                let blocks = (got + Int(FileLatency.blockBytes) - 1) / Int(FileLatency.blockBytes)
-                Thread.sleep(forTimeInterval: latency.readSeconds * Double(blocks))
-            }
+            latency?.wait(
+                blocks: (got + Int(FileLatency.blockBytes) - 1) / Int(FileLatency.blockBytes))
             readOriginal(file, got)
             var written = 0
             while written < got {
