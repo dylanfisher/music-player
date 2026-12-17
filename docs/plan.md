@@ -805,10 +805,16 @@ item's results:
       separate layer. They are the same particles in the same simulation and share the
       density grid with the body, so each pushes the other apart; but a released particle
       skips the formation, the orbs and the hits, which is why it reads as a layer. Letting
-      the body's forces reach the swimmers weakly is the change if the owner wants them to
-      interact more.
-    - These four artists' tracks join the corpus when the owner confirms the copies (ADR
-      0273), so each fix is rendered at these moments.
+      the body's forces reach the swimmers weakly is the change. The owner, 2026-12-17:
+      "yes, more interaction with swimmers".
+    - The tracks are in the corpus, ids 39 to 43, and Chubrub's note is a window of id 27
+      (ADR 0273, amended 2026-12-17), so each fix is rendered at these moments.
+    - **Order, the run restarted 2026-12-17:** the piano's size by the passage's level and A
+      cast for each track off by default (small, first); the ring of 7's collapse (built,
+      to review); item 23 part 3's leftovers with the kick thrown each particle its own way;
+      a change of look eased; swimmers that feel the body; the snare's partial scatter; the
+      bound's shape; the piano's answers on the form's structure; the drop not heard on
+      Chubrub; more ways to show stereo (item 16).
     - **Queued by the owner, 2026-12-17: A cast for each track off by default.** The panel's
       switch (`Tune.trackCast`, read by `Director.castInUse`) starts off, so the director
       picks from every formation, palette and camera move, and the key leads to its own hue;
