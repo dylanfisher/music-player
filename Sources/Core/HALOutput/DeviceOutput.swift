@@ -527,7 +527,6 @@ public final class DeviceOutput: Output, @unchecked Sendable {
 
     /// Starts decoding `track` into the ring buffer after whatever is there.
     private func feed(_ track: Track, into stream: RenderStream, atFrame frame: Int64) throws {
-        track.copyFirst?.waitsForCopy = stream.converter == nil
         try track.decoder.setOutputFormat(stream.decoderFormat)
         if frame > 0 { try track.decoder.seek(toFrame: frame) }
         let startByte = try stream.startTrack()
@@ -671,7 +670,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
                     continue
                 }
                 let frames: UInt32
-                track.copyFirst?.queuedSeconds = stream.queuedSeconds
+                track.copyFirst?.filling(stream.queuedSeconds, converts: stream.converter != nil)
                 do {
                     frames = try stream.decode(track)
                 } catch is CopyFirstWaiting {
@@ -774,6 +773,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
         guard track.channels == stream.format.stream.mChannelsPerFrame else { return track }
         var format = stream.decoderFormat
         format.mSampleRate = track.sampleRateHz
+        track.copyFirst?.waitsForCopy = false
         let frames = Int(track.sampleRateHz * RenderStream.prefillSeconds)
         var audio = Data(count: frames * Int(format.mBytesPerFrame))
         do {

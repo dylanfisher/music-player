@@ -88,12 +88,12 @@ final class CopyFirstDecoder: TrackDecoder {
     /// Whether `file` is at `nextFrame`: not after the copy was read.
     private var fileInPlace = true
     private(set) var nextFrame: Int64 = 0
-    /// Whether a read may throw `CopyFirstWaiting`; not while a converter reads the track,
-    /// which would lose the audio it made in a read that throws.
+    /// Whether a read may throw `CopyFirstWaiting`: not while a converter reads the track,
+    /// which would lose the audio it made in a read that throws, nor while the output decodes
+    /// the track ahead of a switch, which decodes again at the switch what that can't.
     var waitsForCopy = true
-    /// The seconds of audio queued ahead of the playhead, which the output sets before each
-    /// read: with less than `floorSeconds` a fetch faster than `slowRates` times the file is
-    /// not waited for.
+    /// The seconds of audio queued ahead of the playhead: with less than `floorSeconds` a
+    /// fetch faster than `slowRates` times the file is not waited for.
     var queuedSeconds = Double.infinity
     /// Below this much queued, a read takes the file rather than wait for a fetch that isn't
     /// slow, so a track that starts just before its copy is listed doesn't go silent.
@@ -130,6 +130,13 @@ final class CopyFirstDecoder: TrackDecoder {
     }
 
     var lengthFrames: Int64 { file.lengthFrames }
+
+    /// Set by the output before each read into its queue: how much the queue holds, and
+    /// whether a converter reads the track.
+    func filling(_ queuedSeconds: Double, converts: Bool) {
+        self.queuedSeconds = queuedSeconds
+        waitsForCopy = !converts
+    }
 
     /// Whether the last read came from the copy; for tests.
     var readsCopy: Bool { local != nil }

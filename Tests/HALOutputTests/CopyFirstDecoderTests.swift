@@ -407,3 +407,31 @@ private func moovLastTrack() throws -> URL {
     #expect(try samples(decoder) == (try plain(track.file)))
     #expect(!decoder.readsCopy)
 }
+
+/// Decoding the next track ahead of a switch reads the file rather than wait for a copy that
+/// hasn't come, so the switch only copies the audio in, and after the switch the track waits
+/// for its copy again (ADR 0431). Fails if the decode ahead waits for the copy, which abandons
+/// it and decodes again at the switch, or the track reads the file past the copy's end.
+@Test(.timeLimit(.minutes(1))) func decodingAheadOfASwitchDoesntWaitForACopy() async throws {
+    let high = try album(96_000, 24)
+    let track = try CopiedTrack()
+    // A slow fetch, waited for however little is queued, with less than the decode ahead needs.
+    let fetch = track.list(holding: 0.002, secondsAgo: 1000)
+    let rig = try await Rig(speed: 30, copies: track.copies)
+    await rig.engine.setQueue([high.tracks[0], track.file])
+    await rig.engine.play()
+    try await rig.wait(for: .trackStarted(index: 1))
+    fetch.grow(by: track.sizeBytes / 4)
+    // 45 s of the track's 60 at the rig's speed: what the copy holds and the 8 s queued are
+    // played, and no more.
+    try await Task.sleep(nanoseconds: 1_500_000_000)
+    let played = sounding(rig.device.captured.last?.samples ?? []).count / 2
+    #expect(played < 30 * 44_100, "played \(played) frames")
+    fetch.fail()
+    try await rig.wait(for: .finished)
+
+    let changes = rig.events.compactMap { event -> FormatChange? in
+        if case .formatChanged(let change) = event { change } else { nil }
+    }
+    #expect(changes.last?.steps?.map(\.name) == ["stop", "write", "start", "other"])
+}
