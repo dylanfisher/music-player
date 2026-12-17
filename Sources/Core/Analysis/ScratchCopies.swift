@@ -28,6 +28,9 @@ package final class ScratchCopies: Sendable {
     private let latency: FileLatency?
     /// Hears each read of an original: its URL and the bytes it gave; for tests.
     private let readOriginal: @Sendable (URL, Int) -> Void
+    /// How long a reader of a copy waits with no bytes coming before it fails
+    /// (`ScratchFetch.available(through:)`).
+    private let stallSeconds: Double
     private let turns = Turns(limit: filesAtOnce)
     private let sweeping = Sweeping()
 
@@ -40,12 +43,14 @@ package final class ScratchCopies: Sendable {
 
     init(
         directory: URL, isLocal: @escaping @Sendable (URL) throws -> Bool?,
-        latency: FileLatency?, readOriginal: @escaping @Sendable (URL, Int) -> Void
+        latency: FileLatency?, readOriginal: @escaping @Sendable (URL, Int) -> Void,
+        stallSeconds: Double = ScratchFetch.stallSeconds
     ) {
         self.directory = directory
         self.isLocal = isLocal
         self.latency = latency
         self.readOriginal = readOriginal
+        self.stallSeconds = stallSeconds
     }
 
     /// How many asks wait for a copy.
@@ -82,13 +87,17 @@ package final class ScratchCopies: Sendable {
             let started = clock()
             let opened = try await offMain { try self.open(file) }
             let fetch = opened.fetch
-            // On a thread of its own, not the tasks' pool: it blocks on the share, as the
-            // decode beside it blocks on it.
-            DispatchQueue.global(qos: .utility).async {
+            // On a thread of its own, started before anything waits for it: its readers block
+            // threads of the tasks' pool and of the dispatch queues, and a fetch queued behind
+            // them could find none free and never run (ADR 0427).
+            let pumping = Thread {
                 let outcome = Result { try self.pump(file, opened, progress: progress) }
                 if case .success = outcome { fetched(clock() - started) }
                 fetch.end(outcome)
             }
+            pumping.name = "scratch copy fetch"
+            pumping.qualityOfService = .utility
+            pumping.start()
             do {
                 let value = try await withTaskCancellationHandler {
                     try await body(opened.copy, fetch)
@@ -137,7 +146,8 @@ package final class ScratchCopies: Sendable {
             guard target >= 0 else { throw posixError() }
             return Opened(
                 copy: copy, source: source, target: target,
-                fetch: ScratchFetch(sizeBytes: Int64(status.st_size)))
+                fetch: ScratchFetch(
+                    file: file, sizeBytes: Int64(status.st_size), stallSeconds: stallSeconds))
         } catch {
             Darwin.close(source)
             throw error
@@ -214,13 +224,18 @@ package final class ScratchCopies: Sendable {
     }
 }
 
-/// A file's size changed while it was copied, so the copy isn't the file the map is keyed by.
+/// A file's size changed while it was copied, so the copy isn't the file the map is keyed by;
+/// or a reader of the copy waited `seconds` with no bytes coming (ADR 0427).
 enum ScratchCopyError: Error, CustomStringConvertible {
     case changedWhileCopied(String)
+    case stalled(String, awaited: Int64, copied: Int64, seconds: Double)
 
     var description: String {
         switch self {
         case .changedWhileCopied(let path): "\(path) changed while it was copied"
+        case .stalled(let path, let awaited, let copied, let seconds):
+            "no bytes of \(path) came for \(Int(seconds)) s while a reader waited for its first "
+                + "\(awaited) bytes, \(copied) copied"
         }
     }
 }
@@ -229,28 +244,51 @@ enum ScratchCopyError: Error, CustomStringConvertible {
 /// reader may read up to as they come, and how the fetch ended. Safe to use from any thread;
 /// every field is guarded by `condition`.
 package final class ScratchFetch: @unchecked Sendable {
+    /// How long a reader waits with no bytes coming before it fails: a share that hangs, or
+    /// a fetch that never started, fails the map loudly rather than holding it for ever.
+    static let stallSeconds = 120.0
+
     /// The original's size, and the copy's once it is whole.
     let sizeBytes: Int64
+    private let file: URL
+    private let stallSeconds: Double
     private let condition = NSCondition()
     private var copied: Int64 = 0
     private var outcome: Result<Void, any Error>?
+    /// Why a reader gave up waiting, which stops the fetch.
+    private var stall: ScratchCopyError?
     private var stopped = false
     private var waiting: [UUID: CheckedContinuation<Void, any Error>] = [:]
     private var endings: [CheckedContinuation<Void, Never>] = []
 
-    init(sizeBytes: Int64) {
+    init(file: URL, sizeBytes: Int64, stallSeconds: Double) {
+        self.file = file
         self.sizeBytes = sizeBytes
+        self.stallSeconds = stallSeconds
     }
 
     /// Blocks until the copy holds the bytes up to `end`: true then, false once the fetch has
-    /// failed or was stopped.
+    /// failed or was stopped, or when no bytes have come for `stallSeconds`, which stops the
+    /// fetch and makes `failure` say so.
     func available(through end: Int64) -> Bool {
         condition.lock()
         defer { condition.unlock() }
+        var progress = (copied: copied, at: steadySeconds())
         while true {
             if case .failure = outcome { return false }
+            if stall != nil { return false }
             if copied >= end || outcome != nil { return true }
-            condition.wait()
+            let now = steadySeconds()
+            if copied != progress.copied { progress = (copied, now) }
+            let left = progress.at + stallSeconds - now
+            guard left > 0 else {
+                stall = .stalled(
+                    file.path, awaited: end, copied: copied, seconds: stallSeconds)
+                stopped = true
+                condition.broadcast()
+                return false
+            }
+            condition.wait(until: Date(timeIntervalSinceNow: left))
         }
     }
 
@@ -262,10 +300,12 @@ package final class ScratchFetch: @unchecked Sendable {
         return false
     }
 
-    /// Why the fetch failed, nil while it runs and once it is whole.
+    /// Why the fetch failed, or a reader gave up on it; nil while it runs and once it is
+    /// whole.
     var failure: (any Error)? {
         condition.lock()
         defer { condition.unlock() }
+        if let stall { return stall }
         if case .failure(let error) = outcome { return error }
         return nil
     }

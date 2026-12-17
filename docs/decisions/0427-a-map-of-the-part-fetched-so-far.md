@@ -63,6 +63,19 @@ so a file that changed while it was fetched is still not stored (ADR 0419).
 **Timing** (ADR 0418): the log and panel line gain "first partial at", seconds from the ask;
 "reads" now includes the waits for bytes still coming in.
 
+**The fetch has a thread of its own, and a reader's wait is bounded** (2026-12-17). The first
+build queued the fetch on `DispatchQueue.global(qos: .utility)`. On `mbp2021` (10 cores)
+`AnalysisTests` hung for hours at 0% CPU: a sample showed every reader parked in
+`available(through:)`, eight of them on the tasks' pool at utility priority, and no thread in
+the fetch at all. The fetches were queued behind the readers that waited for them, and the
+system brought up no thread to run them. The fetch now runs on a `Thread` of its own, started
+before `body` runs, so no number of waiting readers can keep it from running. A reader that
+sees no bytes come for 120 s (`ScratchFetch.stallSeconds`) gives up: the fetch is stopped and
+the map fails with an error naming the file, the bytes awaited and the bytes copied, rather
+than waiting for ever on a share that hangs or a fetch that never started. The wait for the
+fetch to end before the copy is removed is not bounded: a read the share never answers holds
+it, as it held the copy before this ADR.
+
 ## Measured
 
 The 6-minute fixture, a 55 MB 16/44.1 FLAC of noise (a FLAC of music is about 40 MB), on the

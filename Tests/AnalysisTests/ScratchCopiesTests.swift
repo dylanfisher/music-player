@@ -90,12 +90,89 @@ struct ScratchCopiesTests {
     /// Copies of a file in several reads, slowed as on a share, with `readOriginal` hearing
     /// each read.
     private func slowScratch(
-        _ folder: Folder, readOriginal: @escaping @Sendable (URL, Int) -> Void = { _, _ in }
+        _ folder: Folder, stallSeconds: Double = ScratchFetch.stallSeconds,
+        readOriginal: @escaping @Sendable (URL, Int) -> Void = { _, _ in }
     ) throws -> ScratchCopies {
         try Data(repeating: 7, count: 3 * ScratchCopies.readBytes).write(to: folder.file)
         return ScratchCopies(
             directory: folder.copies, isLocal: { _ in false },
-            latency: FileLatency(openSeconds: 0, readSeconds: 0.02), readOriginal: readOriginal)
+            latency: FileLatency(openSeconds: 0, readSeconds: 0.02), readOriginal: readOriginal,
+            stallSeconds: stallSeconds)
+    }
+
+    /// Counts from any thread. `value` is guarded by `lock`.
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        func add() { lock.withLock { count += 1 } }
+        var value: Int { lock.withLock { count } }
+    }
+
+    /// Every thread the dispatch queues at utility priority may have is blocked, as readers
+    /// waiting for bytes can block them, and a reader waits for the whole copy: the fetch runs
+    /// all the same, on a thread of its own (ADR 0427). Fails, a reader stalled, if the fetch
+    /// is queued on `DispatchQueue.global(qos: .utility)`, as it was when `AnalysisTests` hung
+    /// on a 10-core Mac.
+    @Test(.timeLimit(.minutes(1))) func theFetchRunsWhenEveryQueueThreadWaits() async throws {
+        let blockers = 400
+        let release = DispatchSemaphore(value: 0)
+        let entered = Counter()
+        for _ in 0..<blockers {
+            DispatchQueue.global(qos: .utility).async {
+                entered.add()
+                release.wait()
+            }
+        }
+        let releaseAll: @Sendable () -> Void = { for _ in 0..<blockers { release.signal() } }
+        // Until the queue makes no more threads for half a second, then a probe on it stays
+        // queued: the queue has no thread left to give.
+        var last = -1
+        while entered.value != last {
+            last = entered.value
+            try await Task.sleep(nanoseconds: 500_000_000)
+        }
+        let probe = Counter()
+        DispatchQueue.global(qos: .utility).async { probe.add() }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        guard probe.value == 0 else {
+            releaseAll()
+            Issue.record("the queue still had a thread, \(last) blocked")
+            return
+        }
+        let folder = try Folder()
+        let scratch = try slowScratch(folder, stallSeconds: 5)
+        let whole = try await scratch.reading(
+            folder.file, clock: steadySeconds, progress: unheard, fetched: unheard
+        ) { _, fetch in
+            let whole = fetch?.available(through: fetch?.sizeBytes ?? 0) ?? false
+            // Before the copy is removed, which waits for its fetch to end.
+            releaseAll()
+            return whole
+        }
+        #expect(whole)
+        #expect(folder.left().isEmpty)
+    }
+
+    /// A reader that waits `stallSeconds` with no bytes coming fails, and the ask throws an
+    /// error naming the file and the bytes awaited, not hangs (ADR 0427). Fails if the wait in
+    /// `available(through:)` has no bound.
+    @Test(.timeLimit(.minutes(1))) func aReaderWaitingOnAStalledFetchFails() async throws {
+        let folder = try Folder()
+        let scratch = try slowScratch(folder, stallSeconds: 0.3) { _, _ in
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        do {
+            _ = try await scratch.reading(
+                folder.file, clock: steadySeconds, progress: unheard, fetched: unheard
+            ) { _, fetch in
+                guard let fetch, fetch.available(through: 1) else { throw Unread() }
+                return true
+            }
+            Issue.record("a reader of a stalled fetch went on")
+        } catch let error as ScratchCopyError {
+            #expect("\(error)".contains(folder.file.path) && "\(error)".contains("first 1 bytes"))
+        }
+        #expect(folder.left().isEmpty)
     }
 
     /// The body runs while the copy is fetched, and reads its first bytes before the rest
