@@ -724,6 +724,11 @@ item's results:
       a track that is all piano, they drew in a line where they "should move around the
       scene", and the keys should not always be splashes but "represented in a variety of
       ways in any given scene". That frame is also even grain with no edge, at intensity 0.06.
+      Built (ADR 0432), the smaller slice only: the glints as they are, on through fast runs
+      while one lead carries the track, at an even size, 0.7 to 1 by how hard each note was
+      struck (cv 0.35–0.49 → 0.05–0.11). New kinds and places lost to the old frame twice, 8 of
+      8 and 10 of 10 torus pairs: the glints' own push makes the void. The notes' line and the
+      variety stay open.
     - **Small swimmers** (part 7), a clearer brief: "this kind of slow emergent behavior in
       some of the director variations", the drums "a bit more subtle, or could be reflected
       in the sperm creatures shooting off". Built (ADR 0433): the paused cells are the
