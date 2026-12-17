@@ -691,7 +691,20 @@ item's results:
     particle's own number (Tracers, 3% on slow music, under 1% on fast), draw it, three times
     longer and eight times as bright; the rest draw at most half a frame, and the slow trails
     take no larger a share. Lit edge p99 on the fast moments 0.080 to 0.126, 0.109 to 0.184,
-    0.186 to 0.254 at 2,000,000; Tracers 1 draws the old frame bit for bit.
+    0.186 to 0.254 at 2,000,000; Tracers 1 draws the old frame bit for bit. The blind judge
+    preferred the old frame in 6 of 8 pairs (the body without streaks reads as grain, the
+    streaks as smooth fur). It landed against that verdict, the orchestrator's call: the fur
+    is the blur the owner's note at Genos 2:56.8 names, and a still doesn't show streaks in
+    motion. The owner judges it live; Tracers toward 1 gives the streaks back.
+    Part 7, small swimmers, is built (ADR 0433). The blind judge preferred it in 5 of 7 pairs;
+    it lost on track 05 at share 0.4 (speckle in the dark ground) and with the whole flock
+    released on a driving track, which the director doesn't draw. A swimmers look scales the
+    body's drum answers to 0.3 to 0.7 until the next change of look, a drop included.
+    The piano's answer (ADR 0432) is not landed. Two rounds of new kinds and places lost to
+    the old frame, 8 of 8 and 10 of 10 torus pairs: the old frame's sharp dark void is the
+    glint's own push, held where the piano keeps returning, and no answer that moves to new
+    places keeps it. A smaller slice is being built: the glints as they are, on through fast
+    runs, at an even size. The notes' line stays.
     Seven more notes on 2026-12-16, at 1c63f0aa, queued in this order:
     - **The pulse's period** (part 2). "it most songs there is a consistent throbbing kind of
       look. in some scenes, this is great, but in otheres, it should slow down"; and after:
