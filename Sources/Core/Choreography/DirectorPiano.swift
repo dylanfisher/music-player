@@ -12,6 +12,7 @@ extension Director {
         let solo = plan?.reading.mix[.soloInstrument] ?? 0
         piano.hear(
             lead: max(piano.confidence, melody.confidence, solo), drums: heardKick.hearing)
-        direction.glints = piano.step(features, dt: dt, amount: base.float(.pianoNotes))
+        direction.glints = piano.step(
+            features, dt: dt, amount: base.float(.pianoNotes), level: intensity.value)
     }
 }

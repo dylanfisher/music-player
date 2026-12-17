@@ -1,7 +1,8 @@
 # 0432. The piano's glints, even
 
 - **Date:** 2026-12-17
-- **Status:** accepted; amends [0253](0253-sway-and-a-pianos-notes.md) (a piano's notes)
+- **Status:** accepted; amends [0253](0253-sway-and-a-pianos-notes.md) (a piano's notes);
+  amended 2026-12-17 (the size follows the passage's level)
 
 ## Context
 
@@ -163,3 +164,106 @@ open.
   answering more notes); other ways to show a note, which both rounds tried and the judges
   turned down; whether a string quartet carried by its melody (07, 69% of the time) should
   glint; the analysis hears 72 to 86% of the fixtures' notes (chord notes 10 ms apart merge).
+
+## Amended 2026-12-17: the size follows the passage's level
+
+The owner, the morning after, on Vladislav Delay's "Kotilainen" at 1:34.5: "this looks good, but the
+intensity of the piano/synth style hits seems too much for how soft and washed out this part of the
+song is". The even glints (above) lit a typical note 1.4 to 1.9 times as large as before, and at a
+fixed 0.7 to 1 of full size whatever the passage.
+
+### What changes
+
+A glint's light is scaled by the passage's share (`PianoKeys.passage`, `PianoKeys.step`): the
+director's intensity (`Director.intensity.value`, passed by `stepPiano` in `DirectorPiano.swift`),
+the 3 s mix of the level, the low bands and the onset density, read between the track's lowest and
+highest and capped by its absolute loudness (ADR 0247, ADR 0249). The share is `passageFloor` (0.35)
+where the intensity is under 0.05, 1 over 0.5, a smoothstep between, eased over 2 s, so it follows
+the passage and not the note: notes of like strength in one passage still glint alike (the two gains
+of this ADR stay). A held piano, where the analysis's own confidence holds (`confidence`, eased),
+lifts the share to 1: there the notes' strengths carry the dynamics, as before ADR 0432. No lever:
+nothing in the tuning panel scaled the glints but Piano Notes' amount.
+
+### Why this level, and the part that is not the owner's ask
+
+I measured four candidates over the corpus (`PianoGlintsMeasure` with `VISUALIZER_PIANO_WINDOW`):
+
+| value | Kotilainen 1:30–1:40 | 35 Emahoy, 20–100 s | Kotilainen, whole track |
+|---|---|---|---|
+| intensity (3 s) | 0.04 (p10 0.01, p90 0.06) | 0.04 to 0.08 | p10 0.03, p50 0.27, p90 0.84 |
+| fast intensity | 0.05 | 0.05 to 0.11 | p50 0.32, p90 0.88 |
+| the analysis's level | 0.87 | 0.66 to 0.71 | p10 0.82, p90 0.89 |
+| traits (calm, hardness) | 0.10, 0.17 | 0.48, 0.06 | |
+
+The level does not tell the passage: "Kotilainen" is mastered loud (0.87 all through) and Emahoy is
+quieter (0.69), so a level on the analysis's scale would give the washed-out passage the larger
+glints, as the lift (1 to 1.8 by that level, unchanged) already does. The intensity does: this
+passage sits at 0.04, the quietest sixth of a track whose loud parts are 0.8 (p75 0.79), so its
+glints shrink to the floor and come back with the music. But a solo piano reads as low on it too, by
+design (its cap on quiet mixes, ADR 0247): Emahoy is 0.04 to 0.08 throughout, 05's 0.04 to 0.14.
+Scaled by the intensity alone, a strong solo piano would fall to the floor with the washed-out
+passage, which is not what the ask wants ("a strong passage the full size"; Emahoy near its current
+size). The existing value that tells them apart is the one the glints already have, the piano's held
+confidence (Emahoy and 05 hold it, "Kotilainen" is carried by its melody lead with the piano's at
+0). So the share is the passage's for a track a lead carries, and 1 for a piano. If the owner wants
+a soft real piano's glints smaller too, the held confidence's lift is the one line to take out
+(`share` in `step`); the notes' own strengths then carry it, as 0.7 to 1.
+
+### Measured
+
+The light of the notes struck at 0.4 or more (the median and the 90th percentile, light 24 for a
+particle three times as bright as at rest), `Before` the even glints (ADR 0432, reproduced in
+`PianoGlintsMeasure.Before`, the glints at 421d9544, since the commit itself was not built), at the
+tip before this change, and after it:
+
+| moment | before | tip | after |
+|---|---|---|---|
+| Kotilainen 1:30–1:40 (184 notes) | 0.0, 0.0 | 1.4, 31.4 | 0.5, 11.1 |
+| Kotilainen 0:20–0:30 | 0.0, 0.0 | 24.0, 38.1 | 8.9, 13.6 |
+| Kotilainen 0:45–0:55 | 0.0, 0.0 | 0.0, 0.1 | 0.0, 0.0 |
+| Kotilainen 1:10–1:20 | 0.0, 0.0 | 15.4, 35.1 | 6.2, 14.2 |
+| 35 Emahoy 0:20–0:30 | 20.7, 28.5 | 30.7, 33.3 | 30.7, 33.3 |
+| 35 Emahoy 0:45–0:55 | 23.9, 34.6 | 33.3, 36.0 | 33.3, 36.0 |
+| 35 Emahoy 1:10–1:20 | 19.0, 25.4 | 28.4, 31.4 | 28.4, 31.4 |
+| 35 Emahoy 1:30–1:40 | 27.5, 32.8 | 31.3, 33.9 | 31.3, 33.9 |
+
+At the owner's passage a note that glints is 0.35 of the size it was (31.4 to 11.1), where before
+ADR 0432 there was no glint at all, the piano's confidence not holding there; the median is 0.5
+because the glints come and go with the carried gate (a light of 2 or more answers 45% of the
+track's clear notes, 49% at the tip: the others are now under the 2, a glint too small to show). On
+35 the size does not move. The size's spread at the notes struck at 0.5 to 0.7 (cv), as the glints
+are lit across a track:
+
+| track | size at 0.5–0.7 (p10, p50, p90) | cv before this change | cv after |
+|---|---|---|---|
+| 05 "C U Soon" | 22.9, 25.5, 28.4 | 0.11 | 0.13 |
+| 35 "Homeless Wanderer" | 26.4, 30.5, 34.6 | 0.11 | 0.11 |
+
+05's moves by 0.02: where its piano confidence is not held the share is the passage's and eases
+between passages.
+
+The picture, `PianoStills` (the 125 ms frame after the first note at or after 94.5 s on
+"Kotilainen", the sheets the owner's snapshot held, and at 45 s on 35, the torus; 2M particles), lit
+edge p99 (ADR 0400) and fog over the 2 s from the note, a frame in 6:
+
+| moment | lit edge p99 before, after | fog before, after |
+|---|---|---|
+| Kotilainen 94.65 s | 0.2030, 0.1988 | 0.0000, 0.0000 |
+| 35 45.08 s | 0.3353, 0.3368 | 0.1888, 0.1899 |
+
+The pairs were drawn blind, the sides by a random draw, with the key in a separate file
+(`piano-level/` in the scratchpad, not kept in the repository). On 35 the glints are the same, so
+the second pair is the noise floor of a render: 0.0015 on the lit edge, 0.001 on the fog.
+
+## Consequences of the amendment
+
+- `PianoKeysTests`: a soft passage's glints are `passageFloor` of a loud one's at the same struck
+  strength, and a passage between them between; in one passage notes struck at 0.5 and 0.7 stay in
+  the ratio of their sizes; the size eases over seconds (a quarter second after a drop from loud to
+  soft it is within 10% of loud, ten seconds on at the floor); a held piano keeps its size at a soft
+  level. Mutations seen failing: `passageFloor` at 1, the confidence left out of the share, no
+  easing.
+- `PianoGlintsMeasure` reads `VISUALIZER_PIANO_WINDOW`, and with it the whole track's and each
+  window's level candidates.
+- Open: whether a soft real piano's glints should shrink too (above); the line and the kinds of
+  answer (the owner's other note that morning, item 23 part 3's leftovers).

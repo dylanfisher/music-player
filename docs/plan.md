@@ -827,11 +827,16 @@ item's results:
     - The tracks are in the corpus, ids 39 to 43, and Chubrub's note is a window of id 27
       (ADR 0273, amended 2026-12-17), so each fix is rendered at these moments.
     - **Order, the run restarted 2026-12-17:** the piano's size by the passage's level and A
-      cast for each track off by default (small, first); the ring of 7's collapse (built,
+      cast for each track off by default (built, to review); the ring of 7's collapse (built,
       to review); item 23 part 3's leftovers with the kick thrown each particle its own way;
       a change of look eased; swimmers that feel the body; the snare's partial scatter; the
       bound's shape; the piano's answers on the form's structure; the drop not heard on
       Chubrub; more ways to show stereo (item 16).
+    - **The piano's size by the passage's level: built, 2026-12-17 (to review).** A glint's
+      light is scaled by the share of the full size the director's intensity gives, 0.35 where
+      it is under 0.05 to 1 over 0.5, eased over 2 s, so "Kotilainen" at 1:34.5 glints at 0.35
+      of its size and a held piano keeps its own (ADR 0432, amended). The owner's call: a soft
+      real piano's glints shrink too only if the held piano's lift of the share comes out.
     - **A cast for each track off by default: built, 2026-12-17.** The panel's switch
       (`Tune.trackCast`, read by `Director.castInUse`) starts off, so the director picks from
       every formation, palette and camera move, and the key leads to its own hue; on gives the

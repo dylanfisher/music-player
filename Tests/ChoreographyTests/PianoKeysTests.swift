@@ -144,4 +144,76 @@ import simd
         let pushed = keys.step(heard(SIMD8(64, 0.8, 60, 0.3, 0, 0, 0, 0)), dt: dt, amount: 1)
         #expect(abs(pushed[6] / whole - 0.25) < 0.01, "moved down at \(pushed[6] / whole)")
     }
+
+    /// The newest note's light after 20 s of `played` on a track its lead carries, the piano's
+    /// own confidence at `piano`, the passage's level at `level` throughout.
+    static func light(
+        level: Float, piano: Float = 0, strength: Float = 0.6, seconds: Float = 20
+    ) -> Float {
+        let dt: Float = 1.0 / 60
+        var keys = PianoKeys()
+        var glints = SIMD16<Float>.zero
+        for _ in 0..<Int(seconds / dt) {
+            keys.hear(lead: 0.6, drums: false)
+            glints = keys.step(
+                LiveFeatures(
+                    bands: .zero, level: 0.4, onsets: .zero, isTapped: true,
+                    notes: SIMD8(60, strength, 0, 0, 0, 0, 0, 0), piano: piano),
+                dt: dt, amount: 1, level: level)
+        }
+        return glints[2]
+    }
+
+    /// A soft passage glints smaller than a loud one at the same struck strength, `passageFloor`
+    /// of its size, and a passage between them between; notes of like strength in one passage
+    /// glint alike, whatever the passage: a note at 0.7 is 0.91 of a full one's, at 0.5 0.85.
+    /// Mutations: the level not read (the sizes are equal); `passageFloor` at 1 (equal); the
+    /// light by the strength squared (the ratio at 0.7 over 0.5 is 1.96).
+    @Test func aSoftPassageGlintsSmallerThanALoudOne() {
+        let (soft, middle, loud) = (
+            Self.light(level: 0), Self.light(level: 0.28), Self.light(level: 1)
+        )
+        #expect(loud > 0.5, "\(loud)")
+        #expect(abs(soft / loud - PianoKeys.passageFloor) < 0.01, "\(soft) of \(loud)")
+        #expect(middle > soft * 1.2 && middle < loud * 0.9, "\(soft), \(middle), \(loud)")
+        for level: Float in [0, 1] {
+            let (low, high) = (
+                Self.light(level: level, strength: 0.5), Self.light(level: level, strength: 0.7)
+            )
+            #expect(abs(high / low - 0.91 / 0.85) < 0.01, "level \(level): \(low), \(high)")
+        }
+    }
+
+    /// The size follows the passage over seconds, not note by note: a level that drops from
+    /// loud to soft moves the glint a little in the next quarter second and all the way within
+    /// ten seconds. Mutation: no easing (`passage = passageAim`), which moves it at once.
+    @Test func theSizeFollowsThePassageOverSeconds() {
+        let dt: Float = 1.0 / 60
+        var keys = PianoKeys()
+        let note = LiveFeatures(
+            bands: .zero, level: 0.4, onsets: .zero, isTapped: true,
+            notes: SIMD8(60, 0.6, 0, 0, 0, 0, 0, 0), piano: 0)
+        func run(_ seconds: Float, level: Float) -> Float {
+            var glints = SIMD16<Float>.zero
+            for _ in 0..<Int(seconds / dt) {
+                keys.hear(lead: 0.6, drums: false)
+                glints = keys.step(note, dt: dt, amount: 1, level: level)
+            }
+            return glints[2]
+        }
+        let loud = run(20, level: 1)
+        let soon = run(0.25, level: 0)
+        let late = run(10, level: 0)
+        #expect(soon > loud * 0.9, "\(soon) a quarter second after \(loud)")
+        #expect(abs(late / loud - PianoKeys.passageFloor) < 0.01, "\(late) of \(loud)")
+    }
+
+    /// Where the piano's own confidence holds, the notes' strengths carry the dynamics and the
+    /// glints keep their size in a soft passage. Mutation: the confidence left out of the
+    /// share (a held piano's glints shrink too).
+    @Test func aHeldPianoKeepsItsGlintsInASoftPassage() {
+        let loud = Self.light(level: 1, piano: 0.9)
+        let soft = Self.light(level: 0, piano: 0.9)
+        #expect(soft / loud > 0.97, "\(soft) of \(loud)")
+    }
 }

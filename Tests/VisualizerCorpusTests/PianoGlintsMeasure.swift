@@ -13,6 +13,10 @@ import Testing
 /// answered it: the glints as they were before ADR 0432 (`Before`), the director's glints now,
 /// and a mid onset's shell at its orb (ADR 0246), to
 /// `.build/visualizer-corpus/piano-glints.txt`. No GPU; the copies are read only.
+/// `VISUALIZER_PIANO_WINDOW` (`from-to` seconds, comma-separated) leaves the generated pieces
+/// out and adds, for each track, how the glints and the candidates for a passage's level
+/// (intensity, fast intensity, the analysis's level, the traits) read over the whole track and
+/// in each window (ADR 0432, amended 2026-12-17).
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PIANO"] != nil), .largeStack)
 struct PianoGlintsMeasure {
     static let framesPerSecond = 120.0
@@ -29,12 +33,21 @@ struct PianoGlintsMeasure {
         var glint: Float
         /// A mid shell's size started this frame, 0 for none.
         var shell: Float
+        /// The director's intensity, the passage's level (ADR 0432, amended).
+        var intensity: Float = 0
+        /// The analysis's level and the fast intensity, the other candidates for the level.
+        var level: Float = 0
+        var fast: Float = 0
+        var traits = SIMD4<Float>.zero
+        var onsets: Float = 0
     }
 
     @Test func measure() throws {
         guard let asked = ProcessInfo.processInfo.environment["VISUALIZER_PIANO"] else { return }
         var report = ""
-        for (name, dense) in [("fixture", false), ("dense fixture", true)] {
+        let fixtures =
+            ProcessInfo.processInfo.environment["VISUALIZER_PIANO_WINDOW"] == nil
+        for (name, dense) in [("fixture", false), ("dense fixture", true)] where fixtures {
             let fixture = PianoFixture.piece(seconds: 60, dense: dense)
             let analyzer = LiveAnalyzer()
             var fed = 0
@@ -65,6 +78,7 @@ struct PianoGlintsMeasure {
                     rate: loaded.cache.framesPerSecond
                 ) { $0 <= features.count ? features[$0 - 1] : nil }
                 report += "\(track.id):\n" + Self.summary(frames, played: nil)
+                report += Self.windows(frames)
             }
         }
         print(report)
@@ -88,7 +102,7 @@ struct PianoGlintsMeasure {
         let dt = Float(1 / rate)
         _ = try DirectorTimeline.run(
             track: track, seed: seed, map: map, framesPerSecond: rate,
-            observe: { seconds, direction, _ in
+            observe: { seconds, direction, trace in
                 // The mid shell as `FlockEvents.follow` starts it.
                 sinceShell += dt
                 var shell: Float = 0
@@ -105,7 +119,12 @@ struct PianoGlintsMeasure {
                     Frame(
                         seconds: seconds, notes: heard.notes, piano: heard.piano,
                         midOnset: heard.onsets.y, before: 24 * before.step(heard, dt: dt),
-                        glint: 24 * direction.glints[2], shell: shell))
+                        glint: 24 * direction.glints[2], shell: shell,
+                        intensity: trace.intensity, level: heard.level, fast: trace.fast,
+                        traits: SIMD4(
+                            trace.traits.hardness, trace.traits.pace, trace.traits.drops,
+                            trace.traits.calm),
+                        onsets: heard.onsets.x + heard.onsets.y + heard.onsets.z))
             },
             features: { frame in
                 let next = try features(frame)
@@ -207,6 +226,58 @@ struct PianoGlintsMeasure {
         text += line("glint before (light 2 or more)", \.before, visible: 2)
         text += line("glint now (light 2 or more)", \.glint, visible: 2)
         text += line("mid shell", \.shell, visible: 1e-6)
+        return text
+    }
+
+    /// The glints in the windows `VISUALIZER_PIANO_WINDOW` names (`from-to` in seconds,
+    /// comma-separated): the light of the notes struck at 0.4 or more in each, before ADR 0432
+    /// and now, and the intensity there.
+    static func windows(_ frames: [Frame]) -> String {
+        let asked = ProcessInfo.processInfo.environment["VISUALIZER_PIANO_WINDOW"] ?? ""
+        var text = ""
+        if !asked.isEmpty {
+            let later = frames.filter { $0.seconds > 10 }
+            for (name, values) in [
+                ("intensity", later.map(\.intensity)), ("fast intensity", later.map(\.fast)),
+                ("level", later.map(\.level)),
+            ] {
+                text += String(
+                    format:
+                        "  whole track %@: p10 %.2f p25 %.2f p50 %.2f p75 %.2f p90 %.2f max %.2f\n",
+                    name, at(values, 0.1), at(values, 0.25), at(values, 0.5), at(values, 0.75),
+                    at(values, 0.9), at(values, 1))
+            }
+        }
+        for window in asked.split(separator: ",") {
+            let ends = window.split(separator: "-").compactMap { Double(String($0)) }
+            guard ends.count == 2 else { continue }
+            let inside = frames.filter { $0.seconds >= ends[0] && $0.seconds < ends[1] }
+            let notes = heard(inside).filter { $0.strength >= 0.4 }
+            let intensity = inside.map(\.intensity)
+            let (level, fast) = (inside.map(\.level), inside.map(\.fast))
+            let mean = { (values: [Float]) in values.reduce(0, +) / Float(max(values.count, 1)) }
+            text += String(
+                format: "  window %@ s: traits hardness %.2f pace %.2f drops %.2f calm %.2f; "
+                    + "onsets mean %.2f\n",
+                String(window), mean(inside.map { $0.traits[0] }),
+                mean(inside.map { $0.traits[1] }),
+                mean(inside.map { $0.traits[2] }), mean(inside.map { $0.traits[3] }),
+                mean(inside.map(\.onsets)))
+            text += String(
+                format: "  window %@ s: level mean %.2f p10 %.2f p90 %.2f; fast intensity mean "
+                    + "%.2f p10 %.2f p90 %.2f\n",
+                String(window), level.reduce(0, +) / Float(max(inside.count, 1)),
+                at(level, 0.1), at(level, 0.9), fast.reduce(0, +) / Float(max(inside.count, 1)),
+                at(fast, 0.1), at(fast, 0.9))
+            text += String(
+                format:
+                    "  window %@ s: %d notes of strength 0.4 or more, intensity mean %.2f p10 %.2f "
+                    + "p90 %.2f; light before p50 %.1f p90 %.1f, now p50 %.1f p90 %.1f\n",
+                String(window), notes.count, intensity.reduce(0, +) / Float(max(inside.count, 1)),
+                at(intensity, 0.1), at(intensity, 0.9), at(notes.map(\.before), 0.5),
+                at(notes.map(\.before), 0.9), at(notes.map(\.glint), 0.5),
+                at(notes.map(\.glint), 0.9))
+        }
         return text
     }
 

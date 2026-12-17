@@ -25,6 +25,17 @@ struct PianoKeys {
     /// `faintest` is a ringing note's partial, not a note, and doesn't glint.
     static let sizes: ClosedRange<Float> = 0.7...1
     static let faintest: Float = 0.1
+    /// How far a glint's size follows the passage's level (ADR 0432, amended 2026-12-17): the
+    /// director's intensity, from `passageFloor` of the full size where it is under
+    /// `passageLevels.lowerBound` to the whole where it is over the upper, eased over
+    /// `passageSeconds`, so a soft, washed-out passage glints small and gently and a strong
+    /// one at full size, and notes of like strength in one passage still glint alike. Where
+    /// the analysis holds the track piano-like (`confidence`) the notes' own strengths carry
+    /// the dynamics and the glints keep their size: only a track a lead carries is sized by
+    /// the passage.
+    static let passageFloor: Float = 0.35
+    static let passageLevels: ClosedRange<Float> = 0.05...0.5
+    static let passageSeconds: Float = 2
     /// How far a lane's strength must rise in a frame for its key to count as struck again.
     static let restrike: Float = 0.05
 
@@ -42,6 +53,10 @@ struct PianoKeys {
     private(set) var key: Float = 0
     /// Dynamic brightness lift during loud or solo piano passages, 1 to `maxLift`, eased.
     private(set) var lift: Float = 1
+    /// The share of the full size the passage's level allows, `passageFloor` to 1, eased,
+    /// before a held piano's confidence lifts it to the whole.
+    private(set) var passage: Float = 1
+    private var passageHeard = false
     private var on = false
     private var sureFor: Float = 0
     private var unsureFor: Float = 0
@@ -56,6 +71,7 @@ struct PianoKeys {
     /// waits for the next, and a lane's key is struck anew. The glints ease on.
     mutating func restart() {
         struck = false
+        passageHeard = false
         heard.removeAll()
         strikes.removeAll()
     }
@@ -75,8 +91,11 @@ struct PianoKeys {
     }
 
     /// The glints for a frame of `dt` with `features`, at `amount`, Piano Notes' value: four
-    /// of x, y, from -1 to 1 across and up the frame, and light, 0 for none, then 0.
-    mutating func step(_ features: LiveFeatures, dt: Float, amount: Float) -> SIMD16<Float> {
+    /// of x, y, from -1 to 1 across and up the frame, and light, 0 for none, then 0. `level` is
+    /// the passage's, the director's intensity (`passageLevels`).
+    mutating func step(
+        _ features: LiveFeatures, dt: Float, amount: Float, level: Float = 1
+    ) -> SIMD16<Float> {
         sureFor = features.piano >= Self.sure ? sureFor + dt : 0
         unsureFor = features.piano < Self.unsure ? unsureFor + dt : 0
         if !on && sureFor >= Self.enterSeconds { on = true }
@@ -90,6 +109,14 @@ struct PianoKeys {
             on && features.piano >= 0.7 && features.onsets.x < 0.25 ? Float(1) : Float(0)
         let liftTarget = 1 + (Self.maxLift - 1) * max(loudLift, soloLift)
         lift += (liftTarget - lift) * SongCues.share(dt, Self.liftSeconds)
+        let passageAim =
+            Self.passageFloor
+            + (1 - Self.passageFloor) * TrackCharacter.smooth(level, Self.passageLevels)
+        passage =
+            passageHeard
+            ? passage + (passageAim - passage) * SongCues.share(dt, Self.passageSeconds)
+            : passageAim
+        passageHeard = true
         if features.isTapped,
             let strongest = (0..<4).max(by: {
                 features.notes[2 * $0 + 1] < features.notes[2 * $1 + 1]
@@ -106,6 +133,7 @@ struct PianoKeys {
         let lanes = hearLanes(features)
         var glints = SIMD16<Float>.zero
         guard weight > 0.001, features.isTapped else { return glints }
+        let share = passage + (1 - passage) * confidence
         for (lane, heard) in lanes.enumerated() {
             guard heard.now > 0, heard.struck >= Self.faintest else { continue }
             let place = PitchMap.place(of: heard.key)
@@ -116,7 +144,7 @@ struct PianoKeys {
                 Self.sizes.lowerBound + (Self.sizes.upperBound - Self.sizes.lowerBound)
                 * min(heard.struck, 1)
             let fade = min(heard.now / heard.struck, 1)
-            glints[4 * lane + 2] = amount * weight * lift * size * fade * fade
+            glints[4 * lane + 2] = amount * weight * lift * size * share * fade * fade
         }
         return glints
     }
