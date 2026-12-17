@@ -975,7 +975,7 @@ package struct Director {
         direction.color = colorist.step(
             features, dt: dt, calm: shown.calm, keyColor: base.float(.keyColor),
             timbreColor: base.float(.timbreColor), elementColor: base.float(.elementColor))
-        direction.glints = piano.step(features, dt: dt, amount: base.float(.pianoNotes))
+        stepPiano(&direction, features: features, dt: dt, base: base)
         stepLeads(features, direction, entered: planned.entered != nil, began: began, dt: dt)
         direction.baseHue = leadHue(direction, base: base, dt: dt)
         direction.hueFree = hueLead.free

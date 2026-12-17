@@ -5,9 +5,10 @@ import simd
 /// A piano's struck notes as glints in the flock (ADR 0253, ADR 0266): each of the analysis's
 /// last four notes lights and gently pushes the particles around its key's place on the frame
 /// (`PitchMap`), low keys left and low, high keys right and high, as bright as the note was
-/// struck and fading as it decays. They come in only once the analysis has held the track
-/// piano-like for `enterSeconds`, and go once it hasn't for `leaveSeconds`, easing over
-/// `fadeSeconds`, and lift smoothly during loud or solo-piano phrases. Values in, values out.
+/// struck, within `sizes`, and fading as it decays. They come in once the analysis has held the
+/// track piano-like for `enterSeconds`, or while one voice carries it (ADR 0432), and go once
+/// neither holds, the first for `leaveSeconds`, easing over `fadeSeconds`, and lift smoothly
+/// during loud or solo-piano phrases. Values in, values out.
 struct PianoKeys {
     /// The piano confidence over which the track counts as piano-like, and under which it
     /// doesn't.
@@ -19,6 +20,13 @@ struct PianoKeys {
     static let liftSeconds: Float = 1.5
     /// Peak extra glint multiplier during loud or solo piano passages.
     static let maxLift: Float = 1.8
+    /// A glint's size by its note's strength as it was struck (ADR 0432): a narrow range, so
+    /// notes of like strength glint alike and a soft one still shows. A note struck under
+    /// `faintest` is a ringing note's partial, not a note, and doesn't glint.
+    static let sizes: ClosedRange<Float> = 0.7...1
+    static let faintest: Float = 0.1
+    /// How far a lane's strength must rise in a frame for its key to count as struck again.
+    static let restrike: Float = 0.05
 
     /// How far the glints are in, 0 to 1, eased.
     private(set) var weight: Float = 0
@@ -37,10 +45,34 @@ struct PianoKeys {
     private var on = false
     private var sureFor: Float = 0
     private var unsureFor: Float = 0
+    /// Whether one voice carries the track (ADR 0432): its lead sure, no kick heard.
+    private(set) var carried = false
+    /// The four lanes as the last frame heard them: each key, its strength then, and its
+    /// strength when it was struck; and the last four strikes, the newest first.
+    private var heard: [(key: Float, now: Float, struck: Float)] = []
+    private var strikes: [(key: Float, strength: Float)] = []
 
     /// A change of track or a seek: the notes struck say nothing of what comes, so the hue
-    /// waits for the next. The glints ease on.
-    mutating func restart() { struck = false }
+    /// waits for the next, and a lane's key is struck anew. The glints ease on.
+    mutating func restart() {
+        struck = false
+        heard.removeAll()
+        strikes.removeAll()
+    }
+
+    /// Whether one voice carries the track, from its lead's confidence, `lead` (the piano's,
+    /// the melody's or the reading's solo instrument, whichever is surest), and whether kicks
+    /// are heard: in over `sure`, out under `unsure` or at a kick. A carried track keeps the
+    /// glints on through a fast run that drops the piano's own confidence.
+    mutating func hear(lead: Float, drums: Bool) {
+        if drums {
+            carried = false
+        } else if lead >= Self.sure {
+            carried = true
+        } else if lead < Self.unsure {
+            carried = false
+        }
+    }
 
     /// The glints for a frame of `dt` with `features`, at `amount`, Piano Notes' value: four
     /// of x, y, from -1 to 1 across and up the frame, and light, 0 for none, then 0.
@@ -49,7 +81,7 @@ struct PianoKeys {
         unsureFor = features.piano < Self.unsure ? unsureFor + dt : 0
         if !on && sureFor >= Self.enterSeconds { on = true }
         if on && unsureFor >= Self.leaveSeconds { on = false }
-        let target: Float = on && amount > 0 ? 1 : 0
+        let target: Float = (on || carried) && amount > 0 ? 1 : 0
         weight += (target - weight) * SongCues.share(dt, Self.fadeSeconds)
         confidence += ((on ? 1 : 0) - confidence) * SongCues.share(dt, Self.fadeSeconds)
         // Lift piano glints further on loud passages or sparse solo-piano phrases, easing back.
@@ -71,17 +103,51 @@ struct PianoKeys {
                 : note
             struck = true
         }
+        let lanes = hearLanes(features)
         var glints = SIMD16<Float>.zero
         guard weight > 0.001, features.isTapped else { return glints }
-        for lane in 0..<4 {
-            let strength = features.notes[2 * lane + 1]
-            guard strength > 0 else { continue }
-            let place = PitchMap.place(of: features.notes[2 * lane])
+        for (lane, heard) in lanes.enumerated() {
+            guard heard.now > 0, heard.struck >= Self.faintest else { continue }
+            let place = PitchMap.place(of: heard.key)
             glints[4 * lane] = place.x
             glints[4 * lane + 1] = place.y
-            // Squared, so a soft note is a faint glint and a hard one stands out.
-            glints[4 * lane + 2] = amount * weight * lift * strength * strength
+            // Its size by how hard it was struck, and fading as the note decays, squared.
+            let size =
+                Self.sizes.lowerBound + (Self.sizes.upperBound - Self.sizes.lowerBound)
+                * min(heard.struck, 1)
+            let fade = min(heard.now / heard.struck, 1)
+            glints[4 * lane + 2] = amount * weight * lift * size * fade * fade
         }
         return glints
+    }
+
+    /// The four lanes of `features`, each with the strength its key was struck at. A note is
+    /// struck when the first lane's key changes, its strength rises by `restrike`, or the
+    /// second lane takes the first's key from another (the lanes shifted for a note of the
+    /// same key); the strikes then shift down the lanes as the notes do.
+    private mutating func hearLanes(_ features: LiveFeatures) -> [(
+        key: Float, now: Float, struck: Float
+    )] {
+        let lanes = (0..<4).map { (key: features.notes[2 * $0], now: features.notes[2 * $0 + 1]) }
+        let before = heard
+        let first = before.first
+        let shifted =
+            before.count > 1 && lanes[1].key == before[0].key && before[1].key != before[0].key
+        if lanes[0].now > 0,
+            first == nil || lanes[0].key != first!.key
+                || lanes[0].now > first!.now + Self.restrike || shifted
+        {
+            strikes.insert((lanes[0].key, lanes[0].now), at: 0)
+            if strikes.count > 4 { strikes.removeLast() }
+        }
+        let made = lanes.enumerated().map { lane, heard in
+            let strike =
+                lane < strikes.count && strikes[lane].key == heard.key
+                ? strikes[lane].strength : heard.now
+            return (key: heard.key, now: heard.now, struck: max(strike, heard.now))
+        }
+        heard = features.isTapped ? made : []
+        if !features.isTapped { strikes.removeAll() }
+        return made
     }
 }
