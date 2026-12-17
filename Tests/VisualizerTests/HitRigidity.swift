@@ -23,6 +23,8 @@ import simd
 /// 0398). `VISUALIZER_RIGID_FRAMES`, frames after the event joined by commas, sets the strip's
 /// frames. `VISUALIZER_SNARE_SPRAY=<scheme>,<size>,<spread>,<turn in degrees>` holds the
 /// snare's spray (ADR 0430) at that draw in both runs, its files named by it too.
+/// `VISUALIZER_CORPUS_TUNE`, `name=value` pairs split by commas, sets those levers in both runs,
+/// for a lever's before and after.
 extension HitStills {
     /// An answer whose move is measured: the values that make it, at 0 in the second run, and
     /// whether it starts in a step of `direction`, given whether it did in the step before.
@@ -93,6 +95,8 @@ extension HitStills {
             features = CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps)
             (map, track, seed) = (loaded.cache.map, loaded.identity, loaded.seed)
         }
+        let tuning = try SnapshotMoment.tuned(
+            TuningValues(), Self.environment["VISUALIZER_CORPUS_TUNE"] ?? "")
         let asked =
             Self.environment["VISUALIZER_HIT_AT"].flatMap(Double.init) ?? (id == "bar" ? 10 : 30)
         // The event's first frame at or after `asked`, by a run that draws nothing.
@@ -100,7 +104,7 @@ extension HitStills {
             var start: Int?
             var before = true
             let probe = try CorpusRender(
-                particles: Self.particles, track: track, seed: seed, map: map)
+                particles: Self.particles, track: track, seed: seed, map: map, tuning: tuning)
             _ = try probe.run(
                 features: features, framesPerSecond: Self.fps, last: last,
                 draws: { _ in draws }, holds: { _ in draws },
@@ -132,7 +136,7 @@ extension HitStills {
         var values = ""
         func run(off: Bool) throws -> (positions: [[SIMD3<Float>]], strip: [(Int, [Float])]) {
             let render = try CorpusRender(
-                particles: Self.particles, track: track, seed: seed, map: map)
+                particles: Self.particles, track: track, seed: seed, map: map, tuning: tuning)
             var positions: [[SIMD3<Float>]] = []
             var strip: [(Int, [Float])] = []
             var started = false
