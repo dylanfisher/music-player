@@ -37,7 +37,8 @@ import Testing
 ///   `VISUALIZER_CORPUS_THINNING`, the density field's thinning (`FeatureScale`);
 ///   `VISUALIZER_CORPUS_BURST`, a second into the track a whole burst is fired at.
 ///   `VISUALIZER_CORPUS_TUNE`, `name=value` pairs split by commas, sets those settings over
-///   each snapshot's own, so a before and after of a lever render the same moments.
+///   each snapshot's own, so a before and after of a lever render the same moments; over the
+///   panel's for a `full` run too.
 ///
 /// The results go under `.build/visualizer-corpus/`, or `VISUALIZER_CORPUS_OUT`.
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated; `VISUALIZER_CORPUS_FOLDER` another
@@ -271,6 +272,8 @@ struct CorpusRenderTests {
         let last = Self.environment["VISUALIZER_CORPUS_SECONDS"].flatMap(Double.init).map {
             Int($0 * CorpusFull.framesPerSecond)
         }
+        let tuning = try SnapshotMoment.tuned(
+            TuningValues(), Self.environment["VISUALIZER_CORPUS_TUNE"] ?? "")
         return try tracks.map { track in
             let loaded = try Self.load(track, hash: hash, secondSeed: secondSeed)
             // The null: the next track in the manifest's onsets.
@@ -278,7 +281,8 @@ struct CorpusRenderTests {
             let other = manifest.tracks[(index + 1) % manifest.tracks.count]
             let null = try Self.load(other, hash: hash).cache
             let out = results.appendingPathComponent("\(track.id)/full", isDirectory: true)
-            let result = try CorpusFull.run(loaded, null: null, folder: out, last: last)
+            let result = try CorpusFull.run(
+                loaded, null: null, folder: out, last: last, tuning: tuning)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(result.picture.row).write(

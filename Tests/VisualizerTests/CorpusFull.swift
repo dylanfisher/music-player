@@ -28,12 +28,13 @@ enum CorpusFull {
     static func run(
         _ loaded: CorpusRun.Loaded, null: FeatureCache?, folder: URL,
         particles: Int = particles, framesPerSecond: Double = framesPerSecond,
-        last: Int? = nil
+        last: Int? = nil, tuning: TuningValues = TuningValues()
     ) throws -> Result {
         let started = Date()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let render = try CorpusRender(
             particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map,
+            tuning: tuning,
             memoryLog: folder.appendingPathComponent("memory.tsv", isDirectory: false))
         var picture = PictureRun(framesPerSecond: framesPerSecond, map: loaded.cache.map)
         let every = Int(descriptorSeconds * framesPerSecond)

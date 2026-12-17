@@ -161,14 +161,21 @@ struct SnapshotMoment: Equatable {
     /// of its own; throws naming a pair whose name or value the panel doesn't take.
     func tuned(_ pairs: String) throws -> SnapshotMoment {
         var moment = self
+        moment.tuning = try Self.tuned(tuning, pairs)
+        return moment
+    }
+
+    /// `tuning` with `pairs` over it, as `tuned(_:)` takes them; a full run's lever too.
+    static func tuned(_ tuning: TuningValues, _ pairs: String) throws -> TuningValues {
+        var tuning = tuning
         for pair in pairs.split(separator: ",") {
             let parts = pair.split(separator: "=", omittingEmptySubsequences: false)
             guard parts.count == 2, let tune = Tune(rawValue: String(parts[0])) else {
                 throw CorpusError.badSnapshot("VISUALIZER_CORPUS_TUNE's \(pair) names no setting")
             }
-            moment.tuning[tune] = try TuningValues.value(String(parts[1]), of: tune).get()
+            tuning[tune] = try TuningValues.value(String(parts[1]), of: tune).get()
         }
-        return moment
+        return tuning
     }
 
     /// The particles to draw: `given`, or the snapshot's own count, or the tier's, `tier`.
