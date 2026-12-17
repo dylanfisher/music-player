@@ -618,6 +618,23 @@ item's results:
     default by b01791bc), the `vocal` corpus mode (ADR 0323, 57fb339c) and the voice gate (ADR 0324,
     bbcc7fc0). The voice figure rarely shows: the detector almost never holds a voice on real
     mixes.
+    **Open, asked for by the owner on 2026-12-17: more ways to show stereo.** The owner looked
+    at the stills of 2026-12-13 (`.build/item16/`) and asked why on and off look alike. The
+    analysis reads the image; nothing shows it. The orbs' lean and the spread (ADR 0320)
+    can't be seen, and the sideways force (ADR 0322) is near nothing on a usual master, whose
+    low and mid bands sit in the centre, and empties the frame on a wide one. A still is also
+    a poor judge of a thing that moves from side to side. To look into, each as a prototype
+    behind a lever and judged on a strip of frames or a recording, not one still:
+    - **Light by side:** a panned hit lights or sparkles its side of the body (by a
+      particle's place along the camera's right, weighted by its band's pan), no force.
+    - **Colour by side:** the two sides take a small hue or warmth offset by the width, so a
+      wide mix reads as two-toned and a mono one as it does now.
+    - **Hits by side:** a hat's, a snare's or a note's answer starts from the side it is
+      panned to (the snare's spray, ADR 0430, and the glints already take a place).
+    - **Why a wide mix darkens the frame** under ADR 0322's force: the flock leaving the
+      camera's framing, or the field's light per cell falling as it thins. Not read yet.
+    - Which tracks to judge on: the corpus's widest and most panned passages, found from the
+      cached stereo measure, with one near-mono track as the control.
 17. **The analysis's known gaps: landed** (ADR 0295; 6/8 b1683c34, the meter's confidence
     fb24bce8, a riff on beat 3 c98cf57b; slow tracks doubled, ADR 0364, 4bfe4b82, ff301dfb), plus
     a snare struck alone no longer read as a kick (ADR 0296, 30d734aa).
