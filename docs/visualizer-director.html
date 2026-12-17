@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the director plans a track</title>
+<style>
+  :root {
+    --bg: #101216; --panel: #181b21; --line: #2a2f38; --text: #e6e8ec; --dim: #9aa3b2;
+    --intro: #3b4a66; --build: #b7791f; --drop: #d1495b; --main: #2f855a; --break: #5a67d8;
+    --outro: #4a5568; --accent: #7dd3fc; --warn: #f6ad55;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f6f7f9; --panel: #fff; --line: #d9dde3; --text: #1b1f27; --dim: #5b6472;
+      --accent: #0369a1; --warn: #b45309; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  p { margin: 0 0 10px; } .dim { color: var(--dim); } small, .src { color: var(--dim); font-size: 12px; }
+  code { font: 12px ui-monospace, Menlo, monospace; background: var(--line); padding: 1px 5px;
+    border-radius: 4px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 16px 0 0; font-size: 13px; }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-items: stretch; }
+  .flow > div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px; position: relative; }
+  .flow > div:not(:last-child)::after { content: "→"; position: absolute; right: -11px; top: 40%;
+    color: var(--dim); z-index: 1; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 16px; }
+  .card ul, .card ol { margin: 6px 0 0; padding-left: 18px; } li { margin: 3px 0; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line);
+    vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); }
+  tr:last-child td { border-bottom: 0; }
+  .lever { display: inline-block; border: 1px solid var(--line); border-radius: 999px;
+    padding: 0 8px; font-size: 12px; white-space: nowrap; margin: 1px 2px 1px 0; }
+  .off { color: var(--warn); border-color: var(--warn); }
+  .tag { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+  svg { width: 100%; height: auto; display: block; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { fill: var(--text); font: 11px -apple-system, sans-serif; }
+  svg .lab { fill: var(--dim); } svg .rule { stroke: var(--line); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; margin: 8px 0 0; }
+  .note { border-left: 3px solid var(--warn); padding: 6px 12px; background: var(--panel);
+    border-radius: 0 8px 8px 0; margin: 10px 0; font-size: 13.5px; }
+  @media (max-width: 800px) { .flow { grid-template-columns: 1fr; }
+    .flow > div::after { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<h1>How the director plans a track</h1>
+<p class="dim">What the visualizer reads from the music, what it decides from it, and why the
+picture changes when it does. Written from the code on <code>phase/99-visualizer</code>.
+Last checked 2026-12-17 at <code>b38de355</code>. A commit that changes the director updates
+this page.</p>
+<nav>
+  <a href="#flow">The chain</a><a href="#timeline">A track, start to end</a>
+  <a href="#map">What is read ahead</a><a href="#live">What is heard live</a>
+  <a href="#looks">Looks</a><a href="#drops">Drops</a><a href="#events">Answers to events</a>
+  <a href="#camera">Camera</a><a href="#light">Light and colour</a>
+  <a href="#random">Randomness</a><a href="#rails">Guard rails</a>
+  <a href="#see">See it on a real track</a><a href="#gaps">Not built, known gaps</a>
+</nav>
+
+<h2 id="flow">The chain, audio to picture</h2>
+<div class="flow">
+  <div><h3>1. The map</h3><p class="dim">Read from the whole file ahead of time: beats, bars,
+    phrases, sections, drops, moments, character, voice / drums / bass.</p></div>
+  <div><h3>2. Live hearing</h3><p class="dim">Every frame, from the sound being played: kick,
+    snare, hat, level, 16 bands, notes, stereo, voice.</p></div>
+  <div><h3>3. The director</h3><p class="dim">One step a frame. Holds the clock, the plan,
+    the look, the camera, and answers each event.</p></div>
+  <div><h3>4. A direction</h3><p class="dim">A set of plain values: formation, palette, pull,
+    spread, speed, light, hue, kick wave, snare throw, camera.</p></div>
+  <div><h3>5. The renderer</h3><p class="dim">Turns those values into forces on the particles
+    and into light. Only forces move a particle.</p></div>
+</div>
+<p class="src" style="margin-top:8px">The director is <code>Director.step</code> in
+<code>Sources/Core/Choreography</code> (no Metal). The renderer is
+<code>Sources/Features/Visualizer</code>.</p>
+
+<h2 id="timeline">A track, start to end</h2>
+<p class="dim">A made-up track with one of everything, to show which mechanism acts where. The
+shapes are to scale in beats where the text gives a number; the track is not a real one.</p>
+<svg viewBox="0 0 1080 430" role="img" aria-label="Timeline of an example track">
+  <!-- columns: x from 110 to 1060 -->
+  <g>
+    <rect x="110" y="24" width="110" height="26" fill="var(--intro)"/>
+    <rect x="220" y="24" width="150" height="26" fill="var(--main)"/>
+    <rect x="370" y="24" width="110" height="26" fill="var(--break)"/>
+    <rect x="480" y="24" width="90" height="26" fill="var(--build)"/>
+    <rect x="570" y="24" width="250" height="26" fill="var(--drop)"/>
+    <rect x="820" y="24" width="130" height="26" fill="var(--main)"/>
+    <rect x="950" y="24" width="110" height="26" fill="var(--outro)"/>
+    <g fill="#fff" style="font-weight:600">
+      <text x="118" y="41" fill="#fff">intro</text><text x="228" y="41" fill="#fff">main</text>
+      <text x="378" y="41" fill="#fff">breakdown</text><text x="488" y="41" fill="#fff">build</text>
+      <text x="578" y="41" fill="#fff">drop</text><text x="828" y="41" fill="#fff">main (returns)</text>
+      <text x="958" y="41" fill="#fff">outro</text>
+    </g>
+    <text class="lab" x="10" y="41">Sections</text>
+  </g>
+  <!-- intensity -->
+  <text class="lab" x="10" y="92">Intensity</text>
+  <path d="M110 110 C160 108 190 96 220 84 L370 78 C385 110 400 112 480 108 C520 104 550 84 570 78 L570 62 L820 64 L820 80 L950 82 C1000 96 1040 110 1060 114"
+        fill="none" stroke="var(--accent)" stroke-width="2"/>
+  <line class="rule" x1="110" y1="120" x2="1060" y2="120"/>
+  <!-- look changes -->
+  <text class="lab" x="10" y="150">Look</text>
+  <g stroke="var(--text)" stroke-width="2">
+    <line x1="112" y1="136" x2="112" y2="158"/><line x1="220" y1="136" x2="220" y2="158"/>
+    <line x1="370" y1="136" x2="370" y2="158"/><line x1="570" y1="132" x2="570" y2="162" stroke="var(--drop)" stroke-width="3"/>
+    <line x1="820" y1="136" x2="820" y2="158"/><line x1="950" y1="136" x2="950" y2="158"/>
+  </g>
+  <g stroke="var(--dim)" stroke-width="1.5" stroke-dasharray="3 3">
+    <line x1="295" y1="140" x2="295" y2="156"/><line x1="695" y1="140" x2="695" y2="156"/>
+  </g>
+  <text x="116" y="174" class="lab">opening look</text>
+  <text x="224" y="174" class="lab">section's look</text>
+  <text x="290" y="190" class="lab">one axis, or a mingle</text>
+  <text x="574" y="174" class="lab">the drop brings its own</text>
+  <text x="824" y="174" class="lab">recalls the first main's look, one axis moved</text>
+  <line class="rule" x1="110" y1="198" x2="1060" y2="198"/>
+  <!-- drop envelope -->
+  <text class="lab" x="10" y="232">Drop</text>
+  <path d="M480 250 L570 216 L570 250 Z" fill="var(--build)" opacity=".7"/>
+  <rect x="570" y="210" width="40" height="40" fill="var(--drop)" opacity=".85"/>
+  <path d="M610 210 L650 250 L610 250 Z" fill="var(--drop)" opacity=".5"/>
+  <line x1="570" y1="204" x2="570" y2="256" stroke="var(--text)" stroke-width="2"/>
+  <text x="430" y="212" class="lab">gather, dim, slow</text>
+  <text x="560" y="270" class="lab">burst</text>
+  <text x="614" y="224">held 8 beats, falls over 8</text>
+  <line class="rule" x1="110" y1="278" x2="1060" y2="278"/>
+  <!-- drums -->
+  <text class="lab" x="10" y="308">Kick answer</text>
+  <g fill="var(--text)">
+    <g opacity=".45"><rect x="224" y="300" width="3" height="10"/><rect x="244" y="300" width="3" height="10"/><rect x="264" y="300" width="3" height="10"/><rect x="284" y="300" width="3" height="10"/><rect x="304" y="300" width="3" height="10"/><rect x="324" y="300" width="3" height="10"/><rect x="344" y="300" width="3" height="10"/></g>
+    <rect x="420" y="290" width="4" height="20" fill="var(--warn)"/>
+    <g><rect x="574" y="284" width="4" height="26"/><rect x="594" y="284" width="4" height="26"/><rect x="614" y="288" width="4" height="22"/><rect x="634" y="294" width="4" height="16"/></g>
+    <g opacity=".6"><rect x="654" y="298" width="3" height="12"/><rect x="674" y="298" width="3" height="12"/><rect x="694" y="298" width="3" height="12"/><rect x="714" y="298" width="3" height="12"/><rect x="734" y="298" width="3" height="12"/><rect x="754" y="298" width="3" height="12"/><rect x="774" y="298" width="3" height="12"/><rect x="794" y="298" width="3" height="12"/></g>
+    <g opacity=".45"><rect x="826" y="300" width="3" height="10"/><rect x="846" y="300" width="3" height="10"/><rect x="866" y="300" width="3" height="10"/><rect x="886" y="300" width="3" height="10"/><rect x="906" y="300" width="3" height="10"/><rect x="926" y="300" width="3" height="10"/></g>
+  </g>
+  <text x="392" y="326" class="lab">a lone kick hits harder</text>
+  <text x="574" y="326" class="lab">lifted after the drop</text>
+  <line class="rule" x1="110" y1="336" x2="1060" y2="336"/>
+  <!-- camera -->
+  <text class="lab" x="10" y="366">Camera</text>
+  <rect x="110" y="352" width="110" height="18" fill="var(--line)"/><text x="116" y="365">eased turns</text>
+  <rect x="220" y="352" width="150" height="18" fill="none" stroke="var(--dim)"/><text x="226" y="365">cuts on bar lines</text>
+  <rect x="370" y="352" width="110" height="18" fill="var(--line)"/><text x="376" y="365">holds</text>
+  <rect x="480" y="352" width="90" height="18" fill="var(--line)"/><text x="486" y="365">pushes in</text>
+  <rect x="570" y="352" width="40" height="18" fill="var(--line)"/><text x="574" y="365">held</text>
+  <rect x="610" y="352" width="210" height="18" fill="none" stroke="var(--dim)"/><text x="616" y="365">busiest cut patterns</text>
+  <rect x="820" y="352" width="130" height="18" fill="none" stroke="var(--dim)"/><text x="826" y="365">cuts</text>
+  <rect x="950" y="352" width="110" height="18" fill="var(--line)"/><text x="956" y="365">winds down</text>
+  <line class="rule" x1="110" y1="380" x2="1060" y2="380"/>
+  <text class="lab" x="10" y="406">Light</text>
+  <path d="M110 412 C160 410 200 402 220 398 L370 396 C390 408 420 410 480 408 L570 416 L570 388 L820 390 L950 396 C1000 404 1040 414 1060 418"
+        fill="none" stroke="var(--warn)" stroke-width="2"/>
+  <text x="486" y="402" class="lab">dims in the build</text>
+</svg>
+<div class="legend">
+  <span><span class="tag" style="background:var(--intro)"></span>intro</span>
+  <span><span class="tag" style="background:var(--main)"></span>main</span>
+  <span><span class="tag" style="background:var(--break)"></span>breakdown</span>
+  <span><span class="tag" style="background:var(--build)"></span>build</span>
+  <span><span class="tag" style="background:var(--drop)"></span>drop</span>
+  <span><span class="tag" style="background:var(--outro)"></span>outro</span>
+  <span>solid tick: new look · dashed tick: a change inside a section</span>
+</div>
+
+<h2 id="map">What is read ahead: the map</h2>
+<div class="grid">
+  <div class="card"><h3>When the director has it</h3>
+    <ul>
+      <li><b>No map yet:</b> it runs on live hearing alone. It counts its own beats and only
+        knows a breakdown or drop once it hears one.</li>
+      <li><b>An old map</b> (made by an earlier version of the analysis) stands in until the
+        new one is ready.</li>
+      <li><b>A partial map</b> arrives while a network file is still being fetched. The
+        director plans up to 10 s short of its end and runs live past that.</li>
+      <li><b>The whole map</b> comes in three steps: a first part, then the deep map, then
+        the sound layers. Each one rebuilds the plan from where the track is.</li>
+      <li>The next 2 tracks in the queue are mapped ahead.</li>
+    </ul></div>
+  <div class="card"><h3>What it holds, and what for</h3>
+    <ul>
+      <li><b>Beats, bars, phrases:</b> the clock. Looks change on phrase and bar lines.</li>
+      <li><b>Sections:</b> intro, build, breakdown, drop, main, outro, each with an
+        intensity and whether it returns to an earlier one.</li>
+      <li><b>Drops, ranked:</b> the largest gets the full burst, lesser ones 0.6 of it.
+        A fake drop is noted and fires nothing.</li>
+      <li><b>Moments:</b> stops, fills, risers, rolls, filter sweeps, the largest hit, a key
+        or tempo change, the fade's start, the last chord.</li>
+      <li><b>Character:</b> calm, hardness, pace, how much the track is led by drops.</li>
+      <li><b>Voice, drums, bass:</b> where each plays and drops out.</li>
+      <li><b>Sound names:</b> piano, crowd and others, a score per second.</li>
+    </ul></div>
+  <div class="card"><h3>The score</h3>
+    <p>Laid out once per map: when each section's look starts, which earlier section a
+    section returns to, a role per section (opening, rising, peak, after, ending), the
+    camera's pattern per section, and how the track ends (fade, last chord or cut).</p>
+    <p class="src">Stereo is not in the map: it is heard live only.</p></div>
+</div>
+
+<h2 id="live">What is heard live, each frame</h2>
+<table>
+  <tr><th>Heard</th><th>What it drives</th></tr>
+  <tr><td>Kick, snare, hat (each with a confidence)</td><td>The drum answers below. A kick
+    counts when the tracker's kick and a low onset fall within 30 ms.</td></tr>
+  <tr><td>Level and 16 bands</td><td>Intensity, which sets light, speed and how hard the
+    drums land. Mids make the flow finer, highs lengthen streaks.</td></tr>
+  <tr><td>Low onsets</td><td>The live beat clock, and small nudges (at most a quarter beat)
+    to the map's grid.</td></tr>
+  <tr><td>Notes and piano</td><td>Piano glints.</td></tr>
+  <tr><td>Pitch classes, melody, synth, sweep, accents</td><td>The lead voice: which part of
+    the music leads hue, shape, orbs and place.</td></tr>
+  <tr><td>Stereo pan and width</td><td>A wide mix widens the flock; orb groups lean toward
+    their pan.</td></tr>
+  <tr><td>Voice</td><td>The voice figure (off by default).</td></tr>
+  <tr><td>Silence for 2 s</td><td>Idle: the picture goes to sleep.</td></tr>
+</table>
+
+<h2 id="looks">Looks: what one is, when it changes, how it is picked</h2>
+<p>A look is a formation, a palette, a camera move, a brightness law and an arrangement of
+orbs. Each is picked separately.</p>
+<div class="grid">
+  <div class="card"><h3>When a look may change, first match wins</h3>
+    <ol>
+      <li>A takeover (after a big drop) ends on a phrase downbeat after 16 beats.</li>
+      <li>A look younger than 9 beats is held. So is one in the middle of a mingle.</li>
+      <li>A camera stay holds the look.</li>
+      <li>A soft look that has used up its time ends on the next bar downbeat.</li>
+      <li><b>With a map:</b> each section brings its look. A drop brings its own. A
+        section that returns brings back the earlier look with one thing moved. Inside a
+        long section a phrase downbeat changes it after 30 to 120 s (sooner on fast
+        music, never on calm).</li>
+      <li><b>Without a map:</b> every 64 beats; on hard music every phrase.</li>
+    </ol></div>
+  <div class="card"><h3>How much changes</h3>
+    <ul>
+      <li><b>New section, drop:</b> a new formation; palette, camera and brightness law each
+        with a 50% chance; orbs 40%.</li>
+      <li><b>A cut or a recall:</b> one of those, drawn at random.</li>
+      <li><b>New track:</b> everything, eased from the picture on screen over 2 to 3 bars.</li>
+      <li>The ease is one bar, longer on calm music, half on hard. <span class="lever off">too
+        fast: being reworked</span></li>
+      <li><b>Mingle:</b> a phrase change that marks no boundary blends the two looks inside
+        one flock over 8 bars.</li>
+    </ul></div>
+  <div class="card"><h3>What steers the pick</h3>
+    <ul>
+      <li><b>Character:</b> a calm track never gets a hard formation, a hard one never a
+        calm one. Until the character is measured, no hard formation.</li>
+      <li><b>Never</b> the current formation or the one before.</li>
+      <li><b>Soft looks</b> (ribbons, field, vortex, shells, cells) get 15 to 35% of a
+        track. On sharp music one holds at most 4 to 16 bars and is picked less.</li>
+      <li><b>Swimmers</b> are drawn with the look: 8 to 50% of looks, likelier on calm,
+        slow music.</li>
+      <li><b>A cast for each track</b> <span class="lever off">off by default</span>: when
+        on, a track keeps to 4 formations, 2 palettes and 2 camera moves.</li>
+    </ul></div>
+  <div class="card"><h3>Smaller changes between looks</h3>
+    <ul>
+      <li><b>Each phrase downbeat</b> fires one of: a hue jump, a spin flip, a flow flip, a
+        spread, a comet. Never the same twice running.</li>
+      <li><b>Each bar downbeat:</b> a small shock and a light accent when the music drives.</li>
+      <li><b>Calm drift:</b> on calm tracks the look changes slowly after about 4 minutes.</li>
+      <li><b>A clump</b> held 4 s is loosened, or broken by a comet.</li>
+    </ul></div>
+</div>
+
+<h2 id="drops">Drops</h2>
+<div class="grid">
+  <div class="card"><h3>Before: the build</h3>
+    <p>Over 8 beats before a drop (16 where drops lead the music), or from an earlier riser,
+    roll or filter sweep: the flock gathers, dims by half, slows by 30%, lines up and winds
+    about the line of sight. The camera pushes in. In a stop it holds its breath.</p></div>
+  <div class="card"><h3>On it: the burst</h3>
+    <p>Size 1 for the track's largest drop, 0.6 for lesser ones, ×1.4 on drop-led tracks. Each
+    drop draws one move: zoom, compress, cut, shatter, bands, morph or shockwave. The
+    gathered flock is thrown outward. Big drops can become a 16-beat takeover.</p></div>
+  <div class="card"><h3>After: the lift</h3>
+    <p>The drop's size is held whole for 8 beats and falls to nothing by beat 16. While it
+    lasts, kicks land up to 1.5× harder. Snare and hat answers stay out for 8 beats, the
+    kick wave for 2.</p></div>
+  <div class="card"><h3>Without a map</h3>
+    <p>A drop is only believed after a real peak, a steady kick, a breakdown of at least 2
+    beats, on a track that is not calm, and at most once in 32 beats. Otherwise it is a
+    small shock.</p>
+    <p>A track with no drops gets <b>arrivals</b>: a swell of spread, light and speed, up
+    over 1 s and gone in 6.</p></div>
+</div>
+
+<h2 id="events">Answers to musical events</h2>
+<table>
+  <tr><th>Event</th><th>What you see</th><th>Lever in the tuning panel (default)</th></tr>
+  <tr><td>Kick</td><td>A ring pushed out from the centre, and every particle thrown its own
+    way, out in 30 ms and back in about a quarter second. Sized by how hard the music
+    drives.</td><td><span class="lever">Kick wave 0.8</span><span class="lever">Kick throw
+    1</span><span class="lever">Kick thump 0.05</span></td></tr>
+  <tr><td>A lone kick in a quiet part</td><td>Hits harder than its level alone would give,
+    fading over half a beat.</td><td><span class="lever">Lone kick 1</span></td></tr>
+  <tr><td>Snare</td><td>Particles thrown sideways, each its own distance. The way it throws
+    (sides, steps, drift, around) is drawn with the look.</td><td><span class="lever">Snare
+    twist 0.8</span></td></tr>
+  <tr><td>Hat</td><td>A scattered share of particles jolts and lights, at most every 0.4 s.
+    Full light on hard tracks, a quarter otherwise.</td><td><span class="lever">Hat sparkle
+    0.8</span></td></tr>
+  <tr><td>No kick heard, steady beat</td><td>The body swells and settles once a beat, or
+    once every few beats, drawn with the look.</td><td><span class="lever">Pulse breath
+    1</span><span class="lever">Pulse period ×1</span><span class="lever">Breath on the
+    beat 1</span></td></tr>
+  <tr><td>Piano</td><td>Each of the last 4 notes lights and nudges particles at its key's
+    place: low keys left and low, high keys right and high. Smaller on soft passages. Only
+    while no kick is heard.</td><td><span class="lever">Piano notes 1</span></td></tr>
+  <tr><td>Bass drops out (8 s or more)</td><td>The flock thins and lifts away from its
+    centres.</td><td>none</td></tr>
+  <tr><td>Drums drop out, come back</td><td>Out: the pulse goes, the flock spreads. Back:
+    it tightens on the bar.</td><td>none</td></tr>
+  <tr><td>A voice enters</td><td>The flock gathers toward one figure.</td><td>none</td></tr>
+  <tr><td>Wide or panned mix</td><td>Width widens the flock; orb groups lean to their
+    side.</td><td><span class="lever">Stereo width spreads 1</span><span class="lever">Orbs
+    follow the pan 1</span><span class="lever off">Stereo pulls the sides 0</span></td></tr>
+  <tr><td>Swimmers (a look has them or not)</td><td>10 to 40% of particles leave the form
+    and swim as small cells. A kick or snare can shoot cells off.</td>
+    <td><span class="lever">Swimmers 1</span></td></tr>
+  <tr><td>Trails</td><td>Only a small share of particles draw long streaks (about 3% on slow
+    music, under 1% on fast); the rest stay sharp.</td><td><span class="lever">Tracers
+    0.03</span></td></tr>
+  <tr><td>Melody, voice</td><td>A few particles follow the melody's pitch; a loose cloud
+    follows the voice.</td><td><span class="lever off">Melody path 0</span><span
+    class="lever off">Voice figure 0</span></td></tr>
+</table>
+<p class="src" style="margin-top:8px">Anything holding the flock (a takeover, a drop's move)
+makes the drum answers give way to it.</p>
+
+<h2 id="camera">Camera</h2>
+<div class="grid">
+  <div class="card"><h3>Moves and cuts</h3>
+    <ul><li>Four moves, picked with the look: orbit, inside, push, above.</li>
+      <li>Hard music runs jump cuts locked to the beat, in runs of 16, 32 or 64 beats that
+        start on bar lines, then rests in proportion.</li>
+      <li>Other music gets tweens of 0.35 to 0.75 s, up to 10× slower on calm tracks.</li>
+      <li>With a map, each section has a pattern: early sections hold back, the peak is
+        busiest, a breakdown holds, a build creeps in.</li>
+      <li>Before the first drop: eased rotations, no cuts.</li></ul></div>
+  <div class="card"><h3>When it is held</h3>
+    <ul><li>Within 8 beats of a drop's burst.</li>
+      <li>While a build is preparing a drop.</li>
+      <li>While a look is younger than 9 beats.</li>
+      <li>After 10 cuts in 8 bars it stays 8 bars on a shape with a hard edge.</li>
+      <li>No camera move answers a kick.</li></ul>
+    <p><span class="lever">Camera cuts 0.5</span></p></div>
+</div>
+
+<h2 id="light">Light and colour</h2>
+<div class="grid">
+  <div class="card"><h3>Brightness</h3>
+    <ul><li>Follows intensity, up to ±1.5 stops. Quiet parts dim only a third as much.</li>
+      <li>Calm tracks are lifted so they are not dark.</li>
+      <li>A build dims by half; an arrival lifts 0.8 stop; an ending falls 1 stop.</li>
+      <li>A pump on the beat, capped at a third in a main part and a tenth when calm.</li>
+      <li>The share of near-white pixels is kept under 10%. No strobe.</li></ul></div>
+  <div class="card"><h3>Colour</h3>
+    <ul><li>The palette is part of the look.</li>
+      <li>Hue drifts round the wheel about every 150 s and jumps on phrase events and
+        drops.</li>
+      <li>It is pulled by the key, by how warm the sound is, and by whichever part leads
+        the music (piano, melody, riff, key, timbre).</li>
+      <li>HDR accents draw only when the screen has headroom.</li></ul></div>
+</div>
+
+<h2 id="random">Randomness</h2>
+<div class="grid">
+  <div class="card"><p>One seed per play, from the track and the time it started, so the same
+  track looks different each time. Tests seed with a fixed date so they repeat.</p>
+  <p>From it, separate streams: one per section (so a section's look depends only on the
+  seed and where it starts), one per drop (its move), and per look the pulse period, the
+  snare's throw and the swimmers. A new draw in one stream never moves another's picks.</p>
+  </div>
+</div>
+
+<h2 id="rails">Guard rails</h2>
+<div class="grid">
+  <div class="card"><ul>
+    <li><b>Only forces move a particle.</b> No draw-time offset, no warp of the frame.</li>
+    <li><b>No hit moves the body as one sheet:</b> each particle goes its own way.</li>
+    <li><b>Everything eases.</b></li>
+    <li>At most one burst in 32 beats.</li>
+    <li>Calm and hard looks never cross over.</li></ul></div>
+  <div class="card"><ul>
+    <li>Soft looks are capped on sharp music.</li>
+    <li>Flicker: the pump's cap, the hat's 0.4 s gap, the white ceiling.</li>
+    <li>Clumps: watched, loosened, and bounded in the long tests.</li>
+    <li>Intensity is capped by real loudness, so ambient tracks stay low.</li>
+    <li>The visualizer ignores Reduce Motion.</li></ul></div>
+</div>
+
+<h2 id="see">See it on a real track</h2>
+<div class="card">
+  <p>The director can be run over a corpus track without the GPU and writes what it decided,
+  line by line:</p>
+  <p><code>./scripts/visualizer-corpus timeline 43-traversable-wormhole-where-2d-meets-3d</code></p>
+  <p>It writes <code>.build/visualizer-corpus/&lt;id&gt;/director-log.txt</code>, with lines
+  such as <code>1:11.3 beat 204 burst: drop, size 1.0</code> or <code>look: torus,
+  section</code>, and <code>timeline.tsv</code>, two rows a second of intensity, formation,
+  palette, light, kick and camera. <code>./scripts/visualizer-corpus reading &lt;id&gt;</code>
+  draws the spectrogram, map and plan on one time axis.</p>
+  <p class="dim">In the app, the tuning panel's levers above each switch one mechanism: set
+  one to 0 to see the picture without it.</p>
+</div>
+
+<h2 id="gaps">Not built yet, and known gaps</h2>
+<div class="note"><b>Bass return</b> (the bass coming back inside a main section, as on
+Chubrub at 0:49): built, not landed. Today only a section classed as a drop gets a
+burst.</div>
+<div class="note"><b>A change of look eases too fast</b> (owner's note, 2026-12-17): being
+reworked.</div>
+<div class="note"><b>Swimmers and the body</b> share one simulation, but a swimmer skips the
+formation, the orbs and the hits. Work to make them interact is started.</div>
+<div class="note"><b>Queued:</b> the snare scattering only parts of the scene; a bound that is
+not always a sphere; piano answers that act on the form's structure; more ways to show
+stereo; a clumps rest that swaps a loose look in.</div>
+<div class="note"><b>An evolving director style</b> (plan item 25) is not built.</div>
+<div class="note"><b>Stale text in the code:</b> the help for Camera cuts describes an older
+model; the cast's notes say "4 formations" in one place and "3 or 4" in another.</div>
+<p class="src">Detail and reasons live in <code>docs/plan.md</code> section 99 and the decision
+records in <code>docs/decisions/</code> (0274 the deep map, 0313 the score, 0426 soft visits,
+0433 swimmers, 0434 trails, 0438 the picture follows the music).</p>
+</main>
+</body>
+</html>

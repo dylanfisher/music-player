@@ -65,6 +65,8 @@ app wires them to other features and to core. The visualizer goes one further: w
 lives in the Core module `Choreography`, with no Metal and no AppKit, and `Visualizer` keeps the
 renderer, the shaders and the windows, so a change to the director runs `ChoreographyTests`
 without the GPU lock ([ADR 0272](decisions/0272-the-directors-own-module-and-test-timing.md)).
+[How the director plans a track](visualizer-director.html) is the owner's overview of what the
+director reads, decides and answers: a commit that changes one of those updates that page.
 
 Tools sit beside app: they may import any tier but app, and nothing outside tools imports them, so
 test-only code can't end up in the shipped binary.
