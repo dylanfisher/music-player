@@ -759,52 +759,14 @@ import simd
                     || Formation.awaitingOrganicPass.contains($0)
             })
     func hardTechnoStaysTightWithoutCollapsing(_ formation: Formation) throws {
-        let made = try FlockRenderer(
-            device: FlockRenderer.systemDevice(), particleCount: 250_000)
-        made.tuning[.formation] = Formation.allCases.firstIndex(of: formation).map(Double.init)!
-        var shaping = AudioShaping()
-        var samples: [Float] = []
-        // The samples while no takeover is in the picture, the director's picks' too.
-        var framed: [Float] = []
-        // The flock's order then, every 2 s, with no field form up and under one.
-        var orders: [Float] = []
-        var fieldOrders: [Float] = []
-        let fps = 60.0
-        // Past two sections of 64 beats at 138 BPM, so each mood is seen.
-        // Each batch's Metal objects are freed in its own pool: kept to the end, the readbacks'
-        // and command buffers' grew the test past 8 GB.
-        for batch in 0..<Int(150 * fps / 30) {
-            try autoreleasepool {
-                let commands = try #require(made.makeCommandBuffer())
-                for step in 0..<30 {
-                    let time = Double(batch * 30 + step) / fps
-                    let features = shaping.features(
-                        live: DirectorTests.hard(time), mode: .live,
-                        smoothingSeconds: made.tuning[.audioSmoothing], dt: 1 / fps)
-                    made.encodeStep(features: features, dt: Float(1 / fps), on: commands)
-                }
-                commands.commit()
-                commands.waitUntilCompleted()
-                if Double(batch * 30) / fps > 20 {
-                    let occupancy = try made.readOccupancy()
-                    samples.append(occupancy)
-                    if made.director.looks.shape.takeover == 0 {
-                        framed.append(occupancy)
-                        // By the field's share the step eased the motion by: over half is
-                        // under a form, none is none, and a sample between is dropped.
-                        let share = try #require(made.lastStep).organicD.w
-                        if batch % 4 == 0 {
-                            let polarisation = try SwarmRendererTests.polarisation(made)
-                            if share > 0.5 {
-                                fieldOrders.append(polarisation)
-                            } else if share == 0 {
-                                orders.append(polarisation)
-                            }
-                        }
-                    }
-                }
-            }
+        let run = try HardTechnoRun.play {
+            $0.tuning[.formation] = Formation.allCases.firstIndex(of: formation).map(Double.init)!
         }
+        let made = run.made
+        let samples = run.samples
+        let framed = run.framed
+        let orders = run.orders
+        let fieldOrders = run.fieldOrders
         let mean = samples.reduce(0, +) / Float(samples.count)
         let framedMean = framed.reduce(0, +) / Float(max(framed.count, 1))
         // Its noise sits at the flock's transition all the same, circling (ADR 0259): the
@@ -828,7 +790,7 @@ import simd
         #expect(
             fieldOrders.isEmpty || (fieldOrder > 0.6 && fieldOrder < 0.95),
             "\(formation): order under a field form \(fieldOrder)")
-        let collapsed = Float(samples.filter { $0 < 0.05 }.count) / Float(samples.count)
+        let collapsed = run.collapsedShare
         // The takeover fills the frame by design; the rest stay tight.
         #expect(mean > 0.12, "\(mean)")
         // The nova's bursts spread it to 0.30 to 0.32 as a shell of places; as a thrown body
