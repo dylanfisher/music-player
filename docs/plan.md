@@ -826,6 +826,17 @@ item's results:
       "yes, more interaction with swimmers".
     - The tracks are in the corpus, ids 39 to 43, and Chubrub's note is a window of id 27
       (ADR 0273, amended 2026-12-17), so each fix is rendered at these moments.
+    - **Open after A cast for each track went off by default (2026-12-17):** a pause clumps
+      more often. The clumps rest keeps the look, and without a cast the look can be the
+      wave terrain, the vortex or the field, which clump at rest (8 of 20 seeds against the
+      bound of 6; with the cast on, 5). `pausesAcrossSeedsDoNotCollapseIntoClumps` runs with
+      the cast on until this is fixed, the one test that does. The fix is a choice: the
+      rest swaps a loose look in, or those forms get a give at rest as the sphere has (ADR
+      0435). Two seeds of the soft-visit share test still run past the cap (a soft opening
+      held until the music is read, a cells look a bar late).
+    - **Waiting on mbp2021** (Tailscale asks the owner to authenticate, 2026-12-17): the
+      bass return's strip and affine share (ADR 0437, unlanded), and the soaks of ADR 0438
+      and of the cast's default.
     - **Order, the run restarted 2026-12-17:** the piano's size by the passage's level and A
       cast for each track off by default (built, to review); the ring of 7's collapse (built,
       to review); item 23 part 3's leftovers with the kick thrown each particle its own way;
