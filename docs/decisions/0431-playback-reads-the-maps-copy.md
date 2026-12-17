@@ -63,6 +63,24 @@ for and the copy is listed, and then waits for the copy to pass it.
   its bytes leave the disk when the track closes.
 - **A track the output converts** (ADR 0071) doesn't wait: a converter loses what it made in a
   read that throws. It reads the copy when the copy holds the bytes, the share when it doesn't.
+- **The next track decoded ahead of a switch** never waits either: a wait there abandoned the
+  decode ahead as failed, and the switch decoded again. It reads the copy where it holds the
+  bytes and the share where it doesn't; once the track is in the queue, it waits again.
+- **A copy that can't be opened:** one that holds a fetch's read (1 MB, `openBytes`) or more and
+  still can't be opened isn't waited for, since more bytes may not help: an MP4 with its index
+  at the end opens only once the copy is whole, and plays from the share until then. One that
+  can't be opened or read once whole is given up for the track.
+- **A copy that isn't the file playback opened**, as when the file was replaced on the share
+  between the two opens: its length in frames and its format are compared with the file's when
+  it is taken, and one that differs is given up for the track.
+- **A bound on the silence:** a track that has waited 2 s for its copy with nothing decoded
+  since it opened or last seeked (`startLimitSeconds`) reads the share for the rest of the
+  track, whatever kept the copy from serving, and logs that once. Waits after the track has
+  played something aren't bounded: they are the copy catching up, and reading the share then
+  is the leapfrog above.
+- **A fetch that stalls** (ADR 0427's `stallSeconds`) reads as failed, so playback goes on from
+  the share. A fetch stopped after it came whole, as when its map fails or is cancelled late,
+  doesn't: a whole copy stays readable until it is removed.
 
 **Only lossless files read the copy** (FLAC, ALAC, PCM): a frame decodes the same from either
 source, so a switch between them is bit-exact. A lossy file is a quarter of the bytes and keeps
@@ -105,6 +123,12 @@ above (silent 163 s, whole map at 530 s, never planned); playback reading the co
 reads waits 20 s at a time (silent 20 s, planned from 126 s, covered 56%). A first version that
 read the share whenever the copy lagged, rather than wait, was silent 164 s.
 
+Rerun after the copy-can't-serve and silence-bound fixes: 0.5 MB/s silent 0 s, first partial
+12.1 s, planned from 12.5 s, covered 96%, whole 108.4 s; 0.2 MB/s silent 3.3 s in 115 short
+underruns, first partial 30.1 s, planned from 60.5 s, covered 80%, whole 270.4 s. Playback read
+one block of the share in each. The bound never fired: these waits came after the track had
+played its first megabyte from the share.
+
 ## Consequences
 
 - With the visualizer open, a cold track crosses the link once: on a link not much faster than
@@ -113,6 +137,8 @@ read the share whenever the copy lagged, rather than wait, was silent 164 s.
   and the first partial map sooner by the smaller first read.
 - A fetch that stops mid-track, as when the visualizer closes, is an error in the log, with
   the frame playback went on from on the share.
+- A copy that can't serve costs at most 2 s of silence at a track's start or after a seek,
+  then the share, with one error in the log.
 - When the copy falls behind, playback goes silent until it catches up instead of reading
   the share: an underrun the log reports as for a slow share. On a link slower than the file
   it would run dry either way.
