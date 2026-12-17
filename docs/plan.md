@@ -772,6 +772,43 @@ item's results:
       waits in `NSWorkspace.activateFileViewerSelecting` on a file under `/Volumes/music`
       (sampled 2026-12-16). Outside this phase; the fix is the check made off the main
       thread with a timeout.
+    Ten more notes on 2026-12-17, at 202e53e9, on tracks not yet in the corpus (Vladislav
+    Delay, Aleksi Perälä, Ed Rush & Optical's Chubrub, Traversable Wormhole). Not built:
+    - **The piano's answer, again** (five of the ten). The even glints (ADR 0432) made it
+      worse on soft music: "the intensity of the piano/synth style hits seems too much for
+      how soft and washed out this part of the song is" (Kotilainen 1:34). The size follows
+      the passage's level, not a floor of 0.7. And the kind: "this sharp punching tunnel sort
+      of effect", "a series of punch outs drawn across a linear line" is what the owner tires
+      of. Asked for: "more rounded sphere push, moving around the shape, punching in a 3
+      dimensional sphere outward in different directions and angles"; "the branches of this
+      cellurlar shape could get pulsed or pushed or light up"; "pushing and forcing in
+      different directions" on "the sides of a shape" (liked at Perälä 1:28, where the
+      particles are bunched and the hit is no plain punch-out). So the hollow the blind
+      judge preferred on a torus is not what the owner wants everywhere: answers that work
+      on the form's own structure (its branches, its sides, its surface), in three
+      dimensions, varied by look, judged on these moments and in motion, not on one still.
+    - **A change of look eases too fast:** "in the first few frames of change the scene looks
+      drsastically different, rather than slowly easing between" (Kaikki Hyvin 3:21). Find
+      which values step at a change of look and ease them.
+    - **The kick is too soft** (Wormhole 0:38), the second such note; the owner's call on a
+      kick that throws each particle its own way is given by it.
+    - **The snare's scatter takes every particle:** it "could scatter parts, highlights,
+      swimmers away from the scene, little moments and fragments" (Wormhole 1:24). A share
+      and a place for the throw, directed, with the whole flock one option among them.
+    - **A form shut in the sphere:** "mostly trapped inside hte sphere, like a fish bowl ...
+      it would also be nice if this scene was in a more organic shape, not just the obvious
+      sphere all the time. sometimes is ok" (Wormhole 4:17). The bound's shape as a directed
+      value: elongated and irregular bounds beside the sphere.
+    - **A drop not heard:** "didn't properly detect this first drop" (Chubrub 0:50). An
+      analysis case once the track is in the corpus.
+    - **Swimmers:** liked as a background (Perälä 0:36). The owner asked whether they are a
+      separate layer. They are the same particles in the same simulation and share the
+      density grid with the body, so each pushes the other apart; but a released particle
+      skips the formation, the orbs and the hits, which is why it reads as a layer. Letting
+      the body's forces reach the swimmers weakly is the change if the owner wants them to
+      interact more.
+    - These four artists' tracks join the corpus when the owner confirms the copies (ADR
+      0273), so each fix is rendered at these moments.
     - **Queued by the owner, 2026-12-17: A cast for each track off by default.** The panel's
       switch (`Tune.trackCast`, read by `Director.castInUse`) starts off, so the director
       picks from every formation, palette and camera move, and the key leads to its own hue;
