@@ -1,11 +1,15 @@
 /// The beats after a drop's burst (ADR 0413), where the bass pushes harder: from the burst a
-/// share falls from the drop's size to 0 over `beats`, smooth at both ends (rule 4). It holds a
-/// floor under the director's kick (`kick`) and lifts the kick's forces by up to `forceLift`
-/// (`lift`); and while no other burst has come since, the kick's wave comes back `waveBeats`
+/// share holds the drop's size for `holdBeats`, then falls to 0 by `beats`, smooth at both
+/// ends (rule 4). It holds a floor under the director's kick (`kick`) and lifts the kick's
+/// forces by up to `forceLift` (`lift`); and while no other burst has come since, the kick's wave comes back `waveBeats`
 /// after it, not `CameraCuts.afterBurstBeats`. Only a drop's burst starts it: an entrance's or
 /// a macro-event's is no drop.
 struct AfterDrop {
     static let beats: Float = 16
+    /// The beats the share holds whole: a drop's macro-event (a condense to a sphere) often
+    /// holds the flock, and the kick's wave with it, for the first 8, so a share falling from
+    /// the burst would be half gone by the first wave.
+    static let holdBeats: Float = 8
     /// The most the kick's pushes are lifted, as a share of themselves, at the drop's burst.
     static let forceLift: Float = 0.5
     /// The beats after a drop's burst the kick's wave stays out. The snare's twist and the
@@ -32,8 +36,10 @@ struct AfterDrop {
         if dt > 0 { beatsSince += dt / beat }
     }
 
-    /// The drop's size, falling to 0 over `beats`.
-    var share: Float { size * (1 - TrackCharacter.smooth(beatsSince, 0...Self.beats)) }
+    /// The drop's size, whole for `holdBeats`, then falling to 0 by `beats`.
+    var share: Float {
+        size * (1 - TrackCharacter.smooth(beatsSince, Self.holdBeats...Self.beats))
+    }
 
     /// The floor under the director's kick.
     var kick: Float { share }

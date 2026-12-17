@@ -188,7 +188,8 @@ package struct Swimmers {
 extension Director {
     /// The swimmers of the look on screen (ADR 0433), before the drums' answers are sized: the
     /// share released, eased, and the body's answers to the drums scaled down by the share it
-    /// has come in by. Out of line, so `step`'s frame stays small.
+    /// has come in by, never the kick under the floor the beats after a drop hold. Out of
+    /// line, so `step`'s frame stays small.
     @inline(never)
     mutating func stepSwimmers(_ direction: inout Direction, base: TuningValues, dt: Float) {
         heardSnare.swimmers.step(
@@ -197,7 +198,9 @@ extension Director {
                 hardness: shown.hardness, drive: drive, beat: clock.beatSeconds,
                 lever: base.float(.swimmers)),
             dt: dt)
-        direction.kick *= heardSnare.swimmers.frame.drums
+        // The beats after a drop keep their floor (ADR 0413): a swimmers look is often drawn
+        // on the drop's own change of look, and its scale would take the drop's kick away.
+        direction.kick = max(direction.kick * heardSnare.swimmers.frame.drums, afterDrop.kick)
     }
 
     /// A shoot-off of the swimmers on a kick or a snare heard this step (ADR 0433), after the

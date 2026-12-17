@@ -17,19 +17,19 @@ import Testing
         return stepped
     }
 
-    /// A drop's share falls from its size to half at 8 beats and to none at 16, and the forces'
-    /// lift with it from `1 + forceLift`. Fails with the old kick's decay over a beat, which
-    /// leaves nothing at 8 beats.
+    /// A drop's share holds its size for 8 beats, falls to half at 12 and to none at 16, and
+    /// the forces' lift with it from `1 + forceLift`. Fails with the old kick's decay over a
+    /// beat, which leaves nothing at 8 beats, or with a share falling from the burst.
     @Test func theDropsShareFallsOverSixteenBeats() {
         var afterDrop = AfterDrop()
         #expect(afterDrop.share == 0 && afterDrop.lift == 1)
         afterDrop.burst(0.9)
         #expect(afterDrop.share == 0.9 && afterDrop.kick == 0.9)
         #expect(abs(afterDrop.lift - (1 + AfterDrop.forceLift * 0.9)) < 1e-6)
-        let half = Self.stepped(afterDrop, beats: 8)
+        let held = Self.stepped(afterDrop, beats: 8)
+        #expect(abs(held.share - 0.9) < 0.01, "\(held.share)")
+        let half = Self.stepped(afterDrop, beats: 12)
         #expect(abs(half.share - 0.45) < 0.01, "\(half.share)")
-        let four = Self.stepped(afterDrop, beats: 4)
-        #expect(four.share > 0.7, "\(four.share)")
         let done = Self.stepped(afterDrop, beats: 16)
         #expect(done.share == 0 && done.lift == 1)
     }
@@ -93,5 +93,31 @@ import Testing
             let share = 1 - TrackCharacter.smooth(beats, 0...AfterDrop.beats)
             #expect(frame.direction.kick >= 0.99 * run.director.afterDrop.size * share - 0.01)
         }
+    }
+
+    /// A swimmers look, which scales the body's drum answers down (ADR 0433), leaves the kick
+    /// at the drop's floor: on 34-caspa-bushido one was drawn on the drop's own change of look
+    /// and held the kick at half the floor from 2 beats after the burst. Fails if the swimmers'
+    /// scale applies to the floor too.
+    @Test func aSwimmersLookKeepsTheDropsFloor() {
+        var director = Director()
+        director.heardSnare.swimmers.pinned = Swimmers.Draw(share: 0.3, drums: 0.4)
+        var direction = Direction(base: TuningValues())
+        for _ in 0..<Int(4 / Self.dt) {
+            direction.kick = 0.3
+            director.stepSwimmers(&direction, base: TuningValues(), dt: Self.dt)
+        }
+        #expect(abs(direction.kick - 0.3 * 0.4) < 0.01, "\(direction.kick)")
+        director.afterDrop.burst(0.9)
+        director.afterDrop = Self.stepped(director.afterDrop, beats: 4)
+        direction.kick = 0.3
+        director.stepSwimmers(&direction, base: TuningValues(), dt: Self.dt)
+        #expect(director.afterDrop.kick > 0.7)
+        #expect(direction.kick == director.afterDrop.kick, "\(direction.kick)")
+        // Past the drop's beats the swimmers' scale is whole again.
+        director.afterDrop = Self.stepped(director.afterDrop, beats: 16)
+        direction.kick = 0.3
+        director.stepSwimmers(&direction, base: TuningValues(), dt: Self.dt)
+        #expect(abs(direction.kick - 0.3 * 0.4) < 0.01, "\(direction.kick)")
     }
 }
