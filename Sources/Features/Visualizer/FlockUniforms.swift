@@ -333,8 +333,9 @@ struct FlockUniforms {
     /// times Nova Burst; all 0 while no nova is up.
     var nova = SIMD4<Float>.zero
     /// Fine structure at high counts (ADR 0416, `FineStructure.uniform`): x the share of their
-    /// jitter the particles keep, y what the formations' pull is multiplied by; z and w unused;
-    /// (1, 1, 0, 0) for none.
+    /// jitter the particles keep, y what the formations' pull is multiplied by; z the free
+    /// looks' filaments' pull (ADR 0425, `FreeFilaments.uniform`); w unused; (1, 1, 0, 0) for
+    /// none.
     var fine = SIMD4<Float>(1, 1, 0, 0)
     /// The focal shell's band (ADR 0417, `FocalShell.band`): x its strength, y its middle's
     /// depth from the eye, z its deviation, w the gain that keeps the total light; 0 for none.

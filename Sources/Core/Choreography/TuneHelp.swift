@@ -659,6 +659,11 @@ extension Tune {
                 + "drawn: the more particles, the less each wanders from its strand, so a dense "
                 + "flock draws thin bright lines instead of felt. 0 draws them as thick as at "
                 + "half a million."
+        case .filaments:
+            "Past half a million particles, how hard a look with no shape (the field, the vortex, "
+                + "the shells, the ribbons, the cells) gathers into curved sheets and threads "
+                + "that drift and change, with dark between, so a dense cloud has edges. 0 "
+                + "leaves the cloud as it was."
         case .calmStructure:
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
                 + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "

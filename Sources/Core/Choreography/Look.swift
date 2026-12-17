@@ -208,6 +208,11 @@ package struct LookShape: Equatable {
     /// The cells look's share, whose conditions `CellsLook` lays over the frame (ADR 0275).
     package var cells: Float = 0
 
+    /// How much of the look a shape or a formation holds, 0 to 1: 0 on a free look.
+    package var formed: Float {
+        min(max(shapes.weights.sum() + sheets + lattice + rings + columns, 0), 1)
+    }
+
     package static func of(_ look: Look) -> LookShape {
         var shape = LookShape()
         switch look.formation {

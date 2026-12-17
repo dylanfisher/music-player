@@ -107,10 +107,7 @@ package struct FocalShell {
     /// How much depth `shape` gives the band to work with: whole with a shape or a formation,
     /// 0.6 on a free look, whose body is a cloud.
     static func depth(of shape: LookShape) -> Float {
-        let formed =
-            shape.shapes.weights.sum() + shape.sheets + shape.lattice + shape.rings
-            + shape.columns
-        return 0.6 + 0.4 * min(max(formed, 0), 1)
+        0.6 + 0.4 * shape.formed
     }
 
     /// The body's near surface, centre of light and far surface in `bins`, light by slab as

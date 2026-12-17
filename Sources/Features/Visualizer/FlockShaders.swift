@@ -625,7 +625,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(FreeFilaments.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -724,6 +724,7 @@ enum FlockShaders {
                 float slimeRoom = 1.0 - smoothstep(0.5 * settle, 1.2 * settle, density);
                 steered += u.wave.z * slimeRoom * u.motion.y * 4.0 * slope / (length(slope) + 0.2);
             }
+            if (u.fine.z > 0.0) steered += filamentsAt(q, w, u); // ADR 0425
             // A free particle under a shape is among fewer than the flock's whole, so its cells
             // escape at the density its share would settle at, or none ever would.
             float cellSettle = hold.bound > 0.0 || u.organicA.x == 0.0

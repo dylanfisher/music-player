@@ -106,6 +106,8 @@ struct ParameterOrchestrator {
         var edgeBand: Float = 0
         // Fine structure at high counts (ADR 0416).
         var fineStructure: Float = 0
+        // Filaments in the free looks (ADR 0425).
+        var filaments: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -190,6 +192,7 @@ struct ParameterOrchestrator {
                 case .cameraRollCeiling: cameraRollCeiling
                 case .edgeBand: edgeBand
                 case .fineStructure: fineStructure
+                case .filaments: filaments
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -275,6 +278,7 @@ struct ParameterOrchestrator {
                 case .cameraRollCeiling: cameraRollCeiling = newValue
                 case .edgeBand: edgeBand = newValue
                 case .fineStructure: fineStructure = newValue
+                case .filaments: filaments = newValue
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -705,6 +709,9 @@ struct ParameterOrchestrator {
         Spec(
             tune: .fineStructure, calmFactor: 0.8...0.95, hardFactor: 0.9...1,
             wanderSeconds: 160),
+        // Filaments in the free looks (ADR 0425), last for the same reason: the hard music's
+        // whole, and a little less on calm music, whose soft field is a chosen moment.
+        Spec(tune: .filaments, calmFactor: 0.75...0.9, hardFactor: 0.9...1, wanderSeconds: 170),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.
