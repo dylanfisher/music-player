@@ -266,6 +266,124 @@ private func sounding(_ samples: [Int32]) -> [Int32] {
     #expect(sounding(rig.device.captured.flatMap(\.samples)) == expected)
 }
 
+/// Lists `contents` as a whole or partial copy of `track`'s file, as a fetch holding `share`.
+private func list(_ contents: Data, as track: CopiedTrack, holding share: Double) throws
+    -> StubFetch
+{
+    try contents.write(to: track.copy)
+    let size = Int64(contents.count)
+    let fetch = StubFetch(sizeBytes: size, copied: Int64(Double(size) * share))
+    track.copies.add(track.copy, of: track.file, fetch)
+    return fetch
+}
+
+/// A copy that holds a fetch's read or more and still can't be opened isn't waited for, and
+/// once whole is given up: playback reads the file at once, not silence (ADR 0431). Fails if
+/// the decoder waits for a copy refused at the bytes it holds.
+@Test(.timeLimit(.minutes(1))) func aCopyThatCantBeOpenedIsntWaitedFor() throws {
+    let track = try CopiedTrack()
+    let garbage = Data(repeating: 0x5A, count: Int(track.sizeBytes))
+    let fetch = try list(garbage, as: track, holding: 0.5)
+    let decoder = try track.decoder(BlockTally())
+    let half = decoder.lengthFrames / 2
+    var chunk = [Int16](repeating: 0, count: 32_768 * 2)
+    for _ in 0..<Int(half / 32_768) {
+        _ = try chunk.withUnsafeMutableBytes {
+            try decoder.read(into: $0.baseAddress!, frames: 32_768)
+        }
+    }
+    fetch.grow(by: track.sizeBytes)
+    let from = decoder.nextFrame
+    #expect(try samples(decoder) == (try plain(track.file, from: from)))
+    #expect(!decoder.readsCopy)
+}
+
+/// An ALAC file in an MP4 with its index after the audio, as `afconvert` writes none but
+/// some rippers do: its copy can't be opened until it is whole.
+private func moovLastTrack() throws -> URL {
+    let url = FileManager.default.temporaryDirectory
+        .appendingPathComponent("copy-first-\(UUID().uuidString)", isDirectory: true)
+        .appendingPathComponent("moov-last.m4a")
+    var noise = SplitMix64(seed: 7)
+    try makeEncoded(
+        at: url, sampleRateHz: 44_100, bitsPerSample: 16, frames: 44_100 * 30,
+        afconvert: ["-f", "m4af", "-d", "alac"]
+    ) { frame, channel in
+        Int32(3000 * sin(2 * .pi * 997 * Double(frame) / 44_100 + Double(channel)))
+            + Int32(truncatingIfNeeded: noise.next() >> 56) - 128
+    }
+    // Top-level boxes: the index goes to the end, a `free` box of its size in its place, so
+    // the audio's offsets stay right.
+    var bytes = try Data(contentsOf: url)
+    var at = 0
+    while at < bytes.count {
+        let size = bytes[at..<at + 4].reduce(0) { $0 << 8 | Int($1) }
+        if bytes[at + 4..<at + 8] == Data("moov".utf8) {
+            let moov = bytes[at..<at + size]
+            bytes.replaceSubrange(at + 4..<at + 8, with: Data("free".utf8))
+            bytes.append(moov)
+            try bytes.write(to: url)
+            return url
+        }
+        at += size
+    }
+    throw CocoaError(.fileReadCorruptFile)
+}
+
+/// A copy of an MP4 with its index at the end can't be opened until the fetch is done: the
+/// track plays from the file meanwhile, without a wait, so without a gap (ADR 0431). Fails if
+/// the decoder waits for a copy it can't open at the bytes the copy holds.
+@Test(.timeLimit(.minutes(1))) func anIndexAtTheEndPlaysFromTheFileWithoutAWait() throws {
+    let file = try moovLastTrack()
+    let copy = file.deletingLastPathComponent().appendingPathComponent(".copy.m4a")
+    try FileManager.default.copyItem(at: file, to: copy)
+    let size = try #require(
+        FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int64)
+    let copies = LocalCopies()
+    let fetch = StubFetch(sizeBytes: size, copied: CopyFirstDecoder.openBytes)
+    copies.add(copy, of: file, fetch)
+    let decoder = try #require(
+        CopyFirstDecoder(try FileDecoder(url: file), url: file, copies: copies))
+    try decoder.setOutputFormat(stereo16)
+    var decoded: [Int16] = []
+    var chunk = [Int16](repeating: 0, count: 32_768 * 2)
+    while true {
+        // The fetch brings a read's worth for each read of the decode, so it stays behind.
+        fetch.grow(by: 1 << 16)
+        let read = try chunk.withUnsafeMutableBytes {
+            try decoder.read(into: $0.baseAddress!, frames: 32_768)
+        }
+        if read == 0 { break }
+        decoded += chunk.prefix(Int(read) * 2)
+    }
+    #expect(decoded == (try plain(file)))
+}
+
+/// A copy waited for with nothing decoded since the track opened is given up after
+/// `startLimitSeconds`, and the track read from the file to its end, though the copy then
+/// comes whole (ADR 0431). Fails if a track can wait for its copy in silence without a bound.
+@Test(.timeLimit(.minutes(1))) func aTrackSilentForItsCopyReadsTheFileForGood() throws {
+    let track = try CopiedTrack()
+    let fetch = track.list(holding: 0)
+    let decoder = try track.decoder(BlockTally())
+    decoder.startLimitSeconds = 0.2
+    var waits = 0
+    let started = ProcessInfo.processInfo.systemUptime
+    let decoded = try samples(decoder) {
+        waits += 1
+        if waits == 1000 { fetch.fail() }
+        Thread.sleep(forTimeInterval: 0.01)
+    }
+    let seconds = ProcessInfo.processInfo.systemUptime - started
+    #expect(waits > 0 && waits < 1000, "waited \(waits) times")
+    #expect(seconds < 1)
+    #expect(decoded == (try plain(track.file)))
+    fetch.grow(by: track.sizeBytes)
+    try decoder.seek(toFrame: 0)
+    _ = try samples(decoder)
+    #expect(!decoder.readsCopy)
+}
+
 /// A seek that fails leaves the decode where it was. Fails if the decoder takes the new place
 /// before the seek succeeds, which would read the rest from a place it never reached.
 @Test(.timeLimit(.minutes(1))) func aSeekThatFailsLeavesTheDecodeWhereItWas() throws {
