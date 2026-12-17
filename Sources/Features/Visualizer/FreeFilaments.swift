@@ -1,13 +1,13 @@
 import Choreography
 
-/// Filaments in the free looks at high counts (ADR 0425). A free look (the field, the vortex,
-/// the shells, the ribbons) has no shape or formation to pull its flock into a strand, so past
+/// Filaments in the free looks at high counts (ADR 0425). A free look (the field, the shells,
+/// the ribbons) has no shape or formation to pull its flock into a strand, so past
 /// `FlockRenderer.grainCount` particles its body is felt that fine structure has nothing to
 /// thin. A slowly drifting noise field draws each particle toward the nearest place where the
 /// field is zero, so the flock gathers into thin curved sheets, seen edge on as bright threads,
 /// with dark between, which the look's own motion carries and bends. A force only, by the
-/// lever, the count's reach past `grainCount` and the share of the look no shape, formation or
-/// cells look holds.
+/// lever, the count's reach past `grainCount` and the share of the look no shape, formation,
+/// cells look or vortex holds: the vortex's spin carves its own ring, which the sheets filled.
 enum FreeFilaments {
     /// The field's features a unit of the flock's space: about 2.5 sheets across its radius.
     static let scale: Float = 2.5

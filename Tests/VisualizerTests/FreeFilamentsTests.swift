@@ -5,8 +5,8 @@ import Testing
 @testable import Visualizer
 
 /// Filaments in the free looks (ADR 0425): past `FlockRenderer.grainCount` particles a free
-/// look's flock is pulled toward the zeros of two noise fields; at the count or under, at 0,
-/// and on a look all shape, nothing changes.
+/// look's flock is pulled toward the zeros of a noise field; at the count or under, at 0, and
+/// on a look all shape, the cells or the vortex, nothing changes.
 @Suite(.largeStack) struct FreeFilamentsTests {
     /// A renderer of `count` with the director off, `formation` held and Filaments at `lever`,
     /// stepped and drawn a few frames; its particles, its last frame's pixels and its last
@@ -46,8 +46,8 @@ import Testing
     }
 
     /// The panel's value reaches the step of a free look past the count, and none of a look a
-    /// formation holds whole. Mutation: the lever not read, taken as 1, fails; the free share
-    /// not read fails.
+    /// formation holds whole, nor the vortex's. Mutation: the lever not read, taken as 1,
+    /// fails; the free share not read fails; the vortex's share not read fails.
     @Test func pastItsCountTheLeverReachesAFreeLooksStep() throws {
         let count = 2 * Int(FlockRenderer.grainCount)
         let off = try Self.run(count: count, lever: 0)
@@ -58,5 +58,7 @@ import Testing
         #expect(off.positions != on.positions)
         let sheets = try Self.run(count: count, lever: 1, formation: .sheets)
         #expect(sheets.fine.z == 0, "\(sheets.fine)")
+        let vortex = try Self.run(count: count, lever: 1, formation: .vortex)
+        #expect(vortex.fine.z == 0, "\(vortex.fine)")
     }
 }

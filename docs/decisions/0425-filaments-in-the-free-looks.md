@@ -90,6 +90,29 @@ the ring's middle, its lit share rises by 0.08 and its edge falls by 0.014, stil
 The cells (left out), the galaxy (a shape) and the two liked controls are as they were, within
 the render's spread.
 
+### Amendment: the vortex is left out
+
+In a blind review the stills with the filaments won on the two fields and the slow vortex
+(19-35-55), and lost on the fast one (19-28-36): its crisp ring round a clean dark hole became
+a muddier, filled swirl. The pull was to give way where the look already has that structure.
+
+- **Trial: give way on a fast flock.** The pull scaled by 1 minus a smoothstep of the directed
+  top speed over 0.7 to 0.95, since the owner's snapshots held the slow vortex at 0.60 and the
+  fast one at 1.02. But the slow vortex's 0.60 was its mingle in from the sheets; the render
+  replays the look whole, at 0.91 against 1.01, and the vortex's spin is 2.2 in both. The pull
+  gave way on both (19-35-55 0.074 / 0.340 / 0, 19-28-36 0.132 / 0.342 / 0). No directed value
+  separates them with room: dropped, untuned.
+- **Kept: the vortex is left out**, as the cells are. `LookShape.vortex` is its share of the
+  look, mixed through a change like the cells', and the free share the pull reads is
+  1 − formed − cells − vortex. The slow vortex loses its gain with the fast one's loss.
+
+| moment | before | with the vortex | the top speed's give | the vortex left out |
+|---|---|---|---|---|
+| 19-35-55 slow vortex | 0.079 / 0.333 / 0 | 0.250 / 0.247 / 0 | 0.074 / 0.340 / 0 | 0.080 / 0.330 / 0 |
+| 19-28-36 fast vortex | 0.131 / 0.341 / 0 | 0.117 / 0.418 / 0 | 0.132 / 0.342 / 0 | 0.129 / 0.342 / 0 |
+
+The fields' pull is unchanged, and so are their figures.
+
 ## Alternatives considered
 
 - **Light on the noise field's zero.** A drawn pattern over the body, not a gathering of it.

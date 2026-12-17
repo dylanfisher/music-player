@@ -207,6 +207,9 @@ package struct LookShape: Equatable {
     var framing = CameraFraming.neutral
     /// The cells look's share, whose conditions `CellsLook` lays over the frame (ADR 0275).
     package var cells: Float = 0
+    /// The vortex's share, which its own spin carves into a ring round a dark hole, so the
+    /// free looks' filaments leave it alone (ADR 0425).
+    package var vortex: Float = 0
 
     /// How much of the look a shape or a formation holds, 0 to 1: 0 on a free look.
     package var formed: Float {
@@ -222,6 +225,7 @@ package struct LookShape: Equatable {
             shape.pace = 0.7
             shape.distance = -0.6
         case .vortex:
+            shape.vortex = 1
             shape.pace = 1.3
             shape.attraction = 1.6
             shape.spin = 2.2
@@ -339,7 +343,8 @@ package struct LookShape: Equatable {
             exponent: mix(exponent, other.exponent), inside: mix(inside, other.inside),
             within: mix(within, other.within), push: mix(push, other.push),
             above: mix(above, other.above),
-            framing: framing.mixed(with: other.framing, share), cells: mix(cells, other.cells))
+            framing: framing.mixed(with: other.framing, share), cells: mix(cells, other.cells),
+            vortex: mix(vortex, other.vortex))
     }
 
     /// Whether any formation that needs the geometry's axis is in it.

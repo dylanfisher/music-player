@@ -463,11 +463,11 @@ extension FlockRenderer {
         // (ADR 0416), after every stage that sets the pull.
         uniforms.fine = FineStructure.uniform(count: count, lever: t.float(.fineStructure))
         uniforms.form *= uniforms.fine.y
-        // And the free looks gather into filaments (ADR 0425), but the cells, which gather
-        // into their own.
+        // And the free looks gather into filaments (ADR 0425), but the cells and the vortex,
+        // which carve their own.
         uniforms.fine.z = FreeFilaments.uniform(
             count: count, lever: t.float(.filaments),
-            free: 1 - look.shape.formed - look.shape.cells)
+            free: 1 - look.shape.formed - look.shape.cells - look.shape.vortex)
         uniforms.focal = focalBand(
             direction?.focal ?? .none, centre: uniforms.viewProjection.columns.3.w, dt: dt)
         return uniforms
