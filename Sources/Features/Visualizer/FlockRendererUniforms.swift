@@ -372,6 +372,8 @@ extension FlockRenderer {
         uniforms.shapeKinds = look.shape.shapes.kinds
         let shapeWeights =
             look.shape.shapes.weights * t.float(.formationPull) * ambience.formationPull
+            * Self.sphereGive(
+                look.shape.shapes, occupancy: occupancy, clumped: base.float(.clumpOccupancy))
         let held = t.float(.shapeShare)
         uniforms.shapeWeights = SIMD4(
             shapeWeights.x, shapeWeights.y,
