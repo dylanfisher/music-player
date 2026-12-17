@@ -80,20 +80,32 @@ enum CorpusRun {
         }
     }
 
-    /// `body` over `tracks`, `width` at a time, its values in the tracks' order. The first
-    /// error fails them all.
+    /// The stack of each track's thread, as the app's frames' (ADR 0288): an operation queue's
+    /// thread has 512 KB, which a debug build's director fills on a beat that changes the look.
+    static let stackBytes = 8 << 20
+
+    /// `body` over `tracks`, `width` at a time, each on a thread of its own with `stackBytes`,
+    /// its values in the tracks' order. The first error fails them all.
     static func eachTrack<Value: Sendable>(
         _ tracks: [CorpusManifest.Track],
         width: Int = max(ProcessInfo.processInfo.activeProcessorCount - 2, 1),
         _ body: @escaping @Sendable (CorpusManifest.Track) throws -> Value
     ) throws -> [Value] {
         let results = Results<Value>(count: tracks.count)
-        let queue = OperationQueue()
-        queue.maxConcurrentOperationCount = width
+        let slots = DispatchSemaphore(value: max(width, 1))
+        let running = DispatchGroup()
         for (index, track) in tracks.enumerated() {
-            queue.addOperation { results.set(index, Swift.Result { try body(track) }) }
+            slots.wait()
+            running.enter()
+            let thread = Thread {
+                results.set(index, Swift.Result { try body(track) })
+                slots.signal()
+                running.leave()
+            }
+            thread.stackSize = stackBytes
+            thread.start()
         }
-        queue.waitUntilAllOperationsAreFinished()
+        running.wait()
         return try results.all()
     }
 
