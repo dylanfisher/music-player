@@ -63,6 +63,16 @@ as it is the exception to rule 8's hold: it counts back to a planned drop (ADR 0
 `CameraLeadTests`, whose hard music runs a sequence before the build, caught the first
 version, in which the stay held the build's jumps back).
 
+With the formation fixed from the panel, a stay holds the camera only, not the look. The
+formation stays anyway, so the hold only skipped the changes of the look's other axes, and
+every later draw turned with them. The `.soak` test `hardTechnoStaysTightWithoutCollapsing`
+caught it (`--changed` skips soak tests): with the sphere fixed, a stay at 61 s skipped two
+changes. The run then drew a ring of 7 orbs, where it had drawn a solid 8, and the ring's pull
+held the flock under the clump line late in three sections. A sixth of its samples were
+collapsed (0.147 on mbp2021, against under a tenth). With the hold off under a fixed formation,
+all 22 cases pass again. The stay adds no pull of its own; it changed which look the test's
+seed reached.
+
 The count and the window come from the corpus's sequences (the survey's director logs of 17,
 30, 34 and 36): a creep or a 16-beat sequence makes 2 to 4 cuts in 8 bars, a 32-beat sequence
 at a bar's pace and the fills 7 or 8, and the builds, the nudge-and-flips and the busiest fills
@@ -124,8 +134,9 @@ cut and no new move comes in a stay, of which there are at least 4 (mutation: th
 waited out as rule 8's moments are fails); the director on the test pattern, a stay begun on
 a look without an edge 40 s in, changes to a look with one on a bar's downbeat within three
 bars on most of 6 seeds, and no change for the share comes while a stay holds (mutation: the
-look not changed for the stay fails); and `CameraLeadTests`' build tests fail with the build
-not ending a stay. One test changed: `LookMingleTests.aHardPhraseMinglesAlikeAfterASeek`
+look not changed for the stay fails); with the sphere fixed, hard music shows the same looks at
+the same times whether or not a stay begins 58 s in (mutation: the look held under a fixed
+formation fails); and `CameraLeadTests`' build tests fail with the build not ending a stay. One test changed: `LookMingleTests.aHardPhraseMinglesAlikeAfterASeek`
 plays a hard map through from 6 s and from a seek to 56 s and asks that the phrase at 58.4 s
 change alike; played through, the cuts before it make a run, and the stay holds that change.
 The test already pins the look's age on each step to keep what was played out of it; it now

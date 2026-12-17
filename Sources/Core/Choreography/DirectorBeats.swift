@@ -84,8 +84,10 @@ extension Director {
             // A look that hasn't shown long enough to count is kept, and a mingle runs to its
             // end; and below, none starts under a macro-event or a field takeover, which
             // would break its showing at once.
-        } else if cuts.stay.holdsLook {
-            // After a run of cuts the look stays while the camera does (ADR 0428).
+        } else if cuts.stay.holdsLook, LookFrame.fixedLook(base).formation == .director {
+            // After a run of cuts the look stays while the camera does (ADR 0428). A formation
+            // the panel fixes stays anyway, and the hold would only skip the changes of the
+            // look's other axes, turning every later draw.
         } else if cuts.stay.wantsEdge, moment.began, count % Self.barBeats == 0,
             changeForStay(over: lookEase, base: base)
         {

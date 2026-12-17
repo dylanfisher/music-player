@@ -137,4 +137,43 @@ import Testing
         #expect(results.allSatisfy { $0.held }, "\(results)")
         #expect(results.filter { $0.changed }.count >= 4, "\(results)")
     }
+
+    /// With the panel fixing the formation, a stay holds the camera only: the director on hard
+    /// techno with the sphere fixed shows the same looks, at the same times, with a stay begun
+    /// 58 s in, before two of its changes, as with none ever. Held, the look skipped the stay's changes and every later draw
+    /// turned, onto orbs that collapsed the flock in `hardTechnoStaysTightWithoutCollapsing`.
+    /// Mutation: the look held under a fixed formation fails.
+    @Test func aFixedFormationsStayHoldsNoLook() {
+        // Without a start, every stay is cleared as it begins.
+        func looks(stayAt start: Double?) -> (changes: [String], held: Bool) {
+            var director = Director()
+            var base = TuningValues()
+            base[.formation] = Double(Formation.allCases.firstIndex(of: .sphere)!)
+            var shaping = AudioShaping()
+            let dt = 1.0 / 30
+            var result: (changes: [String], held: Bool) = ([], false)
+            for index in 0..<Int(85 / dt) {
+                let time = Double(index) * dt
+                if start == nil { director.cuts.stay = CameraStay() }
+                if let start, index == Int(start / dt) {
+                    for _ in 0..<CameraStay.runCuts { director.cuts.stay.cut() }
+                    director.cuts.stay.begin()
+                }
+                let features = shaping.features(
+                    live: DirectorTests.hard(time), mode: .live, smoothingSeconds: 0.3, dt: dt)
+                let changes = director.looks.changes
+                _ = director.step(features: features, occupancy: nil, dt: Float(dt), base: base)
+                if director.cuts.stay.holdsLook { result.held = true }
+                if director.looks.changes != changes {
+                    result.changes.append("\(index) \(director.looks.look)")
+                }
+            }
+            return result
+        }
+        let without = looks(stayAt: nil)
+        let with = looks(stayAt: 58)
+        #expect(with.held)
+        #expect(without.changes.count >= 4)
+        #expect(with.changes == without.changes)
+    }
 }
