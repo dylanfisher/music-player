@@ -799,8 +799,17 @@ item's results:
       it would also be nice if this scene was in a more organic shape, not just the obvious
       sphere all the time. sometimes is ok" (Wormhole 4:17). The bound's shape as a directed
       value: elongated and irregular bounds beside the sphere.
-    - **A drop not heard:** "didn't properly detect this first drop" (Chubrub 0:50). An
-      analysis case once the track is in the corpus.
+    - **A drop not heard:** "didn't properly detect this first drop" (Chubrub 0:50).
+      Read on 2026-12-17, no code changed: the map has the boundary, at 49.2 s, but classes
+      the section main, so the director changed the look and fired no burst; the one drop it
+      holds is at 71.3 s. The map was whole (132 s of 137), so it is not the partial map.
+      What is heard at 49.4 s is the bass and then the beat coming back after 11 s thinned
+      out: the low band steps up 0.23 of full scale in 0.1 s while the onsets fall, so the
+      intensity mix `SectionFinder` tests (0.42 against 0.5, rise 0 against 0.4, jump 0
+      against 0.2) reads flat. A rule on the low band's step alone also fires on Beethoven
+      and Harry Hunt. Proposed, to design: a bass return as a moment of the deep map's own
+      (a step in the low band and the level after 4 s or more of thinned low end), answered
+      by a lighter move than a drop's burst, with the corpus's drops before and after.
     - **Swimmers:** liked as a background (Perälä 0:36). The owner asked whether they are a
       separate layer. They are the same particles in the same simulation and share the
       density grid with the body, so each pushes the other apart; but a released particle
