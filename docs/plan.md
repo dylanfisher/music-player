@@ -871,10 +871,15 @@ item's results:
     while it is fetched, so a track crosses the link once, and the fetch reads 1 MB at a time
     (ADR 0431). After a revision bump, a file's map of up to three revisions back that still
     decodes is handed to the director at once while the new one is made, which replaces it in
-    the store and the plan; maps ahead still make the new one (ADR 0436). Proposed next, not
-    built: an idle pass over the library, and mapping from playback's own decoded audio.
+    the store and the plan; maps ahead still make the new one (ADR 0436). Dropped on
+    2026-12-17: an idle pass over the library (the owner doesn't want the library mapped
+    unasked), and mapping from playback's own decoded audio (ADR 0431 weighed it: such a map
+    never gets ahead of the playhead, so it plans nothing not yet played; the one fetch that
+    feeds both already removed the second read of the share).
 25. **An evolving director style: not started.** Asked for by the owner on 2026-12-16; it comes
-    after the items above.
+    after the items above and after item 26's first two slices, which give it its homes.
+26. **Auditioning looks: not started.** Asked for by the owner on 2026-12-17; its first two
+    slices are built before item 25 (the owner, 2026-12-17: "in the order you propose").
 
 Detail, item by item (the numbers below are the build-order numbers):
 
@@ -2742,8 +2747,9 @@ and `field-after/`.
        of an older analysis, this one's being made".
 25. **An evolving director style.** The owner, 2026-12-16: "instead of choosing new scenes each
     phase, it slowly and organically evolves of time ... a visual journey constantly creating
-    new versions of itself exploring and emergent". It comes after the items above, and is a
-    second style beside today's director, not a replacement.
+    new versions of itself exploring and emergent". It comes after the items above and
+    after item 26's slices 1 and 2, and is a second style beside today's director, not a
+    replacement.
     - **The switch:** a Director Style choice in the tuning panel, Scenes (today's, the
       default) or Evolving, read each frame, so the owner can change it while a track plays
       and compare the two on the same passage. The change between them eases (rule 4). With
@@ -2803,6 +2809,70 @@ and `field-after/`.
       1 to 4. Palette, camera and orbs stay on today's picks. Judged on clips of two or
       three long tracks in both styles, with tests that the genome never jumps in a frame
       and that it is further than a bound from where it was two minutes before. An ADR.
+    - **After item 26's slices 1 and 2.** The looks the owner kept there are the homes of 7,
+      and the kept and rejected ones are a second source for the floor's weights in 4 and 5.
+26. **Auditioning looks.** The owner, 2026-12-17: "quickly testing out different combinations
+    of paramaeters to create looks that we like, and can be saved to inform agents/director
+    that these are particularly nice combinations ... simple to control without a bunch of
+    sliders ... emergent inbetween states, too, like combining two different looks". Slices 1
+    and 2 come before item 25; 3 and 4 may come after its first slice.
+    - **What it is:** a mode of the visualizer's window in a development build, worked by
+      keys. While it is on, the director's pick of a look is held and the look on screen is
+      the owner's; hits, bursts, comets and the camera's cuts run as they do. Leaving it eases
+      back to the director's look (rule 4). Off, no pixel and no test changes (rule 2).
+    - **The genes:** what a roll may move, defined once as a property of `Tune` (principle
+      1): the look's six axes (`Look`), and a few dozen values that make a look's character,
+      among them the free looks' conditions, the filaments, the focal shell, the fine
+      structure, the trails' lengths and the mingle's values. Not the diagnostics, the tone
+      curve, the camera's ceilings or anything a driver leads (rule 13). Item 25's genome
+      reads the same set.
+    - **The keys** (Shift doesn't matter in this window, and I, T, P, ., D, S, B, C, N, M, U
+      and K are taken; these are proposals, the owner's to change):
+      - **R** rolls: a few genes move by a small step from the look on screen, eased in
+        over about a bar. **G** rolls far: a new formation or palette with it.
+      - **Left and Right** step back and forward through the looks rolled this session.
+      - **Y** keeps the look on screen and **X** rejects it; both are recorded.
+      - **1 to 9** recall a kept look into a slot. There are two slots, A and B, and a
+        recall fills the one filled longer ago.
+      - **Scrolling** moves the share between A and B, 0 to 1. **W** changes what the
+        middle is: a blend (`LookShape.mixed`) or a mingle (ADR 0281), where each particle
+        steers by one of the two.
+      - **H** breeds: each gene from A or from B, drawn from a seed, with one small roll
+        on top, so the result is on neither look nor the line between them.
+    - **What a keep holds:** a snapshot (ADR 0377: the frame, every value, the look, the
+      camera and the director's reading of the music) with a verdict, kept or rejected; the
+      genes' values; and for a blend, a mingle or a bred look its two parents and the share
+      or the seed. The reading matters as much as the genes: a look kept on a breakdown says
+      nothing about a drop. A note is optional, asked for only with a second key press, so
+      keeping takes one key and doesn't pause the song.
+    - **Where keeps live:** proposed, the owner's to confirm: beside the snapshots in
+      `~/Library/Application Support/MusicPlayerDev/`, in a folder of their own, written as
+      snapshots are; an agent promotes the ones worth it to a table checked in with
+      `Choreography`. A keep changes nothing in the director until it is promoted. The new
+      folder needs a line in AGENTS.md's boundaries and an ADR.
+    - **Limits known now:** `ShapeMix` holds two shapes and the picture mixes two palettes,
+      so the middle is between two looks, not four; a pad with a look in each corner waits
+      on the renderer. The middle of a blend is often weaker than either end (item 25's
+      "against mush"); the mingle and breeding are the answers to try, and a rejected middle
+      is worth recording.
+    - **Slices, in order:**
+      1. **Roll and keep.** The genes on `Tune`, the mode with the director's pick held,
+         R, G, Left, Right, Y and X, and the keeps' folder. Tests: off changes nothing; a
+         roll moves only genes and stays in each one's range; a roll never jumps in a
+         frame; one seed gives one sequence of rolls; a keep read back gives the same look.
+      2. **Two slots and the middle.** 1 to 9, the share by scrolling, W. A keep of a middle
+         records its parents. Tests: share 0 and 1 are the parents exactly; the share
+         eases.
+      3. **Breeding.** H. Tests: every gene of a bred look is one parent's but the one
+         rolled; one seed gives one child.
+      4. **What reads the keeps.** `./scripts/visualizer-looks --unreviewed` and `--mark`,
+         as the snapshots' script, for agents; the checked-in table of promoted looks with
+         the reading each was kept on and the pairs kept as middles; the Scenes director
+         weighing its picks by the table where the reading is near; item 25 taking the
+         table's looks as its homes. Behind a panel value that starts at 0 (rules 2 and 7).
+    - **Judged** by the owner using it for a session on two or three tracks after slice 2:
+      whether a roll gives looks worth keeping more often than not, and whether a step is
+      too small or too large. The step's sizes are panel values.
 
 **Notes that still hold.**
 
