@@ -357,10 +357,12 @@ import Testing
     @Test func aHandoverOfTheHueHasNoJump() throws {
         var director = Director(seed: 3)
         director.startTrack(nil, seed: 3)
-        Self.play(&director, to: 12) { Self.sung($0, note: 64) }
+        // The key leads to the cast's home hue only with the cast on.
+        let base = TrackCastTests.casting()
+        Self.play(&director, to: 12, base: base) { Self.sung($0, note: 64) }
         try #require(director.leadVoice.lead(of: .hue) == .melody)
         let from = director.melody.hue
-        let largest = Self.play(&director, from: 12, to: 24) {
+        let largest = Self.play(&director, from: 12, to: 24, base: base) {
             Self.sung($0, confidence: 0.1, note: 64)
         }
         try #require(director.leadVoice.lead(of: .hue) == .key)

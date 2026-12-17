@@ -628,6 +628,9 @@ extension TuningValues {
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: FlockEventsTests.fieldParticles
             )
+            // The bound was set with A cast for each track on; off, the director's first look
+            // draws from every formation and 9 of 20 seeds clump (a finding, not a bound to raise).
+            renderer.tuning[.trackCast] = 1
             renderer.follow(
                 track: VisualizedTrack(title: "Track \(seed)", artist: nil, genre: nil), seed: seed)
             // 2 seconds of active music, then 10 seconds paused/idle.

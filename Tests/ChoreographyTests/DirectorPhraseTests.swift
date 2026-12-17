@@ -52,12 +52,14 @@ import Testing
 
     /// A director planning from `map`, stepped once at `seconds` with the hard music, its
     /// track's look picked.
-    static func director(_ map: SongMap, seed: UInt32 = 1, at seconds: Double) -> Director {
+    static func director(
+        _ map: SongMap, seed: UInt32 = 1, at seconds: Double, base: TuningValues = TuningValues()
+    ) -> Director {
         var director = Director()
         director.startTrack(nil, seed: seed)
         director.useMap(map)
         _ = director.step(
-            features: DirectorTests.hard(seconds), occupancy: nil, dt: 0.05, base: TuningValues(),
+            features: DirectorTests.hard(seconds), occupancy: nil, dt: 0.05, base: base,
             position: seconds)
         return director
     }

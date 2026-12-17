@@ -44,19 +44,23 @@ import Testing
 
     /// `map` played from its start a second into its third section with `seed`: each change
     /// of look, the track's look the first section opened with, and the director.
-    static func play(_ map: SongMap, seed: UInt32 = 1) -> (
+    static func play(
+        _ map: SongMap, seed: UInt32 = 1, base: TuningValues = TuningValues()
+    ) -> (
         changes: [Change], first: Look, director: Director
     ) {
-        var director = DirectorPhraseTests.director(map, seed: seed, at: 0)
+        var director = DirectorPhraseTests.director(map, seed: seed, at: 0, base: base)
         let first = director.looks.look
-        let changes = playOn(&director, from: 0, to: third + 1)
+        let changes = playOn(&director, from: 0, to: third + 1, base: base)
         return (changes, first, director)
     }
 
     /// Each change of look as `director` plays on from `from` to `to` at 20 fps, its first
     /// step a seek where `from` isn't where it was.
     @discardableResult
-    static func playOn(_ director: inout Director, from: Double, to: Double) -> [Change] {
+    static func playOn(
+        _ director: inout Director, from: Double, to: Double, base: TuningValues = TuningValues()
+    ) -> [Change] {
         let fps = 20.0
         var changes: [Change] = []
         var count = director.looks.changes
@@ -64,7 +68,7 @@ import Testing
             let time = from + Double(index) / fps
             _ = director.step(
                 features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
-                base: TuningValues(), position: time)
+                base: base, position: time)
             if director.looks.changes != count {
                 changes.append(
                     Change(

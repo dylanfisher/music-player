@@ -832,12 +832,14 @@ item's results:
       a change of look eased; swimmers that feel the body; the snare's partial scatter; the
       bound's shape; the piano's answers on the form's structure; the drop not heard on
       Chubrub; more ways to show stereo (item 16).
-    - **Queued by the owner, 2026-12-17: A cast for each track off by default.** The panel's
-      switch (`Tune.trackCast`, read by `Director.castInUse`) starts off, so the director
-      picks from every formation, palette and camera move, and the key leads to its own hue;
-      on gives the cast back. A small change: the default, the tests and stills that assume
-      it on (set it on there, as `CastStills` does), and the seed-pinned share tests
-      re-recorded if they move.
+    - **A cast for each track off by default: built, 2026-12-17.** The panel's switch
+      (`Tune.trackCast`, read by `Director.castInUse`) starts off, so the director picks from
+      every formation, palette and camera move, and the key leads to its own hue; on gives the
+      cast back (ADR 0271). The tests about the cast set it on (`TrackCastTests.casting`), the
+      first-look picks of `SongPlanTests` are re-recorded, `CameraStayTests` and
+      `SoftVisitsTests` and the rest-clump soak test of `SwarmRendererTests` keep their counts
+      with it on (off they read 3 of 6, 4 of 10 and 9 of 20 seeds), and a
+      snapshot replays the value it was taken at where the default has changed since.
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).

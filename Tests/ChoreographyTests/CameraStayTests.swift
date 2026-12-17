@@ -92,6 +92,9 @@ import Testing
     /// fails.
     @Test func theDirectorStaysOnAShapeWithAnEdge() async {
         typealias Result = (changed: Bool, held: Bool)
+        // Recorded with A cast for each track on: off, 3 of the 6 seeds change (a finding for
+        // the owner, not a count to lower here).
+        let base = TrackCastTests.casting()
         let results = await withTaskGroup(of: Result.self) { group in
             for seed in UInt32(1)...6 {
                 group.addTask {
@@ -110,8 +113,7 @@ import Testing
                             director.looks.changes, director.cuts.stay.holdsLook
                         )
                         _ = director.step(
-                            features: features, occupancy: nil, dt: Float(dt),
-                            base: TuningValues())
+                            features: features, occupancy: nil, dt: Float(dt), base: base)
                         let changed = director.looks.changes != changes
                         if let begun, changed, director.looks.lastReason == .share {
                             let bars = Double(director.clock.beatSeconds) * 12

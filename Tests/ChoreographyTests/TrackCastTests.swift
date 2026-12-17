@@ -17,6 +17,36 @@ import Testing
     /// The gap between two hues around the wheel, 0 to 0.5.
     static func gap(_ a: Float, _ b: Float) -> Float { abs(KeyHue.wrapped(a - b)) }
 
+    /// `base` with the panel's A cast for each track on, which starts off.
+    static func casting(_ base: TuningValues = TuningValues()) -> TuningValues {
+        var base = base
+        base[.trackCast] = 1
+        return base
+    }
+
+    /// The cast is off until the panel's switch is on: the default is off, and with it off
+    /// the director picks from every formation, palette and camera move and the key leads to
+    /// its own hue; on keeps the looks inside the cast. Fails with the switch's default left
+    /// on (`Tune.trackCast`'s `false` in `Tune.spec`).
+    @Test func theCastIsOffByDefault() throws {
+        #expect(TuningValues().isOn(.trackCast) == false)
+        #expect(Tune.trackCast.defaultValue == 0)
+        var director = Director(seed: 3)
+        director.startTrack(nil, seed: 3)
+        let off = TuningValues()
+        let drawn = try #require(director.cast)
+        #expect(director.castInUse(off) == nil)
+        #expect(director.castInUse(Self.casting()) == drawn)
+        // Off, over 40 changes of look the director shows a formation the cast doesn't hold
+        // (the N key's own change, as the cast's looks are tested on below).
+        var outside = false
+        for _ in 0..<40 {
+            director.nextLook(base: off)
+            outside = outside || !drawn.formations.contains(director.looks.look.formation)
+        }
+        #expect(outside, "every look was of the cast")
+    }
+
     /// Over 200 seeds of a calm, a neutral and a hard character every cast has 3 or 4
     /// formations, a free one besides the cells and one of the shape library's, a home palette
     /// that takes all its color from the base hue, two camera moves, one outside the flock,
@@ -103,7 +133,7 @@ import Testing
     func tenMinutesKeepToTheCast(seed: UInt32, hard: Bool) throws {
         var director = Director(seed: seed)
         director.startTrack(nil, seed: seed)
-        let base = TuningValues()
+        let base = Self.casting(TuningValues())
         let fps = 10.0
         var count = director.looks.changes
         var (changes, shown) = (0, Set<Formation>())
@@ -141,10 +171,10 @@ import Testing
     /// A mingle's two looks are both of the cast, on six seeds. Fails with no cast given to
     /// the looks (`cast: nil` in `Director.changeLook`).
     @Test func aMinglesTwoLooksAreOfTheCast() throws {
-        let base = LookMingleTests.base()
+        let base = Self.casting(LookMingleTests.base())
         for seed: UInt32 in 1...6 {
             var director = DirectorPhraseTests.director(
-                LookMingleTests.map(calm: 0.5), seed: seed, at: 6)
+                LookMingleTests.map(calm: 0.5), seed: seed, at: 6, base: base)
             director.sinceLook = 200
             let changes = LookMingleTests.play(
                 &director, from: 6, to: LookMingleTests.downbeat + 0.5, base: base)
@@ -187,14 +217,16 @@ import Testing
     /// and doesn't hold the first section's look gets a section's new look inside the new
     /// cast. Fails without the cast's check in `Director.changeSectionLook`.
     @Test func aRecallStaysInTheCast() throws {
-        let played = DirectorRecallTests.play(DirectorRecallTests.map())
+        let played = DirectorRecallTests.play(DirectorRecallTests.map(), base: Self.casting())
         let back = try #require(
             DirectorRecallTests.change(at: DirectorRecallTests.third, in: played.changes))
         #expect(back.reason == "recall")
         let cast = try #require(played.director.cast)
         #expect(cast.holds(back.look), "\(back.look.description)")
-        var director = DirectorPhraseTests.director(DirectorRecallTests.map(), at: 0)
-        DirectorRecallTests.playOn(&director, from: 0, to: DirectorRecallTests.second + 2)
+        var director = DirectorPhraseTests.director(
+            DirectorRecallTests.map(), at: 0, base: Self.casting())
+        DirectorRecallTests.playOn(
+            &director, from: 0, to: DirectorRecallTests.second + 2, base: Self.casting())
         let first = try #require(director.recall.looks[0])
         let other = try #require(
             Self.seeds.lazy.map {
@@ -202,7 +234,8 @@ import Testing
             }.first { !$0.formations.contains(first.formation) })
         director.cast = other
         let changes = DirectorRecallTests.playOn(
-            &director, from: DirectorRecallTests.second + 2, to: DirectorRecallTests.third + 1)
+            &director, from: DirectorRecallTests.second + 2, to: DirectorRecallTests.third + 1,
+            base: Self.casting())
         let change = try #require(
             DirectorRecallTests.change(at: DirectorRecallTests.third, in: changes), "\(changes)")
         #expect(change.reason == "section", "\(changes)")

@@ -77,6 +77,22 @@ struct SnapshotMomentTests {
         #expect(moment.particles(given: 500_000, tier: 4_000_000) == 500_000)
     }
 
+    /// A setting whose default has changed since the snapshot is taken at the value the owner
+    /// saw: A cast for each track, on by default then and off now, replays on. Fails if only
+    /// a moved setting is taken (`setting.moved` alone in `SnapshotMoment.read`).
+    @Test func aSettingWhoseDefaultChangedKeepsItsRecordedValue() throws {
+        let folder = try Self.folder {
+            $0.replacingOccurrences(
+                of: #""value" : "measured""#,
+                with: #""value" : "measured" }, { "default" : "on", "moved" : false, "#
+                    + #""name" : "trackCast", "value" : "on""#)
+        }
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let moment = try #require(try SnapshotMoment.read(folder, manifest: Self.manifest))
+        #expect(moment.tuning.isOn(.trackCast))
+        #expect(moment.tuning[.timestep] == Tune.timestep.defaultValue)
+    }
+
     /// A cast from the deep map gives the map from the first frame, and a snapshot that
     /// recorded its frame's count draws that count. Fails if the recorded count is ignored.
     @Test func aMappedCastGivesTheMapAndARecordedCountIsDrawn() throws {

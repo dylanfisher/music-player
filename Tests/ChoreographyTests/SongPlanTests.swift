@@ -339,7 +339,8 @@ import Testing
     }
 
     /// With no map a track's first look is picked as before ADR 0300: these are the picks of
-    /// six seeds made at 9a46a4fd, a quarter of a second in. Fails if the
+    /// six seeds made at 9a46a4fd, a quarter of a second in, re-recorded when A cast for each
+    /// track went off by default (the director then picks from every formation and palette). Fails if the
     /// opening draws more of the director's draws than before (one `random.next()` in
     /// `openTrack` before the change).
     @Test func withNoMapTheFirstLookIsPickedAsBefore() {
@@ -352,9 +353,9 @@ import Testing
     }
 
     static let unmappedOpenings = [
-        "mirror, heading, power, push, 5 orbs solid", "rings, complement, power, push, 4 orbs ring",
-        "rings, hues, even, above, 3 orbs line", "sheets, heading, even, above, 3 orbs line",
-        "helix, heading, power, above, 3 orbs line", "helix, hues, even, push, 4 orbs ring",
+        "sphere, mono, power, push, 5 orbs solid", "vortex, triad, power, push, 4 orbs ring",
+        "sphere, shadows, even, push, 3 orbs line", "shells, mono, even, inside, 3 orbs line",
+        "mobius, mono, power, inside, 3 orbs line", "helix, mono, even, push, 4 orbs ring",
     ]
 
     /// A map whose grid sits 0.4 of a beat from the live clock's, handed over 6 s in, eases

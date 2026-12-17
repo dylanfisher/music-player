@@ -118,10 +118,18 @@ struct SnapshotMoment: Equatable {
             throw CorpusError.badSnapshot("\(folder.lastPathComponent)'s cast source \(source)")
         }
         var tuning = TuningValues()
-        for setting in snapshot.tuning where setting.moved {
+        for setting in snapshot.tuning {
             guard let tune = Tune(rawValue: setting.name) else {
-                throw CorpusError.badSnapshot("a moved setting \(setting.name) no longer exists")
+                if setting.moved {
+                    throw CorpusError.badSnapshot(
+                        "a moved setting \(setting.name) no longer exists")
+                }
+                continue
             }
+            // A setting the owner moved, or one whose default has changed since: either way the
+            // value is what the owner saw (A cast for each track started on, then off).
+            let today = TuningValues.text(tune.defaultValue, of: tune)
+            guard setting.moved || setting.defaultValue != today else { continue }
             tuning[tune] = try TuningValues.value(setting.value, of: tune).get()
         }
         for (field, tune) in pins {

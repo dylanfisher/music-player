@@ -196,8 +196,9 @@ changes no look on screen; the next change picks inside it; and the home hue kee
 character it was first drawn with until the key arrives or changes, so a draw for the
 character alone doesn't move it. The log notes each draw
 ("cast: …, from the map") and the tuning panel shows it under the lead line. The panel's "A
-cast for each track", on by default, turns it off: off, the director picks from everything
-and the key leads to its own hue, the old picture to the bit.
+cast for each track", off by default since 2026-12-17 (the owner's call: the cast kept
+a track to a few looks), turns it on: off, the director picks from everything and the key
+leads to its own hue, the old picture to the bit; on, the cast is as described here.
 
 - **Four formations:** a free look (`Formation.free` but the cells), the cells look, one of
   the shape library's, and one more with a shape or a force of its own, each drawn by the

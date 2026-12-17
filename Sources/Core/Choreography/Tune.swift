@@ -420,7 +420,7 @@ package enum Tune: String, CaseIterable {
         case .cameraMove: Self.choice("Camera move", .look, CameraMove.director)
         case .orbArrangement: Self.choice("Orb arrangement", .look, OrbArrangement.director)
         case .directorOrbs: Self.toggle("Director picks the orb count", .look)
-        case .trackCast: Self.toggle("A cast for each track", .look)
+        case .trackCast: Self.toggle("A cast for each track", .look, false)
         // How hard the sheets, lattice, rings and columns pull particles onto their shape, at
         // full weight, per second squared per unit away.
         case .formationPull: Self.number("Formation pull", .look, 0...120, 40, "1/s²")
