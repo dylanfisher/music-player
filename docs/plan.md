@@ -841,10 +841,14 @@ item's results:
       (`Tune.trackCast`, read by `Director.castInUse`) starts off, so the director picks from
       every formation, palette and camera move, and the key leads to its own hue; on gives the
       cast back (ADR 0271). The tests about the cast set it on (`TrackCastTests.casting`), the
-      first-look picks of `SongPlanTests` are re-recorded, `CameraStayTests` and
-      `SoftVisitsTests` and the rest-clump soak test of `SwarmRendererTests` keep their counts
-      with it on (off they read 3 of 6, 4 of 10 and 9 of 20 seeds), and a
-      snapshot replays the value it was taken at where the default has changed since.
+      first-look picks of `SongPlanTests` are re-recorded, and a snapshot replays the value it
+      was taken at where the default has changed since. Three behaviours held only with the cast
+      and now hold with it off, each tested both ways (ADR 0426, amended): a soft visit that has
+      held half its cap weighs every free look 0 in a pick, a visit over ends a running mingle
+      and leaves the nine-beat hold, and a free look opens a track at a quarter weight while
+      the character is unmeasured. Open, the owner's: the clumps' rest keeps the look, so off
+      the cast four seeds' pauses on waveTerrain, the vortex and the field clump (8 of 20
+      against a bound of 6); that soak test alone keeps the cast on.
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).

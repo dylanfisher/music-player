@@ -593,9 +593,12 @@ package struct LookDirector {
     }
 
     /// What a formation's weight is multiplied by while the character isn't measured: 0 for a
-    /// hard one.
+    /// hard one, and for a free one `SoftVisits.pickWeight`, since a soft look opening a track
+    /// holds until the music's sharpness is read (ADR 0426), longer than any cap after it.
     private func unmeasured(_ formation: Formation) -> Float {
-        measured || !Formation.hard.contains(formation) ? 1 : 0
+        guard !measured else { return 1 }
+        if Formation.hard.contains(formation) { return 0 }
+        return Formation.free.contains(formation) ? SoftVisits.pickWeight : 1
     }
 
     private func pickLaw(_ t: TrackCharacter.Traits, _ random: inout SeededRandom)

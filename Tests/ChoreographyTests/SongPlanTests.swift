@@ -340,9 +340,10 @@ import Testing
 
     /// With no map a track's first look is picked as before ADR 0300: these are the picks of
     /// six seeds made at 9a46a4fd, a quarter of a second in, re-recorded when A cast for each
-    /// track went off by default (the director then picks from every formation and palette). Fails if the
-    /// opening draws more of the director's draws than before (one `random.next()` in
-    /// `openTrack` before the change).
+    /// track went off by default and again when a free look opened a track at a quarter weight
+    /// while the character is unmeasured (ADR 0426, amended). Fails if the opening draws more
+    /// of the director's draws than before (one `random.next()` in `openTrack` before the
+    /// change).
     @Test func withNoMapTheFirstLookIsPickedAsBefore() {
         var picked: [String] = []
         for seed in 1...6 as ClosedRange<UInt32> {
@@ -353,9 +354,9 @@ import Testing
     }
 
     static let unmappedOpenings = [
-        "sphere, mono, power, push, 5 orbs solid", "vortex, triad, power, push, 4 orbs ring",
-        "sphere, shadows, even, push, 3 orbs line", "shells, mono, even, inside, 3 orbs line",
-        "mobius, mono, power, inside, 3 orbs line", "helix, mono, even, push, 4 orbs ring",
+        "sphere, mono, power, push, 5 orbs solid", "sheets, triad, power, push, 4 orbs ring",
+        "torus, shadows, even, push, 3 orbs line", "sheets, mono, even, inside, 3 orbs line",
+        "mobius, mono, power, inside, 3 orbs line", "galaxy, mono, even, push, 4 orbs ring",
     ]
 
     /// A map whose grid sits 0.4 of a beat from the live clock's, handed over 6 s in, eases

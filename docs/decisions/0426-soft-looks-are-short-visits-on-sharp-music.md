@@ -91,3 +91,24 @@ never takes the rule (mutation: the bar's end of a visit in `DirectorBeats` take
   the owner keeps the soft looks for; the cast's draw stays one per track.
 - **A rule of its own for sparseness.** The focal shell's sharpness already weighs the
   onsets; a second reading would be a second copy of the same fact.
+
+## Amended 2026-12-17: the cap covers every look the director can pick
+
+A cast for each track went off by default (ADR 0271). With it off the director picks from every
+formation, and on three-minute hard music only 4 of 10 seeds kept every soft visit within a bar
+of the cap (8 with the cast). Three gaps, each closed:
+
+- A pick made after a soft visit held half its cap (`SoftVisits.isSpent`) weighs every free look
+  0, so a cut's or a section's change leaves the soft looks instead of going to another.
+- A visit over (`SoftVisits.isOver`) ends a running mingle as a free look's cap does, and passes
+  the nine-beat hold of a look (`Director.holdsLook`), which an axis change an instant before had
+  restarted: the visit waited up to two bars past its cap.
+- While the character is unmeasured a free look weighs `pickWeight` in a pick
+  (`LookDirector.unmeasured`), as a hard one weighs 0: a soft look that opens a track holds until
+  the music's sharpness is read, 26 s on this music, longer than any cap after it.
+
+`SoftVisitsTests` runs the share test with the cast off and on (at least 8 of 10 seeds asked,
+8 off). Mutations seen failing, cast off: the mingle line left out (5 of 10), the hold
+line left out (5), the unmeasured weight left out (7), `isSpent` always false (7). Seeds 4
+and 8 of the generated music still run past: a soft opening, held until the music is read, and a
+cells look a bar late.

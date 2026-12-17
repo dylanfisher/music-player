@@ -130,15 +130,17 @@ import Testing
     }
 
     /// Over three minutes of generated hard music, which reads sharp, no soft visit outlasts
-    /// the rule's cap by more than a bar, on 80% of ten seeds (all ten at the tip); on ambient
-    /// music the rule never holds. Mutation: the bar's end of a visit not read
-    /// (`DirectorBeats`) fails.
-    @Test func onSharpMusicTheDirectorKeepsSoftLooksBrief() async {
+    /// the rule's cap by more than a bar, on 80% of ten seeds, with A cast for each track off
+    /// (its default; 8 of 10) and on; on ambient music the rule never holds. Mutations: the bar's
+    /// end of a visit not read (`DirectorBeats`) fails; with the cast off, a visit over not ending
+    /// a running mingle (`|| looks.band.visits.isOver` in `DirectorBeats`) fails (5), a visit over
+    /// not leaving the 9-beat hold (`&& !looks.band.visits.isOver`) fails (5), and a free look
+    /// not weighed less while the character is unmeasured (`LookDirector.unmeasured`) fails (7).
+    @Test(arguments: [false, true]) func onSharpMusicTheDirectorKeepsSoftLooksBrief(
+        cast: Bool
+    ) async {
+        let base = cast ? TrackCastTests.casting() : TuningValues()
         let seeds = UInt32(1)...10
-        // Recorded with A cast for each track on: off, the director picks from every free
-        // look and a soft look follows a soft one more often (4 of 10 seeds keep their
-        // visits short), a finding for the owner, not a threshold to lower here.
-        let base = TrackCastTests.casting()
         let kept = await withTaskGroup(of: Bool.self) { group in
             for seed in seeds {
                 group.addTask {
@@ -150,7 +152,25 @@ import Testing
             return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
         }
         #expect(kept >= 8, "\(kept) of \(seeds.count) seeds kept their visits short")
-        let calm = Self.run(120, seed: 3, DirectorTests.ambient)
+        let calm = Self.run(120, seed: 3, base: base, DirectorTests.ambient)
         #expect(calm.reach == 0, "\(calm)")
+    }
+
+    /// A soft visit that has held half its cap weighs every free look 0 in a pick, so a change
+    /// (a cut's, a section's) leaves the soft looks instead of going to another; before that,
+    /// and for a look that isn't free, the weights are as they were. Mutation: `isSpent` read
+    /// as always false fails.
+    @Test func aSpentVisitLeavesTheSoftLooks() {
+        var visits = SoftVisits()
+        visits.hear(sharpness: 1, barSeconds: 2, resting: false, dt: 60)
+        let cap = visits.cap!
+        visits.step(dt: cap * 0.4, soft: true, hidden: false)
+        #expect(!visits.isSpent)
+        #expect(abs(visits.weight(.vortex) - SoftVisits.pickWeight) < 1e-3)
+        visits.step(dt: cap * 0.2, soft: true, hidden: false)
+        #expect(visits.isSpent)
+        #expect(visits.weight(.vortex) == 0 && visits.weight(.torus) == 1)
+        visits.step(dt: 1, soft: false, hidden: false)
+        #expect(!visits.isSpent)
     }
 }

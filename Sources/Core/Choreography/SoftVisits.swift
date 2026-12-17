@@ -69,10 +69,20 @@ struct SoftVisits {
         return stretch >= cap - barSeconds / 2
     }
 
+    /// Whether the soft look on screen has held half its cap: a change now leaves the visit,
+    /// whatever the pick's reason, instead of going to another soft look that would hold it on
+    /// past the cap. With the cast off every pick draws from all the free looks, and a cut or a
+    /// section's pick lands on one often.
+    var isSpent: Bool {
+        guard let cap, stretch > 0 else { return false }
+        return stretch >= cap / 2
+    }
+
     /// What `formation`'s weight in a pick is multiplied by: less for a free look, the more
-    /// the sharper the music.
+    /// the sharper the music, and none once the visit is spent.
     func weight(_ formation: Formation) -> Float {
-        Formation.free.contains(formation) ? 1 - (1 - Self.pickWeight) * reach : 1
+        guard Formation.free.contains(formation) else { return 1 }
+        return isSpent ? 0 : 1 - (1 - Self.pickWeight) * reach
     }
 
     /// What the free flock's aims are multiplied by.

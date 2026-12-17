@@ -89,12 +89,12 @@ import Testing
     /// changes to a look with an edge on a bar's downbeat, for the free flock's share, within
     /// three bars, on most seeds (a takeover or a burst can come first); and while the stay
     /// holds, no change for the share comes. Mutation: the look not changed for the stay
-    /// fails.
-    @Test func theDirectorStaysOnAShapeWithAnEdge() async {
+    /// fails. Run with A cast for each track off (the default) and on; off, the change draws
+    /// among every look with an edge (`Director.edgeChoices`); `?? []` for `?? Formation.picks`
+    /// there fails the cast off.
+    @Test(arguments: [false, true]) func theDirectorStaysOnAShapeWithAnEdge(cast: Bool) async {
         typealias Result = (changed: Bool, held: Bool)
-        // Recorded with A cast for each track on: off, 3 of the 6 seeds change (a finding for
-        // the owner, not a count to lower here).
-        let base = TrackCastTests.casting()
+        let base = cast ? TrackCastTests.casting() : TuningValues()
         let results = await withTaskGroup(of: Result.self) { group in
             for seed in UInt32(1)...6 {
                 group.addTask {

@@ -64,9 +64,11 @@ extension Director {
                 phraseIndex(at: moment.mappedPosition, sure: moment.phraseSpan != nil),
                 moment.phraseSpan ?? Float(phraseBeats) * beat
             ))
-        // A stretch at its cap ends a running mingle as a boundary does, and the cap's change
-        // follows below.
-        if looks.mingle != nil, looks.band.atCap(within: 0) { looks.unmingle(over: beat) }
+        // A stretch at its cap, or a soft visit over (ADR 0426), ends a running mingle as a
+        // boundary does, and the change follows below.
+        if looks.mingle != nil, looks.band.atCap(within: 0) || looks.band.visits.isOver {
+            looks.unmingle(over: beat)
+        }
         let bounded = zoomEnds(at: count)
         if looks.look.formation == .takeover,
             bounded || phrase && count - lookBeat >= Self.takeoverBeats
@@ -80,7 +82,7 @@ extension Director {
                 .gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base,
                 among: bounded ? DropMoves.dense : nil)
             event = event ?? .look(looks.look.formation)
-        } else if holdsLook || looks.mingle != nil {
+        } else if holdsLook && !looks.band.visits.isOver || looks.mingle != nil {
             // A look that hasn't shown long enough to count is kept, and a mingle runs to its
             // end; and below, none starts under a macro-event or a field takeover, which
             // would break its showing at once.
