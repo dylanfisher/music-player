@@ -142,6 +142,25 @@ struct SoundLayersTests {
             BeatSpans.make(beats: beats, calm: 0.1, tempoSpans: slower, lowPeaks: kicks) == nil)
     }
 
+    /// The line through a span's beats can start before the track or end past it, which a map
+    /// refuses (it crashed the app, 2026-12-17): beats from 0 s whose line starts at -0.04 s,
+    /// running 0.2 s past the end of a 31 s track, are kept without their first and last beat.
+    /// Fails if `trimmed` returns the spans as they are.
+    @Test func beatSpansAreTrimmedToTheirTrack() throws {
+        let beats = (0..<64).map { $0 == 0 ? 0 : Double($0) * 0.5 - 0.04 }
+        let tempo = [DeepMap.TempoSpan(startSeconds: 0, endSeconds: 40, bpm: 120, confidence: 0.6)]
+        let made = try #require(
+            BeatSpans.make(beats: beats, calm: 0.1, tempoSpans: tempo, lowPeaks: beats))
+        #expect(made.spans.count == 1 && made.spans[0].firstSeconds < 0)
+        #expect(!made.fits(durationSeconds: 31.3))
+        let kept = try #require(made.trimmed(to: 31.3))
+        #expect(kept.fits(durationSeconds: 31.3))
+        #expect(kept.spans.count == 1 && kept.spans[0].count == 62)
+        #expect(abs(kept.spans[0].firstSeconds - 0.46) < 0.01)
+        #expect(kept.confidence == made.confidence)
+        #expect(made.trimmed(to: 0.3) == nil)
+    }
+
     /// SoundAnalysis's names a second (ADR 0310): each label's score from the window centered
     /// nearest the second, kept through the store's coding; names of another label list don't
     /// decode, a window without a label fails, and no window is no names. Fails if `score`

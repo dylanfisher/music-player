@@ -69,15 +69,16 @@ package struct LayerReaders: Sendable {
             try sounds.flatMap { try SoundNames.make($0, durationSeconds: durationSeconds) }
         }
 
-        /// Music Understanding's beats, kept where they pass on `map` (ADR 0301); nil from
-        /// any other reader, and from one that gave no rhythm.
+        /// Music Understanding's beats, kept where they pass on `map` (ADR 0301) and lie inside
+        /// it; nil from any other reader, and from one that gave no rhythm.
         func beatSpans(on map: SongMap) throws -> BeatSpans? {
             guard let instruments,
                 let rhythm = try MusicUnderstandingJSON.decode(instruments).rhythm
             else { return nil }
             return BeatSpans.make(
                 beats: try rhythm.beats.map { try $0.seconds() }, calm: map.character.calm,
-                tempoSpans: map.deep?.tempoSpans ?? [], lowPeaks: map.lowPeaks)
+                tempoSpans: map.deep?.tempoSpans ?? [], lowPeaks: map.lowPeaks
+            )?.trimmed(to: map.durationSeconds)
         }
     }
 

@@ -166,6 +166,24 @@ package struct BeatSpans: Sendable, Equatable, Codable {
         return nil
     }
 
+    /// These spans inside a track `durationSeconds` long: the line through a span's beats can
+    /// put its first beat just before the track's start or its last just past its end, and
+    /// those beats are dropped. Nil with no span of two beats left.
+    package func trimmed(to durationSeconds: Double) -> BeatSpans? {
+        var kept: [Span] = []
+        for var span in spans {
+            while span.count >= 2, span.firstSeconds < 0 {
+                span.firstSeconds += span.beatSeconds
+                span.count -= 1
+            }
+            while span.count >= 2, span.lastSeconds > durationSeconds { span.count -= 1 }
+            if span.count >= 2, span.firstSeconds >= 0, span.lastSeconds <= durationSeconds {
+                kept.append(span)
+            }
+        }
+        return kept.isEmpty ? nil : BeatSpans(spans: kept, confidence: confidence)
+    }
+
     /// Whether every span lies inside a track `durationSeconds` long, at a tempo `BeatGrid`
     /// stores, in time order.
     func fits(durationSeconds: Double) -> Bool {
