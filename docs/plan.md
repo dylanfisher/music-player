@@ -971,14 +971,38 @@ item's results:
 25. **An evolving director style: not started.** Asked for by the owner on 2026-12-16; it comes
     after the items above and after item 26's first two slices, which give it its homes.
 26. **Auditioning looks: not started.** Asked for by the owner on 2026-12-17; its first two
-    slices are built before item 25 (the owner, 2026-12-17: "in the order you propose").
-27. **The flock as a medium: not started.** Asked for by the owner on 2026-12-17 ("i like all
-    3 of these", "i also like phases of matter"): hits that travel through the body, a flock
-    that holds itself together, bonds that form and break, and phases of matter. Built after
-    item 23's open notes and before items 26 and 25, whose genes read its levers.
+    slices are built before item 25 (the owner, 2026-12-17: "in the order you propose"), and,
+    by the owner on 2026-12-17 ("sure, do that"), before item 27's slices 2 to 4, so that the
+    looks he likes in snapshots have a table to be kept in. A liked snapshot seeds a keep.
+27. **The flock as a medium: slice 1 started.** Asked for by the owner on 2026-12-17 ("i like
+    all 3 of these", "i also like phases of matter"): hits that travel through the body, a
+    flock that holds itself together, bonds that form and break, and phases of matter. Slice
+    1 is being built (it answers round 4's note that the kick's wave reads as a lens);
+    slices 2 to 4 come after item 26's first two slices and item 29's first slice, and
+    before item 25. Item 26's genes take each slice's levers as it lands.
 28. **Spikes, maybe for later: not started.** The owner, 2026-12-17: particles that belong to
     a part of the sound, asymmetric attraction between populations, memory in the space, and
     anticipation, each as a spike before anything is planned from it.
+
+29. **A slow body under fast accents: not started.** Asked for by the owner on 2026-12-17:
+    the slow, emergent behaviour of ambient tracks used on medium and semi-fast ones too,
+    with the pace kept by colour, highlights, kicks, snares, flourishes and bursts. Its
+    first slice is built after item 26's first two slices.
+
+**The order from here (2026-12-17, night, the owner's "continue the build"):**
+1. The camera's two-step (round 4, said twice), read first and then fixed.
+2. Item 27 slice 1, hits that travel, and item 16's more ways to show stereo: both in
+   progress, resumed.
+3. Item 26 slices 1 and 2, with the liked snapshots seeding the keeps.
+4. Item 29 slice 1, a slow body under fast accents.
+5. Round 4's analysis notes: the drop missed at Alphawave 9:12, the acid line's rise.
+6. Round 4's look and camera notes: longer strands, rings that pull apart, a longer blend
+   of looks sometimes, a camera that explores from inside (with item 15's leftovers).
+7. Item 27 slices 2 to 4, then item 25, item 28's spikes if the owner says so, item 12's
+   legibility leftovers, then items 18, 19 and 20.
+Waiting on the owner: whether the pause's clump measure asks for the picture he wants (ADR
+0443, built and not landed). The older unlanded builds (ADRs 0424, 0415, 0405) are decided
+at item 18.
 
 Detail, item by item (the numbers below are the build-order numbers):
 
@@ -3041,6 +3065,36 @@ and `field-after/`.
        follow, so a track wears its own paths and minute four is shaped by minute one.
     4. **Anticipation:** the map knows a fill, a stop or a phrase's end is coming; the
        flock leans, tenses or draws in just before it, as it does before a drop.
+
+29. **A slow body under fast accents.** The owner, 2026-12-17: "i really like how the ambient
+    style songs are looking now. they have a slower more emergent behavior that isn't
+    present as often in faster songs. i wonder if some of that can be used in medium and
+    semi-fast songs, too. i imagine some of the overall shape can slow down, but then things
+    like color, highlights, drum kicks and snares, little moments of flourish, explosions,
+    etc. can be used to keep up the excitement and pace". Today one reading of the track's
+    hardness and pace sets both how fast the body moves and changes and how hard the events
+    land. This item splits them into two layers the director sets apart:
+    - **The body's pace:** how long a look holds, how long a change of look takes (ADR
+      0439's ease), the flow's and the orbs' speed, the camera's speed, and how much the
+      flock is left to settle into its own structure (swimmers, cells, the calm world's
+      slow drift). On a medium or semi-fast track the director may run this slow.
+    - **The accents' pace:** colour and its pulse, highlights, the kick, the snare (whole or
+      a part, ADR 0442), the piano's answers, flourishes, bursts and drops. These follow
+      the music's own pace as now, and carry more of the excitement when the body is slow.
+    - **Levers:** Body pace (1 is today's picture, bit for bit; below 1 slows the body's
+      layer only; the director directs it per track and per section from the track's
+      character, rule 7) and, if the strips ask for it, Accent lift (how much the accents
+      gain as the body slows). Rule 6 holds: it brings the calm world's pace to a hard
+      track's body, not the calm world's softness to its hits.
+    - **Slices:** 1, the split and the lever, judged on strips of medium and semi-fast
+      corpus tracks at Body pace 1 against the director's choice, with the kick and snare
+      reading no weaker (the owner has said twice that the kick is too soft); 2, which
+      ambient behaviours carry over (swimmers and cells as a ground, the slow emergent
+      drift), from the owner's liked snapshots ("Mainframe" 2:43, "Resist" 1:32 and 7:10);
+      3, the director's rule for when: not every track, and not a whole track.
+    - It meets item 25 (a style that evolves across tracks could carry the body's pace) and
+      item 27's fourth slice (the flock's temperature is one way to say how settled the
+      body is); neither is waited for.
 
 **Notes that still hold.**
 
