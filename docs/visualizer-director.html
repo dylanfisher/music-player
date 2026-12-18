@@ -278,7 +278,10 @@ orbs. Each is picked separately.</p>
         holds the director's pick as fixing the look in the panel does. The director still
         moves every value around the rolled ones and fires every event. Y and X keep or reject
         the look on screen, and L eases back to the director's look. A keep changes nothing in
-        the director until an agent promotes it (ADR 0447).</li>
+        the director until an agent promotes it (ADR 0447). 1 to 9 recall the newest keeps
+        into two slots, A and B; scrolling moves the share between them. The director then
+        shows a change from A to B stopped at the share, blended or, after W, mingled, and
+        makes no change of look of its own until the share reaches an end (ADR 0448).</li>
     </ul></div>
   <div class="card"><h3>Smaller changes between looks</h3>
     <ul>
@@ -493,14 +496,15 @@ tied to a part of the sound, populations that chase and flee, memory in the spac
 anticipation.</div>
 <div class="note"><b>An evolving director style</b> (plan item 25) is not built.</div>
 <div class="note"><b>Auditioning looks</b> (plan item 26): rolling and keeping are built
-(ADR 0447). Not built: two slots and the middle between them, breeding, and the director
-reading the keeps.</div>
+(ADR 0447), and two slots with the middle between them (ADR 0448). Not built: breeding, and
+the director reading the keeps.</div>
 <div class="note"><b>Stale text in the code:</b> the help for Camera cuts describes an older
 model; the cast's notes say "4 formations" in one place and "3 or 4" in another.</div>
 <p class="src">Detail and reasons live in <code>docs/plan.md</code> section 99 and the decision
 records in <code>docs/decisions/</code> (0274 the deep map, 0313 the score, 0426 soft visits,
 0433 swimmers, 0434 trails, 0438 the picture follows the music, 0440 swimmers feel the
-body, 0442 the snare throws a part of the body, 0444 more ways to show stereo, 0447 auditioning looks).</p>
+body, 0442 the snare throws a part of the body, 0444 more ways to show stereo, 0447 auditioning looks,
+0448 two slots and the middle).</p>
 </main>
 </body>
 </html>

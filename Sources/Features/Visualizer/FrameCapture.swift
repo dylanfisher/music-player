@@ -16,10 +16,13 @@ struct FrameCapture: Sendable {
     /// The frame as an 8-bit Display P3 PNG.
     var png: Data
     var frame: VisualizerSnapshot.Frame
-    /// The look auditioned on screen, nil while the audition is off (ADR 0447), and the values
-    /// the frame was drawn with.
+    /// The look auditioned on screen, nil while the audition is off (ADR 0447), and the middle
+    /// on screen, nil but between two slots (ADR 0448).
     var genes: LookGenes?
-    var tuning: TuningValues
+    var middle: LookKeep.Middle?
+    /// The values the frame was drawn with while the audition was on or easing back, which
+    /// differ from the panel's; nil while it's off.
+    var tuning: TuningValues?
 }
 
 extension FlockRenderer {
@@ -91,13 +94,14 @@ extension FrameCapture {
     /// into `halves`.
     init(
         halves: MTLBuffer, width: Int, height: Int, frame: VisualizerSnapshot.Frame,
-        genes: LookGenes?, tuning: TuningValues
+        genes: LookGenes?, middle: LookKeep.Middle?, tuning: TuningValues?
     ) throws {
         var pixels = try FlockRenderer.widen(halves, count: width * height * 4)
         let image = try FlockRenderer.image(&pixels, width: width, height: height)
         png = try Self.png(image)
         self.frame = frame
         self.genes = genes
+        self.middle = middle
         self.tuning = tuning
     }
 
@@ -171,7 +175,8 @@ extension FlockFrames {
         drawn.pacing = pacing
         drawn.conditions = conditions
         let frame = drawn
-        let (genes, tuning) = (audition.onScreen, renderer.tuning)
+        let (genes, middle) = (audition.onScreen, audition.keptMiddle)
+        let tuning = audition.isActive ? renderer.tuning : nil
         let copy = CopiedFrame(halves: halves)
         commands.addCompletedHandler { done in
             let failed = done.error.map { "\($0)" }
@@ -183,7 +188,7 @@ extension FlockFrames {
                     }
                     return try FrameCapture(
                         halves: copy.halves, width: width, height: height, frame: frame,
-                        genes: genes, tuning: tuning)
+                        genes: genes, middle: middle, tuning: tuning)
                 }
                 for done in waiting { done(result) }
             }

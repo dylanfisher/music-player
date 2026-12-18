@@ -125,6 +125,7 @@ public final class Visualizer {
             view.togglePanel = { [weak self] in self?.toggleTuning() }
             view.takeSnapshot = { [weak self] in self?.takeSnapshot() }
             view.keepLook = { [weak self] in self?.keepLook($0) }
+            view.recallLook = { [weak self] in self?.recallLook($0) }
             view.auditions = self?.snapshots != nil
             view.frameDrawn = { [weak self] now in self?.panel?.frameDrawn(now) }
             view.panelShown = { [weak self] in self?.panel?.window?.isVisible == true }
@@ -152,7 +153,8 @@ public final class Visualizer {
     /// The panel's Take Snapshot and K (ADR 0377): pauses the song, keeps the next frame drawn
     /// and what the director, camera and reading were at it, and asks for a note; Save writes
     /// the snapshot, Cancel writes nothing, and the song stays paused either way. What went
-    /// wrong is shown in a box; a snapshot saved is noted in the director's log.
+    /// wrong is shown in a box; a snapshot saved is noted in the director's log. During an
+    /// audition its values are the audition's, which the frame was drawn with (ADR 0448).
     func takeSnapshot() {
         guard let view = controller?.view else {
             return showProblem(window, "Open the visualizer to take a snapshot.")
@@ -176,7 +178,8 @@ public final class Visualizer {
                     track: playing.map {
                         VisualizerSnapshot.Track(
                             path: $0.path, artist: $0.artist, title: $0.title, seconds: seconds)
-                    }, tuning: values, frame: view.noting(capture.frame, playing: wasPlaying))
+                    }, tuning: capture.tuning ?? values,
+                    frame: view.noting(capture.frame, playing: wasPlaying))
                 snapshots.save(snapshot, png: capture.png) { saved in
                     Task { @MainActor in self.snapshotSaved(saved) }
                 }
@@ -198,18 +201,18 @@ public final class Visualizer {
             case .success(let made): capture = made
             case .failure(let error): return view.note("no keep: \(error)")
             }
-            guard let genes = capture.genes else {
-                return view.note("no keep: no look is auditioned; R or G rolls one")
+            guard let genes = capture.genes, let tuning = capture.tuning else {
+                return view.note("no keep: no look is auditioned; R, G or 1 to 9 starts one")
             }
             let snapshot = VisualizerSnapshot(
                 note: "", taken: taken, commit: keeps.commit,
                 track: playing.map {
                     VisualizerSnapshot.Track(
                         path: $0.path, artist: $0.artist, title: $0.title, seconds: seconds)
-                }, tuning: capture.tuning, frame: view.noting(capture.frame, playing: wasPlaying))
-            keeps.save(
-                LookKeep(verdict: verdict, genes: genes, snapshot: snapshot), png: capture.png
-            ) { saved in
+                }, tuning: tuning, frame: view.noting(capture.frame, playing: wasPlaying))
+            let keep = LookKeep(
+                verdict: verdict, genes: genes, snapshot: snapshot, middle: capture.middle)
+            keeps.save(keep, png: capture.png) { saved in
                 Task { @MainActor in
                     switch saved {
                     case .success(let folder):
@@ -219,6 +222,45 @@ public final class Visualizer {
                 }
             }
         }
+    }
+
+    /// How many kept looks the keys 1 to 9 name.
+    static let recallable = 9
+
+    /// 1 to 9 in the window (ADR 0448): recalls the look kept `number`th most recently, 1 the
+    /// newest, into the audition's slot filled longer ago. The director's log names it by its
+    /// track and the time into it, or says why there's none.
+    func recallLook(_ number: Int) {
+        guard let view = controller?.view else { return }
+        guard let keeps = snapshots?.keeps else { return view.note(VisualizerView.noAudition) }
+        keeps.recentKept(Self.recallable) { result in
+            Task { @MainActor in
+                let kept: [(name: String, keep: LookKeep)]
+                switch result {
+                case .success(let read): kept = read
+                case .failure(let error): return view.note("no recall: \(error)")
+                }
+                guard number <= kept.count else {
+                    return view.note("no recall: \(kept.count) looks are kept, not \(number)")
+                }
+                let (name, keep) = kept[number - 1]
+                let genes: LookGenes
+                do { genes = try keep.look() } catch {
+                    return view.note("no recall: the keep \(name) has \(error)")
+                }
+                let recalled = LookAudition.Recalled(
+                    keep: name, genes: genes, label: Self.label(number, keep, name))
+                view.audition(.recall(recalled))
+            }
+        }
+    }
+
+    /// What the director's log calls a recalled keep: its key, the track and the time into it,
+    /// and its folder.
+    static func label(_ number: Int, _ keep: LookKeep, _ name: String) -> String {
+        guard let track = keep.snapshot.track else { return "\(number) (\(name))" }
+        let time = track.seconds.map { String(format: " %d:%02d", Int($0) / 60, Int($0) % 60) }
+        return "\(number), \(track.title)\(time ?? "") (\(name))"
     }
 
     /// Notes where a snapshot went, or shows why it didn't save.

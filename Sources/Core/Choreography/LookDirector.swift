@@ -76,6 +76,11 @@ package struct LookDirector {
     /// changes side twice at the last step.
     var mingleTurns: Float = 0
     var mingleSideBars: Float = 0
+    /// The middle the audition asks for (`Director.audition(middle:)`, ADR 0448), the one held,
+    /// and the shape at its share 0, A's.
+    var asked: LookMiddle?
+    private(set) var middle: LookMiddle?
+    private var middleFrom = LookShape()
     /// The palette's change eases on its own, since two palettes are all the picture mixes: a
     /// change while it eases doesn't start it over, and a palette the panel fixes meanwhile
     /// waits in `heldPalette` until it's done.
@@ -134,12 +139,18 @@ package struct LookDirector {
     /// How far the change has eased, 0 to 1.
     var eased: Float { LookEase.share(progress, slow: slowStart) }
 
-    /// The shape now, partway through a change.
-    package var shape: LookShape { fromShape.mixed(with: .of(look), eased) }
+    /// The shape now, partway through a change, or at a middle's share.
+    package var shape: LookShape {
+        if let middle { return middleFrom.mixed(with: .of(middle.to), middle.share) }
+        return fromShape.mixed(with: .of(look), eased)
+    }
 
     /// The two looks of a mingle still easing (ADR 0281) and how far it has gone, eased; nil
-    /// with none.
+    /// with none. A middle of the mingle's kind is one held at its share.
     package var mingle: (from: LookShape, to: LookShape, share: Float)? {
+        if let middle {
+            return middle.kind == .mingle ? (middleFrom, .of(middle.to), middle.share) : nil
+        }
         guard mingles, progress < 1 else { return nil }
         return (fromShape, .of(look), eased)
     }
@@ -165,8 +176,10 @@ package struct LookDirector {
         self.seconds = min(self.seconds, seconds / max(1 - progress, 1e-3))
     }
 
-    /// How far the palette has gone from `fromPalette` to the look's, eased.
-    package var paletteShare: Float { LookEase.share(paletteProgress, slow: slowStart) }
+    /// How far the palette has gone from `fromPalette` to the look's, eased; a middle's share.
+    package var paletteShare: Float {
+        middle?.share ?? LookEase.share(paletteProgress, slow: slowStart)
+    }
 
     /// Eases the change by `dt`, over at most `fastest` seconds when given; `hidden` while a
     /// macro-event or a field takeover hides the look, which the band doesn't count.
@@ -498,6 +511,54 @@ package struct LookDirector {
         self.seconds = seconds
         mingles = false
         return true
+    }
+
+    /// Holds the middle `asked` gives, true while it does: a change from its A to its B stopped
+    /// at its share, which the audition eases, so the look here is B's but for the orbs'
+    /// arrangement and count, the nearer parent's. Its palettes mix by the share. The audition
+    /// starts one at an end, once that parent has eased in, so the picture doesn't jump. With
+    /// none asked, a middle held ends: the picture eases from it to its nearer parent over
+    /// `seconds`, as a plain change, and the palette runs on to that parent's from where it
+    /// is, so whatever the panel's look asks next starts from the picture on screen. A cells look or geometric formation it brings in draws as
+    /// `hold(_:over:random:)`'s does.
+    mutating func holdMiddle(over seconds: Float, random: inout SeededRandom) -> Bool {
+        guard let asked else {
+            if let middle { endMiddle(middle, over: seconds) }
+            return false
+        }
+        if middle?.from != asked.from || middle?.to != asked.to {
+            if let middle { endMiddle(middle, over: seconds) }
+            middleFrom = .of(asked.from)
+            if !shape.isGeometric && LookShape.of(asked.to).isGeometric {
+                geometry.measures = .drawn(&measuring)
+            }
+            if asked.to.formation == .cells && look.formation != .cells {
+                cells.draw(&random, jump: cells.presence == 0)
+            }
+            if asked.to.formation != look.formation { lastFormation = look.formation }
+            (earlier, from, fromLook, elapsed, easeTime) = (nil, asked.from, asked.from, 0, seconds)
+        }
+        middle = asked
+        look = asked.to
+        (look.arrangement, look.orbs) = (asked.nearer.arrangement, asked.nearer.orbs)
+        (fromPalette, heldPalette, paletteProgress) = (asked.from.palette, nil, 1)
+        // The share as the change's progress, for the panel's look line.
+        (progress, self.seconds, mingles) = (asked.share, seconds, asked.kind == .mingle)
+        return true
+    }
+
+    private mutating func endMiddle(_ ended: LookMiddle, over seconds: Float) {
+        fromShape = shape
+        middle = nil
+        let near = ended.share >= 0.5
+        (earlier, from, elapsed, easeTime) = (nil, near ? ended.from : ended.to, 0, seconds)
+        look = ended.nearer
+        (progress, self.seconds, mingles) = (0, seconds, false)
+        // Two palettes are all the picture mixes: the one it leaves and the nearer parent's.
+        fromPalette = near ? ended.from.palette : ended.to.palette
+        let toward = near ? ended.share : 1 - ended.share
+        paletteProgress = LookEase.progress(at: toward, slow: slowStart)
+        paletteSeconds = seconds
     }
 
     /// `look` with each axis `fixed` holds that isn't the director's.

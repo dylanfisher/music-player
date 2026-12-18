@@ -15,15 +15,18 @@ public struct VisualizerSnapshots: Sendable {
     /// The Info.plist key `scripts/bundle` records the build's commit under, which reads it
     /// from here.
     public static let commitKey = "MusicPlayerCommit"
-    private static let queue = DispatchQueue(label: "VisualizerSnapshots")
+    static let queue = DispatchQueue(label: "VisualizerSnapshots")
 
     enum Problem: Error, CustomStringConvertible, Equatable {
         case unmade(String, Int32)
+        /// A keep's folder and why its JSON didn't read.
+        case unreadKeep(String, String)
 
         var description: String {
             switch self {
             case .unmade(let path, let code):
                 "couldn't make \(path): \(String(cString: strerror(code)))"
+            case .unreadKeep(let name, let why): "couldn't read the keep \(name): \(why)"
             }
         }
     }
@@ -88,6 +91,34 @@ public struct VisualizerSnapshots: Sendable {
         try Self.queue.sync {
             try write(keep.encoded(), Self.keepName, keep.snapshot.taken, png)
         }
+    }
+
+    /// The `count` looks most recently kept here, verdict kept, newest first by their folders'
+    /// names, which are times, with those names (ADR 0448); none before the first keep. Tells
+    /// `done` on the queue, after every save asked for before it.
+    package func recentKept(
+        _ count: Int,
+        then done: @escaping @Sendable (Result<[(name: String, keep: LookKeep)], any Error>) -> Void
+    ) {
+        Self.queue.async { done(Result { try readKept(count) }) }
+    }
+
+    /// `recentKept(…)`, read now; throws naming a keep it can't read.
+    func readKept(_ count: Int) throws -> [(name: String, keep: LookKeep)] {
+        guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            .filter { !$0.hasPrefix(".") }.sorted(by: >)
+        var kept: [(name: String, keep: LookKeep)] = []
+        for name in names where kept.count < count {
+            let file = folder.appendingPathComponent(name, isDirectory: true)
+                .appendingPathComponent(Self.keepName, isDirectory: false)
+            let keep: LookKeep
+            do { keep = try LookKeep.decoded(Data(contentsOf: file)) } catch {
+                throw Problem.unreadKeep(name, "\(error)")
+            }
+            if keep.verdict == .kept { kept.append((name, keep)) }
+        }
+        return kept
     }
 
     /// The folder for a snapshot taken at `taken` with `json`, named `jsonName`, and the PNG in

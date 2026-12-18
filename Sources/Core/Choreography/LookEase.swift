@@ -33,3 +33,16 @@ enum LookEase {
         return slow ? x * x * x * (x * (6 * x - 15) + 10) : x * x * (3 - 2 * x)
     }
 }
+
+extension LookEase {
+    /// How far through its time a change is when it has eased `share`: `share(_:slow:)`
+    /// undone, to within a millionth, for a change held at a share that runs on (ADR 0448).
+    static func progress(at share: Float, slow: Bool) -> Float {
+        var (low, high): (Float, Float) = (0, 1)
+        for _ in 0..<24 {
+            let middle = (low + high) / 2
+            if Self.share(middle, slow: slow) < share { low = middle } else { high = middle }
+        }
+        return (low + high) / 2
+    }
+}

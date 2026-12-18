@@ -212,4 +212,85 @@ import Testing
         #expect(harness.asked.isEmpty && harness.problems.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: harness.folder.path))
     }
+
+    /// The keeps' folder of `harness`, and its folders, waiting until there are `count`.
+    private func keepFolders(_ harness: Harness, count: Int) async throws -> [URL] {
+        let keeps = harness.folder.deletingLastPathComponent().appendingPathComponent(
+            "visualizer-keeps", isDirectory: true)
+        let deadline = Date().addingTimeInterval(Self.waitSeconds)
+        var folders: [URL] = []
+        while folders.count < count, Date() < deadline {
+            try await harness.tick(1)
+            folders =
+                (try? FileManager.default.contentsOfDirectory(
+                    at: keeps, includingPropertiesForKeys: nil)) ?? []
+        }
+        return folders.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    /// 1 recalls the look kept last into A, 1 again into B, W makes their middle a mingle and
+    /// Y keeps it (ADR 0448), wired from the keys through the keeps' folder to the frames: the
+    /// keep names its two parents, the keep recalled, and its kind. Fails if a number key
+    /// doesn't read the keeps or a keep loses the middle on screen.
+    @Test func numbersRecallKeepsAndAMiddleIsKeptWithItsParents() async throws {
+        let harness = Harness(note: nil)
+        let view = try await harness.shown()
+        defer {
+            harness.visualizer.window?.close()
+            try? FileManager.default.removeItem(at: harness.folder.deletingLastPathComponent())
+        }
+        try await harness.tick(4)
+        try harness.press("r", in: view)
+        try await harness.tick(2)
+        try harness.press("y", in: view)
+        let first = try #require(try await keepFolders(harness, count: 1).first)
+        try harness.press("1", in: view)
+        try harness.press("1", in: view)
+        // The keeps read on their queue, then post to the frames from main.
+        VisualizerSnapshots.queue.sync {}
+        try await Task.sleep(nanoseconds: 50_000_000)
+        try await harness.tick(2)
+        try harness.press("w", in: view)
+        try await harness.tick(2)
+        try harness.press("y", in: view)
+        let folders = try await keepFolders(harness, count: 2)
+        let second = try #require(folders.first { $0 != first })
+        let keep = try LookKeep.decoded(
+            Data(contentsOf: second.appendingPathComponent(VisualizerSnapshots.keepName)))
+        let middle = try #require(keep.middle)
+        #expect(middle.parents.map(\.keep) == [first.lastPathComponent, first.lastPathComponent])
+        #expect(middle.kind == .mingle)
+        #expect(harness.problems.isEmpty)
+    }
+
+    /// K during an audition records the values the frame was drawn with, the audition's, not
+    /// the panel's (ADR 0448): the look's axes the panel leaves to the director are the
+    /// audition's. Fails if the snapshot takes the panel's values.
+    @Test func kDuringAnAuditionRecordsItsValues() async throws {
+        let harness = Harness(note: "audition")
+        let view = try await harness.shown()
+        defer {
+            harness.visualizer.window?.close()
+            try? FileManager.default.removeItem(at: harness.folder.deletingLastPathComponent())
+        }
+        try await harness.tick(4)
+        try harness.press("r", in: view)
+        try await harness.tick(2)
+        try await harness.pressK(in: view)
+        let deadline = Date().addingTimeInterval(Self.waitSeconds)
+        var folders: [URL] = []
+        while folders.isEmpty, Date() < deadline {
+            try await Task.sleep(nanoseconds: 20_000_000)
+            folders =
+                (try? FileManager.default.contentsOfDirectory(
+                    at: harness.folder, includingPropertiesForKeys: nil)) ?? []
+        }
+        let folder = try #require(folders.first)
+        let snapshot = try VisualizerSnapshot.decoded(
+            Data(contentsOf: folder.appendingPathComponent(VisualizerSnapshots.jsonName)))
+        let recorded = Dictionary(
+            uniqueKeysWithValues: snapshot.tuning.map { ($0.name, $0.value) })
+        let panels = TuningValues.text(TuningValues()[.formation], of: .formation)
+        #expect(recorded[Tune.formation.rawValue] != panels)
+    }
 }

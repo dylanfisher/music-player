@@ -8,6 +8,11 @@ import Foundation
 /// time. The director still drives every value, and hits, bursts, comets and the camera's cuts
 /// run as they do. Leaving eases back to the director's look from when it began, then hands
 /// the panel's values on untouched. Never on, it hands them on untouched (rule 2).
+///
+/// Kept looks recalled into two slots, A and B, give a look between them (ADR 0448): its
+/// numbers at the share from A to B, which scrolling moves and the audition eases, and its
+/// formations and palettes held by the director as a change from A to B stopped at the share,
+/// blended or mingled.
 package struct LookAudition {
     /// A key the owner pressed.
     package enum Press: Sendable, Equatable {
@@ -19,6 +24,35 @@ package struct LookAudition {
         case back, forward
         /// L: back to the director's look.
         case leave
+        /// 1 to 9: a kept look into the slot filled longer ago.
+        case recall(Recalled)
+        /// Scrolling: the share between A and B moved by this much.
+        case scroll(Double)
+        /// W: a blend for a mingle in the middle, or a mingle for a blend.
+        case middleKind
+    }
+
+    /// A kept look recalled: the name of its keep's folder, its genes, and what the director's
+    /// log calls it.
+    package struct Recalled: Sendable, Equatable {
+        package var keep: String
+        package var genes: LookGenes
+        package var label: String
+
+        package init(keep: String, genes: LookGenes, label: String) {
+            (self.keep, self.genes, self.label) = (keep, genes, label)
+        }
+    }
+
+    /// The time over which the share on screen closes on the share scrolled to, as a
+    /// first-order ease: about a second for the whole way, so a scroll answers at once and never
+    /// jumps. Within `shareSnap` it lands, so the ends are the parents exactly.
+    static let shareSeconds: Float = 0.25
+    static let shareSnap = 0.001
+    /// How far a scroll moves the share: a trackpad's, in points, the whole way in 400, about
+    /// a long swipe; a mouse wheel's, in lines, a tenth a notch. Down a page is toward B.
+    package static func shareChange(scrolled deltaY: Double, precise: Bool) -> Double {
+        -deltaY / (precise ? 400 : 10)
     }
 
     /// How many genes R moves, and how many of the rest G moves beside its formation or palette.
@@ -44,38 +78,97 @@ package struct LookAudition {
     private var progress: Float = 1
     private var easing = false
     private var leaving = false
+    /// The slots, A and B, the one a recall fills next, and whether the look on screen is the
+    /// middle between them rather than a roll.
+    package private(set) var slots: [Recalled?] = [nil, nil]
+    private var parents: [Look?] = [nil, nil]
+    private var nextSlot = 0
+    private var showsMiddle = false
+    /// The share from A to B scrolled to, and the one on screen, easing to it.
+    package private(set) var share = 0.0
+    private(set) var shownShare = 0.0
+    package private(set) var kind = LookMiddle.Kind.blend
+    /// Whether a scroll that moves nothing has said why since the last press.
+    private var saidScroll = false
 
     package init() {}
 
     /// The look the owner auditions now, nil while the mode is off.
-    package var onScreen: LookGenes? { isOn ? rolls[index] : nil }
+    package var onScreen: LookGenes? {
+        guard isOn else { return nil }
+        guard showsMiddle, let a = slots[0]?.genes else { return rolls[index] }
+        guard let b = slots[1]?.genes else { return a }
+        return LookGenes.between(a, b, share: shownShare)
+    }
+
+    /// The middle the director holds now: with both slots filled and the share on screen
+    /// strictly between them; at 0 or 1 the look is a parent alone, the panel's fixed look.
+    package var middle: LookMiddle? {
+        guard isOn, showsMiddle, let a = parents[0], let b = parents[1],
+            shownShare > 0, shownShare < 1
+        else { return nil }
+        return LookMiddle(from: a, to: b, share: Float(shownShare), kind: kind)
+    }
+
+    /// The middle on screen as a keep records it, with both slots filled, at its ends too.
+    package var keptMiddle: LookKeep.Middle? {
+        guard isOn, showsMiddle, let a = slots[0], let b = slots[1] else { return nil }
+        return LookKeep.Middle(
+            parents: [a, b].map { .init(keep: $0.keep, genes: $0.genes.text) },
+            share: shownShare, kind: kind)
+    }
 
     /// Whether the values the frames draw with are the audition's: on, or easing back.
     package var isActive: Bool { isOn || leaving }
 
     /// Takes `press` with the panel's `base`, `look` the director's on screen now, and `seed`
-    /// the play's; returns a line for the director's log. The first R or G starts the mode,
-    /// its rolls drawn from `seed`.
+    /// the play's; returns a line for the director's log, nil for a scroll that moved the
+    /// share. The first R, G or recall starts the mode, its rolls drawn from `seed`.
     package mutating func press(
         _ press: Press, base: TuningValues, look: Look, seed: UInt32
-    ) -> String {
+    ) -> String? {
+        if case .scroll(let change) = press { return scroll(change) }
+        saidScroll = false
         switch press {
         case .roll, .rollFar:
             if !isOn { enter(base: base, look: look, seed: seed) }
             let far = press == .rollFar
+            // From the look on screen, a middle's too.
+            let from = onScreen!
             let next = Self.rolled(
-                rolls[index], far: far, step: base[far ? .farRollStep : .rollStep],
-                random: &random)
+                from, far: far, step: base[far ? .farRollStep : .rollStep], random: &random)
             rolls.append(next)
+            showsMiddle = false
             show(rolls.count - 1)
-            let moved = Tune.genes.filter { next[$0] != rolls[rolls.count - 2][$0] }
+            let moved = Tune.genes.filter { next[$0] != from[$0] }
             return "audition: look \(rolls.count - 1), "
                 + moved.map { "\($0.rawValue) \(TuningValues.text(next[$0], of: $0))" }
                 .joined(separator: ", ")
         case .back, .forward:
             guard isOn else { return Self.notOn }
-            show(min(max(index + (press == .back ? -1 : 1), 0), rolls.count - 1))
+            // From a middle, back to the roll shown before it.
+            let step = showsMiddle ? 0 : (press == .back ? -1 : 1)
+            showsMiddle = false
+            show(min(max(index + step, 0), rolls.count - 1))
             return "audition: look \(index) of \(rolls.count - 1)"
+        case .recall(let recalled):
+            if !isOn { enter(base: base, look: look, seed: seed) }
+            let slot = nextSlot
+            (slots[slot], parents[slot], nextSlot) = (recalled, recalled.genes.look, 1 - slot)
+            // The look recalled shows alone, eased in as a roll is, and the share waits at its
+            // end until it has.
+            showsMiddle = true
+            (share, shownShare) = (Double(slot), Double(slot))
+            startEase()
+            let named = (0..<2).map { "\(Self.slotNames[$0]) \(slots[$0]?.label ?? "empty")" }
+            return "audition: " + named.joined(separator: ", ")
+        case .middleKind:
+            guard isOn else { return Self.notOn }
+            kind = kind == .blend ? .mingle : .blend
+            return kind == .blend
+                ? "audition: the middle blends A and B"
+                : "audition: the middle mingles A and B, each particle steering by one"
+        case .scroll: preconditionFailure("taken above")
         case .leave:
             guard isOn else { return Self.notOn }
             isOn = false
@@ -85,7 +178,20 @@ package struct LookAudition {
         }
     }
 
-    static let notOn = "no audition: R or G starts one"
+    static let notOn = "no audition: R, G or 1 to 9 starts one"
+    static let slotNames = ["A", "B"]
+
+    /// Moves the share scrolled to by `change`, within 0 to 1; once until the next press, says
+    /// why a scroll moves nothing.
+    private mutating func scroll(_ change: Double) -> String? {
+        guard isOn, showsMiddle, slots[1] != nil else {
+            if saidScroll { return nil }
+            saidScroll = true
+            return isOn ? "no middle: 1 to 9 recall kept looks into A and B" : Self.notOn
+        }
+        share = min(max(share + change, 0), 1)
+        return nil
+    }
     package static let directorOff = "no audition: the director is off"
 
     private mutating func enter(base: TuningValues, look: Look, seed: UInt32) {
@@ -98,6 +204,8 @@ package struct LookAudition {
         random = SeededRandom(seed: seed)
         rolls = [start]
         index = 0
+        (slots, parents, nextSlot, showsMiddle) = ([nil, nil], [nil, nil], 0, false)
+        (share, shownShare, kind) = (0, 0, .blend)
     }
 
     private mutating func show(_ roll: Int) {
@@ -119,7 +227,13 @@ package struct LookAudition {
         -> TuningValues
     {
         guard isActive, let entered else { return base }
-        let goal = leaving ? LookGenes.of(base, look: entered) : rolls[index]
+        // The share moves once the look recalled has eased in.
+        if isOn && showsMiddle && !easing {
+            let gap = share - shownShare
+            let moved = gap * Double(1 - exp(-dt / Self.shareSeconds))
+            shownShare = abs(gap - moved) < Self.shareSnap ? share : shownShare + moved
+        }
+        let goal = leaving ? LookGenes.of(base, look: entered) : onScreen!
         if easing {
             let lever = base.float(.lookEase)
             let seconds = LookEase.floored(

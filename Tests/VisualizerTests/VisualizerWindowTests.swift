@@ -78,8 +78,9 @@ import Testing
         #expect(key("U", [.shift]) == .unmark)
     }
 
-    /// The audition's keys (ADR 0447): letters as the others, and the arrows, which come with
-    /// Function set, unless with a chord. Fails if an arrow is taken for a chord.
+    /// The audition's keys (ADR 0447, ADR 0448): letters and numbers as the others, and the
+    /// arrows, which come with Function set, unless with a chord. Fails if an arrow is taken
+    /// for a chord, or a number names no kept look.
     @Test func theAuditionsKeys() {
         let key = VisualizerView.key
         #expect(key("r", []) == .roll)
@@ -90,6 +91,12 @@ import Testing
         #expect(key("\u{F702}", [.function, .numericPad]) == .back)
         #expect(key("\u{F703}", [.function, .numericPad]) == .forward)
         #expect(key("\u{F703}", [.function, .command]) == nil)
+        // ADR 0448.
+        #expect(key("w", []) == .middleKind)
+        #expect(key("1", [])?.recall == 1)
+        #expect(key("9", [])?.recall == 9)
+        #expect(key("5", [.command]) == nil)
+        #expect(key("0", []) == nil)
     }
 
     @Test func holdingDEndsWhenTheViewLosesFocusOrTheWindowOrAppResigns() async throws {

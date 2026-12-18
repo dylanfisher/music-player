@@ -203,12 +203,14 @@ final class FlockFrames: RenderBody {
             case .audition(let press):
                 // The mode holds the director's pick; with the director off there's none.
                 guard tuning.isOn(.director) || press == .leave else {
+                    // A scroll comes as many events: it says nothing.
+                    if case .scroll = press { continue }
                     renderer.note(LookAudition.directorOff)
                     continue
                 }
-                renderer.note(
-                    audition.press(
-                        press, base: tuning, look: renderer.director.lookStatus.look, seed: seed))
+                let line = audition.press(
+                    press, base: tuning, look: renderer.director.lookStatus.look, seed: seed)
+                if let line { renderer.note(line) }
             case .capture(let done):
                 captures.append(done)
                 journal.record(.capture, at: CACurrentMediaTime())
@@ -260,6 +262,7 @@ final class FlockFrames: RenderBody {
         // The audition's look over the panel's values; with it off, the panel's own.
         renderer.tuning = audition.values(
             over: tuning, dt: dt, beatSeconds: renderer.director.clock.beatSeconds)
+        renderer.director.audition(middle: audition.middle)
         if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
         let sample = gpuTimes.sample
         gpuSeconds = sample?.seconds

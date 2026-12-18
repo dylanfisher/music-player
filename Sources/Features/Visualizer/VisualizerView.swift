@@ -14,8 +14,9 @@ import QuartzCore
 /// and a comet (ADR 0246); N goes to the director's next look (ADR 0248); M marks where the
 /// owner heard the music change and U takes the last mark back (ADR 0274); K takes a snapshot
 /// (ADR 0377); R and G roll a look to audition, Left and Right step through the looks rolled,
-/// Y keeps the one on screen, X rejects it and L goes back to the director's (ADR 0447). A
-/// paused view still
+/// Y keeps the one on screen, X rejects it and L goes back to the director's (ADR 0447); 1 to
+/// 9 recall a kept look into slot A or B, scrolling moves the share between them and W
+/// switches the middle between a blend and a mingle (ADR 0448). A paused view still
 /// draws, with no step, so the panel's changes and a resize show. The frames are drawn off the
 /// main thread, paced by the display (ADR 0278); `MTKView` sets up the layer and sizes its
 /// drawables.
@@ -42,9 +43,22 @@ final class VisualizerView: MTKView {
         case keep = "y"
         case reject = "x"
         case leaveAudition = "l"
+        case middleKind = "w"
+        case recall1 = "1"
+        case recall2 = "2"
+        case recall3 = "3"
+        case recall4 = "4"
+        case recall5 = "5"
+        case recall6 = "6"
+        case recall7 = "7"
+        case recall8 = "8"
+        case recall9 = "9"
 
         /// The arrow keys, which come with Function set.
         static let arrows: Set<Key> = [.back, .forward]
+
+        /// The kept look a number key recalls, 1 the newest.
+        var recall: Int? { Int(rawValue) }
     }
 
     /// The flock's frames, drawn on the render loop's queue (ADR 0278).
@@ -86,6 +100,8 @@ final class VisualizerView: MTKView {
     var takeSnapshot: () -> Void = {}
     /// Y and X, with their verdict.
     var keepLook: (LookKeep.Verdict) -> Void = { _ in }
+    /// 1 to 9, with their number.
+    var recallLook: (Int) -> Void = { _ in }
     /// Whether looks may be auditioned: in a development build, not under `--home`, as
     /// snapshots are taken (ADR 0447).
     var auditions = false
@@ -228,11 +244,25 @@ final class VisualizerView: MTKView {
         case .leaveAudition: audition(.leave)
         case .keep: keepLook(.kept)
         case .reject: keepLook(.rejected)
+        case .middleKind: audition(.middleKind)
+        case .recall1, .recall2, .recall3, .recall4, .recall5, .recall6, .recall7, .recall8,
+            .recall9:
+            guard auditions else { return note(Self.noAudition) }
+            recallLook(key.recall!)
         }
     }
 
+    /// Scrolling moves the audition's share between A and B (ADR 0448); where looks aren't
+    /// auditioned it's the view's as before.
+    override func scrollWheel(with event: NSEvent) {
+        guard auditions else { return super.scrollWheel(with: event) }
+        let change = LookAudition.shareChange(
+            scrolled: Double(event.scrollingDeltaY), precise: event.hasPreciseScrollingDeltas)
+        if change != 0 { post(.audition(.scroll(change))) }
+    }
+
     /// Hands a key of the audition to the frames, or says why there's none.
-    private func audition(_ press: LookAudition.Press) {
+    func audition(_ press: LookAudition.Press) {
         guard auditions else { return note(Self.noAudition) }
         post(.audition(press))
     }

@@ -992,15 +992,17 @@ item's results:
     feeds both already removed the second read of the share).
 25. **An evolving director style: not started.** Asked for by the owner on 2026-12-16; it comes
     after the items above and after item 26's first two slices, which give it its homes.
-26. **Auditioning looks: slice 1 built, slice 2 next.** Asked for by the owner on 2026-12-17;
-    its first two slices are built before item 25 (the owner, 2026-12-17: "in the order you
-    propose"), and, by the owner on 2026-12-17 ("sure, do that"), before item 27's slices 2
+26. **Auditioning looks: slices 1 and 2 built, slice 3 next.** Asked for by the owner on
+    2026-12-17; its first two slices are built before item 25 (the owner, 2026-12-17: "in the
+    order you propose"), and, by the owner on 2026-12-17 ("sure, do that"), before item 27's slices 2
     to 4, so that the looks he likes in snapshots have a table to be kept in. Slice 1, roll
     and keep (ADR 0447): the genes on `Tune`, R, G, Left, Right, Y, X and L to leave, in a
     development build's window, the keeps in `visualizer-keeps/` beside the snapshots. Eleven
     liked snapshots from rounds 3 and 4 seeded keeps (`VisualizerKeeps`); those of rounds 1
     and 2 lack genes added since (Tracers, and in round 1 the fine structure, focal shell and
-    filaments), so they seed none.
+    filaments), so they seed none. Slice 2, two slots and the middle (ADR 0448): 1 to 9 recall
+    the nine newest looks kept into A or B, scrolling eases the share between them, W makes
+    the middle a blend or a mingle, and a keep of a middle records its parents.
 27. **The flock as a medium: slice 1 built for the kick, off by default, the owner to try it
     live.** Asked for by the owner on 2026-12-17 ("i like all 3 of these", "i also like phases
     of matter"): hits that travel through the body, a flock that holds itself together, bonds
@@ -3046,9 +3048,13 @@ and `field-after/`.
          same look. As built: the first R or G starts the mode and L leaves it; the keeps'
          folder is the proposal above, taken without waiting for the owner; the note on a
          keep is left for later; the step's sizes are Roll Step and Far Roll Step.
-      2. **Two slots and the middle.** 1 to 9, the share by scrolling, W. A keep of a middle
-         records its parents. Tests: share 0 and 1 are the parents exactly; the share
-         eases.
+      2. **Two slots and the middle: built (ADR 0448).** 1 to 9, the share by scrolling, W.
+         A keep of a middle records its parents. Tests: share 0 and 1 are the parents
+         exactly; the share eases. As built: 1 is the newest keep kept, and each recall names
+         both slots in the director's log; the share closes on the scroll with a 0.25 s time
+         constant; numbers mix by the share, the axes are the nearer parent's; the director
+         holds the middle as a change from A to B stopped at the share and makes no change of
+         its own meanwhile; K during an audition now records the audition's values.
       3. **Breeding.** H. Tests: every gene of a bred look is one parent's but the one
          rolled; one seed gives one child.
       4. **What reads the keeps.** `./scripts/visualizer-looks --unreviewed` and `--mark`,

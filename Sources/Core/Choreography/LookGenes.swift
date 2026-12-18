@@ -136,6 +136,22 @@ package struct LookGenes: Equatable, Sendable {
         return values
     }
 
+    /// The look's six axes these genes give.
+    package var look: Look { LookFrame.fixedLook(applied(to: TuningValues())) }
+
+    /// The genes `share` of the way from `a`'s to `b`'s (ADR 0448): each number at that share
+    /// between the two, `a`'s exactly at 0 and `b`'s at 1; each axis, which doesn't mix by
+    /// number, the nearer one's, `a`'s under half.
+    static func between(_ a: LookGenes, _ b: LookGenes, share: Double) -> LookGenes {
+        var values: [Tune: Double] = [:]
+        for tune in Tune.genes {
+            values[tune] =
+                Tune.lookAxes.contains(tune)
+                ? (share < 0.5 ? a[tune] : b[tune]) : a[tune] * (1 - share) + b[tune] * share
+        }
+        return LookGenes(values: values)
+    }
+
     /// Each gene's value as the tuning text writes it, by its identifier.
     package var text: [String: String] {
         Dictionary(

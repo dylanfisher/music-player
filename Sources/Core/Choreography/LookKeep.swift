@@ -2,22 +2,42 @@ import Foundation
 
 /// A look the owner kept or rejected in the visualizer's audition (ADR 0447), written as
 /// `keep.json` beside the frame's PNG: the verdict, every gene's value as the tuning text
-/// writes it, and a snapshot of the frame (ADR 0377), whose tuning is the values the frame was
-/// drawn with and whose reading says what the music was when it was kept. A keep changes
-/// nothing in the director.
+/// writes it, for a middle its parents (ADR 0448), and a snapshot of the frame (ADR 0377),
+/// whose tuning is the values the frame was drawn with and whose reading says what the music
+/// was when it was kept. A keep changes nothing in the director.
 package struct LookKeep: Codable, Equatable, Sendable {
     package enum Verdict: String, Codable, Sendable {
         case kept, rejected
     }
 
+    /// A middle kept (ADR 0448): its parents, A then B, each the keep it was recalled from by
+    /// its folder's name and that keep's genes; the share from A to B on screen; and whether
+    /// it blended or mingled them.
+    package struct Middle: Codable, Equatable, Sendable {
+        struct Parent: Codable, Equatable, Sendable {
+            var keep: String
+            var genes: [String: String]
+        }
+
+        var parents: [Parent]
+        var share: Double
+        var kind: LookMiddle.Kind
+    }
+
     package var verdict: Verdict
+    /// For a middle, the genes at its share (`LookGenes.between`).
     package var genes: [String: String]
     package var snapshot: VisualizerSnapshot
+    /// Nil for a look that isn't a middle.
+    package var middle: Middle?
 
-    package init(verdict: Verdict, genes: LookGenes, snapshot: VisualizerSnapshot) {
+    package init(
+        verdict: Verdict, genes: LookGenes, snapshot: VisualizerSnapshot, middle: Middle? = nil
+    ) {
         self.verdict = verdict
         self.genes = genes.text
         self.snapshot = snapshot
+        self.middle = middle
     }
 
     /// The look kept, read back; throws naming the genes missing or a value the panel
