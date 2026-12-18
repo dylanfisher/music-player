@@ -25,7 +25,7 @@ package struct Director {
     private(set) var cues = SongCues()
     private(set) var intensity = Intensity()
     private(set) var character = TrackCharacter()
-    package private(set) var log: DirectorLog
+    package internal(set) var log: DirectorLog
     var looks = LookDirector()
     /// What it adds over minutes: the calm haze, slow trails, tracers and the calm hold.
     package private(set) var ambience = Ambience(seed: 1)
@@ -293,11 +293,6 @@ package struct Director {
         }
         plan = made
         useLayers(map)
-    }
-
-    /// Writes `text` to the log at the time and beat now.
-    package mutating func note(_ text: String) {
-        log.add(text, seconds: trackSeconds, beat: clock.beats)
     }
 
     /// The step for a frame of `dt` seconds with `features`, the last `occupancy`, `lit` share

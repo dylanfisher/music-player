@@ -3,6 +3,11 @@ import Foundation
 
 /// Look-transition logging, state-change notes and melody palette handoffs for `Director`.
 extension Director {
+    /// Writes `text` to the log at the time and beat now.
+    package mutating func note(_ text: String) {
+        log.add(text, seconds: trackSeconds, beat: clock.beats)
+    }
+
     /// Hears the melody, and brings its palette in or takes it out as `Melody` asks, unless
     /// the panel fixes the palette.
     mutating func followMelody(_ features: LiveFeatures, dt: Float, base: TuningValues) {
