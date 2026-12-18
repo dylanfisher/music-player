@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 
 /// The cached features (ADR 0273): a replay gives the decode's timeline, a cache is kept for
 /// its file and sources, and a change to either makes a new one.
-struct FeatureCacheTests {
+@Suite(.largeStack) struct FeatureCacheTests {
     static let framesPerSecond = 120.0
     static let track = VisualizedTrack(title: "generated", artist: nil, genre: "techno")
 

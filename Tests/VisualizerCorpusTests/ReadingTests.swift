@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 @testable import VisualizerCorpus
 
 /// The reading sheet and the report against the owner's marks (ADR 0274), on generated audio.
-struct ReadingTests {
+@Suite(.largeStack) struct ReadingTests {
     static let framesPerSecond = 120.0
 
     /// At 44.1 and 48 kHz a sine lands in its row at its level, and a bass note spreads over
