@@ -24,7 +24,11 @@ import simd
 /// frames. `VISUALIZER_SNARE_SPRAY=<scheme>,<size>,<spread>,<turn in degrees>` holds the
 /// snare's spray (ADR 0430) at that draw in both runs, its files named by it too.
 /// `VISUALIZER_CORPUS_TUNE`, `name=value` pairs split by commas, sets those levers in both runs,
-/// for a lever's before and after.
+/// for a lever's before and after. `VISUALIZER_SNARE_PART=<kind>` holds the part of the body
+/// the snare takes (ADR 0442) from the frame before the hit, the whole body before it, and has
+/// it take the body, not the swimmers, in both runs; the table then gives too the share of the
+/// flock thrown (moved over `thrownFloor`) and the affine share of those particles' moves
+/// alone.
 extension HitStills {
     /// An answer whose move is measured: the values that make it, at 0 in the second run, and
     /// whether it starts in a step of `direction`, given whether it did in the step before.
@@ -65,14 +69,40 @@ extension HitStills {
         }
     }
 
+    /// The part `VISUALIZER_SNARE_PART` holds, nil for the director's own.
+    static var pinnedPart: SnareParts.Kind? {
+        get throws {
+            try environment["VISUALIZER_SNARE_PART"].map {
+                try #require(SnareParts.Kind(rawValue: $0), "\($0)")
+            }
+        }
+    }
+
+    /// A move under this, in radii, is not a throw.
+    static let thrownFloor: Float = 0.002
+
+    /// Holds `render`'s director to `spray` and, with a `part`, the snare to the body and to
+    /// the whole of it up to the hit's frame and to `part` from it, so two runs held to two
+    /// parts step alike up to the hit; each nil for its own draw.
+    static func pin(
+        _ render: CorpusRender, spray: SnareSpray.Draw?, part: SnareParts.Kind?, hit: Bool
+    ) {
+        render.renderer.director.heardSnare.spray.pinned = spray
+        guard let part else { return }
+        render.renderer.director.heardSnare.parts.pinned = hit ? part : .whole
+        render.renderer.director.heardSnare.target.pinned = .body
+    }
+
     @Test func measureAnAnswersRigidity() throws {
         guard let id = Self.environment["VISUALIZER_HIT_RIGID"] else { return }
         let event = try #require(
             Self.rigidEvents[Self.environment["VISUALIZER_RIGID_EVENT"] ?? "snare"])
         let spray = try Self.pinnedSpray
+        let part = try Self.pinnedPart
         let name =
             (Self.environment["VISUALIZER_RIGID_EVENT"] ?? "snare")
             + (Self.environment["VISUALIZER_SNARE_SPRAY"].map { "-" + $0 } ?? "")
+            + (part.map { "-part-" + $0.rawValue } ?? "")
         let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_HIT_STILLS"]))
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let features: [LiveFeatures]
@@ -112,7 +142,7 @@ extension HitStills {
                 onStep: { frame, _ in
                     // The renderer makes its director at its first directed frame, so the
                     // spray is held again on each.
-                    probe.renderer.director.heardSnare.spray.pinned = spray
+                    Self.pin(probe, spray: spray, part: part, hit: false)
                     guard start == nil, let direction = probe.renderer.direction else { return }
                     let now = event.starts(direction)
                     if now, !before, Double(frame) / Self.fps >= from { start = frame }
@@ -135,11 +165,15 @@ extension HitStills {
         // The two runs: positions and pictures at the strip's frames.
         // The director's values for the hit, at its frame in the first run.
         var values = ""
-        func run(off: Bool) throws -> (positions: [[SIMD3<Float>]], strip: [(Int, [Float])]) {
+        func run(off: Bool) throws -> (
+            positions: [[SIMD3<Float>]], strip: [(Int, [Float])], picture: [(Double, Double)]
+        ) {
             let render = try CorpusRender(
                 particles: Self.particles, track: track, seed: seed, map: map, tuning: tuning)
             var positions: [[SIMD3<Float>]] = []
             var strip: [(Int, [Float])] = []
+            // The lit edge p99 (ADR 0400) and the fog at each frame of the strip.
+            var picture: [(Double, Double)] = []
             var started = false
             _ = try render.run(
                 features: features, framesPerSecond: Self.fps, last: last,
@@ -149,9 +183,16 @@ extension HitStills {
                     positions.append(
                         try render.renderer.readPositions().map { SIMD3($0.x, $0.y, $0.z) })
                     strip.append((frame, try render.pixels()))
+                    let image = try render.reducedImage()
+                    let (w, h) = (PictureDescriptors.width, PictureDescriptors.height)
+                    picture.append(
+                        (
+                            PictureDescriptors(pixels: image, width: w, height: h).sharpness,
+                            Fog.of(pixels: image, width: w, height: h)
+                        ))
                 },
                 onStep: { frame, _ in
-                    render.renderer.director.heardSnare.spray.pinned = spray
+                    Self.pin(render, spray: spray, part: part, hit: frame >= first - 1)
                     if frame == first, let direction = render.renderer.direction {
                         started = event.starts(direction)
                         guard !off else { return }
@@ -159,17 +200,18 @@ extension HitStills {
                             base: render.renderer.tuning, direction: direction)
                         values = String(
                             format:
-                                "kick %.2f, kick wave %.2f, Kick Wave Push %.2f, Thump Push %.2f, snare %.2f, Snare Twist Push %.2f, spray %@\n",
+                                "kick %.2f, kick wave %.2f, Kick Wave Push %.2f, Thump Push %.2f, snare %.2f, Snare Twist Push %.2f, spray %@, part %@\n",
                             direction.kick, direction.kickWave, tuning.float(.kickWavePush),
                             tuning.float(.thumpPush), direction.snareTwist,
-                            tuning.float(.snareTwistPush), "\(direction.snareSpray)")
+                            tuning.float(.snareTwistPush), "\(direction.snareSpray)",
+                            "\(direction.snarePart)")
                     }
                     if off, frame == first - 1 {
                         for tune in event.tunes { render.renderer.tuning[tune] = 0 }
                     }
                 })
             #expect(off || started, "the \(name) did not start at frame \(first) again")
-            return (positions, strip)
+            return (positions, strip, picture)
         }
         let on = try run(off: false)
         let without = try run(off: true)
@@ -177,18 +219,28 @@ extension HitStills {
         let alike = zip(on.positions[0], without.positions[0]).allSatisfy { $0 == $1 }
         var text = String(
             format:
-                "%@, %@ at %.3f s (frame %d), %d particles; the runs alike before it: %@\nms     rms move  translation  affine  light\n",
+                "%@, %@ at %.3f s (frame %d), %d particles; the runs alike before it: %@\nms     rms move  translation  affine  light  thrown  affine thrown\n",
             id, name, hit, first, Self.particles, alike ? "yes" : "no")
         text = values + text
         for index in 1..<frames.count {
             let moves = zip(on.positions[index], without.positions[index]).map { $0 - $1 }
             let figure = Self.rigidity(moves, at: on.positions[0])
+            let floor = Self.thrownFloor * FlockSpace.sphereRadius
+            let thrown = zip(moves, on.positions[0]).filter { simd_length($0.0) > floor }
+            let thrownAffine =
+                thrown.count > 16 ? Self.rigidity(thrown.map(\.0), at: thrown.map(\.1)).affine : 0
             text += String(
-                format: "%+4.0f  %9.4f  %11.2f  %6.2f  %5.3f\n",
+                format: "%+4.0f  %9.4f  %11.2f  %6.2f  %5.3f  %6.3f  %6.2f\n",
                 (Double(frames[index]) / Self.fps - hit) * 1000, figure.rms, figure.translation,
-                figure.affine, Self.lightChange(on.strip[index].1, from: without.strip[index].1))
+                figure.affine, Self.lightChange(on.strip[index].1, from: without.strip[index].1),
+                Double(thrown.count) / Double(moves.count), thrownAffine)
         }
         for (label, runs) in [("on", on), ("off", without)] {
+            let after = runs.picture.dropFirst()
+            text += String(
+                format: "%@: lit edge p99 %.4f, fog %.4f, the mean over the frames after it\n",
+                label, after.map(\.0).reduce(0, +) / Double(after.count),
+                after.map(\.1).reduce(0, +) / Double(after.count))
             text +=
                 "\(label), its own motion: ms  rms move  affine  radius  r25    r50    r90    dark\n"
             for index in 0..<frames.count {

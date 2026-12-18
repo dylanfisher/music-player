@@ -26,20 +26,29 @@ struct SnareThrow {
     static let light: Float = 6
 
     /// The running throw's age in seconds, its size signed by its way, its way in the
-    /// camera's right and up, and its spread, 0 to 1.
-    private var running: (age: Float, size: Float, way: SIMD2<Float>, spread: Float)?
+    /// camera's right and up, its spread, 0 to 1, and the part of the body it takes.
+    private var running:
+        (age: Float, size: Float, way: SIMD2<Float>, spread: Float, part: SnareParts.Part)?
     /// The throws started, which picks each one's band and strengths.
     private var count: UInt32 = 0
 
     /// Starts a throw of `size`, signed by its way, unless one is running: replacing it would
     /// end its push in a frame (rule 4). `way` is a unit, x along the camera's right and y its
     /// up, which the sign turns; `spread`, 0 to 1, from a spray along it to one every way
-    /// (`Direction.snareWay`, `SnareSpray.Draw.spread`).
-    mutating func start(size: Float, way: SIMD2<Float> = SIMD2(1, 0), spread: Float = 0) {
+    /// (`Direction.snareWay`, `SnareSpray.Draw.spread`); `part`, the part of the body it takes,
+    /// held for the throw (`Direction.snarePart`, ADR 0442).
+    mutating func start(
+        size: Float, way: SIMD2<Float> = SIMD2(1, 0), spread: Float = 0,
+        part: SnareParts.Part = .whole
+    ) {
         guard size != 0, running == nil else { return }
-        running = (0, min(max(size, -1), 1), way, min(max(spread, 0), 1))
+        running = (0, min(max(size, -1), 1), way, min(max(spread, 0), 1), part)
         count &+= 1
     }
+
+    /// The running throw's part as `FlockUniforms.snarePart` holds it (`SnarePartMask.lane`),
+    /// 0 for the whole body or no throw.
+    var partLane: SIMD4<Float> { running.map { SnarePartMask.lane($0.part) } ?? .zero }
 
     /// Ages the throw by `dt`, ending it once its allowance has run out.
     mutating func advance(dt: Float) {
@@ -114,7 +123,8 @@ struct SnareThrow {
             return 1.0 + spread * (throwStrength(p, identity, seed) / \(meanStrength) - 1.0);
         }
 
-        \(SnareSpread.source)// How hard the snare's throw throws particle `identity` at `p` (ADR 0370).
+        \(SnareSpread.source)\(SnarePartMask.source)// How hard the snare's throw throws particle
+        // `identity` at `p` (ADR 0370).
         static float snareStrength(float3 p, uint identity, constant FlockUniforms &u) {
             return throwStrength(p, identity, uint(u.snareWay.w) * 7919u);
         }
@@ -133,14 +143,19 @@ struct SnareThrow {
                     + \(fan) * dot(p, u.snareAxis.xyz) / \(FlockSpace.sphereRadius)
                         * u.snareAxis.xyz;
             float strength = snareStrength(p, identity, u);
-            return float4(u.snare.x * strength * way, u.snare.y * strength * length(way));
+            float4 thrown = float4(u.snare.x * strength * way, u.snare.y * strength * length(way));
+            // Only the part of the body the throw takes (ADR 0442), the throw's result scaled,
+            // not its strength: a scaled strength fused differently in the compiler and moved
+            // the whole body's throw by an ulp.
+            return u.snarePart.x > 0.0 ? thrown * snarePart(p, identity, u) : thrown;
         }
 
         // The light of the snare's throw on particle `identity` at `p`: whole on one thrown a
-        // quarter as hard as the most, less on one thrown less.
+        // quarter as hard as the most, less on one thrown less, none outside the part.
         static float snareGlow(float3 p, uint identity, constant FlockUniforms &u) {
             if (u.snare.z <= 0.0) return 0.0;
-            return u.snare.z * min(\(lit) * snareStrength(p, identity, u), 1.0);
+            float glow = u.snare.z * min(\(lit) * snareStrength(p, identity, u), 1.0);
+            return u.snarePart.x > 0.0 ? glow * snarePart(p, identity, u) : glow;
         }
 
         """

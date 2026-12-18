@@ -128,6 +128,9 @@ package struct Direction: Equatable {
     /// that `snareTwist`'s sign turns; and the look's spray it was drawn from (ADR 0430).
     package var snareWay = SIMD2<Float>(1, 0)
     package var snareSpray = SnareSpray.Draw.sides
+    /// How much of the body the snare's throw takes (ADR 0442), the whole unless the look's
+    /// draw and Snare Parts give a part.
+    package var snarePart = SnareParts.Part.whole
     /// The swimmers (ADR 0433): the share of the flock released to the paused balance, eased,
     /// what the body's drum answers were scaled by, and a shoot-off to start this frame.
     package var swimmers = Swimmers.Frame.none

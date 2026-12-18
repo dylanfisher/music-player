@@ -487,6 +487,11 @@ extension Tune {
         case .snareSpeedAllowance:
             "How much of the speed the snare's throw gives may pass the top speed while it "
                 + "fades. 0 keeps the top speed; 1 lets all of it through."
+        case .snareParts:
+            "How often a look's snare throws only a part of the body: one side of it, a few "
+                + "pieces of it, or a scattered share of its particles, a new place each snare, "
+                + "a small part on a soft passage and half the body on a loud one. The rest of "
+                + "the looks throw the whole body. 0 throws the whole body on every look."
         case .buildRise:
             "Over a build toward a drop, the flock draws in to its center and winds faster and "
                 + "faster about the line of sight, and at the drop it is let go; under a field's haze "

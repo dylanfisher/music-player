@@ -840,6 +840,12 @@ item's results:
       owner's moment the shell comes in from 1.55 to 1.30 of the body's radius and the share
       behind falls from 0.79 to 0.68. Few pass into the body's dense core, and at share 0.15
       fewer cells: the owner's call.
+    - **The snare's partial scatter: built, 2026-12-17 (to review).** With each look the
+      director draws how much of the body the snare takes: the whole (0.4), one side (0.2), a
+      few pieces (0.2) or a scattered share of its particles (0.2), a new place each snare, 0.15
+      of the body on a soft passage to 0.5 on a loud one, with soft edges along the form; the
+      rest of the body holds. Snare parts, 0 to 1, default 1; 0 is the old throw to the bit
+      (ADR 0442). Highlights (the brightest part) are not built. Blind pairs for the owner.
     - The tracks are in the corpus, ids 39 to 43, and Chubrub's note is a window of id 27
       (ADR 0273, amended 2026-12-17), so each fix is rendered at these moments.
     - **Open after A cast for each track went off by default (2026-12-17):** a pause clumps

@@ -201,7 +201,7 @@ extension FlockRenderer {
             kickPush.thrown.start(size: direction.kickWave)
             snareThrow.start(
                 size: direction.snareTwist, way: direction.snareWay,
-                spread: direction.snareSpray.spread)
+                spread: direction.snareSpray.spread, part: direction.snarePart)
             hatSparkle.start(size: direction.hatSparkle, light: direction.hatSparkleLight)
         }
         // The low orb's onset, eased over the attack, brightens the picture and narrows the
@@ -369,6 +369,7 @@ extension FlockRenderer {
             reach: uniforms.reach.x, right: pose.camera.right, up: pose.camera.up)
         (uniforms.snare, uniforms.snareWay, uniforms.snareAxis) = snareThrow.uniform(
             dt: dt, tuning: t, camera: pose.camera)
+        uniforms.snarePart = snareThrow.partLane
         encodeBuild(&uniforms, direction, dt: dt, up: pose.camera.up)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
         uniforms.shapeKinds = look.shape.shapes.kinds

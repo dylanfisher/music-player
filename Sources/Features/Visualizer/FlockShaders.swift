@@ -119,6 +119,7 @@ enum FlockShaders {
             float4 kickThrow;
             float4 swimFeel;
             float4 noteAnswers;
+            float4 snarePart;
         };
 
         struct Orb {

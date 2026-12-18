@@ -318,8 +318,11 @@ See the events table.</p>
   <tr><td>A lone kick in a quiet part</td><td>Hits harder than its level alone would give,
     fading over half a beat.</td><td><span class="lever">Lone kick 1</span></td></tr>
   <tr><td>Snare</td><td>Particles thrown sideways, each its own distance. The way it throws
-    (sides, steps, drift, around) is drawn with the look.</td><td><span class="lever">Snare
-    twist 0.8</span></td></tr>
+    (sides, steps, drift, around) is drawn with the look, and so is how much of the body it
+    takes: the whole body (4 looks in 10), one side of it, a few pieces of it, or a scattered
+    share of its particles (2 in 10 each), a new place each snare. A part is 15% of the body on
+    a soft passage and up to half on a loud one; the rest holds.</td><td><span class="lever">Snare
+    twist 0.8</span><span class="lever">Snare parts 1</span></td></tr>
   <tr><td>Hat</td><td>A scattered share of particles jolts and lights, at most every 0.4 s.
     Full light on hard tracks, a quarter otherwise.</td><td><span class="lever">Hat sparkle
     0.8</span></td></tr>
@@ -406,7 +409,7 @@ makes the drum answers give way to it.</p>
   track looks different each time. Tests seed with a fixed date so they repeat.</p>
   <p>From it, separate streams: one per section (so a section's look depends only on the
   seed and where it starts), one per drop (its move), and per look the pulse period, the
-  snare's throw, who the snare throws, and the swimmers. A new draw in one stream never moves
+  snare's throw, who the snare throws, how much of the body it takes, and the swimmers. A new draw in one stream never moves
   another's picks.</p>
   </div>
 </div>
@@ -444,11 +447,10 @@ makes the drum answers give way to it.</p>
 <h2 id="gaps">Not built yet, and known gaps</h2>
 <div class="note"><b>A change of look eases too fast</b> (owner's note, 2026-12-17): being
 reworked.</div>
-<div class="note"><b>Swimmers and the body</b> now interact (ADR 0440). Still to come from
-the owner's partial-scatter note: the snare throwing parts, highlights or fragments of the
-body.</div>
-<div class="note"><b>Queued:</b> the snare scattering only parts of the scene; a bound that is
-not always a sphere; more ways to show
+<div class="note"><b>Swimmers and the body</b> now interact (ADR 0440), and the snare throws
+a side, pieces or a scattered share of the body on some looks (ADR 0442). Not built from the
+owner's partial-scatter note: the snare throwing the brightest part (highlights).</div>
+<div class="note"><b>Queued:</b> a bound that is not always a sphere; more ways to show
 stereo; a clumps rest that swaps a loose look in.</div>
 <div class="note"><b>The flock as a medium</b> (plan item 27): hits that travel through the
 body, a flock that holds itself with no bounding sphere, bonds that form and break, and one
@@ -461,7 +463,7 @@ model; the cast's notes say "4 formations" in one place and "3 or 4" in another.
 <p class="src">Detail and reasons live in <code>docs/plan.md</code> section 99 and the decision
 records in <code>docs/decisions/</code> (0274 the deep map, 0313 the score, 0426 soft visits,
 0433 swimmers, 0434 trails, 0438 the picture follows the music, 0440 swimmers feel the
-body).</p>
+body, 0442 the snare throws a part of the body).</p>
 </main>
 </body>
 </html>

@@ -366,4 +366,7 @@ struct FlockUniforms {
     /// times 4 plus the seconds since its note, 0 to `PianoForm.oldest`; a kind of 0 is the
     /// glint.
     var noteAnswers = SIMD4<Float>.zero
+    /// The part of the body the snare's throw takes (ADR 0442, `SnarePartMask.lane`): x the
+    /// kind, y the share, z the threshold it sets; all 0 for the whole body, the throw before.
+    var snarePart = SIMD4<Float>.zero
 }
