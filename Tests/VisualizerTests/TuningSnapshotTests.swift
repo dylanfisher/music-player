@@ -68,6 +68,16 @@ import Testing
             }
         }
 
+        /// Ticks frames until the audition mark of `view` is shown or hidden as `shown`, or
+        /// the wait is over. A frame's report reaches the window on main after the frame draws,
+        /// so a fixed number of frames can end before it arrives on a busy Mac.
+        func tickUntilAuditionMark(_ shown: Bool, in view: VisualizerView) async throws {
+            let deadline = Date().addingTimeInterval(TuningSnapshotTests.waitSeconds)
+            while view.auditionMarkShown != shown, Date() < deadline {
+                try await tick(1)
+            }
+        }
+
         /// Presses `key` in `view`.
         func press(_ key: String, in view: VisualizerView) throws {
             let event = try #require(
@@ -280,7 +290,7 @@ import Testing
         }
         try await harness.tick(4)
         try harness.press("r", in: view)
-        try await harness.tick(2)
+        try await harness.tickUntilAuditionMark(true, in: view)
         #expect(view.auditionMarkShown)
         try harness.press("y", in: view)
         _ = try await keepFolders(harness, count: 1)
@@ -295,7 +305,7 @@ import Testing
             view.captionShown?.contains("roll 2 · bred: A One") == true,
             "\(view.captionShown ?? "")")
         try harness.press("a", in: view)
-        try await harness.tick(2)
+        try await harness.tickUntilAuditionMark(false, in: view)
         #expect(!view.auditionMarkShown)
         #expect(harness.problems.isEmpty)
     }
