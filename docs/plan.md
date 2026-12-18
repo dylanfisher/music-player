@@ -1038,8 +1038,12 @@ item's results:
     unasked), and mapping from playback's own decoded audio (ADR 0431 weighed it: such a map
     never gets ahead of the playhead, so it plans nothing not yet played; the one fetch that
     feeds both already removed the second read of the share).
-25. **An evolving director style: not started.** Asked for by the owner on 2026-12-16; it comes
-    after the items above and after item 26's first two slices, which give it its homes.
+25. **An evolving director style: slice 1 in part.** Asked for by the owner on 2026-12-16; it
+    comes after the items above and after item 26's first two slices, which give it its homes.
+    Built (ADR 0452): Evolving Style, 0.5, lays a genome of the look's numbers over the
+    panel's; on each phrase's downbeat it takes one of four one-gene mutations, the furthest
+    from where it has lately been, never looser under a sharpness floor, and eases there over
+    four bars. Seeded per play, carried across tracks. Not yet: the switch, the shape relay.
 26. **Auditioning looks: all four slices built.** Asked for by the owner on
     2026-12-17; its first two slices are built before item 25 (the owner, 2026-12-17: "in the
     order you propose"), and, by the owner on 2026-12-17 ("sure, do that"), before item 27's slices 2
@@ -3193,6 +3197,18 @@ and `field-after/`.
       1 to 4. Palette, camera and orbs stay on today's picks. Judged on clips of two or
       three long tracks in both styles, with tests that the genome never jumps in a frame
       and that it is further than a bound from where it was two minutes before. An ADR.
+      As built, in part (ADR 0452): the genome over the look's numbers only, behind
+      Evolving Style (0 to 1, 0.5), a weight in place of the switch. `EvolvingStyle` takes a
+      phrase's downbeat: four candidates, each one gene moved by 6 to 18% of its band by the
+      intensity (a drop's first phrase: three genes by 35%), the one furthest from the last
+      eight genomes less its distance from a sharpness aim, eased over four bars from the
+      genome on screen. Rule 3 holds, as every step moves a look's own genes; rule 4 is the
+      mean of six sharp genes, a floor of 0.5 to 0.75 by the music's sharpness, a candidate
+      under it taken only if no looser. `Director.evolvedNumbers(over:)` lays it over the
+      panel's after the kept looks' in `makeUniforms`. Its random is seeded from the play's
+      seed; `startTrack` keeps the genome, in memory, so an album is one journey. Left: the
+      switch, the genome over formations and palettes, the shape relay, rules 1 and 2, homes,
+      a returning section's pull, the lead voice in the fit, and the clips in both styles.
     - **After item 26's slices 1 and 2.** The looks the owner kept there are the homes of 7,
       and the kept and rejected ones are a second source for the floor's weights in 4 and 5.
 26. **Auditioning looks.** The owner, 2026-12-17: "quickly testing out different combinations

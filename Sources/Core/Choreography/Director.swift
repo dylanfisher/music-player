@@ -124,6 +124,7 @@ package struct Director {
     var afterDrop = AfterDrop()
     /// How much of Slow Body's share the part of the track takes, eased (plan item 29).
     var bodyWhen = BodyWhen()
+    var style = EvolvingStyle()
     /// The mids and highs, eased.
     private(set) var mids = Eased(0)
     private var highs = Eased(0)
@@ -134,7 +135,7 @@ package struct Director {
     var lastPhrase: PhraseEvent?
     private var driftSeconds: Float = 0
     private var driftRate: Float = 1
-    private var seconds: Float = 0
+    private(set) var seconds: Float = 0
     /// Seconds into the track, for the log.
     package private(set) var trackSeconds: Float = 0
     /// When the last phrase's downbeat came, in `trackSeconds`, and how long the phrase before

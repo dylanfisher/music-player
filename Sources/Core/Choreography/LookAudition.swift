@@ -348,8 +348,9 @@ package struct LookAudition {
     }
 
     /// `genes` with `tune` moved: a number by up to `step` of its band, at least half that,
-    /// either way, kept in the band; a choice or count to another of its options.
-    private static func moved(
+    /// either way, kept in the band; a choice or count to another of its options. The
+    /// evolving style's mutations move a gene the same way.
+    static func moved(
         _ genes: LookGenes, _ tune: Tune, _ step: Double, _ random: inout SeededRandom
     ) -> LookGenes {
         switch tune.gene! {

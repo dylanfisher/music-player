@@ -56,6 +56,7 @@ extension Director {
         let phrase = moment.phrase
         if phrase {
             (phraseSeconds, phraseAt) = (trackSeconds - phraseAt, trackSeconds)
+            evolveStyle(base: base)
         }
         // A change that marks no boundary may mingle its two looks (ADR 0281).
         let mingle = mingleThisBeat(moment: moment, base: base)

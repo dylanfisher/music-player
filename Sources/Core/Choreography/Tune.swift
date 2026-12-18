@@ -55,9 +55,9 @@ package enum Tune: String, CaseIterable {
     case selfStir, orbPairing, orbFade, lookEase, lookBlend,
         monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
-    // The audition's steps (ADR 0447), and how much the director weighs the looks kept in it
-    // (ADR 0451).
-    case rollStep, keptLooks
+    // The audition's steps (ADR 0447), how much the director weighs the looks kept in it
+    // (ADR 0451), and the evolving style (ADR 0452).
+    case rollStep, keptLooks, evolvingStyle
     // The look mingle.
     case mingleBars, mingleChurn, mingleLoose, mingleEdge
     // The particles' look.
@@ -541,6 +541,9 @@ package enum Tune: String, CaseIterable {
         // How much more likely the director picks a look an agent promoted from the
         // audition's keeps where the music is near what it was kept on (ADR 0451).
         case .keptLooks: Self.number("Kept looks", .look, 0...1, 0.5)
+        // How far the look's numbers follow a genome that evolves a phrase at a time (plan
+        // item 25, ADR 0452); 0 leaves them the panel's.
+        case .evolvingStyle: Self.number("Evolving style", .look, 0...1, 0.5)
 
         // The look mingle (ADR 0281).
         case .mingleBars: Self.number("Mingle length", .mingle, 0...32, 8, "bars")

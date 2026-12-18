@@ -864,6 +864,15 @@ extension Tune {
                 + "palette with it and its camera move come more often, and its values ease in "
                 + "with it. A rejected look's formation and palette come less often. 0 picks "
                 + "as before."
+        case .evolvingStyle:
+            "How far the look's values follow a style that evolves: on each phrase's "
+                + "downbeat one value, such as the spacing, the flow's scale, the filaments or "
+                + "the trails, moves a small step, larger on intense music and several at a "
+                + "drop, toward where the look hasn't lately been and never much softer than "
+                + "the music's sharpness allows, eased over four bars. It carries on from one "
+                + "track to the next and goes a new way each play, while the formations, "
+                + "palettes, camera and orbs stay the director's picks. 0 leaves the values "
+                + "the panel's."
         case .mingleBars:
             "How long a change of look that marks no boundary mingles the two looks: a "
                 + "phrase's change, on a hard track every other one, and a calm track's slow "

@@ -105,8 +105,8 @@ extension FlockRenderer {
             director.speciesAllowed = device.supportsFamily(.apple1)
             director.steerReady = pipelines.steers.usable
             // The promoted look on screen's numbers, as the base it moves values around
-            // (ADR 0451).
-            base = director.keptNumbers(over: base)
+            // (ADR 0451), and the evolving style's genome over them (ADR 0452).
+            base = director.evolvedNumbers(over: director.keptNumbers(over: base))
             direction = director.step(
                 features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
                 focus: whiteCount.newFocus(), position: songPosition?.seconds,

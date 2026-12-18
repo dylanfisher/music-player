@@ -1,0 +1,214 @@
+import Analysis
+
+/// A style that evolves instead of choosing (plan item 25, slice 1, ADR 0452). The director
+/// keeps a genome, the look's number genes (`Tune.genes` but the axes), and on each phrase's
+/// downbeat draws `mutations` candidates from it, each moving one gene by a small step, and
+/// takes the one furthest from where the genome has lately been and nearest the sharpness the
+/// music asks for; it eases there over `easeBars`. Evolving Style lays the genome over the
+/// panel's numbers, that share of the way, as the base the director moves its values around
+/// (rule 7); the formations, palettes, camera and orbs stay the director's picks.
+///
+/// The randomness is the style's own, seeded from the play's seed (`Director.trackSeed`, a new
+/// one each play), so one seed gives one evolution and a track played twice goes two ways. The
+/// genome isn't reset by a new track, so an album is one journey. At Evolving Style 0 nothing
+/// is drawn or laid over, and every value is the old one, bit for bit (rule 2).
+struct EvolvingStyle {
+    /// The candidates drawn on a phrase's downbeat.
+    static let mutations = 4
+    /// A step's size, as a share of its gene's band, from quiet music to the most intense.
+    static let step: ClosedRange<Double> = 0.06...0.18
+    /// A drop's one large mutation: this many genes, each by this share of its band.
+    static let dropGenes = 3
+    static let dropStep = 0.35
+    /// The bars a change of genome eases over.
+    static let easeBars: Float = 4
+    /// The genomes remembered, a phrase apart, that a candidate is to be far from.
+    static let remembered = 8
+    /// The genes that make a hard edge (against mush, rule 4): the formed share, the
+    /// formation's light, the filaments, the focal shell, the edge band and the fine structure.
+    static let sharpGenes: [Tune] = [
+        .shapeShare, .formationLight, .filaments, .focalShell, .edgeBand, .fineStructure,
+    ]
+    /// The sharpness floor from music that isn't sharp to the sharpest (ADR 0426).
+    static let floor: ClosedRange<Double> = 0.5...0.75
+    /// How far above the floor the aim sits in a build, and below it in a breakdown, as the
+    /// share of the floor's headroom: a build tightens and a breakdown loosens.
+    static let aimAbove: (build: Double, plain: Double, breakdown: Double) = (0.6, 0.3, 0)
+    /// How much a candidate's distance from the aim weighs against its distance from where
+    /// the genome has been.
+    static let aimWeight = 1.0
+
+    /// The seed the random was drawn from, the play's.
+    private(set) var seed: UInt32?
+    private var random = SeededRandom(seed: 0)
+    /// The genome eased from and to, and the director's seconds the ease started at; nil
+    /// before Evolving Style first takes a phrase.
+    private(set) var from: LookGenes?
+    private(set) var to: LookGenes?
+    private var startedAt: Float = 0
+    private var length: Float = 1
+    /// The genomes taken, newest last, up to `remembered`.
+    private(set) var recent: [LookGenes] = []
+    /// The section's kind at the last phrase, so a drop's first phrase is known.
+    private var lastKind: SongSection.Kind?
+
+    /// What the music is on a phrase's downbeat.
+    struct Music {
+        var energy: Float
+        var sharpness: Float
+        var kind: SongSection.Kind?
+        var barSeconds: Float
+    }
+
+    /// The genome on screen at the director's `seconds`, nil before the first phrase.
+    func shown(at seconds: Float) -> LookGenes? {
+        guard let from, let to else { return nil }
+        let share = Double(LookEase.share((seconds - startedAt) / length, slow: true))
+        return share >= 1 ? to : LookGenes.between(from, to, share: share)
+    }
+
+    /// Takes a phrase's downbeat at the director's `seconds`: the first starts the genome
+    /// from `start`, the look on screen; each after it mutates, with the play's `seed`.
+    mutating func phrase(start: LookGenes, music: Music, seconds: Float, seed: UInt32) {
+        if self.seed != seed {
+            self.seed = seed
+            random = SeededRandom(seed: seed)
+        }
+        let now = shown(at: seconds) ?? start
+        defer { lastKind = music.kind }
+        guard to != nil else {
+            (from, to, recent) = (now, now, [now])
+            return
+        }
+        let drop = music.kind == .drop && lastKind != .drop
+        let candidates = (0..<Self.mutations).map { _ in
+            drop
+                ? mutated(now, genes: Self.dropGenes, step: Self.dropStep)
+                : mutated(now, genes: 1, step: Self.stepSize(energy: music.energy))
+        }
+        guard
+            let next = Self.pick(
+                candidates, current: now, recent: recent,
+                floor: Self.floor(sharpness: music.sharpness),
+                aim: Self.aim(sharpness: music.sharpness, kind: music.kind))
+        else { return }
+        (from, to, startedAt) = (now, next, seconds)
+        length = Self.easeBars * music.barSeconds
+        recent = Array((recent + [next]).suffix(Self.remembered))
+    }
+
+    /// The step's share of a band at `energy`, 0 to 1.
+    static func stepSize(energy: Float) -> Double {
+        step.lowerBound + (step.upperBound - step.lowerBound) * Double(min(max(energy, 0), 1))
+    }
+
+    /// The floor at the music's `sharpness`, 0 to 1.
+    static func floor(sharpness: Float) -> Double {
+        floor.lowerBound
+            + (floor.upperBound - floor.lowerBound) * Double(min(max(sharpness, 0), 1))
+    }
+
+    /// The sharpness a candidate is scored against: above the floor, more in a build, at it
+    /// in a breakdown.
+    static func aim(sharpness: Float, kind: SongSection.Kind?) -> Double {
+        let floor = floor(sharpness: sharpness)
+        let above =
+            switch kind {
+            case .build: aimAbove.build
+            case .breakdown: aimAbove.breakdown
+            default: aimAbove.plain
+            }
+        return floor + (1 - floor) * above
+    }
+
+    /// The candidate taken: of those not under the floor, or under it but no looser than
+    /// `current` (when one loosens another must tighten), the furthest from `recent` less
+    /// its distance from `aim`; nil when every one is under the floor and looser.
+    static func pick(
+        _ candidates: [LookGenes], current: LookGenes, recent: [LookGenes], floor: Double,
+        aim: Double
+    ) -> LookGenes? {
+        let held = sharpness(current)
+        var best: (genes: LookGenes, score: Double)?
+        for candidate in candidates {
+            let sharp = sharpness(candidate)
+            guard sharp >= floor || sharp >= held else { continue }
+            let far = recent.map { distance(candidate, $0) }.min() ?? 0
+            let score = far - aimWeight * abs(sharp - aim)
+            if best.map({ score > $0.score }) ?? true { best = (candidate, score) }
+        }
+        return best?.genes
+    }
+
+    /// How hard an edge `genes` make, 0 to 1: the mean of the sharp genes' places in their
+    /// bands.
+    static func sharpness(_ genes: LookGenes) -> Double {
+        sharpGenes.map { place(genes[$0], of: $0) }.reduce(0, +) / Double(sharpGenes.count)
+    }
+
+    /// How far apart two genomes are: the root of the summed squares of each number gene's
+    /// difference as a share of its band.
+    static func distance(_ a: LookGenes, _ b: LookGenes) -> Double {
+        var sum = 0.0
+        for tune in Tune.genes where !Tune.lookAxes.contains(tune) {
+            let gap = place(a[tune], of: tune) - place(b[tune], of: tune)
+            sum += gap * gap
+        }
+        return sum.squareRoot()
+    }
+
+    /// `value`'s place in `tune`'s band, 0 to 1, or past it for a value the panel holds
+    /// outside the band.
+    static func place(_ value: Double, of tune: Tune) -> Double {
+        guard case .number(let band) = tune.gene else { return 0 }
+        return (value - band.lowerBound) / (band.upperBound - band.lowerBound)
+    }
+
+    /// `genes` with `count` number genes, each drawn once, moved by `step` of its band.
+    private mutating func mutated(_ genes: LookGenes, genes count: Int, step: Double) -> LookGenes {
+        var pool = Tune.genes.filter { !Tune.lookAxes.contains($0) }
+        var next = genes
+        for _ in 0..<count {
+            let tune = pool.remove(at: min(Int(random.next() * Float(pool.count)), pool.count - 1))
+            next = LookAudition.moved(next, tune, step, &random)
+        }
+        return next
+    }
+}
+
+extension Director {
+    /// Takes a phrase's downbeat for the evolving style, at Evolving Style from `base`; none
+    /// at 0 nor in the audition. Out of line, so `onBeat`'s frame stays small.
+    @inline(never) mutating func evolveStyle(base: TuningValues) {
+        guard base.float(.evolvingStyle) > 0, !looks.auditioned else { return }
+        let kind = plan.flatMap { plan in
+            plan.map.sections.indices.contains(plan.section)
+                ? plan.map.sections[plan.section].kind : nil
+        }
+        let music = EvolvingStyle.Music(
+            energy: intensity.value,
+            sharpness: FocalShell.sharpness(
+                hardness: shown.hardness, calm: shown.calm,
+                onsets: intensity.onsetRate * clock.beatSeconds),
+            kind: kind, barSeconds: Float(Director.barBeats) * clock.beatSeconds)
+        style.phrase(
+            start: LookGenes.of(base, look: looks.look), music: music, seconds: seconds,
+            seed: trackSeed)
+    }
+
+    /// `base` with the evolving genome on screen laid over it (ADR 0452), each number gene
+    /// moved Evolving Style of the way to the genome's, as the base the director moves its
+    /// values around (rule 7). At 0, in the audition, or before the first phrase, `base` as
+    /// it is.
+    package func evolvedNumbers(over base: TuningValues) -> TuningValues {
+        let weight = Double(base.float(.evolvingStyle))
+        guard weight > 0, !looks.auditioned, let genome = style.shown(at: seconds) else {
+            return base
+        }
+        var values = base
+        for tune in Tune.genes where !Tune.lookAxes.contains(tune) {
+            values[tune] = base[tune] + weight * (genome[tune] - base[tune])
+        }
+        return values
+    }
+}
