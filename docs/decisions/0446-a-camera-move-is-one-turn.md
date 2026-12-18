@@ -140,7 +140,12 @@ are the same at a pace of 8 as at 0 (mutation: a pattern's steps paced, fails); 
 pace on calm music stays above its pace on hard music, and the panel's 0 is 0 (mutation: the
 row's factors swapped, fails).
 
-No existing test changed. `DirectorTests.theRigsViewMovesOnlyByACut` names the mutation
+`OrganicShapeTests.aPinnedKernelStepsLoudMusicAsTheRebuiltOne` sets Camera Glide to 0: its
+one-unit bound was measured on the view before the glide, and with the glide the pinned and
+rebuilt kernels' float difference lands on loud-lit particles, 2 to 4 half-float units on the
+mirror and tunnel (a few frames later 1 to 3 with spikes to tens, as at Glide 0).
+
+Otherwise no existing test changed. `DirectorTests.theRigsViewMovesOnlyByACut` names the mutation
 "`CameraRig.held` returns `target`", and it passes under that mutation at the tip before this
 slice as after (checked at Glide 0, the old path): the 72 s tween its comment describes no
 longer crosses the band. Its other checks still hold.

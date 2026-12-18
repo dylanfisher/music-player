@@ -981,6 +981,10 @@ import simd
             made.restingShapes.organic.isOn = true
             made.restingShapes.organic.showsAwaiting = true
             made.tuning[.director] = 0
+            // The bound was measured on the view before ADR 0446's glide, and the claim is about
+            // the kernels' terms, not the camera: with the glide the kernels' known float
+            // difference lands on loud-lit particles, 2 to 4 units on the mirror and tunnel.
+            made.tuning[.cameraGlide] = 0
             made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
             made.steerUniforms = { u in
                 u.breath = SIMD4(0.8, 0.4, 0, 0)
