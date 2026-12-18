@@ -1041,6 +1041,16 @@ obvious", and the piano "still seems like it is a consistent linear line of punc
 go back in after item 26's slices: a bass return that reads at the default, and piano
 answers that vary in kind, place and size from note to note, where ADR 0441's four kinds
 still read as one row of punches.
+**The owner on the audition, 2026-12-18, after slices 1 and 2** (item 26): "the idea with the
+audition is that in audition mode the director stops changing scenes and major parameters.
+i want to be able to reroll major and minor paramaeters to quickly find combinations i
+like. in audition mode, a label should appear for a short period of time on the top left of
+the visualizer indicating the scene and overview of parameters (without being overly
+descriptive listing every combination)". So: the mode holds the scene and every major value
+the director would change on its own, not only the look's pick; G is the major roll and R
+the minor; and each roll, step, recall or change of the middle shows a short label at the
+top left for a few seconds, naming the scene and the look in a line or two.
+
 Open from the night of 2026-12-17 to 18, none of it blocking:
 - **The pinned and rebuilt kernels differ on loud frames.** `aPinnedKernelStepsLoudMusicAsTheRebuiltOne`
   reads frame 60 alone and holds 1 half-float unit there with the camera's glide pinned to 0
