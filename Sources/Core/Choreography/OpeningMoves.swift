@@ -88,9 +88,9 @@ extension CameraCuts {
         guard most >= 1 else { return }
         let views = moment.formation.shotViews
         let stride = Float(CameraPattern.Count.stride(moment.beatSeconds))
+        let bars = openingMoves.drawBars(most: most)
         swap(&random, &openingMoves.random)
         defer { swap(&random, &openingMoves.random) }
-        let bars = openingMoves.drawBars(most: most)
         startRotation(views, moment: moment, beats: bars * Float(Director.barBeats) * stride)
     }
 

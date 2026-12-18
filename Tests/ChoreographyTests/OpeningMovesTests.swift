@@ -73,6 +73,19 @@ import Testing
         }
     }
 
+    /// An opening's move, its length and its shot, draws from the opening's own stream: the
+    /// cuts' next draws are the same as if it had made none (ADR 0428). Mutation: the length
+    /// drawn from the cuts' stream (the draw before the swap moved after it) fails.
+    @Test func anOpeningsMoveLeavesTheCutsStreamAlone() {
+        for seed in UInt32(1)...8 {
+            var moved = CameraCuts(seed: seed)
+            moved.openingMove(CameraCuts.Moment(opening: 30))
+            var still = CameraCuts(seed: seed)
+            #expect(moved.tween != nil)
+            for _ in 0..<4 { #expect(moved.random.next() == still.random.next(), "seed \(seed)") }
+        }
+    }
+
     /// The opening runs from the track's start to its map's first planned drop, or to the
     /// start of the silent stop that drop hits out of; a map with none, and no map or position,
     /// has none. Mutations: the drop not read fails; the stop not read fails.
