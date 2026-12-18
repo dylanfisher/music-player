@@ -358,4 +358,8 @@ struct FlockUniforms {
     /// takes along its own way, y the speed it has been given, w the throw's number; all 0
     /// with no throw.
     var kickThrow = SIMD4<Float>.zero
+    /// What the swimmers feel of the body (ADR 0440, `SwimmerFeel`): x the coupling, the
+    /// panel's Swimmers feel the body; y, z and w the snare's throw of the swimmers
+    /// (`SwimThrow.lanes`); all 0 for none, which leaves the swimmers' step as ADR 0433's.
+    var swimFeel = SIMD4<Float>.zero
 }

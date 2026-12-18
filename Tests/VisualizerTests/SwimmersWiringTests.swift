@@ -103,6 +103,7 @@ import simd
         let body: [Tune] = [.formationPull, .centerPull, .cohesion, .alignment, .orbAttraction]
         func run(bodyOff: Bool) throws -> (before: [SIMD3<Float>], after: [SIMD3<Float>]) {
             let made = try Self.renderer()
+            made.tuning[.swimmersFeel] = 0
             made.tuning[.cohesion] = 0.19
             made.tuning[.alignment] = 0.09
             made.tuning[.orbAttraction] = 0.5

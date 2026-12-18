@@ -46,6 +46,7 @@ enum SwimmerShaders {
         // them.
         static void swimStep(uint id, uint identity, float4 stored, float3 v,
                              constant FlockUniforms &u, constant Orb *orbs,
+                             constant Shock *shocks,
                              device float4 *positions, device float4 *velocities,
                              device half4 *lights,
                              texture3d<float, access::sample> atlas,
@@ -64,8 +65,21 @@ enum SwimmerShaders {
             // sparser, as at a whole spread, and no alignment.
             float3 steered = (crowding < 0.0 ? u.swimFlock.x * crowding : 0.0) * gradient
                 / (density + 1.0);
+            // The body's forces, a share of each, and the snare's throw of the swimmers
+            // (ADR 0440); none at a coupling of 0, so the step is ADR 0433's to the bit.
+            float lifted = 0.0;
+            float felt = 0.0;
+            float glow = 0.0;
+            if (u.swimFeel.x > 0.0) {
+                SwimFelt body = swimFelt(p, identity, u, orbs, shocks);
+                float4 thrown = swimThrown(p, v, identity, u);
+                steered += body.a + thrown.xyz;
+                lifted = body.top + thrown.w;
+                felt = body.hit;
+                glow = body.glow;
+            }
             steered += u.steer.w * (flowAt(p, u.motion.w, u.swimFlock.z) * u.swimFlock.w - v);
-            float top = swimTopShare * u.softSpeed.z;
+            float top = swimTopShare * u.softSpeed.z + lifted;
             if (swimShot(p, u)) {
                 float speed = length(v);
                 steered += u.swim.y * (speed > 1e-6 ? v / speed : float3(0.0));
@@ -75,6 +89,7 @@ enum SwimmerShaders {
             float wall = u.reach.x * (1.0 - boundSoftStart * u.body.x);
             float3 held = -boundSpring(p, r, wall, u.body.x, u) - gridEdgeBrake(p, v, dt, u);
             float struck = float(lights[id].a) * u.hits.x;
+            if (felt > 0.0) struck = max(struck, saturate(felt));
             if (u.limits.y > 0.5) {
                 v = softSpeed(v, steered, held, top, 0.0, softCeiling(stored.w, 1.0, u), struck,
                               dt, u);
@@ -93,8 +108,10 @@ enum SwimmerShaders {
             float3 light = particleLight(positions[id], paced, depth, u, orbs)
                 * rsqrt(max(u.swim.x, swimLightShare));
             float brightest = max(light.r, max(light.g, light.b));
-            light = washed(light, saturate(u.flock.w * struck), u.tint.x, float3(brightest), false)
-                * (1.0 + u.hits.z * struck);
+            // A piano glint lights a swimmer as the steer pass lights the body.
+            light = washed(light, saturate(u.flock.w * struck + 0.25 * glow), u.tint.x,
+                           float3(brightest), false)
+                * (1.0 + u.hits.z * struck + glow);
             lights[id] = half4(half3(light), half(struck));
         }
 
@@ -105,6 +122,7 @@ enum SwimmerShaders {
                                   constant FlockUniforms &u [[buffer(2)]],
                                   constant Orb *orbs [[buffer(3)]],
                                   device half4 *lights [[buffer(5)]],
+                                  constant Shock *shocks [[buffer(6)]],
                                   texture3d<float, access::sample> atlas [[texture(0)]],
                                   texture3d<float, access::sample> field [[texture(1)]],
                                   const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
@@ -112,8 +130,8 @@ enum SwimmerShaders {
             if (id >= uint(u.grid.w)) return;
             uint identity = identities[id];
             if (!swims(identity, u)) return;
-            swimStep(id, identity, positions[id], velocities[id].xyz, u, orbs, positions,
-                     velocities, lights, atlas, field);
+            swimStep(id, identity, positions[id], velocities[id].xyz, u, orbs, shocks,
+                     positions, velocities, lights, atlas, field);
         }
 
         """
@@ -122,5 +140,5 @@ enum SwimmerShaders {
 extension FreeFilaments {
     /// The filaments' source and the swimmers', which the steer pass's source takes as one:
     /// one more piece there is past what the compiler type-checks in time.
-    static let withSwimmers = source + SwimmerShaders.source
+    static let withSwimmers = source + SwimmerFeel.source + SwimmerShaders.source
 }

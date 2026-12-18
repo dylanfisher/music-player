@@ -17,6 +17,8 @@ struct HeardSnare {
     /// The look's swimmers (ADR 0433), whose shoot-offs answer the kicks and snares, kept here
     /// for the same reason.
     var swimmers = Swimmers()
+    /// Who the snare's throw takes on a look with swimmers (ADR 0440).
+    var target = SnareTarget()
 
     /// The sense of the sweep a snare in `drums` starts, 1 or -1, nil for no snare heard.
     mutating func step(drums: DrumReading, dt: Float) -> Float? {
@@ -57,6 +59,7 @@ extension Director {
         let drums = features.isTapped ? features.drums : .none
         heardSnare.spray.follow(seed: trackSeed, changes: looks.changes)
         direction.snareSpray = heardSnare.spray.draw
+        heardSnare.target.follow(seed: trackSeed, changes: looks.changes)
         let sense = heardSnare.step(drums: drums, dt: dt)
         let snareSize =
             KickWave.size(

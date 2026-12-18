@@ -46,6 +46,9 @@ import simd
             renderer.tuning.silenceSwarm()
             renderer.tuning[.pianoNotes] = amount
             renderer.tuning[.spread] = 1
+            // Seed 1's look has swimmers; coupled, they gather into the field and change who
+            // lies at the key's place (ADR 0440). `SwimmersFeelTests` lights them.
+            renderer.tuning[.swimmersFeel] = 0
             // A field fills the frame, so the key's place has particles to light whatever
             // look the seed would pick.
             renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .field)!)

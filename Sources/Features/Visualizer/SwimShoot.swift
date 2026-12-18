@@ -18,6 +18,8 @@ struct SwimShoot {
     private var running: (age: Float, size: Float, share: Float)?
     /// The shoot-offs started, which picks each one's places.
     private var count: UInt32 = 0
+    /// The snare's throw of the swimmers (ADR 0440).
+    var thrown = SwimThrow()
 
     /// Starts a shoot-off of `size` in `share` of the places, unless one is running.
     mutating func start(size: Float, share: Float) {
@@ -57,7 +59,19 @@ extension FlockRenderer {
         let swimmers = direction?.swimmers ?? .none
         swimShoot.advance(dt: dt)
         swimShoot.start(size: swimmers.shoot, share: swimmers.shootShare)
+        swimShoot.thrown.advance(dt: dt)
+        if swimmers.snare != .body, let snare = direction?.snareTwist, snare != 0 {
+            swimShoot.thrown.start(size: abs(snare) * swimmers.feel)
+        }
         guard swimmers.share > 0 else { return }
+        if swimmers.feel > 0 {
+            let thrown = swimShoot.thrown.lanes(dt: dt)
+            uniforms.swimFeel = SIMD4(min(swimmers.feel, 1), thrown.x, thrown.y, thrown.z)
+        }
+        // The snare's throw of the swimmers alone leaves the body be.
+        if swimmers.snare == .swimmers {
+            (uniforms.snare, uniforms.snareWay, uniforms.snareAxis) = (.zero, .zero, .zero)
+        }
         let shoot = swimShoot.lanes()
         uniforms.swim = SIMD4(min(swimmers.share, 1), shoot.x, shoot.y, shoot.z)
         uniforms.swimFlock = SIMD4(

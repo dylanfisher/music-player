@@ -830,6 +830,15 @@ item's results:
       skips the formation, the orbs and the hits, which is why it reads as a layer. Letting
       the body's forces reach the swimmers weakly is the change. The owner, 2026-12-17:
       "yes, more interaction with swimmers".
+    - **Swimmers feel the body: built, 2026-12-17 (to review).** The body's density pushed the
+      swimmers out to a shell half again as far out as the body, four in five of those over
+      it behind it at the owner's moment. Now, by Swimmers feel the body (0 to 1, default 1; 0
+      is ADR 0433's to the bit), the swimmers are drawn in toward the body and feel the orbs
+      and a share of the kick, the snare, a piano glint and a drop; on some looks the snare
+      throws the swimmers alone, or both, out along their own ways and back (ADR 0440). At the
+      owner's moment the shell comes in from 1.55 to 1.30 of the body's radius and the share
+      behind falls from 0.79 to 0.68. Few pass into the body's dense core, and at share 0.15
+      fewer cells: the owner's call.
     - The tracks are in the corpus, ids 39 to 43, and Chubrub's note is a window of id 27
       (ADR 0273, amended 2026-12-17), so each fix is rendered at these moments.
     - **Open after A cast for each track went off by default (2026-12-17):** a pause clumps

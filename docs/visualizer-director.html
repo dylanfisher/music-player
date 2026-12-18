@@ -335,8 +335,12 @@ orbs. Each is picked separately.</p>
     side.</td><td><span class="lever">Stereo width spreads 1</span><span class="lever">Orbs
     follow the pan 1</span><span class="lever off">Stereo pulls the sides 0</span></td></tr>
   <tr><td>Swimmers (a look has them or not)</td><td>10 to 40% of particles leave the form
-    and swim as small cells. A kick or snare can shoot cells off.</td>
-    <td><span class="lever">Swimmers 1</span></td></tr>
+    and swim as small cells. A kick or snare can shoot cells off. They feel the body weakly:
+    drawn in toward it, the orbs, and a share of each hit (kick, snare, piano glint, drop).
+    On some looks the snare throws the swimmers alone, or both, and they shoot off along
+    their own ways and come back.</td>
+    <td><span class="lever">Swimmers 1</span><span class="lever">Swimmers feel the body
+    1</span></td></tr>
   <tr><td>Trails</td><td>Only a small share of particles draw long streaks (about 3% on slow
     music, under 1% on fast); the rest stay sharp.</td><td><span class="lever">Tracers
     0.03</span></td></tr>
@@ -389,7 +393,8 @@ makes the drum answers give way to it.</p>
   track looks different each time. Tests seed with a fixed date so they repeat.</p>
   <p>From it, separate streams: one per section (so a section's look depends only on the
   seed and where it starts), one per drop (its move), and per look the pulse period, the
-  snare's throw and the swimmers. A new draw in one stream never moves another's picks.</p>
+  snare's throw, who the snare throws, and the swimmers. A new draw in one stream never moves
+  another's picks.</p>
   </div>
 </div>
 
@@ -429,8 +434,9 @@ Chubrub at 0:49): built, not landed. Today only a section classed as a drop gets
 burst.</div>
 <div class="note"><b>A change of look eases too fast</b> (owner's note, 2026-12-17): being
 reworked.</div>
-<div class="note"><b>Swimmers and the body</b> share one simulation, but a swimmer skips the
-formation, the orbs and the hits. Work to make them interact is started.</div>
+<div class="note"><b>Swimmers and the body</b> now interact (ADR 0440). Still to come from
+the owner's partial-scatter note: the snare throwing parts, highlights or fragments of the
+body.</div>
 <div class="note"><b>Queued:</b> the snare scattering only parts of the scene; a bound that is
 not always a sphere; piano answers that act on the form's structure; more ways to show
 stereo; a clumps rest that swaps a loose look in.</div>
@@ -444,7 +450,8 @@ anticipation.</div>
 model; the cast's notes say "4 formations" in one place and "3 or 4" in another.</div>
 <p class="src">Detail and reasons live in <code>docs/plan.md</code> section 99 and the decision
 records in <code>docs/decisions/</code> (0274 the deep map, 0313 the score, 0426 soft visits,
-0433 swimmers, 0434 trails, 0438 the picture follows the music).</p>
+0433 swimmers, 0434 trails, 0438 the picture follows the music, 0440 swimmers feel the
+body).</p>
 </main>
 </body>
 </html>

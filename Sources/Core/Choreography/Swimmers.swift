@@ -43,6 +43,12 @@ package struct Swimmers {
         /// swimmers it shoots.
         package var shoot: Float = 0
         package var shootShare: Float = 0
+        /// How much of the body the swimmers feel (ADR 0440): the panel's Swimmers feel the
+        /// body, 0 to 1.
+        package var feel: Float = 0
+        /// Who the snare's throw takes (`SnareTarget`): the body unless swimmers are out and
+        /// feel it.
+        package var snare = SnareTarget.Who.body
 
         package static let none = Frame()
     }
@@ -95,6 +101,8 @@ package struct Swimmers {
         /// The panel's Swimmers: what the share and the departure from 1 of the drums' scale
         /// are multiplied by.
         var lever: Float
+        /// The panel's Swimmers feel the body.
+        var feel: Float = 0
     }
 
     /// A particle's place in the order the swimmers are released in, 0 up to 1, by its own
@@ -174,6 +182,7 @@ package struct Swimmers {
         frame.drums = from.drums + (drums - from.drums) * eased
         frame.shoot = 0
         frame.shootShare = draw.shootShare
+        frame.feel = min(max(moment.feel, 0), 1)
     }
 
     /// A kick or a snare of `size` heard this step: with the look's chance, a shoot-off of the
@@ -196,7 +205,7 @@ extension Director {
             Swimmers.Moment(
                 changes: looks.changes, seed: trackSeed, calm: shown.calm, pace: shown.pace,
                 hardness: shown.hardness, drive: drive, beat: clock.beatSeconds,
-                lever: base.float(.swimmers)),
+                lever: base.float(.swimmers), feel: base.float(.swimmersFeel)),
             dt: dt)
         // The beats after a drop keep their floor (ADR 0413): a swimmers look is often drawn
         // on the drop's own change of look, and its scale would take the drop's kick away.
@@ -212,5 +221,6 @@ extension Director {
         let kick = direction.kick / max(heardSnare.swimmers.frame.drums, 1e-3)
         if hit { heardSnare.swimmers.hit(size: 0.5 + 0.5 * min(kick, 1).squareRoot()) }
         direction.swimmers = heardSnare.swimmers.frame
+        direction.swimmers.snare = heardSnare.target.who(direction.swimmers)
     }
 }

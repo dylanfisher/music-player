@@ -697,6 +697,13 @@ extension Tune {
                 + "and through the body; the drums move the body less then, and now and then a "
                 + "kick or snare shoots some cells off along their way. This multiplies the "
                 + "share and how much the drums give up. 0 for none."
+        case .swimmersFeel:
+            "How much the swimmers feel the body: they are drawn in toward it rather than "
+                + "pushed out to a shell round it, they feel the orbs, and the kick, the snare, "
+                + "a piano glint and a drop pass through them as "
+                + "through the body, a little weaker; on some looks the snare throws the "
+                + "swimmers alone, which shoot off along their way and come back. 0 leaves "
+                + "them apart from the body, swimming on their own."
         case .calmStructure:
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
                 + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "

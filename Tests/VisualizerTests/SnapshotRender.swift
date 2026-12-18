@@ -229,6 +229,15 @@ enum SnapshotRender {
                         positions: positions, velocities: velocities,
                         counted: { Swimmers.released(UInt32($0), share: swim.x) })
                     print("visualizer corpus snapshot swimmers \(swim): \(released.line)")
+                    if let viewProjection = stillPose?.viewProjection,
+                        let step = render.renderer.lastStep
+                    {
+                        let placed = SwimmerPlacement.measure(
+                            positions: positions, velocities: velocities, share: swim.x,
+                            settle: step.steer.z, top: SwimmerShaders.topShare * step.softSpeed.z,
+                            viewProjection: viewProjection)
+                        print("visualizer corpus snapshot swimmers placed: \(placed.line)")
+                    }
                 }
                 stillFields = renderedFields(render.renderer, framesPerSecond: framesPerSecond)
                 if let direction = render.renderer.direction {
