@@ -28,7 +28,7 @@ import simd
 /// the snare takes (ADR 0442) from the frame before the hit, the whole body before it, and has
 /// it take the body, not the swimmers, in both runs; the table then gives too the share of the
 /// flock thrown (moved over `thrownFloor`) and the affine share of those particles' moves
-/// alone.
+/// alone. Past 250,000 particles the figures read an even sample of them (`measuredEvery`).
 extension HitStills {
     /// An answer whose move is measured: the values that make it, at 0 in the second run, and
     /// whether it starts in a step of `direction`, given whether it did in the step before.
@@ -77,6 +77,10 @@ extension HitStills {
             }
         }
     }
+
+    /// The particles the figures read, every this many: past 250,000 a sample of about that
+    /// many, evenly by index, so a run at 2,000,000 isn't held up for minutes by the fits.
+    static var measuredEvery: Int { max(particles / 250_000, 1) }
 
     /// A move under this, in radii, is not a throw.
     static let thrownFloor: Float = 0.002
@@ -180,8 +184,11 @@ extension HitStills {
                 draws: { _ in true }, holds: { _ in true },
                 onHeld: { frame, _ in
                     guard frames.contains(frame) else { return }
+                    let read = try render.renderer.readPositions()
                     positions.append(
-                        try render.renderer.readPositions().map { SIMD3($0.x, $0.y, $0.z) })
+                        stride(from: 0, to: read.count, by: Self.measuredEvery).map {
+                            SIMD3(read[$0].x, read[$0].y, read[$0].z)
+                        })
                     strip.append((frame, try render.pixels()))
                     let image = try render.reducedImage()
                     let (w, h) = (PictureDescriptors.width, PictureDescriptors.height)

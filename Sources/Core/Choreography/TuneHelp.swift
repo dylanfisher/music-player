@@ -547,6 +547,15 @@ extension Tune {
             "With each kick's wave, the particles are thrown a short way, each its own way and "
                 + "most only a little, and the flock's forces take them back, so the kick moves "
                 + "the body's grain rather than the whole body. 0 throws none."
+        case .hitsTravel:
+            "How much the kick travels: it enters the body at a point, at its dense core or "
+                + "at its edge, and spreads as a front through where the particles are, "
+                + "quicker through the dense parts and bending round gaps; its ring and throw "
+                + "reach each particle as the front does. At 1 it travels wholly; 0 throws "
+                + "every particle at once."
+        case .hitTravelSpeed:
+            "How fast the kick's front crosses the body, in the body's widths a beat; each "
+                + "look crosses a little faster or slower than another."
         case .loneKick:
             "A heavy kick heard with little else playing, as when a song breaks down to its "
                 + "kick, throws the flock about as hard as a loud part's kick, where otherwise "

@@ -21,6 +21,8 @@ struct HeardSnare {
     var target = SnareTarget()
     /// How much of the body the snare's throw takes on the look (ADR 0442).
     var parts = SnareParts()
+    /// How the kick travels through the body (ADR 0445).
+    var travel = HitTravel()
 
     /// The sense of the sweep a snare in `drums` starts, 1 or -1, nil for no snare heard.
     mutating func step(drums: DrumReading, dt: Float) -> Float? {
@@ -59,6 +61,7 @@ extension Director {
         let kickSize = KickWave.size(
             strength: base.float(.kickWave), kick: direction.kick, giveWay: giveWay)
         direction.kickWave = (kickFires || returned) && !kickCalmed ? kickSize : 0
+        stepHitTravel(&direction, beat: beat, base: base)
         let drums = features.isTapped ? features.drums : .none
         heardSnare.spray.follow(seed: trackSeed, changes: looks.changes)
         direction.snareSpray = heardSnare.spray.draw

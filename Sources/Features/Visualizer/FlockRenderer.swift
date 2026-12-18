@@ -816,6 +816,7 @@ final class FlockRenderer {
             encoder.endEncoding()
         }
         encodeSwarmGrids(&uniforms, on: commands)
+        encodeHitFronts(&uniforms, on: commands)
     }
 
     private func encodeSteer(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {

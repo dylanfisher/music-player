@@ -120,6 +120,7 @@ enum FlockShaders {
             float4 swimFeel;
             float4 noteAnswers;
             float4 snarePart;
+            float4 kickTravel, kickRuns, kickFront;
         };
 
         struct Orb {
@@ -632,7 +633,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -652,6 +653,7 @@ enum FlockShaders {
                                    texture3d<float, access::sample> slimeSlope [[texture(4)]],
                                    texture3d<float, access::sample> waveSlope [[texture(5)]],
                                    texture3d<float, access::sample> speciesForces [[texture(6)]],
+                                   texture3d<float, access::sample> hitFront [[texture(7)]],
                                    const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                    uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
@@ -851,6 +853,13 @@ enum FlockShaders {
             // compresses (ADR 0286).
             float glow = max(max(waveGlow(p, u), snareGlow(p, identity, u)),
                              stereoGlow(p, identity, u)); // a panned hit's side (ADR 0444)
+            // A travelling kick's waves push and light their band as its front passes
+            // (`KickTravel`), in place of the spheres'.
+            float4 travelledWave = 0.0;
+            if (u.kickTravel.x > 0.0) {
+                glow = max(snareGlow(p, identity, u), stereoGlow(p, identity, u));
+                travelledWave = travelledWaves(p, hitFront, u, glow);
+            }
             // A hat jolts a scattered share and lights it (ADR 0326).
             float sparkled = hatShare(p, identity, u);
             acceleration += shockPush(p, identity, shocks, hit);
@@ -888,15 +897,18 @@ enum FlockShaders {
             // The kick's waves carry what they pass outward, and its thump pushes the flock out
             // from the center as it rises and back as it falls (ADR 0292): forces the flock's
             // own answer. Each adds speed, of which the allowance's share passes the top speed.
-            float4 kicked = wavePush(p, u);
+            float4 kicked = u.kickTravel.x > 0.0 ? travelledWave : wavePush(p, u);
             kicked.xyz += u.kick.y * p;
             kicked.w += abs(u.kick.z) * length(p);
             // The thrown body's centre's acceleration, so the flock goes with its bound (ADR 0334).
             kicked += u.thrownPull;
             // The snare's throw casts particles across the frame, each its own way (ADR 0370).
             float4 swept = snareThrow(p, identity, u);
-            // And the kick's, each particle its own way (`KickThrow`).
-            float4 thrownKick = kickThrow(p, identity, u);
+            // And the kick's, each particle its own way (`KickThrow`), at once or as its front
+            // reaches the particle (`KickTravel`).
+            float4 thrownKick = u.kickTravel.x > 0.0
+                ? kickTravelled(p, identity, gridAt(p, hitFront, u).xy, u, glow)
+                : kickThrow(p, identity, u);
             acceleration += kicked.xyz + swept.xyz + thrownKick.xyz;
             // The build's rise, the drop's throw, the breath and the hat's jolt (ADR 0325-0357).
             float4 built = buildAndBreath(p, identity, sparkled, u, glow);

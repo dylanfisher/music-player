@@ -169,6 +169,12 @@ package struct FlockEvents {
                 isBurst: false, isWave: true))
     }
 
+    /// The centre of the kick's wave started this step, nil for none: where a travelling kick
+    /// enters at the core (ADR 0445).
+    package var newWave: SIMD3<Float>? {
+        shocks.first { $0?.isWave == true && $0?.age == 0 }??.center
+    }
+
     /// Starts a shock at a random place near the center, which parts the particles there:
     /// what a kick does inside a field takeover (ADR 0257). `size` as for `startShock`.
     /// It takes a free slot or a parting shock's, never a shock of the director's or a drop's.

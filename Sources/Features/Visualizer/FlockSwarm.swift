@@ -16,12 +16,14 @@ final class SwarmGrid {
     struct Pipelines: @unchecked Sendable {
         let wave: MTLComputePipelineState
         let speciesField: MTLComputePipelineState
+        let fronts: HitFronts.Pipelines
 
         init(device: MTLDevice, library: MTLLibrary) throws {
             wave = try device.makeComputePipelineState(
                 function: try FlockRenderer.function("swarmField", in: library))
             speciesField = try device.makeComputePipelineState(
                 function: try FlockRenderer.function("speciesField", in: library))
+            fronts = try HitFronts.Pipelines(device: device, library: library)
         }
     }
 
@@ -40,6 +42,8 @@ final class SwarmGrid {
     /// Whether the waves' and slime's grids hold nothing a step may read: the first, and after
     /// the effects were off.
     private(set) var isClear = true
+    /// The travelling kick's fronts (ADR 0445), a grid channel of the same kind.
+    let fronts: HitFronts
 
     init(device: MTLDevice, pipelines: Pipelines) throws {
         self.device = device
@@ -50,6 +54,7 @@ final class SwarmGrid {
                 length: MemoryLayout<UInt32>.size, options: .storageModeShared)
         else { throw VisualizerError(description: "The GPU couldn't hold the strike's seed.") }
         self.densest = densest
+        fronts = try HitFronts(device: device, pipelines: pipelines.fronts)
     }
 
     /// Whether the waves' and slime's textures are made, the textures the species need if
@@ -135,12 +140,13 @@ final class SwarmGrid {
         dispatch(encoder)
     }
 
-    /// Binds what the steer pass reads as textures 4 to 6; `fallback` stands in for what isn't
+    /// Binds what the steer pass reads as textures 4 to 7; `fallback` stands in for what isn't
     /// made, which the shader doesn't read at weight 0.
     func bind(to encoder: MTLComputeCommandEncoder, fallback: MTLTexture) {
         encoder.setTexture(slimeSlope ?? fallback, index: 4)
         encoder.setTexture(waveSlope ?? fallback, index: 5)
         encoder.setTexture(speciesForces ?? fallback, index: 6)
+        encoder.setTexture(fronts.field ?? fallback, index: 7)
     }
 
     /// The last step's excitation, rest and slime texture, for the tests.

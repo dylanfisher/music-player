@@ -174,6 +174,7 @@ extension FlockRenderer {
         events.advance(dt: dt, tuning: t)
         snareThrow.advance(dt: dt)
         kickPush.thrown.advance(dt: dt)
+        kickPush.travel.advance(dt: dt)
         hatSparkle.advance(dt: dt)
         // Each drop's release its own number, which picks its strengths (ADR 0387).
         let releasing = (direction?.release ?? 0) > 0
@@ -363,7 +364,11 @@ extension FlockRenderer {
             bank: SIMD4(ambience.bank, ambience.bankScale, ambience.bankLevel, ambience.veils),
             bankWays: Self.bankWays(ambience))
         encodeColor(&uniforms, t: t, features: features, dt: dt, height: height)
-        uniforms.kick = kickPush.uniform(thump: t.float(.thump) * kick * beat, dt: dt, tuning: t)
+        // A travelling kick gives up the thump, which swells the whole body at once, by the
+        // share that travels (ADR 0445).
+        let atOnce = 1 - (direction?.hitTravel.share ?? 0)
+        uniforms.kick = kickPush.uniform(
+            thump: t.float(.thump) * kick * beat * atOnce, dt: dt, tuning: t)
         (uniforms.thrown, uniforms.thrownPull) = thrownBody.uniforms(
             dt: dt, onset: beat, hardness: kick, lever: t.float(.bodyThrow),
             reach: uniforms.reach.x, right: pose.camera.right, up: pose.camera.up)
@@ -396,6 +401,14 @@ extension FlockRenderer {
         uniforms.breath = pulseBreath.uniform(
             breath: direction?.breath ?? .zero, giveWay: fieldShare, dt: dt)
         uniforms.kickThrow = kickPush.thrown.uniform(dt: dt, tuning: t, giveWay: fieldShare)
+        if let direction {
+            kickPush.travel.start(
+                size: direction.kickWave, lever: t.float(.kickThrow), frame: direction.hitTravel,
+                camera: pose.camera,
+                wave: events.newWave)
+        }
+        (uniforms.kickTravel, uniforms.kickRuns) = kickPush.travel.uniform(
+            dt: dt, tuning: t, giveWay: fieldShare)
         uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base, scatter: scatter)
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
         let measures = look.geometry.measures

@@ -375,4 +375,14 @@ struct FlockUniforms {
     /// The part of the body the snare's throw takes (ADR 0442, `SnarePartMask.lane`): x the
     /// kind, y the share, z the threshold it sets; all 0 for the whole body, the throw before.
     var snarePart = SIMD4<Float>.zero
+    /// The travelling kick (ADR 0445, `KickTravel.uniform`): x Hits Travel's share, y the
+    /// front's speed in radii a second, z the latest throw's number, w the light at the front;
+    /// all 0 for a kick thrown at once, which the steer pass takes from `kickThrow`.
+    var kickTravel = SIMD4<Float>.zero
+    /// Each of the travelling kick's two slots: its age by the end of the step and its most
+    /// speed, 0 for a slot not running.
+    var kickRuns = SIMD4<Float>.zero
+    /// Which of the travelling kick's slots carries each of `kickWaves`, -1 for none
+    /// (`KickTravel.waveSlots`); the wave a slot carries passes each particle with its front.
+    var kickFront = SIMD4<Float>(repeating: -1)
 }

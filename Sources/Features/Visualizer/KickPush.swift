@@ -13,6 +13,9 @@ struct KickPush {
     private var lastThump: Float = 0
     /// The kick's throw, each particle its own way, started with each kick's wave.
     var thrown = KickThrow()
+    /// The same throw travelling through the body, started with each kick's wave while Hits
+    /// Travel is above 0 (ADR 0445).
+    var travel = KickTravel()
 
     /// The uniform for a step of `dt` seconds with the thump's share at `thump`, the panel's
     /// Thump times the kick and the low orb's eased onset.

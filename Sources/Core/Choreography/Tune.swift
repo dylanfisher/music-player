@@ -26,7 +26,7 @@ package enum Tune: String, CaseIterable {
     case spread, spreadDensity, spreadSeparation, spreadFlowScale, spreadFlowSpeed
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks, chainLightning
     case kickRipples, rippleSpeed, excitationWaves, kickWave, kickWaveSpeed, kickWaveWidth
-    case kickWavePush, thumpPush, kickSpeedAllowance, kickThrow
+    case kickWavePush, thumpPush, kickSpeedAllowance, kickThrow, hitsTravel, hitTravelSpeed
     case snareTwist, snareTwistPush, snareSpeedAllowance, snareParts, buildRise, buildRelease,
         hatSparkle, pulseBreath, pulsePeriod, breathOnBeat, loneKick
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
@@ -317,6 +317,11 @@ package enum Tune: String, CaseIterable {
         // Each kick's wave throws the particles each their own way, a short push; 0 throws
         // none, as before.
         case .kickThrow: Self.number("Kick throw", .events, 0...2, 1, "×")
+        // The kick's throw enters the body at a point and crosses it through the density grid,
+        // each particle thrown as the front reaches it (ADR 0445); 0 throws every particle at
+        // once, as before. Hit Speed is the front's speed in the body's widths a beat.
+        case .hitsTravel: Self.number("Hits travel", .events, 0...1, 0)
+        case .hitTravelSpeed: Self.number("Hit speed", .events, 0.25...6, 3, "widths/beat")
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
         // Toward white, so a hit shows where the flock is already as bright as SDR goes.

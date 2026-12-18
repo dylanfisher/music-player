@@ -1001,10 +1001,15 @@ item's results:
     liked snapshots from rounds 3 and 4 seeded keeps (`VisualizerKeeps`); those of rounds 1
     and 2 lack genes added since (Tracers, and in round 1 the fine structure, focal shell and
     filaments), so they seed none.
-27. **The flock as a medium: slice 1 started.** Asked for by the owner on 2026-12-17 ("i like
-    all 3 of these", "i also like phases of matter"): hits that travel through the body, a
-    flock that holds itself together, bonds that form and break, and phases of matter. Slice
-    1 is being built (it answers round 4's note that the kick's wave reads as a lens);
+27. **The flock as a medium: slice 1 built for the kick, off by default, the owner to try it
+    live.** Asked for by the owner on 2026-12-17 ("i like all 3 of these", "i also like phases
+    of matter"): hits that travel through the body, a flock that holds itself together, bonds
+    that form and break, and phases of matter. Slice 1's kick travels as a front on the grid,
+    quicker through the dense parts, entering at the core or the edge (ADR 0445, meant to
+    answer round 4's note that the kick's wave reads as a lens). The blind judge preferred the
+    kick at once (the travelling kick read foggier and as a whole-body swell, never as a front
+    crossing the body), so Hits travel is 0 until the owner tries it at 1 live; the snare and
+    the piano wait on that;
     slices 2 to 4 come after item 26's first two slices and item 29's first slice, and
     before item 25. Item 26's genes take each slice's levers as it lands.
 28. **Spikes, maybe for later: not started.** The owner, 2026-12-17: particles that belong to
@@ -3071,8 +3076,15 @@ and `field-after/`.
        moves with another, so it cannot be a sheet (the rule against rigid whole-body
        motion), and the point it enters at can be the side it was panned to (item 16's open
        stereo work). Levers: Hits travel (0, every particle at once as now, to 1, wholly
-       travelling) and Hit speed (body widths a beat). Open: whether the front is carried by
-       a field on the grid or by the particles' own velocities, decided by measurement.
+       travelling) and Hit speed (body widths a beat). Built for the kick (ADR 0445): the
+       front is a field on the grid (the particles' own velocities carried a throw only about
+       0.25 radii past where it started), a step into a dense cell quicker than into a thin
+       one and an empty one slowest; half the kicks enter at the dense core, a light that
+       spreads from the centre, half at the edge. Hits travel 0, as the blind judge preferred
+       the kick at once; Hit speed 3. The owner tries it at 1 live. Not built:
+       reflection at the edges, the entry from pan, the snare (two more channels in the field
+       and an entry inside its part) and the piano (its answers read the field's distance in
+       place of the straight one).
     2. **A flock that holds itself.** The bound's sphere gives way to the flock's own
        attraction at range and repulsion close in, so the outline is what the flock settles
        into: lobes, arms, a body that stretches and splits. It is the physics behind item
