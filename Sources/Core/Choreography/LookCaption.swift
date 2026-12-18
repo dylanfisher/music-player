@@ -59,9 +59,29 @@ package struct LookCaption: Equatable, Sendable {
         let second =
             slots.allSatisfy { $0 != nil }
             ? named.joined(separator: " ↔ ")
-                + " · \(Int((share * 100).rounded()))% · \(kind.rawValue)"
+                + " · \(percent(share))% · \(kind.rawValue)"
             : named.joined(separator: " · ")
         return LookCaption(lines: [scene(genes.look), second])
+    }
+
+    /// A share as the label writes it, in whole percent.
+    static func percent(_ share: Double) -> Int { Int((share * 100).rounded()) }
+
+    /// After H: "roll 9 · bred: A Alphawave 7:24 × B Resist 1:32", the parents by their
+    /// slots' titles.
+    static func bred(roll: Int, a: String, b: String, genes: LookGenes) -> LookCaption {
+        LookCaption(lines: [scene(genes.look), "roll \(roll) · bred: A \(a) × B \(b)"])
+    }
+
+    /// After H with fewer than two slots filled: why, and the slots as they are, none while
+    /// the mode is off.
+    static func unbred(_ slots: [LookAudition.Recalled?]?) -> LookCaption {
+        let why = "no breed: 1 to 9 recall kept looks into A and B"
+        guard let slots else { return LookCaption(lines: [why]) }
+        let named = zip(LookAudition.slotNames, slots).map {
+            "\($0) \($1?.title ?? LookAudition.emptySlot)"
+        }
+        return LookCaption(lines: [why, named.joined(separator: " · ")])
     }
 
     /// After Y or X: "kept" or "rejected", under the scene kept.

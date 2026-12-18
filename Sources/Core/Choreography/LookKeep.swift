@@ -2,9 +2,9 @@ import Foundation
 
 /// A look the owner kept or rejected in the visualizer's audition (ADR 0447), written as
 /// `keep.json` beside the frame's PNG: the verdict, every gene's value as the tuning text
-/// writes it, for a middle its parents (ADR 0448), and a snapshot of the frame (ADR 0377),
-/// whose tuning is the values the frame was drawn with and whose reading says what the music
-/// was when it was kept. A keep changes nothing in the director.
+/// writes it, for a middle or a bred look its parents (ADR 0448), and a snapshot of the frame
+/// (ADR 0377), whose tuning is the values the frame was drawn with and whose reading says what
+/// the music was when it was kept. A keep changes nothing in the director.
 package struct LookKeep: Codable, Equatable, Sendable {
     package enum Verdict: String, Codable, Sendable {
         case kept, rejected
@@ -24,20 +24,31 @@ package struct LookKeep: Codable, Equatable, Sendable {
         var kind: LookMiddle.Kind
     }
 
+    /// A bred look kept (H): its parents, A then B, as a middle records them, and the seed
+    /// its genes were drawn with (`LookAudition.bred`).
+    package struct Bred: Codable, Equatable, Sendable {
+        var parents: [Middle.Parent]
+        var seed: UInt32
+    }
+
     package var verdict: Verdict
     /// For a middle, the genes at its share (`LookGenes.between`).
     package var genes: [String: String]
     package var snapshot: VisualizerSnapshot
     /// Nil for a look that isn't a middle.
     package var middle: Middle?
+    /// Nil for a look that wasn't bred.
+    package var bred: Bred?
 
     package init(
-        verdict: Verdict, genes: LookGenes, snapshot: VisualizerSnapshot, middle: Middle? = nil
+        verdict: Verdict, genes: LookGenes, snapshot: VisualizerSnapshot, middle: Middle? = nil,
+        bred: Bred? = nil
     ) {
         self.verdict = verdict
         self.genes = genes.text
         self.snapshot = snapshot
         self.middle = middle
+        self.bred = bred
     }
 
     /// The look kept, read back; throws naming the genes missing or a value the panel

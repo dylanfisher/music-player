@@ -98,6 +98,7 @@ import Testing
         #expect(key("9", [])?.recall == 9)
         #expect(key("5", [.command]) == nil)
         #expect(key("0", []) == nil)
+        #expect(key("H", [.shift]) == .breed)
     }
 
     /// The audition's label never shows where looks aren't auditioned, outside a development

@@ -269,6 +269,37 @@ import Testing
         #expect(harness.problems.isEmpty)
     }
 
+    /// H with A and B filled breeds through the window without a crash, its label naming the
+    /// parents, and the mode's mark shows while it is on and goes when A turns it off.
+    @Test func hBreedsThroughTheWindowAndTheMarkShowsTheMode() async throws {
+        let harness = Harness(note: nil)
+        let view = try await harness.shown()
+        defer {
+            harness.visualizer.window?.close()
+            try? FileManager.default.removeItem(at: harness.folder.deletingLastPathComponent())
+        }
+        try await harness.tick(4)
+        try harness.press("r", in: view)
+        try await harness.tick(2)
+        #expect(view.auditionMarkShown)
+        try harness.press("y", in: view)
+        _ = try await keepFolders(harness, count: 1)
+        try harness.press("1", in: view)
+        try harness.press("1", in: view)
+        VisualizerSnapshots.queue.sync {}
+        try await Task.sleep(nanoseconds: 50_000_000)
+        try await harness.tick(2)
+        try harness.press("h", in: view)
+        try await harness.tick(4)
+        #expect(
+            view.captionShown?.contains("roll 2 · bred: A One") == true,
+            "\(view.captionShown ?? "")")
+        try harness.press("a", in: view)
+        try await harness.tick(2)
+        #expect(!view.auditionMarkShown)
+        #expect(harness.problems.isEmpty)
+    }
+
     /// K during an audition records the values the frame was drawn with, the audition's, not
     /// the panel's (ADR 0448): the look's axes the panel leaves to the director are the
     /// audition's. Fails if the snapshot takes the panel's values.

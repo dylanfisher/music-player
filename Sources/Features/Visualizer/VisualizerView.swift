@@ -17,8 +17,9 @@ import QuartzCore
 /// the director's (ADR 0449); R and G roll a look to audition, Left and Right step through
 /// the looks rolled, Y keeps the one on screen and X rejects it (ADR 0447); 1 to
 /// 9 recall a kept look into slot A or B, scrolling moves the share between them and W
-/// switches the middle between a blend and a mingle (ADR 0448); each of those keys shows a
-/// label at the top left for a few seconds (ADR 0449). A paused view still
+/// switches the middle between a blend and a mingle (ADR 0448); H breeds a child of A and B;
+/// each of those keys shows a label at the top left for a few seconds (ADR 0449), and while
+/// the mode is on a dim mark says so there. A paused view still
 /// draws, with no step, so the panel's changes and a resize show. The frames are drawn off the
 /// main thread, paced by the display (ADR 0278); `MTKView` sets up the layer and sizes its
 /// drawables.
@@ -46,6 +47,7 @@ final class VisualizerView: MTKView {
         case reject = "x"
         case audition = "a"
         case middleKind = "w"
+        case breed = "h"
         case recall1 = "1"
         case recall2 = "2"
         case recall3 = "3"
@@ -117,6 +119,8 @@ final class VisualizerView: MTKView {
     private let caption = NSTextField(labelWithString: "")
     private var fade = CaptionFade()
     private var captions = 0
+    /// The dim mark under the stats line while the audition's mode is on.
+    private let auditionMark = NSTextField(labelWithString: "audition")
     /// The stats line and the label, at the top left.
     private let corner = NSStackView()
     /// The brightest value the screen shows now, 1 on SDR.
@@ -178,10 +182,16 @@ final class VisualizerView: MTKView {
         // A label the owner can't select or tab to, so the view keeps the keys.
         caption.isSelectable = false
         caption.refusesFirstResponder = true
+        auditionMark.font = caption.font
+        auditionMark.textColor = NSColor.white.withAlphaComponent(0.45)
+        auditionMark.isHidden = true
+        auditionMark.isSelectable = false
+        auditionMark.refusesFirstResponder = true
         corner.orientation = .vertical
         corner.alignment = .leading
         corner.spacing = 4
         corner.addArrangedSubview(stats)
+        corner.addArrangedSubview(auditionMark)
         corner.addArrangedSubview(caption)
         corner.translatesAutoresizingMaskIntoConstraints = false
         addSubview(corner)
@@ -265,6 +275,7 @@ final class VisualizerView: MTKView {
         case .keep: keepLook(.kept)
         case .reject: keepLook(.rejected)
         case .middleKind: audition(.middleKind)
+        case .breed: audition(.breed)
         case .recall1, .recall2, .recall3, .recall4, .recall5, .recall6, .recall7, .recall8,
             .recall9:
             guard auditions else { return note(Self.noAudition) }
@@ -312,6 +323,9 @@ final class VisualizerView: MTKView {
 
     /// The label's text while it shows, nil while it doesn't.
     var captionShown: String? { caption.isHidden ? nil : caption.stringValue }
+
+    /// Whether the mark of the audition's mode shows.
+    var auditionMarkShown: Bool { !auditionMark.isHidden }
 
     /// Appends the track playing and how far into it playback is to the marks, after every
     /// mark and unmark pressed before it; the director's log says what was marked, or why
@@ -508,6 +522,7 @@ final class VisualizerView: MTKView {
             show(made, at: report.now)
         }
         showCaption(now: report.now)
+        auditionMark.isHidden = !(auditions && report.auditioning)
         showStats(now: report.now)
         frameDrawn(report.now)
         feed()

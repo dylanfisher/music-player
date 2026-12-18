@@ -11,12 +11,13 @@ import Foundation
 /// A turns the mode on, holding the look on screen with no roll, and off (ADR 0449); R, G and
 /// a recall start it too. Leaving eases back to the director's look from when it began, then
 /// hands the panel's values on untouched. Never on, it hands them on untouched (rule 2). Each
-/// key but a scroll leaves a `caption` for the window's label.
+/// key leaves a `caption` for the window's label, a scroll each time the share on screen
+/// moves a percent.
 ///
 /// Kept looks recalled into two slots, A and B, give a look between them (ADR 0448): its
 /// numbers at the share from A to B, which scrolling moves and the audition eases, and its
 /// formations and palettes held by the director as a change from A to B stopped at the share,
-/// blended or mingled.
+/// blended or mingled. H breeds a child of the two (`breed`).
 package struct LookAudition {
     /// A key the owner pressed.
     package enum Press: Sendable, Equatable {
@@ -35,6 +36,8 @@ package struct LookAudition {
         case scroll(Double)
         /// W: a blend for a mingle in the middle, or a mingle for a blend.
         case middleKind
+        /// H: a child of A and B (`breed`).
+        case breed
     }
 
     /// A kept look recalled: the name of its keep's folder, its genes, what the director's
@@ -74,10 +77,12 @@ package struct LookAudition {
 
     /// The looks rolled this session, the first the look on screen when it began.
     private(set) var rolls: [LookGenes] = []
+    /// For each roll bred, its parents and seed; nil for the others.
+    private var bred: [LookKeep.Bred?] = []
     /// The one on screen, or easing in.
     package private(set) var index = 0
     package private(set) var isOn = false
-    private var random = SeededRandom(seed: 0)
+    var random = SeededRandom(seed: 0)
     /// The director's look when the mode began, which leaving eases back to.
     private var entered: Look?
     /// The numbers' ease: where it started, how far it has gone, and whether it is leaving.
@@ -130,6 +135,13 @@ package struct LookAudition {
             share: shownShare, kind: kind)
     }
 
+    /// The parents and seed of the bred look on screen, as a keep records them; nil for any
+    /// other.
+    package var keptBred: LookKeep.Bred? {
+        guard isOn, !showsMiddle else { return nil }
+        return bred[index]
+    }
+
     /// Whether the values the frames draw with are the audition's: on, or easing back.
     package var isActive: Bool { isOn || leaving }
 
@@ -148,10 +160,8 @@ package struct LookAudition {
             // From the look on screen, a middle's too.
             let from = onScreen!
             let next = Self.rolled(from, major: major, step: base[.rollStep], random: &random)
-            rolls.append(next)
-            showsMiddle = false
-            show(rolls.count - 1)
-            let roll = rolls.count - 1
+            append(next, bred: nil)
+            let roll = index
             tell(
                 major
                     ? LookCaption.major(roll: roll, from: from, to: next)
@@ -189,6 +199,7 @@ package struct LookAudition {
             return kind == .blend
                 ? "audition: the middle blends A and B"
                 : "audition: the middle mingles A and B, each particle steering by one"
+        case .breed: return breed(step: base[.rollStep])
         case .scroll: preconditionFailure("taken above")
         case .toggle:
             guard isOn else {
@@ -230,7 +241,7 @@ package struct LookAudition {
         leaving = false
         entered = look
         random = SeededRandom(seed: seed)
-        rolls = [start]
+        (rolls, bred) = ([start], [nil])
         index = 0
         (slots, parents, nextSlot, showsMiddle) = ([nil, nil], [nil, nil], 0, false)
         (share, shownShare, kind) = (0, 0, .blend)
@@ -241,7 +252,15 @@ package struct LookAudition {
         startEase()
     }
 
-    private mutating func tell(_ caption: LookCaption) {
+    /// `genes` rolled, or `bred` from A and B, onto the end of the rolls and eased in.
+    mutating func append(_ genes: LookGenes, bred: LookKeep.Bred?) {
+        rolls.append(genes)
+        self.bred.append(bred)
+        showsMiddle = false
+        show(rolls.count - 1)
+    }
+
+    mutating func tell(_ caption: LookCaption) {
         self.caption = caption
         captions += 1
     }
@@ -265,7 +284,12 @@ package struct LookAudition {
         if isOn && showsMiddle && !easing {
             let gap = share - shownShare
             let moved = gap * Double(1 - exp(-dt / Self.shareSeconds))
+            let was = LookCaption.percent(shownShare)
             shownShare = abs(gap - moved) < Self.shareSnap ? share : shownShare + moved
+            // The label follows a scroll, a line replaced at each percent.
+            if LookCaption.percent(shownShare) != was {
+                tell(.slots(slots, share: shownShare, kind: kind, genes: onScreen!))
+            }
         }
         let goal = leaving ? LookGenes.of(base, look: entered) : onScreen!
         if easing {

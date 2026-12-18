@@ -212,7 +212,8 @@ public final class Visualizer {
                         path: $0.path, artist: $0.artist, title: $0.title, seconds: seconds)
                 }, tuning: tuning, frame: view.noting(capture.frame, playing: wasPlaying))
             let keep = LookKeep(
-                verdict: verdict, genes: genes, snapshot: snapshot, middle: capture.middle)
+                verdict: verdict, genes: genes, snapshot: snapshot, middle: capture.middle,
+                bred: capture.bred)
             keeps.save(keep, png: capture.png) { saved in
                 Task { @MainActor in
                     switch saved {

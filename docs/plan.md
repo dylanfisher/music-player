@@ -1006,7 +1006,7 @@ item's results:
     feeds both already removed the second read of the share).
 25. **An evolving director style: not started.** Asked for by the owner on 2026-12-16; it comes
     after the items above and after item 26's first two slices, which give it its homes.
-26. **Auditioning looks: slices 1 and 2 built, slice 3 next.** Asked for by the owner on
+26. **Auditioning looks: slices 1 to 3 built, slice 4 next.** Asked for by the owner on
     2026-12-17; its first two slices are built before item 25 (the owner, 2026-12-17: "in the
     order you propose"), and, by the owner on 2026-12-17 ("sure, do that"), before item 27's slices 2
     to 4, so that the looks he likes in snapshots have a table to be kept in. Slice 1, roll
@@ -1020,7 +1020,8 @@ item's results:
     notes of 2026-12-18 (ADR 0449): the mode holds the director (no change of look, macro-event
     or field takeover of its own), G is the major roll and R the minor, a key's look lands over
     N's beat, A turns the mode on (holding what is on screen) and off in place of L, and each
-    key shows a label at the top left for 3 s.
+    key shows a label at the top left for 3 s. Slice 3, breeding: H makes a child of A and B,
+    and a scroll shows the middle's line, a dim `audition` mark showing while the mode is on.
 27. **The flock as a medium: slice 1 built for the kick, off by default, the owner to try it
     live.** Asked for by the owner on 2026-12-17 ("i like all 3 of these", "i also like phases
     of matter"): hits that travel through the body, a flock that holds itself together, bonds
@@ -3118,8 +3119,17 @@ and `field-after/`.
          mode on with no roll and off; R, G and 1 to 9 still start it. A label at the top left
          names the scene and what the key did, 3 s then a 0.5 s fade. The panel shows no
          switch: the mode's state lives in the frames.
-      3. **Breeding.** H. Tests: every gene of a bred look is one parent's but the one
-         rolled; one seed gives one child.
+      3. **Breeding: built.** H. Tests: every gene of a bred look is one parent's but the one
+         rolled; one seed gives one child. As built (`LookBreed.swift`): each gene, axis or
+         number, is A's or B's by a coin, then R's minor roll moves three numbers by Roll Step;
+         the coins come from a child's seed drawn from the mode's seeded random, so a keep's
+         parents and seed (`bred` in its JSON) give the child again. It enters the rolls and
+         lands over a beat as a roll does; H again breeds another child of the same slots. The
+         label: the scene, then `roll 9 · bred: A Alphawave 7:24 × B Resist 1:32`; with fewer
+         than two slots, `no breed: 1 to 9 recall kept looks into A and B` and the slots.
+         Left over from slice 2: while a scroll moves the share the label shows the middle's
+         line, `A … ↔ B … · 40% · blend`, replaced at each percent. And while the mode is on a
+         dim `audition` stays under the stats line, in the window only, not in a capture.
       4. **What reads the keeps.** `./scripts/visualizer-looks --unreviewed` and `--mark`,
          as the snapshots' script, for agents; the checked-in table of promoted looks with
          the reading each was kept on and the pairs kept as middles; the Scenes director
