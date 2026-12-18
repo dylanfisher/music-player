@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Checks scripts/visualizer-looks on keeps planted in a temporary folder: newest first with the
+# verdict, the look in one line, the reading, the track and time, a middle's and a bred look's
+# parents, and both paths; a count bounds the list; a missing folder fails; --mark puts a keep
+# on the reviewed list once, --unreviewed leaves the marked out, and a name that is no keep
+# marks nothing.
+# ./scripts/check runs it.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+problems=0
+
+fail() {
+  echo "visualizer-looks-test: $*" >&2
+  problems=$((problems + 1))
+}
+
+# plant <folder name> <verdict> <formation> <tier> <section kind> <intensity> <extra JSON>
+plant() {
+  mkdir -p "$root/$1"
+  printf 'png' >"$root/$1/frame.png"
+  cat >"$root/$1/keep.json" <<EOF
+{"verdict": "$2",
+ "genes": {"formation": "$3", "palette": "ember", "cameraMove": "orbit",
+           "brightnessLaw": "even", "orbCount": "4", "orbArrangement": "solid"},
+ "snapshot": {"note": "", "taken": "2026-12-18T09:00:00Z", "tuning": [],
+              "track": {"title": "Resist", "seconds": 92.5},
+              "frame": {"camera": {"tier": "$4"},
+                        "reading": {"section.kind": "$5", "intensity": $6}}}
+ $7}
+EOF
+}
+
+plant 2026-12-17T21-13-01 kept field hard main 0.914 ''
+plant 2026-12-18T10-00-00 rejected lattice medium drop 0.5 \
+  ', "middle": {"parents": [{"keep": "A1", "genes": {}}, {"keep": "B2", "genes": {}}],
+   "share": 0.4, "kind": "mingle"}'
+plant 2026-12-18T11-00-00 kept sheets calm intro 0.05 \
+  ', "bred": {"parents": [{"keep": "A1", "genes": {}}, {"keep": "B2", "genes": {}}], "seed": 7}'
+mkdir -p "$root/not-a-keep"
+
+out=$(./scripts/visualizer-looks --folder "$root" 2>&1) || fail "the list failed: $out"
+[ "$(grep -c '^  json:    ' <<<"$out")" = 3 ] || fail "not three keeps listed: $out"
+[ "$(head -1 <<<"$out")" = "2026-12-18T11-00-00  kept  Resist 1:32" ] ||
+  fail "the newest isn't first with its verdict and track: $out"
+grep -qxF "  look:    field · ember · orbit · even · 4 orbs solid" <<<"$out" ||
+  fail "a look's line is missing: $out"
+grep -qxF "  reading: hard · main · intensity 0.91" <<<"$out" || fail "a reading is missing: $out"
+grep -qxF "  middle:  A1 ↔ B2 · 40% · mingle" <<<"$out" || fail "a middle's parents are missing: $out"
+grep -qxF "  bred:    A1 × B2 · seed 7" <<<"$out" || fail "a bred look's parents are missing: $out"
+grep -qxF "  json:    $root/2026-12-17T21-13-01/keep.json" <<<"$out" || fail "a JSON path is missing: $out"
+grep -qxF "  png:     $root/2026-12-17T21-13-01/frame.png" <<<"$out" || fail "a PNG path is missing: $out"
+
+out=$(./scripts/visualizer-looks 1 --folder "$root" 2>&1) || fail "a count failed: $out"
+[ "$(grep -c '^  json:    ' <<<"$out")" = 1 ] || fail "a count of 1 listed more or less: $out"
+
+./scripts/visualizer-looks --folder "$root/missing" >/dev/null 2>&1 && fail "a missing folder didn't fail"
+
+./scripts/visualizer-looks --mark nope --folder "$root" >/dev/null 2>&1 &&
+  fail "a name that is no keep was marked"
+[ ! -e "$root/reviewed.txt" ] || fail "a failed mark wrote the reviewed list"
+out=$(./scripts/visualizer-looks --mark 2026-12-17T21-13-01 2026-12-18T10-00-00 --folder "$root" 2>&1) ||
+  fail "--mark failed: $out"
+./scripts/visualizer-looks --mark 2026-12-17T21-13-01 --folder "$root" >/dev/null 2>&1 ||
+  fail "marking a marked keep failed"
+[ "$(wc -l <"$root/reviewed.txt" | tr -d ' ')" = 2 ] || fail "a keep is on the reviewed list twice or not at all"
+out=$(./scripts/visualizer-looks --unreviewed --folder "$root" 2>&1) || fail "--unreviewed failed: $out"
+[ "$(grep -c '^  json:    ' <<<"$out")" = 1 ] || fail "--unreviewed kept a marked keep: $out"
+grep -q "^2026-12-18T11-00-00 " <<<"$out" || fail "the unmarked keep isn't the one left: $out"
+out=$(./scripts/visualizer-looks --folder "$root" 2>&1) || fail "the list failed after a mark: $out"
+grep -qxF "2026-12-17T21-13-01  kept  Resist 1:32  (reviewed)" <<<"$out" ||
+  fail "a marked keep isn't shown as reviewed: $out"
+[ "$(cat "$root/2026-12-17T21-13-01/frame.png")" = png ] || fail "a mark changed a keep"
+
+if [ "$problems" -gt 0 ]; then exit 1; fi
+echo "visualizer-looks-test: passed"

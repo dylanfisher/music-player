@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Lists the looks kept or rejected in the visualizer's audition (ADR 0447), newest first: for
+# each, its verdict, the look in one line, the reading it was kept on (the camera's tier, the
+# section's kind and the intensity), the track and the time into it, for a middle or a bred
+# look its parents, and the paths of its PNG and JSON, so "review the latest keeps" is this,
+# then a read of each, and promoting one is `--promote` (ADR 0451).
+#   ./scripts/visualizer-looks [<count>] [--unreviewed] [--folder <folder>]
+#   ./scripts/visualizer-looks --mark <keep folder name>... [--folder <folder>]
+#   ./scripts/visualizer-looks --promote <keep folder name>... [--folder <folder>]
+# <count> bounds the list to the newest that many; --unreviewed keeps those not yet marked.
+# --mark appends the named keeps to reviewed.txt in the folder, a name a line, once a review of
+# them is written up; it is the only thing this script writes, and it never touches a keep.
+# --promote prints each named keep's entry for the table of promoted looks
+# (Sources/Core/Choreography/PromotedLooks.swift), through the VisualizerKeeps tool, for an
+# agent to paste in. --folder reads another folder than
+# ~/Library/Application Support/MusicPlayerDev/visualizer-keeps, for the test.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+folder="$HOME/Library/Application Support/MusicPlayerDev/visualizer-keeps"
+count=""
+unreviewed=""
+action=""
+names=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --folder) folder="${2:?--folder needs a folder}" && shift 2 ;;
+    --unreviewed) unreviewed=1 && shift ;;
+    --mark | --promote)
+      action="${1#--}"
+      shift
+      while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do names+=("$1") && shift; done
+      [ ${#names[@]} -gt 0 ] || { echo "--$action needs a keep's folder name" >&2; exit 2; }
+      ;;
+    [0-9]*) count="$1" && shift ;;
+    *)
+      echo "usage: ./scripts/visualizer-looks [<count>] [--unreviewed] [--folder <folder>]" \
+        "| --mark <name>... | --promote <name>... [--folder <folder>]" >&2
+      exit 2
+      ;;
+  esac
+done
+if [ ! -d "$folder" ]; then
+  echo "no keeps: $folder isn't there" >&2
+  exit 1
+fi
+
+# The keeps named must all be there before anything is marked or printed.
+for name in ${names[@]+"${names[@]}"}; do
+  if [ ! -f "$folder/$name/keep.json" ]; then
+    echo "no keep named $name in $folder" >&2
+    exit 1
+  fi
+done
+
+if [ "$action" = promote ]; then
+  paths=()
+  for name in "${names[@]}"; do paths+=("$folder/$name"); done
+  exec swift run -q VisualizerKeeps --promote "${paths[@]}"
+fi
+
+# The reviewed list: the folder names of the keeps a review has covered.
+reviewed="$folder/reviewed.txt"
+if [ "$action" = mark ]; then
+  added=0
+  for name in "${names[@]}"; do
+    if ! grep -qxF "$name" "$reviewed" 2>/dev/null; then
+      printf '%s\n' "$name" >>"$reviewed"
+      added=$((added + 1))
+    fi
+  done
+  echo "marked $added reviewed (${#names[@]} named)"
+  exit 0
+fi
+
+# The JSON's names are LookKeep's and VisualizerSnapshot's, and the files' VisualizerSnapshots'
+# pngName and keepName; the reading's names are the snapshot's (DirectorSnapshot.swift).
+python3 -I - "$folder" "$count" "$unreviewed" <<'EOF'
+import json, os, sys
+
+folder, count, unreviewed = sys.argv[1], sys.argv[2], sys.argv[3]
+reviewed = set()
+reviewed_path = os.path.join(folder, "reviewed.txt")
+if os.path.isfile(reviewed_path):
+    with open(reviewed_path, encoding="utf-8") as file:
+        reviewed = {line.strip() for line in file if line.strip()}
+
+# Folder names are the times the looks were kept, so a name's order is its age.
+names = sorted(
+    (name for name in os.listdir(folder) if os.path.isfile(os.path.join(folder, name, "keep.json"))),
+    reverse=True,
+)
+if unreviewed:
+    names = [name for name in names if name not in reviewed]
+if count:
+    names = names[: int(count)]
+if not names:
+    print("no unreviewed keeps" if unreviewed else "no keeps")
+
+
+def playing(track):
+    if not track:
+        return "nothing playing"
+    seconds = track.get("seconds")
+    at = f" {int(seconds // 60)}:{int(seconds % 60):02d}" if seconds is not None else ""
+    return f"{track['title']}{at}"
+
+
+def number(value):
+    return f"{value:.2f}" if isinstance(value, (int, float)) else "?"
+
+
+for name in names:
+    json_path = os.path.join(folder, name, "keep.json")
+    with open(json_path, encoding="utf-8") as file:
+        keep = json.load(file)
+    genes, snapshot = keep["genes"], keep["snapshot"]
+    frame = snapshot.get("frame") or {}
+    reading = frame.get("reading") or {}
+    tier = (frame.get("camera") or {}).get("tier") or "?"
+    section = reading.get("section.kind") or "no section"
+    look = " · ".join(
+        genes.get(gene, "?") for gene in ("formation", "palette", "cameraMove", "brightnessLaw")
+    )
+    look += f" · {genes.get('orbCount', '?')} orbs {genes.get('orbArrangement', '?')}"
+    mark = "  (reviewed)" if name in reviewed else ""
+    print(f"{name}  {keep['verdict']}  {playing(snapshot.get('track'))}{mark}")
+    print(f"  look:    {look}")
+    print(f"  reading: {tier} · {section} · intensity {number(reading.get('intensity'))}")
+    middle, bred = keep.get("middle"), keep.get("bred")
+    if middle:
+        parents = " ↔ ".join(parent["keep"] for parent in middle["parents"])
+        print(f"  middle:  {parents} · {round(middle['share'] * 100)}% · {middle['kind']}")
+    if bred:
+        parents = " × ".join(parent["keep"] for parent in bred["parents"])
+        print(f"  bred:    {parents} · seed {bred['seed']}")
+    print(f"  note:    {snapshot.get('note') or '(none)'}")
+    print(f"  png:     {os.path.join(folder, name, 'frame.png')}")
+    print(f"  json:    {json_path}")
+EOF

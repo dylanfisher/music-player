@@ -61,6 +61,7 @@ extension Director {
         next.mood = swarm.frame.mood
         next.steerReady = steerReady
         next.slowStart = lookEase(base) > 0
+        next.kept = keptPull(base)
         // With the switch off the director is the live one, which knows no length; nor does
         // a partial map (ADR 0427).
         next.trackLength =

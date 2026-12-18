@@ -832,6 +832,12 @@ extension Tune {
             "How far R, in a development build's visualizer window, moves each of the few "
                 + "values it rolls, as a share of the values a roll may give it. Larger gives "
                 + "a new look sooner and fewer in between."
+        case .keptLooks:
+            "How much the director favors the looks kept in the audition and promoted to its "
+                + "table, where the music is like what each was kept on: its formation, its "
+                + "palette with it and its camera move come more often, and its values ease in "
+                + "with it. A rejected look's formation and palette come less often. 0 picks "
+                + "as before."
         case .mingleBars:
             "How long a change of look that marks no boundary mingles the two looks: a "
                 + "phrase's change, on a hard track every other one, and a calm track's slow "

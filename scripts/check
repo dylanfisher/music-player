@@ -87,6 +87,7 @@ steps() {
       scripts/remote | scripts/remote-test) echo remote-test ;;
       scripts/check-signature*) echo signature-test ;;
       scripts/visualizer-snapshots*) echo visualizer-snapshots-test ;;
+      scripts/visualizer-looks*) echo visualizer-looks-test ;;
     esac
     case "$p" in *.md) echo links ;; Sources/*.swift | Tests/*.swift) echo format ;; esac
     case "$p" in Sources/*.swift) printf '%s\n' size trycomment unchecked ;; esac
@@ -367,6 +368,8 @@ run test-test ./scripts/test-test
 run remote-test ./scripts/remote-test
 # scripts/visualizer-snapshots lists planted snapshots newest first, bounded (ADR 0377).
 run visualizer-snapshots-test ./scripts/visualizer-snapshots-test
+# scripts/visualizer-looks lists planted keeps newest first and marks them (ADR 0451).
+run visualizer-looks-test ./scripts/visualizer-looks-test
 run test      "${test_step[@]}"
 
 for name in ${chosen[@]+"${chosen[@]}"}; do

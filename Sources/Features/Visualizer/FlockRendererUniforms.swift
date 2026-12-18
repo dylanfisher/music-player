@@ -88,7 +88,7 @@ extension FlockRenderer {
     func makeUniforms(
         _ heard: LiveFeatures, dt: Float, headroom: Float, width: Int, height: Int
     ) -> FlockUniforms {
-        let base = tuning
+        var base = tuning
         if base.isOn(.director) {
             // Switched on, it starts over: what it kept from before would resume a stale clock,
             // cues and onsets, and its values would jump.
@@ -104,6 +104,9 @@ extension FlockRenderer {
             director.cameraAlong = cameraAlong
             director.speciesAllowed = device.supportsFamily(.apple1)
             director.steerReady = pipelines.steers.usable
+            // The promoted look on screen's numbers, as the base it moves values around
+            // (ADR 0451).
+            base = director.keptNumbers(over: base)
             direction = director.step(
                 features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
                 focus: whiteCount.newFocus(), position: songPosition?.seconds,

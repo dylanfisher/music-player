@@ -9,11 +9,18 @@ import Foundation
 // by default visualizer-keeps beside the snapshots; it never changes a snapshot. A snapshot
 // that lacks a value a keep needs is named with what it lacks, and nothing is written for it;
 // one already kept is skipped.
+//   VisualizerKeeps --promote <keep folder>...
+// prints, for each keep named, the entry for the table of promoted looks
+// (`PromotedLooks.swift`, ADR 0451): a kept look's genes, the reading it was kept on and for a
+// middle its pair; a rejected one's formation and palette, for the table's `rejected`. It
+// reads the keeps only and writes nothing.
 var folders: [URL] = []
 var keepsFolder: URL?
+var promoting = false
 var arguments = CommandLine.arguments.dropFirst()
 while let argument = arguments.popFirst() {
     switch argument {
+    case "--promote": promoting = true
     case "--keeps":
         guard let value = arguments.popFirst() else {
             fail(FlagMessage.missingValue(argument, FlagMessage.folder))
@@ -23,7 +30,24 @@ while let argument = arguments.popFirst() {
     default: folders.append(URL(fileURLWithPath: argument, isDirectory: true))
     }
 }
-guard !folders.isEmpty else { fail("name a snapshot's folder", exitCode: 2) }
+guard !folders.isEmpty else {
+    fail(promoting ? "name a keep's folder" : "name a snapshot's folder", exitCode: 2)
+}
+
+if promoting {
+    do {
+        for folder in folders {
+            let keep = try LookKeep.decoded(
+                Data(
+                    contentsOf: folder.appendingPathComponent(
+                        VisualizerSnapshots.keepName, isDirectory: false)))
+            print(try PromotedLook.source(of: keep, name: folder.lastPathComponent))
+        }
+    } catch {
+        fail("\(error)")
+    }
+    exit(0)
+}
 
 let standard = VisualizerSnapshots.standard(commit: nil).keeps
 let keeps = VisualizerSnapshots(folder: keepsFolder ?? standard.folder, commit: nil)

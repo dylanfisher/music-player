@@ -278,6 +278,15 @@ orbs. Each is picked separately.</p>
         slow music.</li>
       <li><b>A cast for each track</b> <span class="lever off">off by default</span>: when
         on, a track keeps to 4 formations, 2 palettes and 2 camera moves.</li>
+      <li><b>Kept looks:</b> looks the owner kept in the audition and an agent promoted to a
+        table in the code, each with what the music was when it was kept: the camera's tier
+        (calm, medium, hard), the section's kind and the intensity. Where the music now has
+        the same tier and kind and an intensity within 0.25, such a look's formation is up to
+        3 times as likely at the default (5 times at 1), then its palette with that formation
+        and its camera move; once its formation and palette are both picked, its values ease
+        in with the look, halfway at the default. A rejected look's formation and palette
+        together are less likely. Eleven looks are in the table, all from the owner's liked
+        snapshots (ADR 0451). <span class="lever">Kept looks 0.5</span></li>
       <li><b>Auditioning looks</b> (development build only): A turns the mode on, holding
         the look on screen, and off, easing back to the director's look. In the mode the
         director changes no look and starts no macro-event or field takeover of its own; it
@@ -286,7 +295,8 @@ orbs. Each is picked separately.</p>
         brightness law, the orbs), R three of the numbers; each lands over a beat. A label at
         the top left names the scene and what the key did for 3 s (ADR 0449). Y and X keep or
         reject the look on screen. A keep changes nothing in
-        the director until an agent promotes it (ADR 0447). 1 to 9 recall the newest keeps
+        the director until an agent promotes it to the kept looks' table (ADR 0447,
+        ADR 0451). 1 to 9 recall the newest keeps
         into two slots, A and B; scrolling moves the share between them. The director then
         shows a change from A to B stopped at the share, blended or, after W, mingled, and
         makes no change of look of its own until the share reaches an end (ADR 0448).</li>
@@ -519,15 +529,17 @@ anticipation.</div>
 mode holds the director, G major and R minor, fast rolls, the A switch and the label
 (ADR 0449). H breeds a child of A and B, each value from one parent with a minor roll on
 top, kept with its parents and seed; a scroll shows the middle's line as it moves, and a dim
-<code>audition</code> mark stays at the top left while the mode is on. Not built: the director
-reading the keeps.</div>
+<code>audition</code> mark stays at the top left while the mode is on. The director reads
+the promoted keeps (Kept looks, above); <code>./scripts/visualizer-looks</code> lists the keeps
+for agents (ADR 0451).</div>
 <div class="note"><b>Stale text in the code:</b> the help for Camera cuts describes an older
 model; the cast's notes say "4 formations" in one place and "3 or 4" in another.</div>
 <p class="src">Detail and reasons live in <code>docs/plan.md</code> section 99 and the decision
 records in <code>docs/decisions/</code> (0274 the deep map, 0313 the score, 0426 soft visits,
 0433 swimmers, 0434 trails, 0438 the picture follows the music, 0440 swimmers feel the
 body, 0442 the snare throws a part of the body, 0444 more ways to show stereo, 0447 auditioning looks,
-0448 two slots and the middle, 0449 the audition holds the director).</p>
+0448 two slots and the middle, 0449 the audition holds the director, 0451 the director reads
+kept looks).</p>
 </main>
 </body>
 </html>

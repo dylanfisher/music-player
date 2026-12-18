@@ -6,6 +6,9 @@ extension Director {
         SnapshotValue.fields(of: lookStatus, named: "")
     }
 
+    /// The camera's tier's name in `snapshotCamera`, which a promoted look reads (ADR 0451).
+    static let tierField = "tier"
+
     /// The camera's plan: the shot it landed on, the sequence running and its pattern, the
     /// row in force, the eased move, the stutter, the calm path, the tier, and what the cuts
     /// gave this frame.
@@ -14,7 +17,7 @@ extension Director {
         let parts: [(String, Any)] = [
             ("sequence", cuts.activeSequence as Any), ("tween", cuts.tween as Any),
             ("stutter", cuts.stutter as Any), ("calmPath", cuts.path as Any),
-            ("tier", cuts.tier as Any), ("move", cuts.frame),
+            (Self.tierField, cuts.tier as Any), ("move", cuts.frame),
         ]
         for (name, part) in parts {
             fields.merge(SnapshotValue.fields(of: part, named: name)) { first, _ in first }
