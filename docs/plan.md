@@ -1066,8 +1066,9 @@ item's results:
     answer round 4's note that the kick's wave reads as a lens). The blind judge preferred the
     kick at once (the travelling kick read foggier and as a whole-body swell, never as a front
     crossing the body), so Hits travel is 0 until the owner tries it at 1 live; the snare and
-    the piano wait on that;
-    slices 2 to 4 come after item 26's first two slices and item 29's first slice, and
+    the piano wait on that. Slice 2, a flock that holds itself in place of the bounding
+    sphere, is built behind Self-held (0 by default, for the owner to try live);
+    slices 3 and 4 come after item 26's first two slices and item 29's first slice, and
     before item 25. Item 26's genes take each slice's levers as it lands.
 28. **Spikes, maybe for later: not started.** The owner, 2026-12-17: particles that belong to
     a part of the sound, asymmetric attraction between populations, memory in the space, and
@@ -3269,6 +3270,19 @@ and `field-after/`.
        23's note on the bound's shape ("fish bowl"), which this slice answers; that note is
        not built twice. Levers: Self-held (0, the bound as now, to 1, no bound but the
        guard) and Hold range. The guard that brings a lost particle back dark stays.
+       Built (`SelfHold`, `SelfHeld`): the bound's spring and band give way by Self-held's
+       share, and a particle where the flock is thinner than it settles at climbs the
+       density's slope averaged over a cube Hold Range wide (a mip level of a copy of the
+       gradient's grid, read once a particle), so it is drawn toward the nearest body of
+       particles, not the centre; close in, the separation it already had pushes apart. The
+       director gives the share way to a takeover, a macro-event or a field, as the kick's
+       wave does, and sets the range from the music's pace: 1.25 times Hold Range on calm
+       music, 0.75 on the fastest. The centering pull stays, so the flock stays framed.
+       Self-held 0 by default, for the owner to try live (a strip at 1 drew a hard track's body
+       as a hard-edged lobed arm, a calm one's a little tighter, but the existing suite was not
+       run at a non-zero value); Hold range 0.6 radii. At 0 the flock steps bit for bit as
+       before. Not yet a look gene: adding one moves every later roll's draw and needs a
+       value in each promoted look, which waits on the owner trying it live.
     3. **Bonds that form and break.** In a quiet passage near neighbours link into strands
        and membranes; a hit tears them and they knit again over bars. It gives thin sharp
        filaments on dark (item 23's first note) and gives the snare pieces to break off

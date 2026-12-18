@@ -388,4 +388,8 @@ struct FlockUniforms {
     /// The lattice's and the columns' strands and the rings' stack: x Strand Length
     /// (`StrandLength`), y Ring Spread; 0 leaves them as they were. zw unused.
     var lines = SIMD4<Float>.zero
+    /// The flock's hold on itself (item 27, slice 2, `SelfHeld.uniform`): x Self-held's share,
+    /// which the bound gives way by, y the level of the hold's field the steer pass reads;
+    /// all 0 for the bound alone, as before.
+    var selfHold = SIMD4<Float>.zero
 }

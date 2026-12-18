@@ -44,6 +44,8 @@ final class SwarmGrid {
     private(set) var isClear = true
     /// The travelling kick's fronts (ADR 0445), a grid channel of the same kind.
     let fronts: HitFronts
+    /// The slope the flock holds itself by (`SelfHeld`).
+    let hold: SelfHeldField
 
     init(device: MTLDevice, pipelines: Pipelines) throws {
         self.device = device
@@ -55,6 +57,7 @@ final class SwarmGrid {
         else { throw VisualizerError(description: "The GPU couldn't hold the strike's seed.") }
         self.densest = densest
         fronts = try HitFronts(device: device, pipelines: pipelines.fronts)
+        hold = SelfHeldField(device: device)
     }
 
     /// Whether the waves' and slime's textures are made, the textures the species need if
@@ -140,13 +143,14 @@ final class SwarmGrid {
         dispatch(encoder)
     }
 
-    /// Binds what the steer pass reads as textures 4 to 7; `fallback` stands in for what isn't
+    /// Binds what the steer pass reads as textures 4 to 8; `fallback` stands in for what isn't
     /// made, which the shader doesn't read at weight 0.
     func bind(to encoder: MTLComputeCommandEncoder, fallback: MTLTexture) {
         encoder.setTexture(slimeSlope ?? fallback, index: 4)
         encoder.setTexture(waveSlope ?? fallback, index: 5)
         encoder.setTexture(speciesForces ?? fallback, index: 6)
         encoder.setTexture(fronts.field ?? fallback, index: 7)
+        encoder.setTexture(hold.field ?? fallback, index: 8)
     }
 
     /// The last step's excitation, rest and slime texture, for the tests.

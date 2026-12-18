@@ -149,7 +149,7 @@ final class FlockRenderer {
     /// memory, where the atlas lays them a tile apart.
     private let grid: MTLTexture
     /// The density gradient at each cell, a 3D texture as `grid` is.
-    private let field: MTLTexture
+    let field: MTLTexture
     /// The curl of the flock's mean velocity, a 3D texture as `grid` is, for its self-stir.
     private let curl: MTLTexture
     private(set) var scene: MTLTexture?
@@ -816,7 +816,7 @@ final class FlockRenderer {
             encoder.endEncoding()
         }
         encodeSwarmGrids(&uniforms, on: commands)
-        encodeHitFronts(&uniforms, on: commands)
+        encodeGridFields(&uniforms, on: commands)
     }
 
     private func encodeSteer(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {

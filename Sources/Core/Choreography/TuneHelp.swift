@@ -62,6 +62,14 @@ extension Tune {
             "A weak spring that keeps the flock centered. Higher gathers it into a ball."
         case .boundPull:
             "How hard particles that leave the sphere are pulled back in."
+        case .selfHeld:
+            "How much the flock holds itself together in place of the sphere: a particle on "
+                + "its outskirts is drawn back toward where the flock is densest around it, so "
+                + "the outline is what the flock settles into, lobes and arms rather than a "
+                + "ball. At 1 there is no sphere, only the grid's edge; 0 is the sphere."
+        case .holdRange:
+            "How far around itself a particle sees the flock it is drawn back to, in the "
+                + "sphere's radii: short splits the body into lobes, long holds it as one."
         case .topSpeed:
             "The fastest a particle moves. Higher makes the whole picture faster."
         case .lowestSpeed:

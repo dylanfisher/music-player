@@ -122,6 +122,7 @@ enum FlockShaders {
             float4 snarePart;
             float4 kickTravel, kickRuns, kickFront;
             float4 lines;
+            float4 selfHold;
         };
 
         struct Orb {
@@ -634,7 +635,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(RingSpread.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(RingSpread.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -655,6 +656,7 @@ enum FlockShaders {
                                    texture3d<float, access::sample> waveSlope [[texture(5)]],
                                    texture3d<float, access::sample> speciesForces [[texture(6)]],
                                    texture3d<float, access::sample> hitFront [[texture(7)]],
+                                   texture3d<float, access::sample> holdField [[texture(8)]],
                                    const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                    uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
@@ -764,6 +766,7 @@ enum FlockShaders {
                     * speciesPull(q, kind, speciesForces, u) / (density + 1.0);
             }
             steered += pull * crowding * gradient / (density + 1.0);
+            if (u.selfHold.x > 0.0) steered += selfHeldPull(q, density, settle, holdField, u);
             // In a mingle (ADR 0281) the particle steers by its side's look: its own pace, spin,
             // flow, attraction and formations' and shape's pulls. Each term is scaled where the
             // sum takes it, only in the kernels with the mingle's code: the others keep the
@@ -821,6 +824,7 @@ enum FlockShaders {
             float boundSoft = u.body.x;
             float wall = u.reach.x * boundScale * (1.0 - boundSoftStart * boundSoft);
             float3 walled = boundSpring(from, r, wall, boundSoft, u);
+            if (u.selfHold.x > 0.0) walled *= 1.0 - u.selfHold.x; // the flock holds itself
             acceleration -= walled; held -= walled;
             float3 braked = gridEdgeBrake(p, v, dt, u);
             acceleration -= braked;
@@ -935,6 +939,7 @@ enum FlockShaders {
 
             float3 banded = boundBand(from, r, v + acceleration * dt, wall, boundSoft, top,
                                       boundScale, stored.w, dt, u); // last of the forces
+            if (u.selfHold.x > 0.0) banded *= 1.0 - u.selfHold.x;
             acceleration -= banded; held -= banded;
             if (u.limits.y > 0.5) {
                 float3 scaled = steering - held - banded - formed;
