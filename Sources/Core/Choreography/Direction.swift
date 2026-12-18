@@ -94,6 +94,8 @@ package struct Direction: Equatable {
     /// A piano's struck notes as glints (ADR 0253): four of x and y, -1 to 1 across and up
     /// the frame, and light, 0 for none, then 0.
     package var glints = SIMD16<Float>.zero
+    /// What each glint's note does to the form (ADR 0441): each lane's kind and its age.
+    package var pianoLanes = PianoForm.Lanes.glints
     /// What the particles' brightness is multiplied by.
     package var light: Float = 1
     /// How far toward white every particle goes, crowded or not.

@@ -66,6 +66,10 @@ struct PianoKeys {
     /// strength when it was struck; and the last four strikes, the newest first.
     private var heard: [(key: Float, now: Float, struck: Float)] = []
     private var strikes: [(key: Float, strength: Float)] = []
+    /// How many notes have been struck since the keys were made, which `form` counts on.
+    private(set) var strikeCount = 0
+    /// What each note does to the form (ADR 0441).
+    var form = PianoForm()
 
     /// A change of track or a seek: the notes struck say nothing of what comes, so the hue
     /// waits for the next, and a lane's key is struck anew. The glints ease on.
@@ -166,6 +170,7 @@ struct PianoKeys {
                 || lanes[0].now > first!.now + Self.restrike || shifted
         {
             strikes.insert((lanes[0].key, lanes[0].now), at: 0)
+            strikeCount += 1
             if strikes.count > 4 { strikes.removeLast() }
         }
         let made = lanes.enumerated().map { lane, heard in

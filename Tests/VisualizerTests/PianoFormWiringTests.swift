@@ -1,0 +1,248 @@
+import Foundation
+import Metal
+import TestSupport
+import Testing
+import simd
+
+@testable import Analysis
+@testable import Choreography
+@testable import Visualizer
+
+/// A piano note's answer on the form (ADR 0441) from the director to the steer pass, on this
+/// Mac's GPU: each kind moves the particles of the form near the note's place the way it
+/// should, and lets them come back. Each run is the director over 4 s of a piano held sure,
+/// then one note held; against the same run with Piano Notes at 0 from the note on, so the
+/// moves are the answer's own. The figures, with each kind's affine share (`HitStills`), go to
+/// `.build/piano-form-wiring.txt`.
+@Suite(.largeStack, .serialized) struct PianoFormWiringTests {
+    static let dt: Float = 1.0 / 60
+    static let particles = 32768
+    /// The frames after the note the sphere's runs keep: each kind's peak, and 2.5 s on.
+    static let sphereFrames = [11, 15, 18, 150]
+    /// The sphere's run with Piano Notes at 0 from the note, which every kind is measured
+    /// against: from the note on no lane is lit, so the kind held makes no difference.
+    static let sphereOff = Result {
+        try run(.swell, on: .sphere, frames: sphereFrames, answered: false)
+    }
+    /// The frame the note is struck, after the glints have come in.
+    static let strike = 240
+    /// A key a little right of and above the frame's middle, on the form.
+    static let key: Float = {
+        let range = LiveFeatures.noteKeys
+        return Float(range.lowerBound) + 0.55 * Float(range.upperBound - range.lowerBound)
+    }()
+
+    static func features(_ frame: Int) -> LiveFeatures {
+        var made = LiveFeatures(
+            bands: SIMD16(repeating: 0.2), level: 0.4, onsets: .zero, isTapped: true,
+            notes: .zero, piano: 0.9)
+        if frame >= strike {
+            made.notes = SIMD8(key, 0.9 * exp(-Float(frame - strike) * dt / 2), 0, 0, 0, 0, 0, 0)
+        }
+        return made
+    }
+
+    struct Run {
+        /// The positions at the frame before the note, then at each of `frames`.
+        var positions: [[SIMD3<Float>]]
+        /// The uniforms of the note's first frame.
+        var step: FlockUniforms
+    }
+
+    /// The director over `frames.max()` frames on `formation`, `kind` pinned for every note
+    /// (nil for Piano Answers at 0, the glint), and Piano Notes at 0 from the note on when not
+    /// `answered`.
+    static func run(
+        _ kind: PianoForm.Kind?, on formation: Formation, frames: [Int], answered: Bool
+    ) throws -> Run {
+        let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: particles)
+        made.tuning.silenceSwarm()
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        made.tuning[.pianoAnswers] = kind == nil ? 0 : 1
+        made.follow(track: VisualizedTrack(title: "piano", artist: nil, genre: nil), seed: 1)
+        var positions: [[SIMD3<Float>]] = []
+        var step: FlockUniforms?
+        let wanted = Set([strike - 1] + frames.map { strike + $0 })
+        var commands = try #require(made.makeCommandBuffer())
+        for frame in 0...(wanted.max()!) {
+            if frame == 1, let kind {
+                made.director.piano.form.pinned = PianoForm.Draw(
+                    first: kind, second: kind, every: 0)
+            }
+            if frame == strike, !answered { made.tuning[.pianoNotes] = 0 }
+            made.encodeStep(features: features(frame), dt: dt, on: commands)
+            if frame == strike { step = made.lastStep }
+            if wanted.contains(frame) {
+                commands.commit()
+                commands.waitUntilCompleted()
+                positions.append(try made.readPositions().map { SIMD3($0.x, $0.y, $0.z) })
+                commands = try #require(made.makeCommandBuffer())
+            }
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        return Run(positions: positions, step: try #require(step))
+    }
+
+    /// The note's place, the way the camera looks, and each particle's way across the line of
+    /// sight through the place, before the note.
+    struct Place {
+        var note: SIMD3<Float>
+        var look: SIMD3<Float>
+        var asides: [SIMD3<Float>]
+
+        init(_ step: FlockUniforms, before: [SIMD3<Float>]) {
+            note = SIMD3(step.notes.0.x, step.notes.0.y, step.notes.0.z)
+            look = SIMD3(step.noteShape.x, step.noteShape.y, step.noteShape.z)
+            asides = before.map { [note, look] p in
+                let offset = p - note
+                return offset - simd_dot(offset, look) * look
+            }
+        }
+    }
+
+    static func mean(_ values: [Float]) -> Float {
+        values.isEmpty ? 0 : values.reduce(0, +) / Float(values.count)
+    }
+
+    static func report(_ line: String) {
+        let url = URL(fileURLWithPath: ".build/piano-form-wiring.txt")
+        let kept = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        try? (kept + line + "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    /// The affine share and size of the moves over the whole flock at frame `index`.
+    static func rigidity(_ on: Run, _ off: Run, at index: Int) -> (rms: Double, affine: Double) {
+        let moves = zip(on.positions[index], off.positions[index]).map { $0 - $1 }
+        let figure = HitStills.rigidity(moves, at: on.positions[0])
+        return (figure.rms, figure.affine)
+    }
+
+    /// A swell and a punch on the sphere move the particles on its near side around the
+    /// note's place out along the sphere's normal, the punch narrower and each particle more
+    /// its own way, and 2.5 s after the note most of the move is gone. The
+    /// far particles barely move. Mutations: the swell pushing across the line of sight
+    /// (`aside`) in place of the normal (the move out is under a third); `outAndBack` held at
+    /// 1 (the move does not come back).
+    @Test(arguments: [PianoForm.Kind.swell, .punch])
+    func aSwellOrAPunchMovesTheSurfaceOutAndBack(_ kind: PianoForm.Kind) throws {
+        let started = Date()
+        let peak = 1 + Self.sphereFrames.firstIndex(of: kind == .swell ? 18 : 11)!
+        let late = Self.sphereFrames.count
+        let on = try Self.run(kind, on: .sphere, frames: Self.sphereFrames, answered: true)
+        let off = try Self.sphereOff.get()
+        let place = Place(on.step, before: on.positions[0])
+        let reach = kind == .swell ? PianoFormShaders.swellReach : PianoFormShaders.punchReach
+        let center = SIMD3(on.step.thrown.x, on.step.thrown.y, on.step.thrown.z)
+        var (out, back, across, far): ([Float], [Float], [Float], [Float]) = ([], [], [], [])
+        for (index, p) in on.positions[0].enumerated() {
+            let normal = simd_normalize(p - center)
+            let peakMove = on.positions[peak][index] - off.positions[peak][index]
+            if simd_length(place.asides[index]) < 0.6 * reach, simd_dot(normal, place.look) < -0.3 {
+                out.append(simd_dot(peakMove, normal))
+                across.append(simd_length(peakMove - simd_dot(peakMove, normal) * normal))
+                back.append(
+                    simd_dot(on.positions[late][index] - off.positions[late][index], normal))
+            } else if simd_length(place.asides[index]) > 4 * reach {
+                far.append(simd_length(peakMove))
+            }
+        }
+        let (moved, left) = (Self.mean(out), Self.mean(back))
+        let figure = Self.rigidity(on, off, at: peak)
+        Self.report(
+            String(
+                format: "%@ on the sphere: %d near, out %.4f, across %.4f, back %.4f, far %.4f;"
+                    + " affine %.3f of an rms %.4f",
+                "\(kind)", out.count, moved, Self.mean(across), left, Self.mean(far),
+                figure.affine, figure.rms))
+        try #require(out.count > 20, "\(out.count) particles near the note")
+        #expect(moved > 0.01, "moved out \(moved)")
+        #expect(moved > 5 * Self.mean(far), "out \(moved), far \(Self.mean(far))")
+        #expect(abs(left) < 0.4 * moved, "\(left) of \(moved) left")
+        if kind == .punch {
+            #expect(Self.mean(across) > 0.3 * moved, "across \(Self.mean(across))")
+        }
+        #expect(figure.affine < 0.2, "affine \(figure.affine)")
+        #expect(Date().timeIntervalSince(started) < 60)
+    }
+
+    /// A press on the sphere moves the particles around the note's place in from the side of
+    /// the frame the key sits on, and 2.5 s after the note most of the move is gone.
+    /// Mutation: the press's sign turned (they move out).
+    @Test func aPressMovesTheSideIn() throws {
+        let started = Date()
+        let (peak, late) = (1 + Self.sphereFrames.firstIndex(of: 15)!, Self.sphereFrames.count)
+        let on = try Self.run(.press, on: .sphere, frames: Self.sphereFrames, answered: true)
+        let off = try Self.sphereOff.get()
+        let place = Place(on.step, before: on.positions[0])
+        let center = SIMD3(on.step.thrown.x, on.step.thrown.y, on.step.thrown.z)
+        var side = place.note - center
+        side = simd_normalize(side - simd_dot(side, place.look) * place.look)
+        var (inward, back, far): ([Float], [Float], [Float]) = ([], [], [])
+        for (index, aside) in place.asides.enumerated() {
+            let peakMove = on.positions[peak][index] - off.positions[peak][index]
+            if simd_length(aside) < 0.5 * PianoFormShaders.pressReach {
+                inward.append(-simd_dot(peakMove, side))
+                back.append(
+                    -simd_dot(on.positions[late][index] - off.positions[late][index], side))
+            } else if simd_length(aside) > 3 * PianoFormShaders.pressReach {
+                far.append(simd_length(peakMove))
+            }
+        }
+        let (moved, left) = (Self.mean(inward), Self.mean(back))
+        let figure = Self.rigidity(on, off, at: peak)
+        Self.report(
+            String(
+                format: "press on the sphere: %d near, in %.4f, back %.4f, far %.4f;"
+                    + " affine %.3f of an rms %.4f",
+                inward.count, moved, left, Self.mean(far), figure.affine, figure.rms))
+        try #require(inward.count > 20, "\(inward.count) particles near the note")
+        #expect(moved > 0.01, "moved in \(moved)")
+        #expect(moved > 5 * Self.mean(far), "in \(moved), far \(Self.mean(far))")
+        #expect(abs(left) < 0.4 * moved, "\(left) of \(moved) left")
+        #expect(figure.affine < 0.2, "affine \(figure.affine)")
+        #expect(Date().timeIntervalSince(started) < 60)
+    }
+
+    /// A run on the field's filaments: its front moves out from the note's place, so a ring
+    /// near the place moves most early and a ring further out later, each away from the place
+    /// along the form, and the far flock barely moves. The field stands in for the helix, the
+    /// one formation drawn a run, whose strands a fixed place may miss. Mutation: the front
+    /// held at the place (`runSpeed` out of the band: the outer ring moves 0.005 late, under
+    /// the floor of 0.009; 0.017 with the front running).
+    @Test func aRunMovesOutAlongTheForm() throws {
+        let started = Date()
+        let (early, late) = (12, 33)
+        let frames = [early, late]
+        let on = try Self.run(.run, on: .field, frames: frames, answered: true)
+        let off = try Self.run(.run, on: .field, frames: frames, answered: false)
+        let place = Place(on.step, before: on.positions[0])
+        func ring(_ index: Int, _ range: ClosedRange<Float>) -> (size: Float, away: Float) {
+            var (sizes, aways): ([Float], [Float]) = ([], [])
+            for (particle, aside) in place.asides.enumerated()
+            where range.contains(simd_length(aside)) {
+                let move = on.positions[index][particle] - off.positions[index][particle]
+                sizes.append(simd_length(move))
+                aways.append(simd_dot(move, simd_normalize(aside)))
+            }
+            return (Self.mean(sizes), Self.mean(aways))
+        }
+        let (inner, outer) = (Float(0.04)...0.1, Float(0.17)...0.24)
+        let farAway = ring(1, 0.6...2)
+        let (innerEarly, outerEarly) = (ring(1, inner), ring(1, outer))
+        let outerLate = ring(2, outer)
+        let figure = Self.rigidity(on, off, at: 2)
+        Self.report(
+            String(
+                format: "run on the field: inner early %.4f (away %.4f), outer early %.4f,"
+                    + " outer late %.4f (away %.4f), far %.4f; affine %.3f of an rms %.4f",
+                innerEarly.size, innerEarly.away, outerEarly.size, outerLate.size,
+                outerLate.away, farAway.size, figure.affine, figure.rms))
+        #expect(innerEarly.size > 3 * farAway.size, "inner \(innerEarly), far \(farAway)")
+        #expect(innerEarly.away > 0, "inner away \(innerEarly.away)")
+        #expect(outerLate.size > 1.5 * outerEarly.size, "outer \(outerEarly) then \(outerLate)")
+        #expect(outerLate.size > 3 * farAway.size + 0.009, "outer late \(outerLate)")
+        #expect(figure.affine < 0.2, "affine \(figure.affine)")
+        #expect(Date().timeIntervalSince(started) < 60)
+    }
+}

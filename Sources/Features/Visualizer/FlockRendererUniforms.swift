@@ -462,6 +462,7 @@ extension FlockRenderer {
         Self.encodeMingle(&uniforms, direction?.mingle ?? .none)
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: pose.viewProjection)
         uniforms.noteShape = SIMD4(Self.lookWay(pose.viewProjection), Self.noteReach)
+        uniforms.noteAnswers = PianoFormShaders.lanes(direction?.pianoLanes ?? .glints)
         // A limit of the screen, not a look: the director leaves it where the panel has it.
         uniforms.raster.z = base.float(.accentMargin)
         // Dense Light, and in its spare y the bands' weight on cymatics' standing waves

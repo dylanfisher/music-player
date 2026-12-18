@@ -362,4 +362,8 @@ struct FlockUniforms {
     /// panel's Swimmers feel the body; y, z and w the snare's throw of the swimmers
     /// (`SwimThrow.lanes`); all 0 for none, which leaves the swimmers' step as ADR 0433's.
     var swimFeel = SIMD4<Float>.zero
+    /// What each of `notes` does to the form (ADR 0441, `PianoFormShaders.lanes`): its kind
+    /// times 4 plus the seconds since its note, 0 to `PianoForm.oldest`; a kind of 0 is the
+    /// glint.
+    var noteAnswers = SIMD4<Float>.zero
 }

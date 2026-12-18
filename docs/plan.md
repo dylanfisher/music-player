@@ -869,6 +869,13 @@ item's results:
       it is under 0.05 to 1 over 0.5, eased over 2 s, so "Kotilainen" at 1:34.5 glints at 0.35
       of its size and a held piano keeps its own (ADR 0432, amended). The owner's call: a soft
       real piano's glints shrink too only if the held piano's lift of the share comes out.
+    - **The piano's answers on the form: built, 2026-12-17 (the owner's blind strips next).**
+      A note acts on the form at its glint's place: a swell, a punch with a plume, a run along
+      the helix's strands, or a press in from the key's side, each out and back and lit a
+      little; each look draws two from its formation's kinds and its notes take them in turn
+      (ADR 0441). Piano Answers 0 gives the glints as they were. The run, the swell and the
+      punch lost lit edge on the field and the free looks, so those take the press and the
+      glint, and the branch pulse the owner asked for on Perälä's cells is not there yet.
     - **A cast for each track off by default: built, 2026-12-17.** The panel's switch
       (`Tune.trackCast`, read by `Director.castInUse`) starts off, so the director picks from
       every formation, palette and camera move, and the key leads to its own hue; on gives the

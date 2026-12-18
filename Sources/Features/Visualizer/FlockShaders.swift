@@ -118,6 +118,7 @@ enum FlockShaders {
             float4 tracers;
             float4 kickThrow;
             float4 swimFeel;
+            float4 noteAnswers;
         };
 
         struct Orb {
@@ -630,12 +631,11 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(FreeFilaments.withSwimmers)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
         // it's outside. The density it saw goes in the velocity's w, for its color.
-        constant float notePush = \(FlockRenderer.notePush);
 
         kernel void steerParticles(device float4 *positions [[buffer(0)]],
                                    device float4 *velocities [[buffer(1)]],
@@ -881,17 +881,8 @@ enum FlockShaders {
                                                   aside / max(length(aside), 1e-4));
                 }
             }
-            // A piano's struck notes light, and gently push apart, what lies near the line of
-            // sight through each (ADR 0253), so it shows as a lit place on the frame.
-            for (uint index = 0; index < 4; index++) {
-                float4 note = u.notes[index];
-                if (note.w <= 0.0) continue;
-                float3 offset = p - note.xyz;
-                float3 aside = offset - dot(offset, u.noteShape.xyz) * u.noteShape.xyz;
-                float near = note.w * exp(-dot(aside, aside) / (u.noteShape.w * u.noteShape.w));
-                acceleration += notePush * near * aside / max(length(aside), 1e-4);
-                glow = max(glow, near);
-            }
+            // A piano's struck notes: glints (ADR 0253) or answers on the form (ADR 0441).
+            pianoNotes(p, identity, hold, back * gradient, u, acceleration, glow, hit);
             // The kick's waves carry what they pass outward, and its thump pushes the flock out
             // from the center as it rises and back as it falls (ADR 0292): forces the flock's
             // own answer. Each adds speed, of which the allowance's share passes the top speed.

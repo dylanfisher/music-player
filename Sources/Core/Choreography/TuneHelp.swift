@@ -300,6 +300,14 @@ extension Tune {
                 + "pushes the particles at its own place, low keys left and high keys right, as "
                 + "bright as it was struck, fading as it decays. Only while the track sounds like "
                 + "a piano. 0 turns it off."
+        case .pianoAnswers:
+            "What a piano's note does to the form at its place. At 1 each look draws, from what "
+                + "suits its shape, two of four answers that its notes take in turn: a rounded "
+                + "swell of the surface, a punch outward that throws a small plume and falls "
+                + "back, a pulse that runs along the form's strands, and a press on the form's "
+                + "side from the side its key sits on, each lit a little; a loose look takes the "
+                + "press and the glint. At 0 every note is a glint, a lit place the flock parts "
+                + "around, as before."
         case .ambientFade:
             "How long a calm track's change of look takes to fade in."
         case .slowDrift:
