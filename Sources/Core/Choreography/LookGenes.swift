@@ -72,12 +72,19 @@ extension Tune {
         case .mingleChurn: .number(0.5...8)
         case .mingleLoose: .number(0...0.8)
         case .mingleEdge: .number(0.04...0.3)
+        // The strands' length and the rings' spread, each under its drivers' multipliers.
+        case .strandLength, .ringSpread: .number(0.2...0.9)
         default: nil
         }
     }
 
-    /// Every gene, in the registry's order.
-    package static let genes = allCases.filter { $0.gene != nil }
+    /// Every gene, in the registry's order but for the genes added after seeded tests pinned
+    /// the rolls, which come last so the draws before them keep their order.
+    package static let genes =
+        allCases.filter { $0.gene != nil && !addedLast.contains($0) }
+        + addedLast
+
+    private static let addedLast: [Tune] = [.strandLength, .ringSpread]
 
     /// The genes that are the look's axes, which the director's hold of the panel's fixed look
     /// eases (`Director.holdFixedLook`); the audition eases the rest itself.
@@ -101,7 +108,7 @@ extension Tune {
 package struct LookGenes: Equatable, Sendable {
     package private(set) var values: [Tune: Double]
 
-    /// The genes missing from what a keep was read from.
+    /// What a keep needs that its source lacks, named.
     package struct Missing: Error, CustomStringConvertible, Equatable {
         package var genes: [String]
         package var description: String { "no value for " + genes.joined(separator: ", ") }
@@ -158,14 +165,24 @@ package struct LookGenes: Equatable, Sendable {
             uniqueKeysWithValues: values.map { ($0.rawValue, TuningValues.text($1, of: $0)) })
     }
 
-    /// The genes `text` holds, as `text` writes them; throws naming the genes it lacks, or a
-    /// value the panel doesn't take.
+    /// An entry of a keep's text that names no gene.
+    struct Unknown: Error, CustomStringConvertible, Equatable {
+        var names: [String]
+        var description: String { "not a gene: " + names.joined(separator: ", ") }
+    }
+
+    /// The genes `text` holds, as `text` writes them. A gene it lacks reads at its panel
+    /// default: the look was made before the gene existed, when that value was the default,
+    /// so it is what was on screen. Throws on a name that isn't a gene, or a value the panel
+    /// doesn't take.
     init(text: [String: String]) throws {
-        let missing = Tune.genes.filter { text[$0.rawValue] == nil }
-        guard missing.isEmpty else { throw Missing(genes: missing.map(\.rawValue)) }
+        let unknown = text.keys.filter { Tune(rawValue: $0)?.gene == nil }.sorted()
+        guard unknown.isEmpty else { throw Unknown(names: unknown) }
         var values: [Tune: Double] = [:]
         for tune in Tune.genes {
-            values[tune] = try TuningValues.value(text[tune.rawValue]!, of: tune).get()
+            values[tune] =
+                try text[tune.rawValue].map { try TuningValues.value($0, of: tune).get() }
+                ?? tune.defaultValue
         }
         self.init(values: values)
     }

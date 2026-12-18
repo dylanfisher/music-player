@@ -248,9 +248,29 @@ import Testing
         #expect(try seeded.look() == LookGenes.of(Self.moved, look: look))
         var old = liked
         old.tuning.removeAll { $0.name == Tune.filaments.rawValue }
-        #expect(throws: LookGenes.Missing(genes: [Tune.filaments.rawValue])) {
-            try LookKeep.seeded(from: old, verdict: .kept)
-        }
+        let defaulted = try LookKeep.seeded(from: old, verdict: .kept).look()
+        #expect(defaulted[.filaments] == Tune.filaments.defaultValue)
+    }
+
+    /// A keep written before Strand Length and Ring Spread existed reads them at their panel
+    /// defaults; one that holds them reads them back; a name that isn't a gene still throws.
+    @Test func aKeepLackingAGeneReadsItAtItsDefault() throws {
+        let genes = LookGenes.of(Self.moved, look: .start)
+        var text = genes.text
+        text[Tune.strandLength.rawValue] = nil
+        text[Tune.ringSpread.rawValue] = nil
+        let old = try LookGenes(text: text)
+        #expect(old[.strandLength] == Tune.strandLength.defaultValue)
+        #expect(old[.ringSpread] == Tune.ringSpread.defaultValue)
+        #expect(old[.filaments] == genes[.filaments])
+
+        let set = genes.with(.strandLength, 0.3).with(.ringSpread, 0.8)
+        let read = try LookGenes(text: set.text)
+        #expect(read == set)
+        #expect(read[.strandLength] == 0.3 && read[.ringSpread] == 0.8)
+
+        text["notAGene"] = "1"
+        #expect(throws: LookGenes.Unknown(names: ["notAGene"])) { try LookGenes(text: text) }
     }
 
     /// G, the major roll, always changes an axis and never a number; R, the minor roll, moves

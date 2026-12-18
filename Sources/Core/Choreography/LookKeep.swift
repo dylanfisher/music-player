@@ -63,9 +63,8 @@ package struct LookKeep: Codable, Equatable, Sendable {
 
     /// The look on screen in one of the owner's snapshots, as a keep: its numbers from the
     /// panel's values it recorded, its axes from the look the director held. Throws naming
-    /// what a keep needs that the snapshot lacks: one taken with the director off has no look,
-    /// and one taken before a gene was added has no value for it, whose default may not be
-    /// what was drawn.
+    /// what a keep needs that the snapshot lacks: one taken with the director off has no look.
+    /// A gene the snapshot has no value for reads at its default.
     package static func seeded(from snapshot: VisualizerSnapshot, verdict: Verdict) throws
         -> LookKeep
     {

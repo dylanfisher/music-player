@@ -19,14 +19,18 @@ liked snapshot seeds a keep.
 ## Decision
 
 **The genes are a property of `Tune`** (`Tune.gene`, `Tune.genes`, in `LookGenes.swift`):
-the look's six axes and 44 values that give a look its character: the free looks' conditions
+the look's six axes and 46 values that give a look its character: the free looks' conditions
 (alignment, cohesion, separation, settling density, the flow, speed spread, the swarm's
 physics, self-stirring), the forms' levers (shape share, form and field, edge band and swing,
 lattice bend, calm structure, coil family, shape proportions, formation light), the
 filaments, the focal shell and the fine structure, the particles and their trails (sprite
 radius, streak length, white-hot threshold and amount, trail length, slow trails, tracers,
 dark trails), the colour that isn't the hue (saturation, heat to colour, trails cool, depth
-hue, density ramp) and the mingle's four values. Each has a band a roll keeps it in, narrower
+hue, density ramp), the mingle's four values, and strand length and ring spread (bands
+0.2 to 0.9 of the panel's 0 to 1, around the 0.5 default; added last in `Tune.genes` so
+seeded rolls keep their draws). A keep, promoted look or snapshot that lacks a gene reads it at
+its panel default, the value on screen when the look was made; a name that isn't a gene, or a
+value the panel doesn't take, still throws. Each has a band a roll keeps it in, narrower
 than the panel's range where that range holds values no look is made of (alignment's 0 to
 30 becomes 0 to 0.6), and each axis the options a roll gives: the formations the director
 picks but the takeover, an event, and those waiting for the owner; the palettes but the
