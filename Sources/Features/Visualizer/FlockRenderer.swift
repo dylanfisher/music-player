@@ -856,6 +856,7 @@ final class FlockRenderer {
             comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
             dispatch(encoder, kernel)
             encodeSwimmerStep(encoder, steering)
+            encodeRingSpread(encoder, steering)
             if FlockOneBodyShaders.relights(steering) {
                 encoder.setComputePipelineState(pipelines.formationLightPipeline)
                 dispatch(encoder, pipelines.formationLightPipeline)

@@ -1012,6 +1012,15 @@ item's results:
         1.2 to 1.6 of the panel's on calm music, 0.3 to 0.7 on hard, less in a drop, more in a
         breakdown. On 26 with the lattice held the strands run further out from the middle
         and stay thin; at 0 the steer kernel steps bit for bit as before. Not a look gene.
+      - **Built, the owner to judge live: rings that pull apart** (`RingSpread`, Ring Spread
+        0.5). The rings' spacing widens up to 2.5 times, along the axis, so the stack opens
+        from its middle like a spring, and out from it, so each plane keeps fewer rings with
+        dark between; each ring sways off its widened place by a slow wave of its own, so the
+        gaps differ and swing back. A force toward the new places, less the old, in a pass of
+        its own after the steer: in the steer kernel even a branch that never ran moved its
+        rounding of every formation. The director opens the rings in a build and closes them
+        in a drop (the table's lifts, eased over seconds). At 0 the pass doesn't run. Left for
+        later: a hit passing from ring to ring (item 27). Not a look gene.
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).

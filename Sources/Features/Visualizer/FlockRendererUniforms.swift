@@ -449,6 +449,7 @@ extension FlockRenderer {
             &uniforms, eased: formEased, measures: measures, shape: shape, ambience: ambience,
             pull: t.float(.formationPull), rings: rings, lever: t.float(.calmStructure),
             bend: t.float(.latticeBend), strands: t.float(.strandLength),
+            ringSpread: t.float(.ringSpread),
             hardness: direction == nil ? 0 : director.shown.hardness)
         uniforms.form.w *= 1 - pillars
         uniforms.form.z *= 1 - hoops
@@ -617,12 +618,14 @@ extension FlockRenderer {
 
     /// The lattice's and the columns' structure (ADR 0291): their pull, stiffer and with less
     /// of a calm frame's give, how firmly the steer kernel holds their lines, how they bend
-    /// and how long their strands run. Out of `makeUniforms`' frame.
+    /// and how long their strands run, and how far the rings' stack opens. Out of
+    /// `makeUniforms`' frame.
     @inline(never)
     static func encodeStructure(
         _ uniforms: inout FlockUniforms, eased: FormationMeasures.Eased,
         measures: FormationMeasures, shape: LookShape, ambience: Ambience.Frame, pull: Float,
-        rings: Float, lever: Float, bend: Float, strands: Float, hardness: Float
+        rings: Float, lever: Float, bend: Float, strands: Float, ringSpread: Float,
+        hardness: Float
     ) {
         let firm = eased.structure(measures, lever: lever, hardness: hardness)
         let firmPull = pull * ambience.formationPull(firm: firm) * rings
@@ -632,6 +635,7 @@ extension FlockRenderer {
             measures, firm: firm, lattice: shape.lattice, columns: shape.columns)
         uniforms.formBend = eased.bend(measures, lever: bend)
         uniforms.lines.x = StrandLength.uniform(strands)
+        uniforms.lines.y = RingSpread.uniform(ringSpread)
     }
 
     /// What the formation's pull is multiplied by: 1 away from the clump line, falling to

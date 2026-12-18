@@ -385,7 +385,7 @@ struct FlockUniforms {
     /// Which of the travelling kick's slots carries each of `kickWaves`, -1 for none
     /// (`KickTravel.waveSlots`); the wave a slot carries passes each particle with its front.
     var kickFront = SIMD4<Float>(repeating: -1)
-    /// The lattice's and the columns' strands: x Strand Length (`StrandLength`), 0 leaves
-    /// them as they were. yzw unused.
+    /// The lattice's and the columns' strands and the rings' stack: x Strand Length
+    /// (`StrandLength`), y Ring Spread; 0 leaves them as they were. zw unused.
     var lines = SIMD4<Float>.zero
 }

@@ -779,6 +779,11 @@ extension Tune {
                 + "faster, and motion across a line dies away sooner, so a strand reaches out "
                 + "from the dense middle. The director lengthens them on calm music and shortens "
                 + "them on hard music. 0 leaves the strands as they were."
+        case .ringSpread:
+            "How far the rings pull apart along their axis: the stack opens like a spring, "
+                + "the outer rings moving furthest, and each ring drifts on its own way, so the "
+                + "gaps between them vary and swing back. The director opens them as a build "
+                + "rises and lets them close at the drop. 0 leaves the rings as they were."
         case .formationLight:
             "How far the sheets, lattice, rings and columns are lit as the helix and the "
                 + "galaxy are: warm toward the light and cool away, dimmer off the middle of the "

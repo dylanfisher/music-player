@@ -112,6 +112,8 @@ struct ParameterOrchestrator {
         var filaments: Float = 0
         // The lattice's and the columns' strands (`StrandLength`).
         var strandLength: Float = 0
+        // The rings' stack (`RingSpread`).
+        var ringSpread: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -199,6 +201,7 @@ struct ParameterOrchestrator {
                 case .fineStructure: fineStructure
                 case .filaments: filaments
                 case .strandLength: strandLength
+                case .ringSpread: ringSpread
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -287,6 +290,7 @@ struct ParameterOrchestrator {
                 case .fineStructure: fineStructure = newValue
                 case .filaments: filaments = newValue
                 case .strandLength: strandLength = newValue
+                case .ringSpread: ringSpread = newValue
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -732,6 +736,12 @@ struct ParameterOrchestrator {
         Spec(
             tune: .strandLength, calmFactor: 1.2...1.6, hardFactor: 0.3...0.7, dropLift: -0.3,
             breakLift: 0.2, wanderSeconds: 150),
+        // The rings' stack along its axis (`RingSpread`), last for the same reason: a build
+        // pulls the rings apart and a drop lets them close, eased over the spec's seconds; a
+        // little more room on calm music.
+        Spec(
+            tune: .ringSpread, calmFactor: 0.9...1.3, hardFactor: 0.6...1, buildLift: 0.8,
+            dropLift: -0.5, breakLift: 0.2, wanderSeconds: 130),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

@@ -90,4 +90,12 @@ extension FlockRenderer {
         encoder.setComputePipelineState(pipelines.swimPipeline)
         dispatch(encoder, pipelines.swimPipeline)
     }
+
+    /// The rings' stack opened (`RingSpread`) on the steer's encoder, its buffers bound, when
+    /// the pass runs.
+    func encodeRingSpread(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
+        guard RingSpread.runs(steering) else { return }
+        encoder.setComputePipelineState(pipelines.ringSpreadPipeline)
+        dispatch(encoder, pipelines.ringSpreadPipeline)
+    }
 }

@@ -206,4 +206,27 @@ import Testing
         let hard = Self.factors(calm: 0, hardness: 1, seconds: 300, settled: 60)[.strandLength]!
         #expect(calm.0 > hard.1, "calm \(calm), hard \(hard)")
     }
+
+    /// The director opens the rings in a build and closes them in a drop (`RingSpread`): on
+    /// the same music the build's least is over the drop's most.
+    @Test func ringsOpenInABuildAndCloseInADrop() {
+        func range(_ kind: SongSection.Kind) -> (Float, Float) {
+            var orchestrator = ParameterOrchestrator(seed: 5)
+            let base = TuningValues()
+            var (low, high) = (Float.infinity, -Float.infinity)
+            for index in 0..<Int(120 * 30) {
+                let values = orchestrator.step(
+                    base: base,
+                    moment: ParameterOrchestrator.Moment(
+                        dt: 1 / 30, driftRate: 1, fade: 1, depth: 1, calm: 0, hardness: 0,
+                        drive: 0.5, isBreakdown: false, build: 0, sectionKind: kind))
+                guard index >= 30 * 30 else { continue }
+                low = min(low, values[.ringSpread])
+                high = max(high, values[.ringSpread])
+            }
+            return (low, high)
+        }
+        let (build, drop) = (range(.build), range(.drop))
+        #expect(build.0 > drop.1, "build \(build), drop \(drop)")
+    }
 }
