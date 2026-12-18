@@ -38,6 +38,7 @@ package enum Tune: String, CaseIterable {
     case directorShift, barAccent, clumpOccupancy, intensityLight, intensityWhite
     case burstIntensity, entranceRise, cometIntensity
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
+    case slowBody
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -397,6 +398,9 @@ package enum Tune: String, CaseIterable {
             Self.number("Intensity to streaks", .director, 0...2, 0.6, "stops")
         case .dynamicShocks: Self.number("Quiet weakens shocks", .director, 0...1, 0.8)
         case .calmSlowing: Self.number("Calm slows the motion", .director, 0...0.9, 0.6)
+        // The share of calm music's slow body a track that isn't calm takes, its accents
+        // left at their own pace (plan item 29); 0 leaves its body's pace as it was.
+        case .slowBody: Self.number("Slow body", .director, 0...1, 0)
         // What calm music does over minutes (ADR 0248, 99i3).
         case .litShare: Self.number("Calm keeps the frame lit", .director, 0...0.95, 0.8)
         // How far the director leans the picture toward the focus figure's band (99u2,

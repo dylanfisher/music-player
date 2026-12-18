@@ -266,6 +266,13 @@ extension Tune {
         case .calmSlowing:
             "How much a calm track slows everything: few onsets, no steady beat, quiet. At "
                 + "0.6 a fully calm track moves at 40% of the pace."
+        case .slowBody:
+            "How much of a calm track's slow body music that isn't calm takes: the flock's "
+                + "speed, the flow, the orbs and the camera's orbit slow, a look holds longer "
+                + "and changes more slowly, and the camera's moves last longer, while kicks, "
+                + "snares, colour, light, bursts and cuts keep the music's own pace. The "
+                + "director gives it to medium music and less of it to hard music. 0 leaves "
+                + "the body's pace as it was."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

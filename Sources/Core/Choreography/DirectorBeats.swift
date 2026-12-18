@@ -107,8 +107,9 @@ extension Director {
             event = event ?? .look(looks.look.formation)
         } else if planning {
             // A long section changes look within it on a phrase's downbeat, at the pace's
-            // rate: hard music one axis, the rest its formation.
-            if phrase, sinceLook >= moment.withinSection,
+            // rate, held longer by a slow body (plan item 29): hard music one axis, the rest its
+            // formation.
+            if phrase, sinceLook >= moment.withinSection * BodyPace(base, shown).lengthens,
                 changeLook(
                     moment.hardCut > 0.5 ? .cut : .section, over: mingle ?? lookEase, base: base,
                     hidden: takenOver, mingle: mingle != nil)

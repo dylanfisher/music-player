@@ -719,13 +719,13 @@ package struct Director {
 
         // What the dynamics read: the swell, or after a comeback the fast intensity.
         drive = intensity.swell + (max(fast, intensity.swell) - intensity.swell) * comeback
-        let pace = character.paceScale * ambience.frame.pace
+        let (drifting, pace) = BodyPace(base, shown).paces(character, ambience.frame)
 
         // The drift.
         let quiet: Float = cues.isBreakdown ? 0.4 : 1
         let wander = exp2(0.7 * sin(0.07 * seconds + phases[15]))
         let rateTarget =
-            base.float(.driftRate) * (0.4 + 1.2 * intensity.value) * quiet * wander * pace
+            base.float(.driftRate) * (0.4 + 1.2 * intensity.value) * quiet * wander * drifting
             * (0.6 + 0.8 * traits.pace)
         driftRate += (rateTarget - driftRate) * SongCues.share(dt, Self.rateSeconds)
         driftSeconds += dt * driftRate

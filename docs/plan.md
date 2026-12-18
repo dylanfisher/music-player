@@ -1037,10 +1037,39 @@ item's results:
     a part of the sound, asymmetric attraction between populations, memory in the space, and
     anticipation, each as a spike before anything is planned from it.
 
-29. **A slow body under fast accents: not started.** Asked for by the owner on 2026-12-17:
-    the slow, emergent behaviour of ambient tracks used on medium and semi-fast ones too,
-    with the pace kept by colour, highlights, kicks, snares, flourishes and bursts. Its
-    first slice is built after item 26's first two slices.
+29. **A slow body under fast accents: slice 1 built, Slow Body 0 by default, the owner to
+    try 0.75 live.** Asked for by the owner on 2026-12-17: the slow, emergent behaviour of ambient
+    tracks used on medium and semi-fast ones too, with the pace kept by colour, highlights,
+    kicks, snares, flourishes and bursts. What makes calm music's body slow, read in the
+    director: the pace (`TrackCharacter.paceScale`, Calm Slows the Motion 0.6) multiplies the
+    top speed and the force scale (ADR 0294), the lowest speed, the flow, the path, the orbs'
+    spin, the camera's orbit and the drift; a calm look never changes within a section and
+    drifts only after the ambient hold; its ease is two bars against one; its camera moves
+    last Camera Pace's calm range (6 to 10 s) on one continuous path. Medium and semi-fast
+    tracks got none of the pace (their calm, 0.01 to 0.24 on the corpus, is under the 0.45
+    where it starts), changed look within a section after 30 to 75 s and moved the camera
+    in 3.4 to 4.8 s. **Slow Body** (`BodyPace`, a director row, 0 the old picture bit for bit)
+    gives such music a share of it, the lever times how far the music is from calm, half on
+    hard music: the body's pace times 1 less Calm Slows the Motion times the share, and a
+    change of look's length, the time a look holds within a section and Camera Pace times 1
+    and the share. The drift, and with it the hue's turning, keeps its pace, and nothing an
+    accent reads changes: the kick, its wave, the shocks, the snare, light, bursts, comets.
+    On the corpus (`BodyPaceMeasure`, no GPU) at 1 on eight medium tracks of 110 to 130 BPM
+    the flow, orbit and the pace's product run at 0.40 to 0.46 of 0, a change of look eases
+    1.7 to 2 times as long, the camera's ordinary moves take a median 7.1 to 9.6 s against
+    3.7 to 4.7, and the kick, the shocks and the light are those at 0; hard tracks take half.
+    0.75, between, puts the body at 0.55 of its pace. It is 0 by default for now: at 0.75
+    eight GPU wiring tests of other features, whose generated music isn't calm, fail on the
+    slower body (FlockEventsTests' build rise and breath, PianoFormWiringTests' run and
+    swell, SwimmersFeelTests' two, OrganicShapeTests' structure, FlockCameraTests' bound's
+    band); they pass at 0. A 500k strip on two medium passages at 0.75 showed the change of
+    look holding and easing longer; the particles' own rms speed moved little (Basic Channel
+    0.51 to 0.47 radii a second, Daft Punk 0.72 to 0.73), so on shape looks the formation's
+    own motion, not the pace, sets most of what moves. The
+    camera's cuts a minute moved on two hard tracks (25: 8.6 to 9.6, 01: 13.6 to 16.1), from
+    looks changing at other moments. Left: slice 2 (which ambient behaviours carry over:
+    the swarm's calm physics, swimmers and cells, the slow drift) and slice 3 (when: per
+    section, not every track); Accent Lift is not built, as the accents' size is unchanged.
 
 **The order from here (2026-12-17, night, the owner's "continue the build"):**
 1. The camera's two-step (round 4, said twice), read first and then fixed.

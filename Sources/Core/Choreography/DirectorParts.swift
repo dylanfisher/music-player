@@ -242,7 +242,8 @@ extension Director {
                 formation: looks.look.formation, axis: looks.geometry.axis,
                 beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling,
                 rollCeiling: direction.orchestrated.cameraRollCeiling,
-                pace: direction.orchestrated.cameraPace, beats: clock.beats,
+                pace: direction.orchestrated.cameraPace * BodyPace(base, shown).lengthens,
+                beats: clock.beats,
                 phraseBeats: phraseBeats,
                 planned: position.flatMap { position in
                     camera?.pick(at: position, phraseSeconds: Double(phraseBeats) * Double(beat))
