@@ -1043,7 +1043,9 @@ item's results:
     Built (ADR 0452): Evolving Style, 0.5, lays a genome of the look's numbers over the
     panel's; on each phrase's downbeat it takes one of four one-gene mutations, the furthest
     from where it has lately been, never looser under a sharpness floor, and eases there over
-    four bars. Seeded per play, carried across tracks. Not yet: the switch, the shape relay.
+    four bars. Seeded per play, carried across tracks. Homes and a returning section's pull
+    (ADR 0453): the kept looks near the music pull it back once it strays from them all, and
+    a returning section eases back to its genome. Not yet: the switch, the shape relay.
 26. **Auditioning looks: all four slices built.** Asked for by the owner on
     2026-12-17; its first two slices are built before item 25 (the owner, 2026-12-17: "in the
     order you propose"), and, by the owner on 2026-12-17 ("sure, do that"), before item 27's slices 2
@@ -3209,6 +3211,14 @@ and `field-after/`.
       seed; `startTrack` keeps the genome, in memory, so an album is one journey. Left: the
       switch, the genome over formations and palettes, the shape relay, rules 1 and 2, homes,
       a returning section's pull, the lead voice in the fit, and the clips in both styles.
+      Homes and returns, as built (ADR 0453): a home is a promoted look whose reading is near
+      the music (`KeptLooks`' nearness), its numbers over the genome's axes. Within 0.25 of a
+      home the genome wanders as before; once a phrase finds it further from every home, a
+      pull toward the nearest grows over two phrases to the weight of the sharpness aim, and a
+      fifth candidate steps the gene furthest from that home toward it. With no home near the
+      evolution is the first slice's exactly. A section whose plan root opened on a genome
+      this play eases back to it over four bars at its first phrase, then evolves on; without
+      a map's returns, nothing. Left: the lead voice in the fit, and the rest above.
     - **After item 26's slices 1 and 2.** The looks the owner kept there are the homes of 7,
       and the kept and rejected ones are a second source for the floor's weights in 4 and 5.
 26. **Auditioning looks.** The owner, 2026-12-17: "quickly testing out different combinations

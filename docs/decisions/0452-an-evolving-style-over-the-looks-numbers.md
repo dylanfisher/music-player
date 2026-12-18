@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-18
 - **Status:** accepted; the step sizes, the floor, the ease and the default are proposals, for
-  the owner to overrule
+  the owner to overrule. Homes and returns: [0453](0453-the-evolving-styles-homes-and-returns.md)
 - **Builds on:** [0447](0447-auditioning-looks.md) (the genes),
   [0426](0426-soft-looks-are-short-visits-on-sharp-music.md) (the music's sharpness),
   [0451](0451-the-director-reads-kept-looks.md) (the numbers laid over the panel's)

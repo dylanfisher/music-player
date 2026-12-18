@@ -37,6 +37,12 @@ struct EvolvingStyle {
     /// How much a candidate's distance from the aim weighs against its distance from where
     /// the genome has been.
     static let aimWeight = 1.0
+    /// Homes (against mush, rule 7, ADR 0453): within this distance of a home the genome
+    /// wanders freely; beyond it from every home, the pull toward the nearest grows over
+    /// `homePhrases` phrases to `homeWeight`, weighed as `aimWeight` is.
+    static let homeRadius = 0.25
+    static let homePhrases = 2.0
+    static let homeWeight = 1.0
 
     /// The seed the random was drawn from, the play's.
     private(set) var seed: UInt32?
@@ -51,6 +57,13 @@ struct EvolvingStyle {
     private(set) var recent: [LookGenes] = []
     /// The section's kind at the last phrase, so a drop's first phrase is known.
     private var lastKind: SongSection.Kind?
+    /// The plan's section at the last phrase, so a section's first phrase is known.
+    private var lastSection: Int?
+    /// The genome each section opened with, by its root's index (its own where it returns to
+    /// none), the play's; a section that returns eases back to it (ADR 0453).
+    private(set) var opened: [Int: LookGenes] = [:]
+    /// The phrases in a row the genome has been further than `homeRadius` from every home.
+    private(set) var away = 0
 
     /// What the music is on a phrase's downbeat.
     struct Music {
@@ -58,6 +71,9 @@ struct EvolvingStyle {
         var sharpness: Float
         var kind: SongSection.Kind?
         var barSeconds: Float
+        /// The plan's section and the earlier one it returns to, nil without a map.
+        var section: Int? = nil
+        var root: Int? = nil
     }
 
     /// The genome on screen at the director's `seconds`, nil before the first phrase.
@@ -68,30 +84,64 @@ struct EvolvingStyle {
     }
 
     /// Takes a phrase's downbeat at the director's `seconds`: the first starts the genome
-    /// from `start`, the look on screen; each after it mutates, with the play's `seed`.
-    mutating func phrase(start: LookGenes, music: Music, seconds: Float, seed: UInt32) {
+    /// from `start`, the look on screen; each after it mutates, with the play's `seed`, pulled
+    /// toward the nearest of `homes`, the kept looks near the music, once away from them all.
+    /// A section's first phrase where it returns to one that opened on a genome eases back to
+    /// that genome instead.
+    mutating func phrase(
+        start: LookGenes, music: Music, seconds: Float, seed: UInt32, homes: [LookGenes] = []
+    ) {
         if self.seed != seed {
             self.seed = seed
             random = SeededRandom(seed: seed)
+            (opened, lastSection) = ([:], nil)
         }
         let now = shown(at: seconds) ?? start
-        defer { lastKind = music.kind }
+        let entered = music.section.flatMap { $0 == lastSection ? nil : music.root ?? $0 }
+        defer {
+            (lastKind, lastSection) = (music.kind, music.section)
+            if let entered, let to, opened[entered] == nil || music.root != nil {
+                opened[entered] = to
+            }
+        }
         guard to != nil else {
             (from, to, recent) = (now, now, [now])
             return
         }
+        if music.root != nil, let entered, let earlier = opened[entered] {
+            take(earlier, from: now, at: seconds, music: music)
+            return
+        }
+        if !homes.isEmpty {
+            away = homes.contains { Self.distance(now, $0) <= Self.homeRadius } ? 0 : away + 1
+        }
+        let pull = homes.isEmpty ? 0 : Self.homeWeight * min(Double(away) / Self.homePhrases, 1)
         let drop = music.kind == .drop && lastKind != .drop
-        let candidates = (0..<Self.mutations).map { _ in
+        var candidates = (0..<Self.mutations).map { _ in
             drop
                 ? mutated(now, genes: Self.dropGenes, step: Self.dropStep)
                 : mutated(now, genes: 1, step: Self.stepSize(energy: music.energy))
+        }
+        // Pulled, one more candidate steps toward the nearest home: four random moves rarely
+        // touch the few genes that are off it, so a score alone pulls weakly.
+        if pull > 0, let home = homes.min(by: { Self.distance(now, $0) < Self.distance(now, $1) }) {
+            candidates.append(
+                Self.homeward(now, home, step: Self.stepSize(energy: music.energy)))
         }
         guard
             let next = Self.pick(
                 candidates, current: now, recent: recent,
                 floor: Self.floor(sharpness: music.sharpness),
-                aim: Self.aim(sharpness: music.sharpness, kind: music.kind))
+                aim: Self.aim(sharpness: music.sharpness, kind: music.kind), homes: homes,
+                pull: pull)
         else { return }
+        take(next, from: now, at: seconds, music: music)
+    }
+
+    /// Eases from `now` to `next` over `easeBars`, starting at `seconds`, and remembers it.
+    private mutating func take(
+        _ next: LookGenes, from now: LookGenes, at seconds: Float, music: Music
+    ) {
         (from, to, startedAt) = (now, next, seconds)
         length = Self.easeBars * music.barSeconds
         recent = Array((recent + [next]).suffix(Self.remembered))
@@ -123,10 +173,11 @@ struct EvolvingStyle {
 
     /// The candidate taken: of those not under the floor, or under it but no looser than
     /// `current` (when one loosens another must tighten), the furthest from `recent` less
-    /// its distance from `aim`; nil when every one is under the floor and looser.
+    /// its distance from `aim` and `pull` times its distance from the nearest of `homes`; nil
+    /// when every one is under the floor and looser.
     static func pick(
         _ candidates: [LookGenes], current: LookGenes, recent: [LookGenes], floor: Double,
-        aim: Double
+        aim: Double, homes: [LookGenes] = [], pull: Double = 0
     ) -> LookGenes? {
         let held = sharpness(current)
         var best: (genes: LookGenes, score: Double)?
@@ -134,10 +185,24 @@ struct EvolvingStyle {
             let sharp = sharpness(candidate)
             guard sharp >= floor || sharp >= held else { continue }
             let far = recent.map { distance(candidate, $0) }.min() ?? 0
-            let score = far - aimWeight * abs(sharp - aim)
+            var score = far - aimWeight * abs(sharp - aim)
+            if pull > 0, let home = homes.map({ distance(candidate, $0) }).min() {
+                score -= pull * home
+            }
             if best.map({ score > $0.score }) ?? true { best = (candidate, score) }
         }
         return best?.genes
+    }
+
+    /// `genes` with the number gene furthest from `home`, as a share of its band, moved
+    /// `step` of its band toward it, or onto it where it is nearer than that.
+    static func homeward(_ genes: LookGenes, _ home: LookGenes, step: Double) -> LookGenes {
+        let numbers = Tune.genes.filter { !Tune.lookAxes.contains($0) }
+        let gap = { (tune: Tune) in abs(place(home[tune], of: tune) - place(genes[tune], of: tune))
+        }
+        guard let tune = numbers.max(by: { gap($0) < gap($1) }), gap(tune) > 0 else { return genes }
+        let share = min(step / gap(tune), 1)
+        return genes.with(tune, genes[tune] + share * (home[tune] - genes[tune]))
     }
 
     /// How hard an edge `genes` make, 0 to 1: the mean of the sharp genes' places in their
@@ -181,19 +246,25 @@ extension Director {
     /// at 0 nor in the audition. Out of line, so `onBeat`'s frame stays small.
     @inline(never) mutating func evolveStyle(base: TuningValues) {
         guard base.float(.evolvingStyle) > 0, !looks.auditioned else { return }
-        let kind = plan.flatMap { plan in
-            plan.map.sections.indices.contains(plan.section)
-                ? plan.map.sections[plan.section].kind : nil
+        let section = plan.flatMap { plan in
+            plan.map.sections.indices.contains(plan.section) ? plan.section : nil
         }
-        let music = EvolvingStyle.Music(
+        let kind = section.flatMap { plan?.map.sections[$0].kind }
+        let start = LookGenes.of(base, look: looks.look)
+        var music = EvolvingStyle.Music(
             energy: intensity.value,
             sharpness: FocalShell.sharpness(
                 hardness: shown.hardness, calm: shown.calm,
                 onsets: intensity.onsetRate * clock.beatSeconds),
             kind: kind, barSeconds: Float(Director.barBeats) * clock.beatSeconds)
-        style.phrase(
-            start: LookGenes.of(base, look: looks.look), music: music, seconds: seconds,
-            seed: trackSeed)
+        if let section, let plan, plan.roots.indices.contains(section) {
+            (music.section, music.root) = (section, plan.roots[section])
+        }
+        // A home is a promoted look near the music, its numbers over the genome's axes.
+        let homes = promotedNear().map { home in
+            home.numbers.reduce(start) { $0.with($1.key, $1.value) }
+        }
+        style.phrase(start: start, music: music, seconds: seconds, seed: trackSeed, homes: homes)
     }
 
     /// `base` with the evolving genome on screen laid over it (ADR 0452), each number gene

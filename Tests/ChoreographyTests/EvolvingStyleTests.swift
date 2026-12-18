@@ -37,9 +37,10 @@ import Testing
     /// the genome isn't laid over the panel's numbers, as if the renderer didn't read it.
     static func play(
         seed: UInt32, weight: Double, seconds: Double, overlay: Bool = true,
-        keep: Bool = false
+        keep: Bool = false, promoted: [PromotedLook.Read] = PromotedLook.read
     ) -> Play {
         var director = Director()
+        director.looks.promoted = promoted
         director.startTrack(nil, seed: seed)
         director.useMap(sections)
         var base = TuningValues()
@@ -158,5 +159,86 @@ import Testing
         #expect(genome != nil)
         director.startTrack(nil, seed: 10)
         #expect(director.style.to == genome)
+    }
+
+    /// The style alone over `seconds`, a phrase each 8 s on 2 s bars, in sections of three
+    /// phrases whose roots are `roots`: the genome shown each frame at `fps`.
+    static func evolve(
+        seconds: Double, homes: [LookGenes], roots: [Int?] = [], fps: Double = 1
+    ) -> (shown: [LookGenes], style: EvolvingStyle) {
+        let start = LookGenes.of(TuningValues(), look: .start)
+        var style = EvolvingStyle()
+        var shown: [LookGenes] = []
+        var phrases = 0
+        for index in 0..<Int(seconds * fps) {
+            let time = Float(Double(index) / fps)
+            if time >= Float(phrases) * 8 {
+                let section = phrases / 3
+                var music = EvolvingStyle.Music(
+                    energy: 0.7, sharpness: 0.5, kind: .main, barSeconds: 2)
+                if section < roots.count { (music.section, music.root) = (section, roots[section]) }
+                style.phrase(start: start, music: music, seconds: time, seed: 5, homes: homes)
+                phrases += 1
+            }
+            shown.append(style.shown(at: time) ?? start)
+        }
+        return (shown, style)
+    }
+
+    /// With a home near every reading the genome stays closer to it than without, and still
+    /// moves: it is further than the bound from where it was two minutes before.
+    @Test func aHomeHoldsTheGenomeNearWithoutStoppingIt() {
+        let home = LookGenes.of(TuningValues(), look: .start)
+        let held = Self.evolve(seconds: 180, homes: [home]).shown
+        let free = Self.evolve(seconds: 180, homes: []).shown
+        func mean(_ shown: [LookGenes]) -> Double {
+            shown.map { EvolvingStyle.distance($0, home) }.reduce(0, +) / Double(shown.count)
+        }
+        #expect(mean(held) < 0.7 * mean(free), "\(mean(held)) against \(mean(free))")
+        let nearest = (120..<held.count).map {
+            EvolvingStyle.distance(held[$0], held[$0 - 120])
+        }.min()!
+        #expect(nearest > 0.2, "at most \(nearest) from two minutes before")
+    }
+
+    /// With no home near, the evolution is the one with none: a promoted look whose reading
+    /// is never near changes nothing.
+    @Test func noHomeNearChangesNothing() {
+        var never = PromotedLook.read[0]
+        never.reading.energy = 5
+        let none = Self.play(seed: 7, weight: 1, seconds: 120, promoted: []).taken
+        let far = Self.play(seed: 7, weight: 1, seconds: 120, promoted: [never]).taken
+        #expect(none.count >= 10)
+        #expect(none == far)
+    }
+
+    /// A section that returns eases back to the genome its root opened with, a few bars in,
+    /// with no jump in a frame, then evolves on.
+    @Test func aReturningSectionLooksLikeItselfAgain() {
+        let fps = 30.0
+        let roots: [Int?] = [nil, nil, nil, 1, nil]
+        let (shown, style) = Self.evolve(seconds: 120, homes: [], roots: roots, fps: fps)
+        let opened = style.opened[1]!
+        // Section 3 opens at its first phrase, 72 s; four 2 s bars later it is there.
+        let returned = shown[Int(81 * fps)]
+        #expect(EvolvingStyle.distance(returned, opened) < 0.02)
+        #expect(EvolvingStyle.distance(shown[Int(71 * fps)], opened) > 0.2)
+        #expect(EvolvingStyle.distance(shown.last!, opened) > 0.05)
+        for (a, b) in zip(shown, shown.dropFirst()) {
+            for tune in Tune.genes where !Tune.lookAxes.contains(tune) {
+                let moved = abs(
+                    EvolvingStyle.place(b[tune], of: tune) - EvolvingStyle.place(a[tune], of: tune))
+                #expect(moved < 0.02, "\(tune) by \(moved) in a frame")
+            }
+        }
+    }
+
+    /// Smoke, with the real table of promoted looks: the homes near the music change the
+    /// evolution, and the genome still moves on.
+    @Test func theRealTableGivesHomes() {
+        let homed = Self.play(seed: 7, weight: 1, seconds: 180)
+        let none = Self.play(seed: 7, weight: 1, seconds: 180, promoted: [])
+        #expect(homed.taken != none.taken)
+        #expect(homed.taken.count >= 15)
     }
 }

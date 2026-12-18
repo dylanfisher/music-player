@@ -77,18 +77,22 @@ extension Director {
     /// has a tier.
     @inline(never) func keptPull(_ base: TuningValues) -> KeptPull {
         let weight = base.float(.keptLooks)
-        guard weight > 0, let tier = cuts.tier else { return KeptPull() }
+        guard weight > 0, cuts.tier != nil else { return KeptPull() }
+        return KeptPull(weight: weight, near: promotedNear(), rejected: PromotedLook.rejected)
+    }
+
+    /// The promoted looks whose reading is near the music's now: the camera's tier, the
+    /// section's kind and the intensity; none before the camera has a tier.
+    @inline(never) func promotedNear() -> [PromotedLook.Read] {
+        guard let tier = cuts.tier else { return [] }
         let section = plan.flatMap { plan in
             plan.map.sections.indices.contains(plan.section)
                 ? plan.map.sections[plan.section].kind : nil
         }
         let energy = intensity.value
-        return KeptPull(
-            weight: weight,
-            near: looks.promoted.filter {
-                $0.reading.near(tier: tier, section: section, energy: energy)
-            },
-            rejected: PromotedLook.rejected)
+        return looks.promoted.filter {
+            $0.reading.near(tier: tier, section: section, energy: energy)
+        }
     }
 
     /// `base` with the promoted looks' numbers on screen laid over it (ADR 0451), each gene
