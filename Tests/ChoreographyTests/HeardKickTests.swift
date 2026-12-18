@@ -1,3 +1,4 @@
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -5,7 +6,7 @@ import Testing
 
 /// The heard kick, which the kick's wave and the director's low pulse follow, and the wave's
 /// size (ADR 0286), on scripted steps at 60 fps and 120 BPM.
-@Suite struct HeardKickTests {
+@Suite(.largeStack) struct HeardKickTests {
     static let dt: Float = 1.0 / 60
     static let beat: Float = 0.5
     static let kick = DrumReading(

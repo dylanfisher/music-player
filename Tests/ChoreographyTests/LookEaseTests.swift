@@ -1,11 +1,12 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Choreography
 
 /// How a change of look eases (ADR 0439): a slow start, a floor on its length, the director's
 /// own cuts kept as they were, and the organic treatment's whole-figure framing eased.
-@Suite struct LookEaseTests {
+@Suite(.largeStack) struct LookEaseTests {
     static let fps: Float = 60
 
     /// The share's slope and curvature are 0 at the start: a hundredth of the way in, it has

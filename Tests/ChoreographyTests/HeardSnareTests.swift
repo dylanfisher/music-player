@@ -1,10 +1,11 @@
+import TestSupport
 import Testing
 
 @testable import Analysis
 @testable import Choreography
 
 /// The heard snare, which the snare's sweep follows (ADR 0296), on scripted steps at 60 fps.
-@Suite struct HeardSnareTests {
+@Suite(.largeStack) struct HeardSnareTests {
     static let dt: Float = 1.0 / 60
     static let snare = HeardKickTests.snare
 

@@ -92,9 +92,9 @@ those of the look's formation, and how its notes take them: every note the other
 second note (0.3), or the first only (0.3), from a stream of its own, the track's seed
 `^ 0x04419A0F`, so none of its other draws moves. The kinds go down the four lanes with their
 notes, each with its age (`Direction.pianoLanes`); the renderer packs each lane as its kind × 4
-plus its age (`FlockUniforms.noteAnswers`, one float4 added, 131 to 132 at this base). A lane
-of kind 0 runs the glint's code as it was. The director reads Piano Answers and directs the kinds
-within it; the lever itself it leaves where the panel has it, with no marker on its row: it is
+plus its age (`FlockUniforms.noteAnswers`, one float4 added, 132 to 133 on the phase branch). A
+lane of kind 0 runs the glint's code as it was. The director reads Piano Answers and directs the
+kinds within it; the lever itself it leaves where the panel has it, with no marker on its row: it is
 a choice between two behaviours for the owner to compare, not a value to wander (rule 7's
 reason).
 
@@ -176,7 +176,13 @@ one way, within the 0.2 the test allows.
   moves the side in and back; a run's front moves out over the field's filaments. Each kind's
   affine share is under 0.2. The figures go to `.build/piano-form-wiring.txt`.
 - `PianoFormStrips` (`VISUALIZER_PIANO_FORM`) draws the blind pairs above.
-- `FlockRendererTests.theUniformsHaveNoPadding` counts 132 float4s, not 131.
+- `FlockRendererTests.theUniformsHaveNoPadding` counts 133 float4s, not 132.
+- The Choreography suites that step a director on Swift Testing's 512 KB pool stack
+  (`BeatPumpTests`, `BuildReleaseTests`, `HeardKickTests`, `HeardSnareTests`, `LookEaseTests`,
+  `PianoFormTests`) run with `.largeStack` (ADR 0288): with this lane, the swimmers' and the
+  bass return's, a debug `Director.step` frame of 232,208 bytes and the chain under `onBeat` to
+  `Tune.spec` (27,824) passed the stack's end in `BeatPumpTests` (SIGBUS). `SnareSprayTests`
+  stays as it is: its one-minute time limits count the wait for a place at the trait's gate.
 - Open for the owner: the places stay on `PitchMap`'s diagonal (the line); whether the kinds'
   reach, push and light suit him in motion; whether a held real piano should draw from the
   same kinds; and the free looks' answers, a press and the glint, since a run, a swell or a

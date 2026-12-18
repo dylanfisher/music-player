@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Choreography
@@ -6,7 +7,7 @@ import Testing
 /// The beat's light pump (quality round 1): a beat raises the light by at most a third, which
 /// moves a quarter of the frame's light, in a main part, and less as the music calms, by the
 /// director's `pumpMost`, not a clamp on the frame.
-@Suite struct BeatPumpTests {
+@Suite(.largeStack) struct BeatPumpTests {
     /// The pump's depth at the top of a beat with `base`, as the renderer and the flash
     /// accounting read it: unbounded, and held to the director's most.
     static func depths(_ frames: [DirectorTests.Frame], base: TuningValues) -> [(

@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 
 /// The build's release holding the build's peak through a stop before the drop (ADR 0355),
 /// on scripted steps at 60 fps and beats of half a second.
-@Suite struct BuildReleaseTests {
+@Suite(.largeStack) struct BuildReleaseTests {
     static let dt: Float = 1.0 / 60
     static let beat: Float = 0.5
 

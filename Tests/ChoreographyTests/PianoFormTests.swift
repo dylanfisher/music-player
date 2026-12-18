@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -7,7 +8,7 @@ import simd
 
 /// What a piano's notes do to the form (ADR 0441): a draw of two kinds a look, from the kinds
 /// that suit its formation, out of a stream of its own.
-@Suite struct PianoFormTests {
+@Suite(.largeStack) struct PianoFormTests {
     /// A director over 60 s of a piece of notes seven a second (`PianoKeysTests.notes`), its
     /// direction each frame, at Piano Answers `answers`.
     static func directions(answers: Double, seed: UInt32 = 7) -> [Direction] {
