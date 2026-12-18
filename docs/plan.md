@@ -1034,6 +1034,21 @@ obvious", and the piano "still seems like it is a consistent linear line of punc
 go back in after item 26's slices: a bass return that reads at the default, and piano
 answers that vary in kind, place and size from note to note, where ADR 0441's four kinds
 still read as one row of punches.
+Open from the night of 2026-12-17 to 18, none of it blocking:
+- **The pinned and rebuilt kernels differ on loud frames.** `aPinnedKernelStepsLoudMusicAsTheRebuiltOne`
+  reads frame 60 alone and holds 1 half-float unit there with the camera's glide pinned to 0
+  (49826454). Over frames 61 to 99 the mirror and the tunnel spike for single frames, to 15
+  units at glide 0 and 36 at the default. The term that compiles differently was not found.
+  Finding it is a slice of its own; the test's bound stays.
+- **Hits that travel** (ADR 0445): a blind judge preferred the old kick in three of four
+  pairs, so it lands at 0 for the owner to try at 1 live. Snare and piano wait on that.
+- **A comeback's change of look** takes two beats and skips ADR 0439's floor.
+- **The camera's glide** smooths the view with the director off as well.
+- **The lattice** costs 10 to 12 ms a frame on the GPU, the dropped frames in round 4's
+  snapshots: perf work for `mbp2021`.
+- **`mbp2021`** is behind Tailscale's SSH check since 8b12307f; nothing after eca01947 is
+  soaked there.
+
 Waiting on the owner: whether the pause's clump measure asks for the picture he wants (ADR
 0443, built and not landed). The older unlanded builds (ADRs 0424, 0415, 0405) are decided
 at item 18.
