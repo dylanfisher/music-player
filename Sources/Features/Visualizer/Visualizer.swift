@@ -124,6 +124,8 @@ public final class Visualizer {
         made.attached = { [weak self] view in
             view.togglePanel = { [weak self] in self?.toggleTuning() }
             view.takeSnapshot = { [weak self] in self?.takeSnapshot() }
+            view.keepLook = { [weak self] in self?.keepLook($0) }
+            view.auditions = self?.snapshots != nil
             view.frameDrawn = { [weak self] now in self?.panel?.frameDrawn(now) }
             view.panelShown = { [weak self] in self?.panel?.window?.isVisible == true }
             // A development build's long frames go to a file beside its snapshots too.
@@ -177,6 +179,43 @@ public final class Visualizer {
                     }, tuning: values, frame: view.noting(capture.frame, playing: wasPlaying))
                 snapshots.save(snapshot, png: capture.png) { saved in
                     Task { @MainActor in self.snapshotSaved(saved) }
+                }
+            }
+        }
+    }
+
+    /// Y and X in the window (ADR 0447): keeps the next frame drawn, with the look auditioned
+    /// on it and the values it was drawn with, as a keep with `verdict` in the keeps' folder,
+    /// without pausing the song. The director's log says where it went, or why there's none.
+    func keepLook(_ verdict: LookKeep.Verdict) {
+        guard let view = controller?.view else { return }
+        guard let keeps = snapshots?.keeps else { return view.note(VisualizerView.noAudition) }
+        let taken = Date()
+        let wasPlaying = view.isPlaying
+        view.capture { result, playing, seconds in
+            let capture: FrameCapture
+            switch result {
+            case .success(let made): capture = made
+            case .failure(let error): return view.note("no keep: \(error)")
+            }
+            guard let genes = capture.genes else {
+                return view.note("no keep: no look is auditioned; R or G rolls one")
+            }
+            let snapshot = VisualizerSnapshot(
+                note: "", taken: taken, commit: keeps.commit,
+                track: playing.map {
+                    VisualizerSnapshot.Track(
+                        path: $0.path, artist: $0.artist, title: $0.title, seconds: seconds)
+                }, tuning: capture.tuning, frame: view.noting(capture.frame, playing: wasPlaying))
+            keeps.save(
+                LookKeep(verdict: verdict, genes: genes, snapshot: snapshot), png: capture.png
+            ) { saved in
+                Task { @MainActor in
+                    switch saved {
+                    case .success(let folder):
+                        view.note("look \(verdict.rawValue) in \(folder.path)")
+                    case .failure(let error): view.note("couldn't save the keep: \(error)")
+                    }
                 }
             }
         }

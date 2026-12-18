@@ -13,7 +13,9 @@ import QuartzCore
 /// paused, and holding D shows the defaults; S, B and C fire a shock from the low orb, a burst
 /// and a comet (ADR 0246); N goes to the director's next look (ADR 0248); M marks where the
 /// owner heard the music change and U takes the last mark back (ADR 0274); K takes a snapshot
-/// (ADR 0377). A paused view still
+/// (ADR 0377); R and G roll a look to audition, Left and Right step through the looks rolled,
+/// Y keeps the one on screen, X rejects it and L goes back to the director's (ADR 0447). A
+/// paused view still
 /// draws, with no step, so the panel's changes and a resize show. The frames are drawn off the
 /// main thread, paced by the display (ADR 0278); `MTKView` sets up the layer and sizes its
 /// drawables.
@@ -33,6 +35,16 @@ final class VisualizerView: MTKView {
         case mark = "m"
         case unmark = "u"
         case snapshot = "k"
+        case roll = "r"
+        case rollFar = "g"
+        case back = "\u{F702}"
+        case forward = "\u{F703}"
+        case keep = "y"
+        case reject = "x"
+        case leaveAudition = "l"
+
+        /// The arrow keys, which come with Function set.
+        static let arrows: Set<Key> = [.back, .forward]
     }
 
     /// The flock's frames, drawn on the render loop's queue (ADR 0278).
@@ -72,6 +84,11 @@ final class VisualizerView: MTKView {
     var togglePanel: () -> Void = {}
     /// The K key.
     var takeSnapshot: () -> Void = {}
+    /// Y and X, with their verdict.
+    var keepLook: (LookKeep.Verdict) -> Void = { _ in }
+    /// Whether looks may be auditioned: in a development build, not under `--home`, as
+    /// snapshots are taken (ADR 0447).
+    var auditions = false
     /// Whether the tuning panel is open, so the frames report what it shows.
     var panelShown: () -> Bool = { false }
     /// What the window shows and whether the stats line does; the frames keep their own.
@@ -173,10 +190,11 @@ final class VisualizerView: MTKView {
 
     /// The key typed as `characters` with `flags`, if it's one of ours.
     static func key(characters: String?, flags: NSEvent.ModifierFlags) -> Key? {
-        guard flags.intersection(chordFlags).isEmpty,
-            let text = characters?.lowercased()
-        else { return nil }
-        return Key(rawValue: text)
+        guard let text = characters?.lowercased(), let key = Key(rawValue: text) else {
+            return nil
+        }
+        let chord = Key.arrows.contains(key) ? chordFlags.subtracting(.function) : chordFlags
+        return flags.intersection(chord).isEmpty ? key : nil
     }
 
     private func key(_ event: NSEvent) -> Key? {
@@ -203,8 +221,24 @@ final class VisualizerView: MTKView {
         case .mark: mark()
         case .unmark: unmark()
         case .snapshot: takeSnapshot()
+        case .roll: audition(.roll)
+        case .rollFar: audition(.rollFar)
+        case .back: audition(.back)
+        case .forward: audition(.forward)
+        case .leaveAudition: audition(.leave)
+        case .keep: keepLook(.kept)
+        case .reject: keepLook(.rejected)
         }
     }
+
+    /// Hands a key of the audition to the frames, or says why there's none.
+    private func audition(_ press: LookAudition.Press) {
+        guard auditions else { return note(Self.noAudition) }
+        post(.audition(press))
+    }
+
+    static let noAudition =
+        "no audition: looks are auditioned only in a development build, not under --home"
 
     /// Appends the track playing and how far into it playback is to the marks, after every
     /// mark and unmark pressed before it; the director's log says what was marked, or why

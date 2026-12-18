@@ -54,6 +54,8 @@ package enum Tune: String, CaseIterable {
     case selfStir, orbPairing, orbFade, lookEase,
         monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
+    // The audition's steps (ADR 0447).
+    case rollStep, farRollStep
     // The look mingle.
     case mingleBars, mingleChurn, mingleLoose, mingleEdge
     // The particles' look.
@@ -508,6 +510,10 @@ package enum Tune: String, CaseIterable {
         case .takeoverSprites: Self.number("Takeover sprite radius", .look, 1...4, 2.2, "px")
         case .cometSpin: Self.number("Comet wake spin", .look, 0...10, 3, "u/s²")
         case .cometSpinSeconds: Self.number("Comet wake time", .look, 0...12, 5, "s")
+        // How far R and G in a development build's window move each gene they draw, as a share
+        // of its band (ADR 0447); the director leaves them, which shape no picture.
+        case .rollStep: Self.number("Roll step", .look, 0.02...1, 0.15)
+        case .farRollStep: Self.number("Far roll step", .look, 0.02...1, 0.4)
 
         // The look mingle (ADR 0281).
         case .mingleBars: Self.number("Mingle length", .mingle, 0...32, 8, "bars")

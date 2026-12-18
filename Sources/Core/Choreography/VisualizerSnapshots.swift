@@ -10,6 +10,8 @@ import Foundation
 public struct VisualizerSnapshots: Sendable {
     package static let pngName = "frame.png"
     package static let jsonName = "snapshot.json"
+    /// A keep's JSON (ADR 0447), beside its frame's PNG.
+    package static let keepName = "keep.json"
     /// The Info.plist key `scripts/bundle` records the build's commit under, which reads it
     /// from here.
     public static let commitKey = "MusicPlayerCommit"
@@ -32,6 +34,11 @@ public struct VisualizerSnapshots: Sendable {
     /// `scripts/bundle` didn't make.
     package let commit: String?
 
+    package init(folder: URL, commit: String?) {
+        self.folder = folder
+        self.commit = commit
+    }
+
     /// `visualizer-snapshots` in the development folder, beside the corpus and the marks
     /// (ADR 0273, ADR 0274).
     public static func standard(commit: String?) -> VisualizerSnapshots {
@@ -41,31 +48,61 @@ public struct VisualizerSnapshots: Sendable {
             commit: commit)
     }
 
+    /// `visualizer-keeps` beside the snapshots' folder (ADR 0447), where the looks kept or
+    /// rejected in the visualizer's audition go, each written as a snapshot is.
+    package var keeps: VisualizerSnapshots {
+        VisualizerSnapshots(
+            folder: folder.deletingLastPathComponent().appendingPathComponent(
+                "visualizer-keeps", isDirectory: true),
+            commit: commit)
+    }
+
     /// Writes `snapshot` and `png` into a new folder, after every save asked for before it,
     /// and tells `done` the folder, on the queue.
     package func save(
         _ snapshot: VisualizerSnapshot, png: Data,
         then done: @escaping @Sendable (Result<URL, any Error>) -> Void
     ) {
-        Self.queue.async { done(Result { try write(snapshot, png) }) }
+        Self.queue.async {
+            done(Result { try write(snapshot.encoded(), Self.jsonName, snapshot.taken, png) })
+        }
     }
 
     /// `save(…)`, waiting for it.
     func save(_ snapshot: VisualizerSnapshot, png: Data) throws -> URL {
-        try Self.queue.sync { try write(snapshot, png) }
+        try Self.queue.sync { try write(snapshot.encoded(), Self.jsonName, snapshot.taken, png) }
     }
 
-    /// The snapshot's folder with both files in it, or nothing: a folder whose files didn't
-    /// write is removed, so a reader never finds half a snapshot.
-    private func write(_ snapshot: VisualizerSnapshot, _ png: Data) throws -> URL {
-        let json = try snapshot.encoded()
-        let made = try makeFolder(for: snapshot.taken)
+    /// Writes `keep` and `png` into a new folder named by the time of its snapshot, as a
+    /// snapshot is saved, and tells `done` the folder, on the queue.
+    package func save(
+        _ keep: LookKeep, png: Data, then done: @escaping @Sendable (Result<URL, any Error>) -> Void
+    ) {
+        Self.queue.async {
+            done(Result { try write(keep.encoded(), Self.keepName, keep.snapshot.taken, png) })
+        }
+    }
+
+    /// `save(…)` of a keep, waiting for it.
+    package func save(_ keep: LookKeep, png: Data) throws -> URL {
+        try Self.queue.sync {
+            try write(keep.encoded(), Self.keepName, keep.snapshot.taken, png)
+        }
+    }
+
+    /// The folder for a snapshot taken at `taken` with `json`, named `jsonName`, and the PNG in
+    /// it, or nothing: a folder whose files didn't write is removed, so a reader never finds
+    /// half a snapshot.
+    private func write(_ json: Data, _ jsonName: String, _ taken: Date, _ png: Data) throws
+        -> URL
+    {
+        let made = try makeFolder(for: taken)
         do {
             try png.write(
                 to: made.appendingPathComponent(Self.pngName, isDirectory: false),
                 options: .withoutOverwriting)
             try json.write(
-                to: made.appendingPathComponent(Self.jsonName, isDirectory: false),
+                to: made.appendingPathComponent(jsonName, isDirectory: false),
                 options: .withoutOverwriting)
         } catch {
             try FileManager.default.removeItem(at: made)

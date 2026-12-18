@@ -31,6 +31,8 @@ enum FrameInput: Sendable {
     case note(String)
     case fire(FlockRenderer.HandEvent)
     case nextLook
+    /// A key of the audition of looks (ADR 0447).
+    case audition(LookAudition.Press)
     /// Keep the next frame drawn for a snapshot (ADR 0377).
     case capture(FrameCapture.Done)
     /// The screens changed, and whether the display link restarted (ADR 0422).
@@ -96,6 +98,9 @@ final class FlockFrames: RenderBody {
     private var features = LiveFeatures.untapped
     private let gpuTimes: GPUTimes
     private var tuning: TuningValues
+    /// The audition of looks (ADR 0447), and the play's seed its rolls are drawn from.
+    private(set) var audition = LookAudition()
+    private var seed: UInt32 = 0
     private var headroom: Float = 1
     private var framesPerSecond = 60
     private var position = PlayPosition()
@@ -173,7 +178,9 @@ final class FlockFrames: RenderBody {
             case .tuning(let values): tuning = values
             case .paused(let paused): model.isPaused = paused
             case .step: model.stepOnce()
-            case .track(let track, let seed): renderer.follow(track: track, seed: seed)
+            case .track(let track, let seed):
+                renderer.follow(track: track, seed: seed)
+                self.seed = seed
             case .output(let audio): output.audio = audio
             case .headroom(let headroom): self.headroom = headroom
             case .framesPerSecond(let rate): framesPerSecond = rate
@@ -193,6 +200,15 @@ final class FlockFrames: RenderBody {
             case .note(let text): renderer.note(text)
             case .fire(let event): renderer.fire(event)
             case .nextLook: renderer.nextLook()
+            case .audition(let press):
+                // The mode holds the director's pick; with the director off there's none.
+                guard tuning.isOn(.director) || press == .leave else {
+                    renderer.note(LookAudition.directorOff)
+                    continue
+                }
+                renderer.note(
+                    audition.press(
+                        press, base: tuning, look: renderer.director.lookStatus.look, seed: seed))
             case .capture(let done):
                 captures.append(done)
                 journal.record(.capture, at: CACurrentMediaTime())
@@ -241,6 +257,9 @@ final class FlockFrames: RenderBody {
                 now: now, nominal: nominal,
                 timestep: tuning.choice(.timestep, as: TimestepMode.self),
                 halving: tuning.isOn(.halving)) ?? 0
+        // The audition's look over the panel's values; with it off, the panel's own.
+        renderer.tuning = audition.values(
+            over: tuning, dt: dt, beatSeconds: renderer.director.clock.beatSeconds)
         if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
         let sample = gpuTimes.sample
         gpuSeconds = sample?.seconds

@@ -79,12 +79,9 @@ struct SnapshotMoment: Equatable {
     static let jsonName = VisualizerSnapshots.jsonName
     static let pngName = VisualizerSnapshots.pngName
 
-    /// The look's fields as `LookStatus` records them, and the panel's choices that pin them.
-    static let pins: [(field: String, tune: Tune)] = [
-        ("look.formation", .formation), ("look.palette", .palette),
-        ("look.law", .brightnessLaw), ("look.camera", .cameraMove),
-        ("look.arrangement", .orbArrangement),
-    ]
+    /// The look's fields as `LookStatus` records them, and the panel's choices that pin them:
+    /// the axes but the orbs' count, which the director's own pick of it leaves free.
+    static let pins = LookKeep.axisFields.filter { $0.tune != .orbCount }
 
     /// The moment of the snapshot in `folder`, or nil when its track isn't in `manifest`.
     static func read(_ folder: URL, manifest: CorpusManifest) throws -> SnapshotMoment? {

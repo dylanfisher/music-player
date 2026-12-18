@@ -992,10 +992,15 @@ item's results:
     feeds both already removed the second read of the share).
 25. **An evolving director style: not started.** Asked for by the owner on 2026-12-16; it comes
     after the items above and after item 26's first two slices, which give it its homes.
-26. **Auditioning looks: not started.** Asked for by the owner on 2026-12-17; its first two
-    slices are built before item 25 (the owner, 2026-12-17: "in the order you propose"), and,
-    by the owner on 2026-12-17 ("sure, do that"), before item 27's slices 2 to 4, so that the
-    looks he likes in snapshots have a table to be kept in. A liked snapshot seeds a keep.
+26. **Auditioning looks: slice 1 built, slice 2 next.** Asked for by the owner on 2026-12-17;
+    its first two slices are built before item 25 (the owner, 2026-12-17: "in the order you
+    propose"), and, by the owner on 2026-12-17 ("sure, do that"), before item 27's slices 2
+    to 4, so that the looks he likes in snapshots have a table to be kept in. Slice 1, roll
+    and keep (ADR 0447): the genes on `Tune`, R, G, Left, Right, Y, X and L to leave, in a
+    development build's window, the keeps in `visualizer-keeps/` beside the snapshots. Eleven
+    liked snapshots from rounds 3 and 4 seeded keeps (`VisualizerKeeps`); those of rounds 1
+    and 2 lack genes added since (Tracers, and in round 1 the fine structure, focal shell and
+    filaments), so they seed none.
 27. **The flock as a medium: slice 1 started.** Asked for by the owner on 2026-12-17 ("i like
     all 3 of these", "i also like phases of matter"): hits that travel through the body, a
     flock that holds itself together, bonds that form and break, and phases of matter. Slice
@@ -3014,10 +3019,13 @@ and `field-after/`.
       "against mush"); the mingle and breeding are the answers to try, and a rejected middle
       is worth recording.
     - **Slices, in order:**
-      1. **Roll and keep.** The genes on `Tune`, the mode with the director's pick held,
-         R, G, Left, Right, Y and X, and the keeps' folder. Tests: off changes nothing; a
-         roll moves only genes and stays in each one's range; a roll never jumps in a
-         frame; one seed gives one sequence of rolls; a keep read back gives the same look.
+      1. **Roll and keep: built (ADR 0447).** The genes on `Tune`, the mode with the
+         director's pick held, R, G, Left, Right, Y and X, and the keeps' folder. Tests: off
+         changes nothing; a roll moves only genes and stays in each one's range; a roll never
+         jumps in a frame; one seed gives one sequence of rolls; a keep read back gives the
+         same look. As built: the first R or G starts the mode and L leaves it; the keeps'
+         folder is the proposal above, taken without waiting for the owner; the note on a
+         keep is left for later; the step's sizes are Roll Step and Far Roll Step.
       2. **Two slots and the middle.** 1 to 9, the share by scrolling, W. A keep of a middle
          records its parents. Tests: share 0 and 1 are the parents exactly; the share
          eases.

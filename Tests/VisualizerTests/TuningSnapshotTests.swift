@@ -17,8 +17,9 @@ import Testing
     /// to a new temporary folder, that answers the note with `note`; and the pauses it asked for
     /// and the frames the note was asked for with.
     @MainActor private final class Harness {
+        /// In a folder of its own, so the keeps' folder beside it is too.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "visualizer-snapshots-\(UUID().uuidString)", isDirectory: true)
+            "visualizer-\(UUID().uuidString)/visualizer-snapshots", isDirectory: true)
         let displays = StandInDisplays()
         let pauses = Count()
         var asked: [Data] = []
@@ -67,14 +68,19 @@ import Testing
             }
         }
 
-        /// Presses K in `view`, then ticks a frame until the note is asked for.
-        func pressK(in view: VisualizerView) async throws {
+        /// Presses `key` in `view`.
+        func press(_ key: String, in view: VisualizerView) throws {
             let event = try #require(
                 NSEvent.keyEvent(
                     with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-                    windowNumber: 0, context: nil, characters: "k",
-                    charactersIgnoringModifiers: "k", isARepeat: false, keyCode: 0))
+                    windowNumber: 0, context: nil, characters: key,
+                    charactersIgnoringModifiers: key, isARepeat: false, keyCode: 0))
             view.keyDown(with: event)
+        }
+
+        /// Presses K in `view`, then ticks a frame until the note is asked for.
+        func pressK(in view: VisualizerView) async throws {
+            try press("k", in: view)
             let deadline = Date().addingTimeInterval(TuningSnapshotTests.waitSeconds)
             while asked.isEmpty, problems.isEmpty, Date() < deadline {
                 let tick = try #require(displays.link?.tick)
@@ -164,6 +170,46 @@ import Testing
         #expect(harness.problems.isEmpty)
         #expect(harness.asked.count == 1)
         #expect(harness.pauses.value == 1)
+        #expect(!FileManager.default.fileExists(atPath: harness.folder.path))
+    }
+
+    /// R rolls a look and Y keeps it (ADR 0447), wired from the keys to the frames and the
+    /// keeps' folder beside the snapshots: the song isn't paused nor a note asked for, and the
+    /// keep holds the look rolled, kept, its axes in the values the frame was drawn with. Fails
+    /// if the frames don't take the audition's values or a keep goes anywhere else.
+    @Test func rThenYKeepsTheLookRolledWithoutPausing() async throws {
+        let harness = Harness(note: nil)
+        let view = try await harness.shown()
+        defer {
+            harness.visualizer.window?.close()
+            try? FileManager.default.removeItem(at: harness.folder.deletingLastPathComponent())
+        }
+        try await harness.tick(4)
+        try harness.press("r", in: view)
+        try await harness.tick(2)
+        try harness.press("y", in: view)
+        let keeps = harness.folder.deletingLastPathComponent().appendingPathComponent(
+            "visualizer-keeps", isDirectory: true)
+        let deadline = Date().addingTimeInterval(Self.waitSeconds)
+        var folders: [URL] = []
+        while folders.isEmpty, Date() < deadline {
+            try await harness.tick(1)
+            folders =
+                (try? FileManager.default.contentsOfDirectory(
+                    at: keeps, includingPropertiesForKeys: nil)) ?? []
+        }
+        let folder = try #require(folders.first)
+        let keep = try LookKeep.decoded(
+            Data(contentsOf: folder.appendingPathComponent(VisualizerSnapshots.keepName)))
+        #expect(keep.verdict == .kept)
+        #expect(keep.snapshot.track?.path == "/m/a.flac")
+        let genes = try keep.look()
+        let drawn = Dictionary(
+            uniqueKeysWithValues: keep.snapshot.tuning.map { ($0.name, $0.value) })
+        for tune in Tune.lookAxes { #expect(drawn[tune.rawValue] == keep.genes[tune.rawValue]) }
+        #expect(genes != LookGenes.of(TuningValues(), look: .start))
+        #expect(harness.pauses.value == 0)
+        #expect(harness.asked.isEmpty && harness.problems.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: harness.folder.path))
     }
 }

@@ -16,6 +16,10 @@ struct FrameCapture: Sendable {
     /// The frame as an 8-bit Display P3 PNG.
     var png: Data
     var frame: VisualizerSnapshot.Frame
+    /// The look auditioned on screen, nil while the audition is off (ADR 0447), and the values
+    /// the frame was drawn with.
+    var genes: LookGenes?
+    var tuning: TuningValues
 }
 
 extension FlockRenderer {
@@ -85,11 +89,16 @@ extension FlockRenderer {
 extension FrameCapture {
     /// The capture of a frame whose second tone, `width` by `height` halves, the GPU copied
     /// into `halves`.
-    init(halves: MTLBuffer, width: Int, height: Int, frame: VisualizerSnapshot.Frame) throws {
+    init(
+        halves: MTLBuffer, width: Int, height: Int, frame: VisualizerSnapshot.Frame,
+        genes: LookGenes?, tuning: TuningValues
+    ) throws {
         var pixels = try FlockRenderer.widen(halves, count: width * height * 4)
         let image = try FlockRenderer.image(&pixels, width: width, height: height)
         png = try Self.png(image)
         self.frame = frame
+        self.genes = genes
+        self.tuning = tuning
     }
 
     /// `image` drawn into 8-bit Display P3, which clips what is past SDR white, as a PNG.
@@ -162,6 +171,7 @@ extension FlockFrames {
         drawn.pacing = pacing
         drawn.conditions = conditions
         let frame = drawn
+        let (genes, tuning) = (audition.onScreen, renderer.tuning)
         let copy = CopiedFrame(halves: halves)
         commands.addCompletedHandler { done in
             let failed = done.error.map { "\($0)" }
@@ -172,7 +182,8 @@ extension FlockFrames {
                             description: "The GPU didn't draw the frame: \(failed)")
                     }
                     return try FrameCapture(
-                        halves: copy.halves, width: width, height: height, frame: frame)
+                        halves: copy.halves, width: width, height: height, frame: frame,
+                        genes: genes, tuning: tuning)
                 }
                 for done in waiting { done(result) }
             }

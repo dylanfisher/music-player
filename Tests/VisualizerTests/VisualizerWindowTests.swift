@@ -70,12 +70,26 @@ import Testing
         #expect(key("p", [.command]) == nil)
         #expect(key("t", [.control]) == nil)
         #expect(key("i", [.option, .capsLock]) == nil)
-        #expect(key("x", []) == nil)
+        #expect(key("q", []) == nil)
         #expect(key("S", [.shift]) == .shock)
         #expect(key("b", []) == .burst)
         #expect(key("c", [.command]) == nil)
         #expect(key("m", []) == .mark)
         #expect(key("U", [.shift]) == .unmark)
+    }
+
+    /// The audition's keys (ADR 0447): letters as the others, and the arrows, which come with
+    /// Function set, unless with a chord. Fails if an arrow is taken for a chord.
+    @Test func theAuditionsKeys() {
+        let key = VisualizerView.key
+        #expect(key("r", []) == .roll)
+        #expect(key("G", [.shift]) == .rollFar)
+        #expect(key("y", []) == .keep)
+        #expect(key("x", []) == .reject)
+        #expect(key("l", []) == .leaveAudition)
+        #expect(key("\u{F702}", [.function, .numericPad]) == .back)
+        #expect(key("\u{F703}", [.function, .numericPad]) == .forward)
+        #expect(key("\u{F703}", [.function, .command]) == nil)
     }
 
     @Test func holdingDEndsWhenTheViewLosesFocusOrTheWindowOrAppResigns() async throws {

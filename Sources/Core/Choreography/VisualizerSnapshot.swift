@@ -234,16 +234,25 @@ package struct VisualizerSnapshot: Codable, Equatable, Sendable {
 
     /// The JSON written, keys sorted, the time to the second with the local offset.
     package func encoded() throws -> Data {
+        try Self.encoder().encode(self)
+    }
+
+    package static func decoded(_ data: Data) throws -> VisualizerSnapshot {
+        try decoder().decode(VisualizerSnapshot.self, from: data)
+    }
+
+    /// What writes a snapshot, or a keep that holds one (ADR 0447).
+    static func encoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
             try container.encode(Self.stamps().string(from: date))
         }
-        return try encoder.encode(self)
+        return encoder
     }
 
-    package static func decoded(_ data: Data) throws -> VisualizerSnapshot {
+    static func decoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
@@ -254,7 +263,7 @@ package struct VisualizerSnapshot: Codable, Equatable, Sendable {
             }
             return date
         }
-        return try decoder.decode(VisualizerSnapshot.self, from: data)
+        return decoder
     }
 
     /// A time to the second, with the local offset, as the marks write theirs.

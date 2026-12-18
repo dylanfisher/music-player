@@ -400,6 +400,13 @@ let package = Package(
             path: "Sources/Tools/FailureDrill",
             swiftSettings: strictSwift
         ),
+        // Seeds the visualizer's keeps from the owner's liked snapshots (ADR 0447).
+        .executableTarget(
+            name: "VisualizerKeeps",
+            dependencies: ["Choreography", "CommandLineErrors"],
+            path: "Sources/Tools/VisualizerKeeps",
+            swiftSettings: strictSwift
+        ),
         // The visualizer's corpus: its copies, cached features, timeline runs and scorecard,
         // which the corpus tests and the real-track runs share (ADR 0273).
         .target(

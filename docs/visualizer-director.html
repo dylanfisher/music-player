@@ -274,6 +274,11 @@ orbs. Each is picked separately.</p>
         slow music.</li>
       <li><b>A cast for each track</b> <span class="lever off">off by default</span>: when
         on, a track keeps to 4 formations, 2 palettes and 2 camera moves.</li>
+      <li><b>Auditioning looks</b> (development build only): R and G roll a look, which
+        holds the director's pick as fixing the look in the panel does. The director still
+        moves every value around the rolled ones and fires every event. Y and X keep or reject
+        the look on screen, and L eases back to the director's look. A keep changes nothing in
+        the director until an agent promotes it (ADR 0447).</li>
     </ul></div>
   <div class="card"><h3>Smaller changes between looks</h3>
     <ul>
@@ -481,12 +486,15 @@ directed temperature (crystal, liquid, gas). Not started. Spikes after it (item 
 tied to a part of the sound, populations that chase and flee, memory in the space,
 anticipation.</div>
 <div class="note"><b>An evolving director style</b> (plan item 25) is not built.</div>
+<div class="note"><b>Auditioning looks</b> (plan item 26): rolling and keeping are built
+(ADR 0447). Not built: two slots and the middle between them, breeding, and the director
+reading the keeps.</div>
 <div class="note"><b>Stale text in the code:</b> the help for Camera cuts describes an older
 model; the cast's notes say "4 formations" in one place and "3 or 4" in another.</div>
 <p class="src">Detail and reasons live in <code>docs/plan.md</code> section 99 and the decision
 records in <code>docs/decisions/</code> (0274 the deep map, 0313 the score, 0426 soft visits,
 0433 swimmers, 0434 trails, 0438 the picture follows the music, 0440 swimmers feel the
-body, 0442 the snare throws a part of the body, 0444 more ways to show stereo).</p>
+body, 0442 the snare throws a part of the body, 0444 more ways to show stereo, 0447 auditioning looks).</p>
 </main>
 </body>
 </html>
