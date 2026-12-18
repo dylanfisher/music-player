@@ -100,4 +100,27 @@ import Testing
         #expect(fired.count == 1 && fired[0].step.bassReturn?.seconds == Self.back)
         #expect(fired.allSatisfy { $0.seconds >= Self.back && $0.seconds < Self.back + 0.05 })
     }
+
+    /// After a return the kick's throw, each particle its own way, is lifted (ADR 0450), most
+    /// on the return's beat and falling with its share, with no frame's lift under 1 or not
+    /// finite; before it and at Bass Return 0 the lift is 1 on every frame, as before.
+    @Test func aReturnLiftsTheKicksThrow() {
+        let frames = Self.play(Self.map(returnAt: Self.back))
+        let lifts = frames.map(\.direction.kickThrowLift)
+        #expect(lifts.allSatisfy { $0.isFinite && $0 >= 1 })
+        #expect(
+            frames.filter { $0.seconds < Self.back }.allSatisfy {
+                $0.direction.kickThrowLift == 1
+            })
+        let answer = frames.first { $0.direction.bassReturn > 0 }
+        #expect(
+            (answer?.direction.kickThrowLift ?? 1) > 1.5,
+            "\(answer?.direction.kickThrowLift ?? 0)")
+        var off = TuningValues()
+        off[.bassReturn] = 0
+        #expect(
+            Self.play(Self.map(returnAt: Self.back), base: off).allSatisfy {
+                $0.direction.kickThrowLift == 1
+            })
+    }
 }

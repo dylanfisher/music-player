@@ -1,4 +1,4 @@
-# 0450. Piano notes shaped by their character
+# 0450. Piano notes shaped by their character; a bass return that crosses a field
 
 - **Date:** 2026-12-18
 - **Status:** accepted; amends [0441](0441-the-pianos-answers-on-the-form.md) and
@@ -7,7 +7,7 @@
 ## Context
 
 The owner, 2026-12-17, late, live: the piano "still seems like it is a consistent linear line
-of punches".
+of punches", and the bass return "wasn't super obvious".
 
 ## The piano
 
@@ -55,3 +55,25 @@ The places and sizes go to the renderer in `PianoForm.Lanes` (`offsets`, `scales
 to the glints where it places the notes, so `Direction.glints` is the same with the lever at
 0 or 1. At Piano Answers 0 the lanes are the glints' and the renderer leaves the glints as
 they are. No change to the steer kernel.
+
+## The bass return
+
+### Why it was faint
+
+At Chubrub's return (49.4 s) the director changes the look at the section boundary 0.2 s
+before, to the ribbons, a field form. The kick's throw gives way to a field's stream by the
+field's share (ADR 0438), 1 there, so the return's lifted kick came to almost nothing but the
+wave's ring: the throw's lane on the return's beat was 0.02 against 6.7 on a kick two seconds
+later. The floor of 0.39 sat under kicks already near it, and the force lift was 1.2 times.
+
+### Decision
+
+After a return the kick's throw, each particle its own way, is multiplied by 1 plus 5 times
+the return's share (2.95 at Chubrub's size, falling over its 8 beats), and gives way to a
+field that much less (`Direction.kickThrowLift`, `KickThrow.uniform`). The kick's wave, the
+ring that swells the whole cloud, is not lifted further. At Bass Return 0 the lift is 1 and
+the throw is as before.
+
+The 500k strips of Chubrub show the strands grained out from 67 ms after the return, against
+the same picture as before at the tip; lit edge p99 0.400 before, 0.387 after. A modest
+change: the owner judges it live.

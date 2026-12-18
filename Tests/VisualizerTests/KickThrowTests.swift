@@ -64,6 +64,14 @@ import simd
                 thrown.uniform(dt: Self.step, tuning: tuning, giveWay: 0.5).y
                     - 0.5 * thrown.uniform(dt: Self.step, tuning: tuning).y) < 1e-6)
         #expect(thrown.uniform(dt: Self.step, tuning: tuning).w == (number ?? 0) + 1)
+        // After a bass return the throw is lifted (ADR 0450); a lift of 1 is the throw as is.
+        #expect(
+            abs(
+                thrown.uniform(dt: Self.step, tuning: tuning, lift: 2).x
+                    - 2 * thrown.uniform(dt: Self.step, tuning: tuning).x) < 1e-4)
+        #expect(
+            thrown.uniform(dt: Self.step, tuning: tuning, lift: 1)
+                == thrown.uniform(dt: Self.step, tuning: tuning))
     }
 
     /// On a beat of heard kicks, the frames after a kick's wave starts, 16k particles, each

@@ -121,6 +121,8 @@ package struct Direction: Equatable {
     package var hitTravel = HitTravel.Frame.none
     /// The size of a bass return's answer starting this frame, 0 for none (ADR 0437).
     package var bassReturn: Float = 0
+    /// What the kick's throw is multiplied by, 1 but for the beats after a bass return.
+    package var kickThrowLift: Float = 1
     /// The melody's path (99v-c, `MelodyPath`): xyz its point in the flock's radii, w its
     /// weight before the panel's Melody path, 0 for none.
     package var melodyPath = SIMD4<Float>.zero

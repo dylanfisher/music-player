@@ -67,11 +67,18 @@ struct KickThrow {
     /// which the steer pass skips. It gives way by `giveWay`, the field's share of the motion:
     /// a field form streams the flock along its guide (ADR 0276), and a throw across it would
     /// break the stream on every beat.
-    func uniform(dt: Float, tuning t: some TuningReading, giveWay: Float = 0) -> SIMD4<Float> {
+    /// `lift` multiplies the throw after a bass return (`Direction.kickThrowLift`), and gives
+    /// way that much less to a field: a return often comes with a change of look, and on a
+    /// field form (Chubrub's ribbons at 0:49) the throw gave way whole, so the return showed
+    /// nothing but the wave (ADR 0450). A lift of 1 is the throw as it was.
+    func uniform(
+        dt: Float, tuning t: some TuningReading, giveWay: Float = 0, lift: Float = 1
+    ) -> SIMD4<Float> {
         guard let thrown = running, dt > 0 else { return .zero }
+        let yielded = min(max(giveWay, 0), 1) * (1 - min(max(lift - 1, 0), 1))
         let most =
             Self.speed * FlockSpace.sphereRadius * thrown.size * t.float(.kickThrow)
-            * (1 - min(max(giveWay, 0), 1))
+            * (1 - yielded) * lift
         guard most > 0 else { return .zero }
         let next = thrown.age + dt
         let now = Self.given(next)

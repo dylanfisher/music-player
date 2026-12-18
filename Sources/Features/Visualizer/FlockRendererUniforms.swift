@@ -400,7 +400,8 @@ extension FlockRenderer {
         uniforms.organicD.w = fieldShare
         uniforms.breath = pulseBreath.uniform(
             breath: direction?.breath ?? .zero, giveWay: fieldShare, dt: dt)
-        uniforms.kickThrow = kickPush.thrown.uniform(dt: dt, tuning: t, giveWay: fieldShare)
+        uniforms.kickThrow = kickPush.thrown.uniform(
+            dt: dt, tuning: t, giveWay: fieldShare, lift: direction?.kickThrowLift ?? 1)
         if let direction {
             kickPush.travel.start(
                 size: direction.kickWave, lever: t.float(.kickThrow), frame: direction.hitTravel,

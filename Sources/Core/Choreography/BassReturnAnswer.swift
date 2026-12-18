@@ -45,10 +45,13 @@ extension SongPlan {
 /// The beats after a bass return's beat (ADR 0437), where the kick pushes harder, as after a
 /// drop's burst (`AfterDrop`) but for half as long and at most `SongPlan.bassReturnSizes`'
 /// top: a share falling from the return's size to 0 over `beats`, smooth at both ends, and the
-/// light lifted by `light` of it, eased in over `lightInBeats`.
+/// light lifted by `light` of it, eased in over `lightInBeats`. The kick's throw, which moves
+/// each particle its own way (ADR 0438), is lifted by `throwLift` of the share, so the return
+/// reads in the body's grain rather than as the wave's swell of the whole cloud (ADR 0450).
 struct BassReturnLift {
     static let beats: Float = 8
     static let light: Float = 0.25
+    static let throwLift: Float = 5
     static let lightInBeats: Float = 0.5
 
     /// A return the plan fired this step, waiting for the drums' stage to answer it.
@@ -72,6 +75,9 @@ struct BassReturnLift {
     }
 
     var share: Float { size * (1 - TrackCharacter.smooth(beatsSince, 0...Self.beats)) }
+
+    /// What the kick's throw is multiplied by.
+    var throwFactor: Float { 1 + Self.throwLift * share }
 
     /// What the light is multiplied by.
     var lightLift: Float {
@@ -108,6 +114,7 @@ extension Director {
         }
         direction.kick = max(direction.kick, afterDrop.kick)
         direction.light *= afterDrop.bassReturn.lightLift
+        direction.kickThrowLift = afterDrop.bassReturn.throwFactor
         direction.bassReturn = started ? afterDrop.bassReturn.size : 0
         return started
     }

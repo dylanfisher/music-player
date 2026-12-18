@@ -1047,7 +1047,10 @@ answers that vary in kind, place and size from note to note, where ADR 0441's fo
 still read as one row of punches. Piano built (ADR 0450): each note's place spread in two
 dimensions by a seeded draw inside the box its diagonal place spans, its kind by its character (a chord
 or a soft note swells, a loud lone note punches), its size 0.4 to 1.05 by its strength; for
-the owner to judge live.
+the owner to judge live. Bass return built (ADR 0450): at Chubrub the look had just changed to
+a field form, to which the kick's throw gave way whole; after a return the throw is lifted by
+1 plus 5 times the return's share and crosses a field that much more, each particle its own
+way. A modest change in the strips; the owner judges it live.
 **The owner on the audition, 2026-12-18, after slices 1 and 2** (item 26): "the idea with the
 audition is that in audition mode the director stops changing scenes and major parameters.
 i want to be able to reroll major and minor paramaeters to quickly find combinations i
