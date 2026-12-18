@@ -18,12 +18,3 @@ package struct LookMiddle: Equatable, Sendable {
     /// orbs' arrangement and count, are its.
     var nearer: Look { share < 0.5 ? from : to }
 }
-
-extension Director {
-    /// The middle the audition asks the director to hold this frame, nil for none (ADR 0448).
-    /// While one is held the director makes no change of look of its own, and the panel's
-    /// fixed look waits; when the audition stops asking, the picture eases on from the middle.
-    package mutating func audition(middle: LookMiddle?) {
-        looks.asked = middle
-    }
-}

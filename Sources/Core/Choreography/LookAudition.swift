@@ -5,9 +5,13 @@ import Foundation
 /// keeps or rejects the one on screen. While it is on, the look's axes are fixed to the one
 /// rolled, as the panel fixes them, so the director's picks are held and its hold eases them;
 /// the other genes are the panel values the director moves around, eased here over the same
-/// time. The director still drives every value, and hits, bursts, comets and the camera's cuts
-/// run as they do. Leaving eases back to the director's look from when it began, then hands
-/// the panel's values on untouched. Never on, it hands them on untouched (rule 2).
+/// time, a key's change over N's beat (ADR 0449). The director makes no change of look, nor
+/// starts a macro-event or a field takeover, of its own meanwhile (`Director.audition`); it
+/// still drives every value, and hits, bursts, comets and the camera's cuts run as they do.
+/// A turns the mode on, holding the look on screen with no roll, and off (ADR 0449); R, G and
+/// a recall start it too. Leaving eases back to the director's look from when it began, then
+/// hands the panel's values on untouched. Never on, it hands them on untouched (rule 2). Each
+/// key but a scroll leaves a `caption` for the window's label.
 ///
 /// Kept looks recalled into two slots, A and B, give a look between them (ADR 0448): its
 /// numbers at the share from A to B, which scrolling moves and the audition eases, and its
@@ -16,14 +20,15 @@ import Foundation
 package struct LookAudition {
     /// A key the owner pressed.
     package enum Press: Sendable, Equatable {
-        /// R: a few genes moved a small step from the look on screen.
+        /// R, the minor roll: a few numbers moved a small step from the look on screen.
         case roll
-        /// G: a new formation or palette, and more genes moved further.
-        case rollFar
+        /// G, the major roll: a new formation or palette, sometimes other axes too.
+        case rollMajor
         /// Left and Right: the look rolled before or after the one on screen.
         case back, forward
-        /// L: back to the director's look.
-        case leave
+        /// A: the mode on, holding the look on screen as it is, or off, back to the director's
+        /// look (ADR 0449).
+        case toggle
         /// 1 to 9: a kept look into the slot filled longer ago.
         case recall(Recalled)
         /// Scrolling: the share between A and B moved by this much.
@@ -32,15 +37,16 @@ package struct LookAudition {
         case middleKind
     }
 
-    /// A kept look recalled: the name of its keep's folder, its genes, and what the director's
-    /// log calls it.
+    /// A kept look recalled: the name of its keep's folder, its genes, what the director's
+    /// log calls it, and what the window's label does, its track and the time into it.
     package struct Recalled: Sendable, Equatable {
         package var keep: String
         package var genes: LookGenes
         package var label: String
+        package var title: String
 
-        package init(keep: String, genes: LookGenes, label: String) {
-            (self.keep, self.genes, self.label) = (keep, genes, label)
+        package init(keep: String, genes: LookGenes, label: String, title: String) {
+            (self.keep, self.genes, self.label, self.title) = (keep, genes, label, title)
         }
     }
 
@@ -55,14 +61,16 @@ package struct LookAudition {
         -deltaY / (precise ? 400 : 10)
     }
 
-    /// How many genes R moves, and how many of the rest G moves beside its formation or palette.
+    /// How many numbers R moves.
     static let rollGenes = 3
-    static let farRollGenes = 8
-    /// The chance G changes the palette with its formation, the palette alone instead, and the
-    /// camera's move too.
-    static let farPaletteShare: Float = 0.4
-    static let farPaletteOnlyShare: Float = 0.25
-    static let farCameraShare: Float = 0.3
+    /// The chance G changes the palette with its formation, and the palette alone instead, so
+    /// it always changes one of the two (ADR 0449).
+    static let majorPaletteShare: Float = 0.4
+    static let majorPaletteOnlyShare: Float = 0.25
+    /// The chance G changes each of the other axes besides.
+    static let majorOthers: [(Tune, Float)] = [
+        (.cameraMove, 0.3), (.brightnessLaw, 0.3), (.orbArrangement, 0.25), (.orbCount, 0.25),
+    ]
 
     /// The looks rolled this session, the first the look on screen when it began.
     private(set) var rolls: [LookGenes] = []
@@ -90,6 +98,10 @@ package struct LookAudition {
     package private(set) var kind = LookMiddle.Kind.blend
     /// Whether a scroll that moves nothing has said why since the last press.
     private var saidScroll = false
+    /// The label for the window after the last key but a scroll, and how many there have been,
+    /// so the window shows each once (ADR 0449).
+    package private(set) var caption: LookCaption?
+    package private(set) var captions = 0
 
     package init() {}
 
@@ -130,16 +142,20 @@ package struct LookAudition {
         if case .scroll(let change) = press { return scroll(change) }
         saidScroll = false
         switch press {
-        case .roll, .rollFar:
+        case .roll, .rollMajor:
             if !isOn { enter(base: base, look: look, seed: seed) }
-            let far = press == .rollFar
+            let major = press == .rollMajor
             // From the look on screen, a middle's too.
             let from = onScreen!
-            let next = Self.rolled(
-                from, far: far, step: base[far ? .farRollStep : .rollStep], random: &random)
+            let next = Self.rolled(from, major: major, step: base[.rollStep], random: &random)
             rolls.append(next)
             showsMiddle = false
             show(rolls.count - 1)
+            let roll = rolls.count - 1
+            tell(
+                major
+                    ? LookCaption.major(roll: roll, from: from, to: next)
+                    : .minor(roll: roll, from: from, to: next))
             let moved = Tune.genes.filter { next[$0] != from[$0] }
             return "audition: look \(rolls.count - 1), "
                 + moved.map { "\($0.rawValue) \(TuningValues.text(next[$0], of: $0))" }
@@ -150,6 +166,7 @@ package struct LookAudition {
             let step = showsMiddle ? 0 : (press == .back ? -1 : 1)
             showsMiddle = false
             show(min(max(index + step, 0), rolls.count - 1))
+            tell(.step(roll: index, of: rolls.count - 1, genes: rolls[index]))
             return "audition: look \(index) of \(rolls.count - 1)"
         case .recall(let recalled):
             if !isOn { enter(base: base, look: look, seed: seed) }
@@ -160,26 +177,37 @@ package struct LookAudition {
             showsMiddle = true
             (share, shownShare) = (Double(slot), Double(slot))
             startEase()
-            let named = (0..<2).map { "\(Self.slotNames[$0]) \(slots[$0]?.label ?? "empty")" }
+            tell(.slots(slots, share: share, kind: kind, genes: onScreen!))
+            let named = (0..<2).map {
+                "\(Self.slotNames[$0]) \(slots[$0]?.label ?? Self.emptySlot)"
+            }
             return "audition: " + named.joined(separator: ", ")
         case .middleKind:
             guard isOn else { return Self.notOn }
             kind = kind == .blend ? .mingle : .blend
+            tell(.slots(slots, share: share, kind: kind, genes: onScreen!))
             return kind == .blend
                 ? "audition: the middle blends A and B"
                 : "audition: the middle mingles A and B, each particle steering by one"
         case .scroll: preconditionFailure("taken above")
-        case .leave:
-            guard isOn else { return Self.notOn }
+        case .toggle:
+            guard isOn else {
+                enter(base: base, look: look, seed: seed)
+                tell(.on(look))
+                return "audition: on, holding the look on screen"
+            }
             isOn = false
             leaving = true
             startEase()
+            tell(.off(entered!))
             return "audition: back to the director's look"
         }
     }
 
-    static let notOn = "no audition: R, G or 1 to 9 starts one"
+    static let notOn = "no audition: A, R, G or 1 to 9 starts one"
     static let slotNames = ["A", "B"]
+    /// What the log and the label call a slot not filled.
+    static let emptySlot = "empty"
 
     /// Moves the share scrolled to by `change`, within 0 to 1; once until the next press, says
     /// why a scroll moves nothing.
@@ -213,6 +241,11 @@ package struct LookAudition {
         startEase()
     }
 
+    private mutating func tell(_ caption: LookCaption) {
+        self.caption = caption
+        captions += 1
+    }
+
     private mutating func startEase() {
         from = shown
         progress = 0
@@ -221,8 +254,9 @@ package struct LookAudition {
 
     /// The values a frame draws with, from the panel's `base`, `dt` after the last frame on a
     /// beat of `beatSeconds`: `base` itself while the mode is off and done leaving. The
-    /// numbers ease over the time the director's hold eases the axes in: a bar, at least Look
-    /// Ease's floor (`LookEase`).
+    /// numbers ease over the time the director's hold eases the axes in: a key's change over
+    /// N's beat (`LookEase.handBeats`, ADR 0449); leaving over a bar, at least Look Ease's
+    /// floor (`LookEase`).
     package mutating func values(over base: TuningValues, dt: Float, beatSeconds: Float)
         -> TuningValues
     {
@@ -236,8 +270,11 @@ package struct LookAudition {
         let goal = leaving ? LookGenes.of(base, look: entered) : onScreen!
         if easing {
             let lever = base.float(.lookEase)
-            let seconds = LookEase.floored(
-                Float(Director.barBeats) * beatSeconds, beat: beatSeconds, lever: lever)
+            let seconds =
+                leaving
+                ? LookEase.floored(
+                    Float(Director.barBeats) * beatSeconds, beat: beatSeconds, lever: lever)
+                : LookEase.handBeats * beatSeconds
             progress = min(progress + dt / max(seconds, .leastNonzeroMagnitude), 1)
             let share = Double(LookEase.share(progress, slow: lever > 0))
             for tune in Tune.genes where !Tune.lookAxes.contains(tune) {
@@ -259,24 +296,27 @@ package struct LookAudition {
         return values
     }
 
-    /// `genes` rolled: R moves `rollGenes` of the numbers and the lesser axes by up to `step`
-    /// of each one's band; G gives a new formation, or palette, or both, sometimes a new
-    /// camera move, and moves `farRollGenes` of the rest by up to `step`. Each value stays in
-    /// its gene's band; one outside it, as the panel may hold, comes into it.
+    /// `genes` rolled (ADR 0449): R, the minor roll, moves `rollGenes` of the numbers by up to
+    /// `step` of each one's band and never an axis; G, the major roll, gives a new formation,
+    /// or palette, or both, and each other axis by its chance, and never moves a number. Each
+    /// value stays in its gene's band; one outside it, as the panel may hold, comes into it.
     static func rolled(
-        _ genes: LookGenes, far: Bool, step: Double, random: inout SeededRandom
+        _ genes: LookGenes, major: Bool, step: Double, random: inout SeededRandom
     ) -> LookGenes {
         var next = genes
-        var pool = Tune.genes.filter { ![.formation, .palette, .cameraMove].contains($0) }
-        if far {
+        if major {
             let draw = random.next()
-            if draw >= farPaletteOnlyShare { next = moved(next, .formation, step, &random) }
-            if draw < farPaletteOnlyShare + farPaletteShare {
+            if draw >= majorPaletteOnlyShare { next = moved(next, .formation, step, &random) }
+            if draw < majorPaletteOnlyShare + majorPaletteShare {
                 next = moved(next, .palette, step, &random)
             }
-            if random.next() < farCameraShare { next = moved(next, .cameraMove, step, &random) }
+            for (tune, share) in majorOthers where random.next() < share {
+                next = moved(next, tune, step, &random)
+            }
+            return next
         }
-        for _ in 0..<(far ? farRollGenes : rollGenes) {
+        var pool = Tune.genes.filter { !Tune.lookAxes.contains($0) }
+        for _ in 0..<rollGenes {
             let tune = pool.remove(at: min(Int(random.next() * Float(pool.count)), pool.count - 1))
             next = moved(next, tune, step, &random)
         }

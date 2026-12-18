@@ -84,10 +84,11 @@ import Testing
     @Test func theAuditionsKeys() {
         let key = VisualizerView.key
         #expect(key("r", []) == .roll)
-        #expect(key("G", [.shift]) == .rollFar)
+        #expect(key("G", [.shift]) == .rollMajor)
         #expect(key("y", []) == .keep)
         #expect(key("x", []) == .reject)
-        #expect(key("l", []) == .leaveAudition)
+        #expect(key("A", [.shift]) == .audition)
+        #expect(key("l", []) == nil)
         #expect(key("\u{F702}", [.function, .numericPad]) == .back)
         #expect(key("\u{F703}", [.function, .numericPad]) == .forward)
         #expect(key("\u{F703}", [.function, .command]) == nil)
@@ -97,6 +98,25 @@ import Testing
         #expect(key("9", [])?.recall == 9)
         #expect(key("5", [.command]) == nil)
         #expect(key("0", []) == nil)
+    }
+
+    /// The audition's label never shows where looks aren't auditioned, outside a development
+    /// build or under `--home` (ADR 0449), and isn't one the view's keys can go to. Fails if
+    /// the view shows a label without asking whether it auditions.
+    @Test func theAuditionsLabelShowsOnlyWhereLooksAreAuditioned() async throws {
+        let visualizer = Visualizer(
+            playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(), saveTuning: { _ in },
+            settings: nil)
+        _ = try await shown(visualizer)
+        defer { visualizer.window?.close() }
+        let view = try #require(visualizer.window?.contentView as? VisualizerView)
+        let caption = LookCaption(lines: ["Lattice · Ember · Orbit", "kept"])
+        view.show(caption)
+        #expect(view.captionShown == nil)
+        view.auditions = true
+        view.show(caption)
+        #expect(view.captionShown == caption.text)
+        #expect(visualizer.window?.firstResponder === view)
     }
 
     @Test func holdingDEndsWhenTheViewLosesFocusOrTheWindowOrAppResigns() async throws {

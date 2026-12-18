@@ -74,6 +74,10 @@ struct FrameReport: Sendable {
     var particles: Int
     /// Nil while the panel is closed.
     var panel: Panel?
+    /// The audition's label for the window, and how many it has made, so main shows each once
+    /// (ADR 0449).
+    var caption: LookCaption?
+    var captions = 0
 }
 
 /// The flock's frames (ADR 0278): the renderer, with its director, the audio analysis, the
@@ -201,8 +205,9 @@ final class FlockFrames: RenderBody {
             case .fire(let event): renderer.fire(event)
             case .nextLook: renderer.nextLook()
             case .audition(let press):
-                // The mode holds the director's pick; with the director off there's none.
-                guard tuning.isOn(.director) || press == .leave else {
+                // The mode holds the director's pick; with the director off there's none, and
+                // A only turns a mode left on off.
+                guard tuning.isOn(.director) || press == .toggle && audition.isOn else {
                     // A scroll comes as many events: it says nothing.
                     if case .scroll = press { continue }
                     renderer.note(LookAudition.directorOff)
@@ -262,7 +267,7 @@ final class FlockFrames: RenderBody {
         // The audition's look over the panel's values; with it off, the panel's own.
         renderer.tuning = audition.values(
             over: tuning, dt: dt, beatSeconds: renderer.director.clock.beatSeconds)
-        renderer.director.audition(middle: audition.middle)
+        renderer.director.audition(audition)
         if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
         let sample = gpuTimes.sample
         gpuSeconds = sample?.seconds
@@ -367,7 +372,8 @@ final class FlockFrames: RenderBody {
         FrameReport(
             now: now, nominalSeconds: nominalSeconds, stats: model.stats, features: features,
             particles: renderer.particleCount,
-            panel: panel ? self.panel : nil)
+            panel: panel ? self.panel : nil, caption: audition.caption,
+            captions: audition.captions)
     }
 
     /// Builds the particles again when the Particles parameter asks for another count.

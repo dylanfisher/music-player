@@ -189,7 +189,8 @@ public final class Visualizer {
 
     /// Y and X in the window (ADR 0447): keeps the next frame drawn, with the look auditioned
     /// on it and the values it was drawn with, as a keep with `verdict` in the keeps' folder,
-    /// without pausing the song. The director's log says where it went, or why there's none.
+    /// without pausing the song. The director's log says where it went, or why there's none,
+    /// and the window's label says "kept" or "rejected" once it is saved (ADR 0449).
     func keepLook(_ verdict: LookKeep.Verdict) {
         guard let view = controller?.view else { return }
         guard let keeps = snapshots?.keeps else { return view.note(VisualizerView.noAudition) }
@@ -217,6 +218,7 @@ public final class Visualizer {
                     switch saved {
                     case .success(let folder):
                         view.note("look \(verdict.rawValue) in \(folder.path)")
+                        view.show(.verdict(verdict, genes: genes))
                     case .failure(let error): view.note("couldn't save the keep: \(error)")
                     }
                 }
@@ -249,7 +251,8 @@ public final class Visualizer {
                     return view.note("no recall: the keep \(name) has \(error)")
                 }
                 let recalled = LookAudition.Recalled(
-                    keep: name, genes: genes, label: Self.label(number, keep, name))
+                    keep: name, genes: genes, label: Self.label(number, keep, name),
+                    title: Self.title(keep, name))
                 view.audition(.recall(recalled))
             }
         }
@@ -258,9 +261,16 @@ public final class Visualizer {
     /// What the director's log calls a recalled keep: its key, the track and the time into it,
     /// and its folder.
     static func label(_ number: Int, _ keep: LookKeep, _ name: String) -> String {
-        guard let track = keep.snapshot.track else { return "\(number) (\(name))" }
+        guard keep.snapshot.track != nil else { return "\(number) (\(name))" }
+        return "\(number), \(title(keep, name)) (\(name))"
+    }
+
+    /// What the window's label calls a recalled keep (ADR 0449): the track and the time into
+    /// it, or with no track its folder.
+    static func title(_ keep: LookKeep, _ name: String) -> String {
+        guard let track = keep.snapshot.track else { return name }
         let time = track.seconds.map { String(format: " %d:%02d", Int($0) / 60, Int($0) % 60) }
-        return "\(number), \(track.title)\(time ?? "") (\(name))"
+        return track.title + (time ?? "")
     }
 
     /// Notes where a snapshot went, or shows why it didn't save.

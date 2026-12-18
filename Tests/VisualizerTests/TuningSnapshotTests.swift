@@ -187,6 +187,9 @@ import Testing
         try await harness.tick(4)
         try harness.press("r", in: view)
         try await harness.tick(2)
+        // The label names the roll (ADR 0449).
+        #expect(
+            view.captionShown?.contains("roll 1 · minor: ") == true, "\(view.captionShown ?? "")")
         try harness.press("y", in: view)
         let keeps = harness.folder.deletingLastPathComponent().appendingPathComponent(
             "visualizer-keeps", isDirectory: true)
@@ -202,6 +205,9 @@ import Testing
         let keep = try LookKeep.decoded(
             Data(contentsOf: folder.appendingPathComponent(VisualizerSnapshots.keepName)))
         #expect(keep.verdict == .kept)
+        // The label says so once the keep is saved, after a turn of main.
+        try await harness.tick(2)
+        #expect(view.captionShown?.hasSuffix("\nkept") == true, "\(view.captionShown ?? "")")
         #expect(keep.snapshot.track?.path == "/m/a.flac")
         let genes = try keep.look()
         let drawn = Dictionary(

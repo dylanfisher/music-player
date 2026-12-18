@@ -1002,7 +1002,11 @@ item's results:
     and 2 lack genes added since (Tracers, and in round 1 the fine structure, focal shell and
     filaments), so they seed none. Slice 2, two slots and the middle (ADR 0448): 1 to 9 recall
     the nine newest looks kept into A or B, scrolling eases the share between them, W makes
-    the middle a blend or a mingle, and a keep of a middle records its parents.
+    the middle a blend or a mingle, and a keep of a middle records its parents. The owner's
+    notes of 2026-12-18 (ADR 0449): the mode holds the director (no change of look, macro-event
+    or field takeover of its own), G is the major roll and R the minor, a key's look lands over
+    N's beat, A turns the mode on (holding what is on screen) and off in place of L, and each
+    key shows a label at the top left for 3 s.
 27. **The flock as a medium: slice 1 built for the kick, off by default, the owner to try it
     live.** Asked for by the owner on 2026-12-17 ("i like all 3 of these", "i also like phases
     of matter"): hits that travel through the body, a flock that holds itself together, bonds
@@ -3065,7 +3069,8 @@ and `field-after/`.
          jumps in a frame; one seed gives one sequence of rolls; a keep read back gives the
          same look. As built: the first R or G starts the mode and L leaves it; the keeps'
          folder is the proposal above, taken without waiting for the owner; the note on a
-         keep is left for later; the step's sizes are Roll Step and Far Roll Step.
+         keep is left for later; the step's sizes are Roll Step and Far Roll Step. Amended
+         by ADR 0449: A in place of L, G major only, no Far Roll Step.
       2. **Two slots and the middle: built (ADR 0448).** 1 to 9, the share by scrolling, W.
          A keep of a middle records its parents. Tests: share 0 and 1 are the parents
          exactly; the share eases. As built: 1 is the newest keep kept, and each recall names
@@ -3073,6 +3078,14 @@ and `field-after/`.
          constant; numbers mix by the share, the axes are the nearer parent's; the director
          holds the middle as a change from A to B stopped at the share and makes no change of
          its own meanwhile; K during an audition now records the audition's values.
+      2b. **The owner's notes on slices 1 and 2: built (ADR 0449).** In the mode the director
+         makes no change of look and starts no macro-event or field takeover; hits, bursts, a
+         drop's move, the camera's cuts and the directed values run. G changes the formation
+         or palette and sometimes the other axes, never a number; R three numbers, never an
+         axis. A key's look lands over N's beat, unfloored; leaving keeps its bar. A turns the
+         mode on with no roll and off; R, G and 1 to 9 still start it. A label at the top left
+         names the scene and what the key did, 3 s then a 0.5 s fade. The panel shows no
+         switch: the mode's state lives in the frames.
       3. **Breeding.** H. Tests: every gene of a bred look is one parent's but the one
          rolled; one seed gives one child.
       4. **What reads the keeps.** `./scripts/visualizer-looks --unreviewed` and `--mark`,

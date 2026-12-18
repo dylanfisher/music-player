@@ -186,7 +186,8 @@ extension Director {
     }
 
     /// Steps the field takeover (ADR 0257) and writes its frame to `direction`. None starts,
-    /// and none shakes on its bars, while the cadence holds; a macro-event takes its chance.
+    /// and none shakes on its bars, while the cadence holds; a macro-event, and the audition's
+    /// mode (ADR 0449), take its chance.
     mutating func stepField(
         _ direction: inout Direction, began: Bool, phrase: Bool?, kicked: Bool, beat: Float,
         dt: Float, base: TuningValues
@@ -197,7 +198,8 @@ extension Director {
                 kicked: kicked, calm: shown.calm, drive: drive, hardness: shown.hardness,
                 isIdle: isIdle, blocked: holdsCadence(direction) || holdsLook, dt: dt,
                 phraseDownbeat: phrase),
-            chance: macro.isActive ? 0 : orchestrator.current(base: base).fieldTakeovers,
+            chance: macro.isActive || looks.auditioned
+                ? 0 : orchestrator.current(base: base).fieldTakeovers,
             excitement: base.float(.fieldExcitement))
         if let text = excited.note { note(text) }
         direction.field = excited.frame

@@ -27,7 +27,7 @@ import Testing
     }
 
     static func recalled(_ genes: LookGenes, _ name: String) -> LookAudition.Press {
-        .recall(.init(keep: name, genes: genes, label: name))
+        .recall(.init(keep: name, genes: genes, label: name, title: name))
     }
 
     /// An audition with A and B recalled and eased in, B on screen.
@@ -118,7 +118,7 @@ import Testing
             for _ in 0..<frames {
                 let values = audition.values(
                     over: TuningValues(), dt: dt, beatSeconds: director.clock.beatSeconds)
-                director.audition(middle: audition.middle)
+                director.audition(audition)
                 let features = shaping.features(
                     live: TestPattern.at(time), mode: .live, smoothingSeconds: 0,
                     dt: Double(dt))

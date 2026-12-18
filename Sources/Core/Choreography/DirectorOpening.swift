@@ -43,7 +43,8 @@ extension Director {
     /// cadence takes it up.
     @inline(never) mutating func reaimOpening(planning: Bool, beat: Float, base: TuningValues) {
         guard let opening else { return }
-        guard looks.changes == opening.change, looks.progress < 1 else {
+        // In the audition's mode the look is the owner's (ADR 0449).
+        guard looks.changes == opening.change, looks.progress < 1, !looks.auditioned else {
             self.opening = nil
             return
         }

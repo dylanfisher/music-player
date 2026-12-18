@@ -274,10 +274,14 @@ orbs. Each is picked separately.</p>
         slow music.</li>
       <li><b>A cast for each track</b> <span class="lever off">off by default</span>: when
         on, a track keeps to 4 formations, 2 palettes and 2 camera moves.</li>
-      <li><b>Auditioning looks</b> (development build only): R and G roll a look, which
-        holds the director's pick as fixing the look in the panel does. The director still
-        moves every value around the rolled ones and fires every event. Y and X keep or reject
-        the look on screen, and L eases back to the director's look. A keep changes nothing in
+      <li><b>Auditioning looks</b> (development build only): A turns the mode on, holding
+        the look on screen, and off, easing back to the director's look. In the mode the
+        director changes no look and starts no macro-event or field takeover of its own; it
+        still moves every value around the held ones and fires hits, bursts, comets and camera
+        cuts. G rolls the major axes (formation or palette, sometimes the camera move, the
+        brightness law, the orbs), R three of the numbers; each lands over a beat. A label at
+        the top left names the scene and what the key did for 3 s (ADR 0449). Y and X keep or
+        reject the look on screen. A keep changes nothing in
         the director until an agent promotes it (ADR 0447). 1 to 9 recall the newest keeps
         into two slots, A and B; scrolling moves the share between them. The director then
         shows a change from A to B stopped at the share, blended or, after W, mingled, and
@@ -496,7 +500,9 @@ tied to a part of the sound, populations that chase and flee, memory in the spac
 anticipation.</div>
 <div class="note"><b>An evolving director style</b> (plan item 25) is not built.</div>
 <div class="note"><b>Auditioning looks</b> (plan item 26): rolling and keeping are built
-(ADR 0447), and two slots with the middle between them (ADR 0448). Not built: breeding, and
+(ADR 0447), two slots with the middle between them (ADR 0448), and the owner's notes: the
+mode holds the director, G major and R minor, fast rolls, the A switch and the label
+(ADR 0449). Not built: breeding, and
 the director reading the keeps.</div>
 <div class="note"><b>Stale text in the code:</b> the help for Camera cuts describes an older
 model; the cast's notes say "4 formations" in one place and "3 or 4" in another.</div>
@@ -504,7 +510,7 @@ model; the cast's notes say "4 formations" in one place and "3 or 4" in another.
 records in <code>docs/decisions/</code> (0274 the deep map, 0313 the score, 0426 soft visits,
 0433 swimmers, 0434 trails, 0438 the picture follows the music, 0440 swimmers feel the
 body, 0442 the snare throws a part of the body, 0444 more ways to show stereo, 0447 auditioning looks,
-0448 two slots and the middle).</p>
+0448 two slots and the middle, 0449 the audition holds the director).</p>
 </main>
 </body>
 </html>

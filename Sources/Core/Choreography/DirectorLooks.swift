@@ -10,14 +10,14 @@ extension Director {
     /// from `recalling` (`LookDirector.change`). It draws from `stream` where given, a
     /// section's own, and leaves the director's draws as they were. A change the director
     /// doesn't cut on purpose, nor N's, lasts at least Look Ease's floor (`LookEase`). While
-    /// the audition holds a middle (ADR 0448) nothing changes.
+    /// the audition is on (ADR 0449) or holds a middle (ADR 0448) nothing changes.
     @discardableResult mutating func changeLook(
         _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
         takeover: Bool? = nil, hidden: Bool = false, among: [Formation]? = nil,
         outside: Bool = false, massed: Bool = false, mingle: Bool = false,
         recalling: Look? = nil, stream: SeededRandom? = nil
     ) -> Bool {
-        if looks.middle != nil { return false }
+        if looks.middle != nil || looks.auditioned { return false }
         var next = picker(looks, measured: character.isMeasured, base: base)
         var draws = stream ?? random
         let seconds =
@@ -65,11 +65,15 @@ extension Director {
     func lookEase(_ base: TuningValues) -> Float { base.float(.lookEase) }
 
     /// Takes the panel's fixed axes over `seconds`, at least Look Ease's floor, where they
-    /// differ from the look's. Each step, so the ease's curve follows Look Ease at once. A
-    /// middle the audition asks for is held in their place (ADR 0448).
+    /// differ from the look's; while the audition is on, a key's look, over N's beat
+    /// (ADR 0449). Each step, so the ease's curve follows Look Ease at once. A middle the
+    /// audition asks for is held in their place (ADR 0448).
     mutating func holdFixedLook(over seconds: Float, base: TuningValues) {
         looks.slowStart = lookEase(base) > 0
-        let seconds = LookEase.floored(seconds, beat: clock.beatSeconds, lever: lookEase(base))
+        let seconds =
+            looks.auditioned
+            ? LookEase.handBeats * clock.beatSeconds
+            : LookEase.floored(seconds, beat: clock.beatSeconds, lever: lookEase(base))
         if looks.holdMiddle(over: seconds, random: &random) { return }
         if looks.hold(LookFrame.fixedLook(base), over: seconds, random: &random) {
             note("look: \(looks.look.description), from the panel")
@@ -83,7 +87,9 @@ extension Director {
         let mingle = mingleSeconds(
             hardCut: TrackCharacter.smooth(traits.hardness, LookDirector.hardCuts),
             beat: clock.beatSeconds, base: base)
-        changeLook(.hand, over: mingle ?? clock.beatSeconds, base: base, mingle: mingle != nil)
+        changeLook(
+            .hand, over: mingle ?? LookEase.handBeats * clock.beatSeconds, base: base,
+            mingle: mingle != nil)
     }
 
     /// How far the flock is gathered, dimmed and slowed for a drop, 0 to 1.

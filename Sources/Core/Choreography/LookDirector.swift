@@ -76,9 +76,11 @@ package struct LookDirector {
     /// changes side twice at the last step.
     var mingleTurns: Float = 0
     var mingleSideBars: Float = 0
-    /// The middle the audition asks for (`Director.audition(middle:)`, ADR 0448), the one held,
+    /// The middle the audition asks for (`Director.audition`, ADR 0448), the one held,
     /// and the shape at its share 0, A's.
     var asked: LookMiddle?
+    /// Whether the audition's mode is on (`Director.audition`, ADR 0449).
+    var auditioned = false
     private(set) var middle: LookMiddle?
     private var middleFrom = LookShape()
     /// The palette's change eases on its own, since two palettes are all the picture mixes: a

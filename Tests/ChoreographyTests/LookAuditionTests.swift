@@ -30,7 +30,12 @@ import Testing
         }
     }
 
-    /// The frames an ease takes at `beat`: a bar, at least Look Ease's floor.
+    /// The frames a key's look takes at `beat`: N's beat (ADR 0449).
+    static var rollFrames: Int {
+        Int((LookEase.handBeats * beat * fps).rounded(.up))
+    }
+
+    /// The frames leaving takes at `beat`: a bar, at least Look Ease's floor.
     static var easeFrames: Int {
         let seconds = LookEase.floored(
             Float(Director.barBeats) * beat, beat: beat, lever: Float(Tune.lookEase.defaultValue))
@@ -46,9 +51,9 @@ import Testing
             #expect(Self.run(&never, base, frames: 30).allSatisfy { $0 == base })
         }
         var audition = LookAudition()
-        _ = audition.press(.rollFar, base: Self.moved, look: .start, seed: 3)
+        _ = audition.press(.rollMajor, base: Self.moved, look: .start, seed: 3)
         _ = Self.run(&audition, Self.moved, frames: Self.easeFrames)
-        _ = audition.press(.leave, base: Self.moved, look: .start, seed: 3)
+        _ = audition.press(.toggle, base: Self.moved, look: .start, seed: 3)
         _ = Self.run(&audition, Self.moved, frames: Self.easeFrames + 1)
         #expect(!audition.isActive)
         #expect(Self.run(&audition, Self.moved, frames: 30).allSatisfy { $0 == Self.moved })
@@ -65,7 +70,7 @@ import Testing
         let base = TuningValues()
         for press in 0..<40 {
             let far = press % 3 == 2
-            _ = audition.press(far ? .rollFar : .roll, base: base, look: .start, seed: seed)
+            _ = audition.press(far ? .rollMajor : .roll, base: base, look: .start, seed: seed)
             let (before, after) = (audition.rolls[audition.index - 1], audition.rolls.last!)
             let changed = Tune.genes.filter { before[$0] != after[$0] }
             #expect(!changed.isEmpty)
@@ -85,21 +90,23 @@ import Testing
     }
 
     /// A roll eases in: no number steps further in a frame than the ease's steepest share of
-    /// its move, and it arrives in about a bar. The axes go to the roll at once, for the
-    /// director's hold to ease (below). Leaving eases the numbers back the same way while the
+    /// its move, and it arrives in N's beat (ADR 0449). The axes go to the roll at once, for
+    /// the director's hold to ease (below). Leaving eases the numbers back over a bar while the
     /// axes hold the director's look from before. Fails if a roll or leaving lands in a frame.
+    /// G then four Rs before a frame, so the axes and a dozen numbers move in one ease.
     @Test func aRollNeverJumpsInAFrame() {
         var audition = LookAudition()
         let base = Self.moved
         let look = Look(
             formation: .sheets, palette: .ember, law: .even, camera: .orbit, arrangement: .ring,
             orbs: 3)
-        _ = audition.press(.rollFar, base: base, look: look, seed: 11)
+        _ = audition.press(.rollMajor, base: base, look: look, seed: 11)
+        for _ in 0..<4 { _ = audition.press(.roll, base: base, look: look, seed: 11) }
         let start = audition.rolls[0].applied(to: base)
-        let rolled = audition.rolls[1]
-        let frames = Self.run(&audition, base, frames: Self.easeFrames + 2)
+        let rolled = audition.rolls.last!
+        let frames = Self.run(&audition, base, frames: Self.rollFrames + 2)
         // Smootherstep's steepest slope is 15/8.
-        let steepest = 15.0 / 8 / Double(Self.easeFrames)
+        let steepest = 15.0 / 8 / Double(Self.rollFrames)
         for tune in Tune.genes where !Tune.lookAxes.contains(tune) {
             let move = abs(rolled[tune] - start[tune])
             var last = start[tune]
@@ -111,31 +118,34 @@ import Testing
             }
             #expect(frames.last![tune] == rolled[tune])
             if move > 10 * tune.resolution {
-                #expect(abs(frames[Self.easeFrames / 2][tune] - start[tune]) < move * 0.75)
+                #expect(abs(frames[Self.rollFrames / 2][tune] - start[tune]) < move * 0.75)
             }
         }
         for tune in Tune.lookAxes { #expect(frames[0][tune] == rolled[tune]) }
 
-        _ = audition.press(.leave, base: base, look: look, seed: 11)
+        _ = audition.press(.toggle, base: base, look: look, seed: 11)
         let leaving = Self.run(&audition, base, frames: Self.easeFrames + 1)
         let entered = LookGenes.of(base, look: look)
         for tune in Tune.lookAxes {
             let held = leaving.prefix(Self.easeFrames - 1)
             #expect(held.allSatisfy { $0[tune] == entered[tune] }, "\(tune)")
         }
+        let leavingSteepest = 15.0 / 8 / Double(Self.easeFrames)
         for tune in Tune.genes where !Tune.lookAxes.contains(tune) {
             let move = abs(rolled[tune] - base[tune])
             var last = rolled[tune]
             for values in leaving {
-                #expect(abs(values[tune] - last) <= move * steepest * 1.05 + tune.resolution)
+                #expect(
+                    abs(values[tune] - last) <= move * leavingSteepest * 1.05 + tune.resolution)
                 last = values[tune]
             }
         }
         #expect(leaving.last == base)
     }
 
-    /// The director takes a far roll's axes over its hold, not in a frame: the look the frame
-    /// after shows has barely begun its change, which lasts at least a bar.
+    /// The director takes a major roll's axes over its hold, not in a frame: the look the
+    /// frame after shows has barely begun its change, which lasts N's beat (ADR 0449), and is
+    /// done a beat on.
     @Test func theDirectorEasesARollsAxes() {
         var director = Director(seed: 5)
         var shaping = AudioShaping()
@@ -148,14 +158,23 @@ import Testing
         }
         for index in 0..<240 { step(TuningValues(), at: Double(index) / 60) }
         _ = audition.press(
-            .rollFar, base: TuningValues(), look: director.lookStatus.look, seed: 9)
-        let values = audition.values(
-            over: TuningValues(), dt: dt, beatSeconds: director.clock.beatSeconds)
-        step(values, at: 4)
+            .rollMajor, base: TuningValues(), look: director.lookStatus.look, seed: 9)
+        @discardableResult func frame(at time: Double) -> TuningValues {
+            let values = audition.values(
+                over: TuningValues(), dt: dt, beatSeconds: director.clock.beatSeconds)
+            director.audition(audition)
+            step(values, at: time)
+            return values
+        }
+        let values = frame(at: 4)
         let status = director.lookStatus
         #expect(status.look == LookFrame.fixedLook(values))
         #expect(status.progress < 0.05)
-        #expect(status.change.seconds >= Float(Director.barBeats) * director.clock.beatSeconds)
+        let beat = director.clock.beatSeconds
+        #expect(status.change == .ease(seconds: LookEase.handBeats * beat))
+        let frames = Int((LookEase.handBeats * beat * Self.fps).rounded(.up)) + 1
+        for index in 1...frames { frame(at: 4 + Double(index) / 60) }
+        #expect(director.lookStatus.progress == 1)
     }
 
     /// One seed gives one sequence of rolls, and another seed another; Left and Right step
@@ -163,7 +182,7 @@ import Testing
     @Test func oneSeedGivesOneSequence() {
         func rolls(_ seed: UInt32) -> [LookGenes] {
             var audition = LookAudition()
-            for press: LookAudition.Press in [.roll, .rollFar, .roll, .roll, .rollFar] {
+            for press: LookAudition.Press in [.roll, .rollMajor, .roll, .roll, .rollMajor] {
                 _ = audition.press(press, base: TuningValues(), look: .start, seed: seed)
             }
             return audition.rolls
@@ -199,7 +218,7 @@ import Testing
     @Test func aKeepReadBackGivesTheSameLook() throws {
         var audition = LookAudition()
         let base = Self.moved
-        for press: LookAudition.Press in [.rollFar, .roll, .roll] {
+        for press: LookAudition.Press in [.rollMajor, .roll, .roll] {
             _ = audition.press(press, base: base, look: .start, seed: 13)
         }
         let drawn = Self.run(&audition, base, frames: Self.easeFrames + 1).last!
@@ -231,6 +250,149 @@ import Testing
         old.tuning.removeAll { $0.name == Tune.filaments.rawValue }
         #expect(throws: LookGenes.Missing(genes: [Tune.filaments.rawValue])) {
             try LookKeep.seeded(from: old, verdict: .kept)
+        }
+    }
+
+    /// G, the major roll, always changes an axis and never a number; R, the minor roll, moves
+    /// numbers and never an axis (ADR 0449); over a few seeds G reaches every axis and R every
+    /// number. Fails if R moves a lesser axis, as before ADR 0449, or G never rolls one of
+    /// the other axes.
+    @Test func gIsMajorAndRIsMinor() {
+        let numbers = Set(Tune.genes).subtracting(Tune.lookAxes)
+        var (majors, minors) = (Set<Tune>(), Set<Tune>())
+        for seed in 0..<4 as Range<UInt32> {
+            var audition = LookAudition()
+            for press in 0..<120 {
+                let major = press % 2 == 1
+                _ = audition.press(
+                    major ? .rollMajor : .roll, base: TuningValues(), look: .start, seed: seed)
+                let (before, after) = (audition.rolls[audition.index - 1], audition.rolls.last!)
+                let changed = Set(Tune.genes.filter { before[$0] != after[$0] })
+                if major {
+                    #expect(!changed.isDisjoint(with: Tune.lookAxes), "seed \(seed)")
+                    #expect(changed.isDisjoint(with: numbers), "\(changed)")
+                    majors.formUnion(changed)
+                } else {
+                    #expect(!changed.isEmpty && changed.count <= LookAudition.rollGenes)
+                    #expect(changed.isDisjoint(with: Tune.lookAxes), "\(changed)")
+                    minors.formUnion(changed)
+                }
+            }
+        }
+        #expect(majors == Set(Tune.lookAxes))
+        #expect(minors == numbers, "\(numbers.subtracting(minors))")
+    }
+
+    /// A key's look lands in N's beat (ADR 0449): the numbers are the roll's a beat after R,
+    /// after G the axes at once, after a step back too; leaving still takes its bar. Fails if
+    /// a roll takes the bar-long ease of ADR 0447.
+    @Test func aRollLandsWithinABeat() {
+        var audition = LookAudition()
+        let base = Self.moved
+        _ = audition.press(.roll, base: base, look: .start, seed: 6)
+        let rolled = audition.rolls[1].applied(to: base)
+        #expect(Self.run(&audition, base, frames: Self.rollFrames + 1).last == rolled)
+        _ = audition.press(.back, base: base, look: .start, seed: 6)
+        let back = audition.rolls[0].applied(to: base)
+        #expect(Self.run(&audition, base, frames: Self.rollFrames + 1).last == back)
+        _ = audition.press(.toggle, base: base, look: .start, seed: 6)
+        let leaving = Self.run(&audition, base, frames: Self.rollFrames + 1)
+        #expect(audition.isActive && leaving.last != base)
+    }
+
+    /// The label after each key (ADR 0449): the scene, then what the key did; a minor roll
+    /// names the numbers it moved with their way, a major one the axes that changed with their
+    /// option, a middle both slots, the share and its kind, a keep its verdict. Fails if a
+    /// label names a number's way backwards, or a middle leaves out its share.
+    @Test func theLabelSaysWhatAKeyDid() {
+        let look = Look(
+            formation: .lattice, palette: .ember, law: .even, camera: .orbit, arrangement: .ring,
+            orbs: 3)
+        let from = LookGenes.of(TuningValues(), look: look)
+        let minor = from.with(.trailSeconds, 0.9).with(.flowScale, 0.7)
+        #expect(
+            LookCaption.minor(roll: 7, from: from, to: minor).lines == [
+                "Lattice · Ember · Orbit", "roll 7 · minor: flow scale down, trail length up",
+            ])
+        var helix = look
+        (helix.formation, helix.orbs) = (.helix, 6)
+        let major = LookGenes.of(TuningValues(), look: helix)
+        #expect(
+            LookCaption.major(roll: 8, from: from, to: major).lines == [
+                "Helix · Ember · Orbit", "roll 8 · major: formation Helix, orbs 6",
+            ])
+        let slots: [LookAudition.Recalled?] = [
+            .init(keep: "a", genes: from, label: "1", title: "Alphawave 7:24"),
+            .init(keep: "b", genes: major, label: "2", title: "Resist 1:32"),
+        ]
+        #expect(
+            LookCaption.slots(slots, share: 0.4, kind: .mingle, genes: from).lines[1]
+                == "A Alphawave 7:24 ↔ B Resist 1:32 · 40% · mingle")
+        #expect(
+            LookCaption.slots([slots[0], nil], share: 0, kind: .blend, genes: from).lines[1]
+                == "A Alphawave 7:24 · B empty")
+        #expect(
+            LookCaption.verdict(.kept, genes: from).lines == ["Lattice · Ember · Orbit", "kept"])
+        #expect(LookCaption.verdict(.rejected, genes: from).lines[1] == "rejected")
+    }
+
+    /// Every key of the audition but a scroll leaves a new label, entering by R included, and
+    /// a key while the mode is off leaves none. Fails if a key leaves the label before it.
+    @Test func eachKeyLeavesALabel() {
+        var audition = LookAudition()
+        func press(_ press: LookAudition.Press) -> Int {
+            _ = audition.press(press, base: TuningValues(), look: .start, seed: 2)
+            return audition.captions
+        }
+        #expect(press(.back) == 0)
+        let (a, b) = LookMiddleTests.parents
+        let keys: [LookAudition.Press] = [
+            .roll, .rollMajor, .back, .forward,
+            .recall(.init(keep: "a", genes: a, label: "1", title: "One 0:10")),
+            .recall(.init(keep: "b", genes: b, label: "2", title: "Two 0:20")), .middleKind,
+        ]
+        for (index, key) in keys.enumerated() { #expect(press(key) == index + 1, "\(key)") }
+        #expect(audition.caption?.lines[1] == "A One 0:10 ↔ B Two 0:20 · 100% · mingle")
+        #expect(press(.scroll(-0.5)) == keys.count)
+        #expect(press(.toggle) == keys.count + 1)
+        #expect(audition.caption?.lines == ["audition off · " + LookCaption.scene(.start)])
+        #expect(press(.toggle) == keys.count + 2)
+        #expect(audition.caption?.lines == ["audition on · " + LookCaption.scene(.start)])
+    }
+
+    /// A turns the mode on with no roll, the genes the director's look on the panel's numbers,
+    /// drawn so from the first frame; A again turns it off and eases back over the bar; and on
+    /// and off again work the same, twice running, from another look. Fails if A rolls as it
+    /// turns the mode on, or a second on keeps the first's looks.
+    @Test func aTurnsTheModeOnAndOffTwiceRunning() {
+        let base = Self.moved
+        let looks = [
+            LookMiddleTests.lookA, LookMiddleTests.lookB, LookMiddleTests.lookA,
+        ]
+        var audition = LookAudition()
+        for look in looks {
+            _ = audition.press(.toggle, base: base, look: look, seed: 5)
+            let held = LookGenes.of(base, look: look)
+            #expect(audition.isOn && audition.rolls == [held])
+            #expect(audition.onScreen == held)
+            #expect(Self.run(&audition, base, frames: 1) == [held.applied(to: base)])
+            _ = audition.press(.roll, base: base, look: look, seed: 5)
+            let rolled = Self.run(&audition, base, frames: Self.rollFrames + 1).last!
+            _ = audition.press(.toggle, base: base, look: look, seed: 5)
+            #expect(!audition.isOn && audition.isActive)
+            let leaving = Self.run(&audition, base, frames: Self.easeFrames + 1)
+            let steepest = 15.0 / 8 / Double(Self.easeFrames)
+            var last = rolled
+            for values in leaving {
+                for tune in Tune.genes where !Tune.lookAxes.contains(tune) {
+                    let move = abs(rolled[tune] - base[tune])
+                    #expect(
+                        abs(values[tune] - last[tune])
+                            <= move * steepest * 1.05 + tune.resolution)
+                }
+                last = values
+            }
+            #expect(!audition.isActive && leaving.last == base)
         }
     }
 }

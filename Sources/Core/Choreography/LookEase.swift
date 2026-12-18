@@ -11,6 +11,11 @@ enum LookEase {
     /// longer: a calm track's own ease of two bars, which the owner hadn't called fast.
     static let leastSeconds: Float = 3
     static let leastBeats: Float = 8
+    /// The beats a change the owner asks for by a key lasts, unfloored: N's, and in the
+    /// audition a roll's, a step's and a recall's (ADR 0449). The fastest eased change of look
+    /// the director has; its cuts on a hard track's phrases are floored, and a burst's lasts
+    /// Burst Scatter Time, 3 s at its default.
+    static let handBeats: Float = 1
 
     /// Whether a change for `reason` keeps the length its caller gives: one the director cuts
     /// on purpose, a burst, which a drop's move or a live burst brings, and a gather onto the

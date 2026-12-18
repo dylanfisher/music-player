@@ -813,10 +813,6 @@ extension Tune {
             "How far R, in a development build's visualizer window, moves each of the few "
                 + "values it rolls, as a share of the values a roll may give it. Larger gives "
                 + "a new look sooner and fewer in between."
-        case .farRollStep:
-            "How far G, in a development build's visualizer window, moves each of the many "
-                + "values it rolls with a new formation or palette, as a share of the values a "
-                + "roll may give it."
         case .mingleBars:
             "How long a change of look that marks no boundary mingles the two looks: a "
                 + "phrase's change, on a hard track every other one, and a calm track's slow "

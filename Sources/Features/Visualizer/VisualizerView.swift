@@ -13,10 +13,12 @@ import QuartzCore
 /// paused, and holding D shows the defaults; S, B and C fire a shock from the low orb, a burst
 /// and a comet (ADR 0246); N goes to the director's next look (ADR 0248); M marks where the
 /// owner heard the music change and U takes the last mark back (ADR 0274); K takes a snapshot
-/// (ADR 0377); R and G roll a look to audition, Left and Right step through the looks rolled,
-/// Y keeps the one on screen, X rejects it and L goes back to the director's (ADR 0447); 1 to
+/// (ADR 0377); A turns the audition of looks on, holding the look on screen, and off, back to
+/// the director's (ADR 0449); R and G roll a look to audition, Left and Right step through
+/// the looks rolled, Y keeps the one on screen and X rejects it (ADR 0447); 1 to
 /// 9 recall a kept look into slot A or B, scrolling moves the share between them and W
-/// switches the middle between a blend and a mingle (ADR 0448). A paused view still
+/// switches the middle between a blend and a mingle (ADR 0448); each of those keys shows a
+/// label at the top left for a few seconds (ADR 0449). A paused view still
 /// draws, with no step, so the panel's changes and a resize show. The frames are drawn off the
 /// main thread, paced by the display (ADR 0278); `MTKView` sets up the layer and sizes its
 /// drawables.
@@ -37,12 +39,12 @@ final class VisualizerView: MTKView {
         case unmark = "u"
         case snapshot = "k"
         case roll = "r"
-        case rollFar = "g"
+        case rollMajor = "g"
         case back = "\u{F702}"
         case forward = "\u{F703}"
         case keep = "y"
         case reject = "x"
-        case leaveAudition = "l"
+        case audition = "a"
         case middleKind = "w"
         case recall1 = "1"
         case recall2 = "2"
@@ -110,6 +112,13 @@ final class VisualizerView: MTKView {
     /// What the window shows and whether the stats line does; the frames keep their own.
     private(set) var model: VisualizerModel
     private let stats = NSTextField(labelWithString: "")
+    /// The audition's label under the stats line, and its fade (ADR 0449); and how many labels
+    /// the frames had made at the last shown.
+    private let caption = NSTextField(labelWithString: "")
+    private var fade = CaptionFade()
+    private var captions = 0
+    /// The stats line and the label, at the top left.
+    private let corner = NSStackView()
     /// The brightest value the screen shows now, 1 on SDR.
     private(set) var headroom: CGFloat = 1
     /// The frame the snapshot shows, over the Metal layer a window snapshot can't read.
@@ -163,11 +172,22 @@ final class VisualizerView: MTKView {
             ofSize: NSFont.smallSystemFontSize, weight: .regular)
         stats.textColor = .white
         stats.isHidden = true
-        stats.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stats)
+        caption.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        caption.textColor = .white
+        caption.isHidden = true
+        // A label the owner can't select or tab to, so the view keeps the keys.
+        caption.isSelectable = false
+        caption.refusesFirstResponder = true
+        corner.orientation = .vertical
+        corner.alignment = .leading
+        corner.spacing = 4
+        corner.addArrangedSubview(stats)
+        corner.addArrangedSubview(caption)
+        corner.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(corner)
         NSLayoutConstraint.activate([
-            stats.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            stats.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            corner.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            corner.topAnchor.constraint(equalTo: topAnchor, constant: 8),
         ])
     }
 
@@ -238,10 +258,10 @@ final class VisualizerView: MTKView {
         case .unmark: unmark()
         case .snapshot: takeSnapshot()
         case .roll: audition(.roll)
-        case .rollFar: audition(.rollFar)
+        case .rollMajor: audition(.rollMajor)
         case .back: audition(.back)
         case .forward: audition(.forward)
-        case .leaveAudition: audition(.leave)
+        case .audition: audition(.toggle)
         case .keep: keepLook(.kept)
         case .reject: keepLook(.rejected)
         case .middleKind: audition(.middleKind)
@@ -269,6 +289,29 @@ final class VisualizerView: MTKView {
 
     static let noAudition =
         "no audition: looks are auditioned only in a development build, not under --home"
+
+    /// Shows `shown` at the top left for a few seconds, where looks are auditioned
+    /// (ADR 0449).
+    func show(_ shown: LookCaption) {
+        show(shown, at: CACurrentMediaTime())
+    }
+
+    private func show(_ shown: LookCaption, at now: Double) {
+        guard auditions else { return }
+        fade.show(shown, at: now)
+        caption.stringValue = shown.text
+        showCaption(now: now)
+    }
+
+    /// The label as it is at `now`: its opacity, hidden once faded.
+    private func showCaption(now: Double) {
+        let opacity = fade.opacity(at: now)
+        caption.alphaValue = opacity
+        caption.isHidden = opacity == 0
+    }
+
+    /// The label's text while it shows, nil while it doesn't.
+    var captionShown: String? { caption.isHidden ? nil : caption.stringValue }
 
     /// Appends the track playing and how far into it playback is to the marks, after every
     /// mark and unmark pressed before it; the director's log says what was marked, or why
@@ -460,6 +503,11 @@ final class VisualizerView: MTKView {
     fileprivate func took(_ report: FrameReport) {
         self.report = report
         if let panel = report.panel { panelReport = panel }
+        if report.captions != captions, let made = report.caption {
+            captions = report.captions
+            show(made, at: report.now)
+        }
+        showCaption(now: report.now)
         showStats(now: report.now)
         frameDrawn(report.now)
         feed()
@@ -581,7 +629,7 @@ final class VisualizerView: MTKView {
         view.imageScaling = .scaleAxesIndependently
         view.frame = bounds
         view.autoresizingMask = [.width, .height]
-        if still == nil { addSubview(view, positioned: .below, relativeTo: stats) }
+        if still == nil { addSubview(view, positioned: .below, relativeTo: corner) }
         still = view
     }
 }
