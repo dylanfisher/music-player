@@ -16,6 +16,10 @@ enum BassReturns {
     /// seconds after it, on the live analysis's scale: about 4 dB and 1.5 dB.
     static let leastStep: Float = 0.15
     static let leastLevelStep: Float = 0.05
+    /// A smaller rise of the low bands is a return too when the map's intensity jumps with
+    /// it as far as into a drop (`SectionFinder.dropJump`): the beat thinned with the bass
+    /// for a few bars and both coming back, a short breakdown too short to be a section.
+    static let leastStepWithJump: Float = 0.1
     /// Each second of the thinned stretch has a low end at least this far under the one after.
     static let thinMargin: Float = 0.08
     /// The step comes within a second: the second before it holds no more than this share of
@@ -90,7 +94,11 @@ enum BassReturns {
             let from = frame - min(frame - start, frames.frames(longestThinSeconds))
             let thin = mean(low, from..<frame)
             let rise = now - thin
-            guard rise >= leastStep,
+            let jump =
+                mean(frames.intensity, frame..<(frame + after))
+                - mean(frames.intensity, from..<frame)
+            guard
+                rise >= leastStep || (rise >= leastStepWithJump && jump >= SectionFinder.dropJump),
                 mean(level, frame..<(frame + after)) - mean(level, from..<frame) >= leastLevelStep,
                 // Thinned, not stopped: a rest before the music comes back is a drop's.
                 mean(level, from..<frame) >= IntensityMix.silentLevel,

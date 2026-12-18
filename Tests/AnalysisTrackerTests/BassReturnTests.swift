@@ -82,4 +82,25 @@ import Testing
         }
         #expect(Self.find(entering).isEmpty, "\(Self.find(entering))")
     }
+
+    /// A smaller step of the low end, 0.11 after 7 s thinned, is a return when the map's
+    /// intensity jumps 0.3 with it, as at a short breakdown's end, and none when the intensity
+    /// holds.
+    @Test func aSmallerStepWithTheIntensityJumpingIsAReturn() {
+        func track(dipped: Float) -> MomentFinder.Frames {
+            let thinned = Self.track(thinned: 0.77)
+            var intensity = thinned.intensity
+            for frame in intensity.indices {
+                let seconds = thinned.seconds(frame)
+                intensity[frame] = seconds >= 24 && seconds < Self.back ? dipped : 0.85
+            }
+            return MomentFinder.Frames(
+                level: thinned.level, low: thinned.low, intensity: intensity,
+                onsetRate: thinned.onsetRate, bands: thinned.bands,
+                frameSeconds: thinned.frameSeconds)
+        }
+        let jumped = Self.find(track(dipped: 0.55))
+        #expect(jumped.map(\.seconds) == [Self.back], "\(jumped)")
+        #expect(Self.find(track(dipped: 0.8)).isEmpty, "\(Self.find(track(dipped: 0.8)))")
+    }
 }

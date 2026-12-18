@@ -946,12 +946,26 @@ item's results:
         slice is judged at this moment.
       - **Missed: a mini breakdown and drop** at Alphawave 9:12 (columns, intensity 0.17 at
         the frame). To read from the track's timeline: what the map and the live ear had
-        there.
+        there. Read (from the app's stored map; the track has no corpus copy): the drums and
+        bass thin for 7 s from 9:03 and come back at 9:10.4, the map's intensity 0.87 to 0.29
+        and back, all inside one main section, since a section is at least 8 s. The bass
+        return missed it by its step: the low end rose 0.11 against a least 0.15. A smaller
+        step, 0.1, is now a return when the map's intensity jumps with it as far as into a
+        drop (0.2), and the director answers it as a bass return (revision 6). Over the
+        corpus's stored maps: 10 returns before, 11 after, the new one Burial's at 3:10.6
+        (low end and intensity dipping 5 s inside the drop, plausible); on Alphawave 0 to 3
+        (7:47.9 at a planned arrival, 8:15.4 the same 4-bar dip a phrase earlier, 9:10.4).
       - **Wanted: the acid line's rise.** Alphawave 6:21: "a perfect example of the tb303
         acid bass line picking up intensity and it would be great if we had a reliable way
         of understanding that and reflecting it". The analysis has an acid sweep cue (a
         prominent partial's sweep); what it read here, and whether the filter's opening over
         bars can drive a directed value, is an analysis slice of its own.
+        Read, not fixed: the snapshot's sweep confidence is 0 (the tracker heard no sweep
+        there), the map has no riser in that drop (a riser climbs 0.2 bands a second over 4
+        s; a filter opening over bars is far slower), and no reading follows a mid-band
+        line's brightness over bars. With no corpus copy of the track there are no features
+        to build or check such a reading on; adding Alphawave to the corpus (the owner's
+        copy) comes first.
       - **Wanted: a look change that lasts longer.** "Spastik" 0:07 (the opening, to the
         vortex): "that transition was really nice and i wish it was longer transitioning and
         blending scenes". With ADR 0439's lever: a longer blend sometimes, the director's
