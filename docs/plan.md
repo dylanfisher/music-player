@@ -856,6 +856,16 @@ item's results:
       rest swaps a loose look in, or those forms get a give at rest as the sphere has (ADR
       0435). Two seeds of the soft-visit share test still run past the cap (a soft opening
       held until the music is read, a cells look a bar late).
+      **Built and not landed, 2026-12-17 (ADR 0443 on `worktree-agent-a5f6184f51cc20622`):**
+      a give of the unclump's spread in the clumps rest (Rest give, 0 to 1) takes the count
+      to 5 of 20 with the cast off. A blind judge took the old picture in all four pairs
+      (wave terrain twice, the vortex, the field): the give leaves a round, foggier ball, the
+      fish bowl the owner asked to see only sometimes, where the old rest keeps an irregular
+      form. A swap of look reached 6 of 20 and was foggier still. The builder found that the
+      look's own values don't cause the count (only spread moves it) and that every look but
+      the helix, galaxy, sphere and torus goes over. So the open question is the owner's:
+      whether the test's contrast measure asks for the picture he wants at rest, before
+      more is built to meet it. The test keeps the cast on meanwhile.
     - **Landed and soaked on mbp2021, 2026-12-17:** ADR 0438 and the cast's default (tip
       2e25e764), then a change of look eased (ADR 0439, tip e8b5102d): the kernel switch five
       times, VisualizerTests and VisualizerCorpusTests passed with the five known issues.
