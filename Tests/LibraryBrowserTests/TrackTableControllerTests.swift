@@ -698,8 +698,12 @@ private func backgroundPixel(_ rowView: NSTableRowView, at point: NSPoint) throw
     // The bitmap's origin is at the bottom, and the row is flipped.
     context.cgContext.translateBy(x: 0, y: rowView.bounds.height)
     context.cgContext.scaleBy(x: 1, y: -1)
-    rowView.drawBackground(in: rowView.bounds)
-    if rowView.isSelected { rowView.drawSelection(in: rowView.bounds) }
+    // In the row's own appearance (the table's, pinned by the test), not the process's: a
+    // system in Dark mode shades the rows differently.
+    rowView.effectiveAppearance.performAsCurrentDrawingAppearance {
+        rowView.drawBackground(in: rowView.bounds)
+        if rowView.isSelected { rowView.drawSelection(in: rowView.bounds) }
+    }
     NSGraphicsContext.restoreGraphicsState()
     let scale = CGFloat(bitmap.pixelsWide) / rowView.bounds.width
     return try #require(
