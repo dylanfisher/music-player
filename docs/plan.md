@@ -1230,6 +1230,15 @@ streak gave the felt the owner rejected. What might work is different in kind: l
 pulled tight across many cells, or bonds drawn as their own thin curves, which is the
 owner's to choose.
 
+**Item 27 slice 4, phases of matter: built, fogs a drop, not landed** (2026-12-18; branch
+`worktree-agent-aa52ac6fbe87c8a2a`, commit 5db7b784, director side only). One temperature
+moves the mood's noise, alignment, cohesion, separation and top speed. The hot end shows
+clearly, as a gas: at 0.5 as at 1 a drop's shaped body becomes a fog ball, which the owner
+has rejected. The cold end's lattice drew a felt of hairs and was taken out; cold forces
+alone read dimmer and stringier, not solid. Ideas for another try: a hot end that keeps the
+form and loosens only its edge, a much narrower swing, or the temperature scaling the drop's
+own answers. Frames in the scratchpad's `medium-4/`.
+
 Open from the night of 2026-12-17 to 18, none of it blocking:
 - **The pinned and rebuilt kernels differ on loud frames.** `aPinnedKernelStepsLoudMusicAsTheRebuiltOne`
   reads frame 60 alone and holds 1 half-float unit there with the camera's glide pinned to 0
