@@ -103,6 +103,9 @@ package struct Swimmers {
         var lever: Float
         /// The panel's Swimmers feel the body.
         var feel: Float = 0
+        /// Under Slow Body (plan item 29) `calm` is the calm the body behaves as and this the
+        /// music's own; nil for `calm`.
+        var ownCalm: Float?
     }
 
     /// A particle's place in the order the swimmers are released in, 0 up to 1, by its own
@@ -131,14 +134,20 @@ package struct Swimmers {
         (leastChance + (calmChance - leastChance) * quiet) * (1 - (1 - drivenKeeps) * driving)
     }
 
-    /// A look's draw from `random` for music at `quiet` and `driving`.
-    static func draw(_ random: inout SeededRandom, quiet: Float, driving: Float) -> Draw {
+    /// A look's draw from `random` for music at `quiet` and `driving`. Under Slow Body a look
+    /// whose swimmers come only from the calm it carries, which at the music's own `chance`
+    /// (`own`) would have none, leaves the drums' answers whole: the accents keep their size.
+    static func draw(
+        _ random: inout SeededRandom, quiet: Float, driving: Float, own: Float? = nil
+    ) -> Draw {
         func within(_ range: ClosedRange<Float>, _ x: Float) -> Float {
             range.lowerBound + (range.upperBound - range.lowerBound) * x
         }
         // Each draw takes as many numbers whatever it decides, so a look's draw depends on
         // the music at that look alone.
-        let has = random.next() < chance(quiet: quiet, driving: driving)
+        let roll = random.next()
+        let has = roll < chance(quiet: quiet, driving: driving)
+        let softens = roll < own ?? chance(quiet: quiet, driving: driving)
         let whole = random.next() < wholeChance && quiet >= wholeQuiet
         let reach = quiet * (1 - 0.6 * driving)
         let share = within(shares, reach * (0.5 + 0.5 * random.next()))
@@ -149,8 +158,8 @@ package struct Swimmers {
         let bars = within(easeBars, random.next())
         guard has else { return Draw(bars: bars) }
         return Draw(
-            share: whole ? 1 : share, drums: drums, shootChance: chance, shootSize: size,
-            shootShare: shootShare, bars: bars)
+            share: whole ? 1 : share, drums: softens ? drums : 1, shootChance: chance,
+            shootSize: size, shootShare: shootShare, bars: bars)
     }
 
     /// Follows the director: a new seed starts the stream over; a new count of changes of look
@@ -163,10 +172,17 @@ package struct Swimmers {
         }
         if moment.changes != changes {
             changes = moment.changes
-            draw = Self.draw(
-                &random, quiet: Self.quiet(calm: moment.calm, pace: moment.pace),
-                driving: PulsePeriod.driving(
-                    hardness: moment.hardness, calm: moment.calm, drive: moment.drive))
+            func odds(_ calm: Float) -> (quiet: Float, driving: Float) {
+                (
+                    Self.quiet(calm: calm, pace: moment.pace),
+                    PulsePeriod.driving(hardness: moment.hardness, calm: calm, drive: moment.drive)
+                )
+            }
+            let (quiet, driving) = odds(moment.calm)
+            let own = moment.ownCalm.map(odds).map {
+                Self.chance(quiet: $0.quiet, driving: $0.driving)
+            }
+            draw = Self.draw(&random, quiet: quiet, driving: driving, own: own)
             from = frame
             elapsed = 0
             seconds = max(draw.bars * 4 * moment.beat, 0.5)
@@ -201,11 +217,13 @@ extension Director {
     /// line, so `step`'s frame stays small.
     @inline(never)
     mutating func stepSwimmers(_ direction: inout Direction, base: TuningValues, dt: Float) {
+        let body = BodyPace(base, shown)
         heardSnare.swimmers.step(
             Swimmers.Moment(
-                changes: looks.changes, seed: trackSeed, calm: shown.calm, pace: shown.pace,
+                changes: looks.changes, seed: trackSeed, calm: body.calm, pace: shown.pace,
                 hardness: shown.hardness, drive: drive, beat: clock.beatSeconds,
-                lever: base.float(.swimmers), feel: base.float(.swimmersFeel)),
+                lever: base.float(.swimmers), feel: base.float(.swimmersFeel),
+                ownCalm: shown.calm),
             dt: dt)
         // The beats after a drop keep their floor (ADR 0413): a swimmers look is often drawn
         // on the drop's own change of look, and its scale would take the drop's kick away.

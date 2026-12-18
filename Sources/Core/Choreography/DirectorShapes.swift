@@ -63,23 +63,24 @@ extension Director {
         let note = Self.cymaticsNote(
             led: leadChannels.shape.pull > 0 ? shapeNote(features) : nil,
             own: ownNote(features), fast: leadChannels.shape.fast)
-        let driven = shapes.advance(
-            ShapeDrive.Moment(
-                dt: dt, bpm: clock.bpm, isLocked: clock.isLocked, beatSeconds: beat,
-                phraseDownbeat: phrase, lowOnset: lowOnset,
-                mids: mids.target, drive: drive, build: build.value, calm: shown.calm,
-                hardness: shown.hardness, formation: looks.look.formation,
-                // Rule 8: no retie or nova on a burst or comet, after a burst, in a
-                // macro-event or while the flock gathers for a planned event.
-                busy: holdsCadence(direction) || macro.isActive,
-                cameraAlong: cameraAlong, bands: tapped ? features.bands : .zero,
-                kicked: kicked, onsetRate: intensity.onsetRate, intensity: intensity.value,
-                arrangement: 0.5 * onsets + 0.5 * (presence.sum() / 4),
-                barBegan: began && clock.beats % Self.barBeats == 0,
-                sectionStart: sectionStarts(entered: section, began: began),
-                note: note.key, noteFast: note.fast,
-                lean: leadChannels.lean, leanPull: leadChannels.shape.pull),
-            look: look)
+        let body = BodyPace(base, shown)
+        var moment = ShapeDrive.Moment(
+            dt: dt, bpm: clock.bpm, isLocked: clock.isLocked, beatSeconds: beat,
+            phraseDownbeat: phrase, lowOnset: lowOnset,
+            mids: mids.target, drive: drive, build: build.value, calm: shown.calm,
+            hardness: shown.hardness, formation: looks.look.formation,
+            // Rule 8: no retie or nova on a burst or comet, after a burst, in a
+            // macro-event or while the flock gathers for a planned event.
+            busy: holdsCadence(direction) || macro.isActive,
+            cameraAlong: cameraAlong, bands: tapped ? features.bands : .zero,
+            kicked: kicked, onsetRate: intensity.onsetRate, intensity: intensity.value,
+            arrangement: 0.5 * onsets + 0.5 * (presence.sum() / 4),
+            barBegan: began && clock.beats % Self.barBeats == 0,
+            sectionStart: sectionStarts(entered: section, began: began),
+            note: note.key, noteFast: note.fast,
+            lean: leadChannels.lean, leanPull: leadChannels.shape.pull)
+        (moment.bodyCalm, moment.bodyPace) = (body.calm, body.motion)
+        let driven = shapes.advance(moment, look: look)
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
             (driven.params, driven.music, driven.organic, driven.mix)
         direction.body = driven.body

@@ -719,7 +719,7 @@ package struct Director {
 
         // What the dynamics read: the swell, or after a comeback the fast intensity.
         drive = intensity.swell + (max(fast, intensity.swell) - intensity.swell) * comeback
-        let (drifting, pace) = BodyPace(base, shown).paces(character, ambience.frame)
+        let (drifting, pace, bodyCalm) = BodyPace(base, shown).paces(character, ambience.frame)
 
         // The drift.
         let quiet: Float = cues.isBreakdown ? 0.4 : 1
@@ -811,7 +811,7 @@ package struct Director {
         // eases to none at its top, and a loud part's tightening goes on from there.
         // A calm track's field holds that much further up: its loud parts stay a field, and
         // as slow as a quieter track's.
-        let fieldDrive = max(drive - Self.calmField * shown.calm, 0)
+        let fieldDrive = max(drive - Self.calmField * bodyCalm, 0)
         spreadPush.target =
             ((1 - TrackCharacter.smooth(fieldDrive, Self.fullField)) - max(2 * fieldDrive - 1, 0))
             * fade
@@ -845,7 +845,7 @@ package struct Director {
                     * (1 - Self.windDownSpeed * wind), base: base)
         }
         direction.lowestSpeed = clamped(.lowestSpeed, base.float(.lowestSpeed) * pace)
-        let spreadScale = 1 + fade * ((0.65 + 0.9 * shown.calm) - 1)
+        let spreadScale = 1 + fade * ((0.65 + 0.9 * bodyCalm) - 1)
         direction.speedSpread = clamped(.speedSpread, orchestratedNow.speedSpread * spreadScale)
         direction.flowSpeed = clamped(.flowSpeed, base.float(.flowSpeed) * pace)
         direction.pathSpeed = clamped(
@@ -898,7 +898,7 @@ package struct Director {
                 kind: outlook?.kind, isBreakdown: cues.isBreakdown, build: build.value,
                 calm: shown.calm, isIdle: isIdle, beatSeconds: beat, dt: dt, drive: drive,
                 distinctBands: SwarmPhysics.distinctBands(features.bands, isTapped: tapped),
-                macroActive: macro.isActive, hardness: shown.hardness)
+                macroActive: macro.isActive, hardness: shown.hardness, carried: bodyCalm)
         ).easedIn(fade)
         direction.orchestrated = orchestrator.step(
             base: base,
@@ -914,10 +914,10 @@ package struct Director {
         // (ADR 0294): the slow trails, the wind and the banks follow it, not the ceiling.
         let flockPace = direction.topSpeed * (base.isOn(.softLimits) ? direction.forceScale : 1)
         direction.ambience = ambience.step(
-            dt: dt, calm: shown.calm, topSpeed: flockPace, lit: lit, base: base,
+            dt: dt, calm: shown.calm, body: bodyCalm, topSpeed: flockPace, lit: lit, base: base,
             field: direction.field, focus: focusHold.shown, windUp: wound.value,
             trailMoment: TrailGradation.Moment(
-                calm: shown.calm, drive: drive, isBreakdown: cues.isBreakdown,
+                calm: bodyCalm, drive: drive, isBreakdown: cues.isBreakdown,
                 isGestural: gesturalPassage, sectionKind: outlook?.kind))
         direction.orbitSpeed = clamped(
             .orbitSpeed,

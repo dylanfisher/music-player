@@ -261,9 +261,13 @@ package struct Ambience {
     /// the `lit` share of the frame the GPU last counted, the panel's values and the focus
     /// hold's lean as shown (`FocusHold.shown`), which moves the lit share held and the banks,
     /// and a build's rise under a field takeover, `windUp` (`Director.wound`), which quickens
-    /// the takeover's haze by up to `fieldWindUp` (ADR 0358).
+    /// the takeover's haze by up to `fieldWindUp` (ADR 0358). Under Slow Body the haze's
+    /// forces, banks, reach, orbit and slow trails follow `body`, the calm the body behaves as
+    /// (`BodyPace.calm`); its white and the track's pace keep the music's own calm, so colour
+    /// and the drift keep theirs.
     package mutating func step(
-        dt: Float, calm: Float, topSpeed: Float, lit: Float?, base: TuningValues,
+        dt: Float, calm: Float, body: Float? = nil, topSpeed: Float, lit: Float?,
+        base: TuningValues,
         field: FieldTakeover.Frame = .none, focus: Float = 0, windUp: Float = 0,
         trailMoment: TrailGradation.Moment? = nil
     ) -> Frame {
@@ -272,13 +276,14 @@ package struct Ambience {
         let depth = base.float(.slowDrift)
         func w(_ value: Wander) -> Float { depth * wander(value) }
         func share(_ seconds: Float) -> Float { SongCues.share(dt, seconds) }
-        let gate = TrackCharacter.smooth(calm, Self.calmRange)
+        let own = TrackCharacter.smooth(calm, Self.calmRange)
+        let gate = body.map { TrackCharacter.smooth($0, Self.calmRange) } ?? own
         // A field takeover brings the haze's forces to music that isn't calm (ADR 0257).
         let take = field.weight
         let profile = field.profile
         let hazed = max(gate, take)
         let wound = 1 + Self.fieldWindUp * take * min(max(windUp, 0), 1)
-        gradation.step(dt: dt, moment: trailMoment ?? TrailGradation.Moment(calm: calm))
+        gradation.step(dt: dt, moment: trailMoment ?? TrailGradation.Moment(calm: body ?? calm))
         variety.step(dt: dt, amount: base.float(.ambientVariety))
         // The track's push and pull apply only as the haze does, the calm's gate or a takeover.
         let temper = AmbientVariety.Values().mixed(with: variety.shown, hazed)
@@ -346,7 +351,7 @@ package struct Ambience {
         let banked = hazed * min(base.float(.hazeBanks), 1) * loosened
         frame.settle = 1 + (Self.bankSettle - 1) * banked
         frame.separation = 1 - Self.bankParting * banked
-        frame.white = Self.calmWhite * max(gate, take * profile.white)
+        frame.white = Self.calmWhite * max(own, take * profile.white)
         frame.reach = 1 + Self.widest * gate * frame.fill * min(temper.push, 1.5)
         frame.distance = 1 - Self.closer * gate * frame.fill
         frame.formationGive = Self.formationGive * push
@@ -362,7 +367,7 @@ package struct Ambience {
         // Slow trails come in while the flock is slower than the speed they end at.
         // The gradation (ADR 0257) sets how much trail the track has, what speed it ends at,
         // how long it lasts and how thick it is.
-        let graded = gradation.frame(calm: calm, wander: wander(.trail), base: base)
+        let graded = gradation.frame(calm: body ?? calm, wander: wander(.trail), base: base)
         let end = base.float(.trailSpeed) * graded.endSpeed
         let slow = 1 - TrackCharacter.smooth(topSpeed, 0.6 * end...end)
         trailRamp += (slow - trailRamp) * share(slow > trailRamp ? Self.trailRise : Self.trailFall)
@@ -393,7 +398,7 @@ package struct Ambience {
             base.float(.orbitSpeed) * Self.elevationDriftShare * w(.elevationDrift)
             * (0.4 + 0.6 * gate)
         frame.spread = gate * calmTemper.spread
-        frame.pace = 1 + gate * (calmTemper.pace - 1)
+        frame.pace = 1 + own * (calmTemper.pace - 1)
         return frame
     }
 }

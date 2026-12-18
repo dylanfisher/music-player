@@ -1054,10 +1054,10 @@ item's results:
     a part of the sound, asymmetric attraction between populations, memory in the space, and
     anticipation, each as a spike before anything is planned from it.
 
-29. **A slow body under fast accents: slice 1 built, Slow Body 0 by default, the owner to
-    try 0.75 live.** Asked for by the owner on 2026-12-17: the slow, emergent behaviour of ambient
-    tracks used on medium and semi-fast ones too, with the pace kept by colour, highlights,
-    kicks, snares, flourishes and bursts. What makes calm music's body slow, read in the
+29. **A slow body under fast accents: slices 1 and 2 built, Slow Body 0 by default, the owner
+    to try 0.75 live.** Asked for by the owner on 2026-12-17: the slow, emergent behaviour of
+    ambient tracks used on medium and semi-fast ones too, with the pace kept by colour,
+    highlights, kicks, snares, flourishes and bursts. What makes calm music's body slow, read in the
     director: the pace (`TrackCharacter.paceScale`, Calm Slows the Motion 0.6) multiplies the
     top speed and the force scale (ADR 0294), the lowest speed, the flow, the path, the orbs'
     spin, the camera's orbit and the drift; a calm look never changes within a section and
@@ -1087,6 +1087,27 @@ item's results:
     looks changing at other moments. Left: slice 2 (which ambient behaviours carry over:
     the swarm's calm physics, swimmers and cells, the slow drift) and slice 3 (when: per
     section, not every track); Accent Lift is not built, as the accents' size is unchanged.
+    Slice 2 (built): the same share carries calm's behaviours, no second lever. The body
+    behaves as music as calm as the music's own calm or Calm Slows the Motion's top (0.75)
+    times the share, the higher (`BodyPace.calm`); at 0 that is the music's own, bit for bit.
+    Read at it: the haze's forces, banks, reach, sparse light and slow trails (`Ambience`,
+    `TrailGradation`), the camera's calm framing that reads the haze's gate, the speed's
+    spread and the field's hold; a main part's swarm physics, mixed toward the calm mood's
+    by the haze's gate (a build, a drop and a breakdown keep theirs); the swimmers' draw; and
+    the organic forms' flow, travel and shedding and the form's body (`ShapeDrive`), whose
+    spin also takes the body's pace (the phrase's phase keeps the tempo). The accents keep
+    the music's own calm: the kick and the shocks, the shapes' pump, colour, the haze's white
+    (calm's haze goes toward white), the light's calm lift and the drift. Swimmers soften the
+    drums on their look; a look whose swimmers come only from the carried calm, which at the
+    music's own odds would have none, leaves them whole, so at 0.75 on 40 s of generated
+    medium music the kick, its wave and the shocks are those at 0, frame by frame.
+    A 500k strip on the same two passages at 0.75: the particles' own rms speed fell, Daft
+    Punk 0.73 to 0.41 radii a second, Basic Channel 0.51 to 0.37 (slice 1 alone: 0.73 and
+    0.47); the body reads looser and wispier, drifts and reforms rather than turns, with the
+    haze's slow trails across the field and small cells apart from it, and the colour and the
+    hits' bright flares still land. GPU ms on a loaded Mac: mean 6.66 to 6.57 and 8.07 to
+    7.74, p95 13.27 to 12.51 and 15.00 to 14.88. Left: slice 3 (when, by section), and
+    whether the carried calm should also bring the calm look's drift and its hold.
 
 **The order from here (2026-12-17, night, the owner's "continue the build"):**
 1. The camera's two-step (round 4, said twice), read first and then fixed.

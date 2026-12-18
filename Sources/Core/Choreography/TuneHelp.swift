@@ -268,8 +268,9 @@ extension Tune {
                 + "0.6 a fully calm track moves at 40% of the pace."
         case .slowBody:
             "How much of a calm track's slow body music that isn't calm takes: the flock's "
-                + "speed, the flow, the orbs and the camera's orbit slow, a look holds longer "
-                + "and changes more slowly, and the camera's moves last longer, while kicks, "
+                + "speed, the flow, the orbs, the shapes' spin and the camera's orbit slow, a "
+                + "look holds longer and changes more slowly, the camera's moves last longer, "
+                + "and the calm swarm, haze, slow trails and swimmers come in, while kicks, "
                 + "snares, colour, light, bursts and cuts keep the music's own pace. The "
                 + "director gives it to medium music and less of it to hard music. 0 leaves "
                 + "the body's pace as it was."

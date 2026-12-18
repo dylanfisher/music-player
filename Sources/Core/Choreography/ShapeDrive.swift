@@ -27,6 +27,11 @@ package struct ShapeDrive {
         var drive: Float = 0
         package var build: Float = 0
         package var calm: Float = 0
+        /// Under Slow Body (plan item 29): the calm the body behaves as (`BodyPace.calm`), which
+        /// the organic forms' flow and the form's body follow, and what the spin is multiplied
+        /// by (`BodyPace.motion`). The pump keeps the music's own calm.
+        var bodyCalm: Float = 0
+        var bodyPace: Float = 1
         /// How hard the track is, 0 to 1 (`TrackCharacter.Traits.hardness`).
         var hardness: Float = 0
         /// The formation of the look now.
@@ -177,7 +182,7 @@ package struct ShapeDrive {
                 ? 2 * .pi * moment.bpm / 60 / Self.phraseBeats : Self.restingRate)
         let spinAim =
             (Self.restingSpin + Self.spinPerMid * moment.mids)
-            * (moment.formation == .mobius ? Self.mobiusSpin : 1)
+            * (moment.formation == .mobius ? Self.mobiusSpin : 1) * moment.bodyPace
         let twistAim =
             moment.formation == .galaxy ? 0.6 + 1.6 * moment.build : 1 + 0.5 * moment.drive
         if dt > 0 {
@@ -249,13 +254,14 @@ package struct ShapeDrive {
             mix: shown, music: music.advance(moment, mix: shown),
             organic: organic.advance(
                 ShapeOrganic.Moment(
-                    dt: dt, intensity: moment.intensity, calm: moment.calm,
+                    dt: dt, intensity: moment.intensity, calm: max(moment.calm, moment.bodyCalm),
                     hardness: moment.hardness, kicked: moment.kicked,
                     bass: Orbs.lowMean(moment.bands), build: moment.build,
                     lean: moment.lean,
                     leanPull: moment.leanPull),
                 formation: moment.formation, mix: shown),
-            body: body.advance(dt: dt, intensity: moment.intensity, calm: moment.calm))
+            body: body.advance(
+                dt: dt, intensity: moment.intensity, calm: max(moment.calm, moment.bodyCalm)))
     }
 
     /// The variants each shape draws from: a helix's two or three strands, the knots of the

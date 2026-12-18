@@ -105,6 +105,8 @@ package struct SwarmPhysics {
         var macroActive: Bool = false
         /// The track's hardness, 0 to 1.
         package var hardness: Float = 0
+        /// The calm the body behaves as under Slow Body (`BodyPace.calm`), at least `calm`.
+        var carried: Float = 0
     }
 
     /// The share of the build's preparation from which the live build counts as a build.
@@ -186,6 +188,9 @@ package struct SwarmPhysics {
         if mood != .breakdown {
             aim.circling = TrackCharacter.smooth(moment.hardness, Self.circlingHardness)
         }
+        // Slow Body (plan item 29) carries the calm's physics into a main part, by as much as
+        // the haze's gate: a build, a drop and a breakdown keep their own.
+        if mood == .main { aim = aim.toward(.calm, Self.carried(moment)) }
         // With nothing playing the physics rests at the transition.
         if moment.isIdle { aim = Mood.main.target }
         let share = SongCues.share(
@@ -200,6 +205,34 @@ package struct SwarmPhysics {
         frame.species += (aim.species - frame.species) * share
         frame.circling += (aim.circling - frame.circling) * share
         frame.mood = mood
+        return frame
+    }
+}
+
+extension SwarmPhysics {
+    /// How far a main part takes the calm's physics under Slow Body: the haze's gate at the
+    /// calm the body behaves as, beyond the music's own; 0 with no carried calm.
+    static func carried(_ moment: Moment) -> Float {
+        guard moment.carried > moment.calm else { return 0 }
+        return TrackCharacter.smooth(moment.carried, Ambience.calmRange)
+    }
+}
+
+extension SwarmPhysics.Frame {
+    /// This frame `share` of the way to `mood`'s target in each value the moods set; 0 is this
+    /// frame, bit for bit.
+    func toward(_ mood: SwarmPhysics.Mood, _ share: Float) -> Self {
+        guard share > 0 else { return self }
+        let to = mood.target
+        func mix(_ a: Float, _ b: Float) -> Float { a + (b - a) * share }
+        var frame = self
+        frame.noise = mix(noise, to.noise)
+        frame.alignment = mix(alignment, to.alignment)
+        frame.slimeSeconds = mix(slimeSeconds, to.slimeSeconds)
+        frame.slime = mix(slime, to.slime)
+        frame.cells = mix(cells, to.cells)
+        frame.gravity = mix(gravity, to.gravity)
+        frame.wave = mix(wave, to.wave)
         return frame
     }
 }

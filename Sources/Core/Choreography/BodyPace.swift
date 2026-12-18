@@ -8,14 +8,25 @@
 /// The accents keep their own pace: the kick, the snare, the shocks, colour and its drift,
 /// light, bursts, comets and cuts read nothing here. At a share of 0 every factor is 1 and
 /// each value is as before, bit for bit.
+///
+/// Slice 2 carries calm's behaviours too: the body behaves as music as calm as `calm`, the
+/// music's own calm or the share of calm's top, the higher, so the swarm's calm physics, the
+/// haze's forces and banks, the slow trails, the speed's spread, the field's hold, the
+/// swimmers' draw and the organic forms' slow flow come in with the share. What an accent
+/// reads keeps the music's own calm: the kick, the shocks, the shapes' pump, colour, the
+/// haze's white, light and the drift.
 struct BodyPace: Equatable {
     /// The share of hard music's that hard music keeps (`LookDirector.hardCuts`).
     static let hardKeeps: Float = 0.5
+    /// The calm a share of 1 behaves as: where calm music is fully slowed.
+    static let calmTop = TrackCharacter.slowing.upperBound
 
     /// The share of calm's slow body the music takes, 0 to 1.
     let share: Float
     /// What the body's pace is multiplied by: at a share of 1, calm music's slowing.
     let motion: Float
+    /// The calm the body behaves as, at least the music's own.
+    let calm: Float
 
     /// The share at Slow Body `lever`, on music as `calm` and `hard` as shown, with Calm Slows
     /// the Motion at `slowing`.
@@ -24,6 +35,7 @@ struct BodyPace: Equatable {
         let hard = TrackCharacter.smooth(hardness, LookDirector.hardCuts)
         share = lever * notCalm * (1 - (1 - Self.hardKeeps) * hard)
         motion = 1 - slowing * share
+        self.calm = max(calm, Self.calmTop * share)
     }
 
     /// What the length of a change of look, the time a look holds within a section and the
@@ -45,11 +57,11 @@ extension BodyPace {
 
     /// The pace the drift, and with it the hue's turning, follows, the character's times the
     /// ambience's, and the body's, which the flock's speeds, the flow, the orbs, the path and
-    /// the camera's orbit follow.
+    /// the camera's orbit follow; and the calm the body behaves as.
     @inline(never) func paces(_ character: TrackCharacter, _ ambience: Ambience.Frame)
-        -> (drift: Float, body: Float)
+        -> (drift: Float, body: Float, calm: Float)
     {
         let drift = character.paceScale * ambience.pace
-        return (drift, drift * motion)
+        return (drift, drift * motion, calm)
     }
 }

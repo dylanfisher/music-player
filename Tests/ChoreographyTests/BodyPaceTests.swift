@@ -93,7 +93,54 @@ import Testing
             let paces = body.paces(character, frame)
             #expect(paces.body.bitPattern == paces.drift.bitPattern, "\(traits)")
             #expect(paces.drift.bitPattern == (character.paceScale * frame.pace).bitPattern)
+            // Slice 2: the calm the body behaves as is the music's own, so the swarm takes
+            // none of the calm's physics and the swimmers' draw softens the drums as before.
+            #expect(body.calm.bitPattern == traits.calm.bitPattern, "\(traits)")
+            #expect(paces.calm.bitPattern == traits.calm.bitPattern, "\(traits)")
+            let moment = SwarmPhysics.Moment(
+                isBreakdown: false, build: 0, calm: traits.calm, isIdle: false, beatSeconds: 0.5,
+                dt: 1 / 60, hardness: traits.hardness, carried: body.calm)
+            #expect(SwarmPhysics.carried(moment) == 0, "\(traits)")
+            let main = SwarmPhysics.Mood.main.target
+            #expect(main.toward(.calm, SwarmPhysics.carried(moment)) == main)
+            let quiet = Swimmers.quiet(calm: traits.calm, pace: traits.pace)
+            for seed in UInt32(1)...4 {
+                var (old, new) = (SeededRandom(seed: seed), SeededRandom(seed: seed))
+                let chance = Swimmers.chance(quiet: quiet, driving: 0.3)
+                let before = Swimmers.draw(&old, quiet: quiet, driving: 0.3)
+                #expect(before == Swimmers.draw(&new, quiet: quiet, driving: 0.3, own: chance))
+            }
         }
+    }
+
+    /// Slice 2, a smoke test: 40 s of medium music at Slow Body 0.75 gives no value that isn't
+    /// finite, carries calm's behaviours into the body (the haze's steer, the slow trails'
+    /// level, the slime's memory and the speed's spread above their means at 0), and leaves the
+    /// kick no smaller, frame by frame.
+    @Test func calmsBehavioursComeIntoMediumMusic() {
+        let still = Self.run(seconds: 40, base: Self.tuned(0), source: Self.medium).directions
+        let slow = Self.run(seconds: 40, base: Self.tuned(0.75), source: Self.medium).directions
+        let settled = Int(10 * Self.fps)..<still.count
+        func mean(_ run: [Direction], _ value: (Direction) -> Float) -> Float {
+            settled.map { value(run[$0]) }.reduce(0, +) / Float(settled.count)
+        }
+        let lanes: [(String, (Direction) -> Float)] = [
+            ("steer", { $0.ambience.steer }), ("trail", { $0.ambience.trailLevel }),
+            ("slime", { $0.swarm.slimeSeconds }), ("spread", { $0.speedSpread }),
+        ]
+        for (name, value) in lanes {
+            #expect(mean(slow, value) > mean(still, value), "\(name)")
+        }
+        for direction in slow {
+            let values = [
+                direction.topSpeed, direction.spread, direction.flowSpeed, direction.kick,
+                direction.swarm.noise, direction.ambience.steer, direction.ambience.trail,
+                direction.speedSpread, direction.swimmers.share, direction.shapeParams.w,
+            ]
+            #expect(values.allSatisfy { $0.isFinite })
+        }
+        #expect(zip(still, slow).allSatisfy { $1.kick >= $0.kick })
+        #expect(mean(slow, \.kick) > 0.1)
     }
 
     /// What the tests below read of a run.
