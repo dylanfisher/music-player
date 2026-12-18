@@ -17,8 +17,9 @@ import simd
 @Suite(.largeStack, .serialized) struct PianoFormWiringTests {
     static let dt: Float = 1.0 / 60
     static let particles = 32768
-    /// The frames after the note the sphere's runs keep: each kind's peak, and 2.5 s on.
-    static let sphereFrames = [11, 15, 18, 150]
+    /// The frames after the note the sphere's runs keep: each kind's peak, the punch's reading
+    /// of its move back (half a second on), and 2.5 s on.
+    static let sphereFrames = [11, 15, 18, 30, 150]
     /// The sphere's run with Piano Notes at 0 from the note, which every kind is measured
     /// against: from the note on no lane is lit, so the kind held makes no difference.
     static let sphereOff = Result {
@@ -129,7 +130,8 @@ import simd
 
     /// A swell and a punch on the sphere move the particles on its near side around the
     /// note's place out along the sphere's normal, the punch narrower and each particle more
-    /// its own way, and 2.5 s after the note most of the move is gone (`median`). The far
+    /// its own way, and later (the swell 2.5 s after the note, the punch half a second) most of
+    /// the move is gone (`median`). The far
     /// particles barely move. Mutations: the swell pushing across the line of sight
     /// (`aside`) in place of the normal (the move out is under a third); `outAndBack` held at
     /// 1 (the move does not come back).
@@ -137,7 +139,13 @@ import simd
     func aSwellOrAPunchMovesTheSurfaceOutAndBack(_ kind: PianoForm.Kind) throws {
         let started = Date()
         let peak = 1 + Self.sphereFrames.firstIndex(of: kind == .swell ? 18 : 11)!
-        let late = Self.sphereFrames.count
+        // The punch's move is gone within half a second, and its late reading scatters faster
+        // than the swell's: 2.5 s on, the particles near its place are 0.1 apart between the
+        // two runs, a quarter of them past 0.08 either way, and the middle of 69 of them
+        // lay at -0.033 on mbp2021 against a move of 0.041. At 0.5 s the move has gone and
+        // the scatter has not yet grown.
+        let late =
+            kind == .punch ? 1 + Self.sphereFrames.firstIndex(of: 30)! : Self.sphereFrames.count
         let on = try Self.run(kind, on: .sphere, frames: Self.sphereFrames, answered: true)
         let off = try Self.sphereOff.get()
         let place = Place(on.step, before: on.positions[0])
