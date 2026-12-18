@@ -307,10 +307,12 @@ import simd
 
     /// A change of look that starts while another still eases holds three shapes for two
     /// slots: the new one waits until the weakest old one has faded, so no weight falls
-    /// faster than the change eases, or moves 0.05 in a frame at 60 fps.
-    @Test(arguments: [0.3, 0.5, 0.7] as [Float])
-    func aChangeStartedMidChangeDropsNoShapeAtOnce(_ at: Float) {
+    /// faster than the change eases, or moves 0.05 in a frame at 60 fps; on Look Ease's slow
+    /// start (ADR 0439) and on the smoothstep of Look Ease 0.
+    @Test(arguments: [0.3, 0.5, 0.7] as [Float], [true, false])
+    func aChangeStartedMidChangeDropsNoShapeAtOnce(_ at: Float, slow: Bool) {
         var looks = LookDirector()
+        looks.slowStart = slow
         var random = SeededRandom(seed: 1)
         func hold(_ formation: Formation) {
             var look = Look.start
@@ -323,8 +325,9 @@ import simd
         looks.step(dt: 2 * at)
         hold(.galaxy)
         let dt: Float = 1.0 / 60
-        // The most a smoothstep over 2 s moves in a frame.
-        let ease = 1.5 * dt / 2
+        // The most the ease over 2 s moves in a frame: its slope at the middle, 1.875 for
+        // smootherstep, 1.5 for smoothstep.
+        let ease = (slow ? 1.875 : 1.5) * dt / 2
         var last = ShapeDriveTests.weights(looks.shape.shapes)
         var (fall, move): (Float, Float) = (0, 0)
         for _ in 0..<150 {

@@ -797,7 +797,13 @@ item's results:
       dimensions, varied by look, judged on these moments and in motion, not on one still.
     - **A change of look eases too fast:** "in the first few frames of change the scene looks
       drsastically different, rather than slowly easing between" (Kaikki Hyvin 3:21). Find
-      which values step at a change of look and ease them.
+      which values step at a change of look and ease them. **Built, the owner's blind
+      pairs next** ([ADR 0439](decisions/0439-a-change-of-look-comes-in-slowly.md)): a field
+      form's light and near fade came in whole on its first frame, a change on hard music
+      lasted a second, half of it gone in half a second, and a whole figure's framing and
+      the flow's way flipped in a frame. Look Ease 1 floors a change at 3 s and 8 beats on a
+      zero-slope curve and brings the rest in with weight; a drop's burst, its move and N
+      stay quick.
     - **The kick is too soft** (Wormhole 0:38), the second such note; the owner's call on a
       kick that throws each particle its own way is given by it.
     - **The snare's scatter takes every particle:** it "could scatter parts, highlights,

@@ -414,6 +414,13 @@ package struct ShapeOrganic {
     /// the mix, which the distance follows the form by, and the eased calm share.
     private var formRadii: Float = View.oblique.radii
     private var fieldShare: Float = 0
+    /// How far the shown kind is framed as a figure read whole (`organicWhole`), eased: a
+    /// change of look changes the kind in a frame, and the whole figure's cover and thickness
+    /// moved a third of their range with it (ADR 0439).
+    private var wholeShare: Float = 0
+    /// The flow's way along the form, eased to `flowSign`, which each draw picks again: the
+    /// flow turned round in a frame at a new showing (ADR 0439).
+    private var flowWay: Float = 1
     private var framedSize: Float = 1
     private var calmness: Float = 0
     /// The calm camera's journey for the track and how far into it the showing is: the
@@ -564,6 +571,7 @@ package struct ShapeOrganic {
             isOn
                 && (formation.organicCharacter != nil || holding)
             ? 1 : 0
+        let wasShown = started && amount > 0
         amount = started ? amount + max(min(treated - amount, dt), -dt) : treated
         seconds += dt
         if seconds >= nextDraw, formation.organicCharacter != nil { drawValues(for: kind) }
@@ -619,6 +627,16 @@ package struct ShapeOrganic {
         calmness += (calmAim - calmness) * SongCues.share(dt, Self.calmSeconds)
         formRadii += (radiiAim - formRadii) * SongCues.share(dt, Self.viewSeconds)
         fieldShare += (field - fieldShare) * SongCues.share(dt, Self.viewSeconds)
+        // With none of the treatment shown before there is nothing to ease from.
+        let wholeAim: Float = whole ? 1 : 0
+        wholeShare =
+            wasShown
+            ? wholeShare + (wholeAim - wholeShare) * SongCues.share(dt, Self.viewSeconds)
+            : wholeAim
+        flowWay =
+            wasShown
+            ? flowWay + (flowSign - flowWay) * SongCues.share(dt, Self.easeSeconds)
+            : flowSign
         let sizeAim = 1 + field * amount * (value(.size) - 1)
         framedSize += (sizeAim - framedSize) * SongCues.share(dt, Self.viewSeconds)
         let turnAim =
@@ -638,11 +656,12 @@ package struct ShapeOrganic {
                 value(.tendril)),
             b: SIMD4(value(.pullContrast), value(.bassPull), value(.warpDepth), value(.warpScale)),
             c: SIMD4(
-                kind.organicWhole ? Self.wholeCover(value(.coverage)) : value(.coverage),
+                value(.coverage)
+                    + (Self.wholeCover(value(.coverage)) - value(.coverage)) * wholeShare,
                 value(.lean),
-                value(.thickness) * (kind.organicWhole ? Self.wholeThickness : 1),
+                value(.thickness) * (1 + (Self.wholeThickness - 1) * wholeShare),
                 value(.shed) * shed),
-            d: SIMD4(flowSign * value(.flow), Float(travel), Float(warp), 0),
+            d: SIMD4(flowWay * value(.flow), Float(travel), Float(warp), 0),
             e: SIMD4(
                 value(.focus), value(.dimming),
                 amount

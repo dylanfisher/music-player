@@ -735,6 +735,11 @@ extension Tune {
             "How far the director lets orbs pair up and circle each other before they part."
         case .orbFade:
             "How long an orb takes to grow in or shrink away when the number of orbs changes."
+        case .lookEase:
+            "How slowly a change of look comes in: at 1 a change lasts at least 3 s and 8 "
+                + "beats and starts so gently that its first frames hardly move. 2 doubles the "
+                + "least length; 0 eases as before, a section's change in a bar and a hard "
+                + "track's in half of one. A drop's burst, its move and N keep their own length."
         case .monoAccents:
             "In the black and white palette, the share of particles drawn in a saturated hue."
         case .strobe:

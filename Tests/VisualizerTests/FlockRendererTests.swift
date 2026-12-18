@@ -900,6 +900,9 @@ import simd
         let made = try renderer()
         made.tuning[.director] = 1
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .ribbons)!)
+        // The old ease, so half a second in is mid-morph: Look Ease's floor (ADR 0439) would
+        // put it 2% in.
+        made.tuning[.lookEase] = 0
         let target = try made.makeTarget(width: 128, height: 72)
         func step(frames: Int) throws -> [Float] {
             let commands = try #require(made.makeCommandBuffer())

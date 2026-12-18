@@ -127,18 +127,21 @@ package struct LookDirector {
         band.outOfAim && (fixed?.formation ?? .director) == .director
     }
 
+    /// Whether a change eases on Look Ease's slow start (`LookEase.share`), as the panel's
+    /// Look Ease over 0 sets it at each change.
+    var slowStart = true
+
+    /// How far the change has eased, 0 to 1.
+    var eased: Float { LookEase.share(progress, slow: slowStart) }
+
     /// The shape now, partway through a change.
-    package var shape: LookShape {
-        let x = progress
-        return fromShape.mixed(with: .of(look), x * x * (3 - 2 * x))
-    }
+    package var shape: LookShape { fromShape.mixed(with: .of(look), eased) }
 
     /// The two looks of a mingle still easing (ADR 0281) and how far it has gone, eased; nil
     /// with none.
     package var mingle: (from: LookShape, to: LookShape, share: Float)? {
         guard mingles, progress < 1 else { return nil }
-        let x = progress
-        return (fromShape, .of(look), x * x * (3 - 2 * x))
+        return (fromShape, .of(look), eased)
     }
 
     /// The mingle running now, by value; nil with none.
@@ -163,10 +166,7 @@ package struct LookDirector {
     }
 
     /// How far the palette has gone from `fromPalette` to the look's, eased.
-    package var paletteShare: Float {
-        let x = paletteProgress
-        return x * x * (3 - 2 * x)
-    }
+    package var paletteShare: Float { LookEase.share(paletteProgress, slow: slowStart) }
 
     /// Eases the change by `dt`, over at most `fastest` seconds when given; `hidden` while a
     /// macro-event or a field takeover hides the look, which the band doesn't count.
