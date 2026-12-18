@@ -15,6 +15,8 @@ import Testing
 /// track's start: once with `tune` (a `Tune` case's name) at 0, once at `value`, the rest at
 /// their defaults. A frame each `every` seconds from `from` to `to`, to
 /// `<tune>-<id>/off.png` and `on.png`, each labelled with its second.
+/// `VISUALIZER_ROUND4_HOLD=<tune>=<value>,...` sets those panel values in both runs, such as
+/// `formation=6` to hold the lattice.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_ROUND4"] != nil),
     .serialized, .largeStack)
@@ -22,6 +24,7 @@ struct RoundFourStrips {
     static let environment = ProcessInfo.processInfo.environment
     static let fps = 60.0
     static let columns = 6
+    static let holds = (environment["VISUALIZER_ROUND4_HOLD"] ?? "").split(separator: ",")
 
     @Test func drawTheStrips() throws {
         let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_ROUND4"]))
@@ -46,6 +49,12 @@ struct RoundFourStrips {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             for (name, lever) in [("off", 0.0), ("on", value)] {
                 var tuning = TuningValues()
+                for held in Self.holds {
+                    let pair = held.split(separator: "=").map(String.init)
+                    let name = try #require(
+                        Tune.allCases.first { "\($0)" == pair.first }, "\(held)")
+                    tuning[name] = try #require(Double(pair[1]))
+                }
                 tuning[tune] = lever
                 let render = try CorpusRender(
                     particles: 500_000, track: loaded.identity, seed: loaded.seed,

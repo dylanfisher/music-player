@@ -158,7 +158,8 @@ enum FlockOneBodyShaders {
             return spacing * oneBodyBendReach * tanh(wave) * keep;
         }
 
-        // What the older formations do to a particle under the Form and Field lever.
+        \(StrandLength.source)// What the older formations do to a particle under the Form and Field
+        // lever.
         struct FormationBody {
             float3 pull;
             // What its light is multiplied by, and how far it is kept out of the calm haze's
@@ -269,6 +270,9 @@ enum FlockOneBodyShaders {
                 float3 keep = 1.0 - along;
                 float3 key = float3(dot(cell * keep, float3(0.9, 1.3, 0.7)),
                                     dot(along, float3(0.0, 2.3, 4.6)), 4.0 * dot(local, along));
+                float lineStream = stream;
+                float lineDrag = u.formFirm.y;
+                if (u.lines.x > 0.0) strandLonger(u.lines.x, key, lineStream, lineDrag);
                 float3 element = oneBodyElement(key, t, uneven, phase);
                 float3 moved = spacing * oneBodyBunch * uneven
                     * organicWave3(key * 0.5 + phase, 0.25 * t);
@@ -279,9 +283,9 @@ enum FlockOneBodyShaders {
                     bent -= oneBodyLatticeBend(cell, along, local, spacing, t, phase, u.formBend);
                 }
                 oneBodyElementPull(form.y, (bent - moved) * keep, along, element, vl, firmStiff,
-                                   stream, spacing, lever, pull, near, weights);
-                pull += oneBodyElementDrag((bent - moved) * keep, along, vl, u.formFirm.y,
-                                           spacing, lever);
+                                   lineStream, spacing, lever, pull, near, weights);
+                pull += oneBodyElementDrag((bent - moved) * keep, along, vl, lineDrag, spacing,
+                                           lever);
             }
             if (u.form.z > 0.0) {
                 // Rings about the axis, stacked along it, driven round by the circulation. They
@@ -302,14 +306,17 @@ enum FlockOneBodyShaders {
             if (u.form.w > 0.0) {
                 // Columns along the axis.
                 float3 key = float3(0.9 * cell.y + 1.3 * cell.z, 0.0, 4.0 * local.x);
+                float lineStream = stream;
+                float lineDrag = u.formFirm.z;
+                if (u.lines.x > 0.0) strandLonger(u.lines.x, key, lineStream, lineDrag);
                 float3 element = oneBodyElement(key, t, uneven, phase);
                 float3 moved = spacing * oneBodyBunch * uneven
                     * organicWave3(key * 0.5 + phase, 0.25 * t);
                 oneBodyElementPull(form.w, float3(0.0, off.yz - moved.yz), float3(1, 0, 0),
-                                   element, vl, firmStiff, stream, spacing, lever, pull, near,
+                                   element, vl, firmStiff, lineStream, spacing, lever, pull, near,
                                    weights);
                 pull += oneBodyElementDrag(float3(0.0, off.yz - moved.yz), float3(1, 0, 0), vl,
-                                           u.formFirm.z, spacing, lever);
+                                           lineDrag, spacing, lever);
             }
             float close = near / max(weights, 1e-6);
             FormationBody body;

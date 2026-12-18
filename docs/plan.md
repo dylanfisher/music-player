@@ -1002,6 +1002,16 @@ item's results:
         10 to 24 s, with a chance of the lever times 0.35 to 1 by the calm, doubled in a
         track's first 45 s, drawn from the beat count so the director's draws stay as they
         were. At 0 every change keeps its length.
+      - **Built, the owner to judge live: longer strands** (`StrandLength`, Strand Length
+        0.5). Under Form and Field a lattice's line or a column breaks where its element's
+        waves along it turn, every few tenths of a radius (its pull swelling, thinning and
+        letting go in gaps, its stream changing way), and where the fine stirring current
+        carries its particles off it. The lever stretches those waves along the line up to
+        four times, speeds the stream along it up to twice and adds a drag across it of up to
+        4 a second by nearness, all forces. The director moves it in the parameter table:
+        1.2 to 1.6 of the panel's on calm music, 0.3 to 0.7 on hard, less in a drop, more in a
+        breakdown. On 26 with the lattice held the strands run further out from the middle
+        and stay thin; at 0 the steer kernel steps bit for bit as before. Not a look gene.
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).

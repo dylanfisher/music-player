@@ -110,6 +110,8 @@ struct ParameterOrchestrator {
         var fineStructure: Float = 0
         // Filaments in the free looks (ADR 0425).
         var filaments: Float = 0
+        // The lattice's and the columns' strands (`StrandLength`).
+        var strandLength: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -196,6 +198,7 @@ struct ParameterOrchestrator {
                 case .edgeBand: edgeBand
                 case .fineStructure: fineStructure
                 case .filaments: filaments
+                case .strandLength: strandLength
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -283,6 +286,7 @@ struct ParameterOrchestrator {
                 case .edgeBand: edgeBand = newValue
                 case .fineStructure: fineStructure = newValue
                 case .filaments: filaments = newValue
+                case .strandLength: strandLength = newValue
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -722,6 +726,12 @@ struct ParameterOrchestrator {
         Spec(
             tune: .cameraPace, calmFactor: 1.5...2.5, hardFactor: 0.6...1, breakLift: 0.5,
             wanderSeconds: 180, fullCharacter: true),
+        // The lattice's and the columns' strands (`StrandLength`), last for the same reason:
+        // long on calm music and in a breakdown, where they reach out from a dense middle,
+        // short on hard music and in a drop, whose lines the hits break up.
+        Spec(
+            tune: .strandLength, calmFactor: 1.2...1.6, hardFactor: 0.3...0.7, dropLift: -0.3,
+            breakLift: 0.2, wanderSeconds: 150),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

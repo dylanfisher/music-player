@@ -773,6 +773,12 @@ extension Tune {
                 + "differs along each line and from line to line and drifts over time, so the "
                 + "lines read as strands rather than a drawn grid. 0 leaves them straight, as "
                 + "they were."
+        case .strandLength:
+            "How far the lattice's and the columns' strands run before they break: their "
+                + "swells and gaps spread out along each line, the flock streams along a line "
+                + "faster, and motion across a line dies away sooner, so a strand reaches out "
+                + "from the dense middle. The director lengthens them on calm music and shortens "
+                + "them on hard music. 0 leaves the strands as they were."
         case .formationLight:
             "How far the sheets, lattice, rings and columns are lit as the helix and the "
                 + "galaxy are: warm toward the light and cool away, dimmer off the middle of the "

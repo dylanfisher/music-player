@@ -198,4 +198,12 @@ import Testing
         plainEvents.startBurst(size: 1)
         #expect(burstShapes.shocks[0].shape.x > plainEvents.shapes.shocks[0].shape.x * 4)
     }
+
+    /// The director lengthens the strands on calm music and shortens them on hard music
+    /// (`StrandLength`): every factor calm music gives is over every one hard music gives.
+    @Test func strandsRunLongerOnCalmMusic() {
+        let calm = Self.factors(calm: 1, hardness: 0, seconds: 300, settled: 60)[.strandLength]!
+        let hard = Self.factors(calm: 0, hardness: 1, seconds: 300, settled: 60)[.strandLength]!
+        #expect(calm.0 > hard.1, "calm \(calm), hard \(hard)")
+    }
 }
