@@ -194,10 +194,13 @@ import simd
     /// low. Fails if the renderer doesn't start the travelling throw (mutation: the `start`
     /// call left out), or the steer pass leaves out the wait (mutation: `wait` 0).
     @Test func aKicksThrowCrossesTheBodyFromItsEntry() throws {
-        let took = ContinuousClock().measure {
-            do { try check() } catch { Issue.record(error) }
-        }
-        #expect(took < .seconds(30), "took \(took)")
+        // The thread's own CPU time, not the wall clock: in a full run sixteen renderers share
+        // the GPU, and the wait for this one's four command buffers took 414 s on mbp2021 for
+        // 3 s of work. The ceiling guards the work, not the queue.
+        let began = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        do { try check() } catch { Issue.record(error) }
+        let took = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - began) / 1e9
+        #expect(took < 30, "took \(took) s of CPU")
     }
 
     private func check() throws {
