@@ -850,9 +850,14 @@ item's results:
       rest swaps a loose look in, or those forms get a give at rest as the sphere has (ADR
       0435). Two seeds of the soft-visit share test still run past the cap (a soft opening
       held until the music is read, a cells look a bar late).
-    - **Waiting on mbp2021** (Tailscale asks the owner to authenticate, 2026-12-17): the
-      bass return's strip and affine share (ADR 0437, unlanded), and the soaks of ADR 0438
-      and of the cast's default.
+    - **Landed and soaked on mbp2021, 2026-12-17:** ADR 0438 and the cast's default (tip
+      2e25e764), then a change of look eased (ADR 0439, tip e8b5102d): the kernel switch five
+      times, VisualizerTests and VisualizerCorpusTests passed with the five known issues.
+      Swimmers feel the body (ADR 0440) and the bass return (ADR 0437, with no lead-in: it
+      fogged Chubrub's strands before the return) landed after, at tip 23393d9d; their soak
+      follows. A blind judge took the answered return in four of five frames at 300k
+      particles; at 2M on Chubrub, size 0.39, it is barely seen, so Bass Return above 1 is
+      the owner's first lever.
     - **Order, the run restarted 2026-12-17:** the piano's size by the passage's level and A
       cast for each track off by default (built, to review); the ring of 7's collapse (built,
       to review); item 23 part 3's leftovers with the kick thrown each particle its own way;
