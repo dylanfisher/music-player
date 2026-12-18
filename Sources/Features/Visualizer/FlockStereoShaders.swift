@@ -26,6 +26,7 @@ enum FlockStereoShaders {
             return right * (u.stereoSides.w * pan + u.stereoPan.w * tanh(dot(p, right) / u.bounds.x));
         }
 
+        \(StereoSideShaders.source)
         """
 }
 

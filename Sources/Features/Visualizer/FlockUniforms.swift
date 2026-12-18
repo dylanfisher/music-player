@@ -329,6 +329,12 @@ struct FlockUniforms {
     var stereoSides = SIMD4<Float>.zero
     /// xyz each band group's pan, low first; w the push that moves the sides apart.
     var stereoPan = SIMD4<Float>.zero
+    /// The stereo image shown (ADR 0444, `StereoSideShaders`): xyz the camera's right, w the
+    /// sides' hue turn; all 0 for none.
+    var stereoSide = SIMD4<Float>.zero
+    /// x the left side's light and y the right's, z the hat's and w the snare's lean to their
+    /// side along the camera's right; all 0 for none.
+    var stereoLight = SIMD4<Float>.zero
     /// The nova's body as forces (ADR 0350): x its core and y its lobes' reach over their rest
     /// less 1, z its lobing less its rest's, each times Shape Proportions; w the burst's throw
     /// times Nova Burst; all 0 while no nova is up.

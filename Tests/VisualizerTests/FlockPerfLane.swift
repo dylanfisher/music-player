@@ -177,6 +177,7 @@ enum FlockPerfLane {
         ("coil", { $0.organicG = .zero }),
         ("voice", { $0.voice.w = 0 }),
         ("stereo", { ($0.stereoSides.w, $0.stereoPan.w) = (0, 0) }),
+        ("stereoshow", { ($0.stereoSide, $0.stereoLight) = (.zero, .zero) }),
         ("terrain", { ($0.terrainBend, $0.terrainWave.z) = (.zero, 0) }),
         ("fountain", { ($0.fountain, $0.fountainBody) = (.zero, .zero) }),
         ("firm", { $0.formFirm = .zero }),

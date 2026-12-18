@@ -635,6 +635,19 @@ item's results:
       camera's framing, or the field's light per cell falling as it thins. Not read yet.
     - Which tracks to judge on: the corpus's widest and most panned passages, found from the
       cached stereo measure, with one near-mono track as the control.
+    - **Built, 2026-12-17 (ADR 0444, to review).** The three prototypes, each a lever at
+      default 1 (Stereo lights its side, Stereo tints the sides, Hits start on their side),
+      pans under 0.15 read as centred; at 0 the picture is the old one to the bit (a probe
+      digest). Blind pairs on the widest and most panned passages from `StereoSurvey`, with
+      Caspa's Louder as the mono control: the light reads (lit edge 0.155 to 0.173 on Floyd at
+      11 s, 0.148 to 0.191 and fog 0.19 to 0.14 on Kaikki Hyvin at 39 s); the tint reads on a
+      two-hued palette (Breathe at 171 s) and not on a many-hued one (Otan Osaa at 20 s); the
+      piano's answers move to the panned side (Emahoy at 269 s), the hat's and snare's lean is
+      not seen in any strip, only in `StereoShowWiringTests` (open: kept at 1 since it costs
+      nothing measured; a strip held on a panned snare would decide it); the control looks as
+      it did. Why ADR 0322's force darkens: the flock leaves the camera's framing (2 to 6%
+      of particles in frame against 11 to 60%, spread along the camera's right 1.2 to 1.5
+      radii against 0.2), not the light per cell; recorded, not fixed.
 17. **The analysis's known gaps: landed** (ADR 0295; 6/8 b1683c34, the meter's confidence
     fb24bce8, a riff on beat 3 c98cf57b; slow tracks doubled, ADR 0364, 4bfe4b82, ff301dfb), plus
     a snare struck alone no longer read as a kick (ADR 0296, 30d734aa).

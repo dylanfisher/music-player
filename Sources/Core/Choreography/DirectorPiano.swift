@@ -12,8 +12,10 @@ extension Director {
         let solo = plan?.reading.mix[.soloInstrument] ?? 0
         piano.hear(
             lead: max(piano.confidence, melody.confidence, solo), drums: heardKick.hearing)
-        direction.glints = piano.step(
-            features, dt: dt, amount: base.float(.pianoNotes), level: intensity.value)
+        // Each note's place moved toward the side the mid group is panned to (ADR 0444).
+        direction.glints = stereo.show.shifted(
+            piano.step(
+                features, dt: dt, amount: base.float(.pianoNotes), level: intensity.value))
         // Piano Answers chooses between two behaviours for the owner to compare, so the
         // director takes it as the panel has it and directs the kinds within it.
         let answers = base.float(.pianoAnswers)

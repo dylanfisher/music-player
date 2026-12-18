@@ -205,6 +205,15 @@ extension Tune {
             "How hard the flock follows the stereo image: the particles of each band group "
                 + "are pushed toward the side its sound is panned to, and a wide mix pulls the "
                 + "flock's two sides apart, along the screen. 0 is the picture without it."
+        case .stereoLight:
+            "How brightly a hit panned to one side lights that side of the flock, in "
+                + "scattered sparks. 0 is the picture without it."
+        case .stereoTone:
+            "How far a wide mix turns the hue of the flock's two sides apart, the right "
+                + "warmer, the left cooler; a mono mix keeps one hue. 0 is the picture without it."
+        case .stereoHits:
+            "How far a hat's, a snare's or a piano note's answer leans to the side its sound "
+                + "is panned to. 0 is the picture without it."
         case .director:
             "Lets the director move the values around the panel's, follow the song and fire "
                 + "events. Off, the picture uses the panel's values only."

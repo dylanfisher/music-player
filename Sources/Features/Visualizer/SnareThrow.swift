@@ -147,6 +147,8 @@ struct SnareThrow {
             // Only the part of the body the throw takes (ADR 0442), the throw's result scaled,
             // not its strength: a scaled strength fused differently in the compiler and moved
             // the whole body's throw by an ulp.
+            // Panned, more on the snare's side and less on the other (ADR 0444).
+            if (u.stereoLight.w != 0.0) thrown *= stereoHitSide(p, u.stereoLight.w, u);
             return u.snarePart.x > 0.0 ? thrown * snarePart(p, identity, u) : thrown;
         }
 
@@ -155,6 +157,7 @@ struct SnareThrow {
         static float snareGlow(float3 p, uint identity, constant FlockUniforms &u) {
             if (u.snare.z <= 0.0) return 0.0;
             float glow = u.snare.z * min(\(lit) * snareStrength(p, identity, u), 1.0);
+            if (u.stereoLight.w != 0.0) glow *= stereoHitSide(p, u.stereoLight.w, u);
             return u.snarePart.x > 0.0 ? glow * snarePart(p, identity, u) : glow;
         }
 

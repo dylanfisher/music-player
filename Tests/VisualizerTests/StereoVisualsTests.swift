@@ -10,7 +10,7 @@ import simd
 /// The stereo image reaches the frame (ADR 0320).
 @Suite(.largeStack) struct StereoVisualsTests {
     /// A wide mix panned left, through the director and the renderer: the orbs lean along the
-    /// camera's right toward the left, and the spread is wider. At the three levers' 0 the
+    /// camera's right toward the left, and the spread is wider. At the stereo levers' 0 the
     /// frame is the one a mono mix gives, to the bit.
     @Test func theStereoImageReachesTheOrbsAndTheSpread() throws {
         var mono = LiveFeatures(
@@ -25,6 +25,10 @@ import simd
             renderer.tuning[.stereoSpread] = levers
             renderer.tuning[.stereoOrbs] = levers
             renderer.tuning[.stereoSides] = levers
+            // And the image shown in light, colour and the hits' sides (ADR 0444).
+            for tune in [Tune.stereoLight, .stereoTone, .stereoHits] {
+                renderer.tuning[tune] = levers
+            }
             for _ in 0..<40 {
                 _ = renderer.makeUniforms(features, dt: 0.1, headroom: 1, width: 96, height: 54)
             }

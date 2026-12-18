@@ -109,7 +109,7 @@ enum FlockShaders {
             float4 thrownPull;
             float4 voice;
             float4 voiceShape;
-            float4 stereoSides, stereoPan;
+            float4 stereoSides, stereoPan, stereoSide, stereoLight;
             float4 nova;
             float4 fine;
             float4 focal;
@@ -849,9 +849,10 @@ enum FlockShaders {
             float hit = glowed;
             // A kick's wave, which moves where the particle is drawn, lights the band it
             // compresses (ADR 0286).
-            float glow = max(waveGlow(p, u), snareGlow(p, identity, u));
+            float glow = max(max(waveGlow(p, u), snareGlow(p, identity, u)),
+                             stereoGlow(p, identity, u)); // a panned hit's side (ADR 0444)
             // A hat jolts a scattered share and lights it (ADR 0326).
-            float sparkled = hatShare(identity, u);
+            float sparkled = hatShare(p, identity, u);
             acceleration += shockPush(p, identity, shocks, hit);
             for (uint index = 0; index < cometCount; index++) {
                 Comet comet = comets[index];
@@ -953,7 +954,7 @@ enum FlockShaders {
                            float3(brightest), false)
                 * (1.0 + u.hits.z * struck + glow);
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
-            lights[id] = half4(half3(light), half(struck));
+            lights[id] = half4(half3(stereoTone(light, p, u)), half(struck));
         }
         """ + accents + denseLight + drawing + ParticleSort.source + GridSplat.source
 

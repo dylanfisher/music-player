@@ -19,6 +19,9 @@ enum SnarePartMask {
     /// the noise's units.
     static let pieceCells: Float = 0.35
     static let pieceEdge: Float = 0.04
+    /// How far a panned snare turns a side's axis toward its side along the camera's right,
+    /// at a lean of 1 (ADR 0444): past the random axis's length of at most about 1.7.
+    static let panLean: Float = 2.5
 
     /// The lanes for `part`: x the kind (0 the whole, 1 a side, 2 pieces, 3 dust), y the share,
     /// z the threshold that takes about that share: for a side the cosine from its axis, the
@@ -115,6 +118,10 @@ enum SnarePartMask {
                                     + (2.0 * random01(seed + 1u) - 1.0) * across
                                     + \(sideTilt) * (2.0 * random01(seed + 2u) - 1.0)
                                         * cross(way, across) + 1e-4);
+            // Panned, the side leans toward the snare's (ADR 0444).
+            if (u.stereoLight.w != 0.0) {
+                axis = normalize(axis + \(panLean) * u.stereoLight.w * u.stereoSide.xyz);
+            }
             float c = dot(q, axis) / max(length(q), 0.15)
                 + \(sideWobble) * (partNoise(q / \(sideCells), seed + 5u) - 0.5);
             return smoothstep(u.snarePart.z - \(sideEdge), u.snarePart.z + \(sideEdge), c);

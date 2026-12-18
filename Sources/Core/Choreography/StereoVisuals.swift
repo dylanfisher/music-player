@@ -22,6 +22,8 @@ struct StereoVisuals: Equatable, Sendable {
     /// The image the sides' force reads (ADR 0322), scaled by its lever: xyz each band
     /// group's pan, eased as `pan`, w the width over `quietWidth`, eased as `spread`.
     private(set) var sides = SIMD4<Float>.zero
+    /// The image shown in light, colour and the hits' sides (ADR 0444).
+    var show = StereoShow()
 
     init() {}
 
@@ -58,6 +60,11 @@ extension Director {
             orbLever: base.float(.stereoOrbs), sidesLever: base.float(.stereoSides), dt: dt)
         direction.stereoPan = stereo.pan
         direction.stereoSides = stereo.sides
+        stereo.show.step(
+            features, fade: fade, lightLever: base.float(.stereoLight),
+            toneLever: base.float(.stereoTone), hitsLever: base.float(.stereoHits), dt: dt)
+        direction.stereoLight = SIMD4(lowHalf: stereo.show.light, highHalf: stereo.show.hitSides)
+        direction.stereoTone = stereo.show.tone
         return stereo.spread
     }
 }

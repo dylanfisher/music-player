@@ -59,6 +59,12 @@ package struct Direction: Equatable {
     /// The stereo image the sides' force reads (ADR 0322): xyz each band group's pan, w the
     /// width over a usual master's, eased, scaled by the panel's Stereo pulls the sides.
     package var stereoSides = SIMD4<Float>.zero
+    /// The stereo image shown (ADR 0444): x the left side's light and y the right's, z the
+    /// hat's and w the snare's lean to their side along the camera's right, each scaled by
+    /// its lever; all 0 for none.
+    package var stereoLight = SIMD4<Float>.zero
+    /// The sides' hue turn each way, in radians, the right side's way positive; 0 for one hue.
+    package var stereoTone: Float = 0
     /// The director's orchestrated values for the remaining musical, orb, spread, and event
     /// parameters (ADR 0267).
     var orchestrated = ParameterOrchestrator.Values()

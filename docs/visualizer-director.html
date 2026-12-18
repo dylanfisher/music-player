@@ -226,7 +226,10 @@ shapes are to scale in beats where the text gives a number; the track is not a r
   <tr><td>Pitch classes, melody, synth, sweep, accents</td><td>The lead voice: which part of
     the music leads hue, shape, orbs and place.</td></tr>
   <tr><td>Stereo pan and width</td><td>A wide mix widens the flock; orb groups lean toward
-    their pan.</td></tr>
+    their pan. A hit panned to one side sparks that side of the flock; a wide mix turns the
+    two sides' hue a little apart, the right warmer; a hat, a snare or a piano note answers
+    more on the side it is panned to. Pans under 0.15 count as centred, so a mono mix looks
+    as it did. See the events table.</td></tr>
   <tr><td>Voice</td><td>The voice figure (off by default).</td></tr>
   <tr><td>Silence for 2 s</td><td>Idle: the picture goes to sleep.</td></tr>
 </table>
@@ -326,6 +329,15 @@ See the events table.</p>
   <tr><td>Hat</td><td>A scattered share of particles jolts and lights, at most every 0.4 s.
     Full light on hard tracks, a quarter otherwise.</td><td><span class="lever">Hat sparkle
     0.8</span></td></tr>
+  <tr><td>Stereo</td><td>A hit panned to one side sparks that side of the body, scattered
+    particles lit and fading within a fifth of a second. A mix wider than a usual master's
+    turns the right side's hue warmer and the left's cooler, up to 20 degrees, eased over
+    seconds; the sides blend softly across the body. The hat's sparks, the snare's throw and
+    the side a snare takes lean to the side they are panned to, and piano notes move toward
+    it. The older sideways pull stays off: it moves the flock out of the
+    frame.</td><td><span class="lever">Stereo lights its side 1</span><span class="lever">Stereo
+    tints the sides 1</span><span class="lever">Hits start on their side 1</span><span
+    class="lever off">Stereo pulls the sides 0</span></td></tr>
   <tr><td>No kick heard, steady beat</td><td>The body swells and settles once a beat, or
     once every few beats, drawn with the look.</td><td><span class="lever">Pulse breath
     1</span><span class="lever">Pulse period ×1</span><span class="lever">Breath on the
@@ -450,8 +462,8 @@ reworked.</div>
 <div class="note"><b>Swimmers and the body</b> now interact (ADR 0440), and the snare throws
 a side, pieces or a scattered share of the body on some looks (ADR 0442). Not built from the
 owner's partial-scatter note: the snare throwing the brightest part (highlights).</div>
-<div class="note"><b>Queued:</b> a bound that is not always a sphere; more ways to show
-stereo; a clumps rest that swaps a loose look in.</div>
+<div class="note"><b>Queued:</b> a bound that is not always a sphere; a clumps rest that
+swaps a loose look in.</div>
 <div class="note"><b>A slow body under fast accents</b> (plan item 29, asked for on
 2026-12-17): today one reading of a track's pace sets both how fast the body moves and how
 hard the events land. The plan splits them, so a medium or semi-fast track can keep a slow,
@@ -468,7 +480,7 @@ model; the cast's notes say "4 formations" in one place and "3 or 4" in another.
 <p class="src">Detail and reasons live in <code>docs/plan.md</code> section 99 and the decision
 records in <code>docs/decisions/</code> (0274 the deep map, 0313 the score, 0426 soft visits,
 0433 swimmers, 0434 trails, 0438 the picture follows the music, 0440 swimmers feel the
-body, 0442 the snare throws a part of the body).</p>
+body, 0442 the snare throws a part of the body, 0444 more ways to show stereo).</p>
 </main>
 </body>
 </html>

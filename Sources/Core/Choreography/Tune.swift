@@ -32,7 +32,7 @@ package enum Tune: String, CaseIterable {
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
     case burstKick, burstSeconds, burstSpeed, eventAim
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
-    case spreadLight, stereoSpread, stereoOrbs, stereoSides
+    case spreadLight, stereoSpread, stereoOrbs, stereoSides, stereoLight, stereoTone, stereoHits
     // The director.
     case director, driftDepth, driftRate, phraseLength, directorBurst, directorComet
     case directorShift, barAccent, clumpOccupancy, intensityLight, intensityWhite
@@ -351,6 +351,10 @@ package enum Tune: String, CaseIterable {
         case .stereoSpread: Self.number("Stereo width spreads", .events, 0...1, 1)
         case .stereoOrbs: Self.number("Orbs follow the pan", .events, 0...1, 1)
         case .stereoSides: Self.number("Stereo pulls the sides", .events, 0...1, 0)
+        // The stereo image in light, colour and the hits' sides (ADR 0444); 0 for none.
+        case .stereoLight: Self.number("Stereo lights its side", .events, 0...1, 1)
+        case .stereoTone: Self.number("Stereo tints the sides", .events, 0...1, 1)
+        case .stereoHits: Self.number("Hits start on their side", .events, 0...1, 1)
 
         // The values the director moves around the panel's, how far and how fast, and how
         // hard its events hit (ADR 0246).
