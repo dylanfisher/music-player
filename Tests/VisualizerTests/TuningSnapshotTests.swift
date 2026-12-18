@@ -68,14 +68,22 @@ import Testing
             }
         }
 
-        /// Ticks frames until the audition mark of `view` is shown or hidden as `shown`, or
-        /// the wait is over. A frame's report reaches the window on main after the frame draws,
-        /// so a fixed number of frames can end before it arrives on a busy Mac.
-        func tickUntilAuditionMark(_ shown: Bool, in view: VisualizerView) async throws {
-            let deadline = Date().addingTimeInterval(TuningSnapshotTests.waitSeconds)
-            while view.auditionMarkShown != shown, Date() < deadline {
+        /// Ticks frames until `done` holds, at most `frames` of them. A frame's report reaches
+        /// the window on main after the frame draws, so a fixed number of frames can end
+        /// before it arrives on a busy Mac, and a wall-clock deadline can end before the
+        /// frames the Mac is slow to draw: the bound is the test's own ticks, which are its
+        /// work, and is far above the few a quiet Mac needs.
+        func tickUntil(frames: Int = 500, _ done: () -> Bool) async throws {
+            var ticked = 0
+            while !done(), ticked < frames {
                 try await tick(1)
+                ticked += 1
             }
+        }
+
+        /// Ticks frames until the audition mark of `view` is shown or hidden as `shown`.
+        func tickUntilAuditionMark(_ shown: Bool, in view: VisualizerView) async throws {
+            try await tickUntil { view.auditionMarkShown == shown }
         }
 
         /// Presses `key` in `view`.
@@ -300,7 +308,7 @@ import Testing
         try await Task.sleep(nanoseconds: 50_000_000)
         try await harness.tick(2)
         try harness.press("h", in: view)
-        try await harness.tick(4)
+        try await harness.tickUntil { view.captionShown?.contains("roll 2 · bred: A One") == true }
         #expect(
             view.captionShown?.contains("roll 2 · bred: A One") == true,
             "\(view.captionShown ?? "")")
