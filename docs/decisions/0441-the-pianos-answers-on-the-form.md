@@ -152,15 +152,24 @@ kept in the repository.
 the same run with Piano Notes at 0 from the note; the affine share (`HitStills.rigidity`) of
 the moves over the whole flock at the kind's peak:
 
-| kind, formation | near the place: moved, left 2.5 s on | affine share | rms move, radii |
+| kind, formation | near the place: moved (mean), left 2.5 s on (median) | affine share | rms move, radii |
 |---|---|---|---|
-| swell, sphere | 0.042 out along the normal, 0.0041 | 0.06 | 0.0077 |
-| punch, sphere | 0.044 out, 0.027 across (the plume), 0.0057 | 0.003 | 0.0047 |
-| press, sphere | 0.036 in from the key's side, 0.0071 | 0.13 | 0.0095 |
-| run, field | the inner ring 0.013 at 0.1 s, the outer 0.016 at 0.28 s | 0.001 | 0.0124 |
+| swell, sphere | 0.044 out along the normal, 0.0045 | 0.06 | 0.0085 |
+| punch, sphere | 0.060 out, 0.040 across (the plume), −0.0050 | 0.004 | 0.0058 |
+| press, sphere | 0.036 in from the key's side, 0.0014 | 0.12 | 0.0099 |
+| run, field | the inner ring 0.016 at 0.1 s, the outer 0.017 at 0.28 s | 0.001 | 0.0131 |
 
-The far flock moves 0.0000 in each. The press's 0.13 is the largest: a patch 0.2 across pushed
-one way, within the 0.2 the test allows.
+On mbp2021 (MacBookPro18,2): swell 0.043 and 0.0047, punch 0.056 and −0.0038, press 0.033 and
+0.0015. The far flock moves 0.0000 in each. The press's 0.12 is the largest: a patch 0.2 across
+pushed one way, within the 0.2 the test allows.
+
+What is left 2.5 s on is the median, not the mean. By then the flock's own flow has carried a
+third of the particles near the place 0.05 to 0.6 apart between the two runs, either way, and as
+far after a swell a hundredth the size: its mean left was −0.008, its median −0.001. Which way
+those particles go is chaos, and the GPU's rounding decides it, so the mean left of the same
+swell was 0.0008 on this Mac and 0.019 on mbp2021, where it failed the test's 0.4 of the move.
+The median moves 0.0002 between the two Macs. Just after the swell's 0.6 s the mean left was
+0.005 here and 0.009 there, so the force does bring its move back.
 
 ## Consequences
 

@@ -105,6 +105,15 @@ import simd
         values.isEmpty ? 0 : values.reduce(0, +) / Float(values.count)
     }
 
+    /// The middle of `values`, for a move 2.5 s on: by then the flock's own flow has carried a
+    /// third of the particles near the place 0.05 to 0.6 apart between the two runs, either
+    /// way, as far after a swell a hundredth the size (a mean of -0.008 then, against the
+    /// swell's 0.0008 on this Mac and 0.019 on mbp2021), and which way each goes the GPU's
+    /// rounding decides. The middle is the surface's own move, which that tail leaves alone.
+    static func median(_ values: [Float]) -> Float {
+        values.isEmpty ? 0 : values.sorted()[values.count / 2]
+    }
+
     static func report(_ line: String) {
         let url = URL(fileURLWithPath: ".build/piano-form-wiring.txt")
         let kept = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
@@ -120,8 +129,8 @@ import simd
 
     /// A swell and a punch on the sphere move the particles on its near side around the
     /// note's place out along the sphere's normal, the punch narrower and each particle more
-    /// its own way, and 2.5 s after the note most of the move is gone. The
-    /// far particles barely move. Mutations: the swell pushing across the line of sight
+    /// its own way, and 2.5 s after the note most of the move is gone (`median`). The far
+    /// particles barely move. Mutations: the swell pushing across the line of sight
     /// (`aside`) in place of the normal (the move out is under a third); `outAndBack` held at
     /// 1 (the move does not come back).
     @Test(arguments: [PianoForm.Kind.swell, .punch])
@@ -147,7 +156,7 @@ import simd
                 far.append(simd_length(peakMove))
             }
         }
-        let (moved, left) = (Self.mean(out), Self.mean(back))
+        let (moved, left) = (Self.mean(out), Self.median(back))
         let figure = Self.rigidity(on, off, at: peak)
         Self.report(
             String(
@@ -167,7 +176,7 @@ import simd
     }
 
     /// A press on the sphere moves the particles around the note's place in from the side of
-    /// the frame the key sits on, and 2.5 s after the note most of the move is gone.
+    /// the frame the key sits on, and 2.5 s after the note most of the move is gone (`median`).
     /// Mutation: the press's sign turned (they move out).
     @Test func aPressMovesTheSideIn() throws {
         let started = Date()
@@ -189,7 +198,7 @@ import simd
                 far.append(simd_length(peakMove))
             }
         }
-        let (moved, left) = (Self.mean(inward), Self.mean(back))
+        let (moved, left) = (Self.mean(inward), Self.median(back))
         let figure = Self.rigidity(on, off, at: peak)
         Self.report(
             String(
