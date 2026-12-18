@@ -63,7 +63,7 @@ extension Director {
         let note = Self.cymaticsNote(
             led: leadChannels.shape.pull > 0 ? shapeNote(features) : nil,
             own: ownNote(features), fast: leadChannels.shape.fast)
-        let body = BodyPace(base, shown)
+        let body = BodyPace(base, shown, bodyWhen.share)
         var moment = ShapeDrive.Moment(
             dt: dt, bpm: clock.bpm, isLocked: clock.isLocked, beatSeconds: beat,
             phraseDownbeat: phrase, lowOnset: lowOnset,

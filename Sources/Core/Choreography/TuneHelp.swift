@@ -279,9 +279,15 @@ extension Tune {
                 + "speed, the flow, the orbs, the shapes' spin and the camera's orbit slow, a "
                 + "look holds longer and changes more slowly, the camera's moves last longer, "
                 + "and the calm swarm, haze, slow trails and swimmers come in, while kicks, "
-                + "snares, colour, light, bursts and cuts keep the music's own pace. The "
-                + "director gives it to medium music and less of it to hard music. 0 leaves "
-                + "the body's pace as it was."
+                + "snares, colour, light, bursts and cuts keep the music's own pace, larger by "
+                + "Accent Lift. The director gives it to medium music and less of it to hard "
+                + "music, whole in a main part, more in a breakdown, less into a build and "
+                + "none at a drop, back over a few bars. 0 leaves the body's pace as it was."
+        case .accentLift:
+            "How much the accents gain while Slow Body slows the body, so they carry the "
+                + "pace: the kick's and snare's throws, the shocks, colour on hits, comets, "
+                + "sparkle, the piano's glints and bursts grow, and a hit's light a little. "
+                + "Nothing changes with Slow Body at 0 or at a drop."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

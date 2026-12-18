@@ -29,11 +29,12 @@ struct BodyPace: Equatable {
     let calm: Float
 
     /// The share at Slow Body `lever`, on music as `calm` and `hard` as shown, with Calm Slows
-    /// the Motion at `slowing`.
-    init(lever: Float, calm: Float, hardness: Float, slowing: Float) {
+    /// the Motion at `slowing`, in a part of the track that takes `section` of it
+    /// (`BodyWhen`), at most a share of 1.
+    init(lever: Float, calm: Float, hardness: Float, slowing: Float, section: Float = 1) {
         let notCalm = 1 - TrackCharacter.smooth(calm, TrackCharacter.slowing)
         let hard = TrackCharacter.smooth(hardness, LookDirector.hardCuts)
-        share = lever * notCalm * (1 - (1 - Self.hardKeeps) * hard)
+        share = min(lever * notCalm * (1 - (1 - Self.hardKeeps) * hard) * section, 1)
         motion = 1 - slowing * share
         self.calm = max(calm, Self.calmTop * share)
     }
@@ -45,14 +46,15 @@ struct BodyPace: Equatable {
 }
 
 extension BodyPace {
-    /// The body's pace for a frame at the panel's `base`, on music as `shown` (plan item 29).
-    /// Built from the values alone, not from a method on the director: at -Onone a call on the
+    /// The body's pace for a frame at the panel's `base`, on music as `shown`, in a part of
+    /// the track that takes `section` of the share (plan item 29, `BodyWhen.share`). Built
+    /// from the values alone, not from a method on the director: at -Onone a call on the
     /// director from `onBeat` or `step` copies it onto their frames, which a test stepping the
     /// director on a pool thread's stack can't hold (ADR 0288).
-    @inline(never) init(_ base: TuningValues, _ shown: TrackCharacter.Traits) {
+    @inline(never) init(_ base: TuningValues, _ shown: TrackCharacter.Traits, _ section: Float) {
         self.init(
             lever: base.float(.slowBody), calm: shown.calm, hardness: shown.hardness,
-            slowing: base.float(.calmSlowing))
+            slowing: base.float(.calmSlowing), section: section)
     }
 
     /// The pace the drift, and with it the hue's turning, follows, the character's times the

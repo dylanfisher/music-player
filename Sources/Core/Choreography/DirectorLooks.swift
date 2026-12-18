@@ -25,7 +25,7 @@ extension Director {
             LookEase.keepsLength(reason, among: among)
             ? seconds
             : LookEase.floored(seconds, beat: clock.beatSeconds, lever: lookEase(base))
-                * BodyPace(base, shown).lengthens
+                * BodyPace(base, shown, bodyWhen.share).lengthens
         seconds = LookBlend.lengthened(
             seconds, reason: reason, mingle: mingle || looks.mingle != nil,
             lever: base.float(.lookBlend),

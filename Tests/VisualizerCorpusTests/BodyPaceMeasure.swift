@@ -73,7 +73,7 @@ struct BodyPaceMeasure {
             for index in most.indices { most[index] = max(most[index], accents[index]) }
             guard frame % every == 0 else { continue }
             let shown = director.shown
-            let body = BodyPace(base, director.shown)
+            let body = BodyPace(base, director.shown, director.bodyWhen.share)
             var values: [String] = [
                 String(format: "%.2f", seconds),
                 String(format: "%.1f", 60 / director.clock.beatSeconds),

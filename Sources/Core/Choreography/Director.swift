@@ -122,6 +122,8 @@ package struct Director {
     private var breakdownSeconds: Float = 0
     /// The 16 beats after a drop's burst, where the bass pushes harder (ADR 0413).
     var afterDrop = AfterDrop()
+    /// How much of Slow Body's share the part of the track takes, eased (plan item 29).
+    var bodyWhen = BodyWhen()
     /// The mids and highs, eased.
     private(set) var mids = Eased(0)
     private var highs = Eased(0)
@@ -714,7 +716,7 @@ package struct Director {
 
         // What the dynamics read: the swell, or after a comeback the fast intensity.
         drive = intensity.swell + (max(fast, intensity.swell) - intensity.swell) * comeback
-        let (drifting, pace, bodyCalm) = BodyPace(base, shown).paces(character, ambience.frame)
+        let (drifting, pace, bodyCalm) = stepBody(outlook?.kind, base: base, dt: dt, beat: beat)
 
         // The drift.
         let quiet: Float = cues.isBreakdown ? 0.4 : 1
@@ -990,6 +992,7 @@ package struct Director {
             &direction, kickFires: kickFires, features: features, beat: beat, dt: dt, base: base)
         stepRise(&direction, base: base, dt: dt, beat: beat)
         stepBreath(&direction, base: base, dt: dt, beat: beat, gridded: grid != nil)
+        AccentLift(base, shown, bodyWhen.share).apply(to: &direction)
         return focused(direction, base: base, dt: dt)
     }
 }

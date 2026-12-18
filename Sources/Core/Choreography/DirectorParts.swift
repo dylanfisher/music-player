@@ -241,7 +241,8 @@ extension Director {
             formation: looks.look.formation, axis: looks.geometry.axis,
             beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling,
             rollCeiling: direction.orchestrated.cameraRollCeiling,
-            pace: direction.orchestrated.cameraPace * BodyPace(base, shown).lengthens,
+            pace: direction.orchestrated.cameraPace
+                * BodyPace(base, shown, bodyWhen.share).lengthens,
             beats: clock.beats,
             phraseBeats: phraseBeats,
             planned: position.flatMap { position in

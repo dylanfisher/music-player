@@ -34,6 +34,8 @@ import Testing
         var director: Director
         /// The length of each ordinary camera move started, outside a run of cuts.
         var moves: [Float] = []
+        /// Each frame's share of the slow body, by the part of the track (`BodyWhen`).
+        var shares: [Float] = []
     }
 
     /// The directions a director seeded `seed` gives over `seconds` of `source` at `base`.
@@ -59,14 +61,16 @@ import Testing
                 run.moves.append(tween.duration)
             }
             last = cuts.tween
+            run.shares.append(BodyPace(base, director.shown, director.bodyWhen.share).share)
         }
         run.director = director
         return run
     }
 
-    static func tuned(_ lever: Float) -> TuningValues {
+    static func tuned(_ lever: Float, accents: Float = 0.5) -> TuningValues {
         var base = TuningValues()
         base[.slowBody] = Double(lever)
+        base[.accentLift] = Double(accents)
         return base
     }
 
@@ -88,7 +92,17 @@ import Testing
             }
         }
         for (traits, character, frame) in shown {
-            let body = BodyPace(base, traits)
+            let body = BodyPace(base, traits, 1)
+            // Slice 3: whatever share the part takes, and Accent Lift lifts nothing.
+            for section in [0, 0.5, 1, BodyWhen.breakdownTakes] {
+                #expect(BodyPace(base, traits, section) == body, "\(traits) \(section)")
+                for accents in [Float(0.5), 1] {
+                    var lifted = base
+                    lifted[.accentLift] = Double(accents)
+                    let lift = AccentLift(lifted, traits, section)
+                    #expect(lift.lift == 0 && lift.factors.allSatisfy { $0 == 1 }, "\(traits)")
+                }
+            }
             #expect(body.share == 0 && body.motion == 1 && body.lengthens == 1, "\(traits)")
             let paces = body.paces(character, frame)
             #expect(paces.body.bitPattern == paces.drift.bitPattern, "\(traits)")
@@ -162,13 +176,14 @@ import Testing
         }
     }
 
-    /// 40 s of medium music at Slow Body 0.75, the value for the owner to try: the body
-    /// slower than at 0 (the flow, the orbs' spin, the orbit and the path at 0.55 of their
-    /// pace, the force scale and the top speed lower), and the kick, its wave, the shocks and
-    /// the hue's turning those at 0, frame by frame.
+    /// 40 s of medium music at Slow Body 0.75, the value for the owner to try, and Accent
+    /// Lift 0: the body slower than at 0 (the flow, the orbs' spin, the orbit and the path at
+    /// 0.55 of their pace, the force scale and the top speed lower), and the kick, its wave,
+    /// the shocks and the hue's turning those at 0, frame by frame.
     @Test func theBodySlowsAndTheAccentsKeepTheirPace() {
         let still = Measured(Self.run(seconds: 40, base: Self.tuned(0), source: Self.medium))
-        let slow = Measured(Self.run(seconds: 40, base: Self.tuned(0.75), source: Self.medium))
+        let slow = Measured(
+            Self.run(seconds: 40, base: Self.tuned(0.75, accents: 0), source: Self.medium))
         let settled = Int(10 * Self.fps)..<still.body.count
         func mean(_ run: Measured, _ lane: Int) -> Float {
             settled.map { run.body[$0][lane] }.reduce(0, +) / Float(settled.count)
@@ -182,5 +197,59 @@ import Testing
         #expect(still.accents == slow.accents)
         #expect(still.accents.contains { $0[1] > 0 } && still.accents.contains { $0[2] > 0 })
         #expect(still.hueTurns == slow.hueTurns)
+    }
+
+    /// Accent Lift at 0 is the identity whatever Slow Body is: on medium, hard and calm music,
+    /// in any part, every factor is exactly 1 and a frame's direction is left as it was.
+    @Test func accentLiftAtZeroIsTheIdentity() {
+        let base = Self.tuned(0.75, accents: 0)
+        for source in [Self.medium, DirectorTests.hard, DirectorTests.ambient] {
+            let run = Self.run(seconds: 12, base: Self.tuned(0.75), source: source)
+            for section in [0, 0.5, 1, BodyWhen.breakdownTakes] {
+                let lift = AccentLift(base, run.director.shown, section)
+                #expect(lift.lift == 0 && lift.factors.allSatisfy { $0 == 1 })
+                for direction in run.directions.suffix(120) {
+                    var lifted = direction
+                    lift.apply(to: &lifted)
+                    #expect(lifted == direction)
+                }
+            }
+        }
+    }
+
+    /// A smoke test of Accent Lift and of when the body is slow: 40 s of medium music at Slow
+    /// Body 0.75 and Accent Lift 0.5 give finite values, a larger kick and hit light than at
+    /// Accent Lift 0 and the body's share over the track; and on hard music with live drops
+    /// the share is all but gone a beat after each drop's burst.
+    @Test func theAccentsCarryThePaceAndADropHitsWhole() {
+        let flat = Self.run(seconds: 40, base: Self.tuned(0.75, accents: 0), source: Self.medium)
+        let lifted = Self.run(seconds: 40, base: Self.tuned(0.75), source: Self.medium)
+        let settled = Int(10 * Self.fps)..<flat.directions.count
+        func mean(_ run: Run, _ value: (Direction) -> Float) -> Float {
+            settled.map { value(run.directions[$0]) }.reduce(0, +) / Float(settled.count)
+        }
+        for direction in lifted.directions {
+            let values = [
+                direction.kick, direction.hatSparkle, direction.orchestrated.hitLight,
+                direction.orchestrated.kickWavePush, direction.orchestrated.heatColor,
+                direction.orchestrated.burstKick, direction.color.accents.sum(),
+            ]
+            #expect(values.allSatisfy { $0.isFinite })
+        }
+        #expect(mean(lifted, \.kick) > 1.1 * mean(flat, \.kick))
+        #expect(mean(lifted, \.orchestrated.hitLight) > mean(flat, \.orchestrated.hitLight))
+        #expect(mean(lifted, \.orchestrated.hitLight) < 1.15 * mean(flat, \.orchestrated.hitLight))
+        #expect(lifted.shares[settled].allSatisfy { $0 > 0.4 && $0 <= 1 })
+
+        let drops = Self.run(seconds: 60, base: Self.tuned(0.75)) {
+            DirectorTests.hardWithDrops($0, cycle: 37)
+        }
+        let beat = Int((60.0 / 138 * Self.fps).rounded(.up))
+        let hits = drops.directions.indices.filter { drops.directions[$0].event == .burst(.drop) }
+        #expect(!hits.isEmpty)
+        for hit in hits where hit + beat < drops.shares.count {
+            #expect(drops.shares[hit + beat] < 0.05, "\(hit)")
+        }
+        #expect(drops.shares[..<Int(20 * Self.fps)].contains { $0 > 0.2 })
     }
 }

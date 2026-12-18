@@ -217,7 +217,7 @@ extension Director {
     /// line, so `step`'s frame stays small.
     @inline(never)
     mutating func stepSwimmers(_ direction: inout Direction, base: TuningValues, dt: Float) {
-        let body = BodyPace(base, shown)
+        let body = BodyPace(base, shown, bodyWhen.share)
         heardSnare.swimmers.step(
             Swimmers.Moment(
                 changes: looks.changes, seed: trackSeed, calm: body.calm, pace: shown.pace,

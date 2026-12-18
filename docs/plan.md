@@ -1074,9 +1074,10 @@ item's results:
     a part of the sound, asymmetric attraction between populations, memory in the space, and
     anticipation, each as a spike before anything is planned from it.
 
-29. **A slow body under fast accents: slices 1 and 2 built, Slow Body 0 by default, the owner
-    to try 0.75 live.** Asked for by the owner on 2026-12-17: the slow, emergent behaviour of
-    ambient tracks used on medium and semi-fast ones too, with the pace kept by colour,
+29. **A slow body under fast accents: slices 1 to 3 and Accent Lift built, Slow Body 0 and
+    Accent Lift 0.5 by default, the owner to try Slow Body 0.75 live.** Asked for by the
+    owner on 2026-12-17: the slow, emergent behaviour of ambient tracks used on medium and
+    semi-fast ones too, with the pace kept by colour,
     highlights, kicks, snares, flourishes and bursts. What makes calm music's body slow, read in the
     director: the pace (`TrackCharacter.paceScale`, Calm Slows the Motion 0.6) multiplies the
     top speed and the force scale (ADR 0294), the lowest speed, the flow, the path, the orbs'
@@ -1128,6 +1129,41 @@ item's results:
     hits' bright flares still land. GPU ms on a loaded Mac: mean 6.66 to 6.57 and 8.07 to
     7.74, p95 13.27 to 12.51 and 15.00 to 14.88. Left: slice 3 (when, by section), and
     whether the carried calm should also bring the calm look's drift and its hold.
+    Accent Lift and slice 3 (built). **Accent Lift** (`AccentLift`, a director row, 0.5) lifts
+    the accents while the body is slowed, by the lever times the body's share: each value the
+    director already directs for an accent is multiplied by 1 and its gain times that lift.
+    The kick (held to 1 or its own size), the kick's wave push, the shocks' kick and the
+    snare's throw gain 0.8 at a lift of 1, as does colour on a hit (Heat to Color) and the
+    layers' hue accents (held to a share of 1); the mid and high shocks, the comets' throw and
+    head light, the hats' sparkle, the piano's glints and a burst's throw 0.6; a hit's glow
+    and white only 0.3, so the pace reads as size and colour more than flashing. The beat's
+    whole-picture pulse, the thump that swells the whole cloud and the camera's punch aren't
+    lifted (rule 17 and the owner's rigid-motion and strobe notes); bursts come no more
+    often. At Slow Body 0.75 on medium music the lift is about 0.37: the kick's answers about
+    1.3 times, a hit's glow about 1.1. **When** (`BodyWhen`, slice 3): the share is
+    multiplied by what the part of the track takes, eased: whole in a main part, an intro or
+    an outro, 1.25 in a breakdown (the share at most 1), times 1 less the director's build
+    as the flock gathers toward a drop (the map's preparation, or live a breakdown held on
+    heavy music), and 0 from a drop's burst through `AfterDrop`'s 8-beat hold, back over the
+    16 beats after; it falls over a quarter of a beat and rises over a bar. Without a map the
+    cues' breakdown stands for the section's kind. Accent Lift reads the same share, so a
+    drop hits as at Slow Body 0 a beat after its burst. Tests: Slow Body 0 is the identity
+    whatever the part and Accent Lift, Accent Lift 0 whatever Slow Body; at 0.75 and 0.5 on
+    40 s of generated medium music the kick averages over 1.1 times and the hit's glow more
+    than at Accent Lift 0, the share holding 0.4 to 1, and on hard music with live drops it
+    is under 0.05 a beat after each burst. A 500k strip on the same two passages, 0 against
+    0.75 with Accent Lift 0.5 (in /private/tmp, not kept): the body moves slower (rms speed
+    Daft Punk 0.73 to 0.43 radii a second, Basic Channel 0.35 to 0.29; Basic Channel's at 0
+    is lower than slice 2's run, from landings since) and reforms rather than turns, while
+    the hits read as fine throws and streaks off the body and, on Basic Channel, a scatter of
+    sparks around it; the light holds steady frame to frame, no strobe, and the lit edge's
+    p99 (0.32 to 0.35, 0.36 to 0.42) is about slice 2's, so the lift shows as size and
+    colour, not light. GPU ms on a loaded Mac: mean 2.67 to 3.16 and 6.74 to 7.55, p95 7.29
+    to 7.83 and 14.02 to 14.15. Strand Length and Ring Spread did not
+    join the look genes: a keep or a seeded snapshot without a gene fails to read
+    (`LookGenes.Missing`), so every keep and liked snapshot taken before them would stop
+    reading. Left: whether the carried calm should bring the calm look's drift and its hold;
+    the two genes once keeps can read a missing gene at its default.
 
 **The order from here (2026-12-17, night, the owner's "continue the build"):**
 1. The camera's two-step (round 4, said twice), read first and then fixed.
