@@ -1219,6 +1219,17 @@ a batch). A builder hands back within about 90 minutes, and two build at once on
 Mac. Not changed: exact-match tests, soak bounds, and existing tests, which a builder reports
 and doesn't delete; whether a broken test of emergent behaviour may go is the owner's to say.
 
+**Item 27 slice 3, bonds that form and break: built, shows nothing, not landed** (2026-12-18;
+branch `worktree-agent-a0a6c06b13ad010da`, commit cafdb4df, with a second attempt's code in
+the scratchpad's `medium-3/attempt2.diff`). The bonds form and knit (about 198,000 links at
+100,000 particles) and tear on hits, but no strand or membrane shows at 500,000: the flow
+and the alignment already move neighbours together, and a chain of dots a few hundredths of
+a radius apart isn't a line. Longer links, chains along the velocity with a bending pull,
+and more light on knitted particles changed nothing; drawing each bond as its particle's
+streak gave the felt the owner rejected. What might work is different in kind: long chains
+pulled tight across many cells, or bonds drawn as their own thin curves, which is the
+owner's to choose.
+
 Open from the night of 2026-12-17 to 18, none of it blocking:
 - **The pinned and rebuilt kernels differ on loud frames.** `aPinnedKernelStepsLoudMusicAsTheRebuiltOne`
   reads frame 60 alone and holds 1 half-float unit there with the camera's glide pinned to 0
