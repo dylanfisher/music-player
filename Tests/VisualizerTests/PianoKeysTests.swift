@@ -34,12 +34,16 @@ import simd
         }
     }
 
-    /// Once the track reads as piano-like, a struck note lights the flock at its key's place on
-    /// the frame, many times what the same frame holds there with Piano Notes at 0, and leaves
-    /// the rest of the frame as it was.
+    /// Once the track reads as piano-like, a struck note lights the flock where it landed on
+    /// the frame (its key's place, moved by its drawn place, ADR 0450), many times what the
+    /// same frame holds there with Piano Notes at 0, and leaves the rest of the frame as it
+    /// was.
     @Test func aStruckNoteLightsTheFlockAtItsPlace() throws {
         let (width, height) = (320, 180)
         let key: Float = 81
+        // Where the note landed on the frame: its key's place, moved by its drawn place at the
+        // default Piano Answers (ADR 0450), as the renderer places it.
+        var landed: SIMD2<Float>?
         func frame(amount: Double) throws -> [Float] {
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: 300_000)
@@ -65,6 +69,10 @@ import simd
                     renderer.encodeFrame(
                         into: target, features: features, dt: 1.0 / 60, headroom: 1,
                         on: commands)
+                    if amount > 0, let direction = renderer.direction {
+                        let placed = direction.pianoLanes.placed(direction.glints)
+                        landed = SIMD2(placed[0], placed[1])
+                    }
                 } else {
                     renderer.encodeStep(features: features, dt: 1.0 / 60, on: commands)
                 }
@@ -75,7 +83,7 @@ import simd
         }
         let on = try frame(amount: 1)
         let off = try frame(amount: 0)
-        let place = PitchMap.place(of: key)
+        let place = try #require(landed)
         let at = (
             x: Int((place.x + 1) / 2 * Float(width)), y: Int((1 - place.y) / 2 * Float(height))
         )
@@ -90,9 +98,14 @@ import simd
             return sum
         }
         let there = light(on, x: at.x, y: at.y) / max(light(off, x: at.x, y: at.y), 1e-6)
+        // A place across the frame from it: a drawn place may sit near the middle, where the
+        // mirrored place would be beside it.
+        let away = (
+            x: Int(((place.x > 0 ? -0.6 : 0.6) + 1) / 2 * Float(width)),
+            y: Int((1 - (place.y > 0 ? -0.6 : 0.6)) / 2 * Float(height))
+        )
         let far =
-            light(on, x: width - at.x, y: height - at.y)
-            / max(light(off, x: width - at.x, y: height - at.y), 1e-6)
+            light(on, x: away.x, y: away.y) / max(light(off, x: away.x, y: away.y), 1e-6)
         #expect(there > 2, "the note's place is \(there) times as bright")
         #expect(abs(far - 1) < 0.2, "the opposite place is \(far) times as bright")
     }

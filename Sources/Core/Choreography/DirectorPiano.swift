@@ -20,8 +20,9 @@ extension Director {
         // director takes it as the panel has it and directs the kinds within it.
         let answers = base.float(.pianoAnswers)
         piano.form.follow(seed: trackSeed, changes: looks.changes, formation: looks.look.formation)
-        piano.form.step(
-            strikes: piano.strikeCount, key: features.notes[0], dt: dt, lever: answers)
+        piano.form.answer(
+            keys: piano.laneKeys, struck: piano.laneStruck, strikes: piano.strikeCount, dt: dt,
+            lever: answers)
         direction.pianoLanes = answers > 0 ? piano.form.lanes : .glints
     }
 }

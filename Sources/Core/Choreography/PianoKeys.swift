@@ -68,6 +68,10 @@ struct PianoKeys {
     private var strikes: [(key: Float, strength: Float)] = []
     /// How many notes have been struck since the keys were made, which `form` counts on.
     private(set) var strikeCount = 0
+    /// Each lane's key and the strength it was struck at, 0 where none sounds, as the last
+    /// frame heard them, which the form's answers are shaped by (`PianoForm.shape`).
+    private(set) var laneKeys = SIMD4<Float>.zero
+    private(set) var laneStruck = SIMD4<Float>.zero
     /// What each note does to the form (ADR 0441).
     var form = PianoForm()
 
@@ -135,6 +139,10 @@ struct PianoKeys {
             struck = true
         }
         let lanes = hearLanes(features)
+        for (lane, heard) in lanes.enumerated() {
+            laneKeys[lane] = heard.key
+            laneStruck[lane] = heard.now > 0 ? heard.struck : 0
+        }
         var glints = SIMD16<Float>.zero
         guard weight > 0.001, features.isTapped else { return glints }
         let share = passage + (1 - passage) * confidence

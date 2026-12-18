@@ -1044,7 +1044,10 @@ The owner on what landed that night (2026-12-17, late): the bass return "wasn't 
 obvious", and the piano "still seems like it is a consistent linear line of punches". Both
 go back in after item 26's slices: a bass return that reads at the default, and piano
 answers that vary in kind, place and size from note to note, where ADR 0441's four kinds
-still read as one row of punches.
+still read as one row of punches. Piano built (ADR 0450): each note's place spread in two
+dimensions by a seeded draw inside the box its diagonal place spans, its kind by its character (a chord
+or a soft note swells, a loud lone note punches), its size 0.4 to 1.05 by its strength; for
+the owner to judge live.
 **The owner on the audition, 2026-12-18, after slices 1 and 2** (item 26): "the idea with the
 audition is that in audition mode the director stops changing scenes and major parameters.
 i want to be able to reroll major and minor paramaeters to quickly find combinations i

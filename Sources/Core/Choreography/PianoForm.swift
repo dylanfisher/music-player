@@ -78,13 +78,31 @@ package struct PianoForm {
     private(set) var ages = SIMD4<Float>(repeating: 10)
     private var lastStrikes = 0
     private var lastKey: Float?
+    /// What `answer` shapes each note by (`PianoFormNotes.swift`): the look's formation, the
+    /// seconds since the last note, the keys of the frame before, a stream of its own for the
+    /// places, each key's place on the frame as its last note drew it, and the place a chord's
+    /// notes gather at.
+    var formation = Formation.sphere
+    var sinceStrike = Float.infinity
+    var lastStruckCount = 0
+    var lastKeys = SIMD4<Float>.zero
+    var placeRandom = SeededRandom(seed: 1)
+    var places: [Int: SIMD2<Float>] = [:]
+    var chordPlace: SIMD2<Float>?
+    /// Each lane's move on the frame from its key's place on `PitchMap`'s diagonal, x and y,
+    /// and what its light and push are multiplied by.
+    var offsets = SIMD8<Float>.zero
+    var scales = SIMD4<Float>(repeating: 1)
 
     /// Follows the director: a new `seed` starts the stream over from it; a new count of
     /// `changes` of look draws again, from the kinds that suit `formation`.
     mutating func follow(seed: UInt32, changes: Int, formation: Formation) {
+        self.formation = formation
         if seed != self.seed {
             self.seed = seed
             random = SeededRandom(seed: seed ^ Self.salt)
+            placeRandom = SeededRandom(seed: seed ^ Self.placeSalt)
+            places.removeAll()
             self.changes = nil
         }
         if let pinned {
@@ -115,15 +133,21 @@ package struct PianoForm {
     /// The lanes for a frame of `dt`: `strikes`, `PianoKeys.strikes`' count so far, says
     /// whether a note was struck this frame, and `key` the newest lane's key, whether the
     /// lanes moved down for it (a new key) or the newest was struck again. `lever` is Piano
-    /// Answers: at 0 every lane is the glint.
-    mutating func step(strikes: Int, key: Float, dt: Float, lever: Float) {
+    /// Answers: at 0 every lane is the glint. `chosen`, the kind the note's own character asks
+    /// for, stands in for the look's turn; `shift` is how many new keys came with the note, a
+    /// chord's, each lane of which takes the same kind.
+    mutating func step(
+        strikes: Int, key: Float, dt: Float, lever: Float, chosen: Kind? = nil, shift: Int = 1
+    ) {
         ages += dt
         if strikes != lastStrikes {
-            let kind = Float(draw.kind(ofNote: notes).rawValue)
+            let kind = Float((chosen ?? draw.kind(ofNote: notes)).rawValue)
             notes += 1
             if lastKey != key {
-                kinds = SIMD4(kind, kinds.x, kinds.y, kinds.z)
-                ages = SIMD4(0, ages.x, ages.y, ages.z)
+                for _ in 0..<min(max(shift, 1), 4) {
+                    kinds = SIMD4(kind, kinds.x, kinds.y, kinds.z)
+                    ages = SIMD4(0, ages.x, ages.y, ages.z)
+                }
             } else {
                 kinds.x = kind
                 ages.x = 0
@@ -139,6 +163,10 @@ package struct PianoForm {
     package struct Lanes: Equatable, Sendable {
         package var kinds = SIMD4<Float>.zero
         package var ages = SIMD4<Float>(repeating: PianoForm.oldest)
+        /// Each lane's move on the frame, x and y, and the factor on its light, both from the
+        /// note's character (`PianoForm.answer`): none for the glints.
+        package var offsets = SIMD8<Float>.zero
+        package var scales = SIMD4<Float>(repeating: 1)
 
         /// Every lane a glint: the direction before ADR 0441.
         package static let glints = Lanes()
@@ -148,6 +176,8 @@ package struct PianoForm {
     package static let oldest: Float = 2
 
     var lanes: Lanes {
-        Lanes(kinds: kinds, ages: simd_min(ages, SIMD4(repeating: Self.oldest)))
+        Lanes(
+            kinds: kinds, ages: simd_min(ages, SIMD4(repeating: Self.oldest)), offsets: offsets,
+            scales: scales)
     }
 }

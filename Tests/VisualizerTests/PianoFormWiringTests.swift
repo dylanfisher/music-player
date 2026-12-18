@@ -254,4 +254,67 @@ import simd
         #expect(figure.affine < 0.2, "affine \(figure.affine)")
         #expect(Date().timeIntervalSince(started) < 60)
     }
+
+    /// A phrase at the default, a note every quarter second with a chord among them (ADR 0450),
+    /// 32k particles for 360 frames on the sphere, against the same run with Piano Notes at 0:
+    /// nothing is NaN, the answers move the flock, and the notes' places spread in two
+    /// dimensions, not along `PitchMap`'s diagonal, with more than one kind and size. At Piano
+    /// Answers 0 the lanes are the glints' and leave the places and lights as they were.
+    @Test func aPhraseAtTheDefaultSpreadsOverTheForm() throws {
+        let started = Date()
+        func features(_ frame: Int) -> LiveFeatures {
+            var made = LiveFeatures(
+                bands: SIMD16(repeating: 0.2), level: 0.4, onsets: .zero, isTapped: true,
+                notes: .zero, piano: 0.9)
+            guard frame >= Self.strike else { return made }
+            let note = (frame - Self.strike) / 15
+            let age = Float((frame - Self.strike) % 15) * Self.dt
+            let key = Float(LiveFeatures.noteKeys.lowerBound + 8 + 3 * (note % 9))
+            let strength: Float = [0.9, 0.2, 0.6, 0.5][note % 4] * exp(-age)
+            made.notes = SIMD8(key, strength, key - 7, note % 5 == 3 ? strength : 0, 0, 0, 0, 0)
+            return made
+        }
+        func run(notes: Double, answers: Double = 1) throws -> (
+            positions: [SIMD3<Float>], lanes: [(PianoForm.Lanes, SIMD16<Float>)]
+        ) {
+            let made = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: Self.particles)
+            made.tuning.silenceSwarm()
+            made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .sphere)!)
+            made.tuning[.pianoAnswers] = answers
+            made.follow(track: VisualizedTrack(title: "piano", artist: nil, genre: nil), seed: 1)
+            var lanes: [(PianoForm.Lanes, SIMD16<Float>)] = []
+            let commands = try #require(made.makeCommandBuffer())
+            for frame in 0..<(Self.strike + 120) {
+                if frame == Self.strike { made.tuning[.pianoNotes] *= notes }
+                made.encodeStep(features: features(frame), dt: Self.dt, on: commands)
+                if let direction = made.direction, frame >= Self.strike {
+                    lanes.append((direction.pianoLanes, direction.glints))
+                }
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return (try made.readPositions().map { SIMD3($0.x, $0.y, $0.z) }, lanes)
+        }
+        let on = try run(notes: 1)
+        let off = try run(notes: 0)
+        #expect(on.positions.allSatisfy { !$0.x.isNaN && !$0.y.isNaN && !$0.z.isNaN })
+        let moved = zip(on.positions, off.positions).filter { simd_length($0 - $1) > 1e-3 }
+        #expect(moved.count > Self.particles / 100, "\(moved.count) moved")
+        let places = on.lanes.map { lanes, glints in
+            let placed = lanes.placed(glints)
+            return SIMD2(placed[0], placed[1])
+        }.filter { $0 != .zero }
+        let offDiagonal = places.map { abs($0.y - $0.x * PitchMap.height / PitchMap.across) }
+        #expect(offDiagonal.max() ?? 0 > 0.1, "places \(Set(places.map { "\($0)" }).count)")
+        let kinds = Set(on.lanes.map(\.0.kinds.x))
+        #expect(kinds.count >= 2, "kinds \(kinds)")
+        let scales = on.lanes.map(\.0.scales.x)
+        #expect((scales.max() ?? 0) > 1.3 * (scales.min() ?? 0), "scales \(scales)")
+        let glinted = try run(notes: 1, answers: 0)
+        for (lanes, glints) in glinted.lanes {
+            #expect(lanes == .glints && lanes.placed(glints) == glints)
+        }
+        #expect(Date().timeIntervalSince(started) < 90)
+    }
 }

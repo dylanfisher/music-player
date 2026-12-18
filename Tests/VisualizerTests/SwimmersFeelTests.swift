@@ -103,11 +103,14 @@ import simd
 
     /// A piano's struck note lights the coupled swimmers near it as it lights the body: 4 s of
     /// piano with the note struck for the last 0.2 s against the same run with none, the
-    /// swimmers' brightest hundredth over a third brighter (1.7 times on this Mac; 1.00 with no
-    /// glint's light on them). Mutation: the glint's light left off the swimmers fails.
+    /// swimmers near the line of sight through the place the note landed (`FlockUniforms.notes`,
+    /// which a note's drawn place moves, ADR 0450) over a third brighter, their brightest
+    /// hundredth. Mutation: the glint's light left off the swimmers fails.
     @Test func aStruckNoteLightsTheSwimmers() throws {
         try Self.timed {
-            func run(struck: Bool) throws -> [Float] {
+            func run(struck: Bool) throws -> (
+                lights: [Float], positions: [SIMD3<Float>], step: FlockUniforms?
+            ) {
                 let made = try Self.renderer(feel: 1)
                 let commands = try #require(made.makeCommandBuffer())
                 let change = Self.hold(made, target: nil)
@@ -122,19 +125,33 @@ import simd
                 commands.commit()
                 commands.waitUntilCompleted()
                 let lights = try made.readLights()
-                return lights.indices.filter(Self.swims).map {
-                    lights[$0].x + lights[$0].y + lights[$0].z
-                }
-                .sorted()
+                return (
+                    lights.map { $0.x + $0.y + $0.z }, Wiring.xyz(try made.readPositions()),
+                    made.lastStep
+                )
+            }
+            let on = try run(struck: true)
+            let off = try run(struck: false)
+            let step = try #require(on.step)
+            let note = SIMD3(step.notes.0.x, step.notes.0.y, step.notes.0.z)
+            let look = SIMD3(step.noteShape.x, step.noteShape.y, step.noteShape.z)
+            #expect(step.notes.0.w > 0, "no note lit")
+            // The swimmers within twice the glint's reach of the line of sight through it.
+            let near = on.positions.indices.filter { index in
+                guard Self.swims(index) else { return false }
+                let offset = on.positions[index] - note
+                let aside = offset - simd_dot(offset, look) * look
+                return simd_length(aside) < 2 * step.noteShape.w
             }
             func brightest(_ lights: [Float]) -> Float {
-                let top = lights.suffix(lights.count / 100)
+                let sorted = near.map { lights[$0] }.sorted()
+                let top = sorted.suffix(max(sorted.count / 100, 1))
                 return top.reduce(0, +) / Float(max(top.count, 1))
             }
-            let off = brightest(try run(struck: false))
-            let on = brightest(try run(struck: true))
-            print("swimmers' brightest hundredth: \(off) with no note, \(on) struck")
-            #expect(on > 1.3 * off, "\(off) to \(on)")
+            let (dark, lit) = (brightest(off.lights), brightest(on.lights))
+            print("swimmers near the note: \(near.count), brightest \(dark) to \(lit)")
+            #expect(near.count >= 20, "\(near.count) swimmers near the note")
+            #expect(lit > 1.3 * dark, "\(dark) to \(lit)")
         }
     }
 

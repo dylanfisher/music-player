@@ -475,7 +475,9 @@ extension FlockRenderer {
             SIMD4(centers[2], FormBody.scale(parts))
         )
         Self.encodeMingle(&uniforms, direction?.mingle ?? .none)
-        uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: pose.viewProjection)
+        uniforms.notes = Self.notes(
+            direction.map { $0.pianoLanes.placed($0.glints) } ?? .zero,
+            viewProjection: pose.viewProjection)
         uniforms.noteShape = SIMD4(Self.lookWay(pose.viewProjection), Self.noteReach)
         uniforms.noteAnswers = PianoFormShaders.lanes(direction?.pianoLanes ?? .glints)
         // A limit of the screen, not a look: the director leaves it where the panel has it.
