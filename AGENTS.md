@@ -50,5 +50,5 @@ Non-negotiable, regardless of stack. Rationale: [docs/principles.md](docs/princi
 - `./scripts/check --changed` passes for each commit that touches more than docs (Markdown under `docs/` or `specs/`, which commits without it), and the full gate once before landing.
 - New behavior has a test that fails without the change.
 - No new dependencies, no new files outside the agreed layout, no TODOs left behind.
-- If a decision was non-obvious, record it in `docs/decisions/`.
+- If a decision was non-obvious and someone would reopen it, record it in `docs/decisions/`, at most ~60 lines ([template](docs/decisions/0000-template.md)). A trial that was reverted gets a line in the plan, not a record.
 - Comments, docs, and commit messages follow [docs/writing.md](docs/writing.md).

@@ -1,3 +1,11 @@
+<!--
+Write a record only for a decision someone would otherwise reopen: a choice between real
+alternatives, a boundary, a rule a later change could break. A tuning value, a slice's
+mechanics, or a trial that was reverted goes in the plan or the commit message instead. Keep
+it to ~60 lines; when it runs longer, the detail belongs in the code, the plan or a test.
+Amend the record a choice belongs to rather than writing a new one beside it.
+-->
+
 # NNNN. <short title, e.g. "Use Postgres over SQLite">
 
 - **Date:** YYYY-MM-DD
