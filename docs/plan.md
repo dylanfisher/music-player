@@ -904,6 +904,54 @@ item's results:
       the character is unmeasured. Open, the owner's: the clumps' rest keeps the look, so off
       the cast four seeds' pauses on waveTerrain, the vortex and the field clump (8 of 20
       against a bound of 6); that soak test alone keeps the cast on.
+    - **The owner's snapshots, round 4 (2026-12-17 evening, 15 notes, at tip 1b9efd35, all
+      marked reviewed).** Guidance, not bounds. Tracks: Plastikman's remix of System 7's
+      "Alphawave" (11 notes), "Spastik 2006", Pye Corner Audio's "Resist" and "Mainframe",
+      Eddie Harris Trio's "Eddie Who?".
+      - **To fix: the camera's two-step.** "Two quick movements instead of one fluid", twice
+        (Alphawave 1:38 and 7:00): "one smooth fluid motion, no in-between jerk", and a
+        slower move is often better, "2-10 seconds, rather than 1-2". Both frames are 0.86 s
+        into a mingle of looks (to the lattice; the second with a change of brightness law
+        only), so the first thing to read is whether a mingle's camera takes a second step
+        when the look's own move joins it, and why a mingle runs under ADR 0439's floor.
+        The second frame also dropped 58 of its last 240 frames (worst 21.6 ms), so a part
+        of the jerk may be frame time and not the camera's path: read both.
+      - **To fix: the kick's wave reads as a lens.** Alphawave 3:13, lattice: "the big wave
+        that radiates out from the center here every ~4 or so beats looks too consistent,
+        and not like its affected by the particles in each part of the form. too much like a
+        lens effect. needs to feel more organic and physical, less uniform". It is the note
+        item 27's first slice answers (a hit that travels through the body's density); that
+        slice is judged at this moment.
+      - **Missed: a mini breakdown and drop** at Alphawave 9:12 (columns, intensity 0.17 at
+        the frame). To read from the track's timeline: what the map and the live ear had
+        there.
+      - **Wanted: the acid line's rise.** Alphawave 6:21: "a perfect example of the tb303
+        acid bass line picking up intensity and it would be great if we had a reliable way
+        of understanding that and reflecting it". The analysis has an acid sweep cue (a
+        prominent partial's sweep); what it read here, and whether the filter's opening over
+        bars can drive a directed value, is an analysis slice of its own.
+      - **Wanted: a look change that lasts longer.** "Spastik" 0:07 (the opening, to the
+        vortex): "that transition was really nice and i wish it was longer transitioning and
+        blending scenes". With ADR 0439's lever: a longer blend sometimes, the director's
+        choice, most of all at an opening and in calm passages.
+      - **Wanted: more reach in the strands.** Alphawave 2:09, lattice: "really exaggerate
+        the length of the strands of particles in some instances, so that we get a more
+        dense center, and then long dispersed strands going off the viewport".
+      - **Wanted: rings that pull apart.** Alphawave 1:24, the rings: more empty space
+        between rings sometimes, varied spacing, "a kind of like a newton's cradle, but with
+        more of a slinky like feel". A spacing value for the ring family, directed, and a
+        hit that passes from ring to ring (item 27's first slice again).
+      - **Wanted: a camera that explores from inside.** Alphawave 7:24, the torus knot from
+        within: "camera zooms into center of shape, then does a series of smooth rotations
+        in various ways, as if exploring the shape from within" (item 15's camera work).
+      - **Liked, to keep and make more of:** the close view with few particles and hard
+        edges coming into frame (5:11, the tunnel's rim: "i love the push and pull of how
+        close and how few particles are on screen"); the "pulsing jelly fish" motion (4:18,
+        sheets); a colour pulse that starts in the dense centre, white, and "radiates out to
+        each particle naturally" ("Resist" 1:32, field, ember); the sub-flocks' shape and
+        sequence "especially when it starts getting closer" ("Resist" 7:10); the cells with
+        swimmers in an ambient track, "some of this vibe could be used in other tracks, too"
+        ("Mainframe" 2:43); the sharp spirals ("Eddie Who?" 3:16).
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).
