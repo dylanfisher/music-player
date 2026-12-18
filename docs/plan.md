@@ -1063,6 +1063,18 @@ And: "audition mode should have a way to enable/disable it (which goes back to n
 director mode, etc)". One key turns the mode on, holding what is on screen with no roll, and
 off, back to the director.
 
+**Less ceremony, from 2026-12-18.** The owner: "this visualizer is not a critical production
+tool. we should have tests to stop real crashing code, but we don't need endless tests for
+every strct behavior, since much of it is emergent afterall". A visualizer slice now exits
+on: one smoke test (it runs at the default without a crash or a NaN, and has some effect); a
+lever at 0 giving the old picture; tests where the logic has an exact answer (files, parsing,
+detectors); and one `./scripts/check --changed` on the merged tree. Dropped unless something
+looks wrong: named mutation runs, a test per behaviour, blind judges, strips at 2,000,000 and
+the tables of measures, an ADR for a decision that is obvious, a soak after every landing (one
+a batch). A builder hands back within about 90 minutes, and two build at once on the primary
+Mac. Not changed: exact-match tests, soak bounds, and existing tests, which a builder reports
+and doesn't delete; whether a broken test of emergent behaviour may go is the owner's to say.
+
 Open from the night of 2026-12-17 to 18, none of it blocking:
 - **The pinned and rebuilt kernels differ on loud frames.** `aPinnedKernelStepsLoudMusicAsTheRebuiltOne`
   reads frame 60 alone and holds 1 half-float unit there with the camera's glide pinned to 0
