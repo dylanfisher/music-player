@@ -363,12 +363,15 @@ enum FlockFormationShaders {
                     // as it passes, not in the step its share reaches 0.
                     ShapeHold field = organicField(p, v, id, shape, kind.y, total, a, b, c, u);
                     // Summed over the slots, as the places' bound is: with a field in both, a
-                    // particle mid-wipe is held whole, not half by each.
+                    // particle mid-wipe is held whole, not half by each. Its light and its
+                    // treatment come in with the shapes' weight, as its pull does, not whole
+                    // at the first frame of a change (ADR 0439).
+                    float present = share * saturate(u.shapeLook.w);
                     hold.pull += share * field.pull;
                     hold.bound = saturate(hold.bound + share * field.bound);
                     flow += share * field.top;
-                    glow *= mix(1.0, field.light, share);
-                    hold.organic = saturate(hold.organic + share * field.organic);
+                    glow *= mix(1.0, field.light, present);
+                    hold.organic = saturate(hold.organic + present * field.organic);
                     hold.give -= share * (1.0 - field.give);
                     if (leads) hold.normal = field.normal;
                     touched = true;

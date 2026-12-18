@@ -825,10 +825,11 @@ enum FlockOrganicShaders {
                                    float crowd, constant FlockUniforms &u) {
             if (u.organicA.x == 0.0) return light;
             // Particles fade out nearer the lens than `organicNear`, so a camera among a form's
-            // strands sees black between them and not a wall of grain.
+            // strands sees black between them and not a wall of grain; by the shapes' weight,
+            // so a form coming in doesn't darken the near flock in its first frame (ADR 0439).
             float R = u.shapeWeights.z;
             float2 near = mix(organicNear, organicNearAmong * R, u.organicE.z);
-            light *= smoothstep(near.x, near.y, depth);
+            light *= mix(1.0, smoothstep(near.x, near.y, depth), saturate(u.shapeLook.w));
             if (u.shapeLook.w == 0.0) return light;
             float weight = u.shapeLook.w;
             float focus = u.viewProjection[3].w - u.organicE.x * R;
