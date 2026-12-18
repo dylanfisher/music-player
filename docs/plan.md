@@ -996,6 +996,12 @@ item's results:
         turns back the shorter way and glides out over 7 s; 45 to 100 s between. No run of
         cuts starts while it lasts, and the glide (ADR 0446) carries it. At 0 the cuts and the
         rig are the old ones bit for bit.
+      - **Built, the owner to judge live: a longer blend of looks sometimes** (`LookBlend`,
+        Long Blend 0.5). A change the director makes on its own (a section's, a share's, a
+        drift's; not a new track's first look, a burst, a cut, a mingle, the end of one, or N) eases over 4 to 8 bars,
+        10 to 24 s, with a chance of the lever times 0.35 to 1 by the calm, doubled in a
+        track's first 45 s, drawn from the beat count so the director's draws stay as they
+        were. At 0 every change keeps its length.
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).

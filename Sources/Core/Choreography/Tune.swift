@@ -52,7 +52,7 @@ package enum Tune: String, CaseIterable {
         terrainBend, terrainSaddle, terrainTwist, terrainWaves, terrainPulls, shapeProportions,
         bodyThrow,
         edgeBand, fineStructure, focalShell, filaments, swimmers, swimmersFeel
-    case selfStir, orbPairing, orbFade, lookEase,
+    case selfStir, orbPairing, orbFade, lookEase, lookBlend,
         monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
     // The audition's steps (ADR 0447).
@@ -513,6 +513,8 @@ package enum Tune: String, CaseIterable {
         case .orbFade: Self.number("Orb fade time", .look, 0.1...8, 2, "s")
         // The floor on a change of look's length and its slow start (ADR 0439).
         case .lookEase: Self.number("Look ease", .look, 0...2, 1, "×")
+        // The most chance a change of look takes a long blend (LookBlend).
+        case .lookBlend: Self.number("Long blend", .look, 0...1, 0.5)
         case .monoAccents: Self.number("Mono accent share", .look, 0...0.2, 0.02)
         case .strobe: Self.number("Beat strobe, hard music", .look, 0...4, 2, "×")
         case .takeoverZoom: Self.number("Takeover distance", .look, 0.2...1, 0.35, "×")

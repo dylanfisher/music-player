@@ -21,11 +21,16 @@ extension Director {
         var next = picker(looks, measured: character.isMeasured, base: base)
         var draws = stream ?? random
         // A slow body's changes last longer (plan item 29).
-        let seconds =
+        var seconds =
             LookEase.keepsLength(reason, among: among)
             ? seconds
             : LookEase.floored(seconds, beat: clock.beatSeconds, lever: lookEase(base))
                 * BodyPace(base, shown).lengthens
+        seconds = LookBlend.lengthened(
+            seconds, reason: reason, mingle: mingle || looks.mingle != nil,
+            lever: base.float(.lookBlend),
+            calm: character.traits.calm, trackSeconds: trackSeconds, beat: clock.beatSeconds,
+            beats: clock.beats)
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), among: among,
