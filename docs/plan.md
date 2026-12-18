@@ -1051,6 +1051,10 @@ the director would change on its own, not only the look's pick; G is the major r
 the minor; and each roll, step, recall or change of the middle shows a short label at the
 top left for a few seconds, naming the scene and the look in a line or two.
 
+The owner again, the same day: "rerolling in audion mode should use the fastest
+ease/transition". A roll, a step and a recall change the picture by the fastest change of
+look the director has, not over a bar.
+
 Open from the night of 2026-12-17 to 18, none of it blocking:
 - **The pinned and rebuilt kernels differ on loud frames.** `aPinnedKernelStepsLoudMusicAsTheRebuiltOne`
   reads frame 60 alone and holds 1 half-float unit there with the camera's glide pinned to 0
