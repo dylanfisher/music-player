@@ -1019,7 +1019,8 @@ item's results:
         gaps differ and swing back. A force toward the new places, less the old, in a pass of
         its own after the steer: in the steer kernel even a branch that never ran moved its
         rounding of every formation. The director opens the rings in a build and closes them
-        in a drop (the table's lifts, eased over seconds). At 0 the pass doesn't run. Left for
+        in a drop (the table's lifts, eased over seconds), and keeps them closed on calm music,
+        whose lit share the ambience holds. At 0 the pass doesn't run. Left for
         later: a hit passing from ring to ring (item 27). Not a look gene.
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is

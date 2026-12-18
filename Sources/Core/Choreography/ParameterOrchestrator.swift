@@ -319,6 +319,9 @@ struct ParameterOrchestrator {
         var easeSeconds: Float = 6
         /// The least factor of the panel's value, the lifts and the morph included.
         var floor: Float = 0.2
+        /// Whether the value is scaled down by the calm's weight to 0 at `calmClosed`, for a
+        /// value calm music holds closed.
+        var closesOnCalm = false
         /// Whether the character sets the range in full whatever the Drift Depth: the depth
         /// scales only the wander about the character's centre, the lifts and the morph, so at
         /// depth 0 the value sits at the centre, not at the panel's value.
@@ -737,11 +740,12 @@ struct ParameterOrchestrator {
             tune: .strandLength, calmFactor: 1.2...1.6, hardFactor: 0.3...0.7, dropLift: -0.3,
             breakLift: 0.2, wanderSeconds: 150),
         // The rings' stack along its axis (`RingSpread`), last for the same reason: a build
-        // pulls the rings apart and a drop lets them close, eased over the spec's seconds; a
-        // little more room on calm music.
+        // pulls the rings apart and a drop lets them close, eased over the spec's seconds.
+        // Closed as the music gets calm: the ambience holds a calm frame lit, open rings leave
+        // fewer lit cells, and calm music is loose already.
         Spec(
             tune: .ringSpread, calmFactor: 0.9...1.3, hardFactor: 0.6...1, buildLift: 0.8,
-            dropLift: -0.5, breakLift: 0.2, wanderSeconds: 130),
+            dropLift: -0.5, breakLift: 0.2, wanderSeconds: 130, closesOnCalm: true),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.
@@ -756,6 +760,9 @@ struct ParameterOrchestrator {
     private static let holdLanes: [Int] = specs.map { Holds.tunes.firstIndex(of: $0.tune) ?? -1 }
 
     private static let morphSpread: Float = 0.2
+    /// The calm weight at which a value that closes on calm is 0. The weight stays under 1 even
+    /// for the calmest music, since neutral music takes a share while the character settles.
+    private static let calmClosed: Float = 0.8
     private static let maxSpanRate: Float = 0.22
     private static let reseedSeconds: Float = 8
 
@@ -865,6 +872,7 @@ struct ParameterOrchestrator {
                     desired = baseVal + (shifted - baseVal) * activeScale
                 }
                 target = min(max(desired, lower), upper)
+                if spec.closesOnCalm { target *= max(1 - calmMix / Self.calmClosed, 0) }
                 let lane = Self.holdLanes[index]
                 if lane >= 0, moment.holds.amounts[lane] > 0 {
                     // A held value aims where it is now, or at its lead's aim across the

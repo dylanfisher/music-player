@@ -229,4 +229,21 @@ import Testing
         let (build, drop) = (range(.build), range(.drop))
         #expect(build.0 > drop.1, "build \(build), drop \(drop)")
     }
+
+    /// The director keeps the rings closed on calm music (`RingSpread`): after a minute of calm
+    /// the spread is under 1% of its range. Fails if calm music opens the rings, which leaves
+    /// fewer lit cells in a frame the ambience holds lit.
+    @Test func ringsStayClosedOnCalmMusic() {
+        var orchestrator = ParameterOrchestrator(seed: 5)
+        var spread = Float.infinity
+        for _ in 0..<Int(90 * 30) {
+            spread =
+                orchestrator.step(
+                    base: TuningValues(),
+                    moment: ParameterOrchestrator.Moment(
+                        dt: 1 / 30, driftRate: 1, fade: 1, depth: 1, calm: 1, hardness: 0,
+                        drive: 0.2, isBreakdown: false, build: 0, sectionKind: nil))[.ringSpread]
+        }
+        #expect(spread < 0.01, "\(spread)")
+    }
 }
