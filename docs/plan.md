@@ -998,8 +998,15 @@ item's results:
 5. Round 4's analysis notes: the drop missed at Alphawave 9:12, the acid line's rise.
 6. Round 4's look and camera notes: longer strands, rings that pull apart, a longer blend
    of looks sometimes, a camera that explores from inside (with item 15's leftovers).
-7. Item 27 slices 2 to 4, then item 25, item 28's spikes if the owner says so, item 12's
-   legibility leftovers, then items 18, 19 and 20.
+7. Item 27 slices 2 to 4, then item 25, item 28's spikes (the owner, 2026-12-17, late:
+   "do the spikes if you get to them"), item 12's legibility leftovers, then items 18, 19
+   and 20.
+
+The owner on what landed that night (2026-12-17, late): the bass return "wasn't super
+obvious", and the piano "still seems like it is a consistent linear line of punches". Both
+go back in after item 26's slices: a bass return that reads at the default, and piano
+answers that vary in kind, place and size from note to note, where ADR 0441's four kinds
+still read as one row of punches.
 Waiting on the owner: whether the pause's clump measure asks for the picture he wants (ADR
 0443, built and not landed). The older unlanded builds (ADRs 0424, 0415, 0405) are decided
 at item 18.
