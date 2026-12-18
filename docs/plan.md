@@ -1055,6 +1055,10 @@ The owner again, the same day: "rerolling in audion mode should use the fastest
 ease/transition". A roll, a step and a recall change the picture by the fastest change of
 look the director has, not over a bar.
 
+And: "audition mode should have a way to enable/disable it (which goes back to normal
+director mode, etc)". One key turns the mode on, holding what is on screen with no roll, and
+off, back to the director.
+
 Open from the night of 2026-12-17 to 18, none of it blocking:
 - **The pinned and rebuilt kernels differ on loud frames.** `aPinnedKernelStepsLoudMusicAsTheRebuiltOne`
   reads frame 60 alone and holds 1 half-float unit there with the camera's glide pinned to 0
