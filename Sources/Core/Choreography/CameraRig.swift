@@ -147,17 +147,24 @@ package struct CameraRig {
         // The camera stays outside the flock where the frame measures as fog, unless the
         // formation is seen from inside, a takeover zooms into its field or a field form's
         // view stands in its radii; a drop's compression is framed on the gathered mass.
-        let outside = CameraFloor.outside(shape, organic: organic)
+        // The look round from inside (`CameraExplore`) lets the floor go as it glides in.
+        var outside = CameraFloor.outside(shape, organic: organic)
+        if move.explore > 0 { outside *= 1 - move.explore }
         let body = inputs.body
         // A build's push (ADR 0318, ADR 0344) acts after the floor, which on hard music
         // otherwise holds the eye where the push would close in.
-        let floored =
+        var floored =
             inputs.floor.framed(
                 framed.distance, fieldOfView: inputs.fieldOfView, outside: outside,
                 fill: inputs.floor.fill(
                     nearer: body.nearer, calm: inputs.calm, hardness: body.hardness),
                 compression: inputs.compression) * move.push
-        let orientation = held(glided(framed.orientation, inputs), dt: inputs.dt, cut: move.cut)
+        var way = framed.orientation
+        if move.explore > 0 {
+            floored *= CameraExplore.distance(move.explore)
+            way = move.exploreTurn * way
+        }
+        let orientation = held(glided(way, inputs), dt: inputs.dt, cut: move.cut)
         var camera = FlockCamera(orientation: orientation, distance: inputs.eyeDistance ?? floored)
         (camera.target, camera.roll) = (inputs.target, inputs.roll + move.roll)
         var depth = floored

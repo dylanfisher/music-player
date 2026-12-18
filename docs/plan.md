@@ -988,6 +988,14 @@ item's results:
         sequence "especially when it starts getting closer" ("Resist" 7:10); the cells with
         swimmers in an ambient track, "some of this vibe could be used in other tracks, too"
         ("Mainframe" 2:43); the sharp spirals ("Eddie Who?" 3:16).
+      - **Built, the owner to judge live: the camera explores from inside** (`CameraExplore`,
+        Camera Explore 1). Now and then, outside hard music's runs of cuts, before no build
+        and on a shape with views, the eye glides in over 7 s to 0.35 of its distance with the
+        floor let go, turns about the center for 16 to 32 s at about 0.2 rad/s on one path
+        whose axis wanders over about 17 s and whose speed swells and eases over 11 s, then
+        turns back the shorter way and glides out over 7 s; 45 to 100 s between. No run of
+        cuts starts while it lasts, and the glide (ADR 0446) carries it. At 0 the cuts and the
+        rig are the old ones bit for bit.
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).

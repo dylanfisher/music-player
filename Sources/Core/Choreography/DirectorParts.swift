@@ -231,26 +231,29 @@ extension Director {
             riffBeats: max(riff.changeBeats, riff.figureBeats),
             riffChanged: counted && riff.changed, toDrop: toDrop.map { Float($0) / beat },
             resting: resting)
-        direction.camera = cuts.step(
-            dt: dt,
-            moment: CameraCuts.Moment(
-                beatBegan: began, barLine: began && clock.beats % Self.barBeats == 0,
-                downbeat: downbeat, sectionStart: sectionStart,
-                burst: direction.burst > 0 || direction.comet > 0,
-                beatsSinceBurst: sinceBurst / beat, preparation: build.value,
-                holding: holdsLook, hardness: shown.hardness, calm: shown.calm,
-                formation: looks.look.formation, axis: looks.geometry.axis,
-                beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling,
-                rollCeiling: direction.orchestrated.cameraRollCeiling,
-                pace: direction.orchestrated.cameraPace * BodyPace(base, shown).lengthens,
-                beats: clock.beats,
-                phraseBeats: phraseBeats,
-                planned: position.flatMap { position in
-                    camera?.pick(at: position, phraseSeconds: Double(phraseBeats) * Double(beat))
-                }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0, leads: leads,
-                opening: OpeningMoves.left(at: position, plan: plan),
-                edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look)
-            ).expecting(clock, dt: dt), rate: base.float(.cameraCuts))
+        let moment = CameraCuts.Moment(
+            beatBegan: began, barLine: began && clock.beats % Self.barBeats == 0,
+            downbeat: downbeat, sectionStart: sectionStart,
+            burst: direction.burst > 0 || direction.comet > 0,
+            beatsSinceBurst: sinceBurst / beat, preparation: build.value,
+            holding: holdsLook || cuts.explore.holding, hardness: shown.hardness,
+            calm: shown.calm,
+            formation: looks.look.formation, axis: looks.geometry.axis,
+            beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling,
+            rollCeiling: direction.orchestrated.cameraRollCeiling,
+            pace: direction.orchestrated.cameraPace * BodyPace(base, shown).lengthens,
+            beats: clock.beats,
+            phraseBeats: phraseBeats,
+            planned: position.flatMap { position in
+                camera?.pick(at: position, phraseSeconds: Double(phraseBeats) * Double(beat))
+            }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0, leads: leads,
+            opening: OpeningMoves.left(at: position, plan: plan),
+            edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look)
+        ).expecting(clock, dt: dt)
+        cuts.explore.step(
+            dt: dt, moment: moment, tier: cuts.tier, depth: base.float(.cameraExplore))
+        direction.camera = cuts.explore.applied(
+            to: cuts.step(dt: dt, moment: moment, rate: base.float(.cameraCuts)))
         if let started = cuts.started { note(CameraCuts.startedNote + started.rawValue) }
         if let ended = cuts.stay.ended { note(CameraStay.note + String(format: "%.1f s", ended)) }
         if cuts.riffTurned { note(CameraCuts.riffNote) }

@@ -1,0 +1,145 @@
+import simd
+
+/// The camera's look round from inside the form (item 23's round 4). The owner, on
+/// Plastikman's remix of "Alphawave" at 7:24, the torus knot from inside: "camera zooms into
+/// center of shape, then does a series of smooth rotations in various ways, as if exploring the
+/// shape from within". A held shot the director takes now and then outside hard music's runs
+/// of cuts: the eye glides in to `near` of its distance over `enterSeconds`, turns about the
+/// center for 16 to 32 s on one continuous path, its axis wandering and its speed swelling and
+/// easing, then turns back the way it went and glides out. While it runs, no run of cuts
+/// starts (`holding`), so the path is one move. It answers no hit.
+/// The panel's Camera Explore, 0 to 1, is how far in the shot goes and how fast it turns; 0
+/// never takes it, the camera as before.
+struct CameraExplore {
+    enum Stage: Equatable {
+        case waiting, entering, exploring, leaving
+    }
+
+    /// The seconds the camera waits, counting only those it could explore in, before a shot.
+    static let waitSeconds: ClosedRange<Float> = 45...100
+    /// The glides in and out, and the time inside between them.
+    static let enterSeconds: Float = 7
+    static let leaveSeconds: Float = 7
+    static let exploreSeconds: ClosedRange<Float> = 16...32
+    /// The share of its distance the eye stands at, all the way in.
+    static let near: Float = 0.35
+    /// The turn's mean speed in radians a second; it swells and eases by `swell` of it over
+    /// `swellSeconds`, and its axis wanders over about `wanderSeconds`.
+    static let speed: Float = 0.2
+    static let swell: Float = 0.45
+    static let swellSeconds: Float = 11
+    static let wanderSeconds: Float = 17
+
+    private var random: SeededRandom
+    private(set) var stage = Stage.waiting
+    private var elapsed: Float = 0
+    private var length: Float
+    /// The turn about the center so far, and the turn the glide out unwinds from.
+    private(set) var turn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+    private var leftFrom = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+    private var leaveStart: Float = 0
+    private var depthShown: Float = 1
+    private var phases = SIMD4<Float>.zero
+    /// How far in the shot is, 0 to 1, times the panel's depth.
+    private(set) var share: Float = 0
+
+    init(seed: UInt32) {
+        random = SeededRandom(seed: seed ^ 0xE4B1_02E5)
+        length = Self.waitSeconds.lowerBound
+        length = draw(Self.waitSeconds)
+    }
+
+    /// Whether the shot holds the cuts' runs back.
+    var holding: Bool { stage != .waiting }
+
+    private mutating func draw(_ range: ClosedRange<Float>) -> Float {
+        range.lowerBound + random.next() * (range.upperBound - range.lowerBound)
+    }
+
+    /// Steps the shot by `dt`: in the camera tier `tier` (none before the cuts' first frame),
+    /// at the depth `depth`, 0 to 1. It starts only where it may explore, and leaves when it
+    /// no longer may: hard music, a build toward a planned event, an opening's moves or a look
+    /// with no shape of its own.
+    mutating func step(dt: Float, moment: CameraCuts.Moment, tier: CameraTier?, depth: Float) {
+        guard depth > 0 else {
+            (stage, elapsed, share) = (.waiting, 0, 0)
+            turn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+            return
+        }
+        let allowed =
+            tier != nil && tier != .hard && moment.preparation < CameraCuts.preparing
+            && moment.opening == nil && !moment.formation.views.isEmpty
+        depthShown = depth
+        elapsed += dt
+        switch stage {
+        case .waiting:
+            guard allowed else {
+                elapsed -= dt
+                break
+            }
+            if elapsed >= length {
+                (stage, elapsed, length) = (.entering, 0, draw(Self.exploreSeconds))
+                phases = SIMD4(
+                    draw(0...6.3), draw(0...6.3), draw(0...6.3), draw(0...6.3))
+            }
+        case .entering:
+            if !allowed {
+                leave()
+            } else if elapsed >= Self.enterSeconds {
+                (stage, elapsed) = (.exploring, 0)
+            }
+        case .exploring:
+            if !allowed || elapsed >= length { leave() }
+        case .leaving:
+            if elapsed >= Self.leaveSeconds {
+                (stage, elapsed, length) = (.waiting, 0, draw(Self.waitSeconds))
+                turn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+            }
+        }
+        let eased = { (s: Float) in 0.5 - 0.5 * cos(Float.pi * min(max(s, 0), 1)) }
+        switch stage {
+        case .waiting: share = 0
+        case .entering: share = depth * eased(elapsed / Self.enterSeconds)
+        case .exploring: share = depth
+        case .leaving: share = depth * eased(1 - elapsed / Self.leaveSeconds)
+        }
+        if stage == .leaving {
+            // Back the shorter way to where it started, as the glide out eases.
+            let back = eased((elapsed - leaveStart) / max(Self.leaveSeconds - leaveStart, 1e-3))
+            turn = simd_slerp(leftFrom, simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), back)
+        } else if stage != .waiting {
+            turn = simd_normalize(CameraGlide.rotation(turning(depth: depth) * dt) * turn)
+        }
+    }
+
+    /// Starts the glide out from where the share is, so it doesn't jump.
+    private mutating func leave() {
+        let s = min(max(share / max(depthShown, 1e-6), 0), 1)
+        let start = Self.leaveSeconds * (1 - acos(1 - 2 * s) / .pi)
+        (stage, elapsed, leaveStart, leftFrom) = (.leaving, start, start, turn)
+        if turn.real < 0 { leftFrom = simd_quatf(vector: -turn.vector) }
+    }
+
+    /// The turn's speed this frame, an axis times radians a second, in world space: the axis
+    /// wanders on three slow waves, the speed swells and eases on a fourth.
+    private func turning(depth: Float) -> SIMD3<Float> {
+        let t = elapsed + (stage == .exploring ? Self.enterSeconds : 0)
+        let w = 2 * Float.pi / Self.wanderSeconds
+        let axis = SIMD3(
+            sin(w * t + phases.x), 0.6 + 0.4 * sin(0.7 * w * t + phases.y),
+            cos(0.83 * w * t + phases.z))
+        let swell = 1 + Self.swell * sin(2 * .pi * t / Self.swellSeconds + phases.w)
+        return simd_normalize(axis) * Self.speed * swell * share
+    }
+
+    /// `frame` with the shot's share and turn, which the rig reads (`CameraRig.step`).
+    func applied(to frame: CameraCuts.Frame) -> CameraCuts.Frame {
+        guard share > 0 else { return frame }
+        var frame = frame
+        (frame.explore, frame.exploreTurn) = (share, turn)
+        return frame
+    }
+
+    /// What the eye's distance is multiplied by at `share` in.
+    static func distance(_ share: Float) -> Float { 1 + (near - 1) * share }
+}
