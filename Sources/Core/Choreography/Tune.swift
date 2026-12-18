@@ -70,6 +70,7 @@ package enum Tune: String, CaseIterable {
     case leadVoice, melodyPath, voiceFigure
     // The camera.
     case orbitSpeed, cameraDistance, fieldOfView, cameraTurnCeiling, cameraRollCeiling
+    case cameraGlide, cameraPace
     // The scene and the tone curve.
     case sceneMegapixels, knee, whiteCeiling, accentMargin, denseLight
 
@@ -591,6 +592,10 @@ package enum Tune: String, CaseIterable {
         // The calm path's roll's ceiling (ADR 0317).
         case .cameraRollCeiling:
             Self.number("Roll ceiling", .camera, 0...0.5, 0.06, "rad/s")
+        // How long the view takes to follow every part that turns it (ADR 0446).
+        case .cameraGlide: Self.number("Camera glide", .camera, 0...1, 0.3, "s")
+        // The least an ordinary eased move lasts (ADR 0446).
+        case .cameraPace: Self.number("Camera pace", .camera, 0...10, 4, "s")
         case .cameraDistance: Self.number("Camera distance", .camera, 1.5...6, 1.5, "u")
         case .fieldOfView: Self.number("Field of view", .camera, 0.2...1.5, 1.221, "rad")
 

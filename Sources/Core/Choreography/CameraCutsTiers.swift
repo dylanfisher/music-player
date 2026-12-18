@@ -73,7 +73,8 @@ extension CameraCuts {
         } else if !riffLed, moment.downbeat, !moment.sectionStart, !cadence,
             random.next() < rate
         {
-            startRotation(views, moment: moment, beats: ShotMove.row(.rotation).beats)
+            startRotation(
+                views, moment: moment, beats: ShotMove.row(.rotation).beats, paced: true)
         } else if tween == nil, views.isEmpty {
             let share = SongCues.share(dt, Self.cuttingSeconds)
             cutDistance += (1 - cutDistance) * share
@@ -87,9 +88,12 @@ extension CameraCuts {
 
     /// A rotation (`ShotMove.Kind.rotation`) or an arrival: an eased turn over `beats` that
     /// arrives on a beat, to a view of the shape showing, or with none a turn of the gentle
-    /// tween's size.
-    mutating func startRotation(_ views: [ShapeView], moment: Moment, beats: Float) {
-        let seconds = beats * timing.beatSeconds
+    /// tween's size; `paced`, at least Camera Pace's seconds (`CameraPace`).
+    mutating func startRotation(
+        _ views: [ShapeView], moment: Moment, beats: Float, paced: Bool = false
+    ) {
+        let timed = beats * timing.beatSeconds
+        let seconds = paced ? CameraPace.lengthened(timed, pace: moment.pace) : timed
         let least = Self.tweenSeconds.lowerBound
         if views.isEmpty {
             let turn = (0.35 + 0.5 * random.next()) * .pi * (random.next() < 0.5 ? 1 : -1)

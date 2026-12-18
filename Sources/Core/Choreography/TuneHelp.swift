@@ -299,6 +299,17 @@ extension Tune {
             "The fastest calm music's camera rolls about its line of sight, in radians a "
                 + "second, as its slow path tilts the picture a few degrees either way. 0 keeps "
                 + "the picture level. The director lowers it on the calmest music."
+        case .cameraGlide:
+            "How long the view takes to catch up with what turns it, in seconds: the moves, a "
+                + "change of look's framing and a shape's pull toward its views all turn it as "
+                + "one, so two causes close together make one smooth turn, not two steps. Cuts "
+                + "stay instant. 0 turns the view at once, as before."
+        case .cameraPace:
+            "The least an ordinary eased camera move lasts, in seconds: a section's turn, a "
+                + "phrase's rotation and the return after a run of cuts. Cuts, a drop's move, "
+                + "an opening's moves and the beat-locked moves inside a run of cuts keep their "
+                + "length; the director lengthens it on calm music and in a breakdown and "
+                + "shortens it on hard music. 0 keeps the moves' own lengths."
         case .melodyColor:
             "The most times an hour the melody palette comes in: black and white with the "
                 + "few saturated streaks in the hue of the note the melody holds, once the note "

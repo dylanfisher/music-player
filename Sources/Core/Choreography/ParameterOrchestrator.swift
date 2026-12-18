@@ -102,6 +102,8 @@ struct ParameterOrchestrator {
         var cameraTurnCeiling: Float = 0
         // The calm path's roll's ceiling (ADR 0317).
         var cameraRollCeiling: Float = 0
+        // The least an ordinary camera move lasts (ADR 0446).
+        var cameraPace: Float = 0
         // The bound's band (ADR 0346).
         var edgeBand: Float = 0
         // Fine structure at high counts (ADR 0416).
@@ -190,6 +192,7 @@ struct ParameterOrchestrator {
                 case .speedKnee: speedKnee
                 case .cameraTurnCeiling: cameraTurnCeiling
                 case .cameraRollCeiling: cameraRollCeiling
+                case .cameraPace: cameraPace
                 case .edgeBand: edgeBand
                 case .fineStructure: fineStructure
                 case .filaments: filaments
@@ -276,6 +279,7 @@ struct ParameterOrchestrator {
                 case .speedKnee: speedKnee = newValue
                 case .cameraTurnCeiling: cameraTurnCeiling = newValue
                 case .cameraRollCeiling: cameraRollCeiling = newValue
+                case .cameraPace: cameraPace = newValue
                 case .edgeBand: edgeBand = newValue
                 case .fineStructure: fineStructure = newValue
                 case .filaments: filaments = newValue
@@ -712,6 +716,12 @@ struct ParameterOrchestrator {
         // Filaments in the free looks (ADR 0425), last for the same reason: the hard music's
         // whole, and a little less on calm music, whose soft field is a chosen moment.
         Spec(tune: .filaments, calmFactor: 0.75...0.9, hardFactor: 0.9...1, wanderSeconds: 170),
+        // The least an ordinary camera move lasts (ADR 0446), last for the same reason: longer
+        // on calm music and in a breakdown, shorter on hard music, whose moves keep to its
+        // phrases. The character sets the range in full.
+        Spec(
+            tune: .cameraPace, calmFactor: 1.5...2.5, hardFactor: 0.6...1, breakLift: 0.5,
+            wanderSeconds: 180, fullCharacter: true),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

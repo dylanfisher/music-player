@@ -16,6 +16,8 @@ package struct CameraRig {
     /// The calm camera's turn with a field form's flow (`CameraFraming.turned`).
     var flowTurn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     private var overhead = OverheadView()
+    /// The view's glide toward the way the parts give (ADR 0446).
+    private(set) var glide = CameraGlide()
     /// The way the last frame looked, which the next turns from by at most `turnCeiling`;
     /// nil before the first frame and after a test sets the orbit.
     package var shown: simd_quatf?
@@ -65,6 +67,9 @@ package struct CameraRig {
         var roll: Float = 0
         var lensHold: Float = 0
         var lensFrom: Float = 1
+        /// How long the view takes to follow the way the parts give (`Tune.cameraGlide`,
+        /// `CameraGlide`), in seconds; 0 takes it at once.
+        var glideSeconds: Float = 0
 
         package init() {}
 
@@ -86,6 +91,7 @@ package struct CameraRig {
             compression = direction?.compression ?? 0
             compressionAim = direction?.compressionAim ?? .zero
             fieldOfView = t.float(.fieldOfView)
+            glideSeconds = t.float(.cameraGlide)
         }
     }
 
@@ -151,7 +157,7 @@ package struct CameraRig {
                 fill: inputs.floor.fill(
                     nearer: body.nearer, calm: inputs.calm, hardness: body.hardness),
                 compression: inputs.compression) * move.push
-        let orientation = held(framed.orientation, dt: inputs.dt, cut: move.cut)
+        let orientation = held(glided(framed.orientation, inputs), dt: inputs.dt, cut: move.cut)
         var camera = FlockCamera(orientation: orientation, distance: inputs.eyeDistance ?? floored)
         (camera.target, camera.roll) = (inputs.target, inputs.roll + move.roll)
         var depth = floored
@@ -177,6 +183,16 @@ package struct CameraRig {
         guard inputs.lensHold != 0 else { return fieldOfView }
         let held = 2 * atan(tan(fieldOfView / 2) * inputs.lensFrom / max(distance, 1e-3))
         return fieldOfView + (held - fieldOfView) * min(max(inputs.lensHold, 0), 1)
+    }
+
+    /// `target` as the glide follows it from the last frame's way (`CameraGlide`); whole on a
+    /// cut and with the glide at 0, which is the way before the glide.
+    private mutating func glided(_ target: simd_quatf, _ inputs: Inputs) -> simd_quatf {
+        guard inputs.glideSeconds > 0, !inputs.move.cut else {
+            glide.stop()
+            return target
+        }
+        return glide.follow(target, from: shown, seconds: inputs.glideSeconds, dt: inputs.dt)
     }
 
     /// `target`, turned toward from the last frame's way by at most `turnCeiling` a second,

@@ -609,9 +609,13 @@ item's results:
     d7878939), the push across a build (ADR 0318, cca80ef4), patterns as data (ADR 0319,
     36976632), the creep, stutter and fill rows with tempo folding (ADR 0342, 9e5ba7bc), the
     camera's plan from the score (ADR 0343, eb2ca8ed), the push after the floor (ADR 0344,
-    164b1720) and the build, backbeat and riff rows (ADR 0365, ca785979). Open: audition keys,
-    the riff row on real music (it never fires on the corpus), and the plan details ADR 0343
-    lists as waiting.
+    164b1720), the build, backbeat and riff rows (ADR 0365, ca785979), and a move as one turn
+    (ADR 0446): the view glides after its parts (Camera Glide 0.3 s), so a framing's swing
+    across its taper band and a move that starts as another ends turn the view once, and
+    ordinary moves last at least Camera Pace (4 s, directed). Open: audition keys, the riff row
+    on real music (it never fires on the corpus), the plan details ADR 0343 lists as waiting,
+    and from ADR 0446 the opening's moves drawing from the cuts' stream, the creep pattern's
+    reversals and the comeback's two-beat change of look.
 16. **99w2 to 99w4, stereo and voice: landed, with a weak result.** The stereo feed
     (9895bfd5), the centre mask (ADR 0320, eae16cb0), stereo visuals (650108e6), the voice
     figure (ADR 0321, 1c57a966), the stereo sides as a force (ADR 0322, d499d038, left off by
@@ -928,7 +932,12 @@ item's results:
         only), so the first thing to read is whether a mingle's camera takes a second step
         when the look's own move joins it, and why a mingle runs under ADR 0439's floor.
         The second frame also dropped 58 of its last 240 frames (worst 21.6 ms), so a part
-        of the jerk may be frame time and not the camera's path: read both.
+        of the jerk may be frame time and not the camera's path: read both. Done (ADR 0446):
+        the mingles had ended 13 and 33 s before the frames, two beats long by a comeback's
+        cap; on the corpus half of the view's two-steps came from the framing's swing across
+        its taper band and a third from moves chained to a stop. The view now glides (79
+        two-steps in 62 minutes of hard music to 17, none in the medium tier) and ordinary
+        moves last at least 4 s, the director's. The frames were GPU-bound at 60 a second.
       - **To fix: the kick's wave reads as a lens.** Alphawave 3:13, lattice: "the big wave
         that radiates out from the center here every ~4 or so beats looks too consistent,
         and not like its affected by the particles in each part of the form. too much like a

@@ -78,6 +78,9 @@ package struct CameraCuts {
         /// (`Tune.cameraRollCeiling`).
         var turnCeiling = Float.infinity
         var rollCeiling: Float = 0
+        /// The least an ordinary eased move lasts, in seconds (a directed value,
+        /// `Tune.cameraPace`, `CameraPace`); 0 leaves each its own length.
+        var pace: Float = 0
         /// The clock's count of beats begun, and its phrase's length in beats, which a
         /// pattern's form is laid over (`CameraPattern.Count`).
         var beats = 0
@@ -731,10 +734,10 @@ package struct CameraCuts {
     mutating func startGentleTween(_ moment: Moment) {
         let calm = moment.calm
         let gate = TrackCharacter.smooth(calm, Ambience.calmRange)
-        let duration =
+        let duration = CameraPace.lengthened(
             (Self.tweenSeconds.lowerBound
                 + (Self.tweenSeconds.upperBound - Self.tweenSeconds.lowerBound) * random.next())
-            * (1 + (Self.calmTweenStretch - 1) * gate)
+                * (1 + (Self.calmTweenStretch - 1) * gate), pace: moment.pace)
         let turn =
             (0.35 + 0.5 * random.next()) * .pi * (random.next() < 0.5 ? 1 : -1)
             * (1 - (1 - Self.calmTurn) * gate)
@@ -747,7 +750,9 @@ package struct CameraCuts {
     }
 
     private mutating func startReturnTween() {
-        let duration = (Self.tweenSeconds.lowerBound + Self.tweenSeconds.upperBound) * 0.5
+        let duration = CameraPace.lengthened(
+            (Self.tweenSeconds.lowerBound + Self.tweenSeconds.upperBound) * 0.5,
+            pace: timing.pace)
         startTween(
             turn: 0, toElevation: 0, toDistance: 1, seconds: duration,
             least: Self.tweenSeconds.lowerBound)
