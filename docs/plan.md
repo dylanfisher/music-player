@@ -732,6 +732,38 @@ item's results:
     a frame of about 5 ms own CPU, during stretches of 10 ms spans; 2 follow a screen change
     (about 100 ms with no tick); 2 had a look change within 0.5 s, none a thinning step. The
     journal now prints own cpu, the CPU less the drawable wait (ADR 0423).
+    Overlap and the frames in flight (2026-12-19, 283b7406): the journal's line and a snapshot's
+    `frame.conditions` now carry `own gpu`, the span less any part of it before the frame before had
+    ended, and `in flight`, the frames on the GPU at the commit (ADR 0423). `FeatureScale` judges
+    the span: an average over 7.5 ms for 0.5 s thins the field a step, under 5.0 ms for 3 s
+    (doubling to 48 s when undone) thins it back. The extract's spans, mean 9.3, p50 10.2, p95 11.9,
+    are 75% over 7.5 and 8% under 5.0, so it sat at thinning 4 for 96% of its frames. On the own
+    time it wouldn't change that in steady overlap, where each frame starts before the one before
+    ends and own is the time between ends, about 8.33; it would only in bursts, and thinning saves
+    little in the harness (own 6.75 ms at thinning 1, 6.65 at 4, steady x3). Not changed.
+    `PacedFramePerfTests`, ticked at 120 Hz, 3 ms CPU, 2M at 1728 x 1056, extra frames encoded into
+    an offscreen target to load the GPU, a cap on the frames in flight by a semaphore (an
+    experiment, not the app's path); ms mean / p95 / worst / over 8.33, fps from the mean interval,
+    6 runs of 3 windows of 4 s:
+
+    | Load, cap | Span | Own | Interval | Drawable wait | fps, long |
+    |---|---|---|---|---|---|
+    | none, 3 | 4.36 / 5.85 / 6.88 / 0 | 4.35 / 5.85 / 6.88 / 0 | 8.35 / 9.63 / 12.66 / 236 | 3.24 / 4.56 / 4.58 / 0 | 120, 0 |
+    | none, 2 | 4.73 / 6.29 / 8.07 / 0 | 4.71 / 6.24 / 7.17 / 0 | 8.37 / 10.43 / 15.90 / 232 | 3.05 / 4.55 / 4.65 / 0 | 119, 0 |
+    | none, 1 | 5.77 / 6.96 / 8.71 / 2 | 5.77 / 6.96 / 8.71 / 2 | 9.68 / 11.32 / 15.97 / 439 | 0.31 / 1.56 / 3.07 / 0 | 103, 0 |
+    | steady x3, 3 | 6.86 / 7.75 / 10.07 / 7 | 6.75 / 7.30 / 7.94 / 0 | 8.34 / 10.04 / 10.89 / 250 | 2.13 / 3.04 / 4.54 / 0 | 120, 0 |
+    | steady x3, 2 | 6.84 / 7.61 / 8.05 / 0 | 6.82 / 7.60 / 7.82 / 0 | 8.33 / 8.36 / 10.32 / 244 | 1.53 / 1.53 / 3.05 / 0 | 120, 0 |
+    | steady x3, 1 | 7.28 / 7.97 / 8.26 / 0 | 7.28 / 7.97 / 8.26 / 0 | 10.60 / 11.64 / 12.95 / 479 | 0.01 / 0.01 / 0.02 / 0 | 94, 0 |
+    | bursts x4, 3 | 18.90 / 55.56 / 67.19 / 270 | 5.96 / 9.51 / 15.57 / 239 | 8.34 / 9.49 / 12.42 / 286 | 3.27 / 4.56 / 6.05 / 0 | 120, 0 |
+    | bursts x4, 2 | 7.28 / 14.50 / 21.70 / 218 | 5.64 / 9.23 / 18.21 / 164 | 8.54 / 9.81 / 16.52 / 304 | 2.48 / 4.57 / 6.06 / 0 | 117, 0 |
+    | bursts x4, 1 | 6.04 / 9.23 / 22.78 / 225 | 6.04 / 9.23 / 22.78 / 225 | 10.63 / 13.75 / 28.66 / 397 | 1.11 / 4.56 / 6.07 / 0 | 94, 1 |
+
+    The rows with no load are thinning 4; steady x3 is thinning 1 (two extra frames, every frame),
+    bursts x4 thinning 4 (three extra, every other 60 frames). Bursts reproduce the journal's spans
+    with the intervals held, the GPU up to 67 ms behind and 4 frames in flight, but not its 18 to 30
+    ms drawable waits (6 ms at most) or its long frames. A cap of 2 cuts the backlog (span p95 55.6
+    to 14.5) for 2% of the frames in bursts and nothing in steady load; a cap of 1 costs 14 to 22%
+    of the frames everywhere, since the CPU and GPU frames then run in series.
 20. **Landing: not started.** The branch is not on main. The full gate passed end to end at
     0e06f3ce (2026-12-15); the branch has commits since, so the gate runs once more just before
     it lands.
