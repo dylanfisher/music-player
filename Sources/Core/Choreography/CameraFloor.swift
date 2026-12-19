@@ -172,11 +172,16 @@ package struct CameraFloor: Equatable {
     /// fog brought in. The floor frames the reach at `fill` of the half height, by default
     /// `Self.fill` (`fill(nearer:calm:hardness:)`). Before the first count, `distance`.
     /// A `loose` form (`loose(shape:formationPull:depth:)`) takes back that share of what the
-    /// look's inside views and the calm let go, and of a fill nearer than `Self.fill`: a form
-    /// whose particles are a cloud reads only from outside, whole with black round it.
+    /// look's inside views let go and of a fill nearer than `Self.fill`, framing the reach
+    /// whole with black round it: a form whose particles are a cloud reads only from outside.
+    /// Of the share `explored`, which the look round from inside let go, it takes back only as
+    /// far as where the reach takes the near fill `calm` allows (`fill(nearer:calm:hardness:)`):
+    /// a calm haze is seen close, filling the frame. A view from outside is left to the fog
+    /// count, as without `loose`: on calm music with little fog the haze holds its lit share
+    /// from where the look framed it (`Ambience`).
     package func distance(
         _ distance: Float, fieldOfView: Float, outside: Float, fill: Float? = nil,
-        loose: Float = 0
+        loose: Float = 0, calm: Float = 0, explored: Float = 0
     ) -> Float {
         guard let reach else { return distance }
         guard loose > 0 else {
@@ -185,12 +190,21 @@ package struct CameraFloor: Equatable {
             return distance + (floor - distance) * min(max(outside, 0), 1) * engaged
         }
         let loose = min(loose, 1)
+        let outside = min(max(outside, 0), 1)
+        let explored = min(max(explored, 0), 1 - outside)
         let asked = fill ?? Self.fill
         let held = asked > Self.fill ? asked + (Self.fill - asked) * loose : asked
         let floor = Self.least(reach: reach, fieldOfView: fieldOfView, fill: held)
-        guard floor > distance else { return distance }
-        let share = min(max(outside, 0), 1) * engaged
-        return distance + (floor - distance) * (share + (1 - share) * loose)
+        let share = outside * engaged
+        var floored = distance
+        if floor > distance {
+            floored += (floor - distance) * (share + (1 - outside - explored) * loose)
+        }
+        let close = Self.least(
+            reach: reach, fieldOfView: fieldOfView,
+            fill: self.fill(nearer: 1, calm: calm, hardness: 0))
+        if explored > 0, close > distance { floored += (close - distance) * explored * loose }
+        return floored
     }
 
     /// The camera's distance as the renderer frames it: `distance` floored
@@ -199,10 +213,11 @@ package struct CameraFloor: Equatable {
     /// frame's half height: a drop's compression framed on the gathered mass as it is.
     func framed(
         _ distance: Float, fieldOfView: Float, outside: Float, fill: Float? = nil,
-        loose: Float = 0, compression: Float
+        loose: Float = 0, calm: Float = 0, explored: Float = 0, compression: Float
     ) -> Float {
         let floored = self.distance(
-            distance, fieldOfView: fieldOfView, outside: outside, fill: fill, loose: loose)
+            distance, fieldOfView: fieldOfView, outside: outside, fill: fill, loose: loose,
+            calm: calm, explored: explored)
         guard let massReach, compression > 0 else { return floored }
         let mass = Self.least(
             reach: massReach, fieldOfView: fieldOfView, fill: DropMoves.compressFill)

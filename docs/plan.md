@@ -688,6 +688,33 @@ item's results:
     close, which the floor lets in while the counted fog is under 0.55 ("Incandescent" at
     13:31, shells easing to a helix: unchanged, as the owner once asked for the calm haze from
     inside); and a takeover's haze after a burst's scatter, as at Archangel's 2:29.
+    **The fix broke** the soak test `theLitShareHoldsOnACalmSignal` (rings, orbit, a calm
+    signal, 150,000 particles): its median lit share fell to 0.436 against 0.80 (100% of
+    samples under the line) and its banks' contrast to 1.584 against an even haze's 1.582. The
+    loose floor took the camera out to frame the whole ball while the look stood outside at
+    the reach's edge, and in the test's looks round from inside. No count the director reads
+    tells that calm haze from "Incandescent"'s grain: seen from the same place, about 1.1 to
+    1.25 times the reach, both count lit 0.70 to 0.83, fog 0.35 to 0.55, contrast 0.85 to 1.1,
+    and the sheets at 500,000 score the picture as fog. They differ only in the view: the
+    test's camera is outside, or in Camera Explore, and "Incandescent"'s 16:43 is a field
+    form's journey inside. **Second fix** (G): the loose floor takes back only what the
+    look's own inside views (within, a takeover, a field form's journey) let go, at the whole
+    ball's fill; the look round from inside stops where the reach takes the calm's near fill;
+    a view from outside is left to the fog count, as before the first fix.
+
+    | Rule | Test median lit | Under the line | Contrast, held / even | Foggy stills of 21 |
+    |---|---|---|---|---|
+    | Lever 0 | passes | passes | passes | 15 |
+    | First fix (tip) | 0.436 | 100% | 1.584 / 1.582 | 6 |
+    | G, landed | 0.790 | 1.7% | 0.930 / 0.879 | 12 |
+    | H: the calm and Explore kept 1.1 reaches out | 0.780 | 1.7% | 0.940 / 0.891 | 10 |
+
+    "Incandescent"'s sheets' fog is 0.289 at lever 0, 0.111 at the first fix, 0.212 under G
+    and 0.188 under H. Under G the stills at 16:43 and Archangel's 2:29 stay as the first fix
+    left them; the calm stills at 1:42, 2:04, 2:25, 8:05, 8:38 and 22:01 return to the haze
+    filling the frame (2:25 is static from edge to edge). **Open, for the owner**: is a calm
+    haze that fills the frame still wanted at 500,000 particles and up, where it scores as
+    grain?
 19. **Performance pass: first step landed** (item 1's lane: baseline and bisect above, ADR
     0378). A frame's parts at 2M, hard, 1728 x 1056, headroom 4, primary Mac, ms mean / p95 /
     worst, none over 8.33 (`FramePartsPerfTests`, `VISUALIZER_PERF_PARTS`; release is

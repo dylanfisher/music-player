@@ -170,4 +170,32 @@ import Testing
         let half = floor.distance(0.6, fieldOfView: Self.fieldOfView, outside: 0, loose: 0.5)
         #expect(abs(half - (0.6 + least) / 2) < 1e-5)
     }
+
+    /// On calm music with the counted fog low, a loose form seen from outside stays where the
+    /// look put it: the floor has given way, and the calm haze holds the frame lit from there.
+    /// The look round from inside comes out only to where the reach takes the calm's near
+    /// fill, the haze close round the frame; the look's own inside view, and the look round
+    /// on music that isn't calm, to the whole ball.
+    @Test func aLooseCalmFormIsSeenCloseFromOutside() {
+        var floor = CameraFloor()
+        floor.follow(1, dt: 1 / 60)
+        floor.heed(fog: 0, calm: 1, dt: 2)
+        #expect(floor.engaged == 0 && floor.heldBack == 0)
+        let fov = Self.fieldOfView
+        let held = floor.distance(0.6, fieldOfView: fov, outside: 1, fill: 2, loose: 1, calm: 1)
+        #expect(held == 0.6)
+        let close = CameraFloor.least(reach: 1, fieldOfView: fov, fill: CameraFloor.calmFill)
+        let whole = CameraFloor.least(reach: 1, fieldOfView: fov)
+        let explored = floor.distance(
+            0.6, fieldOfView: fov, outside: 0, loose: 1, calm: 1, explored: 1)
+        #expect(abs(explored - close) < 1e-5)
+        let within = floor.distance(0.6, fieldOfView: fov, outside: 0, loose: 1, calm: 1)
+        #expect(abs(within - whole) < 1e-5)
+        let hard = floor.distance(0.6, fieldOfView: fov, outside: 0, loose: 1, explored: 1)
+        #expect(abs(hard - whole) < 1e-5)
+        // Half explored, half the look's own inside view: half of each.
+        let half = floor.distance(
+            0.6, fieldOfView: fov, outside: 0, loose: 1, calm: 1, explored: 0.5)
+        #expect(abs(half - (close + whole) / 2) < 1e-5)
+    }
 }

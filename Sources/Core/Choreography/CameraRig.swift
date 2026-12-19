@@ -155,6 +155,7 @@ package struct CameraRig {
         // view stands in its radii; a drop's compression is framed on the gathered mass.
         // The look round from inside (`CameraExplore`) lets the floor go as it glides in.
         var outside = CameraFloor.outside(shape, organic: organic)
+        let explored = outside * move.explore
         if move.explore > 0 { outside *= 1 - move.explore }
         let body = inputs.body
         // A build's push (ADR 0318, ADR 0344) acts after the floor, which on hard music
@@ -164,7 +165,8 @@ package struct CameraRig {
                 framed.distance, fieldOfView: inputs.fieldOfView, outside: outside,
                 fill: inputs.floor.fill(
                     nearer: body.nearer, calm: inputs.calm, hardness: body.hardness),
-                loose: inputs.loose, compression: inputs.compression) * move.push
+                loose: inputs.loose, calm: inputs.calm, explored: explored,
+                compression: inputs.compression) * move.push
         var way = framed.orientation
         if move.explore > 0 {
             // The look round from inside goes no farther into a loose form than the floor.

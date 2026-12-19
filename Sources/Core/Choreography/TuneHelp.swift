@@ -336,7 +336,9 @@ extension Tune {
             "Keeps the camera out of a shape whose particles are a loose cloud round it, as a "
                 + "calm haze or a field takeover leaves it, so it shows whole with black round "
                 + "it and not as grain from edge to edge; a shape held firm still lets the "
-                + "camera in. 0 lets it in as before."
+                + "camera in. On calm music the look round from inside stops at the haze's edge, "
+                + "and a view from outside is left to the fog count, so the haze can fill the "
+                + "frame. 0 lets the camera in as before."
         case .cameraExplore:
             "Now and then, outside hard music's runs of cuts, the camera glides into the "
                 + "middle of the shape and turns slowly about it for 16 to 32 seconds, its turn "
