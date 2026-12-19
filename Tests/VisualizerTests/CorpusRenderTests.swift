@@ -50,7 +50,8 @@ import Testing
 /// The results go under `.build/visualizer-corpus/`, or `VISUALIZER_CORPUS_OUT`.
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated; `VISUALIZER_CORPUS_FOLDER` another
 /// corpus folder; `VISUALIZER_CORPUS_SEED=second` the second seed; `VISUALIZER_CORPUS_SECONDS`
-/// cuts a full run short; `VISUALIZER_CORPUS_MOMENTS` a results folder whose sheets' moments
+/// cuts a full run short, `VISUALIZER_CORPUS_FROM` draws it only from that second on, and
+/// `VISUALIZER_CORPUS_PARTICLES` sets its count; `VISUALIZER_CORPUS_MOMENTS` a results folder whose sheets' moments
 /// to draw instead of a fresh timeline's, so a before and after show the same moments
 /// (`VISUALIZER_CORPUS_LOOKS=own` keeps only its bursts, stretches and windows);
 /// `VISUALIZER_CORPUS_LANE` a render lane's folder (`RenderLane`) to read the tracks from
@@ -301,6 +302,12 @@ struct CorpusRenderTests {
         let last = Self.environment["VISUALIZER_CORPUS_SECONDS"].flatMap(Double.init).map {
             Int($0 * CorpusFull.framesPerSecond)
         }
+        let from = Self.environment["VISUALIZER_CORPUS_FROM"].flatMap(Double.init).map {
+            Int($0 * CorpusFull.framesPerSecond)
+        }
+        let particles =
+            Self.environment["VISUALIZER_CORPUS_PARTICLES"].flatMap(Int.init)
+            ?? CorpusFull.particles
         let tuning = try SnapshotMoment.tuned(
             TuningValues(), Self.environment["VISUALIZER_CORPUS_TUNE"] ?? "")
         return try tracks.map { track in
@@ -311,7 +318,8 @@ struct CorpusRenderTests {
             let null = try Self.load(other, hash: hash).cache
             let out = results.appendingPathComponent("\(track.id)/full", isDirectory: true)
             let result = try CorpusFull.run(
-                loaded, null: null, folder: out, last: last, tuning: tuning)
+                loaded, null: null, folder: out, particles: particles, last: last, from: from ?? 0,
+                tuning: tuning)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(result.picture.row).write(

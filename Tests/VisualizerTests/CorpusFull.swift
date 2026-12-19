@@ -9,7 +9,8 @@ import Foundation
 /// every frame drawn and its light grid read back, for the flicker test, the motion curve, the
 /// picture following the music against another track's onsets, the descriptors every couple of
 /// seconds, the GPU's time, and the picture's answer to each drum hit the trackers hear
-/// (`HitResponse`, in `hits.txt`). Results in `<id>/full/` under the results folder.
+/// (`HitResponse`, in `hits.txt`), and each drawn frame's lit share and GPU time in `grids.tsv`
+/// (`from` frames in, the earlier ones stepped, not drawn). Results in `<id>/full/` under the results folder.
 enum CorpusFull {
     static let particles = 2_000_000
     static let framesPerSecond = 60.0
@@ -28,7 +29,7 @@ enum CorpusFull {
     static func run(
         _ loaded: CorpusRun.Loaded, null: FeatureCache?, folder: URL,
         particles: Int = particles, framesPerSecond: Double = framesPerSecond,
-        last: Int? = nil, tuning: TuningValues = TuningValues()
+        last: Int? = nil, from: Int = 0, tuning: TuningValues = TuningValues()
     ) throws -> Result {
         let started = Date()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -37,13 +38,17 @@ enum CorpusFull {
             tuning: tuning,
             memoryLog: folder.appendingPathComponent("memory.tsv", isDirectory: false))
         var picture = PictureRun(framesPerSecond: framesPerSecond, map: loaded.cache.map)
+        var grids = "seconds\tlit\tgpuMs\n"
         let every = Int(descriptorSeconds * framesPerSecond)
         let heard = CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond)
         let result = try render.run(
-            features: heard, framesPerSecond: framesPerSecond, last: last, draws: { _ in true },
+            features: heard, framesPerSecond: framesPerSecond, last: last, draws: { $0 > from },
             imageEvery: every,
             onGrid: { grid in
                 picture.add(grid.grid, seconds: grid.seconds)
+                grids += String(
+                    format: "%.3f\t%.4f\t%.3f\n", grid.seconds, grid.grid.lit,
+                    grid.gpuMilliseconds)
                 if grid.seconds > settleSeconds {
                     picture.add(gpuMilliseconds: grid.gpuMilliseconds)
                 }
@@ -75,6 +80,7 @@ enum CorpusFull {
         try write("render-causes.tsv", CauseLog.text(result.causes))
         try write("timeline.tsv", result.recorder.rows.joined(separator: "\n") + "\n")
         try write("render-log.txt", result.log.joined(separator: "\n") + "\n")
+        try write("grids.tsv", grids)
         try write("picture.txt", summary(finished, seconds: result.seconds))
         if !finished.hits.isEmpty { try write("hits.txt", HitResponse.text(finished.hits)) }
         return Result(
