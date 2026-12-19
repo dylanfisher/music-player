@@ -123,6 +123,7 @@ enum FlockShaders {
             float4 kickTravel, kickRuns, kickFront;
             float4 lines;
             float4 selfHold;
+            float4 localOrder;
         };
 
         struct Orb {
@@ -701,7 +702,19 @@ enum FlockShaders {
                 * (1.0 - u.formFirm.w);
 
             float3 steered = u.steer.x * max(1.0 + u.order.y, 0.0) * (mean - w);
-            if (u.order.x > 0.0) steered += jitterOf(identity, u);
+            if (u.order.x > 0.0) {
+                float3 jitter = jitterOf(identity, u);
+                if (u.localOrder.x != 0.0) {
+                    // How well the cell's particles agree: their mean velocity's length
+                    // against this one's speed, 1 in a stream and near 0 in a boil; where
+                    // the flock is thin a particle mostly reads itself, so it counts as half.
+                    float pace = max(length(w), 0.25 * u.motion.y);
+                    float agreed = saturate(length(mean) / pace);
+                    agreed = mix(0.5, agreed, saturate(density / settle));
+                    jitter *= max(1.0 + 2.0 * u.localOrder.x * (agreed - 0.5), 0.0);
+                }
+                steered += jitter;
+            }
             // What the swarm's own physics lights, which joins the hit below.
             float glowed = 0.0;
             // The slime's slope with the bolt in w, the front's way with its excitation in w.

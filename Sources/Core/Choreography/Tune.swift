@@ -14,7 +14,7 @@ package enum Tune: String, CaseIterable {
     // The flock.
     case alignment, cohesion, separation, crowdDensity, flowStrength, flowSpeed, flowScale
     case centerPull, boundPull, topSpeed, lowestSpeed, headroom, speedKnee, forceScale, levelPace,
-        speedSpread, selfHeld, holdRange
+        speedSpread, selfHeld, holdRange, localOrder
     // The swarm's own physics (ADR 0259).
     case swarmJitter, slimeTrails, cellEscape, cellBranch, cellExplode, speciesLife, speciesBands
     case planetGravity
@@ -210,6 +210,10 @@ package enum Tune: String, CaseIterable {
         // before. Hold Range is how far around a particle the flock sees itself.
         case .selfHeld: Self.number("Self-held", .flock, 0...1, 0)
         case .holdRange: Self.number("Hold range", .flock, 0.2...1.5, 0.6, "radii")
+        // A spike: each particle's noise scaled by how ordered the flock is around it, so the
+        // flock is not in one state everywhere. Over 0, aligned patches grow restless and
+        // loose ones calm; under 0, order feeds itself. 0 is the one noise for all, as before.
+        case .localOrder: Self.number("Local order", .flock, -2...2, 0)
         case .topSpeed: Self.number("Top speed", .flock, 0.05...2, 0.45, "u/s")
         case .lowestSpeed: Self.number("Lowest speed", .flock, 0...1, 0.15, "u/s")
         // The soft limits' highest ceiling, times the top speed, and the speed the fast few's

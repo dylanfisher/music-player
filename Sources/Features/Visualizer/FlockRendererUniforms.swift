@@ -417,6 +417,7 @@ extension FlockRenderer {
         (uniforms.kickTravel, uniforms.kickRuns) = kickPush.travel.uniform(
             dt: dt, tuning: t, giveWay: fieldShare)
         uniforms.selfHold = SelfHeld.uniform(direction?.selfHold)
+        uniforms.localOrder.x = t.float(.localOrder)
         uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base, scatter: scatter)
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
         let measures = look.geometry.measures

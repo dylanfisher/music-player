@@ -67,6 +67,11 @@ extension Tune {
                 + "its outskirts is drawn back toward where the flock is densest around it, so "
                 + "the outline is what the flock settles into, lobes and arms rather than a "
                 + "ball. At 1 there is no sphere, only the grid's edge; 0 is the sphere."
+        case .localOrder:
+            "Scales each particle's noise by how well its neighbors agree, where Order and "
+                + "disorder is above 0. Over 0, aligned streams grow restless and loose "
+                + "patches calm, so order forms and dissolves in places; under 0, streams "
+                + "freeze and the seams between them boil."
         case .holdRange:
             "How far around itself a particle sees the flock it is drawn back to, in the "
                 + "sphere's radii: short splits the body into lobes, long holds it as one."

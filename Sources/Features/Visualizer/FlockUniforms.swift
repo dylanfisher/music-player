@@ -392,4 +392,7 @@ struct FlockUniforms {
     /// which the bound gives way by, y the level of the hold's field the steer pass reads;
     /// all 0 for the bound alone, as before.
     var selfHold = SIMD4<Float>.zero
+    /// A spike, Local Order: x what the noise gains with the order around a particle, signed;
+    /// 0 leaves the noise alone. yzw unused.
+    var localOrder = SIMD4<Float>.zero
 }
