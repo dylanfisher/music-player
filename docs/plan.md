@@ -1332,6 +1332,18 @@ the map's onset rate once its first 2 s count between half and twice the onsets 
 gives, so it is at strength in about 2.4 s instead of about 9; an unmapped track still
 listens in over about 9 s.
 
+**The fish bowl: cause found, three tries at a fix not landed** (2026-12-19). On calm round looks
+(nova, sphere) the bowl has two parts. The glass is the bound's spring: `boundBand` only softens
+it for a flock faster than the spring can hold, so on calm music the free particles pile at the
+sphere's wall. The ball inside is the form's own guide: a nova with no burst is a sphere of its
+core's radius. Centering pull, cohesion and Shape Share change nothing. The director raising
+Self-held on round looks (lever Own Outline, bit-exact at 0) showed no gain in stills: letting
+go of 0.6 of the bound keeps the rim, and all of it trades the rim for a wider, dimmer halo
+round the same ball. A turning, lobed resting core for the nova was built and never judged (no
+held nova showing at the stills), and the same on the sphere's guide broke the lever-at-0 hash
+every way tried. Kept unlanded on `bowl-fix` (a8be2a7a). Next, if taken up: judge the nova's
+outline on a pinned nova, and soften the bound on calm music in `boundBand` itself.
+
 Open from the night of 2026-12-17 to 18, none of it blocking:
 - **The pinned and rebuilt kernels differ on loud frames.** `aPinnedKernelStepsLoudMusicAsTheRebuiltOne`
   reads frame 60 alone and holds 1 half-float unit there with the camera's glide pinned to 0
