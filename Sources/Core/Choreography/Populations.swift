@@ -25,6 +25,12 @@ package enum Populations {
         /// multiplied by, bass, voice and drums.
         package var hits = SIMD3<Float>(repeating: 1)
         package var light = SIMD3<Float>(repeating: 1)
+        /// Each population's centre in world units, and how hard it is drawn there, bass,
+        /// voice and drums (`Places`); pulls 0 for none.
+        package var bassAt = SIMD3<Float>.zero
+        package var voiceAt = SIMD3<Float>.zero
+        package var drumsAt = SIMD3<Float>.zero
+        package var pulls = SIMD3<Float>.zero
 
         package static let none = Frame()
     }
@@ -34,6 +40,7 @@ package enum Populations {
     struct Presence {
         var value = SIMD3<Float>.zero
         var known = false
+        var places = Places()
 
         mutating func step(_ presence: LayerEvents.Presence?, dt: Float) {
             guard let presence else {
@@ -44,6 +51,7 @@ package enum Populations {
             func on(_ part: Bool?) -> Float { part == true ? 1 : 0 }
             let aim = SIMD3(on(presence.bass), on(presence.voice), on(presence.drums))
             value += (aim - value) * SongCues.share(max(dt, 0), Populations.easeSeconds)
+            places.step(value, dt: dt)
         }
     }
 
@@ -54,8 +62,10 @@ package enum Populations {
     static let loosen: Float = 0.4
     /// The drums' chase of the bass, the bass's flight from the drums, the drums' scatter
     /// with the bass gone, the voice's distance from the others while it sings, theirs from
-    /// it, and its pull to them while it doesn't.
-    static let chase: Float = 1.5
+    /// it, and its pull to them while it doesn't. The chase is the centres' (`Places`) more
+    /// than the densities': at the first step's 1.5 the drums' population climbed into the
+    /// bass's and the two never parted.
+    static let chase: Float = 0.3
     static let flee: Float = 1
     static let scatter: Float = 0.8
     static let apart: Float = 1
@@ -84,16 +94,23 @@ package enum Populations {
         let hits = SIMD3<Float>(repeating: 1) + (hitShares - 1) * d
         frame.hits = 1 + share * (hits - 1)
         frame.light = 1 + share * (gone + (playing - gone) * presence.value - 1)
+        frame.bassAt = presence.places.bass
+        frame.voiceAt = presence.places.voice
+        frame.drumsAt = presence.places.drums
+        frame.pulls = share * pull * presence.value
         return frame
     }
 }
 
 extension Director {
     /// The populations on `direction` from the panel's Populations and the layers' presence,
-    /// given way by `held`; none where the GPU may not run the species. Out of line, so the
-    /// step's frame stays small.
+    /// given way to a takeover, a macro-event or a drop's move but not to a field form, which
+    /// held the flock so often the populations were rarely seen (spike 28's first step); none
+    /// where the GPU may not run the species. Out of line, so the step's frame stays small.
     @inline(never)
-    mutating func stepPopulations(_ direction: inout Direction, base: TuningValues, held: Float) {
+    mutating func stepPopulations(_ direction: inout Direction, base: TuningValues) {
+        let held = max(
+            direction.look.shape.takeover, direction.macro.weight, dropMoves.closing)
         direction.populations =
             speciesAllowed
             ? Populations.frame(

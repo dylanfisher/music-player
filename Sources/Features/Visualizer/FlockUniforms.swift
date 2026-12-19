@@ -402,4 +402,6 @@ struct FlockUniforms {
     var populationHit = SIMD4<Float>.zero
     var populationLight = SIMD4<Float>.zero
     var populationRows = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
+    /// Each species' centre, xyz, and its pull there, w (`Populations.Places`).
+    var populationAt = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
 }

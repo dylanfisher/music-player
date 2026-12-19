@@ -115,3 +115,116 @@ real build, try: (1) a population's own place, a separate target or bound per sp
 matrix moving those places, not the particles' slopes; (2) a steer-pass variant for the
 per-population hits; (3) the populations not giving way to a field form. Without (1) this
 is a colour effect.
+
+# Second step: a place per population
+
+Branch `spike/populations-2` (the first step's two commits brought onto the phase tip
+dcc23839), behind the same **Populations** lever, 0 by default. Nothing here lands.
+
+## What it adds
+
+- **A centre per population** (`Populations.Places`, Choreography). The director moves three
+  points in the flock's space (world units; the bound's radius is 1, the flock's spread about
+  0.8), stepped each frame from the layers' eased presence:
+  - The arrangement turns once in 50 s. The bass's centre sits 0.5 from the body's centre on
+    that turn.
+  - **Pursuit:** while the bass plays, the drums' centre trails the bass's round the same
+    turn, 1.9 rad behind (a chord of about 0.8: two bodies that touch). With the bass gone it
+    swings wide, 0.65 out on the far side of the turn.
+  - **Apart:** while the voice sings, its centre stands 0.5 out on the side away from the
+    others' (weighted by their presence), lifted 0.5 out of their plane.
+  - **One layer, one body:** the centres stand apart only with two or more layers playing
+    (`part` = presence sum − 1, clamped); with one, its centre comes to the body's centre.
+    A silent layer's centre returns there too, so an entering population gathers out of the
+    body and travels to its place.
+  - A centre follows its aim over 2.5 s and never faster than 0.25 a second: groups travel,
+    they don't jump.
+- **The pull** (in `populationField`, the first step's own kernel): each species' force grid
+  gains a pull toward its centre, 6 × presence world units/s² beyond 0.45 of it, falling off
+  linearly inside, so a population keeps its own flocking about the centre. The steer pass
+  scales the species' force by the species' weight and divides it by density + 1; the kernel
+  writes the pull undone by both. **The steer kernel is untouched**: the pull is a force on
+  the grid the steer pass already samples (rule 17: only forces move a particle).
+- **The density chase is the centres' now:** the drums' density chase of the bass drops from
+  1.5 to 0.3. The rest of the first step's rows stand.
+- **Not given way to a field form** any more (spike recommendation 3): the populations give
+  way to a takeover, a macro-event and a drop's move only.
+
+**Bit for bit at 0:** `PopulationsHash` at this branch matches a build of dcc23839 with only
+the hash test added, both director off and on (`populations2/hash-base.txt`,
+`hash-spike.txt`). The kernel runs only at a share above 0; the uniforms gain one array.
+
+## What it gave
+
+`PopulationStills` now measures every half second from −2 s to +6 s, each pair's apart
+(bv, bd, vd), fog and lit share, and the director's centres and pulls. 500k particles,
+Formation pinned to Field. Folder:
+`/private/tmp/claude-501/s/685908227486/scratchpad/populations2/<track>/` (`on-*.png`,
+`off-*.png`, `measures.txt`); `rerun-<track>/` is the same run again.
+
+| Moment | Apart at 0 | Apart at 1 | How long |
+|---|---|---|---|
+| Billie Jean 29.5 s, voice enters (bass and drums before) | 0.002 to 0.005 | 0.50 to 0.60 before (bass–drums pair 0.74 to 0.89); 1.04 by +2.5 s, 1.2 to 1.4 to +5.5 s | from +2.5 s to the strip's end |
+| Billie Jean 205 s, voice leaves (three before) | 0.002 to 0.005 | 2.3 to 2.4 for the 2.5 s before; then the bass–drums pair 1.9 to 2.2, dipping to 1.0 at the track's own bursts (206.9 s, 210.9 s) and back within 1.5 s | the whole 8 s, but for the dips |
+| Award Tour 205 s, bass and drums leave, voice stays | 0.42 to 0.97 (the old species) | 1.3 to 1.9 while three play; 1.0 to 1.6 for 6 s after, as the silent two let go | the whole 8 s |
+| Louder 45 s, drums out | 0.003 to 0.005 | drums alone before: one body (0.17 falling to 0); 45 to 55 s held out (share 0) | none |
+| Louder 55 s, drums back with the bass | 0.002 to 0.004 | bass–drums 1.03 by +3.5 s, 1.4 to 1.65 to +6 s | from +3.5 s on |
+
+**In the stills (looked at, honestly):** at 0, one cloud everywhere. At 1, two or three
+bodies wherever two or more layers play and nothing holds the flock: Billie Jean 205 s three
+touching bodies before the voice leaves, two after (green and pink at +3 s, merging by +6 s);
+29.5 s a cloud with tinted lobes before the voice, three bodies (yellow, white, a purple
+trail) by +3 s; Louder +6 s two touching bodies; Award Tour two bodies at +3 and +6 s.
+Entrances and exits do change who is where. But:
+
+- **Bass and drums alone part weakly.** Billie Jean before the voice: 0.74 to 0.89 for the
+  pair, a cloud with lobes, not two groups. The flock is held broad there (spreads 0.57
+  against 0.33 at 205 s); stronger pulls packed the other moments into balls before they
+  parted these.
+- **Some bodies read as neat balls.** Billie Jean 205 s at −2 s: round, hard-edged, ball-like.
+  The owner's "organic, not drawn" is at risk wherever all three gather hard.
+- **Merging is slow.** Award Tour after bass and drums leave: the voice alone should be one
+  body, and apart is still 1.0 at +6 s.
+- **Held moments show nothing.** Louder 45 to 55 s is a takeover or macro-event; the
+  populations give way, as designed.
+
+**Fog and lit share** (means over the measured frames, run and rerun): Billie Jean fog 0.038,
+0.040 at 1 against 0.059, 0.060 at 0 (less fog); lit 0.531 against 0.564 (−6%). Award Tour fog
+0.086 against 0.024 (worse: one frame of 0.20 as the silent groups thin, over 17 frames); lit
+0.498 against 0.484 (+3%). Louder fog 0.000 against 0.009; lit 0.392 against 0.411 (−5%). So the
+lit share is 5 to 6% lower on two tracks, a little past "a few percent", and Award Tour's fog
+is worse.
+
+## What it cost
+
+GPU time on the stills' own drawn frames (the Mac was loaded, about 20 on 18 cores, so all
+figures run about twice the first step's): Billie Jean, 1024 frames, mean 3.10 and 3.12 at 1
+against 3.43 and 3.45 at 0, p95 11.5 to 11.6 against 12.3, worst 19.8 against 21.9. Award
+Tour, 512 frames: mean 2.67 against 2.82, p95 9.9 against 11.3, worst 13.2 against 15.4.
+Louder, 1024 frames: mean 2.67 against 2.61 to 2.65, p95 10.1 against 10.0, worst 13.4 against
+13.0 to 13.4. No cost the runs can see: the pull adds three texture reads and a few flops a
+cell to the first step's kernel, 262k cells, nothing per particle. The species' own cost
+(ADR 0259) applies wherever layers play, as in the first step.
+
+## What the director sets, and the evolving style
+
+Per frame: three centres and three pulls on top of the first step's rows and light. The
+centres come from nine constants (reach 0.5, lag 1.9, wide 0.65, lift 0.5, follow 2.5 s, travel
+0.25/s, turn 50 s, pull 6, core 0.45). As genes for item 25, the temperament ones: **lag** (how
+close the drums run behind the bass; small is a chase, π is opposition), **wide**, **lift**,
+**turn** (and its sense), **pull** and **core** (tight bodies or loose ones), each a small
+continuous step. A major reroll: which population pursues which, or the voice standing between
+the others instead of apart. The rules (pursuit, apart, one layer one body) are the music's.
+
+## Recommendation
+
+**Build, after one more tuning pass with the owner's eyes on it.** For the first time the
+layers show as places: three bodies that part when a layer enters, travel, and merge when it
+leaves, at apart 1.0 to 2.4 against 0.30 at best in the first step, holding as long as the
+layers do, for nothing measurable on the GPU, with the old path bit for bit at 0. It clears
+the bar at three moments of five and fails it at one (bass and drums alone on Billie Jean,
+0.74 to 0.89); Louder's drums exit is held and shows nothing. Before a build: soften the
+bodies (a larger core, or a per-particle share of the pull) so all three gathering doesn't read
+as balls; make the silent populations let go faster (Award Tour); and look at why the lit share
+falls 5 to 6%. If the owner finds the bodies too drawn even softened, drop it: the colour-only
+first step isn't worth keeping without the places.
