@@ -37,6 +37,8 @@ import simd
 /// `VISUALIZER_NOTE17_TRACE` prints, as `TRACE` every half second, the director's moves and the
 /// treatment's values; as `LIGHT` every second, what the particles' light is made of; and as
 /// `NEAR` every second, the shares of the flock near a rebuilt field form's guide (ADR 0359).
+/// `fieldform.tsv` gets, for a rebuilt field form, what the frame shows of it against its guide
+/// (`FieldFormSight`).
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_NOTE17_STILLS"] != nil),
     .serialized, .largeStack)
@@ -97,7 +99,18 @@ struct Note17Stills {
                 name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
                 pin: bent(1.65 * .pi), view: .inside)
         ] + structured + older + proportioned + camera + edges + forces + bodies + survey
-        + directorEdges
+        + directorEdges + fieldForms
+
+    /// The rebuilt field forms against their guides (item 12, `FieldFormSight`): each on the
+    /// calm track at 12 and 40 s, and on the hard one in its quiet intro at 30 s, which the
+    /// hard hold covers (ADR 0359), and past its drop at 70 s.
+    static let fieldForms = [Formation.mirror, .tunnel, .columns, .rings].flatMap { formation in
+        [("calm", calm, [12.0, 40]), ("hard", hard, [30, 70])].map { label, track, seconds in
+            Shot(
+                name: "field-\(formation.rawValue)-\(label)", formation: formation, track: track,
+                seconds: seconds)
+        }
+    }
 
     /// The flock's edge as the director shows it (item 11, ADR 0345), nothing pinned: a hard
     /// track, a medium one and a calm one at two moments each where the bound was in view
@@ -375,6 +388,28 @@ struct Note17Stills {
                         to: folder.appendingPathComponent("figure.tsv"),
                         header: "frame\tinside\tspan\toffset\tdrawn figure\n")
                 }
+                // A rebuilt field form against its guide (item 12): silhouette, holes, depth.
+                if let step = render.renderer.lastStep,
+                    let seen = try FieldFormSight.seen(
+                        step, pixels, positions: try render.renderer.readPositions(),
+                        lights: try render.renderer.readLights(),
+                        overlay: folder.appendingPathComponent(
+                            name.replacingOccurrences(of: ".png", with: "-guide.png")))
+                {
+                    try Self.append(
+                        String(
+                            format: "%@\t%.2f\t%.2f\t%.2f\t%@\t%d\t%@\t%@\t%.3f\t%.3f"
+                                + "\t%.2f\t%.2f\t%.2f\n",
+                            name, seen.framed, seen.inside, seen.filled,
+                            seen.holes.map { String(format: "%.2f", $0) } ?? "-", seen.holePixels,
+                            seen.depth.map { String(format: "%.2f", $0) } ?? "-",
+                            seen.bands.map { String(format: "%.2f", $0) }.joined(separator: "/"),
+                            seen.tenth, seen.quarter, step.organicA.x, seen.past, seen.radius),
+                        to: folder.appendingPathComponent("fieldform.tsv"),
+                        header: "frame\tframed\tinside\tfilled\tholes\thole px\tdepth"
+                            + "\tdepth bands\tnear tenth\tnear quarter\tprominence\tpast bound"
+                            + "\tR/reach\n")
+                }
                 // What the bound was told, and what the picture's ball figure reads.
                 if let step = render.renderer.lastStep, let direction = render.renderer.direction {
                     let ball = Ball.of(pixels: pixels, width: 1920, height: 1080)
@@ -447,7 +482,7 @@ struct Note17Stills {
                 }
                 if Self.environment["VISUALIZER_NOTE17_TRACE"] != nil, frame % 60 == 0,
                     let step = render.renderer.lastStep,
-                    let near = Self.nearGuide(step, try render.renderer.readPositions())
+                    let near = FieldFormSight.near(step, try render.renderer.readPositions())
                 {
                     print(
                         String(
@@ -586,115 +621,6 @@ struct Note17Stills {
             Float(inFrame.count) / Float(points.count), inside / max(total, 1e-6),
             Float(filled) / Float(max(pixelsOn, 1)), Float(lit) / Float(width * height),
             Fog.of(pixels: pixels, width: width * scale, height: height * scale), away)
-    }
-
-    /// The shares of the flock within a tenth and a quarter of a shape radius of a rebuilt
-    /// field form's guide, the warp left out, every 64th particle; nil for another kind.
-    static func nearGuide(_ step: FlockUniforms, _ positions: [SIMD4<Float>]) -> SIMD2<Float>? {
-        let kind = Int(step.shapeKinds.x + 0.5)
-        guard [12, 15, 16, 17, 18].contains(kind) else { return nil }
-        let (a, b, c) = ShapeLegibilityTests.frame(step)
-        let radius = step.shapeWeights.z
-        let form = step.shapeForm
-        let spin = step.shapeParams.w
-        let travel = step.organicD.y
-        func guide(_ q: SIMD3<Float>) -> SIMD3<Float> {
-            switch kind {
-            case 12:
-                let core = 0.4 * radius * (1 + step.nova.x)
-                return simd_normalize(q) * core
-            case 15:
-                let lean = 0.7 * (1 + form.x)
-                let tilt = SIMD2(cos(lean), sin(lean))
-                let side = SIMD3<Float>(0, cos(spin), sin(spin))
-                let line = SIMD3<Float>(0, -sin(spin), cos(spin))
-                let lengthwise = tilt.x * q.x
-                let sideways = tilt.y * simd_dot(q, side)
-                let k: Float = abs(lengthwise + sideways) <= abs(lengthwise - sideways) ? 1 : -1
-                let n = SIMD3<Float>(tilt.x, 0, 0) + k * tilt.y * side
-                let across = SIMD3<Float>(tilt.y, 0, 0) - k * tilt.x * side
-                var at = SIMD2(simd_dot(q, across), simd_dot(q, line))
-                at *= min(1, 1.1 * radius / max(simd_length(at), 1e-4 * radius))
-                let bow =
-                    0.12 * radius * (1 + form.y)
-                    * sin(2.2 * at.x / radius + travel + 1.05 * (1 - k))
-                return at.x * across + at.y * line + bow * n
-            case 16:
-                let bend = 0.3 * (1 + form.x)
-                let radius = 0.45 * radius * (1 + form.y)
-                let x = min(max(q.x, -1.3 * radius), 1.3 * radius)
-                let phase = SIMD2<Float>(1.3, 0.9) * (x / radius) + SIMD2(0, 1.9)
-                let center = radius * bend * SIMD2(sin(phase.x), 0.7 * sin(phase.y))
-                let across = SIMD2(q.y, q.z) - center
-                let out = simd_length(across) > 1e-4 * radius ? simd_normalize(across) : SIMD2(1, 0)
-                let on = center + radius * out
-                return SIMD3(x, on.x, on.y)
-            case 17:
-                var best = Float.infinity
-                var nearest = SIMD3<Float>.zero
-                let scatter = 1 + form.x
-                for i in 0..<3 {
-                    let k = Float(i)
-                    let angle = 2.39996 * k + spin
-                    let fraction = (0.618034 * k + 0.3).truncatingRemainder(dividingBy: 1)
-                    let out =
-                        1.2 * radius * ((k + 0.5) / 3).squareRoot()
-                        * (1 + 0.25 * scatter * (fraction - 0.5))
-                    let reach =
-                        1.4 * radius
-                        * (0.8 + 0.2 * (0.754878 * k + 0.2).truncatingRemainder(dividingBy: 1))
-                    let x = min(max(q.x, -reach), reach)
-                    let phase = 1.6 * x / radius + 1.7 * k + travel
-                    let center =
-                        out * SIMD2(cos(angle), sin(angle))
-                        + 0.1 * radius * scatter * SIMD2(sin(phase), cos(1.3 * phase))
-                    let point = SIMD3(x, center.x, center.y)
-                    let far = simd_distance_squared(point, q)
-                    if far < best { (best, nearest) = (far, point) }
-                }
-                return nearest
-            default:
-                var best = Float.infinity
-                var nearest = SIMD3<Float>.zero
-                for i in 0..<4 {
-                    let k = Float(i)
-                    let large = i < 2
-                    let around = 2.39996 * k + spin
-                    let tilt = (0.45 + 0.3 * k) * (1 + form.x)
-                    let n = SIMD3(cos(tilt), sin(tilt) * cos(around), sin(tilt) * sin(around))
-                    let away = simd_normalize(
-                        SIMD3(sin(1.9 * k + 0.5), cos(around + 2), sin(around + 2)))
-                    let center = radius * (large ? 0.2 : 0.6) * away
-                    let ref: SIMD3<Float> = abs(n.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
-                    let e1 = simd_normalize(simd_cross(n, ref))
-                    let e2 = simd_cross(n, e1)
-                    let v = q - center
-                    let flat = v - simd_dot(v, n) * n
-                    let out = simd_length(flat) > 1e-4 * radius ? simd_normalize(flat) : e1
-                    let theta = atan2(simd_dot(out, e2), simd_dot(out, e1))
-                    let r =
-                        radius * (large ? 0.8 : 0.4) * (1 + form.y)
-                        * (1 + 0.1 * sin(3 * theta + travel + 2.1 * k))
-                    let point = center + r * out
-                    let far = simd_distance_squared(point, q)
-                    if far < best { (best, nearest) = (far, point) }
-                }
-                return nearest
-            }
-        }
-        var (tenth, quarter, count) = (0, 0, 0)
-        for index in stride(from: 0, to: positions.count, by: 64) {
-            let p = SIMD3(positions[index].x, positions[index].y, positions[index].z)
-            let from = p - SIMD3(step.thrown.x, step.thrown.y, step.thrown.z)
-            let q =
-                SIMD3(simd_dot(from, a), simd_dot(from, b), simd_dot(from, c))
-                - radius * SIMD3(step.organicF.x, step.organicF.y, step.organicF.z)
-            let d = simd_distance(q, guide(q))
-            if d < 0.1 * radius { tenth += 1 }
-            if d < 0.25 * radius { quarter += 1 }
-            count += 1
-        }
-        return SIMD2(Float(tenth), Float(quarter)) / Float(max(count, 1))
     }
 
     /// `sheet-<track>.png`: a row for each of the lattice's and the columns' shots on `track`
