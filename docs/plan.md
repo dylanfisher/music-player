@@ -745,6 +745,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
    Beethoven 180 and 262 s and One More Time 178 s, with fog and lit share no worse. Don't
    redo the three Self-held tries on `bowl-fix` (a8be2a7a): they kept the rim or traded it
    for a dimmer halo.
+   Built: Bound Outline (ADR 0462), default 0, the earlier branch's outline driven by the
+   director on calm music, moved out of the steer kernel into a pass after it, whose 0
+   matches the tip bit for bit on a GPU hash (the steer branch did not). Left: the
+   owner's moments above, with fog and lit share, need the corpus, which a builder can't
+   read; the owner tries it live and says whether it becomes a default.
 9. **`UPnPOutputTests`** (queued by the owner, 2026-12-19; not visualizer work). Two pause and
    seek tests against the fake renderer hang until the 600 s kill when test targets run side
    by side; all 68 pass alone in 11 s. Find the cause and fix it; failing that, run the

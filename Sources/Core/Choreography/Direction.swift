@@ -276,6 +276,7 @@ package struct Direction: Equatable {
         case .speciesLife: kept(speciesLife, in: tune)
         case .populations: kept(populations.share, in: tune)
         case .flashTravel: kept(flash.level, in: tune)
+        case .boundOutline: kept(body.outline.amount, in: tune)
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

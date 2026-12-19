@@ -262,9 +262,14 @@ extension FlockRenderer {
             frame: frame, at: at, dt: dt)
     }
 
-    /// What runs on the steer's encoder after the steer: the rings' stack, the older
-    /// formations' light (ADR 0298) and the flash (ADR 0460), in that order.
+    /// What runs on the steer's encoder after the steer: the bound's outline (ADR 0462), the
+    /// rings' stack, the older formations' light (ADR 0298) and the flash (ADR 0460), in that
+    /// order.
     func encodeAfterSteer(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
+        if BoundOutlineShaders.runs(steering) {
+            encoder.setComputePipelineState(pipelines.outlinePipeline)
+            dispatch(encoder, pipelines.outlinePipeline)
+        }
         encodeRingSpread(encoder, steering)
         if FlockOneBodyShaders.relights(steering) {
             encoder.setComputePipelineState(pipelines.formationLightPipeline)

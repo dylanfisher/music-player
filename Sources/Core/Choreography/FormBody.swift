@@ -18,6 +18,8 @@ import simd
 /// - Each showing draws whether the bound bleeds off outward speed over a band past its wall,
 ///   `band`, so fast music doesn't throw the flock onto the grid's guard; one in ten keeps
 ///   the hard wall.
+/// - Each showing with a band draws an outline for the bound that leaves the sphere on calm
+///   music (`BoundOutline`), elongated and lobed.
 /// - Each showing draws whether the flock splits into two or three parts, each particle
 ///   bound to its own by its number, that drift apart and merge again, so it isn't always
 ///   one round object; the parts' bounds keep the whole one's volume.
@@ -43,6 +45,8 @@ package struct FormBody {
         /// How much of the bound's band a showing has (ADR 0346), 0 for the hard wall to 1;
         /// 0 with no showing, so the director off keeps the wall.
         package var band: Float = 0
+        /// The bound's outline (`BoundOutline`): the sphere with no showing.
+        package var outline = BoundOutline.Frame.neutral
         /// How far apart the flock's parts are, 0 for one bound to 1 for its parts apart
         /// (`centers`), and how many parts, 2 to 3, eased, so the particles move between
         /// parts a few at a time.
@@ -93,6 +97,7 @@ package struct FormBody {
             shown.hardness += (target.hardness - shown.hardness) * showing
             shown.swing += (target.swing - shown.swing) * SongCues.share(dt, 1 / Self.rate)
             shown.band += (target.band - shown.band) * showing
+            shown.outline = BoundOutline.follow(shown.outline, toward: target.outline, by: showing)
             shown.held += (target.held - shown.held) * SongCues.share(dt, 1 / Self.rate)
             FormBody.ease(&shown, toward: target, by: showing)
             return shown
@@ -190,6 +195,8 @@ package struct FormBody {
     private var splitting = SeededRandom(seed: 1)
     /// The band's draws, from a stream of their own too.
     private var banding = SeededRandom(seed: 1)
+    /// The outline's draws, in a stream of their own as well.
+    private var outline = BoundOutline()
     private var split = Split()
     /// A showing's split: how far apart at most, how many parts, the period its parts drift
     /// apart and merge again over, its plane, and the seconds since it began.
@@ -221,6 +228,7 @@ package struct FormBody {
         random = SeededRandom(seed: seed ^ 0x0276_B0D7)
         splitting = SeededRandom(seed: seed ^ 0x0276_5B17)
         banding = SeededRandom(seed: seed ^ 0x0346_BA4D)
+        outline.reseed(seed)
         let span = Self.periods.upperBound - Self.periods.lowerBound
         period = SIMD2(
             Self.periods.lowerBound + span * random.next(),
@@ -239,6 +247,7 @@ package struct FormBody {
         drawn.softness = random.next()
         drawn.hardness = 1 - drawn.softness
         drawn.band = banding.next() < Self.wallShare ? 0 : 1
+        outline.draw()
         let whole = splitting.next() < Self.wholeShare
         let parts: Float = splitting.next() < 0.5 ? 2 : 3
         let span = Self.splitPeriods.upperBound - Self.splitPeriods.lowerBound
@@ -296,6 +305,7 @@ package struct FormBody {
         shown.softness += (drawn.softness - shown.softness) * showing
         shown.hardness += (drawn.hardness - shown.hardness) * showing
         shown.band += (drawn.band - shown.band) * showing
+        shown.outline = outline.advance(dt: dt, calm: calm, band: drawn.band)
         split.seconds += dt
         Self.ease(&shown, toward: parts(at: split.seconds), by: showing)
         return shown

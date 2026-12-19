@@ -269,6 +269,7 @@ import Testing
         base[.coilFamily] = 0.8
         base[.cameraPunch] = 0.04
         base[.flashTravel] = 1
+        base[.boundOutline] = 1
         let parts = stride(from: 0.0, to: 300, by: 32).enumerated().map {
             SongPlanTests.Part(
                 start: $0.element, kind: $0.offset % 2 == 0 ? .main : .build, intensity: 0.9)
@@ -279,7 +280,7 @@ import Testing
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both.
-        #expect(moved.count == 37 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 38 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -304,9 +305,11 @@ import Testing
             // On some seeds the trail level stays at its floor of 0 all through, and what
             // follows the level alone holds still. The tracers' share follows the track's pace
             // alone, so it holds through a track (ADR 0434). The populations move only with the
-            // map's sound layers, which these maps don't have (ADR 0457).
+            // map's sound layers, which these maps don't have (ADR 0457). The bound's outline
+            // comes in only on calm music (ADR 0462).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
+                && tune != .boundOutline
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

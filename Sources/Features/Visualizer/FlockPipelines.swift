@@ -35,6 +35,8 @@ final class FlockPipelines: @unchecked Sendable {
     let swimPipeline: MTLComputePipelineState
     /// The rings' stack opened (`RingSpread`), after the steer.
     let ringSpreadPipeline: MTLComputePipelineState
+    /// The bound's outline after the steer (`BoundOutlineShaders`, ADR 0462).
+    let outlinePipeline: MTLComputePipelineState
     let sort: ParticleSort.Pipelines
     let splat: GridSplat.Pipelines
     let swarm: SwarmGrid.Pipelines
@@ -244,6 +246,8 @@ final class FlockPipelines: @unchecked Sendable {
         swimPipeline = try device.makeComputePipelineState(function: try function("swimParticles"))
         ringSpreadPipeline = try device.makeComputePipelineState(
             function: try function("ringSpreadParticles"))
+        outlinePipeline = try device.makeComputePipelineState(
+            function: try function("outlineParticles"))
         sort = try ParticleSort.Pipelines(device: device, library: library)
         splat = try GridSplat.Pipelines(device: device, library: library)
         swarm = try SwarmGrid.Pipelines(device: device, library: library)

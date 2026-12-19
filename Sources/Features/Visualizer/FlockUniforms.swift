@@ -409,4 +409,10 @@ struct FlockUniforms {
     /// place, w 1 when the field starts from nothing. All 0 for no flash, which runs nothing.
     var flash = SIMD4<Float>.zero
     var flashOrigin = SIMD4<Float>.zero
+    /// The bound's outline (`BoundOutlineShaders.uniforms`): the long axis and the amount; the
+    /// stretch, the lobes' depth and the band a slow flock gets; the lobes' phases. All 0 for
+    /// the sphere, as before.
+    var outline = SIMD4<Float>.zero
+    var outlineShape = SIMD4<Float>.zero
+    var outlineLobes = SIMD4<Float>.zero
 }

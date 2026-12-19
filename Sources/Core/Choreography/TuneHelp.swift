@@ -770,6 +770,11 @@ extension Tune {
                 + "own depth, so loud music thins the flock out there instead of piling it on a "
                 + "hard sphere at the edge of the space. One showing in ten keeps the hard edge, "
                 + "and the director gives hard music the most. 0 keeps the hard edge throughout."
+        case .boundOutline:
+            "How far the flock's edge leaves the sphere on calm music, stretched along a slowly "
+                + "turning axis and gently lobed, its band thinning a slow flock out too, so the "
+                + "form isn't shut in a bowl. Hard music and one showing in ten keep the sphere. "
+                + "0 keeps the old edge throughout."
         case .focalShell:
             "How much the light gathers in a thin band through the flock's depth, the rest "
                 + "dimmed and the total kept, so one slice of a shape stands sharp. The director "

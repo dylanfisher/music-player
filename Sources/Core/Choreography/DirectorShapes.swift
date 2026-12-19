@@ -84,6 +84,8 @@ extension Director {
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
             (driven.params, driven.music, driven.organic, driven.mix)
         direction.body = driven.body
+        // Bound Outline is the outline's top; its 0 keeps the sphere (`BoundOutline`).
+        direction.body.outline.amount *= base.float(.boundOutline)
         // The ambience's give keeps the drift off a sparse calm frame; the lead's aim is the
         // music's and stays.
         direction.body.aim *= direction.ambience.aim

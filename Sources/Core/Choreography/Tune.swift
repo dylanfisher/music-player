@@ -52,7 +52,7 @@ package enum Tune: String, CaseIterable {
         jetEntrainment, jetGirth, jetKink, jetBillows,
         terrainBend, terrainSaddle, terrainTwist, terrainWaves, terrainPulls, shapeProportions,
         bodyThrow,
-        edgeBand, fineStructure, focalShell, filaments, swimmers, swimmersFeel
+        edgeBand, boundOutline, fineStructure, focalShell, filaments, swimmers, swimmersFeel
     case selfStir, orbPairing, orbFade, lookEase, lookBlend,
         monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
@@ -488,6 +488,9 @@ package enum Tune: String, CaseIterable {
         // How much of the bound's band a showing that has one gets (ADR 0346); the director
         // moves it, most on hard music.
         case .edgeBand: Self.number("Edge band", .look, 0...1, 1)
+        // How far a banded showing's bound leaves the sphere on calm music, elongated and
+        // lobed, its band softening a slow flock too (`BoundOutline`); 0 is the old bound.
+        case .boundOutline: Self.number("Bound outline", .look, 0...1, 0)
         // Past `FlockRenderer.grainCount` particles, how far the wander that thickens strands
         // and sheets shrinks with the count (ADR 0416); the director moves it a little.
         case .fineStructure: Self.number("Fine structure", .look, 0...1, 1)
