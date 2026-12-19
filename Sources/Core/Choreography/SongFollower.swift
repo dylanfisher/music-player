@@ -102,11 +102,13 @@ package struct PlayPosition {
     }
 }
 
-/// The played position as the director takes it: the seconds into the track, and how many
-/// seeks there have been, so the director knows a jump from playing on.
+/// The played position as the director takes it: the seconds into the track, how many
+/// seeks there have been, so the director knows a jump from playing on, and whether the app
+/// last said playback plays.
 package struct SongPosition: Equatable {
     package var seconds: Double
     package var seeks: Int
+    package var playing = true
 }
 
 /// Fetches the map of each track the visualizer hears of, in a task cancelled when the track
@@ -367,6 +369,6 @@ extension PlayPosition {
     /// The position at `now` as the director takes it, nil before a report or with nothing
     /// loaded.
     package mutating func position(at now: Double) -> SongPosition? {
-        seconds(at: now).map { SongPosition(seconds: $0, seeks: seeks) }
+        seconds(at: now).map { SongPosition(seconds: $0, seeks: seeks, playing: playing) }
     }
 }

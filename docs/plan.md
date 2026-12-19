@@ -3308,6 +3308,18 @@ and `field-after/`.
       10 s, so the old form leaves at weight 0 as the new one comes in (rules 1 and 2), and a
       near home's palette comes in with it. Drops, takeovers, recalls and the audition keep
       their own. Left: the switch, the camera, the orbs, the lead voice in the fit.
+      While paused, as built (ADR 0455). The owner, 2026-12-18: "if i pause it, will the paused
+      state keep evolving while paused? it would be interesting if it just kept mutating while
+      paused", then: "queue it up with pace being slow to medium slow. values only at first. on
+      resume snap back". Before, a paused track froze the genome: with a map the held position
+      begins no phrase (with none the clock ran on, and the genome stepped on its phrases). Now,
+      paused, it steps on its own clock, one step each 12 s (`PausedDrift.stepSeconds`, for the
+      owner to overrule), eased over as long: a quiet phrase's step (6% of a band), with the
+      floor and the homes as they stood at the pause, from a random of its own seeded from the
+      play's seed and the pause. Values only: no relay, no palette. On resume it eases back to
+      the genome the style holds over N's beat (`LookEase.handBeats`, the audition's key ease),
+      longer only where a gene has far to go, at 4 s a band (`Snap.perBand`), and the
+      evolution goes on as with no pause, the orchestrator's wanderers too.
     - **After item 26's slices 1 and 2.** The looks the owner kept there are the homes of 7,
       and the kept and rejected ones are a second source for the floor's weights in 4 and 5.
 26. **Auditioning looks.** The owner, 2026-12-17: "quickly testing out different combinations

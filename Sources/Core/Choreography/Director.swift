@@ -84,7 +84,7 @@ package struct Director {
     private var sleep = IdleSleep(seed: 1)
     /// Single table-driven orchestrator moving the remaining flock, orb, spread, and event tunes
     /// (ADR 0267).
-    private(set) var orchestrator = ParameterOrchestrator(seed: 1)
+    var orchestrator = ParameterOrchestrator(seed: 1)
     var pendingTrackLook = false
     /// The track's first look as it was made, while a map may still re-aim it (ADR 0300).
     var opening: Opening?
@@ -898,7 +898,7 @@ package struct Director {
                 distinctBands: SwarmPhysics.distinctBands(features.bands, isTapped: tapped),
                 macroActive: macro.isActive, hardness: shown.hardness, carried: bodyCalm)
         ).easedIn(fade)
-        direction.orchestrated = orchestrator.step(
+        direction.orchestrated = orchestrate(
             base: base,
             moment: ParameterOrchestrator.Moment(
                 dt: dt, driftRate: base.float(.driftRate), fade: fade,

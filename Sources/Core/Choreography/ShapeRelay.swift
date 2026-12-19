@@ -103,14 +103,15 @@ package struct ShapeRelay {
 extension Director {
     /// The style's choice at a change of look for `reason` (ADR 0454), among `among` where
     /// given (a camera stay's formations with an edge), nil where the relay doesn't take it:
-    /// at Evolving Style 0, for a reason the director doesn't take on its own (a drop's is a
-    /// burst), a takeover asked for, a formation the panel fixes, or a takeover on screen.
+    /// at Evolving Style 0, while playback is paused (ADR 0455), for a reason the director
+    /// doesn't take on its own (a drop's is a burst), a takeover asked for, a formation the
+    /// panel fixes, or a takeover on screen.
     /// Out of line, so the change's frame stays small.
     @inline(never) mutating func shapeRelay(
         _ reason: LookDirector.Reason, among: [Formation]?, takeover: Bool?, base: TuningValues
     ) -> ShapeRelay.Choice? {
         let weight = base.float(.evolvingStyle)
-        guard weight > 0, LookBlend.reasons.contains(reason), takeover != true,
+        guard weight > 0, !style.paused, LookBlend.reasons.contains(reason), takeover != true,
             LookFrame.fixedLook(base).formation == .director, looks.look.formation != .takeover
         else { return nil }
         let traits = character.traits

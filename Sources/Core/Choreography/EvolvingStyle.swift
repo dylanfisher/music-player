@@ -66,6 +66,15 @@ struct EvolvingStyle {
     private(set) var away = 0
     /// The formations' relay (ADR 0454).
     var relay = ShapeRelay()
+    /// Whether playback is paused, and the drift on its own clock while it is, nil when not
+    /// drifting; the ease back to the genome above once it ends (ADR 0455).
+    var paused = false
+    var drift: PausedDrift?
+    var snap: Snap?
+    /// While the drift or the snap shows, the panel's values with the style's own genome laid
+    /// over them, which the orchestrator's wanderers step on, so the drift leaves no trace in
+    /// them once it has eased out; nil otherwise.
+    var underneath: TuningValues?
 
     /// What the music is on a phrase's downbeat.
     struct Music {
@@ -114,30 +123,44 @@ struct EvolvingStyle {
             take(earlier, from: now, at: seconds, music: music)
             return
         }
-        if !homes.isEmpty {
-            away = homes.contains { Self.distance(now, $0) <= Self.homeRadius } ? 0 : away + 1
-        }
-        let pull = homes.isEmpty ? 0 : Self.homeWeight * min(Double(away) / Self.homePhrases, 1)
         let drop = music.kind == .drop && lastKind != .drop
-        var candidates = (0..<Self.mutations).map { _ in
-            drop
-                ? mutated(now, genes: Self.dropGenes, step: Self.dropStep)
-                : mutated(now, genes: 1, step: Self.stepSize(energy: music.energy))
+        guard
+            let next = Self.mutation(
+                of: now, recent: recent, away: &away, homes: homes,
+                floor: Self.floor(sharpness: music.sharpness),
+                aim: Self.aim(sharpness: music.sharpness, kind: music.kind),
+                step: Self.stepSize(energy: music.energy), drop: drop, random: &random)
+        else { return }
+        take(next, from: now, at: seconds, music: music)
+    }
+
+    /// The mutation taken from `now`: `mutations` candidates drawn from `random`, each moving
+    /// one gene by `step` of its band (`drop`: `dropGenes` genes by `dropStep`), with one more
+    /// toward the nearest of `homes` once `away` (counted here) says the genome has been
+    /// away from them all; the pick of them by `pick`, nil when none is taken.
+    static func mutation(
+        of now: LookGenes, recent: [LookGenes], away: inout Int, homes: [LookGenes],
+        floor: Double, aim: Double, step: Double, drop: Bool, random: inout SeededRandom
+    ) -> LookGenes? {
+        if !homes.isEmpty {
+            away = homes.contains { distance(now, $0) <= homeRadius } ? 0 : away + 1
+        }
+        let pull = homes.isEmpty ? 0 : homeWeight * min(Double(away) / homePhrases, 1)
+        var candidates: [LookGenes] = []
+        for _ in 0..<mutations {
+            candidates.append(
+                drop
+                    ? mutated(now, genes: dropGenes, step: dropStep, &random)
+                    : mutated(now, genes: 1, step: step, &random))
         }
         // Pulled, one more candidate steps toward the nearest home: four random moves rarely
         // touch the few genes that are off it, so a score alone pulls weakly.
-        if pull > 0, let home = homes.min(by: { Self.distance(now, $0) < Self.distance(now, $1) }) {
-            candidates.append(
-                Self.homeward(now, home, step: Self.stepSize(energy: music.energy)))
+        if pull > 0, let home = homes.min(by: { distance(now, $0) < distance(now, $1) }) {
+            candidates.append(homeward(now, home, step: step))
         }
-        guard
-            let next = Self.pick(
-                candidates, current: now, recent: recent,
-                floor: Self.floor(sharpness: music.sharpness),
-                aim: Self.aim(sharpness: music.sharpness, kind: music.kind), homes: homes,
-                pull: pull)
-        else { return }
-        take(next, from: now, at: seconds, music: music)
+        return pick(
+            candidates, current: now, recent: recent, floor: floor, aim: aim, homes: homes,
+            pull: pull)
     }
 
     /// Eases from `now` to `next` over `easeBars`, starting at `seconds`, and remembers it.
@@ -232,7 +255,9 @@ struct EvolvingStyle {
     }
 
     /// `genes` with `count` number genes, each drawn once, moved by `step` of its band.
-    private mutating func mutated(_ genes: LookGenes, genes count: Int, step: Double) -> LookGenes {
+    private static func mutated(
+        _ genes: LookGenes, genes count: Int, step: Double, _ random: inout SeededRandom
+    ) -> LookGenes {
         var pool = Tune.genes.filter { !Tune.lookAxes.contains($0) }
         var next = genes
         for _ in 0..<count {
@@ -245,9 +270,10 @@ struct EvolvingStyle {
 
 extension Director {
     /// Takes a phrase's downbeat for the evolving style, at Evolving Style from `base`; none
-    /// at 0 nor in the audition. Out of line, so `onBeat`'s frame stays small.
+    /// at 0, in the audition, nor while playback is paused (ADR 0455). Out of line, so
+    /// `onBeat`'s frame stays small.
     @inline(never) mutating func evolveStyle(base: TuningValues) {
-        guard base.float(.evolvingStyle) > 0, !looks.auditioned else { return }
+        guard base.float(.evolvingStyle) > 0, !looks.auditioned, !style.paused else { return }
         let section = plan.flatMap { plan in
             plan.map.sections.indices.contains(plan.section) ? plan.section : nil
         }
@@ -269,15 +295,21 @@ extension Director {
         style.phrase(start: start, music: music, seconds: seconds, seed: trackSeed, homes: homes)
     }
 
-    /// `base` with the evolving genome on screen laid over it (ADR 0452), each number gene
+    /// `base` with the evolving genome on screen laid over it (ADR 0452), or the paused
+    /// drift's or the ease back from it (ADR 0455), each number gene
     /// moved Evolving Style of the way to the genome's, as the base the director moves its
     /// values around (rule 7). At 0, in the audition, or before the first phrase, `base` as
     /// it is.
     package func evolvedNumbers(over base: TuningValues) -> TuningValues {
         let weight = Double(base.float(.evolvingStyle))
-        guard weight > 0, !looks.auditioned, let genome = style.shown(at: seconds) else {
+        guard weight > 0, !looks.auditioned, let genome = style.onScreen(at: seconds) else {
             return base
         }
+        return Self.laid(genome, over: base, weight: weight)
+    }
+
+    /// `base` with each number gene moved `weight` of the way to `genome`'s.
+    static func laid(_ genome: LookGenes, over base: TuningValues, weight: Double) -> TuningValues {
         var values = base
         for tune in Tune.genes where !Tune.lookAxes.contains(tune) {
             values[tune] = base[tune] + weight * (genome[tune] - base[tune])
