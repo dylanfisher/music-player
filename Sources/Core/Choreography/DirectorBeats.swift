@@ -60,6 +60,9 @@ extension Director {
         }
         // A change that marks no boundary may mingle its two looks (ADR 0281).
         let mingle = mingleThisBeat(moment: moment, base: base)
+        // Read once: each read of a computed property of the director copies it onto this
+        // frame, and no change of look touches the macro-events or the field takeover.
+        let hidden = takenOver
         let bounded = zoomEnds(at: count)
         if looks.look.formation == .takeover,
             bounded || phrase && count - lookBeat >= Self.takeoverBeats
@@ -95,7 +98,7 @@ extension Director {
                             ?? 2 * max(beat, phraseSeconds / Float(phraseBeats)))
                         || count % Self.barBeats == 0 && looks.band.visits.isOver),
             changeLook(
-                .share, over: mingle ?? lookEase, base: base, hidden: takenOver,
+                .share, over: mingle ?? lookEase, base: base, hidden: hidden,
                 mingle: mingle != nil)
         {
             // A stretch at its cap before the next phrase, or the free flock's time out of
@@ -115,12 +118,12 @@ extension Director {
                     * BodyPace(base, shown, bodyWhen.share).lengthens,
                 changeLook(
                     moment.hardCut > 0.5 ? .cut : .section, over: mingle ?? lookEase, base: base,
-                    hidden: takenOver, mingle: mingle != nil)
+                    hidden: hidden, mingle: mingle != nil)
             {
                 event = event ?? .look(looks.look.formation)
             }
         } else if count % Self.sectionBeats == 0 && count - lookBeat >= Self.lookHoldBeats {
-            if changeLook(.section, over: lookEase, base: base, hidden: takenOver) {
+            if changeLook(.section, over: lookEase, base: base, hidden: hidden) {
                 event = event ?? .look(looks.look.formation)
             }
         } else if moment.hardCut > 0.5, phrase, count - lookBeat >= phraseBeats {
@@ -129,7 +132,7 @@ extension Director {
             let reason: LookDirector.Reason =
                 (count / phraseBeats) % 2 == 0 ? .section : .cut
             if changeLook(
-                reason, over: mingle ?? beat, base: base, hidden: takenOver,
+                reason, over: mingle ?? beat, base: base, hidden: hidden,
                 mingle: mingle != nil)
             {
                 event = event ?? .look(looks.look.formation)
