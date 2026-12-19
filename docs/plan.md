@@ -1246,6 +1246,18 @@ alone read dimmer and stringier, not solid. Ideas for another try: a hot end tha
 form and loosens only its edge, a much narrower swing, or the temperature scaling the drop's
 own answers. Frames in the scratchpad's `medium-4/`.
 
+**Spike 28.4, anticipation: done, the recommendation is to drop it as built** (2026-12-18;
+branch `worktree-agent-a21671ce5c51abb49`, commit e1a50086, with its page
+`docs/visualizer-spike-anticipation.md` on that branch). The map foresees too little: sure
+phrase ends on few tracks, stops and fills almost never, nothing on calm music. A
+force-only tightening over the last two beats changed the flock's spread by 1 to 4%, and
+late, 130 to 250 ms after the downbeat, under the look jumps and camera moves a phrase
+boundary already carries; watched alone nobody would see it. If revisited: lean by
+withholding (hold back the director's own boundary moves and the kick's throw for the last
+beat, then land them on the event), or answer a stop itself with stillness. The spike also
+found that the four corpus tracks with no grid get no beat at all, their cached maps'
+`beats` and `beatSpans` being nil; whether that is right is not checked.
+
 Open from the night of 2026-12-17 to 18, none of it blocking:
 - **The pinned and rebuilt kernels differ on loud frames.** `aPinnedKernelStepsLoudMusicAsTheRebuiltOne`
   reads frame 60 alone and holds 1 half-float unit there with the camera's glide pinned to 0
