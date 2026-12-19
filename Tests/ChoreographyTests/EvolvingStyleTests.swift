@@ -34,13 +34,15 @@ import Testing
     }
 
     /// `seconds` of `sections` with `seed` at Evolving Style `weight`; with `overlay` false
-    /// the genome isn't laid over the panel's numbers, as if the renderer didn't read it.
+    /// the genome isn't laid over the panel's numbers, as if the renderer didn't read it, and
+    /// the formations' relay (ADR 0454) is off, so only the numbers' evolution runs.
     static func play(
         seed: UInt32, weight: Double, seconds: Double, overlay: Bool = true,
         keep: Bool = false, promoted: [PromotedLook.Read] = PromotedLook.read
     ) -> Play {
         var director = Director()
         director.looks.promoted = promoted
+        director.style.relay.isOn = overlay
         director.startTrack(nil, seed: seed)
         director.useMap(sections)
         var base = TuningValues()

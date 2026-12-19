@@ -98,6 +98,8 @@ package struct LookDirector {
     /// survey of what the director does (`DirectorTrace`).
     private(set) var lastReason = Reason.track
     private(set) var changes = 0
+    /// Whether the last change's formation was the evolving style's relay (ADR 0454).
+    private(set) var relayed = false
     /// Whether the last change reached outside the track's cast for a formation, as a planned
     /// drop's move may where the cast has nothing for it.
     private(set) var outsideCast = false
@@ -232,13 +234,15 @@ package struct LookDirector {
     /// through. A recall starts from `recalling`. With a `cast` (99u2) every pick but the N
     /// key's is one of the cast's, a formation outside it only where the cast has none to
     /// give; the director's own events keep theirs: a burst's takeover, a drop's move's forms
-    /// (`among`) and a gather's orbit.
+    /// (`among`) and a gather's orbit. With a `relay` (ADR 0454), a change of formation takes
+    /// the relay's formation, and its palette where it has one, in place of those picked,
+    /// which are still drawn, as a mingle over the relay's seconds at least.
     @discardableResult
     package mutating func change(
         _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
         takeover allowed: Bool? = nil, among: [Formation]? = nil,
         outside: Bool = false, massed: Bool = false, mingle: Bool = false,
-        recalling: Look? = nil, cast: TrackCast? = nil,
+        recalling: Look? = nil, cast: TrackCast? = nil, relay: ShapeRelay.Choice? = nil,
         random: inout SeededRandom
     ) -> Look {
         let cast = reason == .hand ? nil : cast
@@ -418,6 +422,16 @@ package struct LookDirector {
                 next.orbs = pickOrbs(traits, &random)
             }
         }
+        // The relay takes a change of formation; the director's pick is drawn and left.
+        let picked = next.formation
+        // A free look the director picks for the free flock's share stays its own (ADR 0454).
+        let relayed =
+            relay != nil && picked != look.formation && picked != .takeover
+            && !Formation.free.contains(picked)
+        if relayed, let relay {
+            next.formation = relay.formation
+            if paletteDone, let palette = relay.palette { next.palette = palette }
+        }
         // An axis a cast drawn again since left outside it comes back in with the change.
         if let cast {
             // A takeover's end, a gather or a drift, frames its shape from the orbit, the
@@ -452,15 +466,23 @@ package struct LookDirector {
                 spacing: 0.2 + 0.1 * random.next(), measures: .drawn(&measuring))
             if geometry.turns > 0 { geometry.planes = 0 }
         }
-        if look.formation == .cells && was != .cells {
+        // The director's draw of the cells' conditions is made as for its own pick.
+        if (relayed ? picked : look.formation) == .cells && was != .cells {
             cells.draw(&random, jump: cells.presence == 0)
+        }
+        if relayed, look.formation == .cells, was != .cells, picked != .cells,
+            var draws = relay?.cells
+        {
+            cells.draw(&draws, jump: cells.presence == 0)
         }
         keptShown.change(at: progress, to: kept.picked(look.formation, palette))
         progress = 0
-        self.seconds = seconds
+        let seconds = relayed ? max(seconds, relay?.seconds ?? 0) : seconds
+        (self.seconds, easeTime) = (seconds, seconds)
         // A mingle whose twins still compile is a plain change over the same seconds.
-        (mingles, fromLook) = (mingle && ready(look.formation, mingle: true), left)
+        (mingles, fromLook) = ((mingle || relayed) && ready(look.formation, mingle: true), left)
         (lastReason, changes, self.outsideCast) = (reason, changes + 1, outsideCast)
+        self.relayed = relayed
         return look
     }
 
@@ -488,6 +510,14 @@ package struct LookDirector {
         keptShown.change(at: progress, to: picked.kept.picked(look.formation, look.palette))
         progress = 0
         seconds = left
+    }
+
+    /// Whether every steer kernel a change from the shapes now to `formation` may need is
+    /// compiled, with `mingle` the twins too (ADR 0284); all of them with no renderer to ask.
+    func isReady(_ formation: Formation, mingle: Bool) -> Bool {
+        guard let steerReady else { return true }
+        let kinds: Set = [shape.shapes.first.kind, shape.shapes.second.kind, formation.shapeKind]
+        return SteerKernel.needed(kinds, mingle: mingle).isSubset(of: steerReady)
     }
 
     /// A new track: the formations' measures draw from `seed`.

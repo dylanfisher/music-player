@@ -64,6 +64,8 @@ struct EvolvingStyle {
     private(set) var opened: [Int: LookGenes] = [:]
     /// The phrases in a row the genome has been further than `homeRadius` from every home.
     private(set) var away = 0
+    /// The formations' relay (ADR 0454).
+    var relay = ShapeRelay()
 
     /// What the music is on a phrase's downbeat.
     struct Music {

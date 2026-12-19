@@ -538,6 +538,8 @@ import Testing
     @Test func withTheSwitchOffTheDirectorIsTheLiveOne() {
         var off = TuningValues()
         off[.planFromMap] = 0
+        // The evolving style reads the map's sections for its homes whatever the switch.
+        off[.evolvingStyle] = 0
         let live = Self.run(seconds: 100, map: nil, base: off, source: Self.lull)
         let mapped = Self.run(seconds: 100, map: Self.dropMap, base: off, source: Self.lull)
         #expect(live.frames.map(\.direction) == mapped.frames.map(\.direction))

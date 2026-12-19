@@ -1038,14 +1038,18 @@ item's results:
     unasked), and mapping from playback's own decoded audio (ADR 0431 weighed it: such a map
     never gets ahead of the playhead, so it plans nothing not yet played; the one fetch that
     feeds both already removed the second read of the share).
-25. **An evolving director style: slice 1 in part.** Asked for by the owner on 2026-12-16; it
-    comes after the items above and after item 26's first two slices, which give it its homes.
+25. **An evolving director style: slice 1 in part, the shape relay built.** Asked for by the
+    owner on 2026-12-16; it comes after the items above and after item 26's first two
+    slices, which give it its homes.
     Built (ADR 0452): Evolving Style, 0.5, lays a genome of the look's numbers over the
     panel's; on each phrase's downbeat it takes one of four one-gene mutations, the furthest
     from where it has lately been, never looser under a sharpness floor, and eases there over
     four bars. Seeded per play, carried across tracks. Homes and a returning section's pull
     (ADR 0453): the kept looks near the music pull it back once it strays from them all, and
-    a returning section eases back to its genome. Not yet: the switch, the shape relay.
+    a returning section eases back to its genome. The shape relay (ADR 0454): Evolving
+    Style's share of the director's own changes to a formed look are the style's, a formation
+    with an edge near the one on screen or a home's, handed over by a mingle of 4 bars or
+    more, with a near home's palette. Not yet: the switch, the camera and the orbs.
 26. **Auditioning looks: all four slices built.** Asked for by the owner on
     2026-12-17; its first two slices are built before item 25 (the owner, 2026-12-17: "in the
     order you propose"), and, by the owner on 2026-12-17 ("sure, do that"), before item 27's slices 2
@@ -3245,6 +3249,18 @@ and `field-after/`.
       evolution is the first slice's exactly. A section whose plan root opened on a genome
       this play eases back to it over four bars at its first phrase, then evolves on; without
       a map's returns, nothing. Left: the lead voice in the fit, and the rest above.
+      The shape relay, as built (ADR 0454): at a change of formation the director makes on its
+      own (a section's, a share's or a stay's, a drift's), the style takes it with the chance
+      Evolving Style gives, drawn from its own random, and chooses the formation itself from
+      those with an edge the director could pick, never the one on screen nor the last (a free
+      look the director picks for the band stays its own: chosen by the relay, the field's
+      cloud ended a strip of track 24 as a formless ball), weighed by the
+      director's weights, by nearness in character to the formation on screen and three times
+      for a near home's. The director's pick is still drawn and discarded, so its later draws
+      are unchanged. The hand-over is a mingle over the director's length or 4 bars, at least
+      10 s, so the old form leaves at weight 0 as the new one comes in (rules 1 and 2), and a
+      near home's palette comes in with it. Drops, takeovers, recalls and the audition keep
+      their own. Left: the switch, the camera, the orbs, the lead voice in the fit.
     - **After item 26's slices 1 and 2.** The looks the owner kept there are the homes of 7,
       and the kept and rejected ones are a second source for the floor's weights in 4 and 5.
 26. **Auditioning looks.** The owner, 2026-12-17: "quickly testing out different combinations

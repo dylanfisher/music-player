@@ -20,6 +20,8 @@ extension Director {
         if looks.middle != nil || looks.auditioned { return false }
         var next = picker(looks, measured: character.isMeasured, base: base)
         var draws = stream ?? random
+        let relay =
+            hidden ? nil : shapeRelay(reason, among: among, takeover: takeover, base: base)
         // A slow body's changes last longer (plan item 29).
         var seconds =
             LookEase.keepsLength(reason, among: among)
@@ -35,10 +37,10 @@ extension Director {
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), among: among,
             outside: outside, massed: massed, mingle: mingle, recalling: recalling,
-            cast: castInUse(base), random: &draws)
+            cast: castInUse(base), relay: relay, random: &draws)
         // A mingle into a look with a cap on its stretch ends with a phrase to spare, the
         // time the band's change needs, so the stretch can end by its cap (ADR 0275).
-        if mingle, let cap = FreeTime.cap(of: next.look.formation) {
+        if mingle || next.relayed, let cap = FreeTime.cap(of: next.look.formation) {
             next.shortenMingle(to: cap - max(phraseSeconds, Float(phraseBeats) * clock.beatSeconds))
         }
         if hidden { return false }
@@ -48,7 +50,9 @@ extension Director {
         sinceLook = 0
         let mingled = looks.mingles ? String(format: ", mingled over %.2f s", looks.seconds) : ""
         let outside = looks.outsideCast ? ", outside the cast" : ""
-        note("look: \(looks.look.description)\(mingled), \(reason.rawValue)\(outside)")
+        let relayed = looks.relayed ? ", the style's relay" : ""
+        note(
+            "look: \(looks.look.description)\(mingled), \(reason.rawValue)\(outside)\(relayed)")
         return true
     }
 

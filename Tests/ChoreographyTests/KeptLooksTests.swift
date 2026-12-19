@@ -36,6 +36,8 @@ import Testing
         if let table { director.looks.promoted = table }
         var base = TuningValues()
         base[.keptLooks] = Double(kept)
+        // The scene director's picks: the evolving style's relay (ADR 0454) reads the table too.
+        base[.evolvingStyle] = 0
         var looks: [String] = []
         var (changes, moved, finite) = (0, false, true)
         let dt = Float(1 / fps)
