@@ -1389,6 +1389,11 @@ item's results:
 7. Item 27 slices 2 to 4, then item 25, item 28's spikes (the owner, 2026-12-17, late:
    "do the spikes if you get to them"), item 12's legibility leftovers, then items 18, 19
    and 20.
+8. Queued by the owner on 2026-12-19, after populations: `UPnPOutputTests`. Two pause and seek
+   tests against the fake renderer hang until the 600 s kill when the test targets run side by
+   side, and all 68 tests pass alone in 11 s. Find the cause and fix it; failing that, run the
+   target alone in `scripts/test`. It isn't visualizer work, but it costs a rerun on most
+   landings.
 
 The owner on what landed that night (2026-12-17, late): the bass return "wasn't super
 obvious", and the piano "still seems like it is a consistent linear line of punches". Both
@@ -1430,6 +1435,14 @@ the tables of measures, an ADR for a decision that is obvious, a soak after ever
 a batch). A builder hands back within about 90 minutes, and two build at once on the primary
 Mac. Not changed: exact-match tests, soak bounds, and existing tests, which a builder reports
 and doesn't delete; whether a broken test of emergent behaviour may go is the owner's to say.
+
+**When the queue runs out, and when `mbp2021` is down** (the retro, 2026-12-19). Before the
+orchestrator says nothing is left without the owner, a read-only agent audits this section for
+work that can still be built, about a minute's job: on 2026-12-19 the orchestrator stopped for
+7 h 43 min while the plan still held a list of it. While `mbp2021` can't be reached, a batch's
+soak runs on this Mac whenever no builder is using its GPU, and doesn't wait for `mbp2021`:
+that night 14 commits went 11 h without one, and one of them had broken
+`theLitShareHoldsOnACalmSignal`, which took a bisect and a 64-minute fix.
 
 **Item 27 slice 3, bonds that form and break: built, shows nothing, not landed** (2026-12-18;
 branch `worktree-agent-a0a6c06b13ad010da`, commit cafdb4df, with a second attempt's code in
