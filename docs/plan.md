@@ -1323,6 +1323,15 @@ a 3 s bin, the GPU's twice-a-second reach and fog count being skipped while the 
 still out (`CameraFloor.countSeconds`). Not covered: camera turning speed, a second
 passage a track, and Harry Hunt's dip at 38 to 47 s, which follows Kept Looks' picks.
 
+**The visualizer takes hold at once after a pause or on a mapped track** (2026-12-19). The
+owner asked why it took seconds to come back. A pause now holds the intensity's measure from
+just before the music fell, through 0.6 s of the rise after it, and the sleep wakes over
+0.25 s, so a resumed song is at strength in about half a second instead of about nine. A
+new mapped track starts its level and low bands from the map's where it starts, and takes
+the map's onset rate once its first 2 s count between half and twice the onsets the map
+gives, so it is at strength in about 2.4 s instead of about 9; an unmapped track still
+listens in over about 9 s.
+
 Open from the night of 2026-12-17 to 18, none of it blocking:
 - **The pinned and rebuilt kernels differ on loud frames.** `aPinnedKernelStepsLoudMusicAsTheRebuiltOne`
   reads frame 60 alone and holds 1 half-float unit there with the camera's glide pinned to 0

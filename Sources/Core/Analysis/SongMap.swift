@@ -165,6 +165,19 @@ public struct SongMap: Sendable, Equatable, Codable {
         return frame(Int(min(max(seconds * Self.framesPerSecond, 0), Double(frameCount - 1))))
     }
 
+    /// The frame `seconds` into the track falls in, its level and low bands averaged over the
+    /// 3 s around it as the intensity's mix averages them: what a live measure starting there
+    /// starts from, so it doesn't climb from silence.
+    package func heard(at seconds: Double) -> Frame {
+        var heard = frame(at: seconds)
+        let center = Int(min(max(seconds * Self.framesPerSecond, 0), Double(frameCount - 1)))
+        let radius = SongMapBuilder.smoothingRadius
+        let frames = max(center - radius, 0)...min(center + radius, frameCount - 1)
+        heard.level = frames.reduce(0) { $0 + frame($1).level } / Float(frames.count)
+        heard.low = frames.reduce(0) { $0 + frame($1).low } / Float(frames.count)
+        return heard
+    }
+
     /// The section `seconds` into the track falls in, by its index.
     package func section(at seconds: Double) -> Int {
         sections.lastIndex { $0.startSeconds <= seconds } ?? 0

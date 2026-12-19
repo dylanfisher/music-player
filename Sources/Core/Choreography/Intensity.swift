@@ -8,11 +8,20 @@ import Foundation
 /// absolutely, so the loudest part of a quiet ambient track stays low and its picture stays
 /// atmospheric. Three followers of the mix: `value` over 3 s follows sections, `swell` over 1 s
 /// follows a build, and `fast` rises in about a sixth of a second and falls over 2 s, so the picture
-/// can follow a beat coming back at once. A new track starts the measuring over, but what is
-/// shown eases from where it was, so no value jumps. A silence, as a pause, holds every measure where it was, so the piece resuming
+/// can follow a beat coming back at once. A new track starts the measuring over, its level and
+/// low bands from the map's where it starts when it has one, but what is shown eases from where
+/// it was, so no value jumps. A silence, as a pause, holds every measure where it was, so the piece resuming
 /// is at strength within a few frames; only after a silence with nothing tapped does sound
 /// start the measuring over. Values in, values out.
 struct Intensity {
+    /// What the song's map gives the measure: the whole track's range, and its averages where
+    /// it plays now, which a measure starting there starts its level and low bands from, and
+    /// its onset rate once the first `checkSeconds` heard bear it out.
+    struct Mapped {
+        var range: (lowest: Float, highest: Float)
+        var heard: SongMap.Frame
+    }
+
     static let swellSeconds: Float = 1
     static let fastRiseSeconds: Float = 0.15
     static let fastFallSeconds: Float = 2
@@ -28,6 +37,11 @@ struct Intensity {
     /// rises over a second or so, through the analysis's and the shaping's smoothing.
     static let troughBeats: Float = 3
     static let riseSpan: Float = 0.25
+    /// The seconds of onsets heard from a mapped track's first sound that the map's onset rate
+    /// is checked against: it is taken if they count between half and twice what it gives.
+    /// At the first sound none has been heard, and a rate the music doesn't bear out would
+    /// lean on the measure for its first seconds.
+    static let checkSeconds: Float = 2
     /// How often the measures are kept for a silence to go back to: a pause's fall into it,
     /// through the analysis's release and the director's smoothing, takes about a second.
     static let keepSeconds: Float = 1.5
@@ -74,6 +88,9 @@ struct Intensity {
     private var keptLast: Held?
     private var keptBefore: Held?
     private var sinceKept: Float = 0
+    /// The seconds since a mapped track's first sound and the onsets heard in them, while its
+    /// map's onset rate is still to be checked.
+    private var checking: (seconds: Float, onsets: Int)?
     /// Whether the measure is held in a silence, and the seconds it is held for after one.
     private var holding = false
     private var resuming: Float = 0
@@ -111,13 +128,15 @@ struct Intensity {
     }
 
     /// Steps `dt` with the level, the low bands' mean and how many onsets rose in it, at a
-    /// beat `beatSeconds` long; `range`, the map's, scales it instead of the range heard. The
-    /// shown values ease to a change of range as they do after a start over.
+    /// beat `beatSeconds` long; `mapped`, the map's, scales it by the whole track's range
+    /// instead of the range heard, and starts the measure from its averages. The shown values
+    /// ease to a change of range as they do after a start over.
     mutating func advance(
         level: Float, low: Float, onsets: Int, isTapped: Bool, beatSeconds: Float,
-        range: (lowest: Float, highest: Float)? = nil, dt: Float
+        mapped: Mapped? = nil, dt: Float
     ) {
         guard dt > 0 else { return }
+        let range = mapped?.range
         if (range == nil) != (mapRange == nil) { settling = Self.settleSeconds }
         mapRange = range
         let level = isTapped ? level : 0
@@ -144,11 +163,13 @@ struct Intensity {
             fell = false
             holding = false
             if !heard {
-                // The followers start from the first sound, so none is still climbing from 0.
+                // The followers start from the map's averages here, or else from the first
+                // sound, so none is still climbing from 0.
                 heard = true
-                self.level = level
-                self.low = low
-                let first = IntensityMix.mix(level: level, low: low, onsetRate: 0)
+                self.level = mapped?.heard.level ?? level
+                self.low = mapped?.heard.low ?? low
+                let first = IntensityMix.mix(level: self.level, low: self.low, onsetRate: 0)
+                if mapped != nil { checking = (0, 0) }
                 mix = first
                 swellMix = first
                 fastMix = first
@@ -161,6 +182,7 @@ struct Intensity {
             resuming = max(resuming - dt, 0)
         } else {
             measure(level: level, low: low, onsets: onsets, beatSeconds: beatSeconds, dt: dt)
+            check(onsets: onsets, mapped: mapped, dt: dt)
         }
         guard heard else { return }
         guard settling > 0 else {
@@ -174,6 +196,28 @@ struct Intensity {
         value += (scaled(mix) - value) * follow
         swell += (scaled(swellMix) - swell) * follow
         fast += (scaled(fastMix) - fast) * follow
+    }
+
+    /// Counts the onsets heard from a mapped track's first sound, and after `checkSeconds`
+    /// takes the map's onset rate if they bear it out, the shown values easing to it.
+    private mutating func check(onsets: Int, mapped: Mapped?, dt: Float) {
+        guard var counted = checking else { return }
+        guard let rate = mapped?.heard.onsetRate else {
+            checking = nil
+            return
+        }
+        counted.seconds += dt
+        counted.onsets += onsets
+        checking = counted
+        guard counted.seconds >= Self.checkSeconds else { return }
+        checking = nil
+        let expected = rate * counted.seconds
+        guard expected > 0, (0.5 * expected...2 * expected).contains(Float(counted.onsets)) else {
+            return
+        }
+        onsetCount = rate
+        onsetRate = rate
+        settling = max(settling, Self.resumeSeconds)
     }
 
     /// Steps the followers, the rise and the range heard, and keeps the measures each

@@ -214,6 +214,11 @@ package struct SongPlan {
         families.contains { $0.prior.drops >= GenreFamily.dropLedPrior } || reading.dropLed
     }
 
+    /// What the map gives the intensity at `seconds`: the track's range and its averages there.
+    func intensity(at seconds: Double) -> Intensity.Mapped {
+        Intensity.Mapped(range: range, heard: map.heard(at: seconds))
+    }
+
     /// "127 BPM, 6 sections, 2 drops", for the log.
     package var summary: String {
         let beat = map.beats.map { String(format: "%.0f BPM", $0.bpm) } ?? "no steady beat"

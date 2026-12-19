@@ -411,7 +411,7 @@ package struct Director {
             beatSeconds: beat, dt: dt)
         intensity.advance(
             level: features.level, low: low, onsets: rises, isTapped: tapped, beatSeconds: beat,
-            range: planning ? plan?.range : nil, dt: dt)
+            mapped: planning ? mappedPosition.flatMap { plan?.intensity(at: $0) } : nil, dt: dt)
         character.advance(
             TrackCharacter.Heard(
                 onsetRate: intensity.onsetRate, isLocked: clock.isLocked, bpm: clock.bpm,

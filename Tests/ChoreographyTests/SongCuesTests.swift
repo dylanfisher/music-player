@@ -246,13 +246,13 @@ import Testing
         var level: Float = 0
 
         mutating func play(
-            _ seconds: Double, to target: Float
+            _ seconds: Double, to target: Float, mapped: Intensity.Mapped? = nil
         ) -> [(value: Float, fast: Float, onsetRate: Float)] {
             (0..<Int(seconds * fps)).map { frame in
                 level += (target - level) * (1 - exp(-1 / Float(fps) / 0.3))
                 intensity.advance(
                     level: level, low: 0.9 * level, onsets: target > 0 && frame % 8 == 0 ? 1 : 0,
-                    isTapped: true, beatSeconds: 0.5, dt: Float(1 / fps))
+                    isTapped: true, beatSeconds: 0.5, mapped: mapped, dt: Float(1 / fps))
                 return (intensity.value, intensity.fast, intensity.onsetRate)
             }
         }
@@ -278,6 +278,32 @@ import Testing
         #expect(value <= 0.6, "value at strength after \(value) s")
         #expect(fast <= 0.6, "fast at strength after \(fast) s")
         #expect(after.allSatisfy { abs($0.onsetRate - before.onsetRate) < 0.5 }, "\(after.last!)")
+    }
+
+    /// A new track with a map, after a gap of silence, starts its level and low bands from the
+    /// map's where it starts, and takes the map's onset rate once the first two seconds bear it
+    /// out, so it is at strength in under three seconds, where it took about nine; a map
+    /// whose onset rate the music doesn't bear out leaves the rate listening in.
+    @Test(arguments: [true, false])
+    func aMappedTrackStartsFromTheMap(_ borneOut: Bool) {
+        var steady = Steady()
+        _ = steady.play(20, to: 0.3)
+        _ = steady.play(2, to: 0)
+        steady.intensity.startTrack()
+        let map = Intensity.Mapped(
+            range: (0.2, 0.7),
+            heard: SongMap.Frame(
+                intensity: 0, level: 0.8, low: 0.72, onsetRate: borneOut ? 7.5 : 20))
+        let run = steady.play(15, to: 0.8, mapped: map)
+        let end = run.last!
+        let value = Self.secondsTo(end.value, in: run.map(\.value), within: 0.05)
+        let fast = Self.secondsTo(end.fast, in: run.map(\.fast), within: 0.05)
+        let onsets = Self.secondsTo(7.5, in: run.map(\.onsetRate), within: 0.5)
+        if borneOut {
+            #expect(value < 3 && fast < 3 && onsets < 3, "\(value), \(fast), \(onsets) s")
+        } else {
+            #expect(onsets > 5, "the rate taken at \(onsets) s")
+        }
     }
 
     /// Back from a breakdown, the fast follower climbs within a beat; the slow value lags.
