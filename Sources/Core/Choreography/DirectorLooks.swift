@@ -22,7 +22,29 @@ extension Director {
         var draws = stream ?? random
         let relay =
             hidden ? nil : shapeRelay(reason, among: among, takeover: takeover, base: base)
-        // A slow body's changes last longer (plan item 29).
+        let seconds = changeSeconds(seconds, reason, among: among, mingle: mingle, base: base)
+        next.change(
+            reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
+            takeover: takeover ?? (heldBack ? false : nil), among: among,
+            outside: outside, massed: massed, mingle: mingle, recalling: recalling,
+            cast: castInUse(base), relay: relay, random: &draws)
+        if mingle || next.relayed { shortenMingle(&next) }
+        if hidden { return false }
+        looks = next
+        if stream == nil { random = draws }
+        lookBeat = clock.beats
+        sinceLook = 0
+        noteLook(reason)
+        return true
+    }
+
+    /// `seconds` for a change for `reason`, as its eases last: a slow body's changes last longer
+    /// (plan item 29), and a blend's longer. Out of `changeLook`'s frame, which a debug build
+    /// fills (ADR 0288).
+    @inline(never) mutating func changeSeconds(
+        _ seconds: Float, _ reason: LookDirector.Reason, among: [Formation]?, mingle: Bool,
+        base: TuningValues
+    ) -> Float {
         var seconds =
             LookEase.keepsLength(reason, among: among)
             ? seconds
@@ -33,32 +55,31 @@ extension Director {
             lever: base.float(.lookBlend),
             calm: character.traits.calm, trackSeconds: trackSeconds, beat: clock.beatSeconds,
             beats: clock.beats)
-        next.change(
-            reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
-            takeover: takeover ?? (heldBack ? false : nil), among: among,
-            outside: outside, massed: massed, mingle: mingle, recalling: recalling,
-            cast: castInUse(base), relay: relay, random: &draws)
-        // A mingle into a look with a cap on its stretch ends with a phrase to spare, the
-        // time the band's change needs, so the stretch can end by its cap (ADR 0275).
-        if mingle || next.relayed, let cap = FreeTime.cap(of: next.look.formation) {
+        return seconds
+    }
+
+    /// A mingle into a look with a cap on its stretch ends with a phrase to spare, the time the
+    /// band's change needs, so the stretch can end by its cap (ADR 0275). Out of `changeLook`'s
+    /// frame.
+    @inline(never) mutating func shortenMingle(_ next: inout LookDirector) {
+        if let cap = FreeTime.cap(of: next.look.formation) {
             next.shortenMingle(to: cap - max(phraseSeconds, Float(phraseBeats) * clock.beatSeconds))
         }
-        if hidden { return false }
-        looks = next
-        if stream == nil { random = draws }
-        lookBeat = clock.beats
-        sinceLook = 0
+    }
+
+    /// Notes the look `looks` has taken for `reason`. Out of `changeLook`'s frame.
+    @inline(never) mutating func noteLook(_ reason: LookDirector.Reason) {
         let mingled = looks.mingles ? String(format: ", mingled over %.2f s", looks.seconds) : ""
         let outside = looks.outsideCast ? ", outside the cast" : ""
         let relayed = looks.relayed ? ", the style's relay" : ""
         note(
             "look: \(looks.look.description)\(mingled), \(reason.rawValue)\(outside)\(relayed)")
-        return true
     }
 
     /// `looks` told what the director knows now for a change: the ambience, whether the
     /// character is `measured`, the mood, the kernels compiled and the track's length.
-    func picker(_ looks: LookDirector, measured: Bool, base: TuningValues) -> LookDirector {
+    mutating func picker(_ looks: LookDirector, measured: Bool, base: TuningValues) -> LookDirector
+    {
         var next = looks
         next.ambient = ambience.variety
         next.measured = measured

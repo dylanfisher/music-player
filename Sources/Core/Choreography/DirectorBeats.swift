@@ -138,6 +138,19 @@ extension Director {
                 event = event ?? .look(looks.look.formation)
             }
         }
+        beatAccents(&direction, event: &event, base: base, moment: moment)
+    }
+
+    /// The phrase's event on its downbeat and the bar's accent, out of `onBeat`'s frame, which
+    /// a debug build fills (ADR 0288): each read of a computed property of the director takes
+    /// a slot the size of the director, and this is where `onBeat`'s were.
+    @inline(never) mutating func beatAccents(
+        _ direction: inout Direction, event: inout Event?, base: TuningValues,
+        moment: BeatMoment
+    ) {
+        let (beat, planning, traits) = (moment.beat, moment.planning, moment.traits)
+        let count = clock.beats
+        let phrase = moment.phrase
         if phrase {
             idlePhrases += 1
             // Idle, every other phrase does nothing; nor does one while a macro-event holds
