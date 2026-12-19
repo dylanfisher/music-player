@@ -538,11 +538,22 @@ import Testing
     @Test func withTheSwitchOffTheDirectorIsTheLiveOne() {
         var off = TuningValues()
         off[.planFromMap] = 0
-        // The evolving style reads the map's sections for its homes whatever the switch.
-        off[.evolvingStyle] = 0
         let live = Self.run(seconds: 100, map: nil, base: off, source: Self.lull)
         let mapped = Self.run(seconds: 100, map: Self.dropMap, base: off, source: Self.lull)
         #expect(live.frames.map(\.direction) == mapped.frames.map(\.direction))
+    }
+
+    /// Evolving Style and Kept Looks at their defaults read the map's sections and roots only
+    /// while the map plans: with the switch off a director given a map steps as one given none.
+    @Test func withTheSwitchOffTheEvolvingStyleReadsNoMap() {
+        var off = TuningValues()
+        off[.planFromMap] = 0
+        let live = Self.run(seconds: 150, map: nil, base: off, source: Self.lull)
+        let mapped = Self.run(seconds: 150, map: Self.dropMap, base: off, source: Self.lull)
+        #expect(!live.director.style.recent.isEmpty)
+        #expect(live.frames.map(\.direction) == mapped.frames.map(\.direction))
+        #expect(live.director.style.recent == mapped.director.style.recent)
+        #expect(live.director.style.opened == mapped.director.style.opened)
     }
 
     /// With a grid the beat is locked from its first beat, and each beat begins on its frame;

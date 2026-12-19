@@ -82,10 +82,11 @@ extension Director {
     }
 
     /// The promoted looks whose reading is near the music's now: the camera's tier, the
-    /// section's kind and the intensity; none before the camera has a tier.
+    /// section's kind (the live one's none, while the map isn't planning) and the intensity;
+    /// none before the camera has a tier.
     @inline(never) func promotedNear() -> [PromotedLook.Read] {
         guard let tier = cuts.tier else { return [] }
-        let section = plan.flatMap { plan in
+        let section = (wasPlanning ? plan : nil).flatMap { plan in
             plan.map.sections.indices.contains(plan.section)
                 ? plan.map.sections[plan.section].kind : nil
         }

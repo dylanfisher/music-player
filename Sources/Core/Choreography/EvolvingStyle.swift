@@ -274,6 +274,9 @@ extension Director {
     /// `onBeat`'s frame stays small.
     @inline(never) mutating func evolveStyle(base: TuningValues) {
         guard base.float(.evolvingStyle) > 0, !looks.auditioned, !style.paused else { return }
+        // With the switch off, or the map not covering the position, the director is the live
+        // one: no section, no root.
+        let plan = wasPlanning ? plan : nil
         let section = plan.flatMap { plan in
             plan.map.sections.indices.contains(plan.section) ? plan.section : nil
         }
