@@ -1110,7 +1110,7 @@ item's results:
     sphere, is built behind Self-held (0 by default, for the owner to try live);
     slices 3 and 4 come after item 26's first two slices and item 29's first slice, and
     before item 25. Item 26's genes take each slice's levers as it lands.
-28. **Spikes, maybe for later: anticipation and memory done, both drop as built.** The owner,
+28. **Spikes, maybe for later: all four done; none builds as it is.** The owner,
     2026-12-17: particles that belong to a part of the sound, asymmetric attraction between
     populations, memory in the space, and anticipation, each as a spike before anything is
     planned from it. Anticipation (2026-12-18): the map foresees little, drop as built. Memory
@@ -1120,7 +1120,13 @@ item's results:
     minute or two; a different first three minutes changes minute four through the director,
     not the memory. Its page offers two other spikes: lasting traces of a few marked events a
     later matching section is pulled back onto, or a memory the flock avoids. Populations
-    (spikes 1 and 2 as one) is running.
+    (spikes 1 and 2 as one, 2026-12-19, branch `spike/populations`, page
+    `docs/visualizer-spike-populations.md` there): the director setting the species' chase
+    matrix and light from the map's layers (bass, voice, drums) is cheap and steers cleanly,
+    but on today's grid force the populations don't part: one cloud in three tints, the
+    centres apart by 0.30 of their spread at most and mixed again within 3 s. Change, don't
+    build as is: each population needs a place of its own, a target or bound per species that
+    the matrix moves, before the matrix can show.
 
 29. **A slow body under fast accents: slices 1 to 3 and Accent Lift built, Slow Body 0 and
     Accent Lift 0.5 by default, the owner to try Slow Body 0.75 live.** Asked for by the
