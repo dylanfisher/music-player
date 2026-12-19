@@ -707,6 +707,31 @@ item's results:
     0.5 to 0.7, tone 0.1 to 0.45, calm's slow trails 0.5 at 3456. The journal's `cpu` holds the
     drawable wait. Optimising Analysis, Choreography and Visualizer in a debug build would take
     about 1.9 ms off its CPU frame (the owner's decision).
+    The app's `gpu` against the lane's (2026-12-19, `PacedFramePerfTests`,
+    `VISUALIZER_PERF_PACED`): both are `gpuEndTime - gpuStartTime`, but the lane commits and
+    waits, so the GPU never idles. The same frame paced as the app paces it takes about twice
+    as long, because the GPU lowers its clock between frames; the span is the frame's own (no
+    overlap). 2M, 1728 x 1056, headroom 16, thinning 4, ms mean / p95 / worst / over 8.33:
+
+    | Frame | hard | cells | mirror |
+    |---|---|---|---|
+    | Lane: commit and wait | 2.37 / 2.79 / 3.08 / 0 | 2.01 / 2.29 / 2.94 / 0 | 2.40 / 2.86 / 3.11 / 0 |
+    | Committed at 240 Hz | 2.43 / 2.82 / 4.56 / 0 | | |
+    | Committed at 120 Hz | 4.51 / 5.27 / 10.21 / 1 | 4.49 / 5.48 / 10.87 / 1 | |
+    | Committed at 60 Hz | 5.87 / 9.16 / 10.36 / 31 | | |
+    | Window, drawable presented | 4.71 / 5.82 / 6.63 / 0 | 4.17 / 5.17 / 7.70 / 0 | 4.53 / 5.25 / 7.28 / 0 |
+    | Window, ticked, 3 ms CPU | | | 4.47 / 6.00 / 7.13 / 0 |
+
+    That explains the owner's steady 5.2 to 5.6 ms, not the stretches at 10 to 12 ms (65% of
+    the journal's frames; the mirror snapshot's 11.5). Those hold 120 frames a second while each
+    frame's span is past 8.33, so consecutive frames overlap on the GPU and the span counts
+    the wait behind the frame before; the harness never reproduced it, with the snapshots'
+    looks, a real EDR drawable, display-link ticks or the debug CPU. Left to try: other GPU
+    clients on the owner's Mac (the full-screen compositor), and the directed values of a live
+    track. Of the extract's 78 long frames, 76 are a wait of 18 to 30 ms for a drawable after
+    a frame of about 5 ms own CPU, during stretches of 10 ms spans; 2 follow a screen change
+    (about 100 ms with no tick); 2 had a look change within 0.5 s, none a thinning step. The
+    journal now prints own cpu, the CPU less the drawable wait (ADR 0423).
 20. **Landing: not started.** The branch is not on main. The full gate passed end to end at
     0e06f3ce (2026-12-15); the branch has commits since, so the gate runs once more just before
     it lands.
