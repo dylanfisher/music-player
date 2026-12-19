@@ -106,7 +106,9 @@ package struct FrameJournal: Sendable {
     }
 
     /// `entries`, a dump ending at `end`, as lines: each entry's time before the end, a frame's
-    /// times in milliseconds and what it drew with, an event's name and values.
+    /// times in milliseconds and what it drew with, an event's name and values. A frame's CPU
+    /// time is printed less its drawable wait, which is beside it: the wait is the screen's or
+    /// the GPU's, not the frame's own work.
     package static func text(_ entries: [Stamped], end: Double) -> String {
         entries.map { stamped in
             let ago = String(format: "%7.3f s ", stamped.time - end)
@@ -114,9 +116,9 @@ package struct FrameJournal: Sendable {
             case .frame(let f):
                 return ago
                     + String(
-                        format: "frame %.1f ms, cpu %.1f, wait %.1f, gpu %@, thinning %d, "
+                        format: "frame %.1f ms, own cpu %.1f, wait %.1f, gpu %@, thinning %d, "
                             + "%d particles, headroom %.2f, look %d",
-                        f.interval * 1000, f.cpu * 1000, f.drawableWait * 1000,
+                        f.interval * 1000, (f.cpu - f.drawableWait) * 1000, f.drawableWait * 1000,
                         f.gpu.map { String(format: "%.1f", $0 * 1000) } ?? "-", f.thinning,
                         f.particles, f.headroom, f.look)
             case .event(let event):

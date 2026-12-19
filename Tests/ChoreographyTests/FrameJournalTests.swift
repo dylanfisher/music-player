@@ -90,7 +90,7 @@ import Testing
         #expect(text.contains("thinning 1 to 2"))
         #expect(
             text.hasSuffix(
-                "  0.000 s frame 300.0 ms, cpu 3.0, wait 0.5, gpu 6.0, thinning 1, "
+                "  0.000 s frame 300.0 ms, own cpu 2.5, wait 0.5, gpu 6.0, thinning 1, "
                     + "4000000 particles, headroom 3.20, look 4"))
     }
 
