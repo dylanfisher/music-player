@@ -56,7 +56,9 @@ import Testing
 /// (`VISUALIZER_CORPUS_LOOKS=own` keeps only its bursts, stretches and windows);
 /// `VISUALIZER_CORPUS_LANE` a render lane's folder (`RenderLane`) to read the tracks from
 /// instead of the corpus, on a Mac without the music.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CORPUS_RENDER"] != nil))
+@Suite(
+    .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CORPUS_RENDER"] != nil),
+    .largeStack)
 struct CorpusRenderTests {
     static let environment = ProcessInfo.processInfo.environment
     static var folder: URL {
