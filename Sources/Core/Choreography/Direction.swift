@@ -121,6 +121,8 @@ package struct Direction: Equatable {
     package var hitTravel = HitTravel.Frame.none
     /// How much the flock holds itself in place of the bound (item 27, slice 2).
     package var selfHold = SelfHold.Frame.none
+    /// The species as the map's layers (spike 28), `.none` for the species as before.
+    package var populations = Populations.Frame.none
     /// The size of a bass return's answer starting this frame, 0 for none (ADR 0437).
     package var bassReturn: Float = 0
     /// What the kick's throw is multiplied by, 1 but for the beats after a bass return.

@@ -124,6 +124,7 @@ enum FlockShaders {
             float4 lines;
             float4 selfHold;
             float4 localOrder;
+            float4 population, populationHit, populationLight, populationRows[3];
         };
 
         struct Orb {
@@ -985,6 +986,7 @@ enum FlockShaders {
                            float3(brightest), false)
                 * (1.0 + u.hits.z * struck + glow);
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
+            if (u.population.x > 0.0) light *= ownLight(stored.w, glow, u);
             lights[id] = half4(half3(stereoTone(light, p, u)), half(struck));
         }
         """ + accents + denseLight + drawing + ParticleSort.source + GridSplat.source

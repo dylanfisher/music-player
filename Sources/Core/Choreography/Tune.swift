@@ -17,7 +17,7 @@ package enum Tune: String, CaseIterable {
         speedSpread, selfHeld, holdRange, localOrder
     // The swarm's own physics (ADR 0259).
     case swarmJitter, slimeTrails, cellEscape, cellBranch, cellExplode, speciesLife, speciesBands
-    case planetGravity
+    case planetGravity, populations
     // The orbs' forces and paths.
     case orbAttraction, orbRepulsion, orbShell, orbSpin, orbReach, onsetKick, onsetStrength
     case onsetSwell, orbAttack, orbEase, idleStrength, bandStrength, orbRadius, bandSwell
@@ -237,6 +237,8 @@ package enum Tune: String, CaseIterable {
         case .speciesLife: Self.number("Species life", .flock, 0...1, 0.5)
         case .speciesBands: Self.number("Species follow bands", .flock, 0...2, 0.5)
         case .planetGravity: Self.number("Planetary gravity", .flock, 0...1, 0.3)
+        // Spike 28: the species as the map's bass, voice and drums (`Populations`); 0 as before.
+        case .populations: Self.number("Populations", .flock, 0...1, 0)
 
         // Forces in world units per second squared at full strength, shapes in orb radii.
         case .orbAttraction: Self.number("Attraction", .orbs, 0...5, 0.5)

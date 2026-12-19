@@ -63,6 +63,7 @@ extension Director {
         direction.kickWave = (kickFires || returned) && !kickCalmed ? kickSize : 0
         stepHitTravel(&direction, beat: beat, base: base)
         stepSelfHold(&direction, base: base)
+        stepPopulations(&direction, base: base, held: giveWay)
         let drums = features.isTapped ? features.drums : .none
         heardSnare.spray.follow(seed: trackSeed, changes: looks.changes)
         direction.snareSpray = heardSnare.spray.draw

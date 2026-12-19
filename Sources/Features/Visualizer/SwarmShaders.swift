@@ -414,4 +414,5 @@ enum SwarmShaders {
         }
 
         """
+        + PopulationLanes.source
 }

@@ -16,6 +16,7 @@ final class SwarmGrid {
     struct Pipelines: @unchecked Sendable {
         let wave: MTLComputePipelineState
         let speciesField: MTLComputePipelineState
+        let populationField: MTLComputePipelineState
         let fronts: HitFronts.Pipelines
 
         init(device: MTLDevice, library: MTLLibrary) throws {
@@ -23,6 +24,8 @@ final class SwarmGrid {
                 function: try FlockRenderer.function("swarmField", in: library))
             speciesField = try device.makeComputePipelineState(
                 function: try FlockRenderer.function("speciesField", in: library))
+            populationField = try device.makeComputePipelineState(
+                function: try FlockRenderer.function("populationField", in: library))
             fronts = try HitFronts.Pipelines(device: device, library: library)
         }
     }
@@ -30,6 +33,7 @@ final class SwarmGrid {
     private let device: MTLDevice
     private let wavePipeline: MTLComputePipelineState
     private let speciesFieldPipeline: MTLComputePipelineState
+    private let populationFieldPipeline: MTLComputePipelineState
     /// Each cell's excitation, rest and slime, two of them so a step reads the last one's.
     private var states: [MTLTexture] = []
     private var latest = 0
@@ -51,6 +55,7 @@ final class SwarmGrid {
         self.device = device
         wavePipeline = pipelines.wave
         speciesFieldPipeline = pipelines.speciesField
+        populationFieldPipeline = pipelines.populationField
         guard
             let densest = device.makeBuffer(
                 length: MemoryLayout<UInt32>.size, options: .storageModeShared)
@@ -136,7 +141,8 @@ final class SwarmGrid {
         _ encoder: MTLComputeCommandEncoder, uniforms: inout FlockUniforms,
         dispatch: (MTLComputeCommandEncoder) -> Void
     ) {
-        encoder.setComputePipelineState(speciesFieldPipeline)
+        encoder.setComputePipelineState(
+            uniforms.population.x > 0 ? populationFieldPipeline : speciesFieldPipeline)
         encoder.setTexture(speciesAtlas, index: 0)
         encoder.setTexture(speciesForces, index: 1)
         encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
@@ -226,6 +232,7 @@ extension FlockRenderer {
             band[index] = 1 + t.float(.speciesBands) * min(max(sum / Float(group.count), 0), 1)
         }
         uniforms.speciesBand = band
+        PopulationLanes.fill(&uniforms, direction?.populations)
         uniforms.macro = SIMD4(
             macro.weight, Float(macro.kind.rawValue), macro.divide, macro.radius)
         uniforms.macroAt = SIMD4(

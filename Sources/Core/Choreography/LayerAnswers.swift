@@ -168,6 +168,8 @@ struct LayerAnswers {
     var back = Director.Eased(0)
     var bass = Director.Eased(0)
     var voice = Director.Eased(0)
+    /// The layers' presence the populations read (spike 28).
+    var population = Populations.Presence()
     /// Whether it acts on the flock: false only for the stills that show a moment without it
     /// (`LayerStills`), as the app always has it true.
     var shown = true
@@ -290,6 +292,8 @@ extension Director {
     ) {
         let target = layers.schedule.flatMap { schedule in position.map(schedule.target(at:)) }
         layers.step(target ?? LayerAnswers.Target(), dt: dt, beat: beat)
+        layers.population.step(
+            position.flatMap { at in layers.events?.presence(at: at) }, dt: dt)
         let giveWay = max(
             direction.look.shape.takeover, direction.macro.weight, direction.field.weight,
             dropMoves.closing, leadIn.build.value, leadIn.stop.value)
