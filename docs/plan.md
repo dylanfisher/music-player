@@ -1438,6 +1438,20 @@ alone read dimmer and stringier, not solid. Ideas for another try: a hot end tha
 form and loosens only its edge, a much narrower swing, or the temperature scaling the drop's
 own answers. Frames in the scratchpad's `medium-4/`.
 
+**Item 27 slice 4, phases of matter, second try: keeps the form, too faint to read, not
+landed** (2026-12-19; branch `worktree-agent-a72b8f8b278074766`). The temperature works on the
+body's edge only (`MatterHeat`, cells thinner than the flock settles at): hot, a surface band
+churns on a fine flow while the strays beyond it are pulled in; cold, the edge is pulled up the
+density's slope and the flock drawn toward its cells' mean velocity. Lever 0 is bit-exact (a
+position hash over 300 directed frames matched). The drop keeps its shaped core with a bristly
+fringe, no fog ball: on Caspa's drop (50 to 90 s, 500k) fog was 0.022 at 0 against 0.025 at 1,
+and 0.024 against 0.024 on a rerun, with sharpness and lit share level. But the fringe is faint,
+the form holds no differently in the figures, and at a stronger boil the fog rose (0.043). The
+cold end barely shows:
+One More Time's breakdown is unchanged in every figure, and Caspa's intro is dimmer (lit 0.088
+against 0.073), not crisper. Left to try: the third idea, the temperature scaling the drop's own
+answers. Frames in the scratchpad's `phases2/`.
+
 **Spike 28.4, anticipation: done, the recommendation is to drop it as built** (2026-12-18;
 branch `worktree-agent-a21671ce5c51abb49`, commit e1a50086, with its page
 `docs/visualizer-spike-anticipation.md` on that branch). The map foresees too little: sure
