@@ -67,7 +67,9 @@ extension AppDelegate {
                     try settings.set(\.visualizerTuningPresets, to: presets)
                 }
             },
-            settings: visualizerSettings)
+            settings: visualizerSettings,
+            panelLayout: state?[\.tuningPanel] ?? TuningPanelLayout(),
+            savePanelLayout: { [weak self] in self?.saver?.set(\.tuningPanel, $0) })
     }
 }
 

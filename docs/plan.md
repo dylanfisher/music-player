@@ -1204,6 +1204,24 @@ item's results:
     (`LookGenes.Missing`), so every keep and liked snapshot taken before them would stop
     reading. Left: whether the carried calm should bring the calm look's drift and its hold;
     the two genes once keeps can read a missing gene at its default.
+30. **The tuning panel, narrower and collapsible: built.** The owner, 2026-12-18: "right now
+    its too clunky, the window is super wide, which blocks the screen on a laptop, and the
+    panel should have a minimize function where it just collapses it to the window title bar
+    area." It was wide because the readouts were one unwrapped label, whose longest line (90
+    monospaced characters, about 525 pt) widened the window, which then kept that frame; the
+    preset row (about 460 pt) and the 160 pt label column held it wide too. Now it opens 330
+    pt wide, 290 at least: the readouts wrap, the presets and readouts are sections of the
+    list, Copy and Paste Settings, Reset All Values, Collapse All and Expand All sit in an
+    Actions pull-down, labels share a column of 40% of the row (160 pt at most) and cut in
+    the middle, with the name and help as the tooltip and help behind an info button. The
+    chevron in the title bar, a double click on the title bar or Command-M collapses it to
+    the title bar, its title then saying how many values are changed, and opens it to its
+    height again under the same top left, briefly animated unless Reduce Motion is on. A
+    search filters the rows by name, identifier or section; Changed Only shows the changed
+    rows; a double click on a label or the row's menu resets it; each section's title gives
+    its count and how many are changed. Collapsed or not, the height to open to and the
+    sections open go to the state file (`visualizer.tuningPanel`), the frame with the other
+    windows'. The Director Log keeps its disclosure open by default, as its test asks.
 
 **The order from here (2026-12-17, night, the owner's "continue the build"):**
 1. The camera's two-step (round 4, said twice), read first and then fixed.

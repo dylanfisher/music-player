@@ -302,7 +302,8 @@ let package = Package(
         .target(
             name: "Visualizer",
             dependencies: [
-                "Analysis", "Choreography", "Log", "Playback", "SleepAssertion", "WindowPlacement",
+                "Analysis", "Choreography", "Log", "Playback", "Settings", "SleepAssertion",
+                "WindowPlacement",
             ],
             path: "Sources/Features/Visualizer",
             swiftSettings: strictSwift
@@ -657,7 +658,7 @@ let package = Package(
             name: "VisualizerTests",
             dependencies: [
                 "Analysis", "Choreography", "Fixtures", "HALOutput", "Metadata", "Playback",
-                "SleepAssertion", "TestSupport", "Visualizer", "VisualizerCorpus",
+                "Settings", "SleepAssertion", "TestSupport", "Visualizer", "VisualizerCorpus",
             ],
             // The performance lane's baseline, read and written by its path, not bundled.
             exclude: ["Fixtures"],

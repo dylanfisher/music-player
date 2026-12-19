@@ -2,6 +2,7 @@ import Analysis
 import AppKit
 import Choreography
 import Playback
+import Settings
 
 /// Show Visualizer (ADR 0244): one window of a flock of particles that the music playing
 /// moves, made when it opens and dropped when it closes, and Visualizer Tuning, its panel of
@@ -22,6 +23,9 @@ public final class Visualizer {
     private var controller: VisualizerWindow?
     let tuning: TuningPanelModel
     private var panel: TuningPanel?
+    /// How the tuning panel was left, which it opens to again.
+    private var panelLayout: TuningPanelLayout
+    private let savePanelLayout: (TuningPanelLayout) -> Void
     /// Where each window takes the flock's pipelines from; tests replace it.
     var pipelines: FlockPipelineSource = FlockPipelines.built(for:)
     /// Where each window takes its display link from; tests replace it.
@@ -37,15 +41,20 @@ public final class Visualizer {
     /// nil where they mustn't (ADR 0274); `snapshots` are where a snapshot is saved, nil where
     /// none may be, and `pausePlayback` pauses the song for one (ADR 0377); `savedTuning` is the tuning panel's values and
     /// presets as the player's config keeps them, and `saveTuning` writes them back (ADR 0248);
-    /// `settings`, from `--visualizer-settings`, replaces them for this run and is never saved.
+    /// `settings`, from `--visualizer-settings`, replaces them for this run and is never saved;
+    /// `panelLayout` is how the tuning panel was left, collapsed or not and its sections open,
+    /// as the state file keeps it, and `savePanelLayout` writes it back.
     public init(
         playedAudio: @escaping () -> (any PlayedAudio)?,
         track: @escaping () -> VisualizedTrack?, song: SongSource? = nil,
         marks: ListeningMarks? = nil, snapshots: VisualizerSnapshots? = nil,
         pausePlayback: @escaping () -> Void = {}, savedTuning: SavedTuning,
         saveTuning: @escaping (SavedTuning) throws -> Void,
-        settings: VisualizerSettings?
+        settings: VisualizerSettings?, panelLayout: TuningPanelLayout = TuningPanelLayout(),
+        savePanelLayout: @escaping (TuningPanelLayout) -> Void = { _ in }
     ) {
+        self.panelLayout = panelLayout
+        self.savePanelLayout = savePanelLayout
         self.playedAudio = playedAudio
         self.track = track
         self.song = song
@@ -71,11 +80,15 @@ public final class Visualizer {
         }
         show()
         let made = TuningPanel(
-            model: tuning,
+            model: tuning, layout: panelLayout,
             takeSnapshot: snapshots.map { _ in { [weak self] in self?.takeSnapshot() } }
         ) { [weak self] in self?.controller?.view }
         made.closed = { [weak self, weak made] in
             if self?.panel === made { self?.panel = nil }
+        }
+        made.layoutChanged = { [weak self] layout in
+            self?.panelLayout = layout
+            self?.savePanelLayout(layout)
         }
         tuning.changed = { [weak made] in made?.showValues() }
         panel = made

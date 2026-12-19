@@ -127,6 +127,11 @@ public struct AppState: SettingsSchema {
         "remote.devices", title: "Paired Devices", default: RemoteDevices(devices: []),
         "The devices paired with the web remote: each one's name, its token's SHA-256, and when"
             + " it paired and was last seen.")
+    public let tuningPanel = Setting(
+        "visualizer.tuningPanel", title: "Tuning Panel", default: TuningPanelLayout(),
+        "Whether the visualizer's tuning panel was collapsed to its title bar, the height it"
+            + " opens to again, and the sections left open, by title. Null sections open its"
+            + " own.")
     public let paletteVisits = Setting(
         "palette.visits", title: "Palette Visits", default: VisitLog(visits: []),
         "How often and how recently each palette item was chosen or played.")

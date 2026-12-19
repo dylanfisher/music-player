@@ -130,3 +130,14 @@ measure. GPU time at 1,000,000 particles and 1920×1080 on the M1 Max: sprites 6
 chosen from stills and GPU times; only the owner's screen can say whether the motion is smooth,
 which is what the panel is for. A parameter added later appears in the panel, the text and the
 file by being registered.
+
+## Amended 2026-12-18: narrow, collapsible, searchable
+
+The owner found the panel too wide on a laptop and asked for it to collapse to its title bar.
+It opens 330 pt wide: the readouts wrap rather than set the width, and the actions and presets
+moved into a pull-down and a section. Collapsed or not, its height before and the sections open
+are window state, so they go to `state.json` as `visualizer.tuningPanel` beside the frames, and
+the Visualizer module reads the Settings type for it rather than keeping a copy of its own.
+Collapsing swaps in an empty content view, since the list's constraints won't shrink to zero.
+Rejected: `setFrameAutosaveName` and `UserDefaults`, a second store beside the state file;
+miniaturizing, which takes a utility panel off the screen beside the visualizer.

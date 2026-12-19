@@ -295,6 +295,21 @@ private func problems(_ json: String) -> [SettingProblem] {
     }
 }
 
+/// The tuning panel's collapse, the height it opens to and its open sections survive a reload;
+/// a height that isn't positive is refused.
+@Test func theTuningPanelLayoutSurvivesAReload() throws {
+    let url = temporaryFile()
+    let state = try StateStore(AppState(), fileURL: url)
+    #expect(state[\.tuningPanel] == TuningPanelLayout())
+    let layout = TuningPanelLayout(
+        collapsed: true, expandedHeight: 640, openSections: ["Camera", "Director Log"])
+    try state.set(\.tuningPanel, to: layout)
+    #expect(try StateStore(AppState(), fileURL: url)[\.tuningPanel] == layout)
+    #expect(throws: SettingsError.self) {
+        try state.set(\.tuningPanel, to: TuningPanelLayout(collapsed: true, expandedHeight: 0))
+    }
+}
+
 @Test func windowLayoutSurvivesAReloadAndRejectsBadValues() throws {
     let url = temporaryFile()
     let settings = try StateStore(AppState(), fileURL: url)

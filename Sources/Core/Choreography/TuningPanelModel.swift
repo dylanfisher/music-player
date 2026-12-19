@@ -98,6 +98,28 @@ package final class TuningPanelModel {
 
     package func isChanged(_ tune: Tune) -> Bool { values.changes.contains(tune) }
 
+    /// The rows the panel's search for `query` and Changed Only show, by section in order,
+    /// leaving out a section with none: a parameter whose label or identifier holds the query,
+    /// or all of a section whose title does, ignoring case and accents; with `changedOnly`, only
+    /// those that differ from their defaults. A query of spaces matches every row.
+    package func shown(matching query: String, changedOnly: Bool) -> [Section] {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        func holds(_ text: String) -> Bool {
+            query.isEmpty
+                || text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
+        return Self.sections.compactMap { section in
+            let whole = holds(section.group.rawValue)
+            let tunes = section.tunes.filter {
+                (whole || holds($0.label) || holds($0.rawValue)) && (!changedOnly || isChanged($0))
+            }
+            return tunes.isEmpty ? nil : Section(group: section.group, tunes: tunes)
+        }
+    }
+
+    /// How many of `section`'s parameters differ from their defaults, for its title.
+    package func changedCount(in section: Section) -> Int { section.tunes.filter(isChanged).count }
+
     /// What a parameter's row shows.
     package struct Row: Equatable {
         package var tune: Tune

@@ -52,6 +52,35 @@ import Testing
             gpuName: "Apple M1 Max", system: "macOS 15.2")
     }
 
+    /// The search shows the rows whose label or identifier holds the query, ignoring case, or
+    /// all of a section whose title does; Changed Only narrows them to those moved off their
+    /// defaults; an empty query shows every row.
+    @Test func theSearchAndChangedOnlyPickTheRows() {
+        let panel = model()
+        let all = panel.shown(matching: "  ", changedOnly: false)
+        #expect(all.map(\.group) == TuningPanelModel.sections.map(\.group))
+        #expect(all.flatMap(\.tunes).count == Tune.allCases.count)
+        let trail = panel.shown(matching: "TRAIL LENGTH", changedOnly: false).flatMap(\.tunes)
+        #expect(trail.contains(.trailSeconds))
+        #expect(trail.allSatisfy { $0.label.lowercased().contains("trail length") })
+        #expect(
+            panel.shown(matching: "trailSeconds", changedOnly: false).flatMap(\.tunes)
+                .contains(.trailSeconds))
+        let camera = panel.shown(matching: "camera", changedOnly: false)
+        let cameraSection = TuningPanelModel.sections.first { $0.group == .camera }?.tunes
+        #expect(camera.first { $0.group == .camera }?.tunes == cameraSection)
+        #expect(panel.shown(matching: "no such parameter", changedOnly: false).isEmpty)
+        #expect(panel.shown(matching: "", changedOnly: true).isEmpty)
+        panel.set(.trailSeconds, 0.5)
+        panel.set(.cameraOrbit, Tune.cameraOrbit.defaultValue == 0 ? 1 : 0)
+        let changed = panel.shown(matching: "", changedOnly: true)
+        #expect(Set(changed.flatMap(\.tunes)) == [.trailSeconds, .cameraOrbit])
+        #expect(
+            panel.shown(matching: "trail", changedOnly: true).flatMap(\.tunes) == [.trailSeconds])
+        let particles = TuningPanelModel.sections.first { $0.group == .particles }!
+        #expect(panel.changedCount(in: particles) == 1)
+    }
+
     @Test func theRowsAreTheRegistryInGroups() {
         let listed = TuningPanelModel.sections.flatMap(\.tunes)
         #expect(listed.count == Tune.allCases.count)
