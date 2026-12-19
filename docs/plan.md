@@ -3659,6 +3659,22 @@ Gains marked unknown are unknown.
   `CAMetalDisplayLink` nor MetalFX. Whether RGB9E5Float can be rendered to on its GPUs
   wasn't confirmed.
 
+**The lattice's dropped frames (2026-12-18, primary Mac, load 2 to 4, 2M, 120 Hz budget
+8.33 ms).** The owner's 15 snapshots drop on every formation, so it isn't the lattice. At the
+snapshots' conditions (1728 x 1056, headroom 8.33, thinning 4, director on) the harness gives
+the GPU 2.2 to 2.6 ms a frame, worst 3.3, none over, for lattice, sheets, cells and columns,
+calm and hard; steer 1.1 to 1.4, tile raster 0.5 to 0.7, tone 0.1. Headroom 16 and thinning 1
+change nothing. The drawn sprite path is the only thing that reproduces 10 to 12 ms (3456 wide:
+Trails on and Streaks sprites together, 9 to 12 ms a frame on every formation, lattice 10.4;
+either alone 4.6 to 5.9; Cap the scene 5.6): the owner's snapshots have Trails off, Streaks
+joined and the cap off, so they are on the tiles, and the frames the owner's app reports at 5
+and 11 ms aren't the harness's. Of the sprite pass 6 ms is vertex and rasterizer setup (8M
+vertices, a quad a particle) and 2.7 ms fragments; halving the radius saves 14%. On CPU, debug
+against release for one frame at 2M: encode with the director 1.4 against 0.13 ms, the live
+analysis 1.3 against 0.05 ms (`ANALYSIS_PERF`, `LiveAnalysisCostTests`), the same GPU time.
+Nothing was changed in the picture or the kernels. `VISUALIZER_PERF_THINNING` sets the
+density field's thinning in the harness.
+
 **Quality rounds** (the owner, on 2026-12-10, from a review of this plan). Builders pass
 numeric tests, and most Results say "not known: how it looks". Nothing judges the picture, so
 more parts don't make it better. Once 99t5 has built the renders, a round runs after every part,

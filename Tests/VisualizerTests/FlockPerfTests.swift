@@ -95,6 +95,10 @@ struct FlockPerfTests {
         FlockRenderer, (Double) -> LiveFeatures
     ) {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
+        if let thinning = environment["VISUALIZER_PERF_THINNING"] {
+            renderer.splatThinning = try #require(
+                Int(thinning), "VISUALIZER_PERF_THINNING=\(thinning)")
+        }
         if let steps = environment["VISUALIZER_PERF_SORT_STEPS"] {
             renderer.sortSteps = try #require(Int(steps), "VISUALIZER_PERF_SORT_STEPS=\(steps)")
         }
