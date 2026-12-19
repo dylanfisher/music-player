@@ -504,17 +504,32 @@ every landing, then leftovers by how much picture they buy, and the landing last
    seek tests against the fake renderer hang until the 600 s kill when test targets run side
    by side; all 68 pass alone in 11 s. Find the cause and fix it; failing that, run the
    target alone in `scripts/test`.
-5. **The pinned and rebuilt kernels differ on loud frames.**
+5. **Split each spectrum into its percussive and harmonic parts** (queued by the owner,
+   2026-12-19). Median filters over the spectrogram, with vDSP and no new dependency: across
+   frequency for the percussive part, across time for the harmonic. Nothing in `Analysis` does
+   it yet. The drum trackers read the percussive part; the voice, melody, chroma and struck
+   notes read the harmonic part. Build it in the map's pass first. Add it to the live
+   analysis only if the harmonic filter's delay (half its window) fits, with its buffers made
+   once. Measure before and after on the corpus: false kicks (Billie Jean's within 30 ms of a
+   snare, entry 11) and false snares and hats.
+6. **Hold the voice on a real mix, the cheap way** (queued by the owner, 2026-12-19). The
+   detector almost never holds a voice on a real mix (see the sung spans below). Feed it the
+   harmonic part from entry 5 beside `CentreMask`, and let the map's voice layer
+   (`SoundLayers`: Music Understanding on macOS 27, SoundAnalysis below) lower its threshold
+   inside the stretches the layer calls present. Measure the share of the layer's present
+   seconds the detector holds, on the corpus, before and after. That share decides 99v0c2's
+   stems (entry 18). Populations' voice body (entry 2) gains from it.
+7. **The pinned and rebuilt kernels differ on loud frames.**
    `aPinnedKernelStepsLoudMusicAsTheRebuiltOne` holds 1 half-float unit at frame 60 with the
    glide at 0; over frames 61 to 99 the mirror and the tunnel spike for single frames, to 15
    units (36 at the default glide). Find the term that compiles differently; the test's
    bound stays. A harness is uncommitted in worktree `agent-a9e1d80d614d25514`.
-6. **Item 29's eight tests.** At Slow Body 0.75 eight GPU wiring tests of other features fail
+8. **Item 29's eight tests.** At Slow Body 0.75 eight GPU wiring tests of other features fail
    because their generated music isn't calm (`FlockEventsTests`' build rise and breath,
    `PianoFormWiringTests`' run and swell, `SwimmersFeelTests`' two, `OrganicShapeTests`'
    structure, `FlockCameraTests`' bound's band). Make each hold at any Slow Body, without
    loosening what it asserts, so the default can move when the owner has tried it.
-7. **Forms that don't read** (items 4, 11, 12; `FieldFormSight` measures them and bounds
+9. **Forms that don't read** (items 4, 11, 12; `FieldFormSight` measures them and bounds
    nothing). None has a local fix, so the first step is a written proposal for each, then a
    build behind a lever:
    - the pillars: 57 to 65% of the guide lies past the bound; fitted inside, the flock
@@ -529,11 +544,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - the flat, evenly lit body on One More Time at 295 s (ADR 0346's leftover);
    - forms that still read as drawn, from the survey: the mirror, the attractor, the tunnel,
      the columns and rings on hard music, the sheets.
-8. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
+10. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
    held and the camera near (Beethoven's torus, One More Time's tunnel and mirror, Breathe's
    ribbons and torus), and a takeover's haze after a burst's scatter (Archangel 2:29). Rule G
    (3d5b41c2) is in; see the owner's question on calm haze below before changing the floor.
-9. **Small faults in what the music is heard as** (items 10, 16):
+11. **Small faults in what the music is heard as** (items 10, 16):
    - the breath doesn't read where the camera is inside a lit body (Incandescent, Breathe);
      any deeper breath must keep `theLitShareHoldsOnACalmSignal`;
    - Breathe's beat clock locks late (its map has no steady beat; a vote needs 10 low onsets
@@ -541,19 +556,35 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Billie Jean's false kicks within 30 ms of a snare pass the low-led rule (ADR 0296);
    - a strip held on a panned snare, to decide whether Hits start on their side stays at 1
      (ADR 0444: the hat's and snare's lean shows in no strip yet).
-10. **Phases of matter, third idea** (item 27 slice 4): the temperature scaling a drop's own
+12. **New readings of the sound** (queued by the owner, 2026-12-19), in this order, each
+    behind a lever at 0. Each reads the percussive or harmonic part from entry 5 where that
+    helps.
+    - Space over time: the deep map's `reverbSeconds` read per section, not once per track,
+      so a dry verse opening into a wet chorus shows; echoes, a hit repeating at a fixed gap
+      (often a dotted 8th or a quarter), each repeat able to re-fire an answer; and auto-pan
+      and widening, read from how the live pan and width move. Nothing outside `Analysis`
+      reads `reverbSeconds`, `dissonance`, `chordChangesPerBar` or `loudnessRangeDB` yet:
+      start by wiring the reverb to how long trails and afterglow last.
+    - More drum kinds: the crash and the cymbal swell (a long bright decay, a release),
+      toms (pitched low hits, often in a fill), and the clap apart from the snare.
+    - Brightness over a section: the spectral centroid followed across it, which only
+      `MomentFinder` computes now, so a filter opening through a build reads apart from a
+      riser.
+    - Distortion and saturation per section: spectral flatness and how squashed the peaks
+      are. A measure only; the pump by hardness was tried and not kept (below).
+13. **Phases of matter, third idea** (item 27 slice 4): the temperature scaling a drop's own
     answers. The first try heated the whole flock and fogged the drop; the second
     (`MatterHeat`, edge only, `worktree-agent-a72b8f8b278074766`) kept the form but was too
     faint to read, and its cold end only dimmed. Value doubtful: one pass, then drop it.
-11. **Camera leftovers** (item 15; ADRs 0343, 0365, 0446): a paced move that starts just
+14. **Camera leftovers** (item 15; ADRs 0343, 0365, 0446): a paced move that starts just
     before a drop's preparation can run into the held bars; the layers' entrances; the far
     jump at the drop and the push quickening; a live plan without a map (large).
-12. **An unmapped track's first seconds** (item 14 C): a sketch from the first 30 s and
+15. **An unmapped track's first seconds** (item 14 C): a sketch from the first 30 s and
     windows spread over the rest, and a prior from the tags and the album's and artist's
     stored maps, so a track that arrives unmapped doesn't listen in for 9 s. The map made
     ahead is done (ADR 0420). Value unproven: measure how often a track arrives unmapped
     first.
-13. **Performance** (items 1, 19; the owner, 2026-12-10: "no optimization is too small if it
+16. **Performance** (items 1, 19; the owner, 2026-12-10: "no optimization is too small if it
     gets us better overall FPS"). The goal is 120 fps at 120 Hz, full screen, HDR, on the
     primary Mac. Judge every change on the 95th-percentile frame, the worst frame and the
     count over 8.33 ms beside the mean.
@@ -578,9 +609,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
       against 9106bfd0; the splat's rise of 0.13 to 0.25 ms since 4e9e983f, not bisected.
     - **A comprehensive pass, then a second by agents that haven't read the first** (the
       owner's plan of 2026-12-10), once the above is done.
-14. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
+17. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
     version bump, `main`. The owner pushes.
-15. **Deferred until after the performance passes** (item 21), specs at the end of this
+18. **Deferred until after the performance passes** (item 21), specs at the end of this
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
@@ -891,7 +922,12 @@ cover.
   the same album's and artist's tracks; unsure whether built). A tempo lock has a target on only
   the 11 corpus tracks with a first-part grid; on the rest the right answer is no lock.
 - **99v0c2, what Music Understanding lacks:** notes and pitch from basic-pitch (Core ML) and stem
-  separation only if instrument activity falls short. Each is a new dependency, asked first; the
+  separation only if instrument activity, and the cheap voice of entry 6, fall short (a maybe,
+  the owner, 2026-12-19). For the stems, Demucs v4 (`htdemucs`, MIT, code and weights)
+  converted with `coremltools`, the STFT done in Swift with vDSP since it converts badly;
+  Open-Unmix (`umxhq`, MIT) is the easier, weaker fallback. Check each model's licence before
+  use. The 2015 Mac has no Neural Engine, so stems are made in Analyze Library's pass and
+  stored beside the maps, never when a track starts. Each is a new dependency, asked first; the
   stem spike is two days on `cpuAndNeuralEngine` and stops unless most of it runs on the Neural
   Engine and a four-minute track takes under about 30 s on `mbp2021`.
 - **99x, interactive cursor orb and live performance mode** (ADR 0263, no file). The pointer is a
