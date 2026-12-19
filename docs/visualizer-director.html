@@ -231,7 +231,9 @@ shapes are to scale in beats where the text gives a number; the track is not a r
     more on the side it is panned to. Pans under 0.15 count as centred, so a mono mix looks
     as it did. See the events table.</td></tr>
   <tr><td>Voice</td><td>The voice figure (off by default).</td></tr>
-  <tr><td>Silence for 2 s</td><td>Idle: the picture goes to sleep.</td></tr>
+  <tr><td>Silence for 2 s</td><td>Idle: the picture goes to sleep, and wakes over a quarter
+    second when sound comes back. A pause holds the intensity where it was, so a resumed song is
+    at strength within about half a second.</td></tr>
 </table>
 
 <h2 id="looks">Looks: what one is, when it changes, how it is picked</h2>

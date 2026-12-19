@@ -44,10 +44,22 @@ import Testing
         // Wake smoothly on the first note.
         let beforeWake = sleep.depth
         let firstWake = sleep.step(isIdle: false, dt: dt)
-        #expect(beforeWake - firstWake.depth < 0.05, "woke abruptly")
+        #expect(beforeWake - firstWake.depth < 0.08, "woke abruptly")
         var awake = firstWake
         for _ in 0..<180 { awake = sleep.step(isIdle: false, dt: dt) }
         #expect(awake.depth < 0.05 && awake.speedScale > 0.95, "did not wake: \(awake)")
+    }
+
+    /// Sleep wakes within half a second of the music coming back, and falls asleep as slowly
+    /// as ever.
+    @Test func sleepWakesQuicklyAndFallsAsleepSlowly() {
+        var sleep = IdleSleep(seed: 12)
+        let dt: Float = 1 / 60
+        for _ in 0..<30 { _ = sleep.step(isIdle: true, dt: dt) }
+        #expect(sleep.depth < 0.15, "fell asleep in half a second: \(sleep.depth)")
+        for _ in 0..<1200 { _ = sleep.step(isIdle: true, dt: dt) }
+        for _ in 0..<30 { _ = sleep.step(isIdle: false, dt: dt) }
+        #expect(sleep.depth < 0.15, "still asleep half a second after waking: \(sleep.depth)")
     }
 
     /// A track skipped while paused, from a haze's rest to the clumps', eases from one rest to

@@ -77,7 +77,9 @@ struct IdleSleep {
 
     /// Time constants in seconds.
     static let enterSeconds: Float = 4
-    static let wakeSeconds: Float = 0.8
+    /// Waking is quick, so a song played or resumed takes hold at once; the resting spread
+    /// and the rest's shaping leave with the depth.
+    static let wakeSeconds: Float = 0.25
     static let spreadEaseSeconds: Float = 3
     static let breathPeriod: Float = 14
     static let dissolveSeconds: Float = 5

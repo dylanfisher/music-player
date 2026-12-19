@@ -239,6 +239,47 @@ import Testing
         #expect(intensity.value > 0.5)
     }
 
+    /// Steady music, the level easing to `target` as the view smooths it, an onset every eight
+    /// frames while it sounds; each frame's measure.
+    struct Steady {
+        var intensity = Intensity()
+        var level: Float = 0
+
+        mutating func play(
+            _ seconds: Double, to target: Float
+        ) -> [(value: Float, fast: Float, onsetRate: Float)] {
+            (0..<Int(seconds * fps)).map { frame in
+                level += (target - level) * (1 - exp(-1 / Float(fps) / 0.3))
+                intensity.advance(
+                    level: level, low: 0.9 * level, onsets: target > 0 && frame % 8 == 0 ? 1 : 0,
+                    isTapped: true, beatSeconds: 0.5, dt: Float(1 / fps))
+                return (intensity.value, intensity.fast, intensity.onsetRate)
+            }
+        }
+    }
+
+    /// The seconds until `values` come and stay within `tolerance` of `target`.
+    static func secondsTo(_ target: Float, in values: [Float], within tolerance: Float) -> Double {
+        let last = values.lastIndex { abs($0 - target) > tolerance }
+        return Double(last.map { $0 + 1 } ?? 0) / fps
+    }
+
+    /// Music resumed after a five-second pause, the level falling and rising as the view
+    /// smooths it, is at the strength it had before within about half a second, where it took
+    /// over eight: the silence held the measure as it was before the music fell into it.
+    @Test func aPauseHoldsTheMeasureForTheSongResumed() {
+        var steady = Steady()
+        let before = steady.play(30, to: 0.8).last!
+        #expect(before.value > 0.8 && before.onsetRate > 6, "\(before)")
+        _ = steady.play(5, to: 0)
+        let after = steady.play(3, to: 0.8)
+        let value = Self.secondsTo(before.value, in: after.map(\.value), within: 0.03)
+        let fast = Self.secondsTo(before.fast, in: after.map(\.fast), within: 0.05)
+        #expect(value <= 0.6, "value at strength after \(value) s")
+        #expect(fast <= 0.6, "fast at strength after \(fast) s")
+        #expect(after.allSatisfy { abs($0.onsetRate - before.onsetRate) < 0.5 }, "\(after.last!)")
+    }
+
     /// Back from a breakdown, the fast follower climbs within a beat; the slow value lags.
     @Test func theFastSideFollowsTheBeatBackWithinABeat() {
         var intensity = Intensity()

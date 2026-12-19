@@ -8,9 +8,10 @@ import Foundation
 /// absolutely, so the loudest part of a quiet ambient track stays low and its picture stays
 /// atmospheric. Three followers of the mix: `value` over 3 s follows sections, `swell` over 1 s
 /// follows a build, and `fast` rises in about a sixth of a second and falls over 2 s, so the picture
-/// can follow a beat coming back at once. A new track and sound after silence start the
-/// measuring over, but what is shown eases from where it was, so no value jumps. Values in,
-/// values out.
+/// can follow a beat coming back at once. A new track starts the measuring over, but what is
+/// shown eases from where it was, so no value jumps. A silence, as a pause, holds every measure where it was, so the piece resuming
+/// is at strength within a few frames; only after a silence with nothing tapped does sound
+/// start the measuring over. Values in, values out.
 struct Intensity {
     static let swellSeconds: Float = 1
     static let fastRiseSeconds: Float = 0.15
@@ -27,6 +28,13 @@ struct Intensity {
     /// rises over a second or so, through the analysis's and the shaping's smoothing.
     static let troughBeats: Float = 3
     static let riseSpan: Float = 0.25
+    /// How often the measures are kept for a silence to go back to: a pause's fall into it,
+    /// through the analysis's release and the director's smoothing, takes about a second.
+    static let keepSeconds: Float = 1.5
+    /// After sound after a held silence the measures stay held this long, through most of the
+    /// level's rise as the director smooths it over 0.3 s, and the shown values, held where the
+    /// fall into the silence left them, ease back to them over it.
+    static let resumeSeconds: Float = 0.6
 
     private(set) var value: Float = 0.5
     private(set) var swell: Float = 0.5
@@ -47,7 +55,7 @@ struct Intensity {
     private var onsetCount: Float = 0
     private(set) var onsetRate: Float = 0
     private var silence = Silence()
-    /// Seconds since the first sound.
+    /// Seconds since the first sound, or since sound after a silence held the measure.
     private var heardFor: Float = 0
     /// Whether sound has been heard since the start, which the followers start from.
     private var heard = false
@@ -57,6 +65,39 @@ struct Intensity {
     private var mapRange: (lowest: Float, highest: Float)?
     /// Seconds left over which the shown values ease toward the new measure.
     private var settling: Float = 0
+    /// Whether a silence with nothing tapped let the measures fall, which sound after it
+    /// starts over from, as it does a silence before any sound.
+    private var fell = false
+    /// The measures as they were up to a second and up to two seconds ago, and the seconds
+    /// since the newer was kept. A silence goes back to the older, so the music falling into
+    /// it, as it does over most of a second when paused, takes nothing from the measure.
+    private var keptLast: Held?
+    private var keptBefore: Held?
+    private var sinceKept: Float = 0
+    /// Whether the measure is held in a silence, and the seconds it is held for after one.
+    private var holding = false
+    private var resuming: Float = 0
+
+    /// The measures a silence holds.
+    private struct Held {
+        var level, low, mix, swellMix, fastMix, trough, onsetCount, onsetRate: Float
+        var lowest, highest: Float?
+    }
+
+    private var held: Held {
+        get {
+            Held(
+                level: level, low: low, mix: mix, swellMix: swellMix, fastMix: fastMix,
+                trough: trough, onsetCount: onsetCount, onsetRate: onsetRate, lowest: lowest,
+                highest: highest)
+        }
+        set {
+            (level, low, mix) = (newValue.level, newValue.low, newValue.mix)
+            (swellMix, fastMix, trough) = (newValue.swellMix, newValue.fastMix, newValue.trough)
+            (onsetCount, onsetRate) = (newValue.onsetCount, newValue.onsetRate)
+            (lowest, highest) = (newValue.lowest, newValue.highest)
+        }
+    }
 
     /// Starts the measuring over, for a new track: the old range is no guide. What is shown
     /// stays where it was and eases to the new measure, so nothing snaps.
@@ -81,10 +122,27 @@ struct Intensity {
         mapRange = range
         let level = isTapped ? level : 0
         let low = isTapped ? low : 0
+        let onsets = isTapped ? onsets : 0
         let step = silence.step(level: level, dt: dt)
         if step == .waiting { return }
-        if step != .silent {
-            if step == .soundAfterSilence { startTrack() }
+        if step == .silent {
+            // A pause or a rest holds the measure as it was before the music fell, so the
+            // piece goes on where it was.
+            if isTapped {
+                if !holding, let kept = keptBefore ?? keptLast { held = kept }
+                holding = true
+                return
+            }
+            fell = true
+        } else {
+            if step == .soundAfterSilence && (fell || !heard) {
+                startTrack()
+            } else if step == .soundAfterSilence {
+                resuming = Self.resumeSeconds
+                settling = Self.resumeSeconds
+            }
+            fell = false
+            holding = false
             if !heard {
                 // The followers start from the first sound, so none is still climbing from 0.
                 heard = true
@@ -99,28 +157,12 @@ struct Intensity {
                 trough = first
             }
         }
-        let share = SongCues.share(dt, IntensityMix.smoothingSeconds)
-        self.level += (level - self.level) * share
-        self.low += (low - self.low) * share
-        onsetCount =
-            onsetCount * exp(-dt / IntensityMix.smoothingSeconds)
-            + Float(isTapped ? onsets : 0) / IntensityMix.smoothingSeconds
-        onsetRate += (onsetCount - onsetRate) * share
-        let now = IntensityMix.mix(level: level, low: low, onsetRate: onsetRate)
-        mix = IntensityMix.mix(level: self.level, low: self.low, onsetRate: onsetRate)
-        swellMix += (now - swellMix) * SongCues.share(dt, Self.swellSeconds)
-        let fastSeconds = now > fastMix ? Self.fastRiseSeconds : Self.fastFallSeconds
-        fastMix += (now - fastMix) * SongCues.share(dt, fastSeconds)
-        trough = min(
-            fastMix,
-            trough + (fastMix - trough) * SongCues.share(dt, Self.troughBeats * beatSeconds))
-        rise = (fastMix - trough) / max(span ?? 0, Self.riseSpan)
-        guard heard else { return }
-        heardFor += dt
-        if heardFor >= Self.warmupSeconds {
-            highest = max(highest ?? mix, mix)
-            lowest = min(lowest ?? mix, mix)
+        if resuming > 0 {
+            resuming = max(resuming - dt, 0)
+        } else {
+            measure(level: level, low: low, onsets: onsets, beatSeconds: beatSeconds, dt: dt)
         }
+        guard heard else { return }
         guard settling > 0 else {
             value = scaled(mix)
             swell = scaled(swellMix)
@@ -132,6 +174,39 @@ struct Intensity {
         value += (scaled(mix) - value) * follow
         swell += (scaled(swellMix) - swell) * follow
         fast += (scaled(fastMix) - fast) * follow
+    }
+
+    /// Steps the followers, the rise and the range heard, and keeps the measures each
+    /// `keepSeconds`, with the step's level and low bands, 0 when nothing is tapped.
+    private mutating func measure(
+        level: Float, low: Float, onsets: Int, beatSeconds: Float, dt: Float
+    ) {
+        let share = SongCues.share(dt, IntensityMix.smoothingSeconds)
+        self.level += (level - self.level) * share
+        self.low += (low - self.low) * share
+        onsetCount =
+            onsetCount * exp(-dt / IntensityMix.smoothingSeconds)
+            + Float(onsets) / IntensityMix.smoothingSeconds
+        onsetRate += (onsetCount - onsetRate) * share
+        let now = IntensityMix.mix(level: level, low: low, onsetRate: onsetRate)
+        mix = IntensityMix.mix(level: self.level, low: self.low, onsetRate: onsetRate)
+        swellMix += (now - swellMix) * SongCues.share(dt, Self.swellSeconds)
+        let fastSeconds = now > fastMix ? Self.fastRiseSeconds : Self.fastFallSeconds
+        fastMix += (now - fastMix) * SongCues.share(dt, fastSeconds)
+        trough = min(
+            fastMix,
+            trough + (fastMix - trough) * SongCues.share(dt, Self.troughBeats * beatSeconds))
+        rise = (fastMix - trough) / max(span ?? 0, Self.riseSpan)
+        guard heard else { return }
+        sinceKept += dt
+        if sinceKept >= Self.keepSeconds {
+            (keptBefore, keptLast, sinceKept) = (keptLast, held, 0)
+        }
+        heardFor += dt
+        if heardFor >= Self.warmupSeconds {
+            highest = max(highest ?? mix, mix)
+            lowest = min(lowest ?? mix, mix)
+        }
     }
 
     /// The span of the 3 s mix between the track's quietest and loudest so far, or over the
