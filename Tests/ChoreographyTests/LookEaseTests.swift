@@ -82,6 +82,37 @@ import Testing
         #expect(director.looks.seconds > 0.5)
     }
 
+    /// After a comeback a change of look ran in two beats, under the floor, and at another
+    /// pace from the frame the comeback came (ADR 0446). Now a floored change starting in one
+    /// lasts the floor, set as it starts, and eases at one pace through the comeback; a burst
+    /// keeps the two beats, and at Look Ease 0 every change does, as before.
+    @Test func aComebacksChangeKeepsTheFloor() {
+        let beat = BeatClock.defaultSeconds
+        var director = Director(seed: 2)
+        var base = TuningValues()
+        base[.lookEase] = 1
+        director.comebackAim = 1
+        director.changeLook(.section, over: 20, base: base)
+        #expect(director.looks.seconds == max(3, 8 * beat))
+        #expect(LookEase.comebackCap(director.looks, beat, base) == nil)
+        var looks = director.looks
+        var paces: Set<Float> = []
+        for frame in 0..<Int(2 * Self.fps) {
+            let before = looks.progress
+            let cap = frame < Int(Self.fps) ? LookEase.comebackCap(looks, beat, base) : nil
+            looks.step(dt: 1 / Self.fps, fastest: cap)
+            paces.insert(((looks.progress - before) * 1e4).rounded())
+        }
+        #expect(paces.count == 1, "\(paces)")
+        director.changeLook(.burst, over: 3, base: base, takeover: false)
+        #expect(director.looks.seconds == 3)
+        #expect(LookEase.comebackCap(director.looks, beat, base) == 2 * beat)
+        base[.lookEase] = 0
+        director.changeLook(.section, over: 20, base: base)
+        #expect(director.looks.seconds == 20)
+        #expect(LookEase.comebackCap(director.looks, beat, base) == 2 * beat)
+    }
+
     /// The panel's change of look is floored too.
     @Test func thePanelsChangeIsFloored() {
         var director = Director(seed: 2)

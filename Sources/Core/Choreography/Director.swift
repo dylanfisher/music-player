@@ -170,7 +170,7 @@ package struct Director {
     /// The character as last logged.
     var loggedTraits = TrackCharacter.Traits.neutral
     private var comeback: Float = 0
-    private var comebackAim: Float = 0
+    var comebackAim: Float = 0
     /// The fast intensity a beat apart over the last `lullBeats`, newest first, for a return.
     var beatFast = [Float](repeating: 1, count: Self.lullBeats)
     private var sinceSample: Float = 0
@@ -737,7 +737,7 @@ package struct Director {
         loosen.step(SongCues.share(dt, 1))
         // Coming back from a quiet part, a look's ease runs in two beats.
         looks.step(
-            dt: dt, fastest: comeback > 0.5 ? Self.comebackLookBeats * beat : nil,
+            dt: dt, fastest: comeback > 0.5 ? LookEase.comebackCap(looks, beat, base) : nil,
             hidden: takenOver)
         holdFixedLook(over: Float(Self.barBeats) * beat, base: base)
         breakdownSeconds = cues.isBreakdown ? breakdownSeconds + dt : 0

@@ -30,6 +30,25 @@ enum LookEase {
         max(seconds, lever * max(leastSeconds, leastBeats * beat))
     }
 
+    /// The most a change easing in `looks` lasts each frame a comeback runs, for a beat of
+    /// `beat` seconds: its two beats; nil, its own length, for a change that took Look Ease's
+    /// floor, whose length the comeback set as it started (`comebackLength`), so it eases once
+    /// at one pace and never under the floor. At Look Ease 0, two beats for every change.
+    static func comebackCap(_ looks: LookDirector, _ beat: Float, _ base: TuningValues)
+        -> Float?
+    {
+        base.float(.lookEase) > 0 && looks.floored ? nil : Director.comebackLookBeats * beat
+    }
+
+    /// `seconds` for a change starting while a comeback runs (`comeback`): with Look Ease
+    /// over 0, a floored change shortens to the floor and no further; else as given.
+    static func comebackLength(
+        _ seconds: Float, floored: Bool, comeback: Bool, beat: Float, lever: Float
+    ) -> Float {
+        guard lever > 0, floored, comeback else { return seconds }
+        return min(seconds, Self.floored(0, beat: beat, lever: lever))
+    }
+
     /// How far a change `x` of the way through its time has eased, 0 to 1: smootherstep with
     /// `slow`, whose slope and curvature are both 0 at the start, so the first frames move
     /// almost nothing; else smoothstep, as before Look Ease.

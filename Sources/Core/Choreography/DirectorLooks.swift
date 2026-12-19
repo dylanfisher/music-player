@@ -23,13 +23,18 @@ extension Director {
         let relay =
             hidden ? nil : shapeRelay(reason, among: among, takeover: takeover, base: base)
         let steps = hidden ? nil : cameraOrbsRelay(reason, takeover: takeover, base: base)
-        let seconds = changeSeconds(seconds, reason, among: among, mingle: mingle, base: base)
+        let floored = !LookEase.keepsLength(reason, among: among)
+        let seconds = LookEase.comebackLength(
+            changeSeconds(seconds, reason, among: among, mingle: mingle, base: base),
+            floored: floored, comeback: comebackAim > 0.5, beat: clock.beatSeconds,
+            lever: base.float(.lookEase))
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), among: among,
             outside: outside, massed: massed, mingle: mingle, recalling: recalling,
             cast: castInUse(base), relay: relay, steps: steps, random: &draws)
         if mingle || next.relayed { shortenMingle(&next) }
+        next.floored = floored
         if hidden { return false }
         looks = next
         if stream == nil { random = draws }
@@ -111,6 +116,7 @@ extension Director {
             : LookEase.floored(seconds, beat: clock.beatSeconds, lever: lookEase(base))
         if looks.holdMiddle(over: seconds, random: &random) { return }
         if looks.hold(LookFrame.fixedLook(base), over: seconds, random: &random) {
+            looks.floored = !looks.auditioned
             note("look: \(looks.look.description), from the panel")
         }
     }

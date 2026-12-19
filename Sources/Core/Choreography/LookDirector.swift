@@ -146,6 +146,9 @@ package struct LookDirector {
     /// Whether a change eases on Look Ease's slow start (`LookEase.share`), as the panel's
     /// Look Ease over 0 sets it at each change.
     var slowStart = true
+    /// Whether the change easing now took Look Ease's floor, which a comeback leaves whole
+    /// (`LookEase.comebackCap`); the director sets it at each change.
+    var floored = false
 
     /// How far the change has eased, 0 to 1.
     var eased: Float { LookEase.share(progress, slow: slowStart) }
