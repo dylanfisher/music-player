@@ -41,40 +41,72 @@ package struct FocusFigure: Equatable, Sendable {
     /// light. It keeps one sorted copy of the cells, as the live figure is worked out on each
     /// count the tone pass reads back.
     package static func of(_ value: (Int) -> Float) -> FocusFigure? {
+        let values = (0..<cells).map(value)
+        return values.withUnsafeBufferPointer(of(cells:))
+    }
+
+    /// The figure of `cell`, `cells` long. Its loops are `while` loops over a buffer, since in
+    /// a debug build range loops and a closure call a cell cost the live figure 0.7 ms a frame;
+    /// each sum keeps the cells' order, which another order would round otherwise.
+    private static func of(cells cell: UnsafeBufferPointer<Float>) -> FocusFigure? {
         let n = cells
         var total: Float = 0
-        for index in 0..<n { total += value(index) }
+        var index = 0
+        while index < n {
+            total += cell[index]
+            index += 1
+        }
         guard total > 0 else { return nil }
         // The Gini index as the mean absolute difference over twice the mean. Over the cells
         // sorted, the differences of all pairs sum to the sum of (2i − n + 1) times the i-th.
-        let sorted = (0..<n).map(value).sorted()
+        let sorted = cell.sorted()
         var differences: Float = 0
-        for (index, cell) in sorted.enumerated() { differences += Float(2 * index - n + 1) * cell }
+        index = 0
+        while index < n {
+            differences += Float(2 * index - n + 1) * sorted[index]
+            index += 1
+        }
         let gini = differences / (Float(n) * total)
         let least = darkOfMean * total / Float(n)
         var dark = 0
-        for index in 0..<n where value(index) < least { dark += 1 }
+        index = 0
+        while index < n {
+            if cell[index] < least { dark += 1 }
+            index += 1
+        }
         var peak = 0
         var most: Float = -1
-        for row in 0..<rows {
-            for column in 0..<columns {
+        var row = 0
+        while row < rows {
+            var column = 0
+            while column < columns {
                 var block: Float = 0
-                for y in max(row - 1, 0)...min(row + 1, rows - 1) {
-                    for x in max(column - 1, 0)...min(column + 1, columns - 1) {
-                        block += value(y * columns + x)
+                var y = max(row - 1, 0)
+                while y <= min(row + 1, rows - 1) {
+                    var x = max(column - 1, 0)
+                    while x <= min(column + 1, columns - 1) {
+                        block += cell[y * columns + x]
+                        x += 1
                     }
+                    y += 1
                 }
                 if block > most { (most, peak) = (block, row * columns + column) }
+                column += 1
             }
+            row += 1
         }
         let (peakRow, peakColumn) = (peak / columns, peak % columns)
         var near: Float = 0
-        for row in 0..<rows {
-            for column in 0..<columns {
+        row = 0
+        while row < rows {
+            var column = 0
+            while column < columns {
                 let dy = Float(row - peakRow)
                 let dx = Float(column - peakColumn)
-                if dx * dx + dy * dy <= radius * radius { near += value(row * columns + column) }
+                if dx * dx + dy * dy <= radius * radius { near += cell[row * columns + column] }
+                column += 1
             }
+            row += 1
         }
         return FocusFigure(gini: gini, dark: Float(dark) / Float(n), compact: near / total)
     }
