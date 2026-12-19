@@ -22,13 +22,27 @@ enum SnarePartMask {
     /// How far a panned snare turns a side's axis toward its side along the camera's right,
     /// at a lean of 1 (ADR 0444): past the random axis's length of at most about 1.7.
     static let panLean: Float = 2.5
+    /// The edges' highlight: how far the noise moves a particle's way from the camera's line
+    /// in or out of the lit edge, the noise's cells, the soft edge's width, the radii over
+    /// which the light comes in (the body's inside, seen through its middle, is no edge), the
+    /// share of the throw's speed a lit particle takes, and its light against the throw's
+    /// most: the light is the whole answer, so it is brighter than a thrown particle's.
+    static let edgeWobble: Float = 0.5
+    static let edgeCells: Float = 0.3
+    static let edgeSoftness: Float = 0.08
+    static let edgeInside: ClosedRange<Float> = 0.5...0.8
+    static let edgeMove: Float = 0.15
+    static let edgeLight: Float = 2.5
 
-    /// The lanes for `part`: x the kind (0 the whole, 1 a side, 2 pieces, 3 dust), y the share,
-    /// z the threshold that takes about that share: for a side the cosine from its axis, the
-    /// share of an even spread of ways; for pieces the noise's value, from `pieceLevels`; for
-    /// dust the share itself. All 0 for the whole body, which the steer pass skips.
+    /// The lanes for `part`: x the kind (0 the whole, 1 a side, 2 pieces, 3 dust, 4 the
+    /// edges' highlight), y the share, z the threshold that takes about that share: for a side
+    /// the cosine from its axis, the share of an even spread of ways; for pieces the noise's
+    /// value, from `pieceLevels`; for dust the share itself; for the edges the cosine from the
+    /// camera's line, whose size is even over an even spread of ways. All 0 for the whole
+    /// body, which the steer pass skips.
     static func lane(_ part: SnareParts.Part) -> SIMD4<Float> {
         let share = min(max(part.share, 0), 1)
+        if part.edges { return SIMD4(4, share, share, 0) }
         switch part.kind {
         case .whole: return .zero
         case .side: return SIMD4(1, share, 1 - 2 * share, 0)
@@ -95,10 +109,28 @@ enum SnarePartMask {
             return (2.0 * partOctave(x, seed) + partOctave(2.03 * x + 17.0, seed + 1u)) / 3.0;
         }
 
+        // How far particle `p` is in the form's lit edges (ADR 0442), 0 to 1: the particles
+        // whose way from the bound's centre lies across the camera's line, so they sit at the
+        // form's outline as the camera sees it, in uneven stretches moved by a noise new to
+        // each throw; only in the body's outer shell.
+        static float snareEdge(float3 p, constant FlockUniforms &u) {
+            float3 q = (p - u.thrown.xyz) / \(FlockSpace.sphereRadius);
+            float r = length(q);
+            float3 line = normalize(cross(u.snareWay.xyz, u.snareAxis.xyz) + 1e-6);
+            uint seed = uint(u.snareWay.w) * 9173u + 31u;
+            float c = abs(dot(q, line)) / max(r, 0.05)
+                + \(edgeWobble) * (partNoise(q / \(edgeCells), seed) - 0.5);
+            return (1.0 - smoothstep(u.snarePart.z - \(edgeSoftness),
+                                     u.snarePart.z + \(edgeSoftness), c))
+                * smoothstep(\(edgeInside.lowerBound), \(edgeInside.upperBound), r);
+        }
+
         // How much of the snare's throw particle `identity` at `p` takes, 0 to 1, by the
-        // look's part in `u.snarePart` (ADR 0442): x the kind, 1 a side, 2 pieces, 3 dust; y
-        // the share; z the threshold the share sets. A new place with each throw's number.
+        // look's part in `u.snarePart` (ADR 0442): x the kind, 1 a side, 2 pieces, 3 dust, 4
+        // the edges, which take a little of it; y the share; z the threshold the share sets. A
+        // new place with each throw's number.
         static float snarePart(float3 p, uint identity, constant FlockUniforms &u) {
+            if (u.snarePart.x > 3.5) return \(edgeMove) * snareEdge(p, u);
             uint number = uint(u.snareWay.w);
             if (u.snarePart.x > 2.5) {
                 return random01(identity * 0x2C1B3C6Du + number * 7477u) < u.snarePart.z
@@ -125,6 +157,14 @@ enum SnarePartMask {
             float c = dot(q, axis) / max(length(q), 0.15)
                 + \(sideWobble) * (partNoise(q / \(sideCells), seed + 5u) - 0.5);
             return smoothstep(u.snarePart.z - \(sideEdge), u.snarePart.z + \(sideEdge), c);
+        }
+
+        // The light of the snare's throw on a particle of the part (`snareGlow`'s `glow`):
+        // the edges whole at the throw's light, the other parts by their share.
+        static float snarePartGlow(float glow, float3 p, uint identity,
+                                   constant FlockUniforms &u) {
+            if (u.snarePart.x > 3.5) return \(edgeLight) * u.snare.z * snareEdge(p, u);
+            return glow * snarePart(p, identity, u);
         }
 
         """

@@ -48,12 +48,35 @@ strength (rule 17). The part's place is new to each snare, picked by the throw's
 - **Dust:** a particle is in it by a hash of its identity and the throw's number under the
   share: a fine scatter out of a body that holds.
 
-**Highlights, not built.** The brightest or densest part needs the particle's light or the
-grid's density in the throw's function, which the swimmers' kernel shares; and the densest
-part is the core, where a throw reads as a burst, not a part breaking off. Left for the owner.
+**Highlights, built 2026-12-19 (amended).** In place of a throw, on a soft passage: a look
+whose number gives the whole body lights its edges instead when the number is in the top
+`0.5 × Snare Parts × soft` of the whole's draws (`SnareParts.highlights`), soft being 1 less
+the eased level, so half the whole body's looks light on the softest passage and none on a
+loud one, and a look throws where the music is loud and lights where it is soft. The part
+carries `edges` (its kind stays `whole`, so the kinds' draw and its tests are as they were);
+its share follows the level as a part's does. In the steer pass (`snareEdge`, lane x 4, z the
+share) a particle is lit by how far its way from the bound's centre lies across the camera's
+line, `|cos| < share` (even over an even spread of ways), the edge soft by 0.08 and moved by a
+noise of cells 0.3 radii wide by ±0.25, and only in the outer shell, from 0.5 to 0.8 radii:
+the body's outline as seen, in uneven stretches new to each snare. A lit particle takes 0.15
+of the throw's speed and 2.5 times its light, unscaled by its own strength: the light is the
+answer. The brightest or densest structure as such is still not read: the throw's function
+has no density, and the densest part is the core. With the edges' first light, 0.8, the light
+rose 1.4 times on a tenth of the flock and read as nothing; without the outer shell, a
+cross-section through the body's middle lit, not its edges (the lit particles' mean radius
+0.705 against the flock's 0.719). At 16,384 particles (`theHighlightsLightTheOutlineAndBarelyMove`,
+share 0.41) 0.21 of the flock is lit past 1.5 times its light with no snare, at a mean radius
+of 0.86 against the flock's 0.72, and 0.04 of it moves past the whole throw's floor against
+the whole's 0.38. At Snare Parts 0 every particle's position and light after 900 frames of
+snares matched the build before (`75d6f3be…`, `b22d0ca3…`), and a side's and the whole's
+held runs too. A 500k strip at Caspa's "Louder" 59.3 s, held to the highlights at share 0.49
+(`HitStills.measureAnAnswersRigidity`, `VISUALIZER_SNARE_PART=highlights`): the left and
+lower outline brightens a little for about 100 ms and nothing is thrown; on that loud, diffuse
+body it reads faintly, as a body lit from its edge, not as an answer. It is meant for soft
+passages, where the body is darker; the owner's blind pairs there are next.
 
 **Lanes:** one new float4, `snarePart`: x the kind (0 the whole, 1 a side, 2 pieces, 3 dust),
-y the share, z the threshold it sets. The uniforms grow to 134 float4s. At x 0 the kernel takes
+y the share, z the threshold it sets; 4 the highlights (2026-12-19). The uniforms grow to 134 float4s. At x 0 the kernel takes
 the old path. The mask scales the throw's result, not its strength: scaling the strength inside
 `snareStrength` changed how the compiler fused the throw's arithmetic, and moved the whole
 body's throw by an ulp even at 0.

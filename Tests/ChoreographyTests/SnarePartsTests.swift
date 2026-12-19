@@ -69,4 +69,32 @@ import Testing
         other.follow(seed: 4, changes: 1)
         #expect(again.drawn == other.drawn)
     }
+
+    /// On a soft passage the top half of the whole body's numbers light its edges in place of
+    /// the throw, at the parts' share; on a loud passage, or at Snare Parts 0, none do, and a
+    /// part's numbers never do. Mutations: the highlights taken whatever the level fails the
+    /// loud count; taken from the parts' numbers fails the side's.
+    @Test func aSoftPassageLightsTheEdgesInPlaceOfTheWholeThrow() {
+        let numbers = (0..<1000).map { (Float($0) + 0.5) / 1000 }
+        func edges(level: Float, lever: Float) -> [Float] {
+            numbers.filter { SnareParts.highlights($0, lever: lever, level: level) }
+        }
+        let soft = edges(level: 0, lever: 1)
+        // The whole is 0.4 of the draws at Snare Parts 1; half of it, the top half, lights.
+        #expect(soft.count == 200, "\(soft.count)")
+        #expect(soft.allSatisfy { $0 >= 0.2 && $0 < 0.4 })
+        #expect(soft.allSatisfy { SnareParts.kind($0, lever: 1) == .whole })
+        #expect(edges(level: 1, lever: 1).isEmpty)
+        #expect(edges(level: 0, lever: 0).isEmpty)
+        let middle = edges(level: 0.25, lever: 1).count
+        #expect(middle > 0 && middle < soft.count, "\(middle)")
+        var parts = SnareParts()
+        parts.pinnedEdges = true
+        #expect(
+            parts.part(level: 0, lever: 1)
+                == SnareParts.Part(kind: .whole, share: SnareParts.shares.lowerBound, edges: true))
+        parts.pinnedEdges = false
+        parts.pinned = .side
+        #expect(!parts.part(level: 0, lever: 1).edges)
+    }
 }

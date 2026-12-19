@@ -971,7 +971,15 @@ item's results:
       few pieces (0.2) or a scattered share of its particles (0.2), a new place each snare, 0.15
       of the body on a soft passage to 0.5 on a loud one, with soft edges along the form; the
       rest of the body holds. Snare parts, 0 to 1, default 1; 0 is the old throw to the bit
-      (ADR 0442). Highlights (the brightest part) are not built. Blind pairs for the owner.
+      (ADR 0442). Blind pairs for the owner.
+    - **The snare's highlights: built, 2026-12-19 (to review).** On a soft passage a look that
+      would throw the whole body may light its edges instead: the particles of the body's outer
+      shell that lie across the camera's line, its outline as seen, in uneven stretches new to
+      each snare, lit at 2.5 times the throw's light and moved at 0.15 of its speed. Half the
+      whole body's looks take it on the softest passage, none on a loud one, Snare Parts' share
+      between; its share of the outline follows the level as a part's does (ADR 0442,
+      amended). Snare Parts 0 gives the old picture to the bit. The brightest structure as
+      such (the densest part) is still not read: the throw's function has no density.
     - The tracks are in the corpus, ids 39 to 43, and Chubrub's note is a window of id 27
       (ADR 0273, amended 2026-12-17), so each fix is rendered at these moments.
     - **Open after A cast for each track went off by default (2026-12-17):** a pause clumps

@@ -2,7 +2,7 @@ import Foundation
 
 /// How much of the body the snare's throw takes on the look the director holds (ADR 0442):
 /// the whole body, as before; one side of it; a few pieces of it; or a scattered share of its
-/// particles. The owner, 2026-12-17, on Traversable Wormhole at 1:24: the snare "could scatter
+/// particles; or, on a soft passage, none, its edges lit in place of a throw. The owner, 2026-12-17, on Traversable Wormhole at 1:24: the snare "could scatter
 /// parts, highlights, swimmers away from the scene, little moments and fragments". A new draw
 /// comes with each change of look and holds until the next, from a stream of its own, so the
 /// spray's, the target's and the director's draws keep their order; it takes one number
@@ -27,6 +27,11 @@ package struct SnareParts {
     package struct Part: Equatable, Sendable {
         package var kind = Kind.whole
         package var share: Float = 1
+        /// The highlights, in place of a throw: the form's edges, the particles at its outline
+        /// as the camera sees it, in uneven stretches new to each snare, light up and barely
+        /// move, `share` of an even spread of them. Taken in place of the whole body's throw
+        /// on a soft passage, the kind left `whole`.
+        package var edges = false
 
         package static let whole = Part()
     }
@@ -42,11 +47,16 @@ package struct SnareParts {
     /// intensity over `levels`, eased.
     static let shares: ClosedRange<Float> = 0.15...0.5
     static let levels: ClosedRange<Float> = 0.05...0.5
+    /// The share of the looks that throw the whole body which light their edges instead, on the
+    /// softest passage at Snare Parts 1: none on a loud one, the lever's share between.
+    static let highlightShare: Float = 0.5
 
     /// The look's number, 0 to 1, which picks its kind by the weights at the lever's value.
     private(set) var drawn: Float = 0
-    /// Set by a measure to hold one kind whatever the look and the lever.
+    /// Set by a measure to hold one kind whatever the look and the lever, and with `pinnedEdges`
+    /// the highlights.
     var pinned: Kind?
+    var pinnedEdges = false
     private var random = SeededRandom(seed: 1)
     private var seed: UInt32?
     /// The director's count of changes of look when this last drew.
@@ -75,15 +85,33 @@ package struct SnareParts {
         return .whole
     }
 
+    /// Whether a look whose number, 0 to 1, gives the whole body at Snare Parts `lever` lights
+    /// its edges instead at the passage's `level`: the top of the whole's draws, by
+    /// `highlightShare` times the lever times how soft the passage is. Each look keeps one
+    /// number, so a look lights where the music is soft and throws where it is loud.
+    static func highlights(_ number: Float, lever: Float, level: Float) -> Bool {
+        let lever = min(max(lever, 0), 1)
+        let total = weights.reduce(Float(0)) { $0 + ($1.0 == .whole ? $1.1 : $1.1 * lever) }
+        let whole = weights.first { $0.0 == .whole }!.1 / total
+        let soft = 1 - TrackCharacter.smooth(level, levels)
+        let share = highlightShare * lever * soft
+        return share > 0 && number < whole && number >= whole * (1 - share)
+    }
+
     /// The part the snare takes now, at the passage's `level` (the director's intensity) and
     /// Snare Parts `lever`.
     func part(level: Float, lever: Float) -> Part {
         let kind = pinned ?? Self.kind(drawn, lever: lever)
-        guard kind != .whole else { return .whole }
+        let edges =
+            pinnedEdges
+            || (pinned == nil && kind == .whole
+                && Self.highlights(drawn, lever: lever, level: level))
+        guard kind != .whole || edges else { return .whole }
         let share =
             Self.shares.lowerBound
             + (Self.shares.upperBound - Self.shares.lowerBound)
             * TrackCharacter.smooth(level, Self.levels)
-        return Part(kind: kind, share: share)
+        return edges
+            ? Part(kind: .whole, share: share, edges: true) : Part(kind: kind, share: share)
     }
 }

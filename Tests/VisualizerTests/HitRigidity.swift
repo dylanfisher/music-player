@@ -24,11 +24,11 @@ import simd
 /// frames. `VISUALIZER_SNARE_SPRAY=<scheme>,<size>,<spread>,<turn in degrees>` holds the
 /// snare's spray (ADR 0430) at that draw in both runs, its files named by it too.
 /// `VISUALIZER_CORPUS_TUNE`, `name=value` pairs split by commas, sets those levers in both runs,
-/// for a lever's before and after. `VISUALIZER_SNARE_PART=<kind>` holds the part of the body
-/// the snare takes (ADR 0442) from the frame before the hit, the whole body before it, and has
-/// it take the body, not the swimmers, in both runs; the table then gives too the share of the
-/// flock thrown (moved over `thrownFloor`) and the affine share of those particles' moves
-/// alone. Past 250,000 particles the figures read an even sample of them (`measuredEvery`).
+/// for a lever's before and after. `VISUALIZER_SNARE_PART=<kind or highlights>` holds the part
+/// of the body the snare takes (ADR 0442) from the frame before the hit, the whole body before
+/// it, and has it take the body, not the swimmers, in both runs; the table then gives too the
+/// share of the flock thrown (moved over `thrownFloor`) and the affine share of those
+/// particles' moves alone. Past 250,000 particles the figures read an even sample of them (`measuredEvery`).
 extension HitStills {
     /// An answer whose move is measured: the values that make it, at 0 in the second run, and
     /// whether it starts in a step of `direction`, given whether it did in the step before.
@@ -69,11 +69,12 @@ extension HitStills {
         }
     }
 
-    /// The part `VISUALIZER_SNARE_PART` holds, nil for the director's own.
+    /// The part `VISUALIZER_SNARE_PART` holds, nil for the director's own; `highlights` holds
+    /// the whole body's kind with its edges lit in place of the throw.
     static var pinnedPart: SnareParts.Kind? {
         get throws {
             try environment["VISUALIZER_SNARE_PART"].map {
-                try #require(SnareParts.Kind(rawValue: $0), "\($0)")
+                $0 == "highlights" ? .whole : try #require(SnareParts.Kind(rawValue: $0), "\($0)")
             }
         }
     }
@@ -94,6 +95,8 @@ extension HitStills {
         render.renderer.director.heardSnare.spray.pinned = spray
         guard let part else { return }
         render.renderer.director.heardSnare.parts.pinned = hit ? part : .whole
+        render.renderer.director.heardSnare.parts.pinnedEdges =
+            hit && environment["VISUALIZER_SNARE_PART"] == "highlights"
         render.renderer.director.heardSnare.target.pinned = .body
     }
 
@@ -106,7 +109,7 @@ extension HitStills {
         let name =
             (Self.environment["VISUALIZER_RIGID_EVENT"] ?? "snare")
             + (Self.environment["VISUALIZER_SNARE_SPRAY"].map { "-" + $0 } ?? "")
-            + (part.map { "-part-" + $0.rawValue } ?? "")
+            + (Self.environment["VISUALIZER_SNARE_PART"].map { "-part-" + $0 } ?? "")
         let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_HIT_STILLS"]))
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let features: [LiveFeatures]

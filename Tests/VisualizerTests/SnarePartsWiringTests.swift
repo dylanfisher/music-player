@@ -41,11 +41,16 @@ import simd
         return made
     }
 
-    /// The positions after `frames` steps, or a few frames past the first throw, with the
-    /// director's part held to `kind` (nil for its own draw), and the lane and share it gave.
+    /// The positions and lights after `frames` steps, or a few frames past the first throw,
+    /// with the director's part held to `kind` (nil for its own draw), or to the highlights
+    /// with `edges`, and the lane and share it gave.
     static func run(
-        _ kind: SnareParts.Kind?, lever: Double = 1, twist: Double = 1, frames: Int? = nil
-    ) throws -> (first: Int?, positions: [SIMD3<Float>], lane: SIMD4<Float>, share: Float) {
+        _ kind: SnareParts.Kind?, edges: Bool = false, lever: Double = 1, twist: Double = 1,
+        frames: Int? = nil
+    ) throws -> (
+        first: Int?, positions: [SIMD3<Float>], lane: SIMD4<Float>, share: Float,
+        lights: [SIMD4<Float>]
+    ) {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 16384)
         made.tuning.silenceSwarm()
         made.tuning[.director] = 1
@@ -60,6 +65,7 @@ import simd
             // The renderer makes its director at its first directed frame.
             if frame == 1 {
                 made.director.heardSnare.parts.pinned = kind
+                made.director.heardSnare.parts.pinnedEdges = edges
                 made.director.heardSnare.target.pinned = .body
             }
             made.encodeStep(features: features(frame), dt: Self.step, on: commands)
@@ -73,7 +79,7 @@ import simd
         commands.commit()
         commands.waitUntilCompleted()
         let positions = try made.readPositions().map { SIMD3($0.x, $0.y, $0.z) }
-        return (first, positions, lane, share)
+        return (first, positions, lane, share, try made.readLights())
     }
 
     /// The share of `moves` past `floor`, and of those the mean share of their neighbours (in
@@ -166,5 +172,44 @@ import simd
         let off = try Self.run(nil, lever: 0, frames: frames)
         #expect(off.lane == .zero)
         #expect(off.positions == whole.positions, "Snare Parts 0 is not the whole body's throw")
+    }
+
+    /// The highlights light the particles at the body's outline and barely move them: the lane
+    /// holds them (4) at the director's share; under a third of the flock moves past the whole
+    /// throw's floor, against the whole's thrown share; and the particles lit past the run with
+    /// no snare lie further from the body's centre than the flock's mean.
+    @Test func theHighlightsLightTheOutlineAndBarelyMove() throws {
+        let whole = try Self.run(.whole)
+        let first = try #require(whole.first, "no throw started")
+        let frames = first + Int((SnareThrow.push / Self.step).rounded(.up)) + 3
+        let still = try Self.run(.whole, twist: 0, frames: frames)
+        let thrown = try Self.run(.whole, frames: frames)
+        let lit = try Self.run(nil, edges: true, frames: frames)
+        #expect(lit.lane.x == 4 && lit.lane.y == lit.share, "\(lit.lane)")
+        let floor =
+            0.02 * zip(thrown.positions, still.positions).map { simd_length($0 - $1) }.max()!
+        func movedShare(_ run: [SIMD3<Float>]) -> Double {
+            Double(zip(run, still.positions).filter { simd_length($0 - $1) > floor }.count)
+                / Double(run.count)
+        }
+        let (edgeMoved, wholeMoved) = (movedShare(lit.positions), movedShare(thrown.positions))
+        let center = still.positions.reduce(SIMD3<Float>.zero, +) / Float(still.positions.count)
+        func brightness(_ light: SIMD4<Float>) -> Float { max(light.x, light.y, light.z) }
+        let litIndices = still.lights.indices.filter {
+            brightness(lit.lights[$0]) > 1.5 * brightness(still.lights[$0]) + 1e-3
+        }
+        let radius = { (index: Int) in simd_length(still.positions[index] - center) }
+        let meanAll =
+            still.positions.indices.map(radius).reduce(0, +) / Float(still.positions.count)
+        let meanLit = litIndices.map(radius).reduce(0, +) / Float(max(litIndices.count, 1))
+        print(
+            String(
+                format: "highlights (share %.2f): moved %.3f against the whole's %.3f; lit %.3f, "
+                    + "their radius %.3f against %.3f",
+                lit.share, edgeMoved, wholeMoved,
+                Double(litIndices.count) / Double(still.positions.count), meanLit, meanAll))
+        #expect(edgeMoved < 0.33 * wholeMoved, "moved \(edgeMoved) of \(wholeMoved)")
+        #expect(litIndices.count > still.positions.count / 50, "\(litIndices.count) lit")
+        #expect(meanLit > 1.1 * meanAll, "lit at \(meanLit), all at \(meanAll)")
     }
 }

@@ -158,7 +158,7 @@ struct SnareThrow {
             if (u.snare.z <= 0.0) return 0.0;
             float glow = u.snare.z * min(\(lit) * snareStrength(p, identity, u), 1.0);
             if (u.stereoLight.w != 0.0) glow *= stereoHitSide(p, u.stereoLight.w, u);
-            return u.snarePart.x > 0.0 ? glow * snarePart(p, identity, u) : glow;
+            return u.snarePart.x > 0.0 ? snarePartGlow(glow, p, identity, u) : glow;
         }
 
         """
