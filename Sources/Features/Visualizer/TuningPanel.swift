@@ -203,14 +203,18 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
     /// The Actions pull-down: the settings' text both ways, Reset All Values, and every
     /// section collapsed or open.
     private func makeActions() {
-        let items: [(String, () -> Void)?] = [
+        var items: [(String, () -> Void)?] = [
             ("Copy Settings", { [weak self] in self?.copySettings() }),
             ("Paste Settings", { [weak self] in self?.pasteSettings() }),
             ("Reset All Values", { [weak self] in self?.model.resetAll() }),
             nil,
             ("Collapse All", { [weak self] in self?.openAll(false) }),
             ("Expand All", { [weak self] in self?.openAll(true) }),
+            nil,
         ]
+        items += TestScene.allCases.map { scene in
+            (scene.title, { [weak self] in self?.model.load(scene) })
+        }
         actions.addItem(withTitle: "Actions")
         for item in items {
             guard let (title, handler) = item else {

@@ -190,6 +190,15 @@ package final class TuningPanelModel {
         changed()
     }
 
+    /// Loads `scene` over the defaults, as a preset loads.
+    package func load(_ scene: TestScene) {
+        values = scene.values(keeping: values)
+        kept.current = []
+        report = []
+        save()
+        changed()
+    }
+
     /// Copy Settings' text: the changed values, then the readouts.
     package func copyText(_ readouts: TuningReadouts) -> String {
         ([Self.copyHeader] + values.lines + [readouts.summary]).joined(separator: "\n") + "\n"
