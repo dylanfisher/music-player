@@ -35,22 +35,31 @@ extension PianoForm {
     /// The places' stream's salt, apart from the draw of kinds.
     static let placeSalt: UInt32 = 0x0450_51A3
 
+    /// The formations whose notes pulse their branches: the owner, 2026-12-17, on Perälä's
+    /// cells, "the branches of this cellurlar shape could get pulsed or pushed or light up".
+    static let branching: Set<Formation> = [.cells]
+
     /// The kinds a note's character may ask for on `formation`: the look's own (`kinds(for:)`)
-    /// and the swell on every formation. On the free looks the look's own are the press and
-    /// the glint, so without the swell nearly every note there was a press.
+    /// and the swell on every formation, and the pulse on a branching one. On the free looks
+    /// the look's own are the press and the glint, so without the swell nearly every note
+    /// there was a press.
     static func characterKinds(for formation: Formation) -> [Kind] {
         let own = kinds(for: formation)
-        return own.contains(.swell) ? own : own + [.swell]
+        let swelling = own.contains(.swell) ? own : own + [.swell]
+        return branching.contains(formation) ? swelling + [.pulse] : swelling
     }
 
     /// The kind `strength`, the seconds since the last note, `gap`, and whether it came with
     /// others, `chord`, ask for among `suited`; nil for the look's turn. A chord and a soft
     /// note swell, a chord larger; a loud note on its own punches, or on a free look glints.
+    /// Where the branches pulse, each of the three pulses them, its size by the note's.
     static func kind(strength: Float, gap: Float, chord: Bool, suited: [Kind]) -> Kind? {
         func first(_ wanted: [Kind]) -> Kind? { wanted.first(where: suited.contains) }
-        if chord { return first([.swell, .press, .run]) }
-        if strength < softBelow { return first([.swell, .glint, .press]) }
-        if strength >= loudFrom && gap >= aloneSeconds { return first([.punch, .run, .glint]) }
+        if chord { return first([.pulse, .swell, .press, .run]) }
+        if strength < softBelow { return first([.pulse, .swell, .glint, .press]) }
+        if strength >= loudFrom && gap >= aloneSeconds {
+            return first([.pulse, .punch, .run, .glint])
+        }
         return nil
     }
 

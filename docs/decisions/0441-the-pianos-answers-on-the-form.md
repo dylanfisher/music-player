@@ -69,6 +69,7 @@ What differs from the rejected attempt:
 | punch | 16 u/s² × size along the normal, each particle's way turned by up to 0.8 of its own: a plume; its reach widens to 2.6 times as it goes, so it brings back what it threw | 0.07, 0.35 s | 0.35 | surfaces |
 | run | a front out from the place at 0.6 u/s, 0.04 wide, to 0.4; 10 u/s² × size along the surface away from the place ahead of the front and back behind it | to 0.67 s | 1 at the front | the helix |
 | press | 4 u/s² × size in from the side of the frame the key sits on, out and back | 0.2, 0.5 s | 0.6 | every formation |
+| pulse (2026-12-19) | a ring out from the place at 0.7 u/s, 0.06 wide, to 0.5; 6 u/s² × size along the normal by the bump's second slope, `2b² − 1`, so a branch swells as the ring passes and settles | to 0.71 s | 1 at the ring | the cells, by the note's character (ADR 0450) |
 
 Each particle takes 0.85 to 1.15 of the push by its own number (a wider spread, 0.6 to 1.4 in
 the first build, scattered the pushed part into grain), and a hit of 0.15 to 0.6 while the kind

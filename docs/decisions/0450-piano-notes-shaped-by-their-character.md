@@ -47,6 +47,20 @@ With Piano Answers above 0, the director shapes each note (`PianoFormNotes.swift
   for every note, at its diagonal place and its glint's size, as ADR 0441 measured each kind.
   On the four passages two to four kinds now come, and a note takes the
   last note's kind about half the time, where nearly every note was a press.
+- **On the cells, the pulse** (2026-12-19): the owner's note on Perälä's cells, "the
+  branches of this cellurlar shape could get pulsed or pushed or light up". There a chord, a
+  soft note and a loud note on its own each pulse the branches (`PianoForm.branching`,
+  ADR 0441's table); any other note takes the look's press and glint in turn. The look's own
+  kinds on the cells stay the press and the glint, so its draw, and every other formation's
+  answers, are as before. Piano Answers 0, and a held press on the cells, give every particle's
+  position and light the build before gave. `aPulseRunsOutOverTheCellsBranches` (32k): the
+  ring moves the branches near the place 0.012 at 0.1 s and those 0.22 to 0.32 out 0.010 at
+  0.4 s, the far flock 0.0001, affine 0.001. The 500k strips on Beethoven's Op. 74 at 59 s
+  and 199 s, the cells pinned, Piano Answers 0 against 1 (`PianoFormStrips`,
+  `VISUALIZER_PIANO_FORM_AT`): before, the glints bore dark holes through the web at the
+  notes' places; after, there are none, and small lit lumps swell along the branches' edge
+  at each note and settle. The ring itself is barely seen at that size; the owner judges it
+  live.
 - **Its size:** 0.4 to 1.05 of the glint's by its strength, in place of 0.7 to 1. Wider
   downward only: at 1.5 a punch threw its plume past where its widening pull reaches, and
   the plume stayed out (`aSwellOrAPunchMovesTheSurfaceOutAndBack`).

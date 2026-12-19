@@ -263,6 +263,36 @@ import simd
         #expect(Date().timeIntervalSince(started) < 60)
     }
 
+    /// A pulse on the cells: the lane holds it (5 × 4 plus its age), its ring moves the
+    /// branches near the place more than the far flock, an inner ring before an outer one, and
+    /// not as one sheet.
+    @Test func aPulseRunsOutOverTheCellsBranches() throws {
+        let started = Date()
+        let frames = [6, 24]
+        let on = try Self.run(.pulse, on: .cells, frames: frames, answered: true)
+        let off = try Self.run(.pulse, on: .cells, frames: frames, answered: false)
+        #expect(on.step.noteAnswers.x >= 20 && on.step.noteAnswers.x < 24, "\(on.step.noteAnswers)")
+        let place = Place(on.step, before: on.positions[0])
+        func ring(_ index: Int, _ range: ClosedRange<Float>) -> Float {
+            Self.mean(
+                place.asides.indices.filter { range.contains(simd_length(place.asides[$0])) }
+                    .map { simd_length(on.positions[index][$0] - off.positions[index][$0]) })
+        }
+        let (inner, outer, far) = (Float(0)...0.08, Float(0.22)...0.32, Float(0.5)...2)
+        let figure = Self.rigidity(on, off, at: 2)
+        Self.report(
+            String(
+                format: "pulse on the cells: inner early %.4f, outer early %.4f, outer late"
+                    + " %.4f, far %.4f; affine %.3f of an rms %.4f",
+                ring(1, inner), ring(1, outer), ring(2, outer), ring(2, far), figure.affine,
+                figure.rms))
+        #expect(ring(1, inner) > 3 * ring(1, far), "inner \(ring(1, inner))")
+        #expect(ring(2, outer) > 3 * ring(2, far), "outer \(ring(2, outer))")
+        #expect(ring(1, inner) > ring(1, outer), "inner \(ring(1, inner)), outer \(ring(1, outer))")
+        #expect(figure.affine < 0.2, "affine \(figure.affine)")
+        #expect(Date().timeIntervalSince(started) < 60)
+    }
+
     /// A phrase at the default, a note every quarter second with a chord among them (ADR 0450),
     /// 32k particles for 360 frames on the sphere, against the same run with Piano Notes at 0:
     /// nothing is NaN, the answers move the flock, and the notes' places spread in two

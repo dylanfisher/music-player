@@ -23,6 +23,9 @@ package struct PianoForm {
         case run
         /// A press on the form's side from the side of the frame its key sits on.
         case press
+        /// A ring out from the place over a cellular form's branches, lighting them and
+        /// swelling them out and back as it passes: the branches pulse, no row of holes.
+        case pulse
     }
 
     /// One look's answers.

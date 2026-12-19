@@ -22,8 +22,10 @@ import Testing
 /// `VISUALIZER_PIANO_FORM_NOISE` adds a third run's figures, the glints with Piano Notes 2%
 /// lower, the noise between two runs that part. `VISUALIZER_PIANO_FORM_KINDS`, `swell,run,1`
 /// say, holds every look to that draw; `VISUALIZER_PIANO_FORM_TUNE`, `name=value` pairs by
-/// commas, sets those levers in every run, a formation in place of the owner's say. Measures
-/// only; it changes nothing.
+/// commas, sets those levers in every run, a formation in place of the owner's say.
+/// `VISUALIZER_PIANO_FORM_AT`, `<track id>@<second>` by commas, draws those moments in place of
+/// the snapshots', each from its track's own seed at the panel's defaults and the map given,
+/// those levers set over them. Measures only; it changes nothing.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PIANO_FORM"] != nil),
     .serialized, .largeStack)
@@ -63,19 +65,42 @@ struct PianoFormStrips {
     @Test func drawThePairs() throws {
         let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_PIANO_FORM"]))
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        let folders = try #require(Self.environment["VISUALIZER_PIANO_FORM_SNAPSHOTS"])
-            .split(separator: ",").map { URL(fileURLWithPath: String($0), isDirectory: true) }
         let particles =
             Self.environment["VISUALIZER_PIANO_FORM_PARTICLES"].flatMap(Int.init) ?? 2_000_000
         let manifest = try CorpusManifest.load()
         let hash = try FeatureCache.sourceHash()
+        let tune = Self.environment["VISUALIZER_PIANO_FORM_TUNE"] ?? ""
+        // Each moment: its track, second, seed (nil for the track's own), whether the map is
+        // given, its levers and its name.
+        let moments:
+            [(
+                trackID: String, seconds: Double, seed: UInt32?, mapGiven: Bool,
+                tuning: TuningValues, name: String
+            )]
+        if let at = Self.environment["VISUALIZER_PIANO_FORM_AT"] {
+            let tuning = try SnapshotMoment.tuned(TuningValues(), tune)
+            moments = try at.split(separator: ",").map { item in
+                let parts = item.split(separator: "@").map(String.init)
+                let seconds = try #require(parts.count == 2 ? Double(parts[1]) : nil, "\(item)")
+                return (parts[0], seconds, nil, true, tuning, String(item))
+            }
+        } else {
+            moments = try #require(Self.environment["VISUALIZER_PIANO_FORM_SNAPSHOTS"])
+                .split(separator: ",").map { URL(fileURLWithPath: String($0), isDirectory: true) }
+                .map { folder in
+                    let moment = try #require(
+                        try SnapshotMoment.read(folder, manifest: manifest)?.tuned(tune),
+                        "\(folder.path)")
+                    return (
+                        moment.trackID, moment.seconds, moment.seed, moment.mapGiven,
+                        moment.tuning, "the owner's snapshot \(folder.lastPathComponent)"
+                    )
+                }
+        }
         var key = ""
         var measures = ""
         let pinned = try Self.pinned
-        for (index, folder) in folders.enumerated() {
-            let moment = try #require(
-                try SnapshotMoment.read(folder, manifest: manifest)?.tuned(
-                    Self.environment["VISUALIZER_PIANO_FORM_TUNE"] ?? ""), "\(folder.path)")
+        for (index, moment) in moments.enumerated() {
             let loaded = try CorpusRenderTests.load(
                 try manifest.tracks([moment.trackID])[0], hash: hash)
             let features = CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps)
@@ -102,7 +127,7 @@ struct PianoFormStrips {
                 tuning[.pianoAnswers] = answers
                 tuning[.pianoNotes] = amount * tuning[.pianoNotes]
                 let render = try CorpusRender(
-                    particles: particles, track: loaded.identity, seed: moment.seed,
+                    particles: particles, track: loaded.identity, seed: moment.seed ?? loaded.seed,
                     map: moment.mapGiven ? loaded.cache.map : nil, width: 960, height: 540,
                     tuning: tuning)
                 var side = Side()
@@ -165,8 +190,7 @@ struct PianoFormStrips {
             let second = Double(note) / Self.fps
             let what =
                 "\(moment.trackID) at \(String(format: "%.2f", second)) s "
-                + "(the owner's snapshot \(folder.lastPathComponent) at "
-                + "\(String(format: "%.1f", moment.seconds)) s); formation "
+                + "(\(moment.name) at \(String(format: "%.1f", moment.seconds)) s); formation "
                 + "\(after.drawn)\(pinned == nil ? "" : ", held to that draw")"
                 + ". The strip is every second frame at 120 fps from the note, "
                 + "\(notes.filter { $0 <= end }.count) notes in it, each marked.\n"

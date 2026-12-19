@@ -1025,7 +1025,14 @@ item's results:
       little; each look draws two from its formation's kinds and its notes take them in turn
       (ADR 0441). Piano Answers 0 gives the glints as they were. The run, the swell and the
       punch lost lit edge on the field and the free looks, so those take the press and the
-      glint, and the branch pulse the owner asked for on Perälä's cells is not there yet.
+      glint. The branch pulse the owner asked for on Perälä's cells: built 2026-12-19, below.
+    - **The piano's branch pulse on the cells: built, 2026-12-19 (to review).** On the cells a
+      chord, a soft note and a loud note on its own pulse the form's branches: a ring runs out
+      from the note's place over the near side at 0.7 u/s to 0.5, lighting the branches it
+      passes and pushing them out along their normal and back (the second slope of a bump, so
+      a branch swells as the ring passes and settles where it was); other notes keep the
+      look's press and glint. One more kind, the pulse (ADR 0441 and 0450, amended); on every
+      other formation nothing changes, and Piano Answers 0 gives the glints to the bit.
     - **A cast for each track off by default: built, 2026-12-17.** The panel's switch
       (`Tune.trackCast`, read by `Director.castInUse`) starts off, so the director picks from
       every formation, palette and camera move, and the key leads to its own hue; on gives the

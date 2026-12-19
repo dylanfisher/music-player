@@ -123,4 +123,29 @@ import simd
         form.step(strikes: 7, key: 66, dt: 0.1, lever: 0)
         #expect(form.kinds == .zero)
     }
+
+    /// On the cells a chord, a soft note and a loud note on its own pulse the branches; on
+    /// every other formation no note pulses, and each character asks for what it did before.
+    /// Mutation: the pulse in `characterKinds` for every formation fails the sphere's.
+    @Test func aCellularLooksNotesPulseItsBranches() {
+        let cells = PianoForm.characterKinds(for: .cells)
+        #expect(cells.contains(.pulse))
+        for (strength, gap, chord) in [(0.5, 1, true), (0.1, 1, false), (0.9, 1, false)]
+            as [(Float, Float, Bool)]
+        {
+            #expect(
+                PianoForm.kind(strength: strength, gap: gap, chord: chord, suited: cells)
+                    == .pulse)
+        }
+        #expect(PianoForm.kind(strength: 0.5, gap: 1, chord: false, suited: cells) == nil)
+        for formation in Formation.allCases where formation != .cells {
+            let suited = PianoForm.characterKinds(for: formation)
+            #expect(!suited.contains(.pulse), "\(formation)")
+        }
+        let sphere = PianoForm.characterKinds(for: .sphere)
+        #expect(PianoForm.kind(strength: 0.5, gap: 1, chord: true, suited: sphere) == .swell)
+        #expect(PianoForm.kind(strength: 0.9, gap: 1, chord: false, suited: sphere) == .punch)
+        let field = PianoForm.characterKinds(for: .field)
+        #expect(PianoForm.kind(strength: 0.9, gap: 1, chord: false, suited: field) == .glint)
+    }
 }

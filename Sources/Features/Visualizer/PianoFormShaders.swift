@@ -34,6 +34,15 @@ enum PianoFormShaders {
     static let pressReach: Float = 0.2
     static let pressPush: Float = 4
     static let pressSeconds: Float = 0.5
+    /// A pulse's ring's speed out over the branches, in u/s, its width and how far it reaches,
+    /// its push along the branches' normal at a note of size 1, its light at the ring and its
+    /// hit.
+    static let pulseSpeed: Float = 0.7
+    static let pulseWidth: Float = 0.06
+    static let pulseReach: Float = 0.5
+    static let pulsePush: Float = 6
+    static let pulseLight: Float = 1
+    static let pulseHit: Float = 0.2
     /// The share of a glint's light each kind gives at its place: the run's at its front.
     static let lights = SIMD4<Float>(0.25, 0.35, 1, 0.6)
     /// The share of a hit each kind gives what it moves, which lifts its top speed so it
@@ -132,6 +141,19 @@ enum PianoFormShaders {
                     acceleration += \(runPush) * own * size * band * near * along;
                     glow = max(glow, \(lights.z) * note.w * near);
                     hit = max(hit, \(hits.z) * size * near);
+                } else if (kind == 5u) {
+                    // A ring running out from the place over the branches: what it passes is
+                    // lit, and pushed out along its normal on the ring's flanks and in at its
+                    // middle, the second slope of a bump, so a branch swells out as the ring
+                    // passes and settles back where it was.
+                    float front = \(pulseSpeed) * age;
+                    float band = (sqrt(across) - front) / \(pulseWidth);
+                    float near = facing * exp(-band * band)
+                        * saturate(1.0 - front / \(pulseReach));
+                    acceleration += \(pulsePush) * own * size * (2.0 * band * band - 1.0) * near
+                        * normal;
+                    glow = max(glow, \(pulseLight) * note.w * near);
+                    hit = max(hit, \(pulseHit) * size * near);
                 } else {
                     // In from the side of the frame the key sits on.
                     float3 side = note.xyz - u.thrown.xyz;
