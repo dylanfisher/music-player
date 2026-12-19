@@ -1110,9 +1110,17 @@ item's results:
     sphere, is built behind Self-held (0 by default, for the owner to try live);
     slices 3 and 4 come after item 26's first two slices and item 29's first slice, and
     before item 25. Item 26's genes take each slice's levers as it lands.
-28. **Spikes, maybe for later: not started.** The owner, 2026-12-17: particles that belong to
-    a part of the sound, asymmetric attraction between populations, memory in the space, and
-    anticipation, each as a spike before anything is planned from it.
+28. **Spikes, maybe for later: anticipation and memory done, both drop as built.** The owner,
+    2026-12-17: particles that belong to a part of the sound, asymmetric attraction between
+    populations, memory in the space, and anticipation, each as a spike before anything is
+    planned from it. Anticipation (2026-12-18): the map foresees little, drop as built. Memory
+    in the space (2026-12-19, branch `spike/memory-in-space`, page
+    `docs/visualizer-spike-memory.md` there): a slow memory the flock wears and follows can't
+    be seen while it stays subtle, and at four times that it is a slow slime trail of the last
+    minute or two; a different first three minutes changes minute four through the director,
+    not the memory. Its page offers two other spikes: lasting traces of a few marked events a
+    later matching section is pulled back onto, or a memory the flock avoids. Populations
+    (spikes 1 and 2 as one) is running.
 
 29. **A slow body under fast accents: slices 1 to 3 and Accent Lift built, Slow Body 0 and
     Accent Lift 0.5 by default, the owner to try Slow Body 0.75 live.** Asked for by the
