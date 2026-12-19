@@ -31,6 +31,17 @@ import Testing
 /// `VISUALIZER_PERF_PACED_CPU_MS` adds that much CPU time to each window frame before it takes
 /// its drawable, the debug build's frame in the app (about 3 ms in the owner's journal).
 ///
+/// To put the window frames in the state of the owner's journal, frames that overlap on the GPU
+/// and a pipeline that falls refreshes behind: `VISUALIZER_PERF_PACED_EXTRA` encodes that many
+/// frames more into an offscreen target on a heavy frame's command buffer, and
+/// `VISUALIZER_PERF_PACED_BURST` makes heavy only every other run of that many frames (all of
+/// them when unset). `VISUALIZER_PERF_PACED_CAPS`, comma-separated, runs each window mode once
+/// per cap on the frames on the GPU, a semaphore taken before the drawable and signalled in the
+/// completed handler, the usual Metal pattern (3, the drawables' own limit, by default; an
+/// experiment, not the app's path). Each window run also prints the frames' intervals, how many
+/// frames were on the GPU at each commit, the refreshes the run took less its frames (dropped)
+/// and the frames over 3 refreshes (long, the journal's trigger).
+///
 /// Runs only with `VISUALIZER_PERF_PACED` set to the modes, comma-separated (all four for
 /// `all`), alone on the Mac. `VISUALIZER_PERF_STATES` (one state), `VISUALIZER_PERF_SIZES`,
 /// `VISUALIZER_PERF_HEADROOM` (16 by default here, an XDR panel at full brightness),
@@ -67,6 +78,27 @@ struct PacedFramePerfTests {
     static let cpuSeconds =
         (FlockPerfTests.environment["VISUALIZER_PERF_PACED_CPU_MS"].flatMap(Double.init) ?? 0)
         / 1000
+    /// Frames more on a heavy frame, and the runs of light and heavy frames, 0 for all heavy.
+    static let extra =
+        FlockPerfTests.environment["VISUALIZER_PERF_PACED_EXTRA"].flatMap { Int($0) } ?? 0
+    static let burst =
+        FlockPerfTests.environment["VISUALIZER_PERF_PACED_BURST"].flatMap { Int($0) } ?? 0
+    static let caps = FlockPerfTests.list("VISUALIZER_PERF_PACED_CAPS", ["3"]).compactMap {
+        Int($0)
+    }
+
+    /// Counts the frames on the GPU: up at each commit, down at each completion.
+    final class InFlight: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        func up() -> Int {
+            lock.withLock {
+                count += 1
+                return count
+            }
+        }
+        func down() { lock.withLock { count -= 1 } }
+    }
 
     /// Ticks at `rate` on a thread of its own, as the view's display link ticks `RenderLoop`: a
     /// tick while one waits is dropped, so a slow frame is followed at once by the next.
@@ -152,12 +184,11 @@ struct PacedFramePerfTests {
         }
         var report = [
             "paced \(state) 2M \(size[0])x\(size[1]) headroom \(headroom) thinning "
-                + "\(renderer.splatThinning) | mean p95 worst | over"
+                + "\(renderer.splatThinning) extra \(Self.extra) burst \(Self.burst) cpu "
+                + "\(Self.cpuSeconds * 1000) ms | mean p95 worst | over"
         ]
         for mode in chosen {
             let spans = Spans()
-            var cpu: [Double] = []
-            var waits: [Double] = []
             switch mode {
             case "serial":
                 for index in 0..<(Self.frames + 10) {
@@ -193,55 +224,16 @@ struct PacedFramePerfTests {
                 }
                 for _ in 0..<Self.inFlight { slots.wait() }
             case "window", "ticked":
-                let ticks = mode == "ticked" ? Ticks(rate: Self.rate) : nil
-                defer { ticks?.stop() }
-                let device = renderer.device
-                let (width, height) = (size[0], size[1])
-                // The test runs off main, which stays free to make the window.
-                let shown = try DispatchQueue.main.sync {
-                    try MainActor.assumeIsolated {
-                        let (window, layer) = try Self.window(device, width: width, height: height)
-                        return Shown(window: window, layer: layer)
-                    }
+                for cap in Self.caps {
+                    report += try window(
+                        mode, cap: cap, renderer: renderer, state: state, size: size,
+                        headroom: headroom, target: target, dt: dt, features: features)
                 }
-                let layer = shown.layer
-                defer {
-                    DispatchQueue.main.sync { MainActor.assumeIsolated { shown.window.close() } }
-                }
-                var last: MTLCommandBuffer?
-                for index in 0..<(Self.frames + 30) {
-                    ticks?.next()
-                    let start = CACurrentMediaTime()
-                    FlockPerfLane.hold(state, on: renderer)
-                    let heard = features()
-                    while CACurrentMediaTime() - start < Self.cpuSeconds {}
-                    let asked = CACurrentMediaTime()
-                    let next = layer.nextDrawable()
-                    let wait = CACurrentMediaTime() - asked
-                    let drawable = try #require(next)
-                    let commands = try #require(renderer.makeCommandBuffer())
-                    renderer.encodeFrame(
-                        into: drawable.texture, features: heard, dt: dt, headroom: headroom,
-                        on: commands)
-                    commands.present(drawable)
-                    let kept = index >= 30
-                    Self.record(commands, into: kept ? spans : nil, freeing: nil)
-                    commands.commit()
-                    last = commands
-                    if kept {
-                        cpu.append(CACurrentMediaTime() - start - wait)
-                        waits.append(wait)
-                    }
-                }
-                last?.waitUntilCompleted()
+                continue
             default:
                 Issue.record("no mode \(mode)")
             }
             report += Self.rows(spans.all).map { FramePartsPerfTests.row("\(mode) \($0.0)", $0.1) }
-            if !cpu.isEmpty {
-                report.append(FramePartsPerfTests.row("\(mode) own cpu", cpu))
-                report.append(FramePartsPerfTests.row("\(mode) drawable wait", waits))
-            }
         }
         for line in report { print("paced " + line) }
         try FileManager.default.createDirectory(
@@ -249,6 +241,100 @@ struct PacedFramePerfTests {
         try report.joined(separator: "\n").write(
             to: FlockPerfTests.outputFolder.appendingPathComponent("paced-\(modes).txt"),
             atomically: true, encoding: .utf8)
+    }
+
+    /// One run of `mode`, `window` or `ticked`, at most `cap` frames on the GPU, and its rows.
+    func window(
+        _ mode: String, cap: Int, renderer: FlockRenderer, state: String, size: [Int],
+        headroom: Float, target: MTLTexture, dt: Float, features: () -> LiveFeatures
+    ) throws -> [String] {
+        let spans = Spans()
+        var cpu: [Double] = []
+        var waits: [Double] = []
+        var capWaits: [Double] = []
+        var starts: [Double] = []
+        var depths: [Int] = []
+        let inFlight = InFlight()
+        let capped = cap < Self.inFlight
+        let slots = DispatchSemaphore(value: 0)
+        for _ in 0..<cap { slots.signal() }
+        let ticks = mode == "ticked" ? Ticks(rate: Self.rate) : nil
+        defer { ticks?.stop() }
+        let device = renderer.device
+        let (width, height) = (size[0], size[1])
+        // The test runs off main, which stays free to make the window.
+        let shown = try DispatchQueue.main.sync {
+            try MainActor.assumeIsolated {
+                let (window, layer) = try Self.window(device, width: width, height: height)
+                return Shown(window: window, layer: layer)
+            }
+        }
+        let layer = shown.layer
+        defer {
+            DispatchQueue.main.sync { MainActor.assumeIsolated { shown.window.close() } }
+        }
+        var last: MTLCommandBuffer?
+        for index in 0..<(Self.frames + 30) {
+            ticks?.next()
+            let start = CACurrentMediaTime()
+            FlockPerfLane.hold(state, on: renderer)
+            let heard = features()
+            while CACurrentMediaTime() - start < Self.cpuSeconds {}
+            let held = CACurrentMediaTime()
+            if capped { slots.wait() }
+            let asked = CACurrentMediaTime()
+            let next = layer.nextDrawable()
+            let wait = CACurrentMediaTime() - asked
+            let drawable = try #require(next)
+            let commands = try #require(renderer.makeCommandBuffer())
+            let heavy = Self.burst == 0 || (index / Self.burst) % 2 == 1
+            for _ in 0..<(heavy ? Self.extra : 0) {
+                renderer.encodeFrame(
+                    into: target, features: heard, dt: dt, headroom: headroom, on: commands)
+            }
+            renderer.encodeFrame(
+                into: drawable.texture, features: heard, dt: dt, headroom: headroom,
+                on: commands)
+            commands.present(drawable)
+            let kept = index >= 30
+            commands.addCompletedHandler { done in
+                if kept { spans.add(Span(start: done.gpuStartTime, end: done.gpuEndTime)) }
+                inFlight.down()
+                if capped { slots.signal() }
+            }
+            let depth = inFlight.up()
+            commands.commit()
+            last = commands
+            if kept {
+                cpu.append(CACurrentMediaTime() - start - wait - (asked - held))
+                waits.append(wait)
+                capWaits.append(asked - held)
+                starts.append(start)
+                depths.append(depth)
+            }
+        }
+        last?.waitUntilCompleted()
+        // Every handler run, so the semaphore isn't freed below the value it was made with.
+        if capped {
+            for _ in 0..<cap { slots.wait() }
+            for _ in 0..<cap { slots.signal() }
+        }
+        let label = "\(mode) cap \(capped ? String(cap) : "-")"
+        let nominal = 1 / Self.rate
+        let intervals = zip(starts.dropFirst(), starts).map { $0 - $1 }
+        let dropped = Int((intervals.reduce(0, +) / nominal).rounded()) - intervals.count
+        let long = intervals.filter { $0 > 3 * nominal }.count
+        let histogram = (1...Self.inFlight + 1).map { n in
+            "\(n): \(depths.filter { $0 == n }.count)"
+        }
+        return Self.rows(spans.all).map { FramePartsPerfTests.row("\(label) \($0.0)", $0.1) } + [
+            FramePartsPerfTests.row("\(label) interval", intervals),
+            FramePartsPerfTests.row("\(label) own cpu", cpu),
+            FramePartsPerfTests.row("\(label) drawable wait", waits),
+            FramePartsPerfTests.row("\(label) cap wait", capWaits),
+            "\(label) in flight at commit \(histogram.joined(separator: ", ")); dropped "
+                + "\(dropped) of \(intervals.count), long \(long)",
+        ]
     }
 
     /// The window and its layer, used off main: `nextDrawable` may be called on any thread.

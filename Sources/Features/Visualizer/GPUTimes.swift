@@ -1,26 +1,47 @@
 import Foundation
 
 /// The GPU time of the last frame, which a command buffer's completion handler records on a
-/// Metal thread and the tuning panel reads on the main one. `lock` guards `last`, its only
-/// state, so it's safe to share.
+/// Metal thread and the tuning panel reads on the main one, and how many frames are on the GPU.
+/// `lock` guards its state, so it's safe to share.
 final class GPUTimes: @unchecked Sendable {
-    private let lock = NSLock()
-    private var last: (seconds: Double, at: Double)?
+    /// A frame's GPU span, from its start to its end; the part of it after the frame before
+    /// had ended, its own (ADR 0423), which is the span unless frames overlap; and when its
+    /// completion was heard.
+    struct Sample {
+        var seconds: Double
+        var own: Double
+        var at: Double
+    }
 
-    /// Records a frame of `seconds`, finished at `at` on the clock the view's frames use.
-    func record(_ seconds: Double, at: Double) {
-        lock.lock()
-        last = (seconds, at)
-        lock.unlock()
+    private let lock = NSLock()
+    private var last: Sample?
+    private var lastEnd: Double?
+    private var inFlight = 0
+
+    /// Counts a frame about to be committed, and returns how many are then on the GPU, it
+    /// among them; each is counted off when `record` hears it complete.
+    func committing() -> Int {
+        lock.withLock {
+            inFlight += 1
+            return inFlight
+        }
+    }
+
+    /// Records a frame that ran on the GPU from `start` to `end`, heard complete at `at` on the
+    /// clock the view's frames use.
+    func record(start: Double, end: Double, at: Double) {
+        lock.withLock {
+            inFlight -= 1
+            last = Sample(seconds: end - start, own: end - max(start, lastEnd ?? start), at: at)
+            lastEnd = end
+        }
     }
 
     var seconds: Double? { sample?.seconds }
 
-    /// The last frame's time and when it finished.
-    var sample: (seconds: Double, at: Double)? {
-        lock.lock()
-        defer { lock.unlock() }
-        return last
+    /// The last frame's times.
+    var sample: Sample? {
+        lock.withLock { last }
     }
 }
 

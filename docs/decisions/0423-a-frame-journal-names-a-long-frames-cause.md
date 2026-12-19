@@ -42,10 +42,16 @@ frame the owner picked, not the seconds before a stall.
 
 The unified log (category `Choreography`) and the file show each dump: a line per entry, its
 time before the long frame in seconds, so what came just before the stall is at the bottom.
-A frame's line reads `frame <interval> ms, own cpu <ms>, wait <ms>, gpu <ms>, thinning <n>,
-<count> particles, headroom <h>, look <n>`; own cpu is the CPU time less the drawable wait
-(amended 2026-12-19: the line printed the CPU time with the wait in it, which read as a CPU
-stall when the frame was waiting on the screen or the GPU).
+A frame's line reads `frame <interval> ms, own cpu <ms>, wait <ms>, gpu <ms>, own gpu <ms>,
+in flight <n>, thinning <n>, <count> particles, headroom <h>, look <n>`; own cpu is the CPU time
+less the drawable wait (amended 2026-12-19: the line printed the CPU time with the wait in it,
+which read as a CPU stall when the frame was waiting on the screen or the GPU).
+
+Amended 2026-12-19, again: `gpu`, the span `gpuEndTime - gpuStartTime`, counts the time a frame
+sat behind the one before when frames overlap (the app commits without waiting); `own gpu` is
+the end less the later of the start and the frame before's end, and `in flight` the frames on
+the GPU at its commit, itself among them. Snapshots have them as `gpuOwnMilliseconds` and
+`inFlight` in `frame.conditions`.
 
 ## Consequences
 

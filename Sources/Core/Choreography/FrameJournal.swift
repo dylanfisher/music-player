@@ -11,13 +11,17 @@ private let logger = moduleLogger()
 /// grew, a capture, a steer kernel that became ready or failed.
 package struct FrameJournal: Sendable {
     /// What a frame did: the seconds since the frame before, its CPU time from its start to its
-    /// commit, its wait for a drawable, the GPU's time of the last frame it reported, nil before
-    /// one, and what it drew with.
+    /// commit, its wait for a drawable, the GPU's span of the last frame it reported and the
+    /// part of it after the frame before had ended (its own), each nil before one, how many
+    /// frames were on the GPU when it was committed, itself among them, nil if it wasn't, and
+    /// what it drew with.
     package struct Frame: Equatable, Sendable {
         package var interval: Double
         package var cpu: Double
         package var drawableWait: Double
         package var gpu: Double?
+        package var gpuOwn: Double?
+        package var inFlight: Int?
         package var thinning: Int
         package var particles: Int
         package var headroom: Float
@@ -25,11 +29,12 @@ package struct FrameJournal: Sendable {
         package var look: Int
 
         package init(
-            interval: Double, cpu: Double, drawableWait: Double, gpu: Double?, thinning: Int,
-            particles: Int, headroom: Float, look: Int
+            interval: Double, cpu: Double, drawableWait: Double, gpu: Double?, gpuOwn: Double?,
+            inFlight: Int?, thinning: Int, particles: Int, headroom: Float, look: Int
         ) {
             (self.interval, self.cpu, self.drawableWait) = (interval, cpu, drawableWait)
-            (self.gpu, self.thinning, self.particles) = (gpu, thinning, particles)
+            (self.gpu, self.gpuOwn, self.inFlight) = (gpu, gpuOwn, inFlight)
+            (self.thinning, self.particles) = (thinning, particles)
             (self.headroom, self.look) = (headroom, look)
         }
     }
@@ -108,18 +113,22 @@ package struct FrameJournal: Sendable {
     /// `entries`, a dump ending at `end`, as lines: each entry's time before the end, a frame's
     /// times in milliseconds and what it drew with, an event's name and values. A frame's CPU
     /// time is printed less its drawable wait, which is beside it: the wait is the screen's or
-    /// the GPU's, not the frame's own work.
+    /// the GPU's, not the frame's own work. Its GPU span is printed beside its own GPU time:
+    /// with frames overlapping, the span holds the wait behind the frame before.
     package static func text(_ entries: [Stamped], end: Double) -> String {
         entries.map { stamped in
             let ago = String(format: "%7.3f s ", stamped.time - end)
             switch stamped.entry {
             case .frame(let f):
+                let ms = { (seconds: Double?) in
+                    seconds.map { String(format: "%.1f", $0 * 1000) } ?? "-"
+                }
                 return ago
                     + String(
-                        format: "frame %.1f ms, own cpu %.1f, wait %.1f, gpu %@, thinning %d, "
-                            + "%d particles, headroom %.2f, look %d",
+                        format: "frame %.1f ms, own cpu %.1f, wait %.1f, gpu %@, own gpu %@, "
+                            + "in flight %@, thinning %d, %d particles, headroom %.2f, look %d",
                         f.interval * 1000, (f.cpu - f.drawableWait) * 1000, f.drawableWait * 1000,
-                        f.gpu.map { String(format: "%.1f", $0 * 1000) } ?? "-", f.thinning,
+                        ms(f.gpu), ms(f.gpuOwn), f.inFlight.map(String.init) ?? "-", f.thinning,
                         f.particles, f.headroom, f.look)
             case .event(let event):
                 return ago + description(event)

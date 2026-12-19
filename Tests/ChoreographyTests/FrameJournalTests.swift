@@ -11,8 +11,8 @@ import Testing
 
     private static func frame(_ interval: Double, look: Int = 0) -> FrameJournal.Frame {
         FrameJournal.Frame(
-            interval: interval, cpu: 0.003, drawableWait: 0.0005, gpu: 0.006, thinning: 1,
-            particles: 4_000_000, headroom: 3.2, look: look)
+            interval: interval, cpu: 0.003, drawableWait: 0.0005, gpu: 0.006, gpuOwn: 0.0045,
+            inFlight: 2, thinning: 1, particles: 4_000_000, headroom: 3.2, look: look)
     }
 
     /// Runs `seconds` of frames at the screen's interval from `start`, returning the dumps
@@ -90,8 +90,8 @@ import Testing
         #expect(text.contains("thinning 1 to 2"))
         #expect(
             text.hasSuffix(
-                "  0.000 s frame 300.0 ms, own cpu 2.5, wait 0.5, gpu 6.0, thinning 1, "
-                    + "4000000 particles, headroom 3.20, look 4"))
+                "  0.000 s frame 300.0 ms, own cpu 2.5, wait 0.5, gpu 6.0, own gpu 4.5, "
+                    + "in flight 2, thinning 1, 4000000 particles, headroom 3.20, look 4"))
     }
 
     /// The development build's file only grows: a second dump is appended after the first.

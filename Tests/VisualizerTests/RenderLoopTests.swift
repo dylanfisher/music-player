@@ -461,4 +461,21 @@ final class DirectorFrames: RenderBody, @unchecked Sendable {
         #expect(framesThread)
         #expect(size - used >= size / 2, "\(used) bytes used of \(size)")
     }
+
+    /// A frame's own GPU time leaves out the part of its span spent while the frame before was
+    /// still on the GPU (ADR 0423), and the count in flight goes up at each commit and down at
+    /// each completion. Fails if own is the span, or a completion isn't counted off.
+    @Test func aFramesOwnGPUTimeLeavesOutTheFrameBefore() throws {
+        let times = GPUTimes()
+        #expect(times.committing() == 1)
+        #expect(times.committing() == 2)
+        times.record(start: 10.000, end: 10.005, at: 10.006)
+        times.record(start: 10.003, end: 10.014, at: 10.015)
+        let sample = try #require(times.sample)
+        #expect(abs(sample.seconds - 0.011) < 1e-9)
+        #expect(abs(sample.own - 0.009) < 1e-9)
+        #expect(times.committing() == 1)
+        times.record(start: 10.020, end: 10.024, at: 10.025)
+        #expect(abs((times.sample?.own ?? 0) - 0.004) < 1e-9)
+    }
 }

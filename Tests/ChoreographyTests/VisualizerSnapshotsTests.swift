@@ -38,10 +38,10 @@ import Testing
     private static var conditions: VisualizerSnapshot.Conditions {
         var conditions = VisualizerSnapshot.Conditions(
             framesPerSecond: 120, cpuMilliseconds: 2.5, drawableWaitMilliseconds: 0.25,
-            gpuMilliseconds: nil, thinningChanges: 2, thinningSeconds: 14, steerKernel: "field",
-            readyKernels: 9, accents: true, mapSeconds: 30, particlesSet: false,
-            thermalState: "nominal", lowPower: false, loadAverage: [3.5, 2, 1.25],
-            debugBuild: true)
+            gpuMilliseconds: nil, gpuOwnMilliseconds: nil, inFlight: 2, thinningChanges: 2,
+            thinningSeconds: 14, steerKernel: "field", readyKernels: 9, accents: true,
+            mapSeconds: 30, particlesSet: false, thermalState: "nominal", lowPower: false,
+            loadAverage: [3.5, 2, 1.25], debugBuild: true)
         conditions.paused = false
         conditions.screenChanges = 4
         return conditions

@@ -117,7 +117,10 @@ final class FlockFrames: RenderBody {
     private var mapArrived = RecentTimes()
     private var cpuSeconds: Double?
     private var drawableWait: Double?
-    private var gpuSeconds: Double?
+    private var gpuSample: GPUTimes.Sample?
+    /// How many frames were on the GPU when the last frame was committed, it among them, nil
+    /// if it took no drawable.
+    private var inFlight: Int?
     /// The last seconds of frames and what happened between them, dumped to `frameLog` after
     /// a long frame (ADR 0423); and what the journal last heard, so it notes only changes.
     private var journal = FrameJournal()
@@ -272,8 +275,8 @@ final class FlockFrames: RenderBody {
         renderer.director.audition(audition)
         if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
         let sample = gpuTimes.sample
-        gpuSeconds = sample?.seconds
-        model.observe(sample: sample, nominal: nominal, now: now)
+        gpuSample = sample
+        model.observe(sample: sample.map { ($0.seconds, $0.at) }, nominal: nominal, now: now)
         if model.scale.splatThinning != renderer.splatThinning {
             thinningChanged.record(now)
             journal.record(
@@ -289,6 +292,7 @@ final class FlockFrames: RenderBody {
         let next = drawableLock.withLock { layer?.nextDrawable() }
         drawableWait = CACurrentMediaTime() - asked
         guard let drawable = next, let commands = renderer.makeCommandBuffer() else {
+            inFlight = nil
             return report(now: now, panel: panelShown)
         }
         let capture = startCapture(width: drawable.texture.width, height: drawable.texture.height)
@@ -303,8 +307,9 @@ final class FlockFrames: RenderBody {
         commands.present(drawable)
         let times = gpuTimes
         commands.addCompletedHandler { done in
-            times.record(done.gpuEndTime - done.gpuStartTime, at: CACurrentMediaTime())
+            times.record(start: done.gpuStartTime, end: done.gpuEndTime, at: CACurrentMediaTime())
         }
+        inFlight = times.committing()
         commands.commit()
         return report(now: now, panel: panelShown)
     }
@@ -338,7 +343,8 @@ final class FlockFrames: RenderBody {
         guard let last = lastFrameAt else { return }
         let frame = FrameJournal.Frame(
             interval: now - last, cpu: cpuSeconds ?? 0, drawableWait: drawableWait ?? 0,
-            gpu: gpuSeconds, thinning: renderer.splatThinning, particles: renderer.particleCount,
+            gpu: gpuSample?.seconds, gpuOwn: gpuSample?.own, inFlight: inFlight,
+            thinning: renderer.splatThinning, particles: renderer.particleCount,
             headroom: headroom, look: journaledLook)
         guard let dump = journal.record(frame, at: now, nominal: nominal) else { return }
         frameLog.dump(dump, end: now)
@@ -357,7 +363,8 @@ final class FlockFrames: RenderBody {
         return VisualizerSnapshot.Conditions(
             framesPerSecond: framesPerSecond, cpuMilliseconds: cpuSeconds.map { $0 * 1000 },
             drawableWaitMilliseconds: drawableWait.map { $0 * 1000 },
-            gpuMilliseconds: gpuTimes.seconds.map { $0 * 1000 },
+            gpuMilliseconds: gpuSample.map { $0.seconds * 1000 },
+            gpuOwnMilliseconds: gpuSample.map { $0.own * 1000 }, inFlight: inFlight,
             thinningChanges: thinningChanged.count(now: now),
             thinningSeconds: thinningChanged.secondsSince(now: now),
             steerKernel: renderer.snapshotSteerKernel,

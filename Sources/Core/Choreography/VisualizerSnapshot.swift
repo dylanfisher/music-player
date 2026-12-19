@@ -138,8 +138,10 @@ package struct VisualizerSnapshot: Codable, Equatable, Sendable {
 
     /// What the frames and the Mac were doing around a snapshot's frame (ADR 0410), for a
     /// stutter or a soft frame the owner saw. The frames': the screen's rate; the frame
-    /// before's CPU time, from its start to its commit, this frame's wait for its drawable and
-    /// the GPU's time of the last frame it reported, each nil before there is one; how often
+    /// before's CPU time, from its start to its commit, this frame's wait for its drawable, the
+    /// GPU's span of the last frame it reported and the part of it after the frame before had
+    /// ended (its own; ADR 0423), each nil before there is one, and how many frames were on the
+    /// GPU when the frame before was committed, itself among them; how often
     /// the density field's thinning changed in the last `RecentTimes.windowSeconds` and how
     /// long since it last did; the steer kernel the frame stepped with and how many are ready;
     /// whether the frame drew the HDR accents; how long since a map or its layers last arrived;
@@ -153,6 +155,8 @@ package struct VisualizerSnapshot: Codable, Equatable, Sendable {
         package var cpuMilliseconds: Double?
         package var drawableWaitMilliseconds: Double?
         package var gpuMilliseconds: Double?
+        package var gpuOwnMilliseconds: Double?
+        package var inFlight: Int?
         package var thinningChanges: Int
         package var thinningSeconds: Double?
         package var steerKernel: String
@@ -170,14 +174,15 @@ package struct VisualizerSnapshot: Codable, Equatable, Sendable {
 
         package init(
             framesPerSecond: Int, cpuMilliseconds: Double?, drawableWaitMilliseconds: Double?,
-            gpuMilliseconds: Double?, thinningChanges: Int, thinningSeconds: Double?,
-            steerKernel: String, readyKernels: Int, accents: Bool, mapSeconds: Double?,
-            particlesSet: Bool, thermalState: String, lowPower: Bool, loadAverage: [Double],
-            debugBuild: Bool
+            gpuMilliseconds: Double?, gpuOwnMilliseconds: Double?, inFlight: Int?,
+            thinningChanges: Int, thinningSeconds: Double?, steerKernel: String,
+            readyKernels: Int, accents: Bool, mapSeconds: Double?, particlesSet: Bool,
+            thermalState: String, lowPower: Bool, loadAverage: [Double], debugBuild: Bool
         ) {
             (self.framesPerSecond, self.cpuMilliseconds) = (framesPerSecond, cpuMilliseconds)
             self.drawableWaitMilliseconds = drawableWaitMilliseconds
-            self.gpuMilliseconds = gpuMilliseconds
+            (self.gpuMilliseconds, self.gpuOwnMilliseconds) = (gpuMilliseconds, gpuOwnMilliseconds)
+            self.inFlight = inFlight
             (self.thinningChanges, self.thinningSeconds) = (thinningChanges, thinningSeconds)
             (self.steerKernel, self.readyKernels) = (steerKernel, readyKernels)
             (self.accents, self.mapSeconds, self.particlesSet) = (accents, mapSeconds, particlesSet)
