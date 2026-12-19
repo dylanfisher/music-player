@@ -152,9 +152,21 @@ longer crosses the band. Its other checks still hold.
 
 ## Not done
 
-- The comeback's two-beat cap on a change of look, below ADR 0439's floor: the look's slice.
-- The opening's stream leak above: its own fix, which redraws hard tracks' cuts after an
-  opening.
 - The creep pattern's back-and-forth steps: a reversal is two moves; whether hard music's
   patterns should ease through their views is a question for the owner.
 - The GPU time at 2 million particles on the lattice, 10 to 12 ms on this Mac: the perf lane.
+
+## Done after
+
+- **The opening's stream leak** (78eaee7d): an opening's move draws its bars before the swap,
+  from its own stream; `OpeningMovesTests.anOpeningsMoveLeavesTheCutsStreamAlone` holds the
+  cuts' next draws to those of a run with no move, over 8 seeds.
+- **The comeback's change of look**: the cap was two beats on every change while the comeback
+  stood over 0.5, applied each frame, so a change already easing sped up when the comeback came
+  and a floored change ran under ADR 0439's floor. With Look Ease over 0, a floored change that
+  starts in a comeback lasts the floor, set as it starts (`LookEase.comebackLength`), and no
+  frame's cap retimes it (`LookEase.comebackCap`); a burst, a drop's move and N keep the two
+  beats. At Look Ease 0 every change keeps the old cap.
+  `LookEaseTests.aComebacksChangeKeepsTheFloor`.
+- **The glide with the director off**: the rig's inputs take Camera Glide 0 with no direction,
+  so the panel's camera is the old one (rule 2). `CameraGlideTests.theDirectorOffHasNoGlide`.

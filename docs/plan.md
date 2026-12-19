@@ -615,10 +615,15 @@ item's results:
     164b1720), the build, backbeat and riff rows (ADR 0365, ca785979), and a move as one turn
     (ADR 0446): the view glides after its parts (Camera Glide 0.3 s), so a framing's swing
     across its taper band and a move that starts as another ends turn the view once, and
-    ordinary moves last at least Camera Pace (4 s, directed). Open: audition keys, the riff row
-    on real music (it never fires on the corpus), the plan details ADR 0343 lists as waiting,
-    and from ADR 0446 the opening's moves drawing from the cuts' stream, the creep pattern's
-    reversals and the comeback's two-beat change of look.
+    ordinary moves last at least Camera Pace (4 s, directed). After it (ADR 0446's "Done
+    after"): the opening's moves draw from their own stream (78eaee7d), a comeback's change of
+    look keeps Look Ease's floor at one pace, and the glide is off with the director off. Open:
+    audition keys (`k`, `x` and a marks file, an AGENTS.md clause from the owner), the riff row
+    on real music (it never fires on the corpus), the creep pattern's reversals (the owner's
+    question, ADR 0446), and ADR 0343's waiting details: the large moves' budget (nothing plays
+    them), a jump's size from the surprise (which size it sets is open), a paced move started
+    just before a drop's preparation (ADR 0343's "Done after"), the layers' entrances, a live
+    plan without a map.
 16. **99w2 to 99w4, stereo and voice: landed, with a weak result.** The stereo feed
     (9895bfd5), the centre mask (ADR 0320, eae16cb0), stereo visuals (650108e6), the voice
     figure (ADR 0321, 1c57a966), the stereo sides as a force (ADR 0322, d499d038, left off by
@@ -1507,8 +1512,6 @@ Open from the night of 2026-12-17 to 18, none of it blocking:
   Finding it is a slice of its own; the test's bound stays.
 - **Hits that travel** (ADR 0445): a blind judge preferred the old kick in three of four
   pairs, so it lands at 0 for the owner to try at 1 live. Snare and piano wait on that.
-- **A comeback's change of look** takes two beats and skips ADR 0439's floor.
-- **The camera's glide** smooths the view with the director off as well.
 - **The lattice** costs 10 to 12 ms a frame on the GPU, the dropped frames in round 4's
   snapshots: perf work for `mbp2021`.
 - **`mbp2021`** is behind Tailscale's SSH check since 8b12307f; nothing after eca01947 is

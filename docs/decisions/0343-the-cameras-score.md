@@ -67,13 +67,26 @@ and then takes the plan's, so every other draw is the same as without a plan.
 
 - **The budget for the large moves** (the pass through the flock, the turn over the pole, the roll,
   the lens move, once or twice a song on the top-ranked moments): those moves are rows only
-  (`ShotMove`); nothing plays them yet, and the score has no `cameraMove` slots.
-- **The bar before a drop gets the build's hold** and the build row: ADR 0319's build row waits on
-  the drop's anchor.
+  (`ShotMove`); nothing plays them yet, and the score has no `cameraMove` slots. A budget waits
+  on a move to count.
+- **A paced move started just before a drop's preparation** can run into the bars before the
+  drop: the cuts learn the drop's time only once the preparation starts (`Leads.toDrop`). Not
+  seen on the corpus tracks measured below.
 - **The jumps start when the kick enters, the 16ths when the hats do**: the deep map has no layers
   (99v0c).
-- **The size of a jump follows the deep map's surprise**: not read.
+- **The size of a jump follows the deep map's surprise**: not read, and which size it sets (the
+  shot's size, the turn's, or the distance's) is the owner's.
 - **A cold stop's hold**: a cut ending lays nothing; a hard track plays to its last beat.
 - **Without a map, the same rules live from the section finder**: the live sections have no
   roles.
 - **A returning section's mirrored side**: the plan has no opening shot yet; only the size.
+
+## Done after
+
+- **The bar before a drop gets the build's hold**: built by ADR 0365. Hard music's build row
+  counts back to the planned drop and holds its last beat, handing the drop's move the frame;
+  on other music no move starts once the flock prepares for the drop (rule 8's hold,
+  `CameraCuts.preparing`). Measured on 2026-12-19 with `CameraStepsMeasure` on Caspa's Louder
+  (drops at 55.0 and 192.4 s) and Daft Punk's One More Time (93.5 s), both medium tier: through
+  the two bars before each drop the move layer stands still (no tween, no cut) and the view
+  turns only by the look's orbit, 0.018 to 0.027 rad/s mean, p95 0.09 to 0.11.
