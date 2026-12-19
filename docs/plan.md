@@ -1255,7 +1255,14 @@ item's results:
     but on today's grid force the populations don't part: one cloud in three tints, the
     centres apart by 0.30 of their spread at most and mixed again within 3 s. Change, don't
     build as is: each population needs a place of its own, a target or bound per species that
-    the matrix moves, before the matrix can show.
+    the matrix moves, before the matrix can show. Second step (2026-12-19, branch
+    `spike/populations-2`, the same page): three centres the layers move, a soft pull to each
+    in the populations' own kernel, lever 0 bit-exact. The populations part into two or three
+    bodies while layers play, apart 1.0 to 2.4 (0.30 before), for as long as they play, and an
+    entrance or exit changes who is where; bass and drums alone stay lobes (0.74 to 0.89).
+    Gathered hard the bodies read as neat tinted balls, which is drawn, not organic; lit share
+    falls 5 to 6% on two tracks. The owner decides: build after a pass that softens the bodies
+    and lets a silent population go faster, or drop.
 
 29. **A slow body under fast accents: slices 1 to 3 and Accent Lift built, Slow Body 0 and
     Accent Lift 0.5 by default, the owner to try Slow Body 0.75 live.** Asked for by the
