@@ -685,8 +685,28 @@ item's results:
     close, which the floor lets in while the counted fog is under 0.55 ("Incandescent" at
     13:31, shells easing to a helix: unchanged, as the owner once asked for the calm haze from
     inside); and a takeover's haze after a burst's scatter, as at Archangel's 2:29.
-19. **Performance pass: not started** as a pass; item 1's lane is measuring and fixing
-    (baseline and bisect above, ADR 0378).
+19. **Performance pass: first step landed** (item 1's lane: baseline and bisect above, ADR
+    0378). A frame's parts at 2M, hard, 1728 x 1056, headroom 4, primary Mac, ms mean / p95 /
+    worst, none over 8.33 (`FramePartsPerfTests`, `VISUALIZER_PERF_PARTS`; release is
+    `swift test -c release -Xswiftc -enable-testing`):
+
+    | Part | Debug | Release |
+    |---|---|---|
+    | Live analysis (`ANALYSIS_PERF`) | 1.28 / 1.75 / 2.02 | 0.05 / 0.07 / 0.10 |
+    | `encodeFrame`, before 5344a0d4 | 1.44 / 1.54 / 2.92 | 0.15 / 0.17 / 0.29 |
+    | `encodeFrame`, after | 0.81 / 0.93 / 2.27 | 0.15 / 0.18 / 0.30 |
+    | `makeUniforms` | 0.53 / 0.63 / 2.20 | 0.08 / 0.08 / 0.14 |
+    | `Director.step` | 0.29 / 0.39 / 1.94 | 0.04 / 0.04 / 0.10 |
+    | Panel report | 0.01 / 0.01 / 0.10 | 0.01 / 0.01 / 0.06 |
+    | Frame outside encode, panel open | 0.02 / 0.02 / 0.05 | 0.01 / 0.01 / 0.02 |
+
+    The live focus figure was half the debug encode (5344a0d4, buffer loops, exact). The rest is
+    spread over the trackers and the director; release CPU is 0.2 ms. GPU, release, headroom
+    8.33, thinning 4: 2.0 to 2.9 ms mean at 1728 x 1056 and 2.2 to 2.9 at 3456 x 2234 (hard,
+    calm, cells, shape, helix), worst 3.2, none over; steer 1.1 to 1.7, the particles' tiles
+    0.5 to 0.7, tone 0.1 to 0.45, calm's slow trails 0.5 at 3456. The journal's `cpu` holds the
+    drawable wait. Optimising Analysis, Choreography and Visualizer in a debug build would take
+    about 1.9 ms off its CPU frame (the owner's decision).
 20. **Landing: not started.** The branch is not on main. The full gate passed end to end at
     0e06f3ce (2026-12-15); the branch has commits since, so the gate runs once more just before
     it lands.
