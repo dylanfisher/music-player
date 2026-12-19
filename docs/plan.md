@@ -1258,6 +1258,20 @@ beat, then land them on the event), or answer a stop itself with stillness. The 
 found that the four corpus tracks with no grid get no beat at all, their cached maps'
 `beats` and `beatSpans` being nil; whether that is right is not checked.
 
+**A sweep of 2026-12-18's new defaults over the corpus found no regression** (six tracks,
+one 30 s passage each at 500k, every new lever at 0 against the defaults; the tool is
+`CorpusFull` with `VISUALIZER_CORPUS_FROM` and `VISUALIZER_CORPUS_PARTICLES`). Fog,
+contrast, framing and GPU time held. The one flag, Incandescent at 120 to 150 s with a
+median lit share 30% lower, was the measure and not the picture: the passage has a dim
+state and a bright one, each as bright in both runs, and the camera floor's pull-back
+between them came 0.7 s later, which moved the median across the gap (mean lit -1%). The
+evolving style moved no light gene there by more than a few percent, so no light floor was
+built. Judge such passages on mean lit with p10 and p25, not a 30 s median, and rerun once
+before blaming a lever for under 10%: two runs at the same settings differ by up to 11% in
+a 3 s bin, the GPU's twice-a-second reach and fog count being skipped while the last is
+still out (`CameraFloor.countSeconds`). Not covered: camera turning speed, a second
+passage a track, and Harry Hunt's dip at 38 to 47 s, which follows Kept Looks' picks.
+
 Open from the night of 2026-12-17 to 18, none of it blocking:
 - **The pinned and rebuilt kernels differ on loud frames.** `aPinnedKernelStepsLoudMusicAsTheRebuiltOne`
   reads frame 60 alone and holds 1 half-float unit there with the camera's glide pinned to 0
