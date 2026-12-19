@@ -1261,8 +1261,9 @@ item's results:
     bodies while layers play, apart 1.0 to 2.4 (0.30 before), for as long as they play, and an
     entrance or exit changes who is where; bass and drums alone stay lobes (0.74 to 0.89).
     Gathered hard the bodies read as neat tinted balls, which is drawn, not organic; lit share
-    falls 5 to 6% on two tracks. The owner decides: build after a pass that softens the bodies
-    and lets a silent population go faster, or drop.
+    falls 5 to 6% on two tracks. The owner chose to build it (2026-12-19): next, a pass that
+    softens the bodies so they stop reading as balls, lets a silent population go faster and
+    finds the lit share's fall; then it lands behind its lever at 0.
 
 29. **A slow body under fast accents: slices 1 to 3 and Accent Lift built, Slow Body 0 and
     Accent Lift 0.5 by default, the owner to try Slow Body 0.75 live.** Asked for by the
