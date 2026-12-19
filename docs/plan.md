@@ -1158,7 +1158,9 @@ item's results:
     a returning section eases back to its genome. The shape relay (ADR 0454): Evolving
     Style's share of the director's own changes to a formed look are the style's, a formation
     with an edge near the one on screen or a home's, handed over by a mingle of 4 bars or
-    more, with a near home's palette. Not yet: the switch, the camera and the orbs.
+    more, with a near home's palette. The camera and the orbs (ADR 0456): at the same
+    changes, where the director's pick moves the camera, the orb arrangement or the count,
+    the style holds it or steps one neighbour. Not yet: the switch.
 26. **Auditioning looks: all four slices built.** Asked for by the owner on
     2026-12-17; its first two slices are built before item 25 (the owner, 2026-12-17: "in the
     order you propose"), and, by the owner on 2026-12-17 ("sure, do that"), before item 27's slices 2
@@ -3461,6 +3463,21 @@ and `field-after/`.
       10 s, so the old form leaves at weight 0 as the new one comes in (rules 1 and 2), and a
       near home's palette comes in with it. Drops, takeovers, recalls and the audition keep
       their own. Left: the switch, the camera, the orbs, the lead voice in the fit.
+      The camera and the orbs, as built (ADR 0456): at the boundaries the shape relay may take,
+      the style draws from a random of its own (`CameraOrbsRelay`) and takes Evolving Style's
+      share. Where the director's whole pick, drawn first, moved the look's camera move, its
+      orb arrangement or its count, the style keeps the one on screen or steps to a neighbour:
+      orbit to push or above, push to orbit or inside; paths to ring or solid, ring to paths,
+      line or solid; a count by one within the director's band. Holding weighs as all the open
+      steps together, each step as the director weighs it, three times for a near home's.
+      Never inside where the director keeps the camera out, only the cast's moves, the panel's
+      fixed axes over all. The move eases in through the look's shape, so the style adds no
+      cut; the cuts, stays, leads and floor are the director's. Not while paused nor in the
+      audition; at 0 nothing is drawn. Phrase cuts on hard music and a new track's look stay
+      the director's. On the sheets of tracks 24 and 14 at 500k, camera move changes went from
+      0.93 and 0.41 a minute at 0 to 0.75 and 0.20 at 1, arrangement changes from 0.93 and 0.82
+      to 0.56 and 0, each change at 1 one step; the stills differ mostly by the shape relay's
+      formations. Left: the switch, the lead voice in the fit.
       While paused, as built (ADR 0455). The owner, 2026-12-18: "if i pause it, will the paused
       state keep evolving while paused? it would be interesting if it just kept mutating while
       paused", then: "queue it up with pace being slow to medium slow. values only at first. on

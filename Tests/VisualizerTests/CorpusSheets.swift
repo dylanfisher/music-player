@@ -100,7 +100,8 @@ enum CorpusSheets {
     static func run(
         _ loaded: CorpusRun.Loaded, moments given: [FlaggedMoment], looks: Looks, title: String,
         folder: URL, particles: Int = particles, framesPerSecond: Double = framesPerSecond,
-        width: Int = CorpusRender.width, height: Int = CorpusRender.height
+        width: Int = CorpusRender.width, height: Int = CorpusRender.height,
+        tuning: TuningValues = TuningValues()
     ) throws -> Result {
         let started = Date()
         let manager = FileManager.default
@@ -126,7 +127,7 @@ enum CorpusSheets {
         let fixedStills = Set(fixedPlan.map(\.still))
         let render = try CorpusRender(
             particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map,
-            width: width, height: height,
+            width: width, height: height, tuning: tuning,
             memoryLog: folder.appendingPathComponent("memory.tsv", isDirectory: false))
         var grids: [Int: LightGrid] = [:]
         var thumbs: [Int: CGImage] = [:]
@@ -270,6 +271,9 @@ enum CorpusSheets {
             atomically: true, encoding: .utf8)
         try result.recorder.rows.joined(separator: "\n").appending("\n").write(
             to: folder.appendingPathComponent("timeline.tsv", isDirectory: false),
+            atomically: true, encoding: .utf8)
+        try (result.log.joined(separator: "\n") + "\n").write(
+            to: folder.appendingPathComponent("render-log.txt", isDirectory: false),
             atomically: true, encoding: .utf8)
         let atStills = planned.compactMap { grids[$0.still] }
         let n = Double(max(atStills.count, 1))

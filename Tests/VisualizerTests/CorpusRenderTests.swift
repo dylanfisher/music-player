@@ -45,7 +45,7 @@ import Testing
 ///   (ADR 0433);
 ///   `VISUALIZER_CORPUS_TUNE`, `name=value` pairs split by commas, sets those settings over
 ///   each snapshot's own, so a before and after of a lever render the same moments; over the
-///   panel's for a `full` run too.
+///   panel's for a `full` or `sheets` run too.
 ///
 /// The results go under `.build/visualizer-corpus/`, or `VISUALIZER_CORPUS_OUT`.
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated; `VISUALIZER_CORPUS_FOLDER` another
@@ -253,13 +253,16 @@ struct CorpusRenderTests {
         _ tracks: [CorpusManifest.Track], secondSeed: Bool = false, results: URL = Self.results
     ) throws -> [Rendered] {
         let hash = try FeatureCache.sourceHash()
+        let tuning = try SnapshotMoment.tuned(
+            TuningValues(), Self.environment["VISUALIZER_CORPUS_TUNE"] ?? "")
         return try tracks.map { track in
             let loaded = try Self.load(track, hash: hash, secondSeed: secondSeed)
             let out = results.appendingPathComponent("\(track.id)/sheets", isDirectory: true)
             let (moments, looks) = try moments(track, loaded: loaded)
             let result = try CorpusSheets.run(
                 loaded, moments: moments, looks: looks,
-                title: "\(track.id): \(loaded.identity.description)", folder: out)
+                title: "\(track.id): \(loaded.identity.description)", folder: out,
+                tuning: tuning)
             try FlaggedMoments.text(result.moments).write(
                 to: out.appendingPathComponent("moments.tsv", isDirectory: false),
                 atomically: true, encoding: .utf8)

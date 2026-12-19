@@ -6,7 +6,8 @@ import Analysis
 /// takes the one furthest from where the genome has lately been and nearest the sharpness the
 /// music asks for; it eases there over `easeBars`. Evolving Style lays the genome over the
 /// panel's numbers, that share of the way, as the base the director moves its values around
-/// (rule 7); the formations, palettes, camera and orbs stay the director's picks.
+/// (rule 7). The relays carry the formations (`ShapeRelay`) and the camera and orbs
+/// (`CameraOrbsRelay`).
 ///
 /// The randomness is the style's own, seeded from the play's seed (`Director.trackSeed`, a new
 /// one each play), so one seed gives one evolution and a track played twice goes two ways. The
@@ -66,6 +67,8 @@ struct EvolvingStyle {
     private(set) var away = 0
     /// The formations' relay (ADR 0454).
     var relay = ShapeRelay()
+    /// The camera's and the orbs' relay (ADR 0456), which `relay.isOn` turns off with it.
+    var steps = CameraOrbsRelay()
     /// Whether playback is paused, and the drift on its own clock while it is, nil when not
     /// drifting; the ease back to the genome above once it ends (ADR 0455).
     var paused = false

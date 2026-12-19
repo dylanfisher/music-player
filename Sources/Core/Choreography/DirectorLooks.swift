@@ -22,12 +22,13 @@ extension Director {
         var draws = stream ?? random
         let relay =
             hidden ? nil : shapeRelay(reason, among: among, takeover: takeover, base: base)
+        let steps = hidden ? nil : cameraOrbsRelay(reason, takeover: takeover, base: base)
         let seconds = changeSeconds(seconds, reason, among: among, mingle: mingle, base: base)
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), among: among,
             outside: outside, massed: massed, mingle: mingle, recalling: recalling,
-            cast: castInUse(base), relay: relay, random: &draws)
+            cast: castInUse(base), relay: relay, steps: steps, random: &draws)
         if mingle || next.relayed { shortenMingle(&next) }
         if hidden { return false }
         looks = next

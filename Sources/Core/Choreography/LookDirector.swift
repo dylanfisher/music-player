@@ -100,6 +100,8 @@ package struct LookDirector {
     private(set) var changes = 0
     /// Whether the last change's formation was the evolving style's relay (ADR 0454).
     private(set) var relayed = false
+    /// Whether the last change's camera and orbs were the evolving style's (ADR 0456).
+    private(set) var stepped = false
     /// Whether the last change reached outside the track's cast for a formation, as a planned
     /// drop's move may where the cast has nothing for it.
     private(set) var outsideCast = false
@@ -236,14 +238,16 @@ package struct LookDirector {
     /// give; the director's own events keep theirs: a burst's takeover, a drop's move's forms
     /// (`among`) and a gather's orbit. With a `relay` (ADR 0454), a change of formation takes
     /// the relay's formation, and its palette where it has one, in place of those picked,
-    /// which are still drawn, as a mingle over the relay's seconds at least.
+    /// which are still drawn, as a mingle over the relay's seconds at least. With `steps`
+    /// (ADR 0456), the camera and the orbs the change drew are held or stepped to a near one,
+    /// after every draw of the director's own.
     @discardableResult
     package mutating func change(
         _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
         takeover allowed: Bool? = nil, among: [Formation]? = nil,
         outside: Bool = false, massed: Bool = false, mingle: Bool = false,
         recalling: Look? = nil, cast: TrackCast? = nil, relay: ShapeRelay.Choice? = nil,
-        random: inout SeededRandom
+        steps: CameraOrbsRelay.Choice? = nil, random: inout SeededRandom
     ) -> Look {
         let cast = reason == .hand ? nil : cast
         var outsideCast = false
@@ -444,6 +448,13 @@ package struct LookDirector {
                 next.palette = castPalette(self, next.formation)
             }
         }
+        // The style's camera and orbs, chosen after the director's draws, which stay as they were.
+        let stepped = steps != nil && left.formation != .takeover
+        if stepped, var steps {
+            next = Self.stepped(
+                next, from: left, traits: traits, cast: cast, outside: outside, kept: kept,
+                choice: &steps)
+        }
         if next.formation != look.formation { lastFormation = look.formation }
         next = Self.holding(next, to: fixed)
         let palette = next.palette
@@ -482,7 +493,7 @@ package struct LookDirector {
         // A mingle whose twins still compile is a plain change over the same seconds.
         (mingles, fromLook) = ((mingle || relayed) && ready(look.formation, mingle: true), left)
         (lastReason, changes, self.outsideCast) = (reason, changes + 1, outsideCast)
-        self.relayed = relayed
+        (self.relayed, self.stepped) = (relayed, stepped)
         return look
     }
 
@@ -753,23 +764,31 @@ package struct LookDirector {
         -> OrbArrangement
     {
         Self.pick(OrbArrangement.picks, avoiding: [look.arrangement], random: &random) {
-            arrangement in
-            switch arrangement {
-            case .director: 0
-            case .paths: 1 + t.calm
-            case .ring: 0.5 + 0.5 * t.hardness
-            case .line: 0.3 + 0.6 * t.hardness
-            case .solid: 0.5 + 0.5 * t.hardness
-            }
+            Self.weight($0, t)
         }
     }
 
-    /// Calm music gets few orbs, hard music many: at least five, since four rings or columns
-    /// under hard techno's kick clump.
+    static func weight(_ arrangement: OrbArrangement, _ t: TrackCharacter.Traits) -> Float {
+        switch arrangement {
+        case .director: 0
+        case .paths: 1 + t.calm
+        case .ring: 0.5 + 0.5 * t.hardness
+        case .line: 0.3 + 0.6 * t.hardness
+        case .solid: 0.5 + 0.5 * t.hardness
+        }
+    }
+
     private func pickOrbs(_ t: TrackCharacter.Traits, _ random: inout SeededRandom) -> Int {
-        let fewest = Orbs.fewest + Int((3 * t.hardness).rounded())
-        let most = max(fewest, Orbs.fewest + 2 + Int((4 * t.hardness - 2 * t.calm).rounded()))
+        let (fewest, most) = Self.orbRange(t)
         return min(fewest + Int(random.next() * Float(most - fewest + 1)), min(most, Orbs.most))
+    }
+
+    /// Calm music gets few orbs, hard music many: at least five, since four rings or columns
+    /// under hard techno's kick clump. The fewest and the most, the most not capped at
+    /// `Orbs.most`.
+    static func orbRange(_ t: TrackCharacter.Traits) -> (fewest: Int, most: Int) {
+        let fewest = Orbs.fewest + Int((3 * t.hardness).rounded())
+        return (fewest, max(fewest, Orbs.fewest + 2 + Int((4 * t.hardness - 2 * t.calm).rounded())))
     }
 
     /// A world axis more often than not, so sheets and lines read as parallel to the frame.
