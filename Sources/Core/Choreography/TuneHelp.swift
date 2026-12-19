@@ -332,6 +332,11 @@ extension Tune {
                 + "an opening's moves and the beat-locked moves inside a run of cuts keep their "
                 + "length; the director lengthens it on calm music and in a breakdown and "
                 + "shortens it on hard music. 0 keeps the moves' own lengths."
+        case .insideNeedsForm:
+            "Keeps the camera out of a shape whose particles are a loose cloud round it, as a "
+                + "calm haze or a field takeover leaves it, so it shows whole with black round "
+                + "it and not as grain from edge to edge; a shape held firm still lets the "
+                + "camera in. 0 lets it in as before."
         case .cameraExplore:
             "Now and then, outside hard music's runs of cuts, the camera glides into the "
                 + "middle of the shape and turns slowly about it for 16 to 32 seconds, its turn "

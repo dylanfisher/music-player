@@ -140,4 +140,34 @@ import Testing
                 arrangement: .paths, orbs: 4))
         #expect(LookShape().mixed(with: tunnel, 0.25).within == 0.25)
     }
+
+    /// A shape whose pull a calm haze or a takeover gave away is loose, and the floor keeps
+    /// the camera out of it whatever the look's inside views and the calm let go, at the whole
+    /// ball's fill; a shape held firm, a free look and the lever at 0 change nothing, to the bit.
+    @Test func aLooseFormKeepsTheCameraOut() {
+        var shape = LookShape()
+        shape.shapes = ShapeMix(.helix)
+        #expect(CameraFloor.loose(shape: shape, formationPull: 0.3, depth: 1) == 1)
+        #expect(CameraFloor.loose(shape: shape, formationPull: 0.7, depth: 1) == 0)
+        #expect(CameraFloor.loose(shape: shape, formationPull: 0.3, depth: 0) == 0)
+        #expect(CameraFloor.loose(shape: LookShape(), formationPull: 0.3, depth: 1) == 0)
+        var cells = LookShape()
+        cells.cells = 1
+        #expect(CameraFloor.loose(shape: cells, formationPull: 0.3, depth: 0.5) == 0.5)
+
+        var floor = CameraFloor()
+        floor.follow(1, dt: 1 / 60)
+        let least = CameraFloor.least(reach: 1, fieldOfView: Self.fieldOfView)
+        for outside: Float in [0, 0.5, 1] {
+            let out = floor.distance(
+                0.6, fieldOfView: Self.fieldOfView, outside: outside, fill: 2, loose: 1)
+            #expect(abs(out - least) < 1e-5, "outside \(outside)")
+            #expect(
+                floor.distance(0.6, fieldOfView: Self.fieldOfView, outside: outside, loose: 0)
+                    == floor.distance(0.6, fieldOfView: Self.fieldOfView, outside: outside))
+        }
+        // Half loose takes back half of what the inside view let go.
+        let half = floor.distance(0.6, fieldOfView: Self.fieldOfView, outside: 0, loose: 0.5)
+        #expect(abs(half - (0.6 + least) / 2) < 1e-5)
+    }
 }

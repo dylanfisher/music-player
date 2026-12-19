@@ -47,6 +47,9 @@ package struct CameraRig {
         package var move = CameraCuts.Frame()
         package var formationPull: Float = 1
         package var calm: Float = 0
+        /// How loose the look's form is, which the floor keeps the camera out of
+        /// (`CameraFloor.loose`).
+        package var loose: Float = 0
         /// The floor as last fed with the flock's measured reach and fog.
         package var floor = CameraFloor()
         /// The form's body as drawn, and a drop's compression and its aim.
@@ -88,6 +91,9 @@ package struct CameraRig {
             lookDistance = CameraFraming.lookDistance(t, shape: look.shape, organic: organic)
             self.move = move
             (formationPull, calm) = (ambience.formationPull, ambience.calm)
+            loose = CameraFloor.loose(
+                shape: look.shape, formationPull: ambience.formationPull,
+                depth: t.float(.insideNeedsForm))
             compression = direction?.compression ?? 0
             compressionAim = direction?.compressionAim ?? .zero
             fieldOfView = t.float(.fieldOfView)
@@ -158,10 +164,11 @@ package struct CameraRig {
                 framed.distance, fieldOfView: inputs.fieldOfView, outside: outside,
                 fill: inputs.floor.fill(
                     nearer: body.nearer, calm: inputs.calm, hardness: body.hardness),
-                compression: inputs.compression) * move.push
+                loose: inputs.loose, compression: inputs.compression) * move.push
         var way = framed.orientation
         if move.explore > 0 {
-            floored *= CameraExplore.distance(move.explore)
+            // The look round from inside goes no farther into a loose form than the floor.
+            floored *= CameraExplore.distance(move.explore * (1 - inputs.loose))
             way = move.exploreTurn * way
         }
         let orientation = held(glided(way, inputs), dt: inputs.dt, cut: move.cut)

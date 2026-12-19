@@ -74,7 +74,7 @@ package enum Tune: String, CaseIterable {
     case leadVoice, melodyPath, voiceFigure
     // The camera.
     case orbitSpeed, cameraDistance, fieldOfView, cameraTurnCeiling, cameraRollCeiling
-    case cameraGlide, cameraPace, cameraExplore
+    case cameraGlide, cameraPace, cameraExplore, insideNeedsForm
     // The scene and the tone curve.
     case sceneMegapixels, knee, whiteCeiling, accentMargin, denseLight
 
@@ -634,6 +634,9 @@ package enum Tune: String, CaseIterable {
         case .cameraPace: Self.number("Camera pace", .camera, 0...10, 4, "s")
         // How far in the look round from inside goes and how fast it turns (CameraExplore).
         case .cameraExplore: Self.number("Camera explore", .camera, 0...1, 1)
+        // How far the floor keeps the camera out of a form that holds too few of its
+        // particles to read from inside (`CameraFloor.loose`).
+        case .insideNeedsForm: Self.number("Inside needs form", .camera, 0...1, 1)
         case .cameraDistance: Self.number("Camera distance", .camera, 1.5...6, 1.5, "u")
         case .fieldOfView: Self.number("Field of view", .camera, 0.2...1.5, 1.221, "rad")
 

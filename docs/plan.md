@@ -655,7 +655,36 @@ item's results:
 17. **The analysis's known gaps: landed** (ADR 0295; 6/8 b1683c34, the meter's confidence
     fb24bce8, a riff on beat 3 c98cf57b; slow tracks doubled, ADR 0364, 4bfe4b82, ff301dfb), plus
     a snare struck alone no longer read as a kick (ADR 0296, 30d734aa).
-18. **Quality round: not started.**
+18. **Quality round: started.** A critic's contact sheets of 12 corpus tracks at the tip's
+    defaults (500,000 particles) found frames with no form: grain from edge to edge like TV
+    static (10 of 12 tracks, mostly on `mono`, `shadows` or `complement` with `sheets`,
+    `cells`, `helix` or `field`), and near-black star fields. The cause, read from the camera's
+    distance against the flock's reach and the ambience's formation pull at each still: the
+    camera inside a form that doesn't hold its particles. A calm haze's push or a field
+    takeover gives the formation's pull away (to 0.26 on TMA-3's "Incandescent", calm 0.89),
+    and the views that let the floor go (a field form's journey inside, the cells' half
+    inside, the calm's near framing while the counted fog is low, the look round from inside)
+    then put the eye in a cloud. Of the 46 stills with fog over 0.2, 39 had the camera nearer
+    than where the reach fills the frame, and 22 of those a pull under 0.7; of 131 clean
+    stills, 8 had such a pull. It is old: the three stills checked come with the day's new
+    levers at 0 (Camera Explore wasn't in at any of them). **Fixed**: the floor keeps the
+    camera out of a loose form (`CameraFloor.loose`, Inside Needs Form 1): by how far the pull
+    is under 0.7, all the way under 0.35, times the look's share a shape, a formation or the
+    cells hold, it takes back what the inside views, the calm and the look round from inside
+    let go, and frames the reach at the whole ball's fill. A free look counts as held, so a
+    shapeless calm haze is seen from inside as before; at 0 the floor is the old one to the
+    bit. On "Incandescent" the sheets' fog went from 0.29 to 0.11 (stills over 0.2 from 15 to
+    6 of 21), the lit share's mean from 0.126 to 0.146 and its p10 from 0.068 to 0.115; the
+    star field at 16:43 is now a lit form on black, and Burial's "Archangel" at 2:29 a ball
+    with black round it, still grain inside (a takeover's haze after a burst's scatter).
+    Caspa's "Louder" and ATCQ's "Award Tour" are unchanged but for one still: Award Tour's
+    torus at 1:07, under a loosened pull, is now whole with black round it, not close.
+    At 2 million particles the old frames are as much grain: the count isn't the cause.
+    **Left**: the 17 foggy stills with the pull held and the camera near (Beethoven's torus,
+    Daft Punk's tunnel and mirror, Breathe's ribbons and torus); a free look's calm haze seen
+    close, which the floor lets in while the counted fog is under 0.55 ("Incandescent" at
+    13:31, shells easing to a helix: unchanged, as the owner once asked for the calm haze from
+    inside); and a takeover's haze after a burst's scatter, as at Archangel's 2:29.
 19. **Performance pass: not started** as a pass; item 1's lane is measuring and fixing
     (baseline and bisect above, ADR 0378).
 20. **Landing: not started.** The branch is not on main. The full gate passed end to end at
