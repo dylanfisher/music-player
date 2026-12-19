@@ -593,8 +593,11 @@ item's results:
     rings are field forms (ADRs 0351 to 0354), and a hard track's quiet stretch holds a field form
     present (ADR 0359, eb25b25e). The legibility measures: every one rule 16 names existed (ADR
     0260, 0331) but a showing's figure in the frame, which `FlockTrackTests`' showings summary
-    now gives as each value's median (ADR 0381, fa207697). Open: the field forms' silhouette,
-    holes and depth against their guides (ADR 0331).
+    now gives as each value's median (ADR 0381, fa207697). The field forms' silhouette, holes
+    and depth against their guides are measured (`FieldFormSight`, 2026-12-19): the mirror and
+    the hoops read on calm music, depth reads for all four, and the rest is stated in item 12's
+    result below. Open: the pillars (their guide's layout), the hoops' holes, the tunnel's
+    length and every form on 06's quiet intro, none of it a local fix.
 13. **99u3's third slice: not started**, by its own condition (only if the owner sees mud in a
     mingle in motion).
 14. **The rest of 99v0: partly landed.** A, the beat clock's eased handover (ADR 0299, 25525bcc);
@@ -2749,6 +2752,44 @@ and `field-after/`.
      overlapping, hollows showing, warm and cool by side, on 06 at 30 s filling most of the
      frame (span 0.97, outline 0.98 inside). Tightness on hard techno: occupancy 0.14, order
      under the field 0.85.
+   - Result, the field forms against their guides (2026-12-19, as measured). `FieldFormSight`
+     (`Tests/VisualizerTests`) reads a frame against each rebuilt form's own guide, a Swift twin
+     of its shader's: silhouette as the frame's light on the guide's projected figure and the
+     figure's pixels lit (`inside`, `filled`), holes as the light per pixel between the
+     figure's pixels against on them, depth as the held particles' (within a quarter radius)
+     mean light on the near half over the far half, and the share of the figure past the
+     bound's reach. `Note17Stills`' `field-*` shots write it to `fieldform.tsv` with an overlay
+     a frame (figure red, holes blue); it bounds nothing. The old `nearGuide` twin of the walls
+     took the tube's radius for its length and bend, so ADR 0359's and 0382's walls shares
+     were read against a shorter tube. Pinned, 500,000 particles, 02 at 12 and 40 s, 06 at 30 s
+     (its quiet intro) and 70 s (past the drop); the places shapes' bars for comparison are
+     filled over 0.9, holes under 0.1, depth over 1.6:
+     - The mirror reads on calm music (filled 0.79 and 0.57, inside 0.87 and 0.91, depth 4.1
+       and 3.1, falling from near to far): two lit planes in depth. On 06 at 30 s it is dim
+       (filled 0.05, the frame's lit share 0.05); at 70 s the flock spills above the planes
+       (inside 0.42) and their lower halves are empty. No holes to read.
+     - The tunnel's inside view on calm music reads as a bore (holes 0.03 over 3,857 pixels);
+       at 40 s a short lit ring, the wall tight on its guide (0.98 within a quarter radius) but
+       only its middle drawn: a third of the guide's 2.6 radii lies past the bound (filled
+       0.10). On 06 the walls don't read (inside 0.51 to 0.54, filled 0.10 to 0.12).
+     - The pillars don't read in any frame: 57 to 65% of their figure lies past the bound,
+       since they stand out to 1.2 radii and reach 1.4 each way, with the shape's radius 0.9
+       of the bound's reach; 16 to 32% of the flock is near them (the other forms 50 to 98%),
+       filled 0.03 to 0.27, one pillar lit. A trial with them fitted inside (out to 0.7, 0.75
+       each way, not kept) took the share past the bound to 0 but the flock near them only
+       to 24 to 42%: it gathered at the pillars' ends, where the clamped end is the nearest
+       point for the whole space past it. A change of the guide's layout, for the owner.
+     - The hoops read on calm music (filled 0.80 and 0.88, depth 2.0 and 4.0) but their holes
+       aren't dark (0.81 and 0.89): the four hoops' flesh crosses in depth over each other's
+       holes, a ball with hoops in it. On 06 at 30 s dim (filled 0.08); at 70 s inside 0.72,
+       the bass's breath carrying half the figure past the bound.
+     - Depth reads everywhere but the dim frames on 06 at 30 s (near over far 1.2 for the
+       mirror, 0.8 for the walls); elsewhere 1.9 to 21. The holes ratio means little where the
+       figure is mostly unlit (the tunnel at 40 s, the pillars).
+     - Nothing was built: no miss had a plain local cause that a value fixes. Stills, overlays
+       and tables in `/private/tmp/claude-501/s/685908227486/scratchpad/item12/` (`before/`,
+       `trial-pillars-fitted/`), not kept. `FlockTrackTests`' time on shape counts a field form
+       as always formed: `offShape` measures it against no places.
 13. **99u3's third slice**, only if the owner sees mud in a mingle in motion.
 14. **The rest of 99v0:** 99v0b (knowing a track as it starts, the beat clock's eased handover),
     99v0c2's grid stored after an onset phase check, 99v0c3 (the labels in the map, the voice
