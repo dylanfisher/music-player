@@ -1314,7 +1314,10 @@ item's results:
     join the look genes: a keep or a seeded snapshot without a gene fails to read
     (`LookGenes.Missing`), so every keep and liked snapshot taken before them would stop
     reading. Left: whether the carried calm should bring the calm look's drift and its hold;
-    the two genes once keeps can read a missing gene at its default.
+    the two genes once keeps can read a missing gene at its default: built 2026-12-18
+    (2331c2a4, ADR 0447 amended): a keep, promoted look or seeded snapshot without a gene reads
+    it at the panel's default, and Strand Length and Ring Spread are genes, last in
+    `Tune.genes` so the seeded rolls before them keep their draws.
 30. **The tuning panel, narrower and collapsible: built.** The owner, 2026-12-18: "right now
     its too clunky, the window is super wide, which blocks the screen on a laptop, and the
     panel should have a minimize function where it just collapses it to the window title bar
