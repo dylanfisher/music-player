@@ -237,4 +237,31 @@ extension CameraGlideTests {
             ambience: direction.ambience, direction: direction, move: direction.camera)
         #expect(inputs.glideSeconds == 0.7)
     }
+
+    /// With the director off the panel's camera is its own: the glide smoothed it too. A rig
+    /// fed the panel's inputs, no direction, at Camera Glide 0.7, turns through the orbit and
+    /// a change of framing as one at Glide 0 does, bit for bit.
+    @Test func theDirectorOffHasNoGlide() {
+        var base = TuningValues()
+        base[.cameraGlide] = 0.7
+        let direction = Direction(base: base)
+        var (rig, old, gliding) = (CameraRig(), CameraRig(), CameraRig())
+        var differs = false
+        for index in 0..<240 {
+            var inputs = CameraRig.Inputs(
+                dt: Self.dt, base, orbits: true, look: direction.look,
+                organic: direction.shapeOrganic, ambience: direction.ambience, direction: nil,
+                move: CameraCuts.Frame())
+            inputs.orbitSpeed = 0.5
+            if index >= 120 { inputs.shape.framing = Formation.columns.cameraFraming }
+            var (zero, glide) = (inputs, inputs)
+            (zero.glideSeconds, glide.glideSeconds) = (0, 0.7)
+            #expect(inputs.glideSeconds == 0)
+            let shown = rig.step(inputs).viewProjection
+            #expect(shown == old.step(zero).viewProjection, "frame \(index)")
+            differs = differs || shown != gliding.step(glide).viewProjection
+        }
+        // The run is one the glide would have changed.
+        #expect(differs)
+    }
 }

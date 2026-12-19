@@ -71,7 +71,7 @@ package struct CameraRig {
         var lensHold: Float = 0
         var lensFrom: Float = 1
         /// How long the view takes to follow the way the parts give (`Tune.cameraGlide`,
-        /// `CameraGlide`), in seconds; 0 takes it at once.
+        /// `CameraGlide`), in seconds; 0 takes it at once, as with the director off.
         var glideSeconds: Float = 0
 
         package init() {}
@@ -97,7 +97,8 @@ package struct CameraRig {
             compression = direction?.compression ?? 0
             compressionAim = direction?.compressionAim ?? .zero
             fieldOfView = t.float(.fieldOfView)
-            glideSeconds = t.float(.cameraGlide)
+            // With the director off the view is the panel's own, as before the glide (rule 2).
+            glideSeconds = direction == nil ? 0 : t.float(.cameraGlide)
         }
     }
 
