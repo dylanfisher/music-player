@@ -123,7 +123,7 @@ package struct Director {
     /// The 16 beats after a drop's burst, where the bass pushes harder (ADR 0413).
     var afterDrop = AfterDrop()
     /// How much of Slow Body's share the part of the track takes, eased (plan item 29).
-    var bodyWhen = BodyWhen(), crashAnswer = CrashAnswer()
+    var bodyWhen = BodyWhen(), crashAnswer = CrashAnswer(), momentAnswer = MomentAnswer()
     var style = EvolvingStyle(), synthSwell = SwellAnswer(), spaceAnswer = SpaceAnswer()
     /// The mids and highs, eased.
     private(set) var mids = Eased(0)

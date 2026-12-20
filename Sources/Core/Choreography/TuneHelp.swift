@@ -323,6 +323,10 @@ extension Tune {
             "A crash washes the flock with light and lets the body out a little, fading as the "
                 + "cymbal rings out; a cymbal swell brightens the hats' sparkle into the next "
                 + "part. 0 leaves cymbals unanswered."
+        case .momentAnswer:
+            "The track's hardest hit throws and lights hardest, its quietest point stills and "
+                + "dims the body, a fill stutters pieces of it out, and a fake drop holds the "
+                + "build. It needs the track's map. 0 leaves these moments unanswered."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

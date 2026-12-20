@@ -94,8 +94,9 @@ extension Director {
     /// Answers the analysis's readings on `direction` at the map's `position`, nil with none:
     /// the accents' lift (plan item 29), the pulse stretches (`PulseAnswer`), the acid
     /// line's filter (`AcidRise`), a synth swell (`SwellAnswer`), the track's reverb
-    /// (`SpaceAnswer`) and a crash or cymbal swell (`CrashAnswer`), which reads the `live`
-    /// features, before the director eases them, since a crash is judged on its onset.
+    /// (`SpaceAnswer`), a crash or cymbal swell (`CrashAnswer`), which reads the `live`
+    /// features, before the director eases them, since a crash is judged on its onset, and
+    /// the map's moments (`MomentAnswer`).
     @inline(never) mutating func stepAnswers(
         _ direction: inout Direction, _ features: LiveFeatures, _ live: LiveFeatures,
         at position: Double?,
@@ -118,5 +119,6 @@ extension Director {
         let cymbal = position.flatMap { at in plan?.map.sounds?.score(SoundLabels.cymbal, at: at) }
         crashAnswer.step(live, prior: cymbal, lever: base.float(.crashAnswer), dt: dt)
         crashAnswer.apply(to: &direction)
+        stepMoments(&direction, at: position, base: base, beat: clock.beatSeconds)
     }
 }

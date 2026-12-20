@@ -607,6 +607,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
    4. Moments with no answer: the largest hit, the quietest point, a fill and a fake drop. A riser,
       roll or filter sweep only times a build's start, and a key or tempo change only weighs a
       section's event.
+      **Built (2026-12-20, ADR 0473), on generated maps only:** `MomentAnswer`, behind Moment
+      Answer (0): the largest hit's kick throw and hit light at their ranges' tops with a kick
+      wave; the quietest point's slow, dim body for 2 s each side; a fill's partial snare
+      throws on its beats and a kick wave on the next downbeat; a fake's held build order and
+      held-back kick and light. Left: toms read live (none feed the fill, which follows its
+      beats, not its hits); confidence weighs nothing; the fake's held order is untested;
+      unchecked on real maps.
    5. Each section's rhythm (`SectionReading.rhythm`: four on the floor, half time, breakbeat,
       two-step, tresillo, straight, no pulse) and its swing (internal): the camera's pattern and
       the pulse's shape per part, with item 31.
