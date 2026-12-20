@@ -92,7 +92,8 @@ struct PulseAnswer {
 
 extension Director {
     /// Answers the analysis's readings on `direction` at the map's `position`, nil with none:
-    /// the accents' lift (plan item 29) and the pulse stretches (`PulseAnswer`).
+    /// the accents' lift (plan item 29), the pulse stretches (`PulseAnswer`) and the acid
+    /// line's filter (`AcidRise`).
     @inline(never) mutating func stepAnswers(
         _ direction: inout Direction, _ features: LiveFeatures, at position: Double?,
         _ base: TuningValues, _ dt: Float
@@ -103,5 +104,7 @@ extension Director {
             clock: clock, dt: dt)
         let open = pulseAnswer.share > 0 ? 1 - min(max(heldShare(direction), 0), 1) : 1
         pulseAnswer.apply(to: &direction, open: open)
+        acidRise.step(features.synth, lever: base.float(.acidRise), dt: dt)
+        acidRise.apply(to: &direction)
     }
 }

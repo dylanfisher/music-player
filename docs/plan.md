@@ -578,7 +578,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      never eases from 0.5 (swimmers, tracers, Self-held read neither track nor part); Calm
      Slows the Motion (`paceScale`) reads the track's calm; the tier's re-decision when the
      mix crosses; the named tracks unchecked (corpus maps).
-5. **Read what the analysis already makes** (item 32): not started. The owner, 2026-12-19: "we
+5. **Read what the analysis already makes** (item 32): 2 and 3 built. The owner, 2026-12-19: "we
    need to make sure director is taking advantage of information available". An audit that
    day (at 4de28116) of
    every field of the map and the live features against what reads it outside `Analysis`; much is
@@ -591,9 +591,19 @@ every landing, then leftovers by how much picture they buy, and the landing last
    2. `DeepMap.pulses`: sidechain, gate, tremolo, wobble and a Reese bass's beating, each a stretch
       with its rate, period, depth and confidence. Nothing reads them: a flock that pumps with the
       sidechain or wobbles with the bass.
+      **Built (2026-12-20, ADR 0465), on generated maps only:** `PulseAnswer`, behind Pulse
+      Answer (0): the most confident stretch over 0.5 answers at its own rate and depth, a
+      sidechain, gate or tremolo taking the breath over from the beat, a wobble or beating
+      swinging the flow's strength. Left: the light pump on heard kicks keeps the beat's
+      timing; a wobble moves the flow, not the bass's place; unchecked on real maps (how often
+      a stretch is sure, and whether a 16th gate's fast swell reads).
    3. The acid line, live: `SynthFeatures.acidFrequency` and `acidSweepVelocity` (only
       `acidResonance` is read), and the sweep's extent, cycle, prominence and bass pitch
       (`SweepReading`): round 4's TB-303 rise.
+      **Built (2026-12-20, ADR 0465):** `AcidRise`, behind Acid Rise (0): the light up to 1.4
+      times and the white-hot threshold down 0.15 as the filter's frequency rises, led by its
+      sweep, while the resonance stands out. Left: `SweepReading`'s extent, cycle, prominence
+      and bass pitch are still unread; no tightening of the body; unchecked on Alphawave 6:21.
    4. Moments with no answer: the largest hit, the quietest point, a fill and a fake drop. A riser,
       roll or filter sweep only times a build's start, and a key or tempo change only weighs a
       section's event.

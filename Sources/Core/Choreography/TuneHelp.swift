@@ -303,6 +303,10 @@ extension Tune {
             "While the map hears a sure sidechain, gate or tremolo, the body swells at its rate "
                 + "in place of the beat's breath; under a wobble or a Reese bass's beating the "
                 + "flow's strength swings with it. Deeper pulses answer more. 0 leaves them alone."
+        case .acidRise:
+            "As an acid line's filter opens, the flock brightens and more of it burns white, "
+                + "and it loosens again as the filter closes. A sweep up leads the rise a little. "
+                + "0 leaves the light alone."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

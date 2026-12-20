@@ -131,7 +131,7 @@ package struct Director {
     /// The character mixed with the part's (`part`, ADR 0461) as it shapes the kick, the shocks
     /// and the strobe, eased, so it doesn't jump; and a build, eased back after its drop.
     package private(set) var shown = TrackCharacter.Traits.neutral
-    var part = PartTraits(), pulseAnswer = PulseAnswer()
+    var part = PartTraits(), pulseAnswer = PulseAnswer(), acidRise = AcidRise()
     package private(set) var build = Eased(0)
     var lastPhrase: PhraseEvent?
     private var driftSeconds: Float = 0
