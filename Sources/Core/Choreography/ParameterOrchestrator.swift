@@ -120,6 +120,8 @@ struct ParameterOrchestrator {
         var kickThrow: Float = 0
         var loneKick: Float = 0
         var kickHardness: Float = 0
+        // How far speeds follow the density (`DensityDrag`, ADR 0477).
+        var densityDrag: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -212,6 +214,7 @@ struct ParameterOrchestrator {
                 case .kickThrow: kickThrow
                 case .loneKick: loneKick
                 case .kickHardness: kickHardness
+                case .densityDrag: densityDrag
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -305,6 +308,7 @@ struct ParameterOrchestrator {
                 case .kickThrow: kickThrow = newValue
                 case .loneKick: loneKick = newValue
                 case .kickHardness: kickHardness = newValue
+                case .densityDrag: densityDrag = newValue
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -782,6 +786,12 @@ struct ParameterOrchestrator {
         Spec(
             tune: .formVariety, calmFactor: 0.7...1, hardFactor: 0.9...1.3, buildLift: 0.2,
             dropLift: 0.3, wanderSeconds: 140),
+        // Density Drag (ADR 0477), last for the same reason: hard music wanders from about the
+        // panel's value to its top, and a drop lifts it there, so its scatters fly from a heavy
+        // body; calm music keeps it low.
+        Spec(
+            tune: .densityDrag, calmFactor: 0.3...0.6, hardFactor: 0.95...1.5, buildLift: 0.1,
+            dropLift: 0.4, breakLift: -0.2, wanderSeconds: 125),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

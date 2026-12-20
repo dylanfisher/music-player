@@ -419,4 +419,7 @@ struct FlockUniforms {
     /// body's dense parts and carried by them; 0 for none, which leaves their step as ADR
     /// 0440's. yzw unused.
     var swimJoin = SIMD4<Float>.zero
+    /// Density Drag (ADR 0477, `DensityDrag`): x the directed lever, how far each particle's
+    /// speeds follow the density round it; 0 leaves them as they were. yzw unused.
+    var densityDrag = SIMD4<Float>.zero
 }

@@ -126,7 +126,7 @@ enum FlockShaders {
             float4 localOrder;
             float4 population, populationHit, populationLight, populationRows[3], populationAt[3];
             float4 flash, flashOrigin;
-            float4 outline, outlineShape, outlineLobes, swimJoin;
+            float4 outline, outlineShape, outlineLobes, swimJoin, densityDrag;
         };
 
         struct Orb {
@@ -639,7 +639,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.source)\(DensityDrag.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -939,11 +939,11 @@ enum FlockShaders {
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far
             // under the hard clamp too, and eases back as the hit fades.
-            float speedFactor = 1.0;
+            float speedFactor = densityDragOf(density, u);
             if (u.macroAt.y > 0.0) {
                 float phase = fract(stored.w * 1973.0) * 6.2831853 + u.motion.w * 0.18;
                 float trait = sin(phase) * 0.65 + sin(phase * 1.73 + stored.w * 37.0) * 0.35;
-                speedFactor = exp2(u.macroAt.y * trait);
+                speedFactor *= exp2(u.macroAt.y * trait);
             }
             float top = u.motion.y * speedFactor * (1.0 + u.hits.y * struck);
             if (mingling(u)) top *= own.forces.x;

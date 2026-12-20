@@ -759,6 +759,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
    particle, so clusters form and evaporate with no attraction; and a momentum grid that keeps
    a share of the last step's, so a hit leaves a current and a moving body a wake (a second
    atlas, and care with the splat's whole-number sums, ADR 0251).
+   Built, the first (ADR 0477): Density Drag, default 0, scales each particle's top and
+   lowest speed by its cell's density, 1.5 times when sparse to 0.3 times when dense, in the
+   steer kernel; the director raises it on hard music and in a drop. On generated hard music
+   the sparse quarter's speed over the dense quarter's goes from 1.09 to 2.28, and the dense
+   cells gather into clumps. Left: the owner's try, frame time at 2M unmeasured, and the
+   momentum grid.
 7. **Round 5's and 6's notes that no other entry builds** (the notes are below the list). Each
    behind a lever at 0, judged on the moments the owner marked, in this order:
    - **A harder kick by default, and a director that reaches the levers' tops** (round 6; the

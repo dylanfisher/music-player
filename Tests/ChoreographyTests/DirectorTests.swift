@@ -272,6 +272,7 @@ import Testing
         base[.boundOutline] = 1
         base[.swimmersJoin] = 1
         base[.flockOrder] = 1
+        base[.densityDrag] = 0.5
         let parts = stride(from: 0.0, to: 300, by: 32).enumerated().map {
             SongPlanTests.Part(
                 start: $0.element, kind: $0.offset % 2 == 0 ? .main : .build, intensity: 0.9)
