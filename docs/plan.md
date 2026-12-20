@@ -687,8 +687,18 @@ every landing, then leftovers by how much picture they buy, and the landing last
    particle, so clusters form and evaporate with no attraction; and a momentum grid that keeps
    a share of the last step's, so a hit leaves a current and a moving body a wake (a second
    atlas, and care with the splat's whole-number sums, ADR 0251).
-7. **Round 5's notes that no other entry builds** (the notes are below the list). Each behind a
-   lever at 0, judged on the moments the owner marked, in this order:
+7. **Round 5's and 6's notes that no other entry builds** (the notes are below the list). Each
+   behind a lever at 0, judged on the moments the owner marked, in this order:
+   - **A kick that can go far more extreme** (round 6; the owner, 2026-12-19: "kick intensity
+     needs to be able to get way more exteme ... some cool things happen when pushed to the
+     extreemes"). His snapshot had Kick Throw 2, Lone Kick 2, Kick Hardness 4 and Kick Thump
+     0.3, each at the top of its range, in the Bare Field scene. First widen the four ranges
+     about threefold with the defaults unchanged (the default picture stays, rule 2), and
+     check the steer pass holds at the new tops (the speed allowance, no particle lost past
+     the bound). Then try the same values with the director on and the other levers at their
+     defaults, on Wormhole 3:24 and two hard tracks, and render stills. Then let the director
+     reach toward the extremes on hard, sparse music (rule 7), eased, never as one rigid
+     sheet. He tries the wider ranges live before the director's reach lands.
    - **A flash that travels** (Dutchwallpaper 1:00): a light that starts at the densest cell
      near a hit and spreads through the excitation grid (ADR 0259) to the particles it
      reaches, decaying, so each flash trails off its own way. The light only: Hits Travel
@@ -847,6 +857,16 @@ every landing, then leftovers by how much picture they buy, and the landing last
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
+
+**The owner's snapshot, round 6** (2026-12-19 20:47, at 161f42e6, one note, marked reviewed).
+Traversable Wormhole, "Where 2D Meets 3D (Chris Liebing Remix)" at 3:24.2, the Bare Field test
+scene (director, flow, alignment, jitter, orbs' forces and the camera's orbit off), 2M
+particles: "this extreme kick effect is kind of interesting. it would need the rest of the
+parameters closer to defaults, but the extreme kick strength is unique and we can push this
+idea". Moved: Kick Throw 2, Lone Kick 2, Kick Hardness 4, Kick Thump 0.3 (each its range's
+top); kick ripples, excitation waves and chain lightning at 0. The frame: a bright lobed
+sheet thrown low in the sphere, the rest a sparse spray of streaks; lit share 0.09, fog 0.
+Entry 7's first bullet builds on it.
 
 **The owner's snapshots, round 5** (2026-12-17 to 2026-12-19, 27 notes, 22 of them on
 2026-12-19 at ea186883, Evolving Style 1, 2M particles; all marked reviewed). Guidance, not
