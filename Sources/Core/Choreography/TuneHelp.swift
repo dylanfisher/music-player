@@ -597,6 +597,11 @@ extension Tune {
                 + "quicker through the dense parts and bending round gaps; its ring and throw "
                 + "reach each particle as the front does. At 1 it travels wholly; 0 throws "
                 + "every particle at once."
+        case .flashTravel:
+            "On each kick and snare, a light starts at the densest part near the hit and "
+                + "spreads through the connected particles, fading as it goes, so a dense body "
+                + "carries it far and thin matter lets it die. The director weakens it on calm "
+                + "music. 0 lights none."
         case .hitTravelSpeed:
             "How fast the kick's front crosses the body, in the body's widths a beat; each "
                 + "look crosses a little faster or slower than another."

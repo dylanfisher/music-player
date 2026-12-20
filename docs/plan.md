@@ -720,6 +720,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      (ADR 0445) moves the push and stays at 0. Round 4's liked colour pulse that "starts
      white in the dense centre and radiates out to each particle naturally" (Resist 1:32) is
      the same idea: judge it there too.
+     Built: Flash Travel (ADR 0460), default 0, a light-only grid channel of its own and a
+     pass after the steer; on the generated kick track it reads as a faint whitening, so the
+     owner's try live decides its strength and whether it becomes a default.
    - **The cell-wall foam** (four notes): render the four moments with Species Life at 0 and at
      its default, and with Cell Escape and Separation moved, to find what draws the walls;
      then cut the walls or let the music's forces bend and break them.

@@ -418,6 +418,7 @@ extension FlockRenderer {
         }
         (uniforms.kickTravel, uniforms.kickRuns) = kickPush.travel.uniform(
             dt: dt, tuning: t, giveWay: fieldShare)
+        encodeFlash(&uniforms, dt: dt, camera: pose.camera, wave: events.newWave)
         uniforms.selfHold = SelfHeld.uniform(direction?.selfHold)
         uniforms.localOrder.x = t.float(.localOrder)
         uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base, scatter: scatter)

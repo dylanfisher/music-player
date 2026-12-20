@@ -125,6 +125,7 @@ enum FlockShaders {
             float4 selfHold;
             float4 localOrder;
             float4 population, populationHit, populationLight, populationRows[3], populationAt[3];
+            float4 flash, flashOrigin;
         };
 
         struct Orb {

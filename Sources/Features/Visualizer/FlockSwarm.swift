@@ -18,6 +18,7 @@ final class SwarmGrid {
         let speciesField: MTLComputePipelineState
         let populationField: MTLComputePipelineState
         let fronts: HitFronts.Pipelines
+        let flash: FlashField.Pipelines
 
         init(device: MTLDevice, library: MTLLibrary) throws {
             wave = try device.makeComputePipelineState(
@@ -27,6 +28,7 @@ final class SwarmGrid {
             populationField = try device.makeComputePipelineState(
                 function: try FlockRenderer.function("populationField", in: library))
             fronts = try HitFronts.Pipelines(device: device, library: library)
+            flash = try FlashField.Pipelines(device: device, library: library)
         }
     }
 
@@ -50,6 +52,8 @@ final class SwarmGrid {
     let fronts: HitFronts
     /// The slope the flock holds itself by (`SelfHeld`).
     let hold: SelfHeldField
+    /// The flash that travels (ADR 0460), a grid channel of its own.
+    let flash: FlashField
 
     init(device: MTLDevice, pipelines: Pipelines) throws {
         self.device = device
@@ -63,6 +67,7 @@ final class SwarmGrid {
         self.densest = densest
         fronts = try HitFronts(device: device, pipelines: pipelines.fronts)
         hold = SelfHeldField(device: device)
+        flash = try FlashField(device: device, pipelines: pipelines.flash)
     }
 
     /// Whether the waves' and slime's textures are made, the textures the species need if

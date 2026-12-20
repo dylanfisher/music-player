@@ -23,6 +23,8 @@ struct HeardSnare {
     var parts = SnareParts()
     /// How the kick travels through the body (ADR 0445).
     var travel = HitTravel()
+    /// The flash that travels (ADR 0460).
+    var flash = FlashTravel()
 
     /// The sense of the sweep a snare in `drums` starts, 1 or -1, nil for no snare heard.
     mutating func step(drums: DrumReading, dt: Float) -> Float? {
@@ -89,6 +91,7 @@ extension Director {
             : 0
         direction.hatSparkleLight = HeardHat.share(
             hardCut: TrackCharacter.smooth(shown.hardness, LookDirector.hardCuts))
+        stepFlash(&direction, snared: direction.snareTwist != 0, dt: dt, base: base)
         shootSwimmers(&direction, hit: (kickFires && !kickCalmed) || (sense != nil && !calmed))
     }
 

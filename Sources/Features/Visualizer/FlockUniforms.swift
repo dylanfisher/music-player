@@ -404,4 +404,9 @@ struct FlockUniforms {
     var populationRows = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
     /// Each species' centre, xyz, and its pull there, w (`Populations.Places`).
     var populationAt = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
+    /// The flash that travels (ADR 0460, `FlashField.uniform`): x the directed level, y the
+    /// cells a second, z the seed's stage, w the flash's size; `flashOrigin` xyz the hit's
+    /// place, w 1 when the field starts from nothing. All 0 for no flash, which runs nothing.
+    var flash = SIMD4<Float>.zero
+    var flashOrigin = SIMD4<Float>.zero
 }

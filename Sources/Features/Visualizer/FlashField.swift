@@ -1,0 +1,277 @@
+import Choreography
+import Metal
+import simd
+
+/// The flash that travels (`FlashTravel`, ADR 0460) on the GPU: a grid channel of its own
+/// that a hit seeds at the densest cell near it and that passes from cell to dense cell,
+/// losing a share at each, and a pass after the steer that lights the particles in the cells it
+/// holds, toward white and brighter. Both run only while a flash may be lit, so at Flash Travel
+/// 0 nothing runs and the steer kernel is the one it was: any change to it, even a branch that
+/// never ran, moved the compiler's rounding (ADR 0378).
+final class FlashField {
+    /// The field's step and the particles' light, compiled with the swarm's off the main
+    /// actor. Metal compute pipeline states are immutable once created.
+    struct Pipelines: @unchecked Sendable {
+        let field: MTLComputePipelineState
+        let light: MTLComputePipelineState
+
+        init(device: MTLDevice, library: MTLLibrary) throws {
+            field = try device.makeComputePipelineState(
+                function: try FlockRenderer.function("flashField", in: library))
+            light = try device.makeComputePipelineState(
+                function: try FlockRenderer.function("flashParticles", in: library))
+        }
+    }
+
+    /// How fast the flash crosses the grid, in cells a second: a body of about 40 cells across
+    /// in under half a second from its core. At most a cell a step, as the waves (ADR 0259).
+    static let cellsPerSecond: Float = 48
+    /// How far from the hit the seed looks for its densest cell, in the flock's radii.
+    static let reach: Float = 0.6
+    /// How long after its seed a flash may still be lit, after which nothing runs.
+    static let life: Float = 2
+    /// Where the snare's flash starts, out along its sweep's way, in the flock's radii.
+    static let snareOut: Float = 0.5
+    /// The buffer and texture slots the kernels take beside the steer's.
+    static let densestIndex = 9
+    static let stateIndices = (before: 9, after: 10, grid: 11, atlas: 3)
+
+    private let device: MTLDevice
+    private let pipelines: Pipelines
+    /// Each cell's flash and its age, two of them so a step reads the last one's.
+    private var states: [MTLTexture] = []
+    private var latest = 0
+    /// Each cell's light, which the particles' pass samples.
+    private(set) var grid: MTLTexture?
+    /// The densest cell the seed found, as its rank and index.
+    private let densest: MTLBuffer
+    /// The seed's stage: 1 to find the densest cell, 2 to light it, 0 for none.
+    private var stage = 0
+    private var size: Float = 0
+    private var origin = SIMD3<Float>.zero
+    private var since = Float.infinity
+    /// Whether the states hold nothing a step may read.
+    private var isClear = true
+
+    init(device: MTLDevice, pipelines: Pipelines) throws {
+        self.device = device
+        self.pipelines = pipelines
+        guard
+            let densest = device.makeBuffer(
+                length: MemoryLayout<UInt32>.size, options: .storageModeShared)
+        else { throw VisualizerError(description: "The GPU couldn't hold the flash's seed.") }
+        self.densest = densest
+    }
+
+    /// The lanes for a step of `dt` at `frame`, a flash starting at `at`: `flash` x the
+    /// directed level, y the cells a second, z the seed's stage (the reach to find, -1 to
+    /// light, 0 none), w the flash's size; `flashOrigin` xyz the hit's place, w 1 when the
+    /// states start from nothing. All 0 while no flash may be lit, which runs nothing.
+    func uniform(frame: FlashTravel.Frame, at: SIMD3<Float>, dt: Float)
+        -> (flash: SIMD4<Float>, origin: SIMD4<Float>)
+    {
+        guard frame.level > 0 else {
+            (stage, since, isClear) = (0, .infinity, true)
+            return (.zero, .zero)
+        }
+        if frame.size > 0, stage == 0 { (stage, size, origin) = (1, frame.size, at) }
+        var seeding: Float = 0
+        if stage == 1 {
+            seeding = Self.reach * FlockSpace.sphereRadius
+            stage = 2
+        } else if stage == 2 {
+            seeding = -1
+            stage = 0
+            since = 0
+        } else {
+            since += dt
+        }
+        guard seeding != 0 || since < Self.life else {
+            isClear = true
+            return (.zero, .zero)
+        }
+        return (
+            SIMD4(frame.level, Self.cellsPerSecond, seeding, size),
+            SIMD4(origin, isClear ? 1 : 0)
+        )
+    }
+
+    /// The field's step and the particles' light on the steer's encoder, its uniforms,
+    /// positions and lights bound, over the density `atlas`; nothing while the lane is 0 or
+    /// the textures can't be made.
+    func encode(
+        _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, atlas: MTLTexture,
+        overAtlas: (MTLComputeCommandEncoder) -> Void,
+        overParticles: (MTLComputeCommandEncoder, MTLComputePipelineState) -> Void
+    ) {
+        guard steering.flash.x > 0, make(side: atlas.width) else { return }
+        if steering.flash.z > 0 { densest.contents().storeBytes(of: 0, as: UInt32.self) }
+        let slots = Self.stateIndices
+        encoder.setComputePipelineState(pipelines.field)
+        encoder.setTexture(atlas, index: slots.atlas)
+        encoder.setTexture(states[latest], index: slots.before)
+        encoder.setTexture(states[1 - latest], index: slots.after)
+        encoder.setTexture(grid, index: slots.grid)
+        encoder.setBuffer(densest, offset: 0, index: Self.densestIndex)
+        overAtlas(encoder)
+        latest = 1 - latest
+        isClear = false
+        encoder.setComputePipelineState(pipelines.light)
+        overParticles(encoder, pipelines.light)
+    }
+
+    /// Makes the states and the grid the first time a flash runs; false if the GPU couldn't.
+    private func make(side: Int) -> Bool {
+        guard states.isEmpty else { return true }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: FlockRenderer.pixelFormat, width: side, height: side,
+            mipmapped: false)
+        descriptor.storageMode = .private
+        descriptor.usage = [.shaderRead, .shaderWrite]
+        guard let first = device.makeTexture(descriptor: descriptor),
+            let second = device.makeTexture(descriptor: descriptor),
+            let grid = FlockRenderer.gridTexture(device)
+        else { return false }
+        (states, self.grid, isClear) = ([first, second], grid, true)
+        return true
+    }
+
+    static let source = """
+        // The flash that travels (`FlashField`, ADR 0460).
+        constant float flashSeconds = 0.25;
+        constant float flashRest = 0.6;
+        constant float flashCarry = 0.97;
+        constant float flashLeast = 0.03;
+        constant float flashWhite = 0.8;
+        constant float flashGain = 4.0;
+        constant float flashFloor = 0.05;
+
+        static float4 flashIn(int3 cell, texture2d<float, access::read> states, int cells,
+                              int columns, bool clear) {
+            if (clear || any(cell < 0) || any(cell >= cells)) return float4(0.0);
+            return states.read(uint2(cell.z % columns * cells + cell.x,
+                                     cell.z / columns * cells + cell.y));
+        }
+
+        // One thread a cell. x is the flash a cell was reached by, y the seconds since; its
+        // light is x fading over `flashSeconds`. A cell is reached a crossing after a lit
+        // neighbor by that neighbor's flash times what the cell carries, more the denser it is
+        // and none in an all but empty cell, unless it holds a stronger flash of its own,
+        // which rests over `flashRest`, so a flash never runs back the way it came.
+        kernel void flashField(texture2d<float, access::read> atlas [[texture(3)]],
+                               texture2d<float, access::read> before [[texture(9)]],
+                               texture2d<float, access::write> after [[texture(10)]],
+                               texture3d<float, access::write> lit [[texture(11)]],
+                               constant FlockUniforms &u [[buffer(2)]],
+                               device atomic_uint *densest [[buffer(9)]],
+                               uint2 pixel [[thread_position_in_grid]]) {
+            int cells = int(u.grid.x);
+            int columns = int(u.grid.y);
+            int3 cell = int3(int(pixel.x) % cells, int(pixel.y) % cells,
+                             int(pixel.y) / cells * columns + int(pixel.x) / cells);
+            bool clear = u.flashOrigin.w > 0.0;
+            float dt = u.motion.x;
+            float density = densityIn(int3(round(float3(cell) + u.gridShift.xyz)), atlas, cells,
+                                      columns);
+            float occupied = max(u.hits.w, 1e-3);
+            float4 here = flashIn(cell, before, cells, columns, clear);
+            float flash = here.x;
+            float age = here.y + dt;
+            float crowd = density / occupied;
+            float carry = crowd >= 0.1 ? flashCarry * pow(saturate(crowd), 0.25) : 0.0;
+            float crossing = 1.0 / max(u.flash.y, 1e-3);
+            const int3 ways[6] = {int3(1, 0, 0), int3(-1, 0, 0), int3(0, 1, 0), int3(0, -1, 0),
+                                  int3(0, 0, 1), int3(0, 0, -1)};
+            float held = flash * exp(-age / flashRest);
+            for (uint way = 0; way < 6u && carry > 0.0; way++) {
+                float4 there = flashIn(cell + ways[way], before, cells, columns, clear);
+                float reached = there.y + dt - crossing;
+                float carried = there.x * carry;
+                if (there.x < flashLeast || reached < 0.0) continue;
+                if (carried * exp(-reached / flashSeconds) < flashLeast || carried <= held) continue;
+                flash = carried;
+                age = reached;
+                held = carried;
+            }
+            uint index = uint(cell.x) + uint(cells) * (uint(cell.y) + uint(cells) * uint(cell.z));
+            if (u.flash.z > 0.0 && crowd >= 1.0) {
+                // The seed's first step finds the densest cell near the hit.
+                float3 center = ((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
+                float away = length(center - u.flashOrigin.xyz) / u.flash.z;
+                uint rank = uint(min(crowd * exp(-away * away) * 64.0, 16383.0));
+                if (rank > 0u) {
+                    atomic_fetch_max_explicit(densest, (rank << 18) | index,
+                                              memory_order_relaxed);
+                }
+            } else if (u.flash.z < 0.0 && crowd >= 0.2) {
+                // The next lights it and the dense cells within two and a half cells of it.
+                uint found = atomic_load_explicit(densest, memory_order_relaxed);
+                int place = int(found & 0x3FFFFu);
+                int3 seed = int3(place % cells, place / cells % cells, place / (cells * cells));
+                if (found != 0u && length(float3(cell - seed)) <= 2.5) {
+                    flash = u.flash.w;
+                    age = 0.0;
+                }
+            }
+            if (age > 4.0 * flashRest) flash = 0.0;
+            after.write(float4(flash, flash > 0.0 ? age : 0.0, 0.0, 0.0), pixel);
+            lit.write(float4(flash * exp(-age / flashSeconds), 0.0, 0.0, 0.0), uint3(cell));
+        }
+
+        // Each particle in a lit cell, after the steer: its light toward white, at least a
+        // dim level so a dark particle the flash reaches shows, and brighter, by the cell's
+        // light times the directed level. Its place and its hit's alpha stay as they were.
+        kernel void flashParticles(const device float4 *positions [[buffer(0)]],
+                                   constant FlockUniforms &u [[buffer(2)]],
+                                   device half4 *lights [[buffer(5)]],
+                                   texture3d<float, access::sample> lit [[texture(11)]],
+                                   uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            float glow = saturate(gridAt(positions[id].xyz, lit, u).x * u.flash.x);
+            if (glow < 0.005) return;
+            half4 stored = lights[id];
+            float3 light = float3(stored.rgb);
+            float brightest = max(light.r, max(light.g, light.b));
+            float level = max(brightest, flashFloor);
+            float3 base = brightest > 1e-4 ? light * (level / brightest) : float3(level);
+            float3 hot = washed(base, flashWhite * glow, u.tint.x, float3(level), false)
+                * (1.0 + flashGain * glow);
+            lights[id] = half4(half3(mix(light, hot, glow)), stored.a);
+        }
+
+        """
+}
+
+extension FlockRenderer {
+    /// The flash's lanes from the director's frame: a kick's flash at its wave's centre, a
+    /// snare's out along its sweep's way, as `camera` sees it. None with the director off.
+    func encodeFlash(
+        _ uniforms: inout FlockUniforms, dt: Float, camera: FlockCamera,
+        wave: SIMD3<Float>?
+    ) {
+        let frame = direction?.flash ?? .none
+        var at = wave ?? .zero
+        if frame.fromSnare, let direction {
+            let sense: Float = direction.snareTwist < 0 ? -1 : 1
+            let way = direction.snareWay * sense
+            at =
+                (way.x * camera.right + way.y * camera.up)
+                * (FlashField.snareOut * FlockSpace.sphereRadius)
+        }
+        (uniforms.flash, uniforms.flashOrigin) = swarmGrid.flash.uniform(
+            frame: frame, at: at, dt: dt)
+    }
+
+    /// What runs on the steer's encoder after the steer: the rings' stack, the older
+    /// formations' light (ADR 0298) and the flash (ADR 0460), in that order.
+    func encodeAfterSteer(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
+        encodeRingSpread(encoder, steering)
+        if FlockOneBodyShaders.relights(steering) {
+            encoder.setComputePipelineState(pipelines.formationLightPipeline)
+            dispatch(encoder, pipelines.formationLightPipeline)
+        }
+        swarmGrid.flash.encode(
+            encoder, steering, atlas: atlas, overAtlas: { dispatchOverAtlas($0) },
+            overParticles: { dispatch($0, $1) })
+    }
+}

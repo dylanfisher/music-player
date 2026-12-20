@@ -119,6 +119,8 @@ package struct Direction: Equatable {
     package var kickWave: Float = 0
     /// How that kick travels through the body (ADR 0445), `.none` for at once.
     package var hitTravel = HitTravel.Frame.none
+    /// The flash that travels (ADR 0460), `.none` for no flash.
+    package var flash = FlashTravel.Frame.none
     /// How much the flock holds itself in place of the bound (item 27, slice 2).
     package var selfHold = SelfHold.Frame.none
     /// The species as the map's layers (ADR 0457), `.none` for the species as before.
@@ -273,6 +275,7 @@ package struct Direction: Equatable {
         case .excitationWaves: kept(excitationWaves, in: tune)
         case .speciesLife: kept(speciesLife, in: tune)
         case .populations: kept(populations.share, in: tune)
+        case .flashTravel: kept(flash.level, in: tune)
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

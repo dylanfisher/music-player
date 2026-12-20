@@ -67,6 +67,7 @@ struct HitStills {
         Lever(name: "kick ripples", tunes: [.kickRipples]),
         Lever(name: "excitation waves", tunes: [.excitationWaves]),
         Lever(name: "chain lightning", tunes: [.chainLightning]),
+        Lever(name: "flash travel", tunes: [.flashTravel]),
         Lever(name: "camera cuts", tunes: [.cameraCuts]),
         Lever(name: "kick wave alone", tunes: [.kickWave]),
         Lever(name: "snare twist alone", tunes: [.snareTwist]),

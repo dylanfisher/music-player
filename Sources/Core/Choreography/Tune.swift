@@ -27,6 +27,7 @@ package enum Tune: String, CaseIterable {
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks, chainLightning
     case kickRipples, rippleSpeed, excitationWaves, kickWave, kickWaveSpeed, kickWaveWidth
     case kickWavePush, thumpPush, kickSpeedAllowance, kickThrow, hitsTravel, hitTravelSpeed
+    case flashTravel
     case snareTwist, snareTwistPush, snareSpeedAllowance, snareParts, buildRise, buildRelease,
         hatSparkle, pulseBreath, pulsePeriod, breathOnBeat, loneKick
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
@@ -335,6 +336,9 @@ package enum Tune: String, CaseIterable {
         // once, as before. Hit Speed is the front's speed in the body's widths a beat.
         case .hitsTravel: Self.number("Hits travel", .events, 0...1, 0)
         case .hitTravelSpeed: Self.number("Hit speed", .events, 0.25...6, 3, "widths/beat")
+        // A light on each answered kick and snare that spreads from the densest cell near it
+        // through the dense cells, fading as it goes (ADR 0460); 0 lights none, as before.
+        case .flashTravel: Self.number("Flash travel", .events, 0...1, 0)
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
         // Toward white, so a hit shows where the flock is already as bright as SDR goes.
