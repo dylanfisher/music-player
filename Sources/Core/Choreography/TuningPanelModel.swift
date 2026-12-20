@@ -199,6 +199,14 @@ package final class TuningPanelModel {
         changed()
     }
 
+    /// Raises the levers that wait on the owner's try to their tops, over the values as they are.
+    package func raiseNewLevers() {
+        values = NewLevers.values(over: values)
+        report = []
+        save()
+        changed()
+    }
+
     /// Copy Settings' text: the changed values, then the readouts.
     package func copyText(_ readouts: TuningReadouts) -> String {
         ([Self.copyHeader] + values.lines + [readouts.summary]).joined(separator: "\n") + "\n"
