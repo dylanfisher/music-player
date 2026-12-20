@@ -639,6 +639,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
       dissonance, chord changes a bar, the beats' chroma, the refrain and the peak's time, all
       internal: for the cast and the looks. Reverb, dissonance, chord changes and loudness range
       are also queued on `spike/local-order`'s plan.
+      **Built (2026-12-20, ADR 0476), on generated maps only:** `ArcAnswer`, behind Arc Answer
+      (0): the arc holds the drifted ranges' top and the takeovers back (a ramp until late, an
+      arch away from its peak, terraces by the section), a plateau or drone dwells 1.6 times
+      and drifts slower; dissonance leans the cast rough and the swarm's noise up; chord changes
+      scale the contrast palette's share and the chord's hue bend; the loudness range scales
+      the dynamic rows. Left: the refrain, grain, peak stretches and beats' chroma unread; the
+      readings' middles unchecked on real maps; the cast keeps the lever of its deep-map draw.
    7. Small: the tempo spans, the phrase's length in bars, a drop's stop in beats, the peak
       stretches, the snare's and hats' lateness, the stereo onset bias, the synth motif's resonance
       and change.

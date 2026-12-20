@@ -115,7 +115,7 @@ extension Director {
             // formation.
             if phrase,
                 sinceLook >= moment.withinSection
-                    * BodyPace(base, shown, bodyWhen.share).lengthens,
+                    * BodyPace(base, shown, bodyWhen.share).lengthens * arcAnswer.dwell,
                 changeLook(
                     moment.hardCut > 0.5 ? .cut : .section, over: mingle ?? lookEase, base: base,
                     hidden: hidden, mingle: mingle != nil)

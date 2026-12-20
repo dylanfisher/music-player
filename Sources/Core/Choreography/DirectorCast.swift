@@ -32,8 +32,12 @@ extension Director {
             guard source != cast.source, cast.source != .deepMap else { return }
             let traits = character.withMap(plan.traits)
             let key = plan.map.deep.flatMap { TrackCast.mainKey($0.keys) }
+            let (deep, lever) = (plan.map.deep, arcAnswer.lever)
             drawCast(
-                TrackCast(seed: cast.seed, traits: traits, source: source, key: key, last: cast),
+                TrackCast(
+                    seed: cast.seed, traits: traits, source: source, key: key, last: cast,
+                    rough: lever * ArcAnswer.roughness(deep),
+                    harmony: lever * ArcAnswer.motion(deep)),
                 why: source == .map ? "the map" : "the deep map")
             return
         }

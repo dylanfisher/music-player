@@ -46,6 +46,9 @@ package struct TrackCast: Equatable, Sendable {
     /// A share drawn from the seed that places the home hue inside its arc beside the key,
     /// so two tracks of one character and key differ.
     private var place: Float
+    /// What the contrast's share of a change is multiplied by: over 1 where the harmony moves
+    /// (`ArcAnswer`, ADR 0476).
+    private(set) var contrastScale: Float = 1
 
     /// The share of a change that isn't a burst's in which the contrast comes in, any palette,
     /// so the palettes that ignore the base hue still mark one track from the next.
@@ -58,10 +61,12 @@ package struct TrackCast: Equatable, Sendable {
 
     /// The cast of a track `seed` names, whose character is `traits`, drawn from `source`,
     /// and whose map gives `key`; drawn again from `last`, it leans as `leaning` says from
-    /// last's leaning, and keeps last's home hue but where the key arrives or changes.
+    /// last's leaning, and keeps last's home hue but where the key arrives or changes. Arc
+    /// Answer's `rough`, -1 to 1, leans the formations and palettes toward the rough or smooth
+    /// ones, and its `harmony`, -1 to 1, the contrast's share (ADR 0476); at 0 neither.
     init(
         seed: UInt32, traits: TrackCharacter.Traits, source: Source, key: Key? = nil,
-        last: TrackCast? = nil
+        last: TrackCast? = nil, rough: Float = 0, harmony: Float = 0
     ) {
         let measured = source != .guess
         var random = SeededRandom(seed: seed)
@@ -78,7 +83,9 @@ package struct TrackCast: Equatable, Sendable {
         func formationWeight(_ formation: Formation) -> Float {
             formation == .takeover || !hard && Formation.hard.contains(formation)
                 || !calm && Formation.calm.contains(formation) || calm && fast(formation)
-                ? 0 : LookDirector.weight(formation, traits)
+                ? 0
+                : LookDirector.weight(formation, traits)
+                    * ArcAnswer.lean(ArcAnswer.edge(formation), rough: rough)
         }
         /// One of `choices` with a weight, by weight, none of `chosen`.
         func draw<Choice: Equatable>(
@@ -94,7 +101,10 @@ package struct TrackCast: Equatable, Sendable {
         let bound = Formation.picks.filter { !Formation.free.contains($0) }
         formations.append(draw(bound, formations, formationWeight))
         func paletteWeight(_ palette: Palette) -> Float {
-            !hard && Palette.hard.contains(palette) ? 0 : LookDirector.weight(palette, traits)
+            !hard && Palette.hard.contains(palette)
+                ? 0
+                : LookDirector.weight(palette, traits)
+                    * ArcAnswer.lean(ArcAnswer.edge(palette), rough: rough)
         }
         let home = draw(Palette.picks.filter { $0.hueUse == .all }, [], paletteWeight)
         let contrast = draw(Palette.picks, [home], paletteWeight)
@@ -109,6 +119,7 @@ package struct TrackCast: Equatable, Sendable {
         self.leans = leans
         hueTraits = last.map { $0.key == key ? $0.hueTraits : traits } ?? traits
         place = random.next()
+        contrastScale = exp2(harmony)
     }
 
     /// Whether a cast of `traits` takes hard members, and calm ones. A cast is drawn a few
@@ -153,12 +164,13 @@ package struct TrackCast: Equatable, Sendable {
     }
 
     /// The palette of a change: the contrast for a burst, unless `massed` keeps the tracer
-    /// from it; for any other change, the home, or by `contrastShare` the contrast.
+    /// from it; for any other change, the home, or by `contrastShare`, scaled by the harmony's
+    /// motion, the contrast.
     func palette(burst: Bool, massed: Bool, random: inout SeededRandom) -> Palette {
         let roll = random.next()
         if massed && contrast == .tracer { return home }
         if burst { return contrast }
-        return roll < Self.contrastShare ? contrast : home
+        return roll < Self.contrastShare * contrastScale ? contrast : home
     }
 
     // MARK: The home hue

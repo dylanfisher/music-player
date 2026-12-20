@@ -95,8 +95,9 @@ extension Director {
     /// the accents' lift (plan item 29), the section's rhythm (`RhythmAnswer`), before the
     /// pulse stretches, which take the breath from it (`PulseAnswer`), the acid
     /// line's filter (`AcidRise`), a synth swell (`SwellAnswer`), the track's reverb
-    /// (`SpaceAnswer`), a crash or cymbal swell (`CrashAnswer`), which reads the `live`
-    /// features, before the director eases them, since a crash is judged on its onset, and
+    /// (`SpaceAnswer`), the chord's bend by the harmony's motion (`ArcAnswer`), a crash or
+    /// cymbal swell (`CrashAnswer`), which reads the `live` features, before the director
+    /// eases them, since a crash is judged on its onset, and
     /// the map's moments (`MomentAnswer`) and the turns inside a section (`TurnAnswer`).
     @inline(never) mutating func stepAnswers(
         _ direction: inout Direction, _ features: LiveFeatures, _ live: LiveFeatures,
@@ -118,6 +119,7 @@ extension Director {
             position == nil ? nil : plan?.map.deep, lever: base.float(.spaceAnswer),
             barSeconds: Float(Director.barBeats) * clock.beatSeconds, dt: dt)
         spaceAnswer.apply(to: &direction)
+        arcAnswer.apply(to: &direction)
         let cymbal = position.flatMap { at in plan?.map.sounds?.score(SoundLabels.cymbal, at: at) }
         crashAnswer.step(live, prior: cymbal, lever: base.float(.crashAnswer), dt: dt)
         crashAnswer.apply(to: &direction)

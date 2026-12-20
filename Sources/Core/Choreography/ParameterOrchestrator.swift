@@ -364,6 +364,9 @@ struct ParameterOrchestrator {
         var sectionKind: SongSection.Kind?
         /// The values a lead holds this frame (`LeadChannels`).
         var holds = Holds()
+        /// How much of each value's wander toward the top of its range is open, 1 for all:
+        /// the track's arc holds the top back (`ArcAnswer`, ADR 0476).
+        var top: Float = 1
     }
 
     /// The values a lead voice holds from wandering (rule 13), each by an amount, 0 for none
@@ -885,7 +888,7 @@ struct ParameterOrchestrator {
                 let highFactor =
                     spec.calmFactor.upperBound * calmMix + spec.hardFactor.upperBound * hardMix
                     + neutral.upperBound * neutralMix
-                let rawFactor = lowFactor + (highFactor - lowFactor) * u
+                let rawFactor = lowFactor + (highFactor - lowFactor) * u * moment.top
                 let sectionLift =
                     spec.buildLift * buildWeight + spec.dropLift * dropWeight
                     + spec.breakLift * breakWeight

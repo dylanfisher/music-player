@@ -336,9 +336,12 @@ extension Tune {
                 + "loosens, dims and drifts while they are gone and swells a little on the bar "
                 + "they return. It needs the track's map. 0 leaves these turns unanswered."
         case .tomClapAnswer:
-            "Each tom throws a piece of the body, the way turning round as a fill steps down "
-                + "or up in pitch, so a tom run rolls through the body. A clap flicks light "
-                + "across the body's edge in place of the snare's scatter. 0 leaves them alone."
+            "Each tom throws a piece of the body, turning with its pitch, so a tom run rolls "
+                + "round. A clap flicks light across the body's edge in place of the snare's."
+        case .arcAnswer:
+            "The track's shape paces its plan: a ramp keeps its biggest looks for late, an "
+                + "arch for its peak, and an even track dwells longer. Dissonance leans to "
+                + "rougher looks, and moving chords change color more. It needs the track's map."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

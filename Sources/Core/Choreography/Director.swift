@@ -82,8 +82,7 @@ package struct Director {
     private var contrast = DynamicContrast()
     /// Living paused/idle sleep, seeded resting spread, and track-change haze dissolve (ADR 0255).
     private var sleep = IdleSleep(seed: 1)
-    /// Single table-driven orchestrator moving the remaining flock, orb, spread, and event tunes
-    /// (ADR 0267).
+    /// The table-driven orchestrator moving the flock, orb, spread and event tunes (ADR 0267).
     var orchestrator = ParameterOrchestrator(seed: 1)
     var pendingTrackLook = false
     /// The track's first look as it was made, while a map may still re-aim it (ADR 0300).
@@ -121,7 +120,7 @@ package struct Director {
     /// How long the breakdown now has lasted, for a build.
     private var breakdownSeconds: Float = 0
     /// The 16 beats after a drop's burst, where the bass pushes harder (ADR 0413).
-    var afterDrop = AfterDrop(), turnAnswer = TurnAnswer()
+    var afterDrop = AfterDrop(), turnAnswer = TurnAnswer(), arcAnswer = ArcAnswer()
     /// How much of Slow Body's share the part of the track takes, eased (plan item 29).
     var bodyWhen = BodyWhen(), crashAnswer = CrashAnswer(), momentAnswer = MomentAnswer()
     var style = EvolvingStyle(), synthSwell = SwellAnswer(), spaceAnswer = SpaceAnswer()
@@ -309,6 +308,7 @@ package struct Director {
         base: TuningValues, focus: FocusFigure? = nil, position reported: Double? = nil,
         seeks: Int = 0
     ) -> Direction {
+        let base = arcAnswer.step(base, plan: plan, at: reported, dt: dt)  // ADR 0476
         let position = reported.map { $0 - Double(base.float(.mapLead)) }
         if let position, lookArrival?.change != looks.changes {
             lookArrival = (looks.changes, position - Double(sinceLook))
@@ -686,8 +686,8 @@ package struct Director {
         // On sure bars it waits for a phrase's downbeat, at most a phrase.
         let (calmFade, driftMingles) = drift(beat: beat, base: base)
         let driftDue = max(
-            looks.outOfAim(fixed: LookFrame.fixedLook(base)) ? 0 : ambience.frame.hold,
-            calmFade + Self.driftMargin)
+            looks.outOfAim(fixed: LookFrame.fixedLook(base))
+                ? 0 : ambience.frame.hold * arcAnswer.dwell, calmFade + Self.driftMargin)
         if Ambience.isCalm(traits.calm), !holdsLook, looks.mingle == nil, sinceLook >= driftDue,
             phrased || phrases.map({ sinceLook >= driftDue + Float($0.seconds) }) ?? true,
             !(planning

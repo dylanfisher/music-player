@@ -14,13 +14,13 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// The key over the track, each span one key; empty for music with no clear key.
     package var keys: [KeySpan]
     /// How many times a bar the chord changes, and how sure that is.
-    var chordChangesPerBar: Float
-    var chordConfidence: Float
+    package var chordChangesPerBar: Float
+    package var chordConfidence: Float
     /// The 12 pitch classes, C first, of each beat of the bars' grid, each 0 to 255 of the
     /// beat's largest; empty without bars.
     var chroma: Data
     /// The roughness of the notes sounding together, a second at a time, 0 to 255.
-    var dissonance: Data
+    package var dissonance: Data
     /// The sections placed again with the boundaries of what repeats and where the tempo
     /// changes. The map's own sections stay as its first part made them, so the director's
     /// plan doesn't move when the deep map arrives.
@@ -42,11 +42,11 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// return.
     package var moments: [Moment]
     /// The spread of the track's loudness from its quiet tenth to its loudest twentieth, in dB.
-    var loudnessRangeDB: Float
+    package var loudnessRangeDB: Float
     /// The track's arc, how sure, and the middle of its most intense ten seconds.
-    var arc: Arc
-    var arcConfidence: Float
-    var peakSeconds: Double
+    package var arc: Arc
+    package var arcConfidence: Float
+    package var peakSeconds: Double
     /// The seconds each unit of `surprise` starts at: the bars, or with no bars steady blocks.
     package var units: [Double]
     /// For each unit, how far it is from everything before it, 0 to 255.
@@ -58,7 +58,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// stop before it (`DropReading`), in the sections' order; empty with no grid.
     package var drops: [DropReading]
 
-    enum Arc: String, Sendable, Codable, CaseIterable {
+    package enum Arc: String, Sendable, Codable, CaseIterable {
         /// Rising to its peak in the last third.
         case ramp
         /// Rising to a peak in the middle and falling after.

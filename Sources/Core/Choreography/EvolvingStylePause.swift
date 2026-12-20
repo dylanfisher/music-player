@@ -127,6 +127,7 @@ extension Director {
     @inline(never) mutating func orchestrate(
         base: TuningValues, moment: ParameterOrchestrator.Moment
     ) -> ParameterOrchestrator.Values {
+        let moment = arcAnswer.leant(moment)
         guard let underneath = style.underneath else {
             return orchestrator.step(base: base, moment: moment)
         }

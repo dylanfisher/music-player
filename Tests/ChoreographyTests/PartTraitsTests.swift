@@ -103,7 +103,7 @@ extension TuningValues {
     }
 
     /// `direction` as text, each set's members sorted, as a set's order changes from run to run,
-    /// and the analysis answers' markers (ADRs 0465, 0468 and 0471 to 0475) and Form Variety
+    /// and the analysis answers' markers (ADRs 0465, 0468 and 0471 to 0476) and Form Variety
     /// (ADR 0467) left out while they are 0, so a run with them off spells what it did before
     /// they were added.
     static func text(of direction: Direction) -> String {
@@ -118,6 +118,7 @@ extension TuningValues {
             .replacing(", rhythm: 0.0", with: "")
             .replacing(", tomClap: 0.0", with: "")
             .replacing(", sectionTurn: 0.0,", with: ",")
+            .replacing(", arcShare: 0.0,", with: ",")
             // Local Order as the mood sets it reaches nothing under Flock Order at 0 (ADR 0469).
             .replacing(/, localOrder: [-0-9.e]+/, with: "")
     }
