@@ -757,6 +757,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      body's density at the swimmers rises from 0.59 to 0.72 of its own. Left: the per-swimmer
      shape, and a still on the owner's moment to judge the strength.
    - **Speed Spread to 1.5** for the director, with item 29's slow body.
+     Built: a 71 s wander per track takes the directed value to 1.5 at its peak, over more of
+     the swing on hard music and under a slow body (`SpreadReach`, ADR 0464); the default
+     picture changed. Stills not judged.
    The rings' and lattices' variety is with entry 14 and item 4's specs, the nudge and flip on
    the rising arc with entry 19, and bodies that merge and split with entry 6.
 8. **The fish bowl's glass** (item 23; the owner, 2026-12-17, Wormhole 4:17: "mostly trapped

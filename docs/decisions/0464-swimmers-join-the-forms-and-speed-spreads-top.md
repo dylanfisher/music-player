@@ -38,10 +38,21 @@ samples of the density grid already bound for each swimmer, in the swimmers' own
 hashes of every position and light over 600 frames, swimmers out with shoot-offs, on this
 build as at the phase tip.
 
+**Speed Spread reaches its top** (`SpreadReach`). The owner, round 5, liked Speed Spread 1.5
+("some pixels barely moving, others moving very fast ... in all kinds of music"); the director
+gave 0.33 to 0.77 in his frames, since it scales the orchestrator's value down to 0.65 on hard
+music. Now a wander of 71 s, its phase drawn per track, takes the directed value toward 1.5
+near its peak: over the top 0.3 of its swing on calm, soft music, plus 0.3 for hard music and
+0.3 for a whole Slow Body share, eased in with the director at a track's start. Every music
+reaches the top at the peak; hard music and a slow body stay near it longer. **This changes
+the default picture.** A cells look still scales the value down after it (ADR 0275).
+
 ## Alternatives considered
 
 - **The swimmer's own cell's density and slope**, which the step already reads — no effect at
   16k and 262k: the swimmers' cells read as the body, and the pull held them in place.
+- **Widening the orchestrator's Speed Spread ranges** — the calm scaling after it still
+  halved the value on hard music, the music the owner asked to push hardest.
 - **A pass of its own** — not needed: the swimmers already step in a kernel of their own, and
   the hash shows the branch moves no rounding.
 

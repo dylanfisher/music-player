@@ -844,8 +844,8 @@ package struct Director {
                     * (1 - Self.windDownSpeed * wind), base: base)
         }
         direction.lowestSpeed = clamped(.lowestSpeed, base.float(.lowestSpeed) * pace)
-        let spreadScale = 1 + fade * ((0.65 + 0.9 * bodyCalm) - 1)
-        direction.speedSpread = clamped(.speedSpread, orchestratedNow.speedSpread * spreadScale)
+        direction.speedSpread = reachSpread(
+            orchestratedNow.speedSpread, fade: fade, calm: bodyCalm, base: base, dt: dt)
         direction.flowSpeed = clamped(.flowSpeed, base.float(.flowSpeed) * pace)
         direction.pathSpeed = clamped(
             .pathSpeed, base.float(.pathSpeed) * shaped.pace * octaves(2, 0.7) * pace)

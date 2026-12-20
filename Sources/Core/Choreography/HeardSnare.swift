@@ -25,6 +25,9 @@ struct HeardSnare {
     var travel = HitTravel()
     /// The flash that travels (ADR 0460).
     var flash = FlashTravel()
+    /// Speed Spread's swing to its top (ADR 0464), kept here so the director's own state
+    /// stays as it was.
+    var spreadReach = SpreadReach()
 
     /// The sense of the sweep a snare in `drums` starts, 1 or -1, nil for no snare heard.
     mutating func step(drums: DrumReading, dt: Float) -> Float? {
