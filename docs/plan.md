@@ -754,6 +754,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
    seek tests against the fake renderer hang until the 600 s kill when test targets run side
    by side; all 68 pass alone in 11 s. Find the cause and fix it; failing that, run the
    target alone in `scripts/test`.
+   Done: the hang was five loops over `signalPaths` and the engine's updates in
+   `RendererOutputTests` that waited with no deadline; when load kept the track from
+   starting, they waited for the 600 s kill instead of failing. They now read through
+   `within`, which ends the stream after `waitLimit`. Before: 1 hang in 1 run of
+   `./scripts/test --fresh` at load 147; after: 0 in 1 at load 107 to 134 (it fails
+   timing tests, no hang).
 10. **Split each spectrum into its percussive and harmonic parts** (queued by the owner,
     2026-12-19). Median filters over the spectrogram, with vDSP and no new dependency: across
     frequency for the percussive part, across time for the harmonic. Nothing in `Analysis` does

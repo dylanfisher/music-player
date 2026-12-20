@@ -151,6 +151,29 @@ private func eventually(_ what: String, _ check: () -> Bool) async {
     Issue.record("timed out waiting for \(what)")
 }
 
+/// `sequence`'s elements, ended after `seconds` if it hasn't ended itself, so a loop over it that
+/// waits for an element a slow run never gets ends and fails its expectations instead of
+/// waiting for the 600 s kill.
+private func within<Element: Sendable>(
+    _ sequence: AsyncStream<Element>, seconds: Double = waitLimit
+) -> AsyncStream<Element> {
+    let (stream, continuation) = AsyncStream.makeStream(of: Element.self)
+    let feeder = Task {
+        for await element in sequence { continuation.yield(element) }
+        continuation.finish()
+    }
+    let timer = Task {
+        try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
+        feeder.cancel()
+        continuation.finish()
+    }
+    continuation.onTermination = { _ in
+        feeder.cancel()
+        timer.cancel()
+    }
+    return stream
+}
+
 private func output(
     _ fake: FakeRenderer, timeout: Double = 1, sleep: FakeSleepAssertions = FakeSleepAssertions(),
     rediscover: RendererOutput.Rediscover? = nil
@@ -335,7 +358,6 @@ private func output(
     let fake = try await FakeRenderer.denon(trackSeconds: 0.4)
     let (output, log) = try await output(fake)
     defer { output.close() }
-    var paths = output.signalPaths.makeAsyncIterator()
     output.load(item(1), startSeconds: 0, playing: true)
     output.setNext(item(2))
     await log.wait(for: ["started 1", "ended 1", "started 2"])
@@ -344,6 +366,7 @@ private func output(
             "SetAVTransportURI", "Play", "SetNextAVTransportURI",
         ])
     var gapless: RendererGapless?
+    var paths = within(output.signalPaths).makeAsyncIterator()
     while gapless != .nextURI, let path = await paths.next() {
         if case .renderer(let sink) = path.sink { gapless = sink.gapless }
     }
@@ -376,7 +399,7 @@ private func output(
     #expect(sets.first?.uri != sets.last?.uri)
     #expect(fake.currentURI == sets.last?.uri)
     var gapless: RendererGapless?
-    for await path in output.signalPaths {
+    for await path in within(output.signalPaths) {
         if case .renderer(let sink) = path.sink, sink.contentType != nil {
             gapless = sink.gapless
             if case .afterStop = sink.gapless { break }
@@ -775,7 +798,7 @@ private final class ShiftedClock: @unchecked Sendable {
     output.load(item(1), startSeconds: 0, playing: true)
     await log.wait(for: ["started 1"])
     var found: SignalPath?
-    for await path in output.signalPaths where path.track != nil {
+    for await path in within(output.signalPaths) where path.track != nil {
         found = path
         break
     }
@@ -1157,7 +1180,7 @@ private final class ShiftedClock: @unchecked Sendable {
     await engine.setQueue([audio["aiff"]!])
     await engine.play()
     var reason: String?
-    for await update in updates {
+    for await update in within(updates) {
         if case .trackFailed(_, _, let problem) = update.event { reason = problem.message }
         if update.event == .finished { break }
     }
@@ -1204,7 +1227,7 @@ private final class SpareOutput: Output, @unchecked Sendable {
     await engine.setQueue([audio["flac"]!])
     await engine.play()
     var events: [PlaybackEvent] = []
-    for await update in updates {
+    for await update in within(updates) {
         guard let event = update.event else { continue }
         events.append(event)
         switch event {
