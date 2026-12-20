@@ -474,15 +474,15 @@ landed, item by item, with its measurements and the owner's notes in full, is in
 [plan-archive.md](plan-archive.md#99-the-plan-as-it-stood-on-2026-12-19), with the finished
 parts before it; the ADRs in `docs/decisions/` hold each decision. Item numbers below are the
 build order's, which commits and ADRs cite. The full gate last passed end to end at 0e06f3ce
-(2026-12-15). The last soak on `mbp2021` was at 580818e4, with the camera fixes, Local Order and
-the test scenes in: the kernel switch 5 of 5, `VisualizerTests` 473 with 5 known issues,
+(2026-12-15). The last soak on `mbp2021` was at 125c14c9, with populations and round 5's three
+faults in: the kernel switch 5 of 5, `VisualizerTests` 476 with 5 known issues,
 `VisualizerCorpusTests` 110 of 110.
 
 **What remains, in order.** Each entry can be built without the owner unless it says otherwise.
 The order puts what the owner has asked for most recently or most often first, then what costs
 every landing, then leftovers by how much picture they buy, and the landing last.
 
-1. **Soak the tip on `mbp2021`**: done at 580818e4 (above). Soak again after each batch lands.
+1. **Soak the tip on `mbp2021`**: last at 125c14c9 (above). Soak again after each batch lands.
 2. **Populations** (item 28): built and landed at 161f42e6 (ADR 0457), behind Populations at
    0, bit for bit the old picture at 0 by `PopulationsHash`. **On hold: the owner, 2026-12-19,
    "lets hold off on more populations work for now".** No builder takes it up until he says.
@@ -493,7 +493,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    round (Billie Jean, 205 s); bass and drums alone part only 0.12 to 0.19 before the voice
    (the spike's 0.74 to 0.89); Billie Jean's lit share is 4% under 0, from the gathering
    itself, and Award Tour's fog is 0.065 against 0.024; Award Tour's silent pair is still 0.9
-   apart at +6 s; the per-population pushes. Not yet soaked on `mbp2021`.
+   apart at +6 s; the per-population pushes.
 3. **Round 5's three faults** (the owner's snapshots of 2026-12-17 to 2026-12-19, noted below
    the list; these three are to fix next). Entries 4 and 5 are the wider fix behind them.
    - **Missed: drums or bass coming back inside a section** (four notes). Gravitational Arch
