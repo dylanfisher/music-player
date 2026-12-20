@@ -422,7 +422,7 @@ package enum Tune: String, CaseIterable {
         case .accentLift: Self.number("Accent lift", .director, 0...1, 0.5)
         // How far the director's behaviour follows the part playing, not the whole track
         // (ADR 0461); 0 reads the track's traits alone.
-        case .partShare: Self.number("Part share", .director, 0...1, 0.7)
+        case .partShare: Self.number("Part share", .director, 0...1, 0.35)
         // How much the flock answers the map's pulse stretches, sidechain to a Reese bass's
         // beating, at their own rate (ADR 0465); 0 leaves them unanswered.
         case .pulseAnswer: Self.number("Pulse answer", .director, 0...1, 0)

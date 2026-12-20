@@ -572,7 +572,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - **Built (2026-12-20, ADR 0461), on generated maps only:** `PartTraits`, each section's
      shift from the track's traits made once in the plan (`SongPlan.partShifts`), live the
      sound's traits over 8 bars, eased over a bar; the director's `traits` is the track's moved
-     Part Share (0.7) toward the part's, drops kept, and `shown` eases toward it, so every
+     Part Share (0.35, it broke two soak tests at 0.5 and 0.7) toward the part's, drops kept, and `shown` eases toward it, so every
      reader of either follows the part; Look Blend's calm and `allowsLiveBurst` too. Bit for
      bit the old director at 0 (`atPartShareZeroTheDirectorIsAsBefore`). Left: `shown.pace`
      never eases from 0.5 (swimmers, tracers, Self-held read neither track nor part); Calm

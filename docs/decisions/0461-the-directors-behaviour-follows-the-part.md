@@ -21,7 +21,7 @@ rest: the track keeps its identity, the part sets the behaviour.
   frames left out. The part is the director's track traits plus that shift, held to 0...1.
   With no map, the sound's own traits (`TrackCharacter.sound`) averaged over the last 8 bars.
   The part eases to its traits over a bar, so a section's start moves it in one bar.
-- **The mix**: the track's traits moved **Part share** (new lever, default 0.7) of the way to
+- **The mix**: the track's traits moved **Part share** (new lever, default 0.35) of the way to
   the part's; the drops stay the track's. The director's frame-local `traits` is the mix, so
   every reader of it follows the part: the looks' ease and pace, the calm drift, what the calm
   gates (comets, entrance and drop bursts, the bar accent, the gather); and `shown` eases
@@ -32,6 +32,15 @@ rest: the track keeps its identity, the part sets the behaviour.
 - **Kept on the track**: `TrackCast`, `TrackReading`'s kind, `LookDirector`'s formation
   weights and burst takeovers, `CameraStay` and the shape relay's formation filter,
   `SongPlan`'s event budget, the character log.
+- **Default 0.35, not 0.7**: at 0.7 two `.soak` tests failed, and at 0.5 too. On calm music
+  the part reads calm within 8 s while the track still reads neutral, so the calm haze's white
+  and pace (`Ambience.step`'s `calm`) washed every shape out
+  (`MusicLegibilityTests.eachShapeHasNoFogAndNoWhiteCore`, washed-out share 0.04 to 0.2
+  against 0.0 to 0.005); and the drift's rate (`traits.pace`) put the cells' occupancy at
+  0.301 over its 0.3 bound (`FlockRendererTests.hardTechnoStaysTightWithoutCollapsing`).
+  Each reader put back on the track alone fixed its test, but moved the drift under
+  `PianoFormWiringTests.aSwellOrAPunchMovesTheSurfaceOutAndBack`, which then failed (its late
+  scatter is chaotic), so the share came down: 0.35 passes all three (cells at 0.2999).
 - Part share is not orchestrated (rule 7): it is how far the director's reading reaches, not a
   look; a wandering value would swing the director between two readings of one passage.
 
@@ -49,7 +58,7 @@ rest: the track keeps its identity, the part sets the behaviour.
 
 ## Consequences
 
-- At 0.7 the default picture changes on purpose: a hard track's quiet intro reads calm
+- At the default the picture changes on purpose (the generated map's figures below are at 0.7): a hard track's quiet intro reads calm
   (generated map: calm 0.72 against the track's 0.1) and a calm track's loud peak livelier.
 - Left on the track's traits: `shown.pace` never moved from its neutral 0.5 (only hardness
   and calm ease), so the swimmers', tracers' and Self-held's pace read neither track nor part;
