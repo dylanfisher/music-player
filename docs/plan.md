@@ -482,7 +482,12 @@ faults in: the kernel switch 5 of 5, `VisualizerTests` 476 with 5 known issues,
 The order puts what the owner has asked for most recently or most often first, then what costs
 every landing, then leftovers by how much picture they buy, and the landing last.
 
-1. **Soak the tip on `mbp2021`**: last at 125c14c9 (above). Soak again after each batch lands.
+1. **Soak the tip on `mbp2021`**: last clean at 4d3bb6f1 (2026-12-20: kernel switch 5 of 5,
+   `VisualizerTests` 490 with its 5 known issues, the corpus 110 of 110), with everything
+   landed that day. Soak again after each batch lands. Two bounds there have almost no
+   margin, and each change to a default that day tipped one: `hardTechnoStaysTightWithoutCollapsing`
+   for the cells (0.2985 against 0.3) and `theLitShareHoldsOnACalmSignal` (0.001 short at
+   1ca2a347). The bounds are the owner's to move.
 2. **Populations** (item 28): built and landed at 161f42e6 (ADR 0457), behind Populations at
    0, bit for bit the old picture at 0 by `PopulationsHash`. **On hold: the owner, 2026-12-19,
    "lets hold off on more populations work for now".** No builder takes it up until he says.
