@@ -59,3 +59,29 @@ untouched; the wiring test holds every position equal at 1 and 0.
   test it lights 837 particles more and raises the flock's summed light by 9%, 12 frames on.
 - Open: a stronger or longer flash once the owner has seen it live; a hue shift with the
   flash (only brightness and white are built); whether the piano's notes should start one.
+
+## Amended 2026-12-20: a chain, not a diamond
+
+Round 7, Shackleton 0:22: "energize one block of particles and the light has a chance of
+continue to excite adjacent particles, creating a chain effect". Passing to the six axis
+neighbors at a cell a step lit a whole octahedron, a diamond on screen. Now a lit cell passes
+its flash to each of its 26 neighbors by a chance: 0.2 to start, times 0.97 for each step the
+chain has come, times the square root of the neighbor's density over the occupancy, none under
+a tenth of it, over the distance squared (1, 2 or 3), and it arrives the distance's crossings
+later, so the front has no axis or diagonal bias. The roll hashes the flash's seed, the cell,
+the way and the sender's step, integers only, so it is the same on every GPU and in every
+frame, and a way that failed stays failed. The seed (one of 1024, which the half-float states
+hold exactly) is drawn per flash from a count of flashes and rides in the states with the
+step, so two chains that overlap keep their own. The carry, the speed, the fade and the life
+are as above; they still set the reach.
+
+Measured on the `flashField` kernel alone over an even body 22 frames after the seed
+(`FlashChainTests`): the old spread filled 0.98 of the octahedron out to its farthest cell,
+the chain 0.27, 14.4 cells out against 18.1. A step over an all-dense 64³ grid takes 0.39 ms
+of GPU time against 0.12 ms for six reads, alone in its command buffer; an empty cell reads
+nothing, so a flock costs less. At 0 nothing is encoded and `BoundOutlineHash` matched the
+tip bit for bit. Rejected: a fresh roll each frame, which lets every neighbor catch in the
+end and fills the ball again. Open: in an even body the chain reads as a ragged blob, not
+strands (a lower chance, 0.15, failed `FlashTravelWiringTests`' 200 lit particles); in a
+flock it follows the dense strands, unjudged live.
+

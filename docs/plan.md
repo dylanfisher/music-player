@@ -568,6 +568,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      chance, weighted by the neighbour's density, over all 26 neighbours, with the chance seeded
      per flash, so the chain wanders, branches and dies out its own way. Chain Lightning's
      spread is a neighbour to read first.
+     **Built (2026-12-20, ADR 0460 amended):** each lit cell passes to its 26 neighbors by a
+     chance (0.2, times 0.97 a step, the neighbor's density's root, over the distance
+     squared), rolled from an integer hash of the flash's seed, the cell, the way and the step;
+     an even body's octahedron fill 0.98 to 0.27. Bit for bit at 0. Left: judged only on the
+     kernel over an even ball, where it reads as a ragged blob; unseen live in a flock.
    - **Each drum its own verb** (Shackleton 0:43: "it would be nice if they could be reflected
      in different ways (not just flashes of light), it could be particles (or swimmers)
      shooting off, exploding (fast or slow), color, etc"). The analysis tells kick, snare,
