@@ -689,16 +689,19 @@ every landing, then leftovers by how much picture they buy, and the landing last
    atlas, and care with the splat's whole-number sums, ADR 0251).
 7. **Round 5's and 6's notes that no other entry builds** (the notes are below the list). Each
    behind a lever at 0, judged on the moments the owner marked, in this order:
-   - **A kick that can go far more extreme** (round 6; the owner, 2026-12-19: "kick intensity
-     needs to be able to get way more exteme ... some cool things happen when pushed to the
-     extreemes"). His snapshot had Kick Throw 2, Lone Kick 2, Kick Hardness 4 and Kick Thump
-     0.3, each at the top of its range, in the Bare Field scene. First widen the four ranges
-     about threefold with the defaults unchanged (the default picture stays, rule 2), and
-     check the steer pass holds at the new tops (the speed allowance, no particle lost past
-     the bound). Then try the same values with the director on and the other levers at their
-     defaults, on Wormhole 3:24 and two hard tracks, and render stills. Then let the director
-     reach toward the extremes on hard, sparse music (rule 7), eased, never as one rigid
-     sheet. He tries the wider ranges live before the director's reach lands.
+   - **A harder kick by default, and a director that reaches the levers' tops** (round 6; the
+     owner, 2026-12-19: "kick intensity needs to be able to get way more exteme ... some cool
+     things happen when pushed to the extreemes"; then: "i dont think the ranges need to go
+     more than they currently do - i mean the director should allow pushing them into those
+     top ends if it isnt already, and the default kick intensity is probably too low"). His
+     snapshot had Kick Throw 2, Lone Kick 2, Kick Hardness 4 and Kick Thump 0.3, each at the
+     top of its range, in the Bare Field scene. The ranges stay. First read how far the
+     director moves each of the four now and on what music. Then raise the defaults (a first
+     try: about halfway from each default to its top) and let the director reach the tops on
+     hard, sparse music (rule 7), eased, never as one rigid sheet. This changes the default
+     picture, so the ADR says what changed (rule 2); judge stills with the other levers at
+     their defaults on Wormhole 3:24 and two hard tracks, and a calm track to see it stays
+     calm.
    - **A flash that travels** (Dutchwallpaper 1:00): a light that starts at the densest cell
      near a hit and spreads through the excitation grid (ADR 0259) to the particles it
      reaches, decaying, so each flash trails off its own way. The light only: Hits Travel
