@@ -908,8 +908,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
       big or quite small". No spec from the owner is needed for these.
       Built: Form Variety, default 0 (ADR 0467): per showing the rings' count, spacing,
       radii, thickness and strength and the lattice's cell; each bar's width and length; a
-      kick or a snare pushes one to three rings. Left: rings of squares, rectangles and lines,
-      rings that answer each other, the pass's GPU cost at 2M, and the owner's look.
+      kick or a snare pushes one to three rings. Rings of squares, rectangles or short lines,
+      and rings that answer a push mirrored, later (ADR 0478). Left: a ring's turn answered,
+      the lattice's cells as other shapes, the pass's GPU cost at 2M, and the owner's look.
 15. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
    held and the camera near (Beethoven's torus, One More Time's tunnel and mirror, Breathe's
    ribbons and torus), and a takeover's haze after a burst's scatter (Archangel 2:29). Rule G

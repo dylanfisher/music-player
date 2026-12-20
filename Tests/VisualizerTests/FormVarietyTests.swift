@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import simd
 
@@ -55,5 +56,77 @@ import simd
             try lattice.readPositions().allSatisfy {
                 $0.x.isFinite && $0.y.isFinite && $0.z.isFinite
             })
+    }
+
+    /// How far the rings' particles' distance from the axis swings four times round it: its
+    /// fourth harmonic over its mean, after 360 frames of 16,384 particles at Form Variety 1 on
+    /// generated music with the rings held as `shape`. A circle's is near 0, whatever its
+    /// tilt; a square's corners stand out. `VISUALIZER_SHAPE_STILLS=<folder>` also writes the
+    /// last frame there.
+    static func fourfold(_ shape: FormVariety.Shape) throws -> Float {
+        let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 16384)
+        made.tuning[.director] = 0
+        made.tuning.silenceSwarm()
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
+        made.tuning[.formVariety] = 1
+        made.formVariety.pinnedShape = shape
+        let commands = try #require(made.makeCommandBuffer())
+        for frame in 0..<360 {
+            made.encodeStep(features: PopulationsHash.features(frame), dt: 1.0 / 60, on: commands)
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        let step = try #require(made.lastStep)
+        #expect(made.formVariety.runs(step))
+        let a = simd_normalize(SIMD3(step.axis.x, step.axis.y, step.axis.z))
+        let b = simd_normalize(simd_cross(a, abs(a.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)))
+        let c = simd_cross(a, b)
+        var swing = SIMD2<Float>.zero
+        var sum: Float = 0
+        for p in try made.readPositions() {
+            let q = SIMD3(p.x, p.y, p.z)
+            let (y, z) = (simd_dot(q, b), simd_dot(q, c))
+            let r = (y * y + z * z).squareRoot()
+            let angle = 4 * atan2(z, y)
+            swing += r * SIMD2(cos(angle), sin(angle))
+            sum += r
+        }
+        if let folder = ProcessInfo.processInfo.environment["VISUALIZER_SHAPE_STILLS"] {
+            let target = try made.makeTarget(
+                width: FlockClipTests.width, height: FlockClipTests.height)
+            let still = try #require(made.makeCommandBuffer())
+            made.encodeFrame(
+                into: target, features: PopulationsHash.features(360), dt: 1.0 / 60, headroom: 1,
+                on: still)
+            still.commit()
+            still.waitUntilCompleted()
+            try FlockClipTests.writePNG(
+                try made.pixels(of: target),
+                to: URL(fileURLWithPath: folder).appendingPathComponent("rings-\(shape).png"))
+        }
+        return simd_length(swing) / max(sum, 1e-6)
+    }
+
+    /// Rings held as squares swing four times round the axis further than the same rings as
+    /// circles. Fails if the drawn shape never reaches the pass or doesn't move the rings.
+    @Test func squareRingsHaveCorners() throws {
+        let circles = try Self.fourfold(.circles)
+        let squares = try Self.fourfold(.squares)
+        print("rings' fourfold swing: circles \(circles), squares \(squares)")
+        #expect(squares > 1.5 * circles && squares > 0.02, "\(circles) against \(squares)")
+    }
+
+    /// A showing whose rings answer each other pushes the mirrored ring the other way, its
+    /// delay after a kick's push. Fails if the answer never comes.
+    @Test func ringsAnswerEachOther() throws {
+        let seed = try #require(
+            (1..<200).map { Float($0) / 200 }.first { FormVariety.drawn(seed: $0).answer > 0 })
+        var variety = FormVariety()
+        variety.step(lever: 1, seed: seed, kick: 1, snare: 0, dt: 1.0 / 60)
+        let pushed = variety.hits.map(\.x)
+        var answered = variety
+        for _ in 0..<40 { answered.step(lever: 1, seed: seed, kick: 0, snare: 0, dt: 1.0 / 60) }
+        #expect(pushed.contains { $0 > 0.9 }, "\(pushed)")
+        #expect(answered.hits.contains { $0.x < 0 }, "\(answered.hits.map(\.x))")
     }
 }

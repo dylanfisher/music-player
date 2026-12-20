@@ -29,6 +29,19 @@ struct FormVariety {
         /// The lattice's bars: x the least and y the most half width, in cells; z the least and
         /// w the most length, in cells.
         var bars = SIMD4<Float>(0, 0, 1000, 1000)
+        /// The rings' shape (ADR 0478): x the kind, `Shape`'s raw value; y a rectangle's short
+        /// side over its long; z the turn about the axis, in radians; w the short lines a ring
+        /// of lines breaks into.
+        var shape = SIMD4<Float>(0, 1, 0, 0)
+        /// How long after a ring's push its answer comes, in seconds; 0 for rings that don't
+        /// answer each other.
+        var answer: Float = 0
+    }
+
+    /// What the rings are drawn as: their even circles, or squares, rectangles, or squares
+    /// broken into short lines, each soft at its corners.
+    enum Shape: Int, CaseIterable {
+        case circles, squares, rectangles, lines
     }
 
     static let ringCount = 8
@@ -57,6 +70,15 @@ struct FormVariety {
     static let hitSeed: UInt32 = 0x0467_B17E
     /// How long a ring's push takes to fall to a third, in seconds.
     static let hitSeconds: Float = 0.3
+    /// The rings' shapes' own stream, so drawing them moves none of the draw's others.
+    static let shapeSeed: UInt32 = 0x0478_5A0E
+    /// The share of showings whose rings stay circles, and whose rings answer each other.
+    static let circleChance: Float = 0.4
+    static let answerChance: Float = 0.6
+    static let aspects: ClosedRange<Float> = 0.4...0.7
+    static let lineCounts: ClosedRange<Float> = 8...16
+    /// When a ring's answer comes, in seconds after its push.
+    static let answerDelays: ClosedRange<Float> = 0.15...0.5
 
     /// The showing of number `seed`'s draw.
     static func drawn(seed: Float) -> Draw {
@@ -79,6 +101,15 @@ struct FormVariety {
         draw.cell = random.next() < 0.5 ? within(smallCells) : within(bigCells)
         draw.bars = SIMD4(
             within(leastWidths), within(mostWidths), within(leastLengths), within(mostLengths))
+        random = SeededRandom(seed: UInt32(seed * 16_777_216) ^ shapeSeed)
+        let roll = random.next()
+        let kinds = Float(Shape.allCases.count - 1)
+        let among = ((roll - circleChance) / (1 - circleChance) * kinds).rounded(.down)
+        let kind = roll < circleChance ? 0 : 1 + min(among, kinds - 1)
+        draw.shape = SIMD4(
+            kind, within(aspects), random.next() * Float.pi / 2, within(lineCounts).rounded())
+        let delay = within(answerDelays)
+        draw.answer = random.next() < answerChance ? delay : 0
         return draw
     }
 
@@ -90,6 +121,10 @@ struct FormVariety {
     /// Per ring: x the kick's push out from the axis, y the snare's along it, signed.
     private(set) var hits = [SIMD4<Float>](repeating: .zero, count: FormVariety.ringCount)
     private var random = SeededRandom(seed: FormVariety.hitSeed)
+    /// The answers to come: the ring, the lane, the size and the seconds left.
+    private var answers: [(ring: Int, lane: Int, size: Float, left: Float)] = []
+    /// Set by a measure to hold one shape whatever the showing draws.
+    var pinnedShape: Shape?
 
     /// Steps the pushes by `dt` and starts one for a `kick` wave's size or a `snare` sweep's,
     /// signed, times the lever, on the rings it chooses; draws a new showing's rings and lattice when `seed`
@@ -101,9 +136,12 @@ struct FormVariety {
             self.seed = seed
             draw = Self.drawn(seed: seed)
             random = SeededRandom(seed: UInt32(seed * 16_777_216) ^ Self.hitSeed)
+            answers = []
         }
+        if let pinnedShape { draw.shape.x = Float(pinnedShape.rawValue) }
         let fall = dt > 0 ? Float(exp(Double(-dt / Self.hitSeconds))) : 1
         for ring in 0..<Self.ringCount { hits[ring] *= fall }
+        answer(dt: dt)
         guard self.lever > 0 else { return }
         let kept = draw.rings.prefix { $0.y > Self.ringGone }.count
         if kick > 0 {
@@ -116,12 +154,25 @@ struct FormVariety {
         }
     }
 
-    /// Pushes `count` of the first `kept` rings, each chosen at random, by `size` on `lane`.
+    /// Pushes `count` of the first `kept` rings, each chosen at random, by `size` on `lane`;
+    /// where the showing's rings answer each other, the ring mirrored across the kept ones
+    /// answers each, the other way, the showing's delay later.
     private mutating func push(_ size: Float, lane: Int, rings count: Int, of kept: Int) {
         for _ in 0..<count {
             let ring = min(Int(random.next() * Float(kept)), kept - 1)
             hits[ring][lane] = size
+            guard draw.answer > 0 else { continue }
+            let mirrored = kept - 1 - ring
+            let other = mirrored == ring ? (ring + 1) % kept : mirrored
+            answers.append((other, lane, -size, draw.answer))
         }
+    }
+
+    /// Steps the answers to come by `dt` and pushes those due.
+    private mutating func answer(dt: Float) {
+        for index in answers.indices { answers[index].left -= dt }
+        for due in answers where due.left <= 0 { hits[due.ring][due.lane] = due.size }
+        answers.removeAll { $0.left <= 0 }
     }
 
     /// Whether the pass runs on the steer uniforms `u`: the lever over 0, rings or a lattice
@@ -131,9 +182,10 @@ struct FormVariety {
     }
 
     /// The pass's uniforms, as `FormVarietyUniforms` in Metal: the lever, the rings' scale, the
-    /// cell and the showing's number; the bars; the rings; the hits.
+    /// cell and the showing's number; the bars; the rings; the hits; the rings' shape.
     func packed() -> [SIMD4<Float>] {
         [SIMD4(lever, draw.ringScale, draw.cell, seed ?? 0), draw.bars] + draw.rings + hits
+            + [draw.shape]
     }
 
     /// The buffer the pass reads its uniforms at.
@@ -150,6 +202,7 @@ struct FormVariety {
             float4 bars;
             float4 rings[\(ringCount)];
             float4 hits[\(ringCount)];
+            float4 shape;
         };
 
         // The older formations' frame under the Form and Field lever (`oneBodyFormation`), for
@@ -184,6 +237,32 @@ struct FormVariety {
             return frame;
         }
 
+        // A ring's shape (`FormVariety.Shape`) at `yz` off the axis, `r` and `out` its circle's
+        // distance and way out: x the shape's distance out, yz its way out. A square's or a
+        // rectangle's is a norm of the eighth power, so its corners stay soft.
+        static float3 formVarietyShape(float2 yz, float r, float2 out, float4 shape) {
+            if (shape.x < 0.5) return float3(r, out);
+            float2 turn = float2(cos(shape.z), sin(shape.z));
+            float2 t = float2(dot(yz, turn), dot(yz, float2(-turn.y, turn.x)));
+            float2 scale = float2(1.0, shape.x > 1.5 && shape.x < 2.5 ? 1.0 / shape.y : 1.0);
+            float2 q = abs(t * scale) / max(r, 1e-4);
+            float2 q7 = pow(q, float2(7.0));
+            float n = pow(dot(q7, q), 0.125);
+            float rho = r * n;
+            float2 g = sign(t) * scale * q7 / max(pow(n, 7.0), 1e-6);
+            float2 back = g.x * turn + g.y * float2(-turn.y, turn.x);
+            return float3(rho, back / max(length(back), 1e-6));
+        }
+
+        // A ring of lines' strength along it at `yz`: whole on each short line, a ring past the
+        // count's in the gaps between them; 1 for any other shape.
+        static float formVarietyLines(float2 yz, float4 shape) {
+            if (shape.x < 2.5) return 1.0;
+            float s = fract(atan2(yz.y, yz.x) * shape.w / 6.2831853 + shape.z);
+            float onLine = smoothstep(0.1, 0.25, min(s, 1.0 - s));
+            return mix(\(ringGone), 1.0, onLine);
+        }
+
         // What the rings' spring changes by toward the showing's drawn rings, and the rings'
         // own hits, in the formations' frame, at `local`.
         static float3 formVarietyRings(float3 local, float f, float4 M, float uneven, float t,
@@ -193,22 +272,26 @@ struct FormVariety {
             float cellX = rint(local.x / spacing);
             float r = length(local.yz);
             float2 out = local.yz / max(r, 1e-4);
+            // The drawn shape's distance out and its way out, eased from the circle's.
+            float3 shaped = formVarietyShape(local.yz, r, out, v.shape);
+            float rho = mix(r, shaped.x, L);
+            float2 way = normalize(mix(out, shaped.yz, L) + 1e-6);
             float index = max(rint(r / spacing), 1.0);
             float3 element = oneBodyElement(float3(0.9 * index + 0.37 * cellX, 4.0 * local.yz), t,
                                             uneven, phase);
             float even = r - spacing * (index + element.z);
             float wide = spacing * mix(1.0, v.lever.y, L);
-            float drawnIndex = max(rint(r / wide), 1.0);
+            float drawnIndex = max(rint(rho / wide), 1.0);
             float4 ring = v.rings[uint(drawnIndex - 1.0) % \(ringCount)u];
             float4 hit = v.hits[uint(drawnIndex - 1.0) % \(ringCount)u];
-            float off = r - wide * (drawnIndex + L * ring.x) - spacing * element.z;
+            float off = rho - wide * (drawnIndex + L * ring.x) - spacing * element.z;
             float band = L * ring.z * spacing;
             float held = off - clamp(off, -band, band);
-            float strength = mix(1.0, ring.y, L);
+            float strength = mix(1.0, ring.y * formVarietyLines(local.yz, v.shape), L);
             float k = f * M.z * element.x;
             float along = local.x - spacing * cellX;
-            float3 change = -k * float3((strength - 1.0) * along, (strength * held - even) * out);
-            change += formVarietyHitPace * spacing * float3(hit.y, hit.x * out);
+            float3 change = -k * float3((strength - 1.0) * along, strength * held * way - even * out);
+            change += formVarietyHitPace * spacing * float3(hit.y, hit.x * way);
             return change;
         }
 
