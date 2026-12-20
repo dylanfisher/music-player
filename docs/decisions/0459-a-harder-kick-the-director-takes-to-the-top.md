@@ -19,10 +19,12 @@ only scaled down by the intensity (`Direction.kick`), and the lone kick's floor 
 ## Decision
 
 - **Defaults:** Kick Throw 1.5 (was 1) and Lone Kick 1.5 (1), halfway to their tops; Kick
-  Hardness 1.65 (1.5), and Kick Thump stays 0.05. The soak held them there: at the halfway
+  Hardness stays 1.5, and Kick Thump stays 0.05. The soak held them there: at the halfway
   hardness 2.75 the pinned tunnel and mirror kernels' lights drifted from the rebuilt one's
   (`OrganicShapeTests`, held to about 2.2); at 1.8 the sphere on paths of 7 orbs clumped for
-  0.104 of a run against a bound of 0.1, and at 1.65 for 0.097 (`SphereGiveTests`); at a thump
+  0.104 of a run against a bound of 0.1, and at 1.65 for 0.097 (`SphereGiveTests`), but at
+  1.65 the pinned tunnel's lights differ by 3 units on the primary Mac, so the default is 1.5
+  and the hardness's lift in a drop is 0.7, which keeps its reach near 3.4; at a thump
   of 0.06 it clumped for 0.112, and at 0.075 for 0.131. A thump of 0.175 broke `HitTravelTests`
   (far 0.30 against near 0.51). The ranges are unchanged.
 - **The director moves all four** in the orchestrator's table, so each shows its marker through

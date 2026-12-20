@@ -719,7 +719,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      picture, so the ADR says what changed (rule 2); judge stills with the other levers at
      their defaults on Wormhole 3:24 and two hard tracks, and a calm track to see it stays
      calm.
-     Built: defaults Kick Throw 1.5, Lone Kick 1.5, Kick Hardness 1.65, Kick Thump 0.05
+     Built: defaults Kick Throw 1.5, Lone Kick 1.5, Kick Hardness 1.5 (1.65 broke the pinned kernel test on the primary Mac), Kick Thump 0.05
      (hardness 1.8 and thump 0.06 broke the sphere's clump-line soak test, hardness 2.4 a
      kernel bound); the orchestrator moves all four,
      to each top on hard music in a drop, under the default on calm music (ADR 0459). Stills

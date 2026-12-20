@@ -767,7 +767,7 @@ struct ParameterOrchestrator {
             tune: .loneKick, calmFactor: 0.55...0.9, hardFactor: 0.95...1.5, dropLift: 0.5,
             wanderSeconds: 118),
         Spec(
-            tune: .kickHardness, calmFactor: 0.55...0.9, hardFactor: 0.95...1.6, dropLift: 0.5,
+            tune: .kickHardness, calmFactor: 0.55...0.9, hardFactor: 0.95...1.6, dropLift: 0.7,
             wanderSeconds: 108),
     ]
 

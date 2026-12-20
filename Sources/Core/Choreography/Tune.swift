@@ -348,7 +348,7 @@ package enum Tune: String, CaseIterable {
         case .beatPulse: Self.number("Beat brightness pulse", .events, 0...1, 0.3, "×")
         // The field of view narrows by this share on a low onset.
         case .cameraPunch: Self.number("Beat camera punch", .events, 0...0.2, 0, "×")
-        case .kickHardness: Self.number("Kick hardness", .events, 0...4, 1.65, "×")
+        case .kickHardness: Self.number("Kick hardness", .events, 0...4, 1.5, "×")
         // How far out from the center a full kick pushes every particle drawn, for a few
         // frames, as a share of its distance.
         case .thump: Self.number("Kick thump", .events, 0...0.3, 0.05, "×")
