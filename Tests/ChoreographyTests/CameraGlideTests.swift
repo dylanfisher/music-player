@@ -79,7 +79,7 @@ import simd
     }
 
     /// The prints `run` gave on seeds 1 to 3 at 0a2dae7b, before Camera Glide and Camera
-    /// Pace, with the tier turning hard at once when the music does (ADR 0457), not at the
+    /// Pace, with the tier turning hard at once when the music does (ADR 0458), not at the
     /// next section's start: the run's medium music turns hard 9 beats before one.
     static let old: [UInt64] = [
         0x7641_b5a7_59e2_8e0e, 0xd296_2907_2738_ffd7, 0xa961_7df9_9c6e_c632,

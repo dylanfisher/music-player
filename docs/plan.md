@@ -533,7 +533,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      map has a planned drop, and this track has none. To build: the tier's hardness scaled by the
      section's intensity (live without a map), and a re-decision when a layer return or the
      intensity crosses up, so the hard cuts start with the kick.
-   - **Built (2026-12-19, ADR 0457), on generated maps only:** the drop on the step's beat
+   - **Built (2026-12-19, ADR 0458), on generated maps only:** the drop on the step's beat
      (`SongPlan.stepSeconds`); layer returns (`LayerReturns`, held low 6 s, up 0.3 within 2 s,
      held 4 s or an entry 10 s) answered as bass returns sized 0.8 to 1, with a light burst
      at section intensity 0.6; a rank-1 arrival after a breakdown on a track with drops; the

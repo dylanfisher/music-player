@@ -53,7 +53,7 @@ extension SongPlan {
 
 /// The beats after a bass return's beat (ADR 0437), where the kick pushes harder, as after a
 /// drop's burst (`AfterDrop`) but for half as long and at most `SongPlan.layerReturnSizes`'
-/// top (ADR 0457): a share falling from the return's size to 0 over `beats`, smooth at both ends, and the
+/// top (ADR 0458): a share falling from the return's size to 0 over `beats`, smooth at both ends, and the
 /// light lifted by `light` of it, eased in over `lightInBeats`. The kick's throw, which moves
 /// each particle its own way (ADR 0438), is lifted by `throwLift` of the share, so the return
 /// reads in the body's grain rather than as the wave's swell of the whole cloud (ADR 0450).

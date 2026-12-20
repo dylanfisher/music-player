@@ -237,7 +237,7 @@ extension Director {
             burst: direction.burst > 0 || direction.comet > 0,
             beatsSinceBurst: sinceBurst / beat, preparation: build.value,
             holding: holdsLook || cuts.explore.holding,
-            // The tier follows the part's hardness, not the whole track's (ADR 0457).
+            // The tier follows the part's hardness, not the whole track's (ADR 0458).
             hardness: PartReading(plan: plan, position: position, live: intensity.value)
                 .hardness(of: shown.hardness),
             calm: shown.calm,

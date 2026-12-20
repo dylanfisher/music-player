@@ -5,7 +5,7 @@ import Testing
 @testable import Choreography
 
 /// The camera's tier read from the part playing, not the whole track (`PartReading`, ADR
-/// 0457), on a generated hard track: a quiet intro, then a main part whose kick comes in
+/// 0458), on a generated hard track: a quiet intro, then a main part whose kick comes in
 /// 15 s after it starts.
 @Suite struct PartTierTests {
     static let kick = 75

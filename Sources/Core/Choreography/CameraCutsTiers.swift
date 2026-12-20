@@ -13,7 +13,7 @@ extension CameraCuts {
     /// tier it was in, changed past the hysteresis band (`CameraTier.next`) at a section's
     /// start of the map, or on a track with no map at a phrase's downbeat, and whenever the
     /// part's hardness crosses up into a harder tier, as when the kick comes in mid-section
-    /// (ADR 0457): a softer tier waits for the next section.
+    /// (ADR 0458): a softer tier waits for the next section.
     mutating func decideTier(_ moment: Moment, dt: Float) -> CameraTier {
         tierSeconds += dt
         let heard = CameraTier(hardness: moment.hardness, calm: moment.calm)
