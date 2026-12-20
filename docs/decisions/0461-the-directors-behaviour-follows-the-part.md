@@ -41,6 +41,10 @@ rest: the track keeps its identity, the part sets the behaviour.
   Each reader put back on the track alone fixed its test, but moved the drift under
   `PianoFormWiringTests.aSwellOrAPunchMovesTheSurfaceOutAndBack`, which then failed (its late
   scatter is chaotic), so the share came down: 0.35 passes all three (cells at 0.2999).
+  On the second Mac (M1) cells measured 0.3000 at 0.35, 0.3003 at 0.2, 0.2982 at 0, and 0.3001
+  with Speed Spread's reach off (ADR 0464), so the reach is not the cause. The drift's rate
+  (`rateTarget` in `Director.step`) reads the track's pace again, which brings cells to
+  0.2985 there and keeps the other three tests passing.
 - Part share is not orchestrated (rule 7): it is how far the director's reading reaches, not a
   look; a wandering value would swing the director between two readings of one passage.
 
