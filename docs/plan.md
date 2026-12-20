@@ -692,7 +692,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - **A flash that travels** (Dutchwallpaper 1:00): a light that starts at the densest cell
      near a hit and spreads through the excitation grid (ADR 0259) to the particles it
      reaches, decaying, so each flash trails off its own way. The light only: Hits Travel
-     (ADR 0445) moves the push and stays at 0.
+     (ADR 0445) moves the push and stays at 0. Round 4's liked colour pulse that "starts
+     white in the dense centre and radiates out to each particle naturally" (Resist 1:32) is
+     the same idea: judge it there too.
    - **The cell-wall foam** (four notes): render the four moments with Species Life at 0 and at
      its default, and with Cell Escape and Separation moved, to find what draws the walls;
      then cut the walls or let the music's forces bend and break them.
@@ -758,7 +760,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
       the strip are small folds in fur;
     - the flat, evenly lit body on One More Time at 295 s (ADR 0346's leftover);
     - forms that still read as drawn, from the survey: the mirror, the attractor, the tunnel,
-      the columns and rings on hard music, the sheets.
+      the columns and rings on hard music, the sheets;
+    - more kinds of rings and lattices (round 5: Bring The Voodoo Down 1:01, News Selection
+      0:35, Gravitational Arch 6:12): per-ring radius, spacing, thickness and strength drawn
+      per showing, "not uniform"; a ring taking its own hit ("each separate ring could be
+      affected in different ways"); a lattice's bar width and length drawn per bar, "quite
+      big or quite small". No spec from the owner is needed for these.
 15. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
    held and the camera near (Beethoven's torus, One More Time's tunnel and mirror, Breathe's
    ribbons and torus), and a takeover's haze after a burst's scatter (Archangel 2:29). Rule G
@@ -793,7 +800,17 @@ every landing, then leftovers by how much picture they buy, and the landing last
     faint to read, and its cold end only dimmed. Value doubtful: one pass, then drop it.
 19. **Camera leftovers** (item 15; ADRs 0343, 0365, 0446): a paced move that starts just
     before a drop's preparation can run into the held bars; the layers' entrances; the far
-    jump at the drop and the push quickening; a live plan without a map (large).
+    jump at the drop and the push quickening; a live plan without a map (large). From round
+    5:
+    - the nudge and flip the owner liked (Between Kate And Naomi 0:54: three small jumps on
+      the beat, a big one on the fourth, then again from a slightly different view; "one
+      idea, not a rule"): `CameraPlan.families` offers `nudgeAndFlip` only to the peak and
+      after arcs, so add it to the rising arc;
+    - the jerk at a track's start (Gravitational Arch 0:02, "akwward and jerky"): the rig's
+      glide still turning after a move while a look eases in at 0.41; make them one motion.
+      The 98 of 240 dropped frames there are entry 21's;
+    - Dutchwallpaper 1:18.7 ("unsteady ... not a single smooth movement"): no cause was
+      read. Replay the director over it and find one before changing anything.
 20. **An unmapped track's first seconds** (item 14 C): a sketch from the first 30 s and
     windows spread over the rest, and a prior from the tags and the album's and artist's
     stored maps, so a track that arrives unmapped doesn't listen in for 9 s. The map made
