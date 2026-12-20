@@ -38,10 +38,53 @@ extension SongPlan {
     }
 
     /// When the drop `section` of `map` fires: where the music comes back after its rest, or
-    /// else its first beat.
+    /// else where its intensity steps up (`stepSeconds(into:map:)`), or else its first beat.
     package static func dropSeconds(of section: SongSection, map: SongMap) -> Double {
         let at = beatOnOrAfter(section.startSeconds, in: map.beats)
-        return stop(at: at, in: map.deep).map { returns(after: $0, map: map) } ?? at
+        if let stop = stop(at: at, in: map.deep) { return returns(after: stop, map: map) }
+        return stepSeconds(into: section, map: map).map { min($0, at) } ?? at
+    }
+
+    /// How far before a section's start its step is looked for, the least rise from the
+    /// lowest frame there to the section's intensity for there to be a step, the least share
+    /// of that rise the averaged intensity makes over its averaging window around the step, and
+    /// the most it makes over the window before: a step averaged makes all of it in its window
+    /// and none before, a build rising over bars some in each.
+    static let stepSearchSeconds = 4.0
+    static let leastStep: Float = 0.1
+    static let stepShare: Float = 0.6
+    static let flatShare: Float = 0.25
+
+    /// Where the music steps up into `section`: the first frame in the `stepSearchSeconds`
+    /// before its start, inside the section before it, after the lowest there, past halfway from that to the section's
+    /// intensity, at the beat of the map's grid nearest it; nil with no such step. The map's
+    /// intensity is averaged over `IntensityMix.smoothingSeconds`, so a step ramps over that
+    /// long centred on it, and the sections put a boundary at the end of the ramp, a beat or
+    /// two late (Arabon "Alegria" at 0:43).
+    static func stepSeconds(into section: SongSection, map: SongMap) -> Double? {
+        let frame = 1 / SongMap.framesPerSecond
+        let start = section.startSeconds
+        // A short section before is a part of its own: its own step is not this one's.
+        let before = map.sections.last { $0.startSeconds < start }?.startSeconds ?? 0
+        let times = stride(from: max(start - stepSearchSeconds, before), to: start, by: frame)
+            .map { $0 }
+        let values = times.map { map.frame(at: $0).intensity }
+        guard let lowest = values.min(), section.intensity - lowest >= leastStep,
+            let low = values.lastIndex(of: lowest),
+            let first = values[low...].firstIndex(where: {
+                $0 >= (lowest + section.intensity) / 2
+            })
+        else { return nil }
+        let half = Double(IntensityMix.smoothingSeconds) / 2
+        func intensity(_ seconds: Double) -> Float {
+            map.frame(at: times[first] + seconds).intensity
+        }
+        let step = section.intensity - lowest
+        guard intensity(half) - intensity(-half) >= stepShare * step,
+            intensity(-half) - intensity(-2 * half) <= flatShare * step
+        else { return nil }
+        guard let grid = map.beats else { return times[first] }
+        return grid.seconds(ofBeat: grid.nearestBeat(to: times[first]))
     }
 
     /// Where the music comes back after `stop`: the beat of the bars' grid, or else the felt
