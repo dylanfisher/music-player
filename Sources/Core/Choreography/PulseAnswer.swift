@@ -92,7 +92,8 @@ struct PulseAnswer {
 
 extension Director {
     /// Answers the analysis's readings on `direction` at the map's `position`, nil with none:
-    /// the accents' lift (plan item 29), the pulse stretches (`PulseAnswer`), the acid
+    /// the accents' lift (plan item 29), the section's rhythm (`RhythmAnswer`), before the
+    /// pulse stretches, which take the breath from it (`PulseAnswer`), the acid
     /// line's filter (`AcidRise`), a synth swell (`SwellAnswer`), the track's reverb
     /// (`SpaceAnswer`), a crash or cymbal swell (`CrashAnswer`), which reads the `live`
     /// features, before the director eases them, since a crash is judged on its onset, and
@@ -103,6 +104,7 @@ extension Director {
         _ base: TuningValues, _ dt: Float
     ) {
         AccentLift(base, shown, bodyWhen.share).apply(to: &direction)
+        stepRhythm(&direction, at: position, base: base, dt: dt)
         pulseAnswer.step(
             plan?.map.deep?.pulses ?? [], at: position, lever: base.float(.pulseAnswer),
             clock: clock, dt: dt)

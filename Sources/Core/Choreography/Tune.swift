@@ -40,7 +40,7 @@ package enum Tune: String, CaseIterable {
     case burstIntensity, entranceRise, cometIntensity
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
     case slowBody, accentLift, partShare, pulseAnswer, acidRise, swellAnswer, spaceAnswer,
-        crashAnswer, momentAnswer
+        crashAnswer, momentAnswer, rhythmAnswer
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -446,6 +446,9 @@ package enum Tune: String, CaseIterable {
         // How much the map's largest hit, quietest point, fills and fake drops are answered
         // (ADR 0473); 0 leaves them unanswered.
         case .momentAnswer: Self.number("Moment answer", .director, 0...1, 0)
+        // How much the rhythm the map reads under each section shapes the background pulse
+        // (ADR 0474); 0 leaves it on every beat.
+        case .rhythmAnswer: Self.number("Rhythm answer", .director, 0...1, 0)
         // What calm music does over minutes (ADR 0248, 99i3).
         case .litShare: Self.number("Calm keeps the frame lit", .director, 0...0.95, 0.8)
         // How far the director leans the picture toward the focus figure's band (99u2,

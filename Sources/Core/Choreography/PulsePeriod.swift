@@ -46,6 +46,8 @@ struct PulsePeriod {
     /// The breath's ease toward its target (`Director.stepBreath`), kept with the period it
     /// breathes over.
     var breathing = Director.Eased(0)
+    /// The section's rhythm's shape of the pulse (`RhythmAnswer`), kept with the period too.
+    var rhythm = RhythmAnswer()
     /// The look's draw, in beats, and the draw shown.
     private(set) var drawn = 1
     private(set) var shown = 1

@@ -617,6 +617,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
    5. Each section's rhythm (`SectionReading.rhythm`: four on the floor, half time, breakbeat,
       two-step, tresillo, straight, no pulse) and its swing (internal): the camera's pattern and
       the pulse's shape per part, with item 31.
+      **Built (2026-12-20, ADR 0474), on generated maps only:** `RhythmAnswer`, behind Rhythm
+      Answer (0): four on the floor and straight as before; half time's low pulse every second
+      period, its breath over twice the period and larger; a break's, two-step's and
+      tresillo's low pulse on their pattern's places, off-grid ones at 0.6, off-beats late by
+      the swing; no pulse lets the low pulse and the breath go. Left: the camera's pattern per
+      rhythm; the places are each pattern's, not the section's heard hits, and heard snares
+      don't pulse; the reading's confidence weighs nothing; unchecked on real maps.
    6. The track's arc (ramp, arch, terraces, plateau, drone), reverb, grain, loudness range,
       dissonance, chord changes a bar, the beats' chroma, the refrain and the peak's time, all
       internal: for the cast and the looks. Reverb, dissonance, chord changes and loudness range

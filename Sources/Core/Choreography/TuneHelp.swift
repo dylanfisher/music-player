@@ -327,6 +327,10 @@ extension Tune {
             "The track's hardest hit throws and lights hardest, its quietest point stills and "
                 + "dims the body, a fill stutters pieces of it out, and a fake drop holds the "
                 + "build. It needs the track's map. 0 leaves these moments unanswered."
+        case .rhythmAnswer:
+            "Each part's rhythm shapes the background pulse: half time pulses every second "
+                + "beat, larger and slower, a break or tresillo pulses on its own hits, swung "
+                + "ones late, and a part with no beat lets the pulse go. It needs the track's map."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

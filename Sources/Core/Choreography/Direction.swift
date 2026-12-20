@@ -174,6 +174,8 @@ package struct Direction: Equatable {
     var crash: Float = 0
     /// Moment Answer's share now (ADR 0473), its largest answer to the map's moments.
     var moment: Float = 0
+    /// Rhythm Answer's share now (ADR 0474), 0 in a part of four on the floor or straight.
+    var rhythm: Float = 0
     /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
     /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
     var pulsePeriod = 1
@@ -299,6 +301,7 @@ package struct Direction: Equatable {
         case .spaceAnswer: abs(space)
         case .crashAnswer: crash
         case .momentAnswer: moment
+        case .rhythmAnswer: rhythm
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

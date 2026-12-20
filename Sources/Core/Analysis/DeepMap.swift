@@ -332,7 +332,7 @@ extension DeepMap {
         package var letterConfidence: Float
         package var rhythm: Rhythm
         /// How far a straight beat is pushed toward triplets, 0 straight to 1, and how sure.
-        var swing: Float
+        package var swing: Float
         var rhythmConfidence: Float
         var fakeDrop: Float?
 
