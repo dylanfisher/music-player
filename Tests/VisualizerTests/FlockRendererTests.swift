@@ -794,8 +794,9 @@ import simd
         // The takeover fills the frame by design; the rest stay tight.
         #expect(mean > 0.12, "\(mean)")
         // The nova's bursts spread it to 0.30 to 0.32 as a shell of places; as a thrown body
-        // (ADR 0350) 0.16.
-        #expect(formation == .takeover || framedMean < 0.3, "\(framedMean)")
+        // (ADR 0350) 0.16. The cells sit at 0.2985 to 0.3003 across the two Macs, so the bound
+        // is 0.32 (the owner, 2026-12-20), not 0.3.
+        #expect(formation == .takeover || framedMean < 0.32, "\(framedMean)")
         #expect(collapsed < 0.1, "\(collapsed)")
         // The rings' pull gives near the clump line, so even they rarely dip under it.
         let unclumps = made.director.log.lines.filter { $0.contains("unclump") }

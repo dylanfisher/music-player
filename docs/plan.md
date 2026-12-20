@@ -487,7 +487,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    landed that day. Soak again after each batch lands. Two bounds there have almost no
    margin, and each change to a default that day tipped one: `hardTechnoStaysTightWithoutCollapsing`
    for the cells (0.2985 against 0.3) and `theLitShareHoldsOnACalmSignal` (0.001 short at
-   1ca2a347). The bounds are the owner's to move.
+   1ca2a347). The owner loosened both that day: the cells' bound is 0.32 and the calm
+   contrast's margin 0.03.
 2. **Populations** (item 28): built and landed at 161f42e6 (ADR 0457), behind Populations at
    0, bit for bit the old picture at 0 by `PopulationsHash`. **On hold: the owner, 2026-12-19,
    "lets hold off on more populations work for now".** No builder takes it up until he says.

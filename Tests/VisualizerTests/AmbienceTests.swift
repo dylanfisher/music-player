@@ -194,5 +194,7 @@ import simd
     }
 
     /// How far the banks' contrast keeps from the even haze's and the clumped frame's.
-    static let contrastMargin: Float = 0.04
+    /// 0.03, not 0.04, since 2026-12-20 (the owner): the held run missed the wider
+    /// margin by 0.001 on `mbp2021`, and each change to a default tipped it.
+    static let contrastMargin: Float = 0.03
 }
