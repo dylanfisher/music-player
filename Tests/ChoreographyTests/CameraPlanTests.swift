@@ -156,6 +156,40 @@ import Testing
         }
     }
 
+    /// The rise may take the nudge and flip (ADR 0466): over 40 seeds some rising sections
+    /// draw it and some don't, and with the plan's pick on it hard music plays it while medium
+    /// and calm music start no sequence (its steps: `CameraCutsTests`). Mutation: the rise's
+    /// family without it fails.
+    @Test func theRiseMayTakeTheNudgeAndFlip() {
+        var drawn = 0
+        for seed in UInt32(1)...40 {
+            let plan = CameraPlan.lay(
+                score: Self.score(starts: Self.starts, roles: Self.arc, seed: seed),
+                beatSeconds: 0.5)
+            if plan.sections[1].pattern == .nudgeAndFlip { drawn += 1 }
+        }
+        #expect(drawn > 0 && drawn < 40, "the rise drew it on \(drawn) of 40 seeds")
+        for (hardness, calm, plays) in [
+            (Float(0.9), Float(0.1), true), (0.45, 0.1, false),
+            (0.2, 0.8, false),
+        ] {
+            var cuts = CameraCuts(seed: 5)
+            var played = 0
+            for index in 0..<(128 * CameraTierTests.framesPerBeat) {
+                var moment = CameraTierTests.moment(
+                    index, hardness: hardness, calm: calm, sectionBeats: 16, formation: .torus)
+                moment.planned = CameraPlan.Pick(
+                    pattern: .nudgeAndFlip, sizes: CameraShot.cutSizes, fills: false)
+                _ = cuts.step(dt: CameraTierTests.dt, moment: moment, rate: 1)
+                if let sequence = cuts.activeSequence {
+                    #expect(sequence.pattern == .nudgeAndFlip)
+                    played += 1
+                }
+            }
+            #expect((played > 0) == plays, "hardness \(hardness), calm \(calm): \(played)")
+        }
+    }
+
     /// Through the director: on a map of hard music, every sequence the cuts start takes the
     /// pattern the plan laid for where the track is, or the fill in a section's last phrase.
     /// Mutation: the director passing no pick fails.

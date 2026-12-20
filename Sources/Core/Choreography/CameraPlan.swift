@@ -33,10 +33,13 @@ struct CameraPlan: Equatable {
     /// The salt of a section's camera stream, beside its look's (`Score.stream`).
     static let salt: UInt32 = 0x0343_CA3E
     /// The patterns each part of the arc draws among, by its section's stream. The top
-    /// section's are the busiest; those after it leave out the top's own.
+    /// section's are the busiest; those after it leave out the top's own. The rise may take
+    /// the nudge and flip, three small steps and a jump to the other side on the fourth beat,
+    /// which the owner liked (ADR 0466). Only the hard tier runs sequences, so calm and
+    /// medium music never show it.
     static let families: [Score.Arc: [CameraCuts.Pattern]] = [
         .opening: [.everyFourBeats],
-        .rising: [.everyFourBeats, .jumpEase, .creep],
+        .rising: [.everyFourBeats, .jumpEase, .creep, .nudgeAndFlip],
         .peak: [.nudgeAndFlip, .stutterSnap, .fill],
         .after: [.jumpEase, .creep, .nudgeAndFlip],
         .ending: [.everyFourBeats],
