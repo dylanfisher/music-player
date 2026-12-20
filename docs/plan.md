@@ -1055,6 +1055,12 @@ a batch). A builder hands back within about 90 minutes, and two build at once on
 Mac. Not changed: exact-match tests, soak bounds, and existing tests, which a builder reports
 and doesn't delete; whether a broken test of emergent behaviour may go is the owner's to say.
 
+**Land at 80%** (the owner, 2026-12-19): "prioritize landing features and not getting stuck in
+endless testing and perfecting of matching screenshots when all we need is a feature that is
+80% good enough". A feature gets one pass and lands behind its lever, or as the new default
+where the owner asked for the change, with what is left written in its entry. No rounds of
+stills against a target; a second pass on a feature waits for the owner's note on it.
+
 **When the queue runs out, and when `mbp2021` is down** (the retro, 2026-12-19). Before the
 orchestrator says nothing is left without the owner, a read-only agent audits this section for
 work that can still be built, about a minute's job: on 2026-12-19 the orchestrator stopped for
