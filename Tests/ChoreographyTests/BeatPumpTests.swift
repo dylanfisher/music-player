@@ -15,9 +15,10 @@ import Testing
     )] {
         frames.map { frame in
             let direction = frame.direction
+            let t = DirectedTuning(base: base, direction: direction)
             let raw =
-                DirectedTuning(base: base, direction: direction).float(.beatPulse)
-                * base.float(.kickHardness) * direction.kick * direction.look.strobe
+                t.float(.beatPulse) * t.float(.kickHardness) * direction.kick
+                * direction.look.strobe
             return (raw, Direction.pump(raw, most: direction.pumpMost), direction.pumpMost)
         }
     }

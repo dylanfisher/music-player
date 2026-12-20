@@ -39,9 +39,9 @@ struct CauseRecorder {
     /// renderer reads it: the beat pulse, the kick's hardness and the director's share of it,
     /// and the look's strobe, held to the director's most.
     func pumpDepth(_ direction: Direction) -> Float {
-        Direction.pump(
-            DirectedTuning(base: base, direction: direction).float(.beatPulse)
-                * base.float(.kickHardness) * direction.kick * direction.look.strobe,
+        let t = DirectedTuning(base: base, direction: direction)
+        return Direction.pump(
+            t.float(.beatPulse) * t.float(.kickHardness) * direction.kick * direction.look.strobe,
             most: direction.pumpMost) * direction.pumpGate
     }
 

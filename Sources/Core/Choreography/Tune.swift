@@ -326,10 +326,10 @@ package enum Tune: String, CaseIterable {
         // A breath of one beat is out early in the beat, not at its middle; 0 swells over the
         // first half, as before.
         case .breathOnBeat: Self.number("Breath on the beat", .events, 0...1, 1)
-        case .loneKick: Self.number("Lone kick", .events, 0...2, 1, "×")
+        case .loneKick: Self.number("Lone kick", .events, 0...2, 1.5, "×")
         // Each kick's wave throws the particles each their own way, a short push; 0 throws
         // none, as before.
-        case .kickThrow: Self.number("Kick throw", .events, 0...2, 1, "×")
+        case .kickThrow: Self.number("Kick throw", .events, 0...2, 1.5, "×")
         // The kick's throw enters the body at a point and crosses it through the density grid,
         // each particle thrown as the front reaches it (ADR 0445); 0 throws every particle at
         // once, as before. Hit Speed is the front's speed in the body's widths a beat.
@@ -344,10 +344,10 @@ package enum Tune: String, CaseIterable {
         case .beatPulse: Self.number("Beat brightness pulse", .events, 0...1, 0.3, "×")
         // The field of view narrows by this share on a low onset.
         case .cameraPunch: Self.number("Beat camera punch", .events, 0...0.2, 0, "×")
-        case .kickHardness: Self.number("Kick hardness", .events, 0...4, 1.5, "×")
+        case .kickHardness: Self.number("Kick hardness", .events, 0...4, 2.75, "×")
         // How far out from the center a full kick pushes every particle drawn, for a few
         // frames, as a share of its distance.
-        case .thump: Self.number("Kick thump", .events, 0...0.3, 0.05, "×")
+        case .thump: Self.number("Kick thump", .events, 0...0.3, 0.075, "×")
         case .burstKick: Self.number("Burst kick", .events, 0...8, 0.8, "u/s")
         case .burstSeconds: Self.number("Burst scatter time", .events, 0.5...10, 3, "s")
         case .burstSpeed: Self.number("Top speed in a scatter", .events, 1...20, 2.5, "×")

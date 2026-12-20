@@ -186,8 +186,10 @@ extension FlockRenderer {
         let releasing = (direction?.release ?? 0) > 0
         if releasing, !releases.running { releases.count &+= 1 }
         releases.running = releasing
-        // The kick's hardness, from the panel and, with the director on, the intensity.
-        let kick = base.float(.kickHardness) * (direction?.kick ?? 1)
+        // The kick's hardness, from the panel and, with the director on, its own value
+        // (ADR 0459) and the intensity.
+        let hardness = t.float(.kickHardness)
+        let kick = hardness * (direction?.kick ?? 1)
         let minor = direction?.shockScale ?? 1
         // The kick's wave takes its share of the low orbs' shells (ADR 0286).
         let waveShare = direction == nil ? 0 : base.float(.kickWave)
@@ -195,7 +197,7 @@ extension FlockRenderer {
             onsets: features.onsets, isTapped: features.isTapped, orbs: orbs, dt: dt,
             scales: SIMD3(
                 Self.shockScale(
-                    kick: kick, hardness: base.float(.kickHardness), directed: direction != nil)
+                    kick: kick, hardness: hardness, directed: direction != nil)
                     * (1 - waveShare),
                 minor, minor))
         if let direction {

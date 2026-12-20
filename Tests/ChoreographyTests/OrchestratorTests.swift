@@ -246,4 +246,34 @@ import Testing
         }
         #expect(spread < 0.01, "\(spread)")
     }
+
+    /// The kick's levers (ADR 0459) reach their range's top in a hard, sparse drop and stay at
+    /// or under the panel's value on calm music. Fails if the director holds a kick lever
+    /// under its top on hard music, or lifts it over the panel's value on calm music.
+    @Test func theKicksLeversReachTheirTopsOnHardMusicOnly() {
+        let tunes: [Tune] = [.kickThrow, .loneKick, .kickHardness, .thump]
+        func most(calm: Float, hardness: Float, kind: SongSection.Kind?) -> [Tune: Float] {
+            var orchestrator = ParameterOrchestrator(seed: 5)
+            var most: [Tune: Float] = [:]
+            for index in 0..<Int(150 * 30) {
+                let values = orchestrator.step(
+                    base: TuningValues(),
+                    moment: ParameterOrchestrator.Moment(
+                        dt: 1 / 30, driftRate: 1, fade: 1, depth: 1, calm: calm,
+                        hardness: hardness, drive: 0.2, isBreakdown: false, build: 0,
+                        sectionKind: kind))
+                guard index >= 30 * 30 else { continue }
+                for tune in tunes { most[tune] = max(most[tune] ?? 0, values[tune]) }
+            }
+            return most
+        }
+        let hard = most(calm: 0, hardness: 1, kind: .drop)
+        let calm = most(calm: 1, hardness: 0, kind: nil)
+        for tune in tunes {
+            let top = Float(tune.range.upperBound)
+            #expect(hard[tune]! >= 0.95 * top, "\(tune.rawValue) hard \(hard[tune]!)")
+            #expect(
+                calm[tune]! <= Float(tune.defaultValue), "\(tune.rawValue) calm \(calm[tune]!)")
+        }
+    }
 }

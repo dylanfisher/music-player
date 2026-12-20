@@ -114,6 +114,10 @@ struct ParameterOrchestrator {
         var strandLength: Float = 0
         // The rings' stack (`RingSpread`).
         var ringSpread: Float = 0
+        // The kick's own levers (ADR 0459).
+        var kickThrow: Float = 0
+        var loneKick: Float = 0
+        var kickHardness: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -202,6 +206,9 @@ struct ParameterOrchestrator {
                 case .filaments: filaments
                 case .strandLength: strandLength
                 case .ringSpread: ringSpread
+                case .kickThrow: kickThrow
+                case .loneKick: loneKick
+                case .kickHardness: kickHardness
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -291,6 +298,9 @@ struct ParameterOrchestrator {
                 case .filaments: filaments = newValue
                 case .strandLength: strandLength = newValue
                 case .ringSpread: ringSpread = newValue
+                case .kickThrow: kickThrow = newValue
+                case .loneKick: loneKick = newValue
+                case .kickHardness: kickHardness = newValue
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -518,8 +528,8 @@ struct ParameterOrchestrator {
             hardFactor: 0.8...1.65, buildLift: 0.1, dropLift: 0.32, breakLift: -0.2,
             wanderSeconds: 104),
         Spec(
-            tune: .thump, calmFactor: 0.5...1.15,
-            hardFactor: 0.82...1.6, buildLift: 0.12, dropLift: 0.28, breakLift: -0.18,
+            tune: .thump, calmFactor: 0.5...0.9,
+            hardFactor: 1.5...3.5, buildLift: 0.12, dropLift: 0.8, breakLift: -0.18,
             wanderSeconds: 106),
         Spec(
             tune: .burstKick, calmFactor: 0.65...1.15,
@@ -746,6 +756,19 @@ struct ParameterOrchestrator {
         Spec(
             tune: .ringSpread, calmFactor: 0.9...1.3, hardFactor: 0.6...1, buildLift: 0.8,
             dropLift: -0.5, breakLift: 0.2, wanderSeconds: 130, closesOnCalm: true),
+        // The kick's own levers (ADR 0459), last for the same reason: hard music wanders from
+        // about the panel's value to its range's top, and a drop lifts it there whatever the
+        // wander; calm music stays under the panel's value. A breakdown lowers none of them,
+        // since a heavy kick alone there is the hardest moment a hard track has.
+        Spec(
+            tune: .kickThrow, calmFactor: 0.55...0.9, hardFactor: 0.95...1.5, dropLift: 0.5,
+            wanderSeconds: 100),
+        Spec(
+            tune: .loneKick, calmFactor: 0.55...0.9, hardFactor: 0.95...1.5, dropLift: 0.5,
+            wanderSeconds: 118),
+        Spec(
+            tune: .kickHardness, calmFactor: 0.55...0.9, hardFactor: 0.95...1.6, dropLift: 0.5,
+            wanderSeconds: 108),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.
@@ -792,8 +815,9 @@ struct ParameterOrchestrator {
             let range = spec.tune.range
             let span = Float(range.upperBound - range.lowerBound)
             let raw = baseVal + offsets[index] * span
-            values[spec.tune] = min(
-                max(raw, Float(range.lowerBound)), Float(range.upperBound))
+            values[spec.tune] =
+                baseVal <= 0
+                ? baseVal : min(max(raw, Float(range.lowerBound)), Float(range.upperBound))
         }
         return values
     }
@@ -908,8 +932,10 @@ struct ParameterOrchestrator {
                 smoothed = prev
             }
             offsets[index] = smoothed
-            let actual = min(max(baseVal + smoothed * span, lower), upper)
-            values[spec.tune] = actual
+            // A lever the panel sets to 0 is off at once (rule 2), not eased off by the offset
+            // it had: Kick Throw 0 throws none from the next frame (ADR 0459).
+            values[spec.tune] =
+                baseVal <= 0 ? baseVal : min(max(baseVal + smoothed * span, lower), upper)
         }
         return values
     }

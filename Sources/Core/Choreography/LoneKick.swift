@@ -47,7 +47,7 @@ extension Director {
         heardKick.lone.step(
             heard: kickFires && heardKick.hearing,
             strength: features.isTapped ? features.drums.kick : 0, drive: drive,
-            lever: base.float(.loneKick), beat: beat, dt: dt)
+            lever: direction.value(of: .loneKick) ?? base.float(.loneKick), beat: beat, dt: dt)
         direction.kick = max(direction.kick, heardKick.lone.floor)
     }
 }
