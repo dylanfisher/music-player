@@ -16,16 +16,16 @@ import Testing
         var flash = FlashTravel()
         flash.follow(seed: 7)
         let kicked = flash.step(
-            lever: 1, calm: 0, hardness: 0.9, kicked: true, snared: true, dt: 1.0 / 60)
+            lever: 1, calm: 0, hardness: 0.9, kicked: true, snared: true, hit: 1, dt: 1.0 / 60)
         #expect(kicked.level > 0.75 && kicked.size == 1 && !kicked.fromSnare, "\(kicked)")
         let snared = flash.step(
-            lever: 1, calm: 0, hardness: 0.9, kicked: false, snared: true, dt: 1.0 / 60)
+            lever: 1, calm: 0, hardness: 0.9, kicked: false, snared: true, hit: 1, dt: 1.0 / 60)
         #expect(snared.size == FlashTravel.snareSize && snared.fromSnare)
         let quiet = flash.step(
-            lever: 1, calm: 1, hardness: 0.9, kicked: true, snared: false, dt: 1.0 / 60)
+            lever: 1, calm: 1, hardness: 0.9, kicked: true, snared: false, hit: 1, dt: 1.0 / 60)
         #expect(quiet == .none)
         let off = flash.step(
-            lever: 0, calm: 0, hardness: 0.9, kicked: true, snared: false, dt: 1.0 / 60)
+            lever: 0, calm: 0, hardness: 0.9, kicked: true, snared: false, hit: 1, dt: 1.0 / 60)
         #expect(off == .none)
     }
 }

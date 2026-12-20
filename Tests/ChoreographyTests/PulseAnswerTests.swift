@@ -27,6 +27,8 @@ import Testing
     static func frames(_ map: SongMap, lever: Double) -> [DirectorTests.Frame] {
         var base = TuningValues()
         base[.pulseAnswer] = lever
+        // The answers' budget (ADR 0482) would hold this answer back in a quiet part.
+        base[.answerBudget] = 0
         return DirectorTests.run(
             seconds: 60, base: base, director: Director(seed: 5), map: map,
             source: DirectorTests.hard)

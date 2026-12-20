@@ -62,30 +62,36 @@ package struct FlashTravel {
     }
 
     /// The frame for a step of `dt` at lever `lever`, with a kick (`kicked`) or a snare
-    /// (`snared`) answered this step.
+    /// (`snared`) answered this step at `hit`, 0 to 1, the strength the director gave it: a
+    /// flash is as large as the hit that starts it (ADR 0482).
     mutating func step(
-        lever: Float, calm: Float, hardness: Float, kicked: Bool, snared: Bool, dt: Float
+        lever: Float, calm: Float, hardness: Float, kicked: Bool, snared: Bool, hit: Float,
+        dt: Float
     ) -> Frame {
         if dt > 0 { clock += dt }
         guard lever > 0 else { return .none }
         let wander = 1 + Self.wanderDepth * sin(2 * Float.pi * clock / Self.wanderSeconds + phase)
         let level = min(max(lever * Self.share(calm: calm, hardness: hardness) * wander, 0), 1)
         guard level > 0 else { return .none }
-        let size: Float = kicked ? 1 : (snared ? Self.snareSize : 0)
+        let size = (kicked ? 1 : (snared ? Self.snareSize : 0)) * min(max(hit, 0), 1)
+        guard size > 0 else { return Frame(level: level) }
         return Frame(level: level, size: size, fromSnare: !kicked && snared)
     }
 }
 
 extension Director {
-    /// The flash on `direction`, after the kick's wave and the snare's sweep are decided. Out
+    /// The flash on `direction`, after the kick's wave and the snare's sweep are decided, as
+    /// large as the director's kick, given way to what holds the flock as the wave is. Out
     /// of line, so `step`'s frame stays small.
     @inline(never)
     mutating func stepFlash(
-        _ direction: inout Direction, snared: Bool, dt: Float, base: TuningValues
+        _ direction: inout Direction, snared: Bool, giveWay: Float, dt: Float,
+        base: TuningValues
     ) {
         heardSnare.flash.follow(seed: trackSeed)
         direction.flash = heardSnare.flash.step(
             lever: base.float(.flashTravel), calm: shown.calm, hardness: shown.hardness,
-            kicked: direction.kickWave > 0, snared: snared, dt: dt)
+            kicked: direction.kickWave > 0, snared: snared,
+            hit: KickWave.size(strength: 1, kick: direction.kick, giveWay: giveWay), dt: dt)
     }
 }

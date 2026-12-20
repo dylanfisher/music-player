@@ -108,12 +108,13 @@ extension Director {
         AccentLift(base, shown, bodyWhen.share).apply(to: &direction)
         stepRhythm(&direction, at: position, base: base, dt: dt)
         pulseAnswer.step(
-            plan?.map.deep?.pulses ?? [], at: position, lever: base.float(.pulseAnswer),
+            plan?.map.deep?.pulses ?? [], at: position,
+            lever: answerBudget.lever(.pulse, .pulseAnswer, base),
             clock: clock, dt: dt)
         let open = pulseAnswer.share > 0 ? 1 - min(max(heldShare(direction), 0), 1) : 1
         pulseAnswer.apply(to: &direction, open: open)
-        acidRise.step(features.synth, lever: base.float(.acidRise), dt: dt)
-        synthSwell.step(features, lever: base.float(.swellAnswer), dt: dt)
+        acidRise.step(features.synth, lever: answerBudget.lever(.acid, .acidRise, base), dt: dt)
+        synthSwell.step(features, lever: answerBudget.lever(.swell, .swellAnswer, base), dt: dt)
         acidRise.apply(to: &direction, swell: synthSwell.share)
         synthSwell.apply(to: &direction)
         spaceAnswer.step(
@@ -122,10 +123,12 @@ extension Director {
         spaceAnswer.apply(to: &direction)
         arcAnswer.apply(to: &direction)
         let cymbal = position.flatMap { at in plan?.map.sounds?.score(SoundLabels.cymbal, at: at) }
-        crashAnswer.step(live, prior: cymbal, lever: base.float(.crashAnswer), dt: dt)
+        crashAnswer.step(
+            live, prior: cymbal, lever: answerBudget.lever(.crash, .crashAnswer, base), dt: dt)
         crashAnswer.apply(to: &direction)
         stepMoments(&direction, at: position, base: base, beat: clock.beatSeconds)
         stepTurns(&direction, at: position, base, dt)
         stepEntrances(&direction, at: position, base, dt)
+        stepBudget(&direction, at: position, base, dt)
     }
 }

@@ -151,7 +151,7 @@ extension Director {
     @inline(never) mutating func stepMoments(
         _ direction: inout Direction, at position: Double?, base: TuningValues, beat: Float
     ) {
-        let lever = base.float(.momentAnswer)
+        let lever = answerBudget.lever(.moment, .momentAnswer, base)
         let build = leadIn.build.value
         momentAnswer.step(
             plan?.map.deep?.moments ?? [], at: position, lever: lever, beat: Double(beat),

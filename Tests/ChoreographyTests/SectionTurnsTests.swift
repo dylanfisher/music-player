@@ -76,6 +76,8 @@ import Testing
         func aims(_ lever: Double) -> (before: Float, after: Float) {
             var base = TuningValues()
             base[.turnAnswer] = lever
+            // The answers' budget (ADR 0482) would hold this answer back in a quiet part.
+            base[.answerBudget] = 0
             var director = Director(seed: 3)
             director.useMap(map)
             var before: Float = 0
@@ -98,6 +100,7 @@ import Testing
         func frames(_ lever: Double) -> [DirectorTests.Frame] {
             var base = TuningValues()
             base[.turnAnswer] = lever
+            base[.answerBudget] = 0
             return DirectorTests.run(
                 seconds: 40, base: base, director: Director(seed: 3), map: Self.map(Self.dropOut),
                 source: DirectorTests.hard)

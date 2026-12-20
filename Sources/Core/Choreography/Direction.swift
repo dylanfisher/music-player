@@ -184,6 +184,8 @@ package struct Direction: Equatable {
     var arcShare: Float = 0
     /// Entrance Answer's share now (ADR 0479), an instrument's lead's or a crowd's.
     var instrumentEntrance: Float = 0
+    /// How much the budget of answers holds back now (ADR 0482), 0 in an intense part.
+    var budget: Float = 0
     /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
     /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
     var pulsePeriod = 1
@@ -314,6 +316,7 @@ package struct Direction: Equatable {
         case .tomClapAnswer: tomClap
         case .arcAnswer: arcShare
         case .entranceAnswer: instrumentEntrance
+        case .answerBudget: budget
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

@@ -124,7 +124,7 @@ extension Director {
     mutating func stepEntrances(
         _ direction: inout Direction, at position: Double?, _ base: TuningValues, _ dt: Float
     ) {
-        let lever = base.float(.entranceAnswer)
+        let lever = answerBudget.lever(.entrance, .entranceAnswer, base)
         let entered = entranceAnswer.step(
             plan?.entrances ?? [], at: position, lever: lever, seed: trackSeed,
             barSeconds: Float(Director.barBeats) * clock.beatSeconds, dt: dt)

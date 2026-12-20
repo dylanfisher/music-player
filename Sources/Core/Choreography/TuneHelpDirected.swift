@@ -82,6 +82,11 @@ extension Tune {
                 + "synth, it leads for a few bars: the color leans to a hue of its own, its "
                 + "notes stand out and the flock swells a little. Applause lightens the body; "
                 + "0 leaves them unanswered."
+        case .answerBudget:
+            "How much a quiet part or a buildup holds its answers back: one lead, the kick "
+                + "where a kick plays, keeps its whole strength and the rest ease back, the "
+                + "flash and the light on a hit most. A drop or an intense part answers with "
+                + "everything; 0 lets every answer fire whole in every part."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

@@ -59,7 +59,7 @@ package struct Director {
     /// The kick the drums tracker hears, which the wave and the low pulse follow (ADR 0286).
     var heardKick = HeardKick()
     var heardSnare = HeardSnare()
-    var heardHat = HeardHat()
+    var heardHat = HeardHat(), answerBudget = AnswerBudget()
     var focalShell = FocalShell(), entranceAnswer = EntranceAnswer()
     var rise = Eased(0)
     /// The build's rise given way to all but a field takeover (ADR 0358).

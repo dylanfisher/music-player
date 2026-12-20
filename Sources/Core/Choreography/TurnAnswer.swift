@@ -57,7 +57,7 @@ extension Director {
     mutating func stepTurns(
         _ direction: inout Direction, at position: Double?, _ base: TuningValues, _ dt: Float
     ) {
-        let lever = base.float(.turnAnswer)
+        let lever = answerBudget.lever(.turn, .turnAnswer, base)
         let fill = turnAnswer.step(
             plan?.turns ?? [], at: position, lever: lever,
             barSeconds: Float(Director.barBeats) * clock.beatSeconds, dt: dt)

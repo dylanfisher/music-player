@@ -32,6 +32,8 @@ import Testing
     static func play(lever: Float) -> [(seconds: Double, direction: Direction)] {
         var base = TuningValues()
         base[.momentAnswer] = Double(lever)
+        // The answers' budget (ADR 0482) would hold this answer back in a quiet part.
+        base[.answerBudget] = 0
         let fps = 20.0
         var director = DirectorPhraseTests.director(map, at: 4, base: base)
         return (1...Int(15 * fps)).map { index in

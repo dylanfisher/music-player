@@ -560,6 +560,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
      part (`PartReading`): a buildup gets one lead answer (here the kick) and the rest ease
      back; the flash's level and size follow the part's intensity, high in drops and intense
      moments, rare in a buildup (rule 12, one lead voice). Judge stills on the four moments.
+     **Built (2026-12-20, ADR 0482), on generated maps only:** `AnswerBudget`, behind Answer
+     Budget (1): over the part's energy (`PartReading`, 0.3 to 0.65) a quiet part keeps one
+     lead whole (the kick, else the snare, the toms and claps, or the analysis's answer most
+     wanting) and eases the rest to 0.3 and the light on a hit to 0.1, a drop keeps all, over
+     a beat; the flash's size is the director's kick for the hit, so a kick of 0.007 starts a
+     flash of 0.007. Left: the four moments unjudged (Wormhole 0:37, Skream 0:25, Shackleton
+     0:22 and 1:55); space, rhythm and the arc aren't budgeted; the lead is chosen by drums
+     first, not by each driver's confidence.
    - **A flash that grows as a chain, not a diamond** (Shackleton 0:22: "energize one block
      of particles and the light has a chance of continue to excite adjacent particles,
      creating a chain effect"). Flash Travel (ADR 0460) passes from a cell to its six axis

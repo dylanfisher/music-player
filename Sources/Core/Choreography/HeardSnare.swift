@@ -79,7 +79,8 @@ extension Director {
         direction.snarePart = heardSnare.parts.part(
             level: intensity.value, lever: base.float(.snareParts))
         let sense = heardSnare.step(drums: drums, dt: dt)
-        heardSnare.tomClap.step(drums, lever: base.float(.tomClapAnswer), dt: dt)
+        heardSnare.tomClap.step(
+            drums, lever: answerBudget.lever(.tomClap, .tomClapAnswer, base), dt: dt)
         let snareSize =
             KickWave.size(
                 strength: base.float(.snareTwist), kick: direction.kick, giveWay: giveWay)
@@ -97,7 +98,8 @@ extension Director {
             : 0
         direction.hatSparkleLight = HeardHat.share(
             hardCut: TrackCharacter.smooth(shown.hardness, LookDirector.hardCuts))
-        stepFlash(&direction, snared: direction.snareTwist != 0, dt: dt, base: base)
+        stepFlash(
+            &direction, snared: direction.snareTwist != 0, giveWay: giveWay, dt: dt, base: base)
         heardSnare.tomClap.apply(
             to: &direction,
             snareSize: KickWave.size(strength: base.float(.snareTwist), kick: 1, giveWay: giveWay)
