@@ -188,10 +188,11 @@ package struct CameraFraming: Equatable {
     }
 
     /// Gently biases `camera` (at `azimuth` and `elevation`, then turned by `turn`) toward
-    /// this framing relative to `axis`, preserving an orthonormal 360° quaternion basis.
+    /// this framing relative to `axis`, preserving an orthonormal 360° quaternion basis. Both
+    /// biases are scaled by `hold`, 1 for their full weight.
     package func apply(
         to camera: FlockCamera, azimuth: Float, elevation: Float, axis: SIMD3<Float>,
-        turn: simd_quatf = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+        turn: simd_quatf = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), hold: Float = 1
     ) -> FlockCamera {
         // The sine of the way to the preferred elevation, not the wrapped way itself: the
         // wrapped way flips from π to -π when the camera is opposite the preference, which
@@ -202,6 +203,7 @@ package struct CameraFraming: Equatable {
             elevationWeight > 0
             ? elevation
                 + sin(self.elevation - elevation) * (elevationWeight * Self.elevationBiasStrength)
+                * hold
             : elevation
         var orientation = simd_normalize(
             turn * FlockCamera.orientation(azimuth: azimuth, elevation: biasedElevation))
@@ -241,7 +243,7 @@ package struct CameraFraming: Equatable {
                     fade = 0
                 }
             }
-            let weight = min(abs(axisAlignment) * Self.axisBiasStrength, 1) * fade
+            let weight = min(abs(axisAlignment) * Self.axisBiasStrength, 1) * fade * hold
             if let targetBack, weight > 1e-5 {
                 let delta = simd_quatf(from: back, to: targetBack)
                 let step = simd_slerp(simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), delta, weight)

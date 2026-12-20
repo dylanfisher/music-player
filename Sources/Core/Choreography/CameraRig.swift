@@ -73,6 +73,10 @@ package struct CameraRig {
         /// How long the view takes to follow the way the parts give (`Tune.cameraGlide`,
         /// `CameraGlide`), in seconds; 0 takes it at once, as with the director off.
         var glideSeconds: Float = 0
+        /// How far a look's `above` lets the formation's framing go as it rises over the top
+        /// (`CameraOverhead`): 0 keeps the framing whole, as with the director off; 1 lets
+        /// it go in step with the rise.
+        var overheadRelease: Float = 0
 
         package init() {}
 
@@ -99,6 +103,7 @@ package struct CameraRig {
             fieldOfView = t.float(.fieldOfView)
             // With the director off the view is the panel's own, as before the glide (rule 2).
             glideSeconds = direction == nil ? 0 : t.float(.cameraGlide)
+            overheadRelease = direction == nil ? 0 : 1
         }
     }
 
@@ -150,7 +155,8 @@ package struct CameraRig {
         flowTurn = CameraFraming.turned(flowTurn, by: organic.turn * inputs.dt, about: inputs.axis)
         let framed = activeFraming.apply(
             to: rawCamera, azimuth: azimuth, elevation: elevation, axis: inputs.axis,
-            turn: flowTurn)
+            turn: flowTurn,
+            hold: CameraOverhead.hold(above: shape.above, release: inputs.overheadRelease))
         // The camera stays outside the flock where the frame measures as fog, unless the
         // formation is seen from inside, a takeover zooms into its field or a field form's
         // view stands in its radii; a drop's compression is framed on the gathered mass.
