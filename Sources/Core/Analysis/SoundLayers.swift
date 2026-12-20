@@ -89,7 +89,7 @@ package struct SoundLayers: Sendable, Equatable, Codable {
 
         /// Whether `seconds` into the track falls in a stretch the reader calls the part
         /// present.
-        func isPresent(at seconds: Double) -> Bool {
+        package func isPresent(at seconds: Double) -> Bool {
             present.contains { $0.startSeconds <= seconds && seconds < $0.endSeconds }
         }
 

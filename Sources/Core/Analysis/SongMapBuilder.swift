@@ -48,7 +48,8 @@ final class SongMapBuilder {
         rateHz: Double, startSeconds: Double = 0, trackers: Bool = false,
         splits: Bool = SpectrumSplit.inTheMap
     ) {
-        analyzer = LiveAnalyzer(trackers: trackers)
+        // The map reads no voice, so it never pays for the voice's split (ADR 0481).
+        analyzer = LiveAnalyzer(trackers: trackers, splitsVoice: false)
         self.rateHz = rateHz
         self.startSeconds = startSeconds
         chromaReader = ChromaReader(rateHz: rateHz, splits: splits)

@@ -183,10 +183,21 @@ package final class LiveAnalyzer {
     private var drumSplit: SpectrumSplit?
     private var magnitudes = [Float](repeating: 0, count: points / 2)
     private var percussivePower = [Float](repeating: 0, count: points / 2)
+    /// Whether the voice's cues read the harmonic part of each hop's mid spectrum, split with
+    /// no delay (ADR 0481).
+    private let splitsVoice: Bool
+    private var voiceSplit: SpectrumSplit?
+    private var voiceMagnitudes = [Float](repeating: 0, count: points / 2)
+    private var harmonicShare = [Float](repeating: 0, count: points / 2)
+    private var harmonicMid = [Float](repeating: 0, count: points / 2)
+    private var harmonicSide = [Float](repeating: 0, count: points / 2)
 
-    package init(trackers: Bool = true, splitsDrums: Bool = false) {
+    package init(
+        trackers: Bool = true, splitsDrums: Bool = false, splitsVoice: Bool = VoiceHold.onTheMix
+    ) {
         runsTrackers = trackers
         self.splitsDrums = splitsDrums
+        self.splitsVoice = splitsVoice
         guard trackers else { return }
         struckNotes.afterHop = { [unowned self] power, fullScalePower in
             features.melody = melodyTracker.advance(
@@ -361,6 +372,12 @@ package final class LiveAnalyzer {
             ? SpectrumSplit(
                 bins: Self.points / 2, binHz: binHz,
                 hopSeconds: Double(Self.hopSamples) / rate) : nil
+        voiceSplit =
+            splitsVoice
+            ? SpectrumSplit(
+                bins: Self.points / 2, binHz: binHz,
+                hopSeconds: Double(Self.hopSamples) / rate, seconds: VoiceHold.splitSeconds,
+                newest: true) : nil
         vocalDetector.configure(
             sampleRateHz: rate, fftPoints: Self.points, hopSamples: Self.hopSamples)
         accentTracker.configure(
@@ -471,7 +488,7 @@ package final class LiveAnalyzer {
     }
 
     /// The voice's cues read the centre of a stereo input, bin by bin (99w3, ADR 0320); a mono
-    /// input is all centre.
+    /// input is all centre. With `voiceSplit`, they read its harmonic part (ADR 0481).
     private func updateVocal() {
         let stereo = isStereoInput
         if stereo {
@@ -479,12 +496,40 @@ package final class LiveAnalyzer {
                 midPower: power, sidePower: sidePower, leftPower: leftPower,
                 rightPower: rightPower)
         }
-        (stereo ? centreMask.mid : power).withUnsafeBufferPointer { mid in
-            (stereo ? centreMask.side : sidePower).withUnsafeBufferPointer { side in
+        let mid = stereo ? centreMask.mid : power
+        let side = stereo ? centreMask.side : sidePower
+        if let voiceSplit {
+            keepTheHarmonicPart(voiceSplit, mid: mid, side: side)
+            feedTheVoice(mid: harmonicMid, side: harmonicSide)
+        } else {
+            feedTheVoice(mid: mid, side: side)
+        }
+    }
+
+    private func feedTheVoice(mid: [Float], side: [Float]) {
+        mid.withUnsafeBufferPointer { mid in
+            side.withUnsafeBufferPointer { side in
                 vocalDetector.update(
                     midPower: mid, sidePower: side, fullScalePower: fft.fullScalePower)
             }
         }
+    }
+
+    /// Weighs `mid` and `side` by each bin's harmonic share of this hop's mid spectrum, squared
+    /// as a power, into `harmonicMid` and `harmonicSide`: a drum's hit spreads across the bins
+    /// and stands out of the frames before it, so its share is small.
+    private func keepTheHarmonicPart(_ split: SpectrumSplit, mid: [Float], side: [Float]) {
+        let count = vDSP_Length(power.count)
+        var length = Int32(power.count)
+        vvsqrtf(&voiceMagnitudes, power, &length)
+        voiceMagnitudes.withUnsafeBufferPointer { split.add($0) }
+        // Never 0, for a silent bin; its harmonic part is 0 or half of nothing.
+        var tiny: Float = 1e-30
+        vDSP_vsadd(voiceMagnitudes, 1, &tiny, &voiceMagnitudes, 1, count)
+        vDSP_vdiv(voiceMagnitudes, 1, split.harmonic, 1, &harmonicShare, 1, count)
+        vDSP_vsq(harmonicShare, 1, &harmonicShare, 1, count)
+        vDSP_vmul(mid, 1, harmonicShare, 1, &harmonicMid, 1, count)
+        vDSP_vmul(side, 1, harmonicShare, 1, &harmonicSide, 1, count)
     }
 
     /// Computes left, right, mid (`power`), and side power spectra from two forward FFTs.

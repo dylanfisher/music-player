@@ -11,11 +11,15 @@ import Foundation
 /// drawn). Where the track's stored map names its sounds, the detector is gated by them (99w3b,
 /// ADR 0324): a second in which no voice label of `SoundLabels.voice` scores
 /// `SoundLabels.heardScore` is heard as no voice, whatever the detector says, so a saxophone's
-/// or a lead synth's vibrato doesn't bring the figure on. Values in, values out.
-struct VoiceFigure: Equatable, Sendable {
+/// or a lead synth's vibrato doesn't bring the figure on. With `VoiceHold.onTheMix`, inside a
+/// stretch the map's voice layer calls present the thresholds are `presentOnConfidence` and
+/// `presentOffConfidence` (ADR 0481), so a voice the map is sure of holds. Values in, values out.
+package struct VoiceFigure: Equatable, Sendable {
     static let onConfidence: Float = 0.6
     static let onSeconds: Float = 0.5
     static let offConfidence: Float = 0.35
+    static let presentOnConfidence: Float = 0.3
+    static let presentOffConfidence: Float = 0.12
     static let offSeconds: Float = 1
     static let inSeconds: Float = 1
     static let outSeconds: Float = 1.5
@@ -31,7 +35,7 @@ struct VoiceFigure: Equatable, Sendable {
     static let cueSeconds: Float = 0.15
 
     /// Whether a voice is sure, by the holds above.
-    private(set) var isOn = false
+    package private(set) var isOn = false
     /// How long the confidence has stood past the threshold that would change `isOn`.
     private var crossed: Float = 0
     /// The figure's weight, 0 to 1, eased toward 1 while on and the track has faded in.
@@ -42,17 +46,22 @@ struct VoiceFigure: Equatable, Sendable {
     private(set) var swell: Float = 0
     private(set) var shimmer: Float = 0
 
-    init() {}
+    package init() {}
 
     /// Eases toward `vocal`, heard only while the tap runs and, with `named`, the stored
     /// map's highest voice score at this second, only where it names a voice; scaled by
-    /// `fade`, the track's start.
-    mutating func step(
-        _ vocal: VocalFeatures, heard: Bool, named: Float? = nil, fade: Float, dt: Float
+    /// `fade`, the track's start. `present` lowers the thresholds: the map's voice layer calls
+    /// this second present and `VoiceHold.onTheMix` is on.
+    package mutating func step(
+        _ vocal: VocalFeatures, heard: Bool, named: Float? = nil, present: Bool = false,
+        fade: Float, dt: Float
     ) {
         let gated = named.map { $0 >= SoundLabels.heardScore } ?? true
         let sure = heard && gated ? vocal.confidence : 0
-        let crossing = isOn ? sure < Self.offConfidence : sure > Self.onConfidence
+        let crossing =
+            isOn
+            ? sure < (present ? Self.presentOffConfidence : Self.offConfidence)
+            : sure > (present ? Self.presentOnConfidence : Self.onConfidence)
         crossed = crossing ? crossed + dt : 0
         if crossed >= (isOn ? Self.offSeconds : Self.onSeconds) {
             isOn.toggle()
@@ -83,8 +92,9 @@ struct VoiceFigure: Equatable, Sendable {
 
 extension Director {
     /// Steps the voice's figure, gated by the stored map's sound names at `position`, the
-    /// seconds heard, while the director plans from the map, and puts it on `direction`. Out
-    /// of line, so `step`'s frame stays small.
+    /// seconds heard, while the director plans from the map, its thresholds lowered where the
+    /// map's voice layer is present (ADR 0481), and puts it on `direction`. Out of line, so
+    /// `step`'s frame stays small.
     @inline(never)
     mutating func stepVoice(
         _ direction: inout Direction, features: LiveFeatures, at position: Double?, fade: Float,
@@ -95,7 +105,12 @@ extension Director {
                 SoundLabels.voice.map { names.score($0, at: at) }.max() ?? 0
             }
         }
-        voice.step(features.vocal, heard: features.isTapped, named: named, fade: fade, dt: dt)
+        let present =
+            VoiceHold.onTheMix
+            && position.map { at in plan?.map.layers?.voice?.isPresent(at: at) ?? false } ?? false
+        voice.step(
+            features.vocal, heard: features.isTapped, named: named, present: present, fade: fade,
+            dt: dt)
         direction.voice = voice.target(seconds: trackSeconds)
         direction.voiceShape = SIMD2(voice.swell, voice.shimmer)
     }

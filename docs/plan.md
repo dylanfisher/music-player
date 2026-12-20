@@ -884,6 +884,16 @@ every landing, then leftovers by how much picture they buy, and the landing last
     inside the stretches the layer calls present. Measure the share of the layer's present
     seconds the detector holds, on the corpus, before and after. That share decides 99v0c2's
     stems (entry 23). Populations' voice body (entry 2) gains from it.
+    Built: `VoiceHold.onTheMix` (ADR 0481), off. On, the detector reads the harmonic part of a
+    `SpectrumSplit` of the newest frame (a 0.1 s median, no delay) beside `CentreMask`, and the
+    voice figure comes on at 0.3 and off under 0.12 inside the voice layer's present stretches
+    (0.6 and 0.35 outside). On a generated mix (a sung line over a centred four-on-the-floor
+    kick, snare and hats) the share of the layer's seconds held: drums at 3x 0% to 91%, at 2x
+    71% to 91%, at 1x 91% to 91%; drums alone are never held. It adds about 28 ms a second of
+    audio in a debug build. Left: the corpus measurement,
+    `./scripts/visualizer-corpus held [id...]` (`voice-hold.md`; the layer from the stored
+    Music Understanding results, else SoundAnalysis over each copy), then the owner's call on
+    turning it on.
 12. **The pinned and rebuilt kernels differ on loud frames.**
     `aPinnedKernelStepsLoudMusicAsTheRebuiltOne` holds 1 half-float unit at frame 60 with the
     glide at 0; over frames 61 to 99 the mirror and the tunnel spike for single frames, to 15

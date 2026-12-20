@@ -7,7 +7,9 @@ import Foundation
 /// spreads across the bins and a note's partials stand apart. Soft masks from the two
 /// estimates share each bin's magnitude between the parts. The time median needs the frames
 /// after the one it splits, so the parts are those of the frame `delayFrames` before the last
-/// one added. Values in, values out; its buffers are made once, so `add` allocates nothing.
+/// one added; a split of the newest frame (ADR 0481) takes the median over it and the frames
+/// before it instead, with no delay, and hears a held note's first half window as percussive.
+/// Values in, values out; its buffers are made once, so `add` allocates nothing.
 final class SpectrumSplit {
     /// Whether the map's pass splits the spectra its trackers read: the drums the percussive
     /// part, the chroma the harmonic part. Off until it is measured on the corpus.
@@ -22,8 +24,9 @@ final class SpectrumSplit {
     /// The frames the time median is over and the bins the frequency median is over, odd.
     let timeFrames: Int
     let frequencyBins: Int
-    /// The parts lag the last frame added by this many frames, half the time median's span.
-    var delayFrames: Int { timeFrames / 2 }
+    /// The parts lag the last frame added by this many frames, half the time median's span, or
+    /// none for a split of the newest frame.
+    let delayFrames: Int
 
     /// The parts of the frame `delayFrames` before the last one added; zeros until then.
     private(set) var percussive: [Float]
@@ -35,11 +38,16 @@ final class SpectrumSplit {
     private var sortedByBin: [Float]
     private var window: [Float]
 
-    /// A split of spectra of `bins` bins, `binHz` apart, a frame every `hopSeconds`.
-    init(bins: Int, binHz: Double, hopSeconds: Double) {
+    /// A split of spectra of `bins` bins, `binHz` apart, a frame every `hopSeconds`, its time
+    /// median over `seconds`; of the `newest` frame added, or of the frame in its middle.
+    init(
+        bins: Int, binHz: Double, hopSeconds: Double, seconds: Double = harmonicSeconds,
+        newest: Bool = false
+    ) {
         precondition(bins > 0 && binHz > 0 && hopSeconds > 0, "a split needs bins and a hop")
         self.bins = bins
-        timeFrames = Self.frames(hopSeconds: hopSeconds)
+        timeFrames = Self.odd(seconds / hopSeconds)
+        delayFrames = newest ? 0 : timeFrames / 2
         frequencyBins = Self.odd(Self.percussiveHz / binHz)
         percussive = [Float](repeating: 0, count: bins)
         harmonic = [Float](repeating: 0, count: bins)

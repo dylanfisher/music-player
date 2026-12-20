@@ -36,6 +36,9 @@ import Testing
 /// - `vocal`: the voice detector against the owner's sung spans (99w2c, ADR 0323), from
 ///   `vocal-spans.tsv` in the corpus folder and each listed track's cached features, read only,
 ///   in `vocal.md`; with `VISUALIZER_CORPUS_TRACKS`, only those of the listed tracks.
+/// - `held`: the share of each track's voice layer the voice figure holds, before and after ADR
+///   0481, the detector run twice over each copy, read only, and the layer from the stored
+///   Music Understanding results or else `SoundAnalysis` over the copy, in `voice-hold.md`.
 ///
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated, for some tracks only;
 /// `VISUALIZER_CORPUS_FOLDER` another corpus folder. A missing track fails the run.
@@ -68,9 +71,10 @@ struct CorpusRunTests {
         case "understanding": try await understanding(manifest, tracks)
         case "layers": try await layers(tracks)
         case "vocal": try vocal(manifest, Self.environment["VISUALIZER_CORPUS_TRACKS"])
+        case "held": try await held(tracks)
         default:
             Issue.record(
-                "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading, lane, survey, understanding, layers or vocal, not \(mode)"
+                "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading, lane, survey, understanding, layers, vocal or held, not \(mode)"
             )
         }
     }
@@ -178,6 +182,44 @@ struct CorpusRunTests {
             rows, commit: Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown"
         ).write(to: report, atomically: true, encoding: .utf8)
         print("visualizer corpus: the voice over \(rows.count) tracks in \(report.path)")
+    }
+
+    /// The share of each of `tracks`' voice layer the voice figure holds, before and after
+    /// ADR 0481, in `voice-hold.md`. A track with no voice layer is named and left out.
+    func held(_ tracks: [CorpusManifest.Track]) async throws {
+        let fps = CorpusRun.framesPerSecond
+        var rows: [(id: String, before: HeldVoice.Share, after: HeldVoice.Share)] = []
+        for track in tracks {
+            let file = try CorpusManifest.file(of: track, in: Self.folder)
+            let before = try HeldVoice.confidences(
+                of: file, framesPerSecond: fps, splitsVoice: false)
+            let after = try HeldVoice.confidences(of: file, framesPerSecond: fps, splitsVoice: true)
+            let seconds = Double(before.count) / fps
+            let layers: SoundLayers
+            if let (reading, _) = try UnderstandingRun.storedMusic(of: track.id) {
+                layers = SoundLayers(instruments: reading.instruments, durationSeconds: seconds)
+            } else {
+                layers = try SoundLayers(
+                    voiceWindows: await SoundLabels.windows(of: file, labels: SoundLabels.voice),
+                    durationSeconds: seconds)
+            }
+            guard let voice = layers.voice else {
+                print("\(track.id): no voice layer, left out")
+                continue
+            }
+            let row = (
+                track.id,
+                HeldVoice.share(before, framesPerSecond: fps, voice: voice, lowers: false),
+                HeldVoice.share(after, framesPerSecond: fps, voice: voice, lowers: true)
+            )
+            print("\(track.id) (\(voice.reader.name)): \(row.1) before, \(row.2) after")
+            rows.append(row)
+        }
+        let report = Self.results.appendingPathComponent("voice-hold.md")
+        try HeldVoice.report(
+            rows, commit: Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown"
+        ).write(to: report, atomically: true, encoding: .utf8)
+        print("visualizer corpus: the voice held over \(rows.count) tracks in \(report.path)")
     }
 
     static let understandingSources = ["sounds", "music", "compare"]

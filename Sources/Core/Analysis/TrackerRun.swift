@@ -33,7 +33,7 @@ package final class TrackerRun {
     private let startSeconds: Double
     /// Whether the drums read the percussive part of the spectrum (ADR 0463).
     private let splits: Bool
-    private lazy var analyzer = LiveAnalyzer(splitsDrums: splits)
+    private lazy var analyzer = LiveAnalyzer(splitsDrums: splits, splitsVoice: false)
     private var hop = [Float](repeating: 0, count: LiveAnalyzer.hopSamples)
     private var hopFill = 0
     private var hops: [TrackerHop] = []

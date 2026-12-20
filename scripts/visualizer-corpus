@@ -71,6 +71,10 @@
 #   ./scripts/visualizer-corpus vocal [id...]    the voice detector against the owner's sung spans
 #                                                in vocal-spans.tsv beside the copies, read only,
 #                                                in vocal.md (ADR 0323)
+#   ./scripts/visualizer-corpus held [id...]     the share of each track's voice layer the voice
+#                                                figure holds, before and after ADR 0481, the
+#                                                detector run twice over each copy, read only,
+#                                                in voice-hold.md
 #   ./scripts/visualizer-corpus lane [id...]     each track's cached features, map and identity, and
 #                                                the next track's, in .build/visualizer-corpus/lane/
 #   ./scripts/visualizer-corpus remote <host> sheets|full <id...>
@@ -94,7 +98,7 @@ usage() {
   echo "usage: ./scripts/visualizer-corpus check | copy | timeline [id...] | baseline [id...]" \
     "| reading [id...] | survey [id...] | understanding [id...] | layers [id...] | vocal [id...]" \
     "| sheets [id...] | full [id...] | prevalence [id...] | clips <list> [folder] | snapshot <folder...>" \
-    "| picture-baseline sheets|full [id...]" \
+    "| held [id...] | picture-baseline sheets|full [id...]" \
     "| controls [id...] | lane [id...] | remote <host> sheets|full <id...>" >&2
   exit 2
 }
@@ -131,7 +135,7 @@ case "${1-}" in
       chmod a-w "$copy"
     done <.build/visualizer-corpus/copy-list.tsv
     ;;
-  timeline | baseline | reading | lane | survey | layers | vocal)
+  timeline | baseline | reading | lane | survey | layers | vocal | held)
     mode=$1
     shift
     corpus "$mode" "$@"

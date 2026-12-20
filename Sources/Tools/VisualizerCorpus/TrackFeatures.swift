@@ -14,7 +14,7 @@ final class TrackFeatures {
     let durationSeconds: Double
     private let decoder: FileDecoder
     private let channels: Int
-    let analyzer = LiveAnalyzer()
+    let analyzer: LiveAnalyzer
     /// The tap's decimator, for a rate it divides, and the stereo one for the features.
     private let decimator: TapDecimator?
     private let stereoDecimator: TapDecimator?
@@ -23,7 +23,9 @@ final class TrackFeatures {
     private var right: [Float]
     private var fed = 0
 
-    init(url: URL) throws {
+    /// `splitsVoice` feeds the voice detector the harmonic part (ADR 0481).
+    init(url: URL, splitsVoice: Bool = VoiceHold.onTheMix) throws {
+        analyzer = LiveAnalyzer(splitsVoice: splitsVoice)
         decoder = try FileDecoder(url: url)
         let format = decoder.fileFormat
         rateHz = format.mSampleRate
