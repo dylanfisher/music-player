@@ -948,6 +948,26 @@ every landing, then leftovers by how much picture they buy, and the landing last
       against 9106bfd0; the splat's rise of 0.13 to 0.25 ms since 4e9e983f, not bisected.
     - **A comprehensive pass, then a second by agents that haven't read the first** (the
       owner's plan of 2026-12-10), once the above is done.
+    - **Measured / Built (2026-12-20, worst frames at 2M, hard, defaults, M5 Max, load 2 to 5,
+      the GPU lock held):** the frame, GPU ms mean / p95 / worst / over 8.33 of 240:
+
+      | Run | Mean | p95 | Worst | Over |
+      |---|---|---|---|---|
+      | Lane, 3456x2234, headroom 4 | 2.46 | 2.67 | 2.90 | 0 |
+      | Lane, 5120x2880, headroom 4 | 2.73 | 3.05 | 3.30 | 0 |
+      | Paced 120 Hz, 3456x2234, headroom 16 (own) | 4.12 | 5.44 | 10.00 | 3 |
+      | Lane, 3456x2234, another worktree's GPU test running | 6.90 | 12.86 | 28.69 | 108 |
+
+      Each pass alone at the GPU's high clock (3456x2234): steer 1.41, particles' tiles 0.57
+      (bin 0.22, list 0.16, raster 0.18), tone 0.36, splat 0.21 (0.86 on a sort's gather
+      frame), cell rank 0.12 every 16th frame, the rest under 0.05. On their own command
+      buffers they read up to twice that as the clock falls between them: compare frames,
+      not passes. Flash Travel, Bound Outline, Form Variety and Swimmers Join encode nothing
+      at 0 (`LeverZeroPassesTests`). Tried, no change past the noise (0.01 ms): the splat's
+      and the tiles' blit fills as compute clears in the next encoder; the steer's group of
+      64, 128, 512 or 1024 threads (64 and 1024 slower). A second GPU client is the one
+      condition here that reaches the owner's 9 to 12 ms; a lane run that doesn't name
+      `VisualizerTests.` in its filter runs without the lock, beside other worktrees'.
 22. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
     version bump, `main`. The owner pushes.
 23. **Deferred until after the performance passes** (item 21), specs at the end of this

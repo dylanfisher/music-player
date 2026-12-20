@@ -248,9 +248,11 @@ struct FlockPerfTests {
         -> String
     {
         let passes = totaled(row.passes)
-        let names =
+        let known =
             passOrder
             + ["slow trails", "particles"].flatMap { name in tileKernels.map { "\(name) \($0)" } }
+        // A pass the order doesn't name yet, such as one a lever brings in, still shows.
+        let names = known + passes.keys.filter { !known.contains($0) }.sorted()
         let passText = names.compactMap { name in
             passes[name].map { "\(name) \(spread($0))" }
         }.joined(separator: " | ")
