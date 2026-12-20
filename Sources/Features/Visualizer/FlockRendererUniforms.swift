@@ -461,6 +461,9 @@ extension FlockRenderer {
             bend: t.float(.latticeBend), strands: t.float(.strandLength),
             ringSpread: t.float(.ringSpread),
             hardness: direction == nil ? 0 : director.shown.hardness)
+        formVariety.step(
+            lever: t.float(.formVariety), seed: measures.seed, kick: direction?.kickWave ?? 0,
+            snare: direction?.snareTwist ?? 0, dt: dt)
         uniforms.form.w *= 1 - pillars
         uniforms.form.z *= 1 - hoops
         // The melody's path (99v-c) as far as the panel lets it, none with the director off.

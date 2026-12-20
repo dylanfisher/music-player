@@ -271,6 +271,7 @@ extension FlockRenderer {
             dispatch(encoder, pipelines.outlinePipeline)
         }
         encodeRingSpread(encoder, steering)
+        encodeFormVariety(encoder, steering)
         if FlockOneBodyShaders.relights(steering) {
             encoder.setComputePipelineState(pipelines.formationLightPipeline)
             dispatch(encoder, pipelines.formationLightPipeline)

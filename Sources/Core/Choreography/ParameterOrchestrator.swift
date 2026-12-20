@@ -114,6 +114,8 @@ struct ParameterOrchestrator {
         var strandLength: Float = 0
         // The rings' stack (`RingSpread`).
         var ringSpread: Float = 0
+        // The rings' and the lattice's variety (`FormVariety`).
+        var formVariety: Float = 0
         // The kick's own levers (ADR 0459).
         var kickThrow: Float = 0
         var loneKick: Float = 0
@@ -206,6 +208,7 @@ struct ParameterOrchestrator {
                 case .filaments: filaments
                 case .strandLength: strandLength
                 case .ringSpread: ringSpread
+                case .formVariety: formVariety
                 case .kickThrow: kickThrow
                 case .loneKick: loneKick
                 case .kickHardness: kickHardness
@@ -298,6 +301,7 @@ struct ParameterOrchestrator {
                 case .filaments: filaments = newValue
                 case .strandLength: strandLength = newValue
                 case .ringSpread: ringSpread = newValue
+                case .formVariety: formVariety = newValue
                 case .kickThrow: kickThrow = newValue
                 case .loneKick: loneKick = newValue
                 case .kickHardness: kickHardness = newValue
@@ -769,6 +773,12 @@ struct ParameterOrchestrator {
         Spec(
             tune: .kickHardness, calmFactor: 0.55...0.9, hardFactor: 0.95...1.6, dropLift: 0.7,
             wanderSeconds: 108),
+        // The rings' and the lattice's variety (`FormVariety`), last for the same reason: a
+        // little less on calm music, whose forms are loose already, and more in a build and a
+        // drop, where the rings take their own hits.
+        Spec(
+            tune: .formVariety, calmFactor: 0.7...1, hardFactor: 0.9...1.3, buildLift: 0.2,
+            dropLift: 0.3, wanderSeconds: 140),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

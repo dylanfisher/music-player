@@ -309,9 +309,11 @@ import Testing
             // map's sound layers, which these maps don't have (ADR 0457). The bound's outline
             // comes in only on calm music (ADR 0462). Pulse Answer and Acid Rise are off by
             // default, and these maps have no pulses nor the pattern an acid line (ADR 0465).
+            // Form Variety is off by default (ADR 0467).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
                 && tune != .boundOutline && tune != .pulseAnswer && tune != .acidRise
+                && tune != .formVariety
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

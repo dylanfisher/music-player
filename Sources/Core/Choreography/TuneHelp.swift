@@ -843,6 +843,11 @@ extension Tune {
                 + "the outer rings moving furthest, and each ring drifts on its own way, so the "
                 + "gaps between them vary and swing back. The director opens them as a build "
                 + "rises and lets them close at the drop. 0 leaves the rings as they were."
+        case .formVariety:
+            "How far each showing's rings and lattice break from even: the rings' number, "
+                + "radii, thickness and strength, and the lattice's cell size and each bar's "
+                + "width and length, all drawn per showing. A kick or a snare pushes one or a few "
+                + "rings, not all of them. 0 leaves the rings and the lattice as they were."
         case .formationLight:
             "How far the sheets, lattice, rings and columns are lit as the helix and the "
                 + "galaxy are: warm toward the light and cool away, dimmer off the middle of the "

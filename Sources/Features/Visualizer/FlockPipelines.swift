@@ -35,6 +35,8 @@ final class FlockPipelines: @unchecked Sendable {
     let swimPipeline: MTLComputePipelineState
     /// The rings' stack opened (`RingSpread`), after the steer.
     let ringSpreadPipeline: MTLComputePipelineState
+    /// The rings' and the lattice's variety (`FormVariety`), after the steer.
+    let formVarietyPipeline: MTLComputePipelineState
     /// The bound's outline after the steer (`BoundOutlineShaders`, ADR 0462).
     let outlinePipeline: MTLComputePipelineState
     let sort: ParticleSort.Pipelines
@@ -246,6 +248,8 @@ final class FlockPipelines: @unchecked Sendable {
         swimPipeline = try device.makeComputePipelineState(function: try function("swimParticles"))
         ringSpreadPipeline = try device.makeComputePipelineState(
             function: try function("ringSpreadParticles"))
+        formVarietyPipeline = try device.makeComputePipelineState(
+            function: try function("formVarietyParticles"))
         outlinePipeline = try device.makeComputePipelineState(
             function: try function("outlineParticles"))
         sort = try ParticleSort.Pipelines(device: device, library: library)

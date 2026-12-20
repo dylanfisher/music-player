@@ -240,6 +240,7 @@ final class FlockRenderer {
     /// The camera's one rig, which owns the orbit (ADR 0315).
     var rig = CameraRig()
     var formEased = FormationMeasures.Eased()
+    var formVariety = FormVariety()
     /// The slow forces and trails, and the camera's cut, with the director off: none, unless a
     /// test sets them.
     var ambience = Ambience.Frame()

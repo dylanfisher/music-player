@@ -99,4 +99,17 @@ extension FlockRenderer {
         encoder.setComputePipelineState(pipelines.ringSpreadPipeline)
         dispatch(encoder, pipelines.ringSpreadPipeline)
     }
+
+    /// The rings' and the lattice's variety (`FormVariety`) on the steer's encoder, its
+    /// buffers bound, when the pass runs.
+    func encodeFormVariety(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
+        guard formVariety.runs(steering) else { return }
+        let packed = formVariety.packed()
+        packed.withUnsafeBytes {
+            encoder.setBytes(
+                $0.baseAddress!, length: $0.count, index: FormVariety.uniformsIndex)
+        }
+        encoder.setComputePipelineState(pipelines.formVarietyPipeline)
+        dispatch(encoder, pipelines.formVarietyPipeline)
+    }
 }

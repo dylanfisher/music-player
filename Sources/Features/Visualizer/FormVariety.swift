@@ -1,0 +1,288 @@
+import Choreography
+import Foundation
+
+/// More kinds of rings and lattices (round 5, ADR 0467). Bring The Voodoo Down 1:01 asked for
+/// rings whose "number of rings, size, strength" are "not uniform", News Selection 0:35 for
+/// "each separate ring could be affected in different ways", and Gravitational Arch 6:12 for a
+/// lattice whose rows and columns are "quite big or quite small" and vary in length. Under the
+/// Form and Field lever each showing draws, from its own number (`FormationMeasures.seed`):
+/// how far apart its rings sit out from the axis, and for each of eight rings its offset off
+/// its even radius, its strength (a ring past the showing's count is nearly gone) and its
+/// thickness; and its lattice's cell size and the ranges each bar's width and length are drawn
+/// from. A kick or a snare pushes one or a few rings, chosen per hit, out from the axis or
+/// along it. The lever, Form Variety, takes the rings and the lattice from even to the draw.
+/// It is a force in a pass of its own after the steer, as Ring Spread's is: the formations'
+/// spring toward the drawn places less its pull toward the even ones, plus the hits' pushes.
+/// At 0 the pass doesn't run.
+struct FormVariety {
+    /// A showing's draw.
+    struct Draw: Equatable {
+        /// The rings' spacing out from the axis, times the even one: under 1 more rings, over
+        /// 1 fewer and wider.
+        var ringScale: Float = 1
+        /// Per ring, from the axis out (a ring past the eighth takes the one eight in): x how
+        /// far it sits off its place, in spacings; y what its pull is multiplied by; z half
+        /// its thickness, in spacings, inside which it doesn't pull.
+        var rings = [SIMD4<Float>](repeating: SIMD4(0, 1, 0, 0), count: FormVariety.ringCount)
+        /// The lattice's cell, times the even one.
+        var cell: Float = 1
+        /// The lattice's bars: x the least and y the most half width, in cells; z the least and
+        /// w the most length, in cells.
+        var bars = SIMD4<Float>(0, 0, 1000, 1000)
+    }
+
+    static let ringCount = 8
+    /// The least and most rings a showing keeps.
+    static let ringCounts: ClosedRange<Int> = 3...8
+    static let ringScales: ClosedRange<Float> = 0.7...1.6
+    /// How far a ring sits off its even place, either way, in spacings.
+    static let ringOffset: Float = 0.35
+    static let ringStrengths: ClosedRange<Float> = 0.5...1.6
+    /// What a ring past the showing's count keeps of its pull.
+    static let ringGone: Float = 0.1
+    static let ringThickness: ClosedRange<Float> = 0...0.3
+    /// A lattice's cell is quite small or quite big, never about even.
+    static let smallCells: ClosedRange<Float> = 0.55...0.8
+    static let bigCells: ClosedRange<Float> = 1.4...2
+    /// The ranges the least and the most bar width are drawn from, in cells.
+    static let leastWidths: ClosedRange<Float> = 0...0.08
+    static let mostWidths: ClosedRange<Float> = 0.12...0.35
+    /// The ranges the least and the most bar length are drawn from, in cells.
+    static let leastLengths: ClosedRange<Float> = 1.5...3
+    static let mostLengths: ClosedRange<Float> = 4...10
+    /// The draw's own stream, apart from the measures' others, so drawing it moves none of
+    /// theirs.
+    static let drawSeed: UInt32 = 0x0467_F0E5
+    /// The hits' stream, apart from the draw's.
+    static let hitSeed: UInt32 = 0x0467_B17E
+    /// How long a ring's push takes to fall to a third, in seconds.
+    static let hitSeconds: Float = 0.3
+
+    /// The showing of number `seed`'s draw.
+    static func drawn(seed: Float) -> Draw {
+        var random = SeededRandom(seed: UInt32(seed * 16_777_216) ^ drawSeed)
+        func within(_ range: ClosedRange<Float>) -> Float {
+            range.lowerBound + random.next() * (range.upperBound - range.lowerBound)
+        }
+        var draw = Draw()
+        draw.ringScale = within(ringScales)
+        let count =
+            ringCounts.lowerBound
+            + min(
+                Int(random.next() * Float(ringCounts.count)), ringCounts.count - 1)
+        for ring in 0..<ringCount {
+            let offset = (2 * random.next() - 1) * ringOffset
+            let strength = ring < count ? within(ringStrengths) : ringGone
+            let thickness = within(ringThickness)
+            draw.rings[ring] = SIMD4(offset, strength, thickness, 0)
+        }
+        draw.cell = random.next() < 0.5 ? within(smallCells) : within(bigCells)
+        draw.bars = SIMD4(
+            within(leastWidths), within(mostWidths), within(leastLengths), within(mostLengths))
+        return draw
+    }
+
+    /// Form Variety as the panel and the director set it, 0 to 1.
+    private(set) var lever: Float = 0
+    /// The showing the draw is of, nil before the first step.
+    private var seed: Float?
+    private(set) var draw = Draw()
+    /// Per ring: x the kick's push out from the axis, y the snare's along it, signed.
+    private(set) var hits = [SIMD4<Float>](repeating: .zero, count: FormVariety.ringCount)
+    private var random = SeededRandom(seed: FormVariety.hitSeed)
+
+    /// Steps the pushes by `dt` and starts one for a `kick` wave's size or a `snare` sweep's,
+    /// signed, times the lever, on the rings it chooses; draws a new showing's rings and lattice when `seed`
+    /// changes. The hits' choices are drawn from the showing's own stream, so the same track
+    /// gives the same picture.
+    mutating func step(lever: Float, seed: Float, kick: Float, snare: Float, dt: Float) {
+        self.lever = min(max(lever, 0), 1)
+        if seed != self.seed {
+            self.seed = seed
+            draw = Self.drawn(seed: seed)
+            random = SeededRandom(seed: UInt32(seed * 16_777_216) ^ Self.hitSeed)
+        }
+        let fall = dt > 0 ? Float(exp(Double(-dt / Self.hitSeconds))) : 1
+        for ring in 0..<Self.ringCount { hits[ring] *= fall }
+        guard self.lever > 0 else { return }
+        let kept = draw.rings.prefix { $0.y > Self.ringGone }.count
+        if kick > 0 {
+            let rings = 1 + (random.next() < 0.4 ? 1 : 0)
+            push(min(kick, 1) * self.lever, lane: 0, rings: rings, of: kept)
+        }
+        if snare != 0 {
+            let size = min(abs(snare), 1) * (snare < 0 ? -1 : 1) * self.lever
+            push(size, lane: 1, rings: 1 + Int(random.next() * 3), of: kept)
+        }
+    }
+
+    /// Pushes `count` of the first `kept` rings, each chosen at random, by `size` on `lane`.
+    private mutating func push(_ size: Float, lane: Int, rings count: Int, of kept: Int) {
+        for _ in 0..<count {
+            let ring = min(Int(random.next() * Float(kept)), kept - 1)
+            hits[ring][lane] = size
+        }
+    }
+
+    /// Whether the pass runs on the steer uniforms `u`: the lever over 0, rings or a lattice
+    /// in the look, and the formations as one body with the flock.
+    func runs(_ u: FlockUniforms) -> Bool {
+        lever > 0 && u.oneBody.x > 0 && (u.form.z > 0 || u.form.y > 0)
+    }
+
+    /// The pass's uniforms, as `FormVarietyUniforms` in Metal: the lever, the rings' scale, the
+    /// cell and the showing's number; the bars; the rings; the hits.
+    func packed() -> [SIMD4<Float>] {
+        [SIMD4(lever, draw.ringScale, draw.cell, seed ?? 0), draw.bars] + draw.rings + hits
+    }
+
+    /// The buffer the pass reads its uniforms at.
+    static let uniformsIndex = 24
+
+    static let source = """
+        // Form Variety (`FormVariety`).
+        constant float formVarietyHitPace = 6.0;
+        // How long a lattice bar's gap runs, in cells.
+        constant float formVarietyBarGap = 1.5;
+
+        struct FormVarietyUniforms {
+            float4 lever;
+            float4 bars;
+            float4 rings[\(ringCount)];
+            float4 hits[\(ringCount)];
+        };
+
+        // The older formations' frame under the Form and Field lever (`oneBodyFormation`), for
+        // the passes after the steer: its axes, and `p` in it, off the grid's center.
+        struct OneBodyFrame {
+            float3 a;
+            float3 b;
+            float3 c;
+            float3 local;
+        };
+
+        static OneBodyFrame oneBodyFrameOf(float3 p, constant FlockUniforms &u) {
+            float lever = u.oneBody.x;
+            float drawn = u.oneBody.w;
+            float shown = drawn > 0.0 ? lever : 0.0;
+            float spacing = u.fold.w;
+            float3 a0 = u.axis.xyz;
+            float3 b0 = sideOf(a0);
+            float3 c0 = cross(a0, b0);
+            float side = shapeTau * drawn;
+            float tilt = shown * oneBodyTilt * (0.4 + 0.6 * fract(7.31 * drawn));
+            float3 lean = cos(side) * b0 + sin(side) * c0;
+            OneBodyFrame frame;
+            frame.a = cos(tilt) * a0 + sin(tilt) * lean;
+            float3 leaned = cos(tilt) * lean - sin(tilt) * a0;
+            float turn = u.oneBody.z - side;
+            frame.b = cos(turn) * leaned + sin(turn) * cross(frame.a, leaned);
+            frame.c = cross(frame.a, frame.b);
+            float3 shift = shown * spacing
+                * float3(fract(13.7 * drawn), fract(29.3 * drawn), fract(41.9 * drawn));
+            frame.local = float3(dot(p, frame.a), dot(p, frame.b), dot(p, frame.c)) + shift;
+            return frame;
+        }
+
+        // What the rings' spring changes by toward the showing's drawn rings, and the rings'
+        // own hits, in the formations' frame, at `local`.
+        static float3 formVarietyRings(float3 local, float f, float4 M, float uneven, float t,
+                                       float phase, float spacing,
+                                       constant FormVarietyUniforms &v) {
+            float L = v.lever.x;
+            float cellX = rint(local.x / spacing);
+            float r = length(local.yz);
+            float2 out = local.yz / max(r, 1e-4);
+            float index = max(rint(r / spacing), 1.0);
+            float3 element = oneBodyElement(float3(0.9 * index + 0.37 * cellX, 4.0 * local.yz), t,
+                                            uneven, phase);
+            float even = r - spacing * (index + element.z);
+            float wide = spacing * mix(1.0, v.lever.y, L);
+            float drawnIndex = max(rint(r / wide), 1.0);
+            float4 ring = v.rings[uint(drawnIndex - 1.0) % \(ringCount)u];
+            float4 hit = v.hits[uint(drawnIndex - 1.0) % \(ringCount)u];
+            float off = r - wide * (drawnIndex + L * ring.x) - spacing * element.z;
+            float band = L * ring.z * spacing;
+            float held = off - clamp(off, -band, band);
+            float strength = mix(1.0, ring.y, L);
+            float k = f * M.z * element.x;
+            float along = local.x - spacing * cellX;
+            float3 change = -k * float3((strength - 1.0) * along, (strength * held - even) * out);
+            change += formVarietyHitPace * spacing * float3(hit.y, hit.x * out);
+            return change;
+        }
+
+        // What the lattice's spring changes by toward the showing's cell and each bar's drawn
+        // width and length, in the formations' frame, at `local`, for a particle of `pick`.
+        static float3 formVarietyLattice(float3 local, float pick, float f, float4 M,
+                                         float level, float spacing,
+                                         constant FormVarietyUniforms &v) {
+            float L = v.lever.x;
+            float second = M.x + 0.5 * (1.0 - M.x);
+            uint axis = pick < M.x ? 0u : (pick < second ? 1u : 2u);
+            float3 along = axis == 0u ? float3(1, 0, 0)
+                : (axis == 1u ? float3(0, 1, 0) : float3(0, 0, 1));
+            float3 keep = 1.0 - along;
+            float3 even = (local - spacing * rint(local / spacing)) * keep;
+            float size = spacing * mix(1.0, v.lever.z, L);
+            float3 cell = rint(local / size) * keep;
+            int3 at = int3(cell);
+            uint key = uint(at.x * 73856093 ^ at.y * 19349663 ^ at.z * 83492791)
+                ^ (axis * 2654435761u) ^ uint(v.lever.w * 16777216.0);
+            float width = mix(v.bars.x, v.bars.y, random01(key)) * size * L
+                * (0.7 + 0.6 * level);
+            float run = mix(v.bars.z, v.bars.w, random01(key + 1u));
+            float period = run + formVarietyBarGap;
+            float s = fract(dot(local, along) / (size * period) + random01(key + 2u)) * period;
+            float inBar = smoothstep(0.0, 0.5, min(s, run - s));
+            float strength = mix(1.0, mix(\(ringGone), 1.0, inBar), L);
+            float3 off = (local - size * rint(local / size)) * keep;
+            float3 held = off - clamp(off, -width, width);
+            return -f * M.z * (strength * held - even);
+        }
+
+        // The pass's force at `stored`, with the formations' pulls `form`.
+        static float3 formVarietyPull(float4 stored, float4 form, constant FlockUniforms &u,
+                                      constant FormVarietyUniforms &v) {
+            OneBodyFrame frame = oneBodyFrameOf(stored.xyz, u);
+            float spacing = u.fold.w;
+            float4 M = u.formMeasures;
+            float phase = 17.0 * u.oneBody.w;
+            float3 change = float3(0.0);
+            if (form.z > 0.0) {
+                change += formVarietyRings(frame.local, form.z, M, u.oneBody.x * M.y, u.motion.w,
+                                           phase, spacing, v);
+            }
+            if (form.y > 0.0) {
+                float pick = fract(stored.w * 104.729);
+                change += formVarietyLattice(frame.local, pick, form.y, M, u.oneBody.y, spacing,
+                                             v);
+            }
+            return change.x * frame.a + change.y * frame.b + change.z * frame.c;
+        }
+
+        // The pass: a step of the change, after the steer kernel's own step, on every particle
+        // but a swimmer, by its side's formations in a mingle.
+        kernel void formVarietyParticles(
+            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
+            constant FlockUniforms &u [[buffer(2)]],
+            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
+            constant FormVarietyUniforms &v [[buffer(\(uniformsIndex))]],
+            uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            uint identity = identities[id];
+            if (u.swim.x > 0.0 && swims(identity, u)) return;
+            float4 form = u.form;
+            if (u.mingle.y > 0.0) {
+                form *= mix(u.formFrom, u.formTo, mingleSide(identity, u))
+                    * (1.0 - u.mingleShapes.z);
+            }
+            float4 stored = positions[id];
+            float dt = u.motion.x;
+            float3 change = formVarietyPull(stored, form, u, v) * dt;
+            velocities[id].xyz += change;
+            positions[id] = float4(stored.xyz + change * dt, stored.w);
+        }
+
+        """
+}
