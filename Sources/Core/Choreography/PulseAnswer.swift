@@ -93,7 +93,8 @@ struct PulseAnswer {
 extension Director {
     /// Answers the analysis's readings on `direction` at the map's `position`, nil with none:
     /// the accents' lift (plan item 29), the pulse stretches (`PulseAnswer`), the acid
-    /// line's filter (`AcidRise`) and a synth swell (`SwellAnswer`).
+    /// line's filter (`AcidRise`), a synth swell (`SwellAnswer`) and the track's reverb
+    /// (`SpaceAnswer`).
     @inline(never) mutating func stepAnswers(
         _ direction: inout Direction, _ features: LiveFeatures, at position: Double?,
         _ base: TuningValues, _ dt: Float
@@ -108,5 +109,9 @@ extension Director {
         synthSwell.step(features, lever: base.float(.swellAnswer), dt: dt)
         acidRise.apply(to: &direction, swell: synthSwell.share)
         synthSwell.apply(to: &direction)
+        spaceAnswer.step(
+            position == nil ? nil : plan?.map.deep, lever: base.float(.spaceAnswer),
+            barSeconds: Float(Director.barBeats) * clock.beatSeconds, dt: dt)
+        spaceAnswer.apply(to: &direction)
     }
 }

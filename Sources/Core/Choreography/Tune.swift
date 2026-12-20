@@ -39,7 +39,7 @@ package enum Tune: String, CaseIterable {
     case directorShift, barAccent, clumpOccupancy, intensityLight, intensityWhite
     case burstIntensity, entranceRise, cometIntensity
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
-    case slowBody, accentLift, partShare, pulseAnswer, acidRise, swellAnswer
+    case slowBody, accentLift, partShare, pulseAnswer, acidRise, swellAnswer, spaceAnswer
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -436,6 +436,9 @@ package enum Tune: String, CaseIterable {
         // How much a synth swell brightens, saturates and hardens the flock as it rises
         // (ADR 0468); 0 leaves it unanswered.
         case .swellAnswer: Self.number("Swell answer", .director, 0...1, 0)
+        // How much the track's reverb lengthens or shortens the trails (ADR 0471); 0 leaves
+        // them alone.
+        case .spaceAnswer: Self.number("Space answer", .director, 0...1, 0)
         // What calm music does over minutes (ADR 0248, 99i3).
         case .litShare: Self.number("Calm keeps the frame lit", .director, 0...0.95, 0.8)
         // How far the director leans the picture toward the focus figure's band (99u2,

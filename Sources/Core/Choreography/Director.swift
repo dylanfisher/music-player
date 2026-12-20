@@ -124,7 +124,7 @@ package struct Director {
     var afterDrop = AfterDrop()
     /// How much of Slow Body's share the part of the track takes, eased (plan item 29).
     var bodyWhen = BodyWhen()
-    var style = EvolvingStyle(), synthSwell = SwellAnswer()
+    var style = EvolvingStyle(), synthSwell = SwellAnswer(), spaceAnswer = SpaceAnswer()
     /// The mids and highs, eased.
     private(set) var mids = Eased(0)
     private var highs = Eased(0)

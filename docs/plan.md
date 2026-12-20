@@ -891,6 +891,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
       and widening, read from how the live pan and width move. Nothing outside `Analysis`
       reads `reverbSeconds`, `dissonance`, `chordChangesPerBar` or `loudnessRangeDB` yet:
       start by wiring the reverb to how long trails and afterglow last.
+      Built: Space Answer (ADR 0471), default 0: the map's reverb, once per track, scales the
+      streaks, the slow trails' length and the speed trails end at, eased over a bar. Left:
+      a reverb per section (the map holds one per track, and a stored field is a new shape);
+      the hits' own afterglow (the renderer's fades); echoes; auto-pan and widening;
+      `dissonance`, `chordChangesPerBar` and `loudnessRangeDB`, still unread.
     - More drum kinds: the crash and the cymbal swell (a long bright decay, a release),
       toms (pitched low hits, often in a fill), and the clap apart from the snare.
     - Brightness over a section: the spectral centroid followed across it, which only

@@ -33,8 +33,8 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// Where the level of some bands rises and falls in a steady rhythm.
     package var pulses: [Pulse]
     /// How long hits ring on, about the seconds a reverb takes to fall 60 dB, and how sure.
-    var reverbSeconds: Float
-    var reverbConfidence: Float
+    package var reverbSeconds: Float
+    package var reverbConfidence: Float
     /// How much steady noise and crackle between the notes there is, 0 to 1, and how sure.
     var grain: Float
     var grainConfidence: Float
