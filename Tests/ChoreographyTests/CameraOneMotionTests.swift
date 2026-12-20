@@ -6,7 +6,7 @@ import simd
 @testable import Choreography
 
 /// A camera move is one motion (ADR 0466): a look rising over the top turns the view in one
-/// rise of speed.
+/// rise of speed, and on calm music no move turns back or speeds up twice.
 @Suite(.largeStack) struct CameraOneMotionTests {
     /// `values` averaged over `width` frames about each.
     static func smoothed(_ values: [Float], width: Int) -> [Float] {
@@ -127,5 +127,104 @@ import simd
         let speeds = Self.turning(ways, dt: Float(1 / fps)).map { simd_length($0) }
         #expect(Self.rises(speeds, dt: Float(1 / fps)) == 1)
         #expect((speeds.max() ?? 0) > 0.5, "the opening turns: the case is here")
+    }
+}
+
+extension CameraOneMotionTests {
+    /// Two rises this close are two steps of one move, as the two-steps ADR 0446 counted
+    /// (two peaks within 1.5 s); a calm path's speed swells over many seconds by design.
+    static let stepSeconds: Float = 2
+
+    /// A move that is not one smooth motion, for the report.
+    struct Unsteady: CustomStringConvertible {
+        var seed: UInt32
+        var start: Float
+        var seconds: Float
+        var rises: Int
+        var reverses: Bool
+        var description: String {
+            String(
+                format: "seed %u at %.1f s for %.1f s: %d rises%@", seed, start, seconds, rises,
+                reverses ? ", turns back" : "")
+        }
+    }
+
+    /// The moves of a run's turning `turning`, a frame `dt` apart: stretches of at least half
+    /// a second where the speed, over a quarter second, is over `moving` rad/s. Each that
+    /// turns back (its turning against the stretch's own way at over `moving`) or rises twice
+    /// within `stepSeconds` is unsteady.
+    static func unsteady(
+        _ turning: [SIMD3<Float>], dt: Float, seed: UInt32, moving: Float = 0.08
+    ) -> [Unsteady] {
+        let width = Int(0.25 / dt)
+        let axes = (0..<3).map { axis in Self.smoothed(turning.map { $0[axis] }, width: width) }
+        let turns = turning.indices.map { SIMD3(axes[0][$0], axes[1][$0], axes[2][$0]) }
+        let speeds = turns.map { simd_length($0) }
+        var found: [Unsteady] = []
+        var start: Int?
+        for index in speeds.indices {
+            let on = speeds[index] > moving
+            if on, start == nil { start = index }
+            guard !on || index == speeds.count - 1, let first = start else { continue }
+            start = nil
+            let span = first...index
+            guard Float(span.count) * dt >= 0.5 else { continue }
+            let way = simd_normalize(span.reduce(SIMD3<Float>.zero) { $0 + turns[$1] })
+            let reverses = span.contains { simd_dot(turns[$0], way) < -moving }
+            let rises = Self.rises(
+                span.map { simd_length(turning[$0]) }, dt: dt, within: Self.stepSeconds)
+            if reverses || rises > 1 {
+                found.append(
+                    Unsteady(
+                        seed: seed, start: Float(first) * dt, seconds: Float(span.count) * dt,
+                        rises: rises, reverses: reverses))
+            }
+        }
+        return found
+    }
+
+    /// Dutchwallpaper 1:18.7 ("unsteady ... not a single smooth movement"), with no cause read
+    /// from the snapshot: over 120 s of calm generated music, three seeds, every move the
+    /// rig's view makes (a stretch over 0.08 rad/s, the orbit's drift being 0.03) is one
+    /// motion: it neither turns back nor rises twice within 2 s.
+    @Test func calmMusicsMovesAreEachOneMotion() {
+        typealias Part = SongPlanTests.Part
+        let map = SongPlanTests.map(
+            duration: 130,
+            [
+                Part(start: 0, kind: .intro, intensity: 0.2),
+                Part(start: 30, kind: .main, intensity: 0.35),
+                Part(start: 60, kind: .breakdown, intensity: 0.15),
+                Part(start: 90, kind: .main, intensity: 0.35),
+            ], calm: 0.85)
+        let (fps, base) = (60.0, TuningValues())
+        var found: [Unsteady] = []
+        for seed in UInt32(1)...3 {
+            var director = Director()
+            director.startTrack(nil, seed: seed)
+            director.useMap(map)
+            var (shaping, rig) = (AudioShaping(), CameraRig())
+            var ways: [simd_quatf] = []
+            for index in 0..<Int(120 * fps) {
+                let seconds = Double(index) / fps
+                let features = shaping.features(
+                    live: DirectorTests.ambient(seconds), mode: .live,
+                    smoothingSeconds: base[.audioSmoothing], dt: 1 / fps)
+                let direction = director.step(
+                    features: features, occupancy: nil, dt: Float(1 / fps), base: base,
+                    position: seconds)
+                ways.append(
+                    rig.step(
+                        CameraRig.Inputs(
+                            dt: Float(1 / fps), DirectedTuning(base: base, direction: direction),
+                            orbits: base.isOn(.cameraOrbit), look: direction.look,
+                            organic: direction.shapeOrganic, ambience: direction.ambience,
+                            direction: direction, move: direction.camera)
+                    ).camera.orientation)
+            }
+            let turning = Self.turning(ways, dt: Float(1 / fps))
+            found += Self.unsteady(turning, dt: Float(1 / fps), seed: seed)
+        }
+        #expect(found.isEmpty, "\(found)")
     }
 }

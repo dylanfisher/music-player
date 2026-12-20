@@ -887,12 +887,17 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - the nudge and flip the owner liked (Between Kate And Naomi 0:54: three small jumps on
       the beat, a big one on the fourth, then again from a slightly different view; "one
       idea, not a rule"): `CameraPlan.families` offers `nudgeAndFlip` only to the peak and
-      after arcs, so add it to the rising arc;
+      after arcs, so add it to the rising arc; Built: the rise draws it as one of four
+      patterns, hard tier only (ADR 0466);
     - the jerk at a track's start (Gravitational Arch 0:02, "akwward and jerky"): the rig's
       glide still turning after a move while a look eases in at 0.41; make them one motion.
-      The 98 of 240 dropped frames there are entry 21's;
+      The 98 of 240 dropped frames there are entry 21's; Built: the cause was a look's rise
+      over the top against the shape's framing, which held the eye near its view and let go
+      near the pole; the framing now lets go as the look rises (ADR 0466);
     - Dutchwallpaper 1:18.7 ("unsteady ... not a single smooth movement"): no cause was
-      read. Replay the director over it and find one before changing anything.
+      read. Replay the director over it and find one before changing anything. Built: a
+      guard, not a fix: on 120 s of calm generated music no move turns back or rises twice
+      within 2 s (`CameraOneMotionTests`, ADR 0466); the track itself is not replayed.
 20. **An unmapped track's first seconds** (item 14 C): a sketch from the first 30 s and
     windows spread over the rest, and a prior from the tags and the album's and artist's
     stored maps, so a track that arrives unmapped doesn't listen in for 9 s. The map made
