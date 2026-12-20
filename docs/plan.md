@@ -1196,8 +1196,9 @@ item's results:
         to 117 with the low band flat at 0.75 to 0.85, the section's rise 0.21 (under 0.4). "Cosmic
         Dance Of Shiva" 1:55.1: drums 24 to 165 at 110 after a breakdown from 96.6. Cause in each:
         the map and the director read the pooled low band and the mixed intensity, which saturate;
-        the per-second drums and bass layers (`SoundLayers`, `map.layers`) show every one and only
-        `LayerEvents` reads them. To build: a layer-return moment beside `BassReturns` (drums or
+        the per-second drums and bass layers (`SoundLayers`, `map.layers`) show every one in their
+        strength, but the director reads them only as present or not, held 2 s (`LayerEvents`);
+        only the song strip reads the strength. To build: a layer-return moment beside `BassReturns` (drums or
         bass up about 80 of 255 within 2 s after 6 s held low; a kick entry held 10 s), planned in
         `SongPlanReturns`, sized above the bass return's 0.7 and with a light burst where the music
         is intense. Arrivals: `Score.events` (Score.swift:124) plans one only on a track with no
@@ -1485,6 +1486,84 @@ item's results:
     its count and how many are changed. Collapsed or not, the height to open to and the
     sections open go to the state file (`visualizer.tuningPanel`), the frame with the other
     windows'. The Director Log keeps its disclosure open by default, as its test asks.
+
+31. **Read the part, not the track: not started.** The owner, 2026-12-19, after round 5's hard cuts
+    in a quiet buildup: "we need to make sure most parameters (any relevant?) are chosen based on
+    the timeframe of music, not the track as a whole". The director's hardness, calm, pace and drops
+    are the whole track's (`TrackCharacter`: "the character is the whole track's"; with a map, the
+    map's character leads), and about 60 places read them, as `traits` or as `shown`, which eases
+    toward them over 2 s (Director.swift:756). So Gravitational Arch's 197 s intro at intensity 0.04
+    is cut, lit and paced as a track of hardness 0.71.
+    - Keep the track's: its identity, rule 15's cast. `TrackCast` (formations, palettes, home hue,
+      its energy and warmth), `TrackReading`'s kind, `LookDirector`'s formation weights and
+      `SongPlan`'s event budget (drops).
+    - Follow the part: the camera's tier and cuts (`CameraTier`, CameraCutsTiers.swift:15,
+      Director.swift:458, DirectorLooks.swift:129, HeardSnare.swift:90); the looks' pace and ease
+      (Director.swift:652 to 727); what the calm gates (live bursts and lulls at Director.swift:461,
+      545 and 571 and SongPlan.swift:372, the build's rise, the bass return's size, the bar accent,
+      the calm and quiet light, the pump, the pulse period); Slow Body, the swimmers, the focal
+      shell, Self-held, the tracers, the swarm's hardness and Evolving Style.
+    - How: a part's traits from `TrackCharacter.traits(of:)` over the map's own frames of each
+      section (onset rate, level, low, bpm), mixed with the track's (the part's share a tune, 0.7 to
+      start); live, with no map, the same over about the last 8 bars. `shown` eases toward that mix
+      instead of the track's, so what reads `shown` follows with no change, and what reads `traits`
+      for behaviour moves to `shown`. The part's traits are made once, in the plan, and read
+      everywhere (principle 1). They ease over a bar at a section start, and the tier is decided
+      again when the part's hardness crosses, not only at a section start, so the cuts start with
+      the kick (with item 32's layer strength, at 228 s rather than 213.8).
+    - Done when: Gravitational Arch's intro gets medium or calm moves and its hard cuts come with
+      the kick; a hard track's breakdown softens; a calm track's loud peak gets livelier without
+      leaving its cast. Seed-pinned director tests move; they are share tests, not gates.
+32. **Read what the analysis already makes: not started.** The owner, 2026-12-19: "we need to make
+    sure director is taking advantage of information available". An audit that day (at 4de28116) of
+    every field of the map and the live features against what reads it outside `Analysis`; much is
+    internal to `Analysis`, so the director can't reach it until it is `package`. Unread, most
+    useful first:
+    1. The layers' strength, a byte a second (`SoundLayers.Layer.strength`, internal): the director
+       reads only whether a part is present (`LayerEvents`), and only the song strip reads the
+       strength. With it the deep map's `surprise` (internal), how far each bar is from everything
+       before it: the readiest signal for round 5's missed returns and mini drops inside a section.
+    2. `DeepMap.pulses`: sidechain, gate, tremolo, wobble and a Reese bass's beating, each a stretch
+       with its rate, period, depth and confidence. Nothing reads them: a flock that pumps with the
+       sidechain or wobbles with the bass.
+    3. The acid line, live: `SynthFeatures.acidFrequency` and `acidSweepVelocity` (only
+       `acidResonance` is read), and the sweep's extent, cycle, prominence and bass pitch
+       (`SweepReading`): round 4's TB-303 rise.
+    4. Moments with no answer: the largest hit, the quietest point, a fill and a fake drop. A riser,
+       roll or filter sweep only times a build's start, and a key or tempo change only weighs a
+       section's event.
+    5. Each section's rhythm (`SectionReading.rhythm`: four on the floor, half time, breakbeat,
+       two-step, tresillo, straight, no pulse) and its swing (internal): the camera's pattern and
+       the pulse's shape per part, with item 31.
+    6. The track's arc (ramp, arch, terraces, plateau, drone), reverb, grain, loudness range,
+       dissonance, chord changes a bar, the beats' chroma, the refrain and the peak's time, all
+       internal: for the cast and the looks. Reverb, dissonance, chord changes and loudness range
+       are also queued on `spike/local-order`'s plan.
+    7. Small: the tempo spans, the phrase's length in bars, a drop's stop in beats, the peak
+       stretches, the snare's and hats' lateness, the stereo onset bias, the synth motif's resonance
+       and change.
+    Worth expanding, readings that exist but are too coarse for what the owner hears:
+    - The instrument labels in time. `SoundNames` scores about 45 labels a second (cymbal, snare,
+      hi-hat, bass drum, piano, synthesizer, organ, strings, brass, saxophone, guitars, applause,
+      crowd and the rest), and only the voice is read second by second (VoiceFigure.swift:95); the
+      rest are summed into a track's kind. Read entrances and exits as `LayerEvents` does (the
+      piano comes in, the strings swell, a cymbal crashes) as moments and as leads. The crash and
+      the cymbal swell queued on `spike/local-order` start here.
+    - Changes inside a section. A section is at least 8 s, and a breakdown needs the intensity
+      under 0.15, so Gravitational Arch's 13 s without drums at full intensity (287 to 300 s) stays
+      inside one main section. Rather than lower those bounds, a moment inside a section where the
+      layers' strength or the bar's surprise (1 above) says the texture changed.
+    - A boundary placed at the music's step, not at the end of its ramp (round 5's late drop on
+      Alegria, `SectionFinder.boundaryFrames`).
+    - A slow filter opening over bars. A riser must climb 0.2 bands a second over 4 s, so an acid
+      line or a pad opening over 8 or 16 bars reads as nothing (round 4). With the brightness over
+      a section queued on `spike/local-order`.
+    - Arrivals: planned only for ranks 1 and 2, only on a track with no drop, and answered only
+      with a swell (Score.swift:124, Director.swift:601). One after a breakdown, on any track, gets
+      a real answer (round 5).
+    - Maps with no beat grid. "Vacuum Boogie" has beat spans and no `beats`, so its bars, phrases
+      and the snapping to them fall back. First count how many of the library's maps have no grid,
+      and on what music.
 
 **The order from here (2026-12-17, night, the owner's "continue the build"):**
 1. The camera's two-step (round 4, said twice), read first and then fixed.
