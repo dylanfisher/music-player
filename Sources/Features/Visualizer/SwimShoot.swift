@@ -68,6 +68,7 @@ extension FlockRenderer {
             let thrown = swimShoot.thrown.lanes(dt: dt)
             uniforms.swimFeel = SIMD4(min(swimmers.feel, 1), thrown.x, thrown.y, thrown.z)
         }
+        uniforms.swimJoin.x = min(swimmers.join, 1)
         // The snare's throw of the swimmers alone leaves the body be.
         if swimmers.snare == .swimmers {
             (uniforms.snare, uniforms.snareWay, uniforms.snareAxis) = (.zero, .zero, .zero)

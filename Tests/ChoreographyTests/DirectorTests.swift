@@ -270,6 +270,7 @@ import Testing
         base[.cameraPunch] = 0.04
         base[.flashTravel] = 1
         base[.boundOutline] = 1
+        base[.swimmersJoin] = 1
         let parts = stride(from: 0.0, to: 300, by: 32).enumerated().map {
             SongPlanTests.Part(
                 start: $0.element, kind: $0.offset % 2 == 0 ? .main : .build, intensity: 0.9)
@@ -280,7 +281,7 @@ import Testing
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both.
-        #expect(moved.count == 40 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 41 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range

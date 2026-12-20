@@ -49,6 +49,9 @@ package struct Swimmers {
         /// Who the snare's throw takes (`SnareTarget`): the body unless swimmers are out and
         /// feel it.
         package var snare = SnareTarget.Who.body
+        /// How hard the swimmers are drawn onto the body's dense parts and carried by them
+        /// (ADR 0464): the panel's Swimmers Join, directed, 0 to 1.
+        package var join: Float = 0
 
         package static let none = Frame()
     }
@@ -72,6 +75,12 @@ package struct Swimmers {
     static let easeBars: ClosedRange<Float> = 1...2
     /// The stream's salt, apart from the director's own.
     package static let salt: UInt32 = 0x0433_5A1D
+    /// Swimmers Join's share of its lever at no drive and at the most, its wander's depth
+    /// either way and its period in seconds, and its phase's salt (ADR 0464).
+    static let joinShares: ClosedRange<Float> = 0.6...1
+    static let joinWander: Float = 0.15
+    static let joinSeconds: Float = 53
+    static let joinSalt: UInt32 = 0x0464_501E
 
     private(set) var draw = Draw.none
     /// Set by a measure to hold one draw whatever the look.
@@ -82,6 +91,10 @@ package struct Swimmers {
     private var hits = SeededRandom(seed: 1)
     private var seed: UInt32?
     private var changes = 0
+    /// Swimmers Join's wander: its phase, drawn per track, and the seconds since the track
+    /// began.
+    private var joinPhase: Float = 0
+    private var joinClock: Float = 0
     /// The ease from the values shown at the last change of look to the draw's: its start, its
     /// progress in seconds and its length.
     private var from = Frame.none
@@ -103,6 +116,8 @@ package struct Swimmers {
         var lever: Float
         /// The panel's Swimmers feel the body.
         var feel: Float = 0
+        /// The panel's Swimmers Join.
+        var join: Float = 0
         /// Under Slow Body (plan item 29) `calm` is the calm the body behaves as and this the
         /// music's own; nil for `calm`.
         var ownCalm: Float?
@@ -169,6 +184,9 @@ package struct Swimmers {
             seed = moment.seed
             random = SeededRandom(seed: moment.seed ^ Self.salt)
             hits = SeededRandom(seed: moment.seed ^ Self.salt ^ 0x5EED_0B17)
+            var phase = SeededRandom(seed: moment.seed ^ Self.joinSalt)
+            joinPhase = 2 * Float.pi * phase.next()
+            joinClock = 0
         }
         if moment.changes != changes {
             changes = moment.changes
@@ -199,6 +217,20 @@ package struct Swimmers {
         frame.shoot = 0
         frame.shootShare = draw.shootShare
         frame.feel = min(max(moment.feel, 0), 1)
+        if dt > 0 { joinClock += dt }
+        frame.join = Self.join(
+            lever: moment.join, drive: moment.drive,
+            wander: sin(2 * Float.pi * joinClock / Self.joinSeconds + joinPhase))
+    }
+
+    /// Swimmers Join at `lever` on music at `drive`, with its wander at `wander`, -1 to 1:
+    /// more of the lever the harder the music drives, when the kick's passes through the body
+    /// are strongest, and swaying by `joinWander` either way.
+    static func join(lever: Float, drive: Float, wander: Float) -> Float {
+        let lever = min(max(lever, 0), 1)
+        let drive = min(max(drive, 0), 1)
+        let share = joinShares.lowerBound + (joinShares.upperBound - joinShares.lowerBound) * drive
+        return min(lever * share * (1 + joinWander * wander), 1)
     }
 
     /// A kick or a snare of `size` heard this step: with the look's chance, a shoot-off of the
@@ -223,6 +255,7 @@ extension Director {
                 changes: looks.changes, seed: trackSeed, calm: body.calm, pace: shown.pace,
                 hardness: shown.hardness, drive: drive, beat: clock.beatSeconds,
                 lever: base.float(.swimmers), feel: base.float(.swimmersFeel),
+                join: base.float(.swimmersJoin),
                 ownCalm: shown.calm),
             dt: dt)
         // The beats after a drop keep their floor (ADR 0413): a swimmers look is often drawn

@@ -818,6 +818,11 @@ extension Tune {
                 + "through the body, a little weaker; on some looks the snare throws the "
                 + "swimmers alone, which shoot off along their way and come back. 0 leaves "
                 + "them apart from the body, swimming on their own."
+        case .swimmersJoin:
+            "How hard the swimmers are drawn onto the body's dense parts, a ring's band or a "
+                + "strand, and carried along as those move, so the cells travel on the shape "
+                + "rather than across empty space. The director moves it with the music's drive. "
+                + "0 leaves them where the body alone puts them."
         case .calmStructure:
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
                 + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "

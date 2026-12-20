@@ -751,6 +751,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      section from entry 17 as its reading.
    - **Swimmers that belong to the forms**: pulled into a ring's band and carried by a ring's
      pass; then a per-swimmer shape drawn from its number.
+     Built: Swimmers Join (ADR 0464), default 0, in the swimmers' own kernel: drawn up the
+     density's slope read a fifth of the radius round each swimmer, separation given up and
+     the mean velocity round it taken on where the body is dense; at 262,144 particles the
+     body's density at the swimmers rises from 0.59 to 0.72 of its own. Left: the per-swimmer
+     shape, and a still on the owner's moment to judge the strength.
    - **Speed Spread to 1.5** for the director, with item 29's slow body.
    The rings' and lattices' variety is with entry 14 and item 4's specs, the nudge and flip on
    the rising arc with entry 19, and bodies that merge and split with entry 6.

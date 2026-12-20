@@ -279,6 +279,7 @@ package struct Direction: Equatable {
         case .speciesLife: kept(speciesLife, in: tune)
         case .populations: kept(populations.share, in: tune)
         case .flashTravel: kept(flash.level, in: tune)
+        case .swimmersJoin: kept(swimmers.join, in: tune)
         case .boundOutline: kept(body.outline.amount, in: tune)
         case .pulseAnswer: answers.x
         case .acidRise: answers.y

@@ -63,8 +63,9 @@ enum SwimmerShaders {
             float crowding = (settle - density) / max(settle, density);
             // Separation where denser than the whole spread settles at; no cohesion where
             // sparser, as at a whole spread, and no alignment.
-            float3 steered = (crowding < 0.0 ? u.swimFlock.x * crowding : 0.0) * gradient
+            float3 apart = (crowding < 0.0 ? u.swimFlock.x * crowding : 0.0) * gradient
                 / (density + 1.0);
+            float3 steered = apart;
             // The body's forces, a share of each, and the snare's throw of the swimmers
             // (ADR 0440); none at a coupling of 0, so the step is ADR 0433's to the bit.
             float lifted = 0.0;
@@ -77,6 +78,12 @@ enum SwimmerShaders {
                 lifted = body.top + thrown.w;
                 felt = body.hit;
                 glow = body.glow;
+            }
+            // Drawn onto the body's dense parts and carried by them (ADR 0464); none at 0.
+            if (u.swimJoin.x > 0.0) {
+                SwimJoined joined = swimJoined(p, v, u, atlas);
+                steered += joined.a - joined.give * apart;
+                lifted += joined.top;
             }
             steered += u.steer.w * (flowAt(p, u.motion.w, u.swimFlock.z) * u.swimFlock.w - v);
             float top = swimTopShare * u.softSpeed.z + lifted;
@@ -140,5 +147,6 @@ enum SwimmerShaders {
 extension FreeFilaments {
     /// The filaments' source and the swimmers', which the steer pass's source takes as one:
     /// one more piece there is past what the compiler type-checks in time.
-    static let withSwimmers = source + SwimmerFeel.source + SwimmerShaders.source
+    static let withSwimmers =
+        source + SwimmerFeel.source + SwimmerJoin.source + SwimmerShaders.source
 }
