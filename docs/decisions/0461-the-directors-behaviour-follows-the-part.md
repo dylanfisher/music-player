@@ -44,7 +44,10 @@ rest: the track keeps its identity, the part sets the behaviour.
   On the second Mac (M1) cells measured 0.3000 at 0.35, 0.3003 at 0.2, 0.2982 at 0, and 0.3001
   with Speed Spread's reach off (ADR 0464), so the reach is not the cause. The drift's rate
   (`rateTarget` in `Director.step`) reads the track's pace again, which brings cells to
-  0.2985 there and keeps the other three tests passing.
+  0.2985 there and keeps the other three tests passing. That reading moved the lit-share test
+  (`theLitShareHoldsOnACalmSignal`) on the second Mac: held 0.9031 against even 0.8640 plus
+  its 0.04 margin. So the rate's pace is the track's, blended toward the part's by the part's
+  calm: calm music follows the part, and cells still pass there.
 - Part share is not orchestrated (rule 7): it is how far the director's reading reaches, not a
   look; a wandering value would swing the director between two readings of one passage.
 

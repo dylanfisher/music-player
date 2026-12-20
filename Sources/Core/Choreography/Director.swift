@@ -725,7 +725,7 @@ package struct Director {
         let wander = exp2(0.7 * sin(0.07 * seconds + phases[15]))
         let rateTarget =
             base.float(.driftRate) * (0.4 + 1.2 * intensity.value) * quiet * wander * drifting
-            * (0.6 + 0.8 * character.traits.pace)
+            * (0.6 + 0.8 * (character.traits.pace * (1 - traits.calm) + traits.pace * traits.calm))
         driftRate += (rateTarget - driftRate) * SongCues.share(dt, Self.rateSeconds)
         driftSeconds += dt * driftRate
         hueTurns += dt * driftRate / Self.hueTurnSeconds * hueLead.free
