@@ -9,7 +9,7 @@ import Foundation
 /// - a near sine in the low band, at a beat's whole number of parts, is a wobble.
 /// A level not locked to the beat that still swings at one rate (its modulation spectrum has
 /// one tall peak) is a tremolo, or in the low band a beating like a Reese bass's.
-enum PulseReader {
+package enum PulseReader {
     static let windowSeconds = 8.0
     /// The windows running a pulse not locked to the beat must hold for.
     static let leastFreeWindows = 2
@@ -19,7 +19,7 @@ enum PulseReader {
     static let lockedShare: Float = 0.25
     /// The least depth of a pulse, in dB, and the depth at which it is sure.
     static let leastDepthDB: Float = 3
-    static let sureDepthDB: Float = 9
+    package static let sureDepthDB: Float = 9
     /// The share of a gate's cycle above its middle: a gate is on about half the time, a hat
     /// a short part of it.
     static let gateDuty: ClosedRange<Float> = 0.3...0.7

@@ -1,0 +1,107 @@
+import Analysis
+import Foundation
+
+/// Pulse Answer (ADR 0465, plan item 32): the flock answers the deep map's pulse stretches
+/// (`DeepMap.pulses`) at the pulse's own rate. A sidechain, gate or tremolo swells the body
+/// through the breath's force, which it takes over from the beat while it leads (rule 12): the
+/// beat's breath fades out, and the pulse's fades in from the same rest. A wobble or a Reese
+/// bass's beating swings the flow's strength, a force on each particle, so the flock sways
+/// unevenly rather than as one sheet (rule 17). The camera doesn't move. Only the most
+/// confident stretch over `leastConfidence` at the position answers; a new one waits for the
+/// last to ease out. The answer's size is Pulse Answer times the pulse's depth, eased over
+/// `easeSeconds` (rule 4). At Pulse Answer 0 nothing changes. Values in, values out.
+struct PulseAnswer {
+    /// The least confidence of a stretch that answers.
+    static let leastConfidence: Float = 0.5
+    /// The seconds the answer eases in and out over.
+    static let easeSeconds: Float = 1
+    /// How far a whole wobble swings the flow's strength, a share of it each way.
+    static let flowSwing: Float = 0.5
+
+    /// The share answering now, Pulse Answer eased toward the lead.
+    private(set) var share: Float = 0
+    /// The lead's phase, 0 up to 1 over its period.
+    private(set) var phase: Double = 0
+    /// The stretch leading, kept while its answer eases out.
+    private(set) var lead: DeepMap.Pulse?
+
+    /// The most confident stretch of `pulses` at `position` over `leastConfidence`, if any.
+    static func leading(_ pulses: [DeepMap.Pulse], at position: Double) -> DeepMap.Pulse? {
+        var best: DeepMap.Pulse?
+        for pulse in pulses
+        where pulse.startSeconds <= position && position < pulse.endSeconds
+            && pulse.confidence >= leastConfidence && pulse.confidence > best?.confidence ?? 0
+        {
+            best = pulse
+        }
+        return best
+    }
+
+    /// How deep `pulse` answers, 0 to 1: whole from `PulseReader.sureDepthDB`.
+    static func depth(_ pulse: DeepMap.Pulse) -> Float {
+        min(max(pulse.depthDB / PulseReader.sureDepthDB, 0), 1)
+    }
+
+    /// Steps `dt` at the map's `position`, nil with no map, under Pulse Answer `lever`. A pulse
+    /// locked to the beat takes its phase from a locked `clock`, so it lands on the beat;
+    /// otherwise its phase runs at its own rate.
+    mutating func step(
+        _ pulses: [DeepMap.Pulse], at position: Double?, lever: Float, clock: BeatClock,
+        dt: Float
+    ) {
+        let now = position.flatMap { Self.leading(pulses, at: $0) }
+        if share == 0 { lead = now }
+        let target: Float = now != nil && now == lead ? lever : 0
+        share += (target - share) * SongCues.share(dt, Self.easeSeconds)
+        if share < 1e-4 && target == 0 { share = 0 }
+        guard let lead else { return }
+        if let beats = lead.periodBeats, beats > 0, clock.isLocked {
+            let counted = (Double(clock.beats) + Double(clock.phase)) / beats
+            phase = counted - counted.rounded(.down)
+        } else {
+            phase += Double(dt) * lead.rateHz
+            phase -= phase.rounded(.down)
+        }
+    }
+
+    /// Answers on `direction`: the breath, given way by `open` as the beat's is, or the flow's
+    /// strength; and the share for the panel's marker.
+    func apply(to direction: inout Direction, open: Float) {
+        direction.answers.x = share
+        guard share > 0, let lead, lead.rateHz > 0 else { return }
+        let depth = Self.depth(lead)
+        switch lead.kind {
+        case .sidechain, .gate, .tremolo:
+            // Handed over at rest: the beat's breath shrinks to nothing over the first half of
+            // the ease, and the pulse's grows from nothing over the second.
+            if share < 0.5 {
+                direction.breath.x *= 1 - 2 * share
+            } else {
+                direction.breath = SIMD4(
+                    (2 * share - 1) * open, Float(phase), Float(1 / lead.rateHz), depth)
+            }
+        case .wobble, .beating:
+            let swing = Self.flowSwing * share * depth * Float(sin(2 * Double.pi * phase))
+            direction.flowStrength = min(
+                max(
+                    direction.flowStrength * (1 + swing), Float(Tune.flowStrength.range.lowerBound)),
+                Float(Tune.flowStrength.range.upperBound))
+        }
+    }
+}
+
+extension Director {
+    /// Answers the analysis's readings on `direction` at the map's `position`, nil with none:
+    /// the accents' lift (plan item 29) and the pulse stretches (`PulseAnswer`).
+    @inline(never) mutating func stepAnswers(
+        _ direction: inout Direction, _ features: LiveFeatures, at position: Double?,
+        _ base: TuningValues, _ dt: Float
+    ) {
+        AccentLift(base, shown, bodyWhen.share).apply(to: &direction)
+        pulseAnswer.step(
+            plan?.map.deep?.pulses ?? [], at: position, lever: base.float(.pulseAnswer),
+            clock: clock, dt: dt)
+        let open = pulseAnswer.share > 0 ? 1 - min(max(heldShare(direction), 0), 1) : 1
+        pulseAnswer.apply(to: &direction, open: open)
+    }
+}

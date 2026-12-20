@@ -102,11 +102,13 @@ extension TuningValues {
         #expect(part.calm > track.calm + 0.3 && part.hardness < track.hardness - 0.2)
     }
 
-    /// `direction` as text, each set's members sorted, as a set's order changes from run to run.
+    /// `direction` as text, each set's members sorted, as a set's order changes from run to run,
+    /// and the analysis answers' markers (ADR 0465) left out while they are 0, so a run with
+    /// them off spells what it did before they were added.
     static func text(of direction: Direction) -> String {
         String(describing: direction).replacing(/Set\(\[([^\]]*)\]\)/) { match in
             "Set([" + match.1.split(separator: ", ").sorted().joined(separator: ", ") + "])"
-        }
+        }.replacing(", answers: SIMD2<Float>(0.0, 0.0)", with: "")
     }
 
     /// At Part Share 0 the director's output over a seeded run, with the map and without, is

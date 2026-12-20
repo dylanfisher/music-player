@@ -131,7 +131,7 @@ package struct Director {
     /// The character mixed with the part's (`part`, ADR 0461) as it shapes the kick, the shocks
     /// and the strobe, eased, so it doesn't jump; and a build, eased back after its drop.
     package private(set) var shown = TrackCharacter.Traits.neutral
-    var part = PartTraits()
+    var part = PartTraits(), pulseAnswer = PulseAnswer()
     package private(set) var build = Eased(0)
     var lastPhrase: PhraseEvent?
     private var driftSeconds: Float = 0
@@ -994,7 +994,7 @@ package struct Director {
             &direction, kickFires: kickFires, features: features, beat: beat, dt: dt, base: base)
         stepRise(&direction, base: base, dt: dt, beat: beat)
         stepBreath(&direction, base: base, dt: dt, beat: beat, gridded: grid != nil)
-        AccentLift(base, shown, bodyWhen.share).apply(to: &direction)
+        stepAnswers(&direction, features, at: planning ? mappedPosition : nil, base, dt)
         return focused(direction, base: base, dt: dt)
     }
 }

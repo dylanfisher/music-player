@@ -280,7 +280,7 @@ import Testing
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both.
-        #expect(moved.count == 38 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 39 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -306,10 +306,11 @@ import Testing
             // follows the level alone holds still. The tracers' share follows the track's pace
             // alone, so it holds through a track (ADR 0434). The populations move only with the
             // map's sound layers, which these maps don't have (ADR 0457). The bound's outline
-            // comes in only on calm music (ADR 0462).
+            // comes in only on calm music (ADR 0462). Pulse Answer is off by default,
+            // and these maps have no pulses (ADR 0465).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
-                && tune != .boundOutline
+                && tune != .boundOutline && tune != .pulseAnswer
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

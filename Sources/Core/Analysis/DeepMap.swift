@@ -394,10 +394,10 @@ extension DeepMap {
         /// The band groups that pulse, a bit each: sub and bass, low mids, mids, highs.
         package var groups: Int
         /// How far the level falls from its top to its bottom, in dB.
-        var depthDB: Float
+        package var depthDB: Float
         /// The pulse's period in beats, for a pulse locked to the beat; nil for one that isn't.
-        var periodBeats: Double?
-        var rateHz: Double
+        package var periodBeats: Double?
+        package var rateHz: Double
         package var confidence: Float
 
         package enum Kind: String, Sendable, Codable, CaseIterable {

@@ -161,6 +161,9 @@ package struct Direction: Equatable {
     /// over the pulse's period, on a fast clock a few beats at least (ADR 0380, ADR 0429); z
     /// the beat's length in seconds; w the period's depth, 1 at a beat or the fold.
     package var breath = SIMD4<Float>.zero
+    /// What answers the analysis's readings (ADR 0465), for the panel's markers: x Pulse
+    /// Answer's share now, 0 outside a sure pulse stretch.
+    var answers = SIMD2<Float>.zero
     /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
     /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
     var pulsePeriod = 1
@@ -277,6 +280,7 @@ package struct Direction: Equatable {
         case .populations: kept(populations.share, in: tune)
         case .flashTravel: kept(flash.level, in: tune)
         case .boundOutline: kept(body.outline.amount, in: tune)
+        case .pulseAnswer: answers.x
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

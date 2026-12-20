@@ -299,6 +299,10 @@ extension Tune {
                 + "calm holds back, the light, the pump, Slow Body, the swimmers and the focal "
                 + "shell, over a bar at a section's start. The track's formations, palettes and "
                 + "drops stay its own. 0 reads the whole track alone."
+        case .pulseAnswer:
+            "While the map hears a sure sidechain, gate or tremolo, the body swells at its rate "
+                + "in place of the beat's breath; under a wobble or a Reese bass's beating the "
+                + "flow's strength swings with it. Deeper pulses answer more. 0 leaves them alone."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

@@ -1,0 +1,80 @@
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import Choreography
+
+/// The flock answering the deep map's pulse stretches at their own rate (`PulseAnswer`, ADR
+/// 0465), on generated maps.
+@Suite(.largeStack) struct PulseAnswerTests {
+    /// A stretch of `kind` from 30 s to 60 s at `rateHz`, 9 dB deep, sure at `confidence`.
+    static func pulse(
+        _ kind: DeepMap.Pulse.Kind, rateHz: Double = 2, confidence: Float = 0.8
+    ) -> DeepMap.Pulse {
+        DeepMap.Pulse(
+            startSeconds: 30, endSeconds: 60, kind: kind, groups: 1, depthDB: 9,
+            periodBeats: nil, rateHz: rateHz, confidence: confidence)
+    }
+
+    /// The hard generated track with a deep map holding `pulses`.
+    static func map(_ pulses: [DeepMap.Pulse]) -> SongMap {
+        var map = SongFollowerTests.deepened(PartTraitsTests.hard.map)
+        map.deep?.pulses = pulses
+        return map
+    }
+
+    /// The director's frames over 60 s of `map` at Pulse Answer `lever`.
+    static func frames(_ map: SongMap, lever: Double) -> [DirectorTests.Frame] {
+        var base = TuningValues()
+        base[.pulseAnswer] = lever
+        return DirectorTests.run(
+            seconds: 60, base: base, director: Director(seed: 5), map: map,
+            source: DirectorTests.hard)
+    }
+
+    /// The times a phase from 0 to 1 wraps over `values`.
+    static func wraps(_ values: [Float]) -> Int {
+        zip(values, values.dropFirst()).filter { $1 < $0 - 0.5 }.count
+    }
+
+    /// In the director, a sure sidechain's rate is the breath's: its phase wraps twice a
+    /// second at 2 Hz and its beat is the pulse's period. Before the stretch, and under the
+    /// confidence floor throughout, the output is the output at Pulse Answer 0.
+    @Test func aSureStretchSetsTheBreathsRateAndNothingElseMoves() {
+        let still = Self.frames(Self.map([Self.pulse(.sidechain)]), lever: 0)
+        let sure = Self.frames(Self.map([Self.pulse(.sidechain)]), lever: 1)
+        let unsure = Self.frames(Self.map([Self.pulse(.sidechain, confidence: 0.3)]), lever: 1)
+        func same(_ one: DirectorTests.Frame, _ other: DirectorTests.Frame) -> Bool {
+            PartTraitsTests.text(of: one.direction) == PartTraitsTests.text(of: other.direction)
+        }
+        let inside = sure.filter { (40..<58).contains($0.time) }.map(\.direction)
+        #expect(inside.allSatisfy { $0.answers.x > 0.99 && $0.breath.z == 0.5 })
+        #expect(abs(Self.wraps(inside.map(\.breath.y)) - 36) <= 1)
+        let before = zip(sure, still).filter { $0.0.time < 29.5 }
+        #expect(!before.isEmpty)
+        #expect(before.allSatisfy { same($0.0, $0.1) })
+        #expect(zip(unsure, still).allSatisfy { same($0.0, $0.1) })
+    }
+
+    /// A wobble swings the flow's strength at its rate, 3 Hz: six crossings of its middle a
+    /// second; outside the stretch the strength is the director's.
+    @Test func aWobbleSwingsTheFlowAtItsRate() {
+        var answer = PulseAnswer()
+        let pulses = [Self.pulse(.wobble, rateHz: 3)]
+        let dt: Float = 1.0 / 60
+        var swings: [Float] = []
+        for index in 0..<(80 * 60) {
+            let time = Double(index) / 60
+            answer.step(pulses, at: time, lever: 1, clock: BeatClock(), dt: dt)
+            var direction = Direction(base: TuningValues())
+            let flow = direction.flowStrength
+            answer.apply(to: &direction, open: 1)
+            if (40..<50).contains(time) { swings.append(direction.flowStrength - flow) }
+            if time < 30 || time > 72 { #expect(direction.flowStrength == flow) }
+        }
+        let crossings = zip(swings, swings.dropFirst()).filter { ($0 < 0) != ($1 < 0) }.count
+        #expect(abs(crossings - 60) <= 1)
+        let flow = Direction(base: TuningValues()).flowStrength
+        #expect(swings.max()! > 0.5 * PulseAnswer.flowSwing * flow)
+    }
+}
