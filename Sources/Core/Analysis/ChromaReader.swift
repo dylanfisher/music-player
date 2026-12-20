@@ -18,15 +18,27 @@ final class ChromaReader {
     private var sinceStep = 0
     private let bins: Range<Int>
     private let binHz: Double
+    /// With a split, the peaks are read from the harmonic part (ADR 0463), `delaySamples`
+    /// late.
+    private let split: SpectrumSplit?
+    private var magnitudes = [Float](repeating: 0, count: points / 2)
 
     /// The classes of the last window, each its share of their sum; zeros for silence.
     private(set) var chroma = [Float](repeating: 0, count: 12)
 
-    init(rateHz: Double) {
+    init(rateHz: Double, splits: Bool = false) {
         binHz = rateHz / Double(Self.points)
+        split =
+            splits
+            ? SpectrumSplit(
+                bins: Self.points / 2, binHz: binHz,
+                hopSeconds: Double(Self.stepSamples) / rateHz) : nil
         let first = max(1, Int((Self.rangeHz.lowerBound / binHz).rounded(.up)))
         bins = first..<max(first, min(Self.points / 2 - 1, Int(Self.rangeHz.upperBound / binHz)))
     }
+
+    /// How much earlier than its window the chroma's audio is: none without a split.
+    var delaySamples: Int { (split?.delayFrames ?? 0) * Self.stepSamples }
 
     /// Adds the samples that follow the last ones; true when a new window was read.
     func add(_ samples: UnsafeBufferPointer<Float>) -> Bool {
@@ -55,6 +67,12 @@ final class ChromaReader {
             power.withUnsafeMutableBufferPointer { power in
                 fft.power(of: window.baseAddress!, into: power.baseAddress!)
             }
+        }
+        if let split {
+            var count = Int32(power.count)
+            vvsqrtf(&magnitudes, power, &count)
+            magnitudes.withUnsafeBufferPointer { split.add($0) }
+            vDSP_vsq(split.harmonic, 1, &power, 1, vDSP_Length(power.count))
         }
         var largest: Float = 0
         for bin in bins { largest = max(largest, power[bin]) }

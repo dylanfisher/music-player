@@ -762,6 +762,17 @@ every landing, then leftovers by how much picture they buy, and the landing last
     analysis only if the harmonic filter's delay (half its window) fits, with its buffers made
     once. Measure before and after on the corpus: false kicks (Billie Jean's within 30 ms of a
     snare, entry 16) and false snares and hats.
+    Built: `SpectrumSplit` (ADR 0463), 0.4 s across time and 700 Hz across frequency, Wiener
+    masks, behind `SpectrumSplit.inTheMap`, off. On, `TrackerRun`'s kick, snare and hats
+    read the percussive part and the map's chroma the harmonic part. On generated drums it
+    splits well (a kick's onset 97% percussive, a held chord 9.5%) but the drums get worse:
+    kicks over a held bass heard 8 of 14 from 13, snares heard as kicks 8 of 14 from 11 at a
+    loud bleed, 4 from none at a soft one. On 4 generated minutes (release) the map takes
+    1.18 s from 0.51 s, the trackers' run 2.44 s from 0.81 s. Left: the corpus measurement, with the kick's
+    shape check and thresholds retuned to the percussive part before it goes on; the melody,
+    sweep, struck notes and voice (`StruckNotes`' 4096-point FFT needs a split of its own);
+    the map's flux, which its beats and bars read; the live path, where the harmonic
+    filter's delay is half its window, 0.2 s (34 hops of 256 samples at 44.1 kHz).
 11. **Hold the voice on a real mix, the cheap way** (queued by the owner, 2026-12-19). The
     detector almost never holds a voice on a real mix (see the sung spans below). Feed it the
     harmonic part from entry 10 beside `CentreMask`, and let the map's voice layer

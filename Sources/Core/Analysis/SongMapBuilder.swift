@@ -42,12 +42,16 @@ final class SongMapBuilder {
     private var chromaCounts: [Int] = []
 
     /// The map reads none of the analyzer's trackers, so they don't run unless `trackers`
-    /// asks, as a test that they change nothing in the map does.
-    init(rateHz: Double, startSeconds: Double = 0, trackers: Bool = false) {
+    /// asks, as a test that they change nothing in the map does. With `splits` the chroma is
+    /// read from the harmonic part of the spectrum (ADR 0463).
+    init(
+        rateHz: Double, startSeconds: Double = 0, trackers: Bool = false,
+        splits: Bool = SpectrumSplit.inTheMap
+    ) {
         analyzer = LiveAnalyzer(trackers: trackers)
         self.rateHz = rateHz
         self.startSeconds = startSeconds
-        chromaReader = ChromaReader(rateHz: rateHz)
+        chromaReader = ChromaReader(rateHz: rateHz, splits: splits)
         // The flux of a click peaks in the hop where the click is a quarter of the window from
         // its end, where the Hann window rises fastest.
         deep = DeepMapInput(
@@ -101,8 +105,11 @@ final class SongMapBuilder {
             deep.groupLevels.append(sum / Float(bands.count))
         }
         if hop.withUnsafeBufferPointer({ chromaReader.add($0) }) {
-            // The chroma window's middle, half of it before the hop's end.
-            let middle = windowEnd(hop: hops) - Double(ChromaReader.points / 2) / rateHz
+            // The chroma window's middle, half of it before the hop's end, and a split's delay
+            // before that.
+            let middle =
+                windowEnd(hop: hops)
+                - Double(ChromaReader.points / 2 + chromaReader.delaySamples) / rateHz
             let chromaFrame = min(frame, max(0, Int(middle * SongMap.framesPerSecond)))
             for pitch in 0..<12 {
                 chromaSums[chromaFrame * 12 + pitch] += chromaReader.chroma[pitch]
