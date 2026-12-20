@@ -1178,6 +1178,115 @@ item's results:
         in a drop (the table's lifts, eased over seconds), and keeps them closed on calm music,
         whose lit share the ambience holds. At 0 the pass doesn't run. Left for
         later: a hit passing from ring to ring (item 27). Not a look gene.
+    - **The owner's snapshots, round 5** (2026-12-17 to 2026-12-19, 27 notes, 22 of them on
+      2026-12-19 at ea186883, Evolving Style 1, 2M particles; all marked reviewed). Guidance, not
+      bounds. Tracks: Vapourspace (11, mostly "Gravitational Arch Of 10"), Uusitalo (10), Arabon,
+      Raja Ram, One More Time, "Vacuum Boogie", Shackleton, and the Flock and Noise test scene. A
+      snapshot is taken 2.4 to 3.5 s after what it marks. `frame.measured.trackSeconds` is the
+      director's own clock since the track started, not the playback position (369 against 231 on
+      one snapshot after seeks): read the listing's time. The first three are faults to fix next;
+      the rest join the items named.
+      - **Missed: drums or bass coming back inside a section** (four notes). Gravitational Arch
+        3:51, "when the kick drum enters ... very intense after all the buildup": the kick enters at
+        228.0, 32 beats into one main section (213.8 to 458.2) whose intensity is already 0.94 to
+        0.99; the low band steps 0.12 (a return needs 0.15). The same track at 5:03, "another
+        breakdown and mini drop": the drums layer falls 177 to 89 at 287, holds 33 to 53 to 299 and
+        comes back to 191 at 302, while the intensity dips only 0.99 to 0.89, so no boundary.
+        "Vacuum Boogie" 1:59.8, "where bass line comes in": the bass layer climbs 11 to 189 from 112
+        to 117 with the low band flat at 0.75 to 0.85, the section's rise 0.21 (under 0.4). "Cosmic
+        Dance Of Shiva" 1:55.1: drums 24 to 165 at 110 after a breakdown from 96.6. Cause in each:
+        the map and the director read the pooled low band and the mixed intensity, which saturate;
+        the per-second drums and bass layers (`SoundLayers`, `map.layers`) show every one and only
+        `LayerEvents` reads them. To build: a layer-return moment beside `BassReturns` (drums or
+        bass up about 80 of 255 within 2 s after 6 s held low; a kick entry held 10 s), planned in
+        `SongPlanReturns`, sized above the bass return's 0.7 and with a light burst where the music
+        is intense. Arrivals: `Score.events` (Score.swift:124) plans one only on a track with no
+        drop and of rank 2 or under, and it fires only a swell (Director.swift:601), so Shiva's
+        rank-1 arrival after a breakdown is dropped; plan a rank-1 arrival after a breakdown on any
+        track.
+      - **Late: a drop a few beats after the music** (Arabon "Alegria" 0:47.9). The map's drop is at
+        44.43; the intensity steps at 43.0 and the drums at 43.1 to 43.6, so the plan is 1.0 to 1.3
+        s late. `SectionFinder.boundaryFrames` puts a boundary at the peak of its 6 s profile
+        difference, the end of a 2.5 s ramp, not its step. To build: in `SongPlan.dropSeconds`
+        search the 4 s before the section's start for the first frame past halfway to the section's
+        level, snapped to the grid. One More Time 0:37.1 ("should have hit a few beats sooner") was
+        taken at 1fd1cf1f; at the tip the boundary (32.14, beat 64) is on the bass's entry, the
+        section is an arrival of rank 4 and nothing is planned there, so it is the arrival gating
+        above, not timing.
+      - **The camera's tier follows the track, not the part** (Gravitational Arch 1:44: "the hard
+        camera cuts in the buildup ... dont make sense ... once the kick drum kicks in, then the
+        harder camera changes would make sense"). `CameraTier` reads the track's hardness (0.71) and
+        calm, re-decided only at a section start (CameraCutsTiers.swift:15), never the intensity, so
+        a 197 s intro at 0.04 is cut as hard music. `OpeningMoves` softens an opening only when the
+        map has a planned drop, and this track has none. To build: the tier's hardness scaled by the
+        section's intensity (live without a map), and a re-decision when a layer return or the
+        intensity crosses up, so the hard cuts start with the kick.
+      - **The camera, smaller notes.** Gravitational Arch 0:02 on a fresh play ("akwward and
+        jerky"): no cut, sequence or stutter; the rig's glide still turning after a move, a look
+        easing in at 0.41, and 98 of 240 frames dropped (worst 21.4 ms), which reads as a stop and
+        jump. Most Vapourspace frames dropped 55 to 103 of 240 at 9 to 12 ms of GPU, so item 19's
+        dropped frames are part of what the owner sees as jerk. Dutchwallpaper 1:18.7 ("unsteady ...
+        not a single smooth movement"): 1 frame dropped, the move had ended by the frame; no cause
+        read. Liked, Between Kate And Naomi 0:54: "the quick camera jumps here look great ... the
+        first 3 beats are small consistent jumps, then the 4th is a big jump, then repeat with a
+        slightly different perspective ... one idea, not a rule": that is `nudgeAndFlip`, which
+        `CameraPlan.families` offers only to the peak and after arcs. Add it to the rising arc (item
+        15).
+      - **Disliked: the cell-wall foam** (four notes). News Selection 3:02 ("you can read the
+        strands that form as distinct shapes too easily ... should be more fluid and obviously made
+        up and affected by the particles"), Between Kate And Naomi 2:16 and 3:34, Raja Ram 0:22.
+        Each is a web of bright walls round dark cells, mostly with no form weighted (ribbons,
+        shells), in a main part, and in three of four Species Life is near 1 (`SwarmPhysics` turns
+        it on in busy main parts with distinct bands). A guess, not read: the species' chase draws
+        the walls. First, the four moments with Species Life at 0 and at its default, and Cell
+        Escape and Separation moved; then, if one is the cause, either cut its walls or let the
+        music's forces bend and break them.
+      - **Liked, to make more of: bodies that form, merge and split.** Dutchwallpaper 1:02 ("small
+        swirling rings move around and combine with each other, or split apart into new rings ...
+        most interesting and we should try to encourage it across all scenes"; torus, calm mood,
+        Swarm Cells 0.2); Gravitational Arch 2:06, a field of separate fuzzy spheres ("encourage
+        that in all types of music"; cells, alignment 2.9, noise 0.17, cohesion 0.66); 2:16, "larger
+        swimming type of cells that emerge out of the flow" (galaxy mingle, alignment 1.9). Both
+        Vapourspace frames are calm with the alignment far above the panel's 0.09 and little noise:
+        the flock near its transition, which the Local Order spike (`spike/local-order`) is about.
+        Judge its next step on these three moments.
+      - **Liked: speeds far apart** (Gravitational Arch 4:39, "some pixels barely moving, others
+        moving very fast ... push the interplay of extreme speeds further in all kinds of music";
+        and the Flock and Noise scene, "slowing down some max values while allowing individual
+        pixels and smaller sections to move quickly, but the overall dense shapes move slowly", with
+        Force Scale 0.11, Top Speed 0.16, Lowest Speed 0.49, Speed Spread 1.5, alignment 30, Local
+        Order 2, "especially if we use scatters and explosions in faster music"). That is item 29's
+        slow body and fast accents with a wider Speed Spread: let the director reach Speed Spread
+        1.5 (0.33 to 0.77 in these frames), and the top speed falling with the density (a maybe in
+        that spike's plan).
+      - **Wanted: more kinds of rings and lattices.** Bring The Voodoo Down 1:01 (rings: "number of
+        rings, size, strength ... not uniform, or consist of squares, rectangles, lines ...
+        interplay with each other"); News Selection 0:35 ("each separate ring could be affected in
+        different ways"); Gravitational Arch 6:12 (lattice: rows and columns "quite big or quite
+        small, with potential for variation within the same scene, and variation in length"). With
+        item 4's specs (the landscape's 16 rings, a shape's quantities drawn per showing): per-ring
+        radius, spacing, thickness and strength drawn per showing, a ring taking its own hit, and a
+        lattice's bar width and length drawn per bar.
+      - **Wanted: swimmers that belong to the forms, and more kinds of them.** Anaximander's Time
+        Stick 0:38 ("more obvious the little swimmer cells were a part of the circular structures
+        (they get pulled in, etc)"): in the frame the swimmers lie over the rings and the dark
+        centre alike. Between Kate And Naomi 2:54: "another shape of emergent boid-like cell ...
+        (infinite?) variety of emergent mini-cells". After "swimmers that feel the body" (ADR 0440,
+        to review): pull swimmers into a ring's band and let a ring's pass carry them; then a
+        per-swimmer shape (length, curl, a ring of a few, a pair) drawn from its number.
+      - **Wanted: a flash that travels.** Dutchwallpaper 1:00: "one point in the particles is
+        excited, and that excitement (brightness, hue, etc) flows through connected particles
+        organically ... each flash has a unique emergent lighting that trails off". Hits Travel (ADR
+        0445, at 0) moves the push this way, not the light; the excitation waves (ADR 0259) are a
+        grid channel that could carry it: a light that starts at the densest cell near a hit and
+        spreads through that grid, decaying.
+      - **Wanted: the synth swell read and answered** (Gravitational Arch 3:14: "big swelling
+        synthesizer that rises and falls ... swell brightness, color, intensity, hard edge ... and
+        then loosen on the down swell"). Round 1's quiet synth swell again; the brightness over a
+        section, queued on `spike/local-order`, is the reading. The answer, a directed tightening
+        and brightening that follows the swell and loosens after it, is new.
+      - **Liked:** Shackleton 2:10 (2026-12-17, missed by round 4): "this use of space and hard
+        edges, even though we are so zoomed in", the mirror in a drop, close, mostly black.
 24. **Full-track analysis as fast as it can be: built, the owner's check next.** Each map is
     timed, in the log and in the tuning panel under the analysis line (ADR 0418). A file on a network volume is
     fetched once into a scratch copy, which the map and both layer readers read (ADR 0419).
