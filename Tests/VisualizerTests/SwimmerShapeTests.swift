@@ -11,6 +11,10 @@ import simd
 @Suite(.largeStack) struct SwimmerShapeTests {
     static let draw = Swimmers.Draw(share: 1, drums: 1)
 
+    static func mean(_ values: [Float]) -> Float {
+        values.reduce(0, +) / Float(max(values.count, 1))
+    }
+
     /// The shader's `swimShapeAt` curl, -1 to 1, the axis it turns round and the ring, 0 to 1,
     /// at `p` for the play's `seed`.
     static func curl(
@@ -48,51 +52,81 @@ import simd
         return (curl, simd_normalize(axis), ring)
     }
 
-    /// At Swimmers Join 1 the swimmers in places drawn curled one way turn round their
-    /// place's axis that way over one step more than those in places curled the other way:
-    /// two swimmers with different draws turn differently. Places with any ring, whose spin
-    /// turns them too, are left out. Fails if the shape's seed doesn't reach the swimmers'
-    /// step or the curl's force doesn't turn them.
-    @Test func curledSwimmersTurnTheirWay() throws {
+    /// The tracks' seeds the turn is measured over: each lays its own places out.
+    static let tracks: [UInt32] = [11, 23, 37, 41]
+
+    /// A renderer at Swimmers Join 1 for the track `track`, stepped to frame 600, then one step
+    /// more with the lever at `last`: the velocities and positions before and after that step.
+    func step600(track: UInt32, join last: Double) throws -> (
+        made: FlockRenderer, seed: Float, before: [SIMD4<Float>], after: [SIMD4<Float>],
+        from: [SIMD4<Float>], to: [SIMD4<Float>]
+    ) {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 65536)
         made.tuning.silenceSwarm()
         made.tuning[.director] = 1
         made.tuning[.swimmersJoin] = 1
+        made.trackSeed = track
+        made.restartTrack()
         try SwimmersWiringTests.steps(made, 0..<600) { frame in
             if frame == 1 { made.director.heardSnare.swimmers.pinned = Self.draw }
         }
-        let step = try #require(made.lastStep)
-        #expect(step.swimJoin.y > 0)
+        let seed = try #require(made.lastStep).swimJoin.y
+        made.tuning[.swimmersJoin] = last
         let before = try made.readVelocities()
         let from = try made.readPositions()
         try SwimmersWiringTests.steps(made, 600..<601)
-        let after = try made.readVelocities()
-        let positions = try made.readPositions()
-        // The turn of each particle the step didn't move to another index.
+        return (made, seed, before, try made.readVelocities(), from, try made.readPositions())
+    }
+
+    /// At Swimmers Join 1 the swimmers in places drawn curled one way turn round their place's
+    /// axis that way over one step more than those in places curled the other way. The flock's
+    /// own turning follows the places' layout too, and a layout is a few hundred places, not
+    /// tens of thousands of swimmers, so the shape's own turn is measured (each swimmer's turn
+    /// over the step with the lever at 1, less its turn from the same state with the lever
+    /// at 0) over several layouts. Places with any ring, whose spin turns them too, are left
+    /// out. Fails if the shape's seed doesn't reach the swimmers' step or the curl's force
+    /// doesn't turn them.
+    @Test func curledSwimmersTurnTheirWay() throws {
         var left: [Float] = []
         var right: [Float] = []
-        for index in positions.indices {
-            let p = SIMD3(positions[index].x, positions[index].y, positions[index].z)
-            let v0 = SIMD3(before[index].x, before[index].y, before[index].z)
-            let v1 = SIMD3(after[index].x, after[index].y, after[index].z)
-            let moved = p - SIMD3(from[index].x, from[index].y, from[index].z)
-            guard simd_length(moved - v1 * SwimmersWiringTests.step) < 1e-5,
-                simd_length(v0) > 1e-4, simd_length(v1) > 1e-4
-            else { continue }
-            let shape = Self.curl(at: p, seed: step.swimJoin.y)
-            guard shape.ring < 0.05, abs(shape.curl) > 0.4 else { continue }
-            let turn = simd_dot(simd_cross(simd_normalize(v0), simd_normalize(v1)), shape.axis)
-            if shape.curl > 0 { left.append(turn) } else { right.append(turn) }
-        }
-        func mean(_ values: [Float]) -> Float {
-            values.reduce(0, +) / Float(max(values.count, 1))
+        var still: FlockRenderer?
+        var each: [String] = []
+        for track in Self.tracks {
+            let on = try step600(track: track, join: 1)
+            let off = try step600(track: track, join: 0)
+            #expect(on.seed > 0)
+            if still == nil { still = on.made }
+            var mine: (left: [Float], right: [Float]) = ([], [])
+            for index in on.to.indices {
+                let p = SIMD3(on.to[index].x, on.to[index].y, on.to[index].z)
+                let from = SIMD3(on.from[index].x, on.from[index].y, on.from[index].z)
+                let v0 = SIMD3(on.before[index].x, on.before[index].y, on.before[index].z)
+                let v1 = SIMD3(on.after[index].x, on.after[index].y, on.after[index].z)
+                let w0 = SIMD3(off.before[index].x, off.before[index].y, off.before[index].z)
+                let w1 = SIMD3(off.after[index].x, off.after[index].y, off.after[index].z)
+                guard simd_length(p - from - v1 * SwimmersWiringTests.step) < 1e-5,
+                    simd_length(v0 - w0) < 1e-4,
+                    simd_length(v0) > 1e-4, simd_length(v1) > 1e-4, simd_length(w1) > 1e-4
+                else { continue }
+                let shape = Self.curl(at: p, seed: on.seed)
+                guard shape.ring < 0.05, abs(shape.curl) > 0.4 else { continue }
+                func turn(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float {
+                    simd_dot(simd_cross(simd_normalize(a), simd_normalize(b)), shape.axis)
+                }
+                let own = turn(v0, v1) - turn(w0, w1)
+                if shape.curl > 0 { mine.left.append(own) } else { mine.right.append(own) }
+            }
+            each.append("\(Self.mean(mine.left) - Self.mean(mine.right)) seed \(on.seed)")
+            left += mine.left
+            right += mine.right
         }
         let line =
-            "curled one way \(left.count) turn \(mean(left)), the other \(right.count) "
-            + "turn \(mean(right))"
+            "curled one way \(left.count) turn \(Self.mean(left)), the other \(right.count) "
+            + "turn \(Self.mean(right)); by layout \(each.joined(separator: ", "))"
         print("swimmer shapes: \(line)")
-        #expect(left.count > 1000 && right.count > 1000, "\(line)")
-        #expect(mean(left) - mean(right) > 0.01, "\(line)")
+        #expect(left.count > 4000 && right.count > 4000, "\(line)")
+        #expect(Self.mean(left) - Self.mean(right) > 0.01, "\(line)")
+        let made = try #require(still)
         if let folder = ProcessInfo.processInfo.environment["VISUALIZER_SHAPE_STILLS"] {
             let target = try made.makeTarget(
                 width: FlockClipTests.width, height: FlockClipTests.height)
