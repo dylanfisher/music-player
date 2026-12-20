@@ -639,7 +639,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.source)\(DensityDrag.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.source)\(DensityDrag.source)\(FlockOrderShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -707,15 +707,8 @@ enum FlockShaders {
             float3 steered = u.steer.x * max(1.0 + u.order.y, 0.0) * (mean - w);
             if (u.order.x > 0.0) {
                 float3 jitter = jitterOf(identity, u);
-                if (u.localOrder.x != 0.0) {
-                    // How well the cell's particles agree: their mean velocity's length
-                    // against this one's speed, 1 in a stream and near 0 in a boil; where
-                    // the flock is thin a particle mostly reads itself, so it counts as half.
-                    float pace = max(length(w), 0.25 * u.motion.y);
-                    float agreed = saturate(length(mean) / pace);
-                    agreed = mix(0.5, agreed, saturate(density / settle));
-                    jitter *= max(1.0 + 2.0 * u.localOrder.x * (agreed - 0.5), 0.0);
-                }
+                if (u.localOrder.x != 0.0 || u.localOrder.y > 0.0)
+                    jitter *= localOrderGain(q, w, mean, density, settle, u);
                 steered += jitter;
             }
             // What the swarm's own physics lights, which joins the hit below.

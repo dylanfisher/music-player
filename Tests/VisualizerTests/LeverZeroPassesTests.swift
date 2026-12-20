@@ -6,8 +6,8 @@ import Testing
 
 /// The passes after the steer whose levers are at 0 by default cost nothing there: with the
 /// director on over hard music at the defaults, no step encodes the flash's field, the bound's
-/// outline or the forms' variety, and the swimmers' step reads no join. Fails if one of them
-/// runs at its lever's 0, as a pass, a texture or a branch taken.
+/// outline or the forms' variety, the swimmers' step reads no join and the steer no current.
+/// Fails if one of them runs at its lever's 0, as a pass, a texture or a branch taken.
 @Suite(.largeStack) struct LeverZeroPassesTests {
     @Test func noPassRunsForALeverAtZero() throws {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
@@ -29,6 +29,7 @@ import Testing
             #expect(!BoundOutlineShaders.runs(step), "frame \(frame)")
             #expect(!made.formVariety.runs(step), "frame \(frame)")
             #expect(step.swimJoin.x == 0, "frame \(frame)")
+            #expect(step.localOrder.y == 0, "frame \(frame)")
             steps += 1
             commands.waitUntilCompleted()
         }

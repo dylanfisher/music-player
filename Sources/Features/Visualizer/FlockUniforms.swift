@@ -393,7 +393,8 @@ struct FlockUniforms {
     /// all 0 for the bound alone, as before.
     var selfHold = SIMD4<Float>.zero
     /// A spike, Local Order: x what the noise gains with the order around a particle, signed;
-    /// 0 leaves the noise alone. yzw unused.
+    /// 0 leaves the noise alone. y Flock Order, for the order against the flow
+    /// (`FlockOrderShaders`), 0 off. zw unused.
     var localOrder = SIMD4<Float>.zero
     /// The populations (ADR 0457, `PopulationLanes`): x their share, 0 for the species as
     /// before; the hits' and light's multipliers a species, xyz; the species' rows, which the

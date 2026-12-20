@@ -729,6 +729,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
       and at its default, alignments 2, 8 and 30 (noise 0.031 to 0.772); `FlockOrderMeasure`
       holds the cells' measure. Left: Force Scale and a calm track's, the 2M tier, and the
       corpus tool calling the helper.
+      Built: the wiring test that the directed Local Order reaches the steer's uniform. Still
+      left, not measured in the step-4 pass: Force Scale under 1 and the 2M tier (the table
+      tool runs the counts in `FlockTransition.counts`, so a 2M row needs it added there), and
+      the Alignment and Swarm Jitter rows' markers showing the lifted values (the lift needs
+      the particle count and flow, which `Direction` doesn't have).
    3. **Put the flock at it.** Raise the alignment the looks use to where a transition
       exists (the gene's range, the promoted looks' values, the moods' multipliers), and make
       `SwarmPhysics`'s noise of 1 mean the measured transition. This changes the default
@@ -744,7 +749,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
       cell's mean against the mean of a wider neighbourhood (a mip of the same grid, as
       Self-held reads), so a stream inside a current still counts; keep whichever measure
       separates the scenes' stream from their boil with the flow on.
-      Not built.
+      Built (ADR 0480), under Flock Order only: the noise halves or doubles by how well the
+      analytic flow agrees at four points a flow's scale around a particle, and Local Order
+      reads a cell against that flow. The grid's mip was tried first and fed itself until the
+      whole scene locked. In the scene with the flow on, cells in a coherent neighbourhood
+      score 0.65 and the rest 0.29, from 0.63 and 0.48. Left: frame time, and stills on tracks.
    5. **The director directs it** (rule 7): Local Order as a value the mood sets inside a range
       the track's character gives, eased, with its marker on the row through
       `Direction.value(of:)`. A first table to judge, not a decision: a build under 0 so

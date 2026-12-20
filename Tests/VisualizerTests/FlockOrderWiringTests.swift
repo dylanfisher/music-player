@@ -1,5 +1,6 @@
 import Testing
 
+@testable import Analysis
 @testable import Choreography
 @testable import Visualizer
 
@@ -14,5 +15,27 @@ import Testing
         let at = try FlockOrderMeasure.order(.flock, [.alignment: alignment, .flockOrder: 1])
         #expect((0.35...0.8).contains(at.cells), "\(at)")
         #expect(at.spread > before.spread, "\(at) against \(before)")
+    }
+
+    /// With Flock Order up and the director on over hard music, the Local Order the director
+    /// sets is the steer pass's each step, and it moves off the panel's 0. Fails if the steer
+    /// reads the panel's value in its place.
+    @Test func theDirectedLocalOrderReachesTheSteer() throws {
+        let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        made.tuning[.flockOrder] = 1
+        var shaping = AudioShaping()
+        var directed = false
+        for frame in 0..<240 {
+            let features = shaping.features(
+                live: DirectorTests.hard(Double(frame) / 60), mode: .live, smoothingSeconds: 0,
+                dt: 1.0 / 60)
+            let commands = try #require(made.makeCommandBuffer())
+            made.encodeStep(features: features, dt: 1.0 / 60, on: commands)
+            commands.commit()
+            let local = try #require(made.direction).localOrder
+            #expect(try #require(made.lastStep).localOrder.x == local, "frame \(frame)")
+            directed = directed || local != 0
+        }
+        #expect(directed)
     }
 }

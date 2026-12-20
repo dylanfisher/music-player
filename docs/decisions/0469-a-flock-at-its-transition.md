@@ -66,5 +66,5 @@ he tries it, so the director leaves it fixed.
   and 0.48 (spread 0.17) at 1.
 - The Swarm Jitter and Alignment rows' markers don't show the lifted values.
 - Measured with the director off, at Force Scale 1, on one Mac; the app's 2M tier reads the
-  262,144 row. Order against the flow (entry 6, step 4) is not built: with the flow on, the
-  cells read as ordered by the current, so the flow's rows are higher.
+  262,144 row. With the flow on, the cells read as ordered by the current, so the flow's rows
+  are higher; order against the flow (entry 6, step 4) is ADR 0480.

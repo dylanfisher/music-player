@@ -26,9 +26,20 @@ enum FlockOrderMeasure {
     static func order(
         _ scene: TestScene, _ set: [Tune: Double], frames: Int = 600, particles: Int = 32768
     ) throws -> Order {
+        let made = try stepped(scene, set, frames: frames, particles: particles)
+        return order(positions: try made.readPositions(), velocities: try made.readVelocities())
+    }
+
+    /// The flock after `frames` steps of `scene` with `set` over it, `steer` changing the
+    /// steer pass's uniforms each step.
+    static func stepped(
+        _ scene: TestScene, _ set: [Tune: Double], frames: Int = 600, particles: Int = 32768,
+        steer: ((inout FlockUniforms) -> Void)? = nil
+    ) throws -> FlockRenderer {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: particles)
         made.tuning = scene.values(keeping: made.tuning)
         for (tune, value) in set { made.tuning[tune] = value }
+        made.steerUniforms = steer
         let silence = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: false)
         var commands = try #require(made.makeCommandBuffer())
         for frame in 0..<frames {
@@ -41,7 +52,54 @@ enum FlockOrderMeasure {
         }
         commands.commit()
         commands.waitUntilCompleted()
-        return order(positions: try made.readPositions(), velocities: try made.readVelocities())
+        return made
+    }
+
+    /// The mean order of the cells, of 20 particles or more, whose neighbourhood of three
+    /// cells a side is the more ordered half, and of the rest: where the flock's current is
+    /// coherent and where it isn't (ADR 0480).
+    static func current(positions: [SIMD4<Float>], velocities: [SIMD4<Float>]) -> (
+        coherent: Float, eddy: Float
+    ) {
+        let sums = cellSums(positions: positions, velocities: velocities)
+        var pairs: [(around: Float, own: Float)] = []
+        for (cell, (sum, count)) in sums where count >= 20 {
+            var wide = SIMD3<Float>.zero
+            var many: Float = 0
+            for x in -1...1 {
+                for y in -1...1 {
+                    for z in -1...1 {
+                        let (near, number) =
+                            sums[cell &+ SIMD3(Int32(x), Int32(y), Int32(z))] ?? (.zero, 0)
+                        wide += near
+                        many += number
+                    }
+                }
+            }
+            pairs.append((simd_length(wide) / many, simd_length(sum) / count))
+        }
+        pairs.sort { $0.around < $1.around }
+        let half = pairs.count / 2
+        func mean(_ part: ArraySlice<(around: Float, own: Float)>) -> Float {
+            part.map(\.own).reduce(0, +) / Float(part.count)
+        }
+        return (mean(pairs[half...]), mean(pairs[..<half]))
+    }
+
+    /// Each cell a fifth of a unit wide's sum of headings and count of particles.
+    static func cellSums(positions: [SIMD4<Float>], velocities: [SIMD4<Float>]) -> [SIMD3<Int32>:
+        (SIMD3<Float>, Float)]
+    {
+        var sums: [SIMD3<Int32>: (SIMD3<Float>, Float)] = [:]
+        for (p, velocity) in zip(positions, velocities) {
+            let v = SIMD3(velocity.x, velocity.y, velocity.z)
+            let cell = SIMD3<Int32>(
+                Int32((p.x * 5).rounded(.down)), Int32((p.y * 5).rounded(.down)),
+                Int32((p.z * 5).rounded(.down)))
+            let (sum, count) = sums[cell] ?? (.zero, 0)
+            sums[cell] = (sum + v / max(simd_length(v), 1e-6), count + 1)
+        }
+        return sums
     }
 
     /// The order of particles at `positions` moving at `velocities`.
@@ -51,14 +109,7 @@ enum FlockOrderMeasure {
             return v / max(simd_length(v), 1e-6)
         }
         let whole = simd_length(headings.reduce(.zero, +)) / Float(headings.count)
-        var sums: [SIMD3<Int32>: (SIMD3<Float>, Float)] = [:]
-        for (p, heading) in zip(positions, headings) {
-            let cell = SIMD3<Int32>(
-                Int32((p.x * 5).rounded(.down)), Int32((p.y * 5).rounded(.down)),
-                Int32((p.z * 5).rounded(.down)))
-            let (sum, count) = sums[cell] ?? (.zero, 0)
-            sums[cell] = (sum + heading, count + 1)
-        }
+        let sums = cellSums(positions: positions, velocities: velocities)
         let orders = sums.values.filter { $0.1 >= 20 }.map { simd_length($0.0) / $0.1 }
         let mean = orders.reduce(0, +) / Float(orders.count)
         let variance = orders.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Float(orders.count)
