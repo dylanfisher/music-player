@@ -710,8 +710,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      picture, so the ADR says what changed (rule 2); judge stills with the other levers at
      their defaults on Wormhole 3:24 and two hard tracks, and a calm track to see it stays
      calm.
-     Built: defaults Kick Throw 1.5, Lone Kick 1.5, Kick Hardness 2.75, Kick Thump 0.075
-     (0.175 and 0.1 broke a throw test and a kernel bound); the orchestrator moves all four,
+     Built: defaults Kick Throw 1.5, Lone Kick 1.5, Kick Hardness 1.65, Kick Thump 0.05
+     (hardness 1.8 and thump 0.06 broke the sphere's clump-line soak test, hardness 2.4 a
+     kernel bound); the orchestrator moves all four,
      to each top on hard music in a drop, under the default on calm music (ADR 0459). Stills
      not judged.
    - **A flash that travels** (Dutchwallpaper 1:00): a light that starts at the densest cell

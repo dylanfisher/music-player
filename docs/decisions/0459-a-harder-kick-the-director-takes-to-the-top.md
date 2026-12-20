@@ -18,12 +18,13 @@ only scaled down by the intensity (`Direction.kick`), and the lone kick's floor 
 
 ## Decision
 
-- **Defaults** halfway from each old default to its top: Kick Throw 1.5 (was 1), Lone Kick 1.5
-  (1), Kick Hardness 2.75 (1.5). Kick Thump goes only to 0.075 (0.05): the thump pushes the
-  whole body out as one, and at 0.175 a kick's throw no longer reached the far particles as
-  it reached the near ones (`HitTravelTests`, at once: far 0.30 against near 0.51), and at
-  0.1 the pinned mirror kernel's mean velocity drifted past its bound from the rebuilt one
-  (6.3e-8 against 6e-8, `OrganicShapeTests`). The ranges are unchanged.
+- **Defaults:** Kick Throw 1.5 (was 1) and Lone Kick 1.5 (1), halfway to their tops; Kick
+  Hardness 1.65 (1.5), and Kick Thump stays 0.05. The soak held them there: at the halfway
+  hardness 2.75 the pinned tunnel and mirror kernels' lights drifted from the rebuilt one's
+  (`OrganicShapeTests`, held to about 2.2); at 1.8 the sphere on paths of 7 orbs clumped for
+  0.104 of a run against a bound of 0.1, and at 1.65 for 0.097 (`SphereGiveTests`); at a thump
+  of 0.06 it clumped for 0.112, and at 0.075 for 0.131. A thump of 0.175 broke `HitTravelTests`
+  (far 0.30 against near 0.51). The ranges are unchanged.
 - **The director moves all four** in the orchestrator's table, so each shows its marker through
   `Direction.value(of:)` (rule 7) and eases at the table's pace (rule 4). Hard music wanders
   0.95 to 1.5 of the panel's value (the hardness to 1.6), and a drop adds 0.5, which takes
