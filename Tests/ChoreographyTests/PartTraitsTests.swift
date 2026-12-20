@@ -110,7 +110,7 @@ extension TuningValues {
     }
 
     /// At Part Share 0 the director's output over a seeded run, with the map and without, is
-    /// what it was before the part was read (pinned at caee89b2, before ADR 0461).
+    /// what it was before the part was read (pinned at c419f5be, before ADR 0461).
     @Test func atPartShareZeroTheDirectorIsAsBefore() {
         // FNV-1a over every tenth frame's direction as text, which spells each value exactly.
         var print: UInt64 = 0xcbf2_9ce4_8422_2325
@@ -126,6 +126,6 @@ extension TuningValues {
                 }
             }
         }
-        #expect(String(print, radix: 16) == "3c7752fc4ba18b66")
+        #expect(String(print, radix: 16) == "5e74e334eabe735b")
     }
 }

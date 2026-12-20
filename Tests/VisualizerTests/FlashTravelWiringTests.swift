@@ -17,6 +17,8 @@ import simd
         made.tuning.silenceSwarm()
         made.tuning[.director] = 1
         made.tuning[.flashTravel] = lever
+        // The beat's own part reads calm, where the flash is off: the track's traits alone.
+        made.tuning[.partShare] = 0
         var kick: Int?
         var lanes: [SIMD4<Float>] = []
         let commands = try #require(made.makeCommandBuffer())
