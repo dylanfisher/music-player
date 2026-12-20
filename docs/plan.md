@@ -1097,6 +1097,9 @@ never a bound or a test, and they outrank a judge of stills.
 **Prune as you go.** A part may add a feature only if it also fixes or cuts a weak one.
 
 **What builders keep rediscovering.**
+- `TuningSnapshotTests.numbersRecallKeepsAndAMiddleIsKeptWithItsParents` fails under load with
+  "keep.json ... no such file" (twice on 2026-12-19, at 31 s where it takes under 1 s) and
+  passes alone. The cause is not found; rerun it alone before judging a check.
 - In the steer kernel even a branch that never runs can change the rounding of every
   formation: prove a lever's 0 with a position hash on the GPU over a few hundred directed
   frames, and put a new force in a pass of its own when 0 must be free (ADR 0378).
