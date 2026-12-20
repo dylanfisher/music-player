@@ -500,7 +500,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    itself, and Award Tour's fog is 0.065 against 0.024; Award Tour's silent pair is still 0.9
    apart at +6 s; the per-population pushes.
 3. **Round 5's three faults** (the owner's snapshots of 2026-12-17 to 2026-12-19, noted below
-   the list; these three are to fix next). Entries 4 and 5 are the wider fix behind them.
+   the list; these three are to fix next). Entries 5 and 6 are the wider fix behind them.
    - **Missed: drums or bass coming back inside a section** (four notes). Gravitational Arch
      3:51, "when the kick drum enters ... very intense after all the buildup": the kick enters at
      228.0, 32 beats into one main section (213.8 to 458.2) whose intensity is already 0.94 to
@@ -546,7 +546,54 @@ every landing, then leftovers by how much picture they buy, and the landing last
      director's intensity), harder at once on a rise, softer at a section. Left: the named
      tracks' maps are in the corpus folder, which builders don't read, so 228, 287 to 302,
      117, 110 and 43 s are unchecked; the owner's next listen, or a corpus run, checks them.
-4. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
+4. **Round 7's notes: less at once, and each answer its own** (the owner's snapshots of
+   2026-12-20, noted below the list; approved that day). All seven were taken with every new
+   lever at 1, which the owner wants to keep: "i have all the new parameters dialed up to 1, which i
+   want to keep, but this scene should be a little bit more focused". So the cure is the
+   director's, not lower defaults. In this order:
+   - **A budget of answers per part** (Wormhole 0:37, Skream 0:25, Shackleton 0:22 and 1:55).
+     Every answer fires at once, all the time and over the whole body: at Skream 0:25 the kick
+     reads 0.007 and the flash is at 0.91 and full size; at Wormhole 0:37, a lone kick in a
+     buildup, the flash is at 0.80, the hit light 3.9 and Kick Throw and Lone Kick 1.99. Give
+     each part a budget of answers that scales with its intensity, read as entry 5 reads the
+     part (`PartReading`): a buildup gets one lead answer (here the kick) and the rest ease
+     back; the flash's level and size follow the part's intensity, high in drops and intense
+     moments, rare in a buildup (rule 12, one lead voice). Judge stills on the four moments.
+   - **A flash that grows as a chain, not a diamond** (Shackleton 0:22: "energize one block
+     of particles and the light has a chance of continue to excite adjacent particles,
+     creating a chain effect"). Flash Travel (ADR 0460) passes from a cell to its six axis
+     neighbours at a cell a step (the `flashField` kernel), and an even spread on those six
+     ways grows an octahedron, a diamond on screen. To build: each cell passes the light on by
+     chance, weighted by the neighbour's density, over all 26 neighbours, with the chance seeded
+     per flash, so the chain wanders, branches and dies out its own way. Chain Lightning's
+     spread is a neighbour to read first.
+   - **Each drum its own verb** (Shackleton 0:43: "it would be nice if they could be reflected
+     in different ways (not just flashes of light), it could be particles (or swimmers)
+     shooting off, exploding (fast or slow), color, etc"). The analysis tells kick, snare,
+     toms, claps and crashes apart (Tom Clap Answer, Crash Answer), but most answer with light.
+     Give each drum type its own response from a small set: swimmers or particles thrown off,
+     a fast burst, a slow bloom, a colour shift. The pairing is chosen per track from its
+     seed (rule 15), so a track keeps its pairing and two tracks differ.
+   - **Jagged edges in patches, not the whole outline** (Shackleton 1:55: "it might make sense
+     in quick bursts on a fast song, like a techno track, but here it would look better if only
+     some parts of the form was responding that way, and the jagged explosions could have
+     varying degrees of intensity"). There the edge band was 0.85, the edge swing 0.64 and Kick
+     Hardness 2.37. First find what draws the spray (edge band, burst shock, or the harder
+     kick from entry 8); then let it take seeded patches of the boundary at varied strengths,
+     the whole outline only in short bursts on fast hard music.
+   - **Light that doesn't draw the formation** (Shackleton 1:26: "it doesn't look good when
+     light hits in a way that looks like a 2d drawing"). The look had just cut to the galaxy
+     in 0.43 s, on a burst, with light at 4.7, and the light traced its arms as a flat swirl.
+     Light follows the particles' density and depth, never a formation's ideal shape; check
+     too that a burst doesn't cut straight into a brightly lit galaxy.
+   - **Hard forms that emerge** (Wormhole 1:29: "flat walls/cubes that collect some particles
+     on them, like grains of sand that just start to make out the hard edges ... mixed in such
+     a way that they sometimes emerge naturally"). New, behind a lever at 1 by default (the
+     owner's standing ask for new levers): planes and boxes as forces that particles settle on
+     and slide along (rules 1 and 17, nothing drawn), the director letting one form now and
+     then and dissolve again. The frame was a lattice with long straight streaks, the nearest
+     thing the flock has now.
+5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
    the timeframe of music, not the track as a whole". The director's hardness, calm, pace and drops
@@ -583,7 +630,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      never eases from 0.5 (swimmers, tracers, Self-held read neither track nor part); Calm
      Slows the Motion (`paceScale`) reads the track's calm; the tier's re-decision when the
      mix crosses; the named tracks unchecked (corpus maps).
-5. **Read what the analysis already makes** (item 32): 2 and 3 built. The owner, 2026-12-19: "we
+6. **Read what the analysis already makes** (item 32): 2 and 3 built. The owner, 2026-12-19: "we
    need to make sure director is taking advantage of information available". An audit that
    day (at 4de28116) of
    every field of the map and the live features against what reads it outside `Analysis`; much is
@@ -679,7 +726,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Maps with no beat grid. "Vacuum Boogie" has beat spans and no `beats`, so its bars, phrases
      and the snapping to them fall back. First count how many of the library's maps have no grid,
      and on what music.
-6. **A flock at its transition: Local Order, the test scenes and the alignment** (asked for by
+7. **A flock at its transition: Local Order, the test scenes and the alignment** (asked for by
    the owner, 2026-12-19: what is the cheapest way to more emergent behaviour, then "go ahead and
    add this to plan"). Almost every lever is one number for the whole flock, so the flock is in
    one state everywhere. Built on `spike/local-order` (b4785637, 45a4f25a), not on
@@ -782,7 +829,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    the sparse quarter's speed over the dense quarter's goes from 1.09 to 2.28, and the dense
    cells gather into clumps. Left: the owner's try, frame time at 2M unmeasured, and the
    momentum grid.
-7. **Round 5's and 6's notes that no other entry builds** (the notes are below the list). Each
+8. **Round 5's and 6's notes that no other entry builds** (the notes are below the list). Each
    behind a lever at 0, judged on the moments the owner marked, in this order:
    - **A harder kick by default, and a director that reaches the levers' tops** (round 6; the
      owner, 2026-12-19: "kick intensity needs to be able to get way more exteme ... some cool
@@ -821,7 +868,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      owner's four moments judge whether it is enough, or foggy.
    - **The synth swell answered** (Gravitational Arch 3:14): a directed tightening and
      brightening that follows the swell and loosens after it. It needs the brightness over a
-     section from entry 17 as its reading.
+     section from entry 18 as its reading.
      Built: Swell Answer (ADR 0468), default 0: `SynthSwell` reads the swell live from the
      bands' mids, highs and centroid; light and white edge (shared with Acid Rise, the larger
      leads), saturation, the focal band and the orbs' pull follow it. Left: a try on 3:14 to
@@ -839,9 +886,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      Built: a 71 s wander per track takes the directed value to 1.5 at its peak, over more of
      the swing on hard music and under a slow body (`SpreadReach`, ADR 0464); the default
      picture changed. Stills not judged.
-   The rings' and lattices' variety is with entry 14 and item 4's specs, the nudge and flip on
-   the rising arc with entry 19, and bodies that merge and split with entry 6.
-8. **The fish bowl's glass** (item 23; the owner, 2026-12-17, Wormhole 4:17: "mostly trapped
+   The rings' and lattices' variety is with entry 15 and item 4's specs, the nudge and flip on
+   the rising arc with entry 20, and bodies that merge and split with entry 7.
+9. **The fish bowl's glass** (item 23; the owner, 2026-12-17, Wormhole 4:17: "mostly trapped
    inside hte sphere, like a fish bowl ... it would also be nice if this scene was in a more
    organic shape, not just the obvious sphere all the time. sometimes is ok"). The glass is the
    bound's spring: `boundBand` softens it only for a flock faster than the spring holds, so on
@@ -857,24 +904,24 @@ every landing, then leftovers by how much picture they buy, and the landing last
    matches the tip bit for bit on a GPU hash (the steer branch did not). Left: the
    owner's moments above, with fog and lit share, need the corpus, which a builder can't
    read; the owner tries it live and says whether it becomes a default.
-9. **`UPnPOutputTests`** (queued by the owner, 2026-12-19; not visualizer work). Two pause and
-   seek tests against the fake renderer hang until the 600 s kill when test targets run side
-   by side; all 68 pass alone in 11 s. Find the cause and fix it; failing that, run the
-   target alone in `scripts/test`.
-   Done: the hang was five loops over `signalPaths` and the engine's updates in
-   `RendererOutputTests` that waited with no deadline; when load kept the track from
-   starting, they waited for the 600 s kill instead of failing. They now read through
-   `within`, which ends the stream after `waitLimit`. Before: 1 hang in 1 run of
-   `./scripts/test --fresh` at load 147; after: 0 in 1 at load 107 to 134 (it fails
-   timing tests, no hang).
-10. **Split each spectrum into its percussive and harmonic parts** (queued by the owner,
+10. **`UPnPOutputTests`** (queued by the owner, 2026-12-19; not visualizer work). Two pause and
+    seek tests against the fake renderer hang until the 600 s kill when test targets run side
+    by side; all 68 pass alone in 11 s. Find the cause and fix it; failing that, run the
+    target alone in `scripts/test`.
+    Done: the hang was five loops over `signalPaths` and the engine's updates in
+    `RendererOutputTests` that waited with no deadline; when load kept the track from
+    starting, they waited for the 600 s kill instead of failing. They now read through
+    `within`, which ends the stream after `waitLimit`. Before: 1 hang in 1 run of
+    `./scripts/test --fresh` at load 147; after: 0 in 1 at load 107 to 134 (it fails
+    timing tests, no hang).
+11. **Split each spectrum into its percussive and harmonic parts** (queued by the owner,
     2026-12-19). Median filters over the spectrogram, with vDSP and no new dependency: across
     frequency for the percussive part, across time for the harmonic. Nothing in `Analysis` does
     it yet. The drum trackers read the percussive part; the voice, melody, chroma and struck
     notes read the harmonic part. Build it in the map's pass first. Add it to the live
     analysis only if the harmonic filter's delay (half its window) fits, with its buffers made
     once. Measure before and after on the corpus: false kicks (Billie Jean's within 30 ms of a
-    snare, entry 16) and false snares and hats.
+    snare, entry 17) and false snares and hats.
     Built: `SpectrumSplit` (ADR 0463), 0.4 s across time and 700 Hz across frequency, Wiener
     masks, behind `SpectrumSplit.inTheMap`, off. On, `TrackerRun`'s kick, snare and hats
     read the percussive part and the map's chroma the harmonic part. On generated drums it
@@ -886,13 +933,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
     sweep, struck notes and voice (`StruckNotes`' 4096-point FFT needs a split of its own);
     the map's flux, which its beats and bars read; the live path, where the harmonic
     filter's delay is half its window, 0.2 s (34 hops of 256 samples at 44.1 kHz).
-11. **Hold the voice on a real mix, the cheap way** (queued by the owner, 2026-12-19). The
+12. **Hold the voice on a real mix, the cheap way** (queued by the owner, 2026-12-19). The
     detector almost never holds a voice on a real mix (see the sung spans below). Feed it the
-    harmonic part from entry 10 beside `CentreMask`, and let the map's voice layer
+    harmonic part from entry 11 beside `CentreMask`, and let the map's voice layer
     (`SoundLayers`: Music Understanding on macOS 27, SoundAnalysis below) lower its threshold
     inside the stretches the layer calls present. Measure the share of the layer's present
     seconds the detector holds, on the corpus, before and after. That share decides 99v0c2's
-    stems (entry 23). Populations' voice body (entry 2) gains from it.
+    stems (entry 24). Populations' voice body (entry 2) gains from it.
     Built: `VoiceHold.onTheMix` (ADR 0481), off. On, the detector reads the harmonic part of a
     `SpectrumSplit` of the newest frame (a 0.1 s median, no delay) beside `CentreMask`, and the
     voice figure comes on at 0.3 and off under 0.12 inside the voice layer's present stretches
@@ -903,17 +950,17 @@ every landing, then leftovers by how much picture they buy, and the landing last
     `./scripts/visualizer-corpus held [id...]` (`voice-hold.md`; the layer from the stored
     Music Understanding results, else SoundAnalysis over each copy), then the owner's call on
     turning it on.
-12. **The pinned and rebuilt kernels differ on loud frames.**
+13. **The pinned and rebuilt kernels differ on loud frames.**
     `aPinnedKernelStepsLoudMusicAsTheRebuiltOne` holds 1 half-float unit at frame 60 with the
     glide at 0; over frames 61 to 99 the mirror and the tunnel spike for single frames, to 15
     units (36 at the default glide). Find the term that compiles differently; the test's
     bound stays. A harness is uncommitted in worktree `agent-a9e1d80d614d25514`.
-13. **Item 29's eight tests.** At Slow Body 0.75 eight GPU wiring tests of other features fail
+14. **Item 29's eight tests.** At Slow Body 0.75 eight GPU wiring tests of other features fail
     because their generated music isn't calm (`FlockEventsTests`' build rise and breath,
     `PianoFormWiringTests`' run and swell, `SwimmersFeelTests`' two, `OrganicShapeTests`'
     structure, `FlockCameraTests`' bound's band). Make each hold at any Slow Body, without
     loosening what it asserts, so the default can move when the owner has tried it.
-14. **Forms that don't read** (items 4, 11, 12; `FieldFormSight` measures them and bounds
+15. **Forms that don't read** (items 4, 11, 12; `FieldFormSight` measures them and bounds
     nothing). None has a local fix, so the first step is a written proposal for each, then a
     build behind a lever:
     - the pillars: 57 to 65% of the guide lies past the bound; fitted inside, the flock
@@ -938,11 +985,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
       kick or a snare pushes one to three rings. Rings of squares, rectangles or short lines,
       and rings that answer a push mirrored, later (ADR 0478). Left: a ring's turn answered,
       the lattice's cells as other shapes, the pass's GPU cost at 2M, and the owner's look.
-15. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
+16. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
    held and the camera near (Beethoven's torus, One More Time's tunnel and mirror, Breathe's
    ribbons and torus), and a takeover's haze after a burst's scatter (Archangel 2:29). Rule G
    (3d5b41c2) is in; see the owner's question on calm haze below before changing the floor.
-16. **Small faults in what the music is heard as** (items 10, 16):
+17. **Small faults in what the music is heard as** (items 10, 16):
    - the breath doesn't read where the camera is inside a lit body (Incandescent, Breathe);
      any deeper breath must keep `theLitShareHoldsOnACalmSignal`;
    - Breathe's beat clock locks late (its map has no steady beat; a vote needs 10 low onsets
@@ -950,8 +997,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Billie Jean's false kicks within 30 ms of a snare pass the low-led rule (ADR 0296);
    - a strip held on a panned snare, to decide whether Hits start on their side stays at 1
      (ADR 0444: the hat's and snare's lean shows in no strip yet).
-17. **New readings of the sound** (queued by the owner, 2026-12-19), in this order, each
-    behind a lever at 0. Each reads the percussive or harmonic part from entry 10 where that
+18. **New readings of the sound** (queued by the owner, 2026-12-19), in this order, each
+    behind a lever at 0. Each reads the percussive or harmonic part from entry 11 where that
     helps.
     - Space over time: the deep map's `reverbSeconds` read per section, not once per track,
       so a dry verse opening into a wet chorus shows; echoes, a hit repeating at a fixed gap
@@ -985,11 +1032,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
       ever needs one.
     - Distortion and saturation per section: spectral flatness and how squashed the peaks
       are. A measure only; the pump by hardness was tried and not kept (below).
-18. **Phases of matter, third idea** (item 27 slice 4): the temperature scaling a drop's own
+19. **Phases of matter, third idea** (item 27 slice 4): the temperature scaling a drop's own
     answers. The first try heated the whole flock and fogged the drop; the second
     (`MatterHeat`, edge only, `worktree-agent-a72b8f8b278074766`) kept the form but was too
     faint to read, and its cold end only dimmed. Value doubtful: one pass, then drop it.
-19. **Camera leftovers** (item 15; ADRs 0343, 0365, 0446): a paced move that starts just
+20. **Camera leftovers** (item 15; ADRs 0343, 0365, 0446): a paced move that starts just
     before a drop's preparation can run into the held bars; the layers' entrances; the far
     jump at the drop and the push quickening; a live plan without a map (large). From round
     5:
@@ -1000,19 +1047,19 @@ every landing, then leftovers by how much picture they buy, and the landing last
       patterns, hard tier only (ADR 0466);
     - the jerk at a track's start (Gravitational Arch 0:02, "akwward and jerky"): the rig's
       glide still turning after a move while a look eases in at 0.41; make them one motion.
-      The 98 of 240 dropped frames there are entry 21's; Built: the cause was a look's rise
+      The 98 of 240 dropped frames there are entry 22's; Built: the cause was a look's rise
       over the top against the shape's framing, which held the eye near its view and let go
       near the pole; the framing now lets go as the look rises (ADR 0466);
     - Dutchwallpaper 1:18.7 ("unsteady ... not a single smooth movement"): no cause was
       read. Replay the director over it and find one before changing anything. Built: a
       guard, not a fix: on 120 s of calm generated music no move turns back or rises twice
       within 2 s (`CameraOneMotionTests`, ADR 0466); the track itself is not replayed.
-20. **An unmapped track's first seconds** (item 14 C): a sketch from the first 30 s and
+21. **An unmapped track's first seconds** (item 14 C): a sketch from the first 30 s and
     windows spread over the rest, and a prior from the tags and the album's and artist's
     stored maps, so a track that arrives unmapped doesn't listen in for 9 s. The map made
     ahead is done (ADR 0420). Value unproven: measure how often a track arrives unmapped
     first.
-21. **Performance** (items 1, 19; the owner, 2026-12-10: "no optimization is too small if it
+22. **Performance** (items 1, 19; the owner, 2026-12-10: "no optimization is too small if it
     gets us better overall FPS"). The goal is 120 fps at 120 Hz, full screen, HDR, on the
     primary Mac. Judge every change on the 95th-percentile frame, the worst frame and the
     count over 8.33 ms beside the mean.
@@ -1057,12 +1104,20 @@ every landing, then leftovers by how much picture they buy, and the landing last
       64, 128, 512 or 1024 threads (64 and 1024 slower). A second GPU client is the one
       condition here that reaches the owner's 9 to 12 ms; a lane run that doesn't name
       `VisualizerTests.` in its filter runs without the lock, beside other worktrees'.
-22. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
+23. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
     version bump, `main`. The owner pushes.
-23. **Deferred until after the performance passes** (item 21), specs at the end of this
+24. **Deferred until after the performance passes** (item 21), specs at the end of this
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
+
+**The owner's snapshots, round 7** (2026-12-20 10:36 to 10:50, at 721049ca, seven notes, all
+marked reviewed). Every new lever at 1, 2M particles. Tracks: Traversable Wormhole "Where 2D
+Meets 3D (Chris Liebing Remix)" (0:37.4, 1:29.1), Skream "2D" (0:25.6), Shackleton "Hamas
+Rule" (0:22.8, 0:43.1, 1:26.2, 1:55.7). Frames clean: at most 1 of 240 dropped, GPU 4.5 to 6.5
+ms. Four notes say too much at once, the flash most; one asks for a chain-like flash, one for
+each drum its own answer, one for jagged edges in patches, one against light that draws a
+swirl, and one for emerging hard forms. Entry 4 builds them all.
 
 **The owner's snapshot, round 6** (2026-12-19 20:47, at 161f42e6, one note, marked reviewed).
 Traversable Wormhole, "Where 2D Meets 3D (Chris Liebing Remix)" at 3:24.2, the Bare Field test
@@ -1072,7 +1127,7 @@ parameters closer to defaults, but the extreme kick strength is unique and we ca
 idea". Moved: Kick Throw 2, Lone Kick 2, Kick Hardness 4, Kick Thump 0.3 (each its range's
 top); kick ripples, excitation waves and chain lightning at 0. The frame: a bright lobed
 sheet thrown low in the sphere, the rest a sparse spray of streaks; lit share 0.09, fog 0.
-Entry 7's first bullet builds on it.
+Entry 8's first bullet builds on it.
 
 **The owner's snapshots, round 5** (2026-12-17 to 2026-12-19, 27 notes, 22 of them on
 2026-12-19 at ea186883, Evolving Style 1, 2M particles; all marked reviewed). Guidance, not
@@ -1170,7 +1225,7 @@ To try live (all built, each behind its lever):
   should part more, even if they tighten, or stay this loose.
 - The Flock and Noise test scene (the tuning panel's Actions) with Local Order at -2 and at 2,
   tried once in round 5: say if streams that form and dissolve in places are not wanted, which
-  stops entry 6 after its step 2.
+  stops entry 7 after its step 2.
 - Hits travel at 1 (ADR 0445; a blind judge preferred the old kick, so it is at 0). The
   snare, the piano and a hit passing from ring to ring wait on this.
 - Self-held at 1 (item 27 slice 2).
@@ -1356,6 +1411,9 @@ never a bound or a test, and they outrank a judge of stills.
   sub-flocks "especially when it starts getting closer"; cells with swimmers on an ambient
   track; the sharp spirals; long strands off a dense centre; rings that pull apart "like a
   newton's cradle, but with more of a slinky like feel".
+- Restraint: "theres too much flashing, pulsing, etc for the single heavy kick drum"; the
+  flash "high in intennse moments and where it makes sense, but not flashing constantly"
+  (2026-12-20). Light that spreads as a chain, never a shape the grid or a formation draws.
 - The visualizer never reads Reduce Motion (2026-12-11: motion is its whole point).
 
 **Unlanded branches kept** (each named above where it matters): `spike/populations-2`,
@@ -1471,7 +1529,7 @@ cover.
   the same album's and artist's tracks; unsure whether built). A tempo lock has a target on only
   the 11 corpus tracks with a first-part grid; on the rest the right answer is no lock.
 - **99v0c2, what Music Understanding lacks:** notes and pitch from basic-pitch (Core ML) and stem
-  separation only if instrument activity, and the cheap voice of entry 11, fall short (a maybe,
+  separation only if instrument activity, and the cheap voice of entry 12, fall short (a maybe,
   the owner, 2026-12-19). For the stems, Demucs v4 (`htdemucs`, MIT, code and weights)
   converted with `coremltools`, the STFT done in Swift with vDSP since it converts badly;
   Open-Unmix (`umxhq`, MIT) is the easier, weaker fallback. Check each model's licence before
