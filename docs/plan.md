@@ -483,22 +483,17 @@ The order puts what the owner has asked for most recently or most often first, t
 every landing, then leftovers by how much picture they buy, and the landing last.
 
 1. **Soak the tip on `mbp2021`**: done at 580818e4 (above). Soak again after each batch lands.
-2. **Populations** (item 28; the owner chose to build it, 2026-12-19). Bass, voice and drums
-   each as a population with a centre the music moves. On `spike/populations-2` (11c31342; page
-   `docs/visualizer-spike-populations.md` there): the populations part into two or three
-   bodies while their layers play (apart 1.0 to 2.4 of their spread), lever 0 bit-exact. To
-   do: soften the bodies, which gathered hard read as neat tinted balls (drawn, not organic);
-   let a silent population go faster; find why the lit share falls 5 to 6% on two tracks; bass
-   and drums alone stay lobes (0.74 to 0.89). Then it lands behind its lever at 0.
-   **Built (ADR 0457), behind Populations at 0, bit for bit at 0 by `PopulationsHash`:** the
-   places, softened (a weaker pull with a wider core and a halo, places bent and grip uneven
-   by slow sines, loosened near a neighbour, centres drifting), a silent population drawn back
-   into the playing ones, and its light and the bass's and voice's glow lifted. Stills
-   (`populations3/` in the scratchpad): folded, lobed bodies with soft edges where the spike's
-   were balls, but one body pressed to the bound still reads round. Billie Jean's lit share
-   now 4% under 0 (was 6%): the cause is the gathering itself, not the light. Left: bass and
-   drums alone now part less (0.12 to 0.19 before the voice); Award Tour's silent pair still
-   apart 0.9 at +6 s; the owner's eyes on it in the app; the per-population pushes.
+2. **Populations** (item 28): built and landed at 161f42e6 (ADR 0457), behind Populations at
+   0, bit for bit the old picture at 0 by `PopulationsHash`. **On hold: the owner, 2026-12-19,
+   "lets hold off on more populations work for now".** No builder takes it up until he says.
+   Bass, voice and drums are each a population with a centre the music moves; the bodies are
+   softened (a weaker pull with a wider core and a halo, places bent and grip uneven by slow
+   sines, loosened near a neighbour, centres drifting), and a silent population is drawn back
+   into the playing ones. Left for when it resumes: one body pressed to the bound still reads
+   round (Billie Jean, 205 s); bass and drums alone part only 0.12 to 0.19 before the voice
+   (the spike's 0.74 to 0.89); Billie Jean's lit share is 4% under 0, from the gathering
+   itself, and Award Tour's fog is 0.065 against 0.024; Award Tour's silent pair is still 0.9
+   apart at +6 s; the per-population pushes. Not yet soaked on `mbp2021`.
 3. **Round 5's three faults** (the owner's snapshots of 2026-12-17 to 2026-12-19, noted below
    the list; these three are to fix next). Entries 4 and 5 are the wider fix behind them.
    - **Missed: drums or bass coming back inside a section** (four notes). Gravitational Arch
@@ -909,6 +904,8 @@ the rest join the items named.
 **Waiting on the owner.**
 
 To try live (all built, each behind its lever):
+- Populations above 0 on a mapped track (ADR 0457; work on it is on hold): whether the bodies
+  should part more, even if they tighten, or stay this loose.
 - The Flock and Noise test scene (the tuning panel's Actions) with Local Order at -2 and at 2,
   tried once in round 5: say if streams that form and dissolve in places are not wanted, which
   stops entry 6 after its step 2.
