@@ -40,7 +40,8 @@ package enum Tune: String, CaseIterable {
     case burstIntensity, entranceRise, cometIntensity
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
     case slowBody, accentLift, partShare, pulseAnswer, acidRise, swellAnswer, spaceAnswer,
-        crashAnswer, momentAnswer, rhythmAnswer, turnAnswer, tomClapAnswer, arcAnswer
+        crashAnswer, momentAnswer, rhythmAnswer, turnAnswer, tomClapAnswer, arcAnswer,
+        entranceAnswer
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -461,6 +462,9 @@ package enum Tune: String, CaseIterable {
         // How much the track's arc, dissonance, chord changes and loudness range lean the
         // cast, the looks' pace, the color's and the dynamic rows (ADR 0476); 0 leaves them.
         case .arcAnswer: Self.number("Arc answer", .director, 0...1, 0)
+        // How much an instrument coming in, read from the map's sound names, takes the lead
+        // for a few bars, and a crowd lightens the body (ADR 0479); 0 leaves them.
+        case .entranceAnswer: Self.number("Entrance answer", .director, 0...1, 0)
         // What calm music does over minutes (ADR 0248, 99i3).
         case .litShare: Self.number("Calm keeps the frame lit", .director, 0...0.95, 0.8)
         // How far the director leans the picture toward the focus figure's band (99u2,

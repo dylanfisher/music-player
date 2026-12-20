@@ -12,7 +12,7 @@ package struct SoundNames: Sendable, Equatable, Codable {
     let bytes: Data
 
     /// The seconds named.
-    var seconds: Int { bytes.count / labels.count }
+    package var seconds: Int { bytes.count / labels.count }
 
     /// The names of a track `durationSeconds` long from the classifier's `windows`; nil for a
     /// track too short for one window. A window without one of the labels fails.

@@ -274,10 +274,11 @@ extension Tune {
         case .dynamicSpread, .dynamicSpeed, .dynamicDistance, .dynamicStreak, .dynamicShocks,
             .calmSlowing, .slowBody, .accentLift, .partShare, .pulseAnswer, .acidRise,
             .swellAnswer, .spaceAnswer, .crashAnswer, .momentAnswer, .rhythmAnswer, .turnAnswer,
-            .tomClapAnswer, .arcAnswer, .litShare, .focusHold, .ambientWind, .hazeLayers,
-            .ambientHold, .hazeBanks, .cameraCuts, .cameraTurnCeiling, .cameraRollCeiling,
-            .cameraGlide, .cameraPace, .insideNeedsForm, .cameraExplore, .melodyColor,
-            .pianoNotes, .pianoAnswers, .ambientFade, .slowDrift, .calmLightCeiling:
+            .tomClapAnswer, .arcAnswer, .entranceAnswer, .litShare, .focusHold, .ambientWind,
+            .hazeLayers, .ambientHold, .hazeBanks, .cameraCuts, .cameraTurnCeiling,
+            .cameraRollCeiling, .cameraGlide, .cameraPace, .insideNeedsForm, .cameraExplore,
+            .melodyColor, .pianoNotes, .pianoAnswers, .ambientFade, .slowDrift,
+            .calmLightCeiling:
             directedHelp
         case .planFromMap:
             "With the song's map, read from the file when a track starts, the director knows "

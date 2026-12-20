@@ -656,6 +656,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
      rest are summed into a track's kind. Read entrances and exits as `LayerEvents` does (the
      piano comes in, the strings swell, a cymbal crashes) as moments and as leads. The crash and
      the cymbal swell queued on `spike/local-order` start here.
+     **Built (2026-12-20, ADR 0479), on generated maps only:** `InstrumentEntrances`, keys,
+     strings, horns, guitars, synth and crowd coming in (smoothed score 0.3, held 2 bars,
+     standing 0.1 over the track's level) and going out, on bars, none within a bar of a
+     section, layer event, return or turn; answered behind Entrance Answer (0): 8 bars' lead,
+     the hue leaning to the family's, the glints and melody path lifted (strings and synth
+     slow and broad), a swell on its bar; a crowd lightens the body. Left: unchecked on real
+     maps (thresholds); no live note reading for guitars, horns or synth; not a `LeadVoice`
+     driver; the other labels (tabla, flute, vibraphone and the rest) unread.
    - Changes inside a section. A section is at least 8 s, and a breakdown needs the intensity
      under 0.15, so Gravitational Arch's 13 s without drums at full intensity (287 to 300 s) stays
      inside one main section. Rather than lower those bounds, a moment inside a section where the

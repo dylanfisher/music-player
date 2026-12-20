@@ -1,0 +1,55 @@
+# 0479. Instruments coming in
+
+- **Date:** 2026-12-20
+- **Status:** accepted
+
+## Context
+
+The owner, 2026-12-19: "we need to make sure director is taking advantage of information
+available". `SoundNames` keeps about 45 labels' scores a second in every map (piano, organ,
+strings, brass, saxophone, guitars, synthesizer, applause, crowd and the rest), but only the
+voice is read second by second; the rest are summed into the track's kind. So a piano coming
+in over a held beat, strings swelling or applause breaking out passes unanswered unless a
+section starts there. `LayerEvents` and `LayerReturns` (ADR 0458) read the voice, drums and
+bass layers, and `SectionTurns` (ADR 0472) their steps inside a section; none reads a melodic
+instrument.
+
+## Decision
+
+`InstrumentEntrances`, a plan-time reading, groups the labels into families: keys (piano,
+electric piano, Hammond, organ), strings (the kind reading's group), horns (brass, sax),
+guitars, synth and crowd (applause, cheering, crowd). A family's score a second is the most of
+its labels, smoothed over a second each side. It comes in where that reaches 0.3
+(`SoundLabels.heardScore`) and goes out where it falls under 0.2; gaps under 2 bars are
+joined and a stretch under 2 bars is none, so a flicker isn't one. Each change is on the
+nearest bar, with the stretch's mean score as its confidence and how far that stands over the
+track's mean for the family; one standing under 0.1 (an instrument heard throughout that dips)
+is none. The plan (`SongPlan.entrances`) drops an entrance within a bar of a section's start,
+the track's start, a planned event or fake, a layer event, a layer or bass return, or a turn:
+those already answer it. `SoundNames.seconds` became `package`; no stored field changed.
+
+`EntranceAnswer`, behind **Entrance Answer** (default 0): for 8 bars, or to its exit, the
+newest entrance leads. The base hue leans up to 0.6 toward a hue of its family's, drawn from
+the play's track seed (stable through a track, new each play), gliding at a handover. Keys,
+horns and guitars ease in over a quarter bar and lift the answers the director already gives a
+lead's notes, the piano's glints and the melody's path, by up to half; where no live note
+reading exists nothing is lifted. Strings and a synth ease in over 2 bars and loosen the body
+and lift its light a little. Its bar raises the arrival's swell by 0.6 times its size. A crowd
+loosens and lightens the whole body for its length. Everything eases out over a bar. Forces
+and light only, no camera move, nothing moves the flock as one (rule 17).
+
+## Alternatives considered
+
+- **Hand the hue to `LeadVoice` as a new driver** — rejected for now: its drivers report live
+  confidences and keep channels by floor and keep; an entrance is a planned, timed lead, and a
+  lean over the lead's hue is the smaller change.
+- **A burst on an entrance** — rejected: rule 8, and a section or a return already bursts where
+  it is sure.
+
+## Consequences
+
+At 0 the director is as before (`atPartShareZeroTheDirectorIsAsBefore` unchanged, its marker
+left out). Built on generated maps only: how often real maps' labels pass 0.3 per family, and
+whether the 0.1 standing is right, are unchecked. Guitars, horns and synths have no live note
+reading of their own, so their "on their notes" answer is the melody's path. Cymbal crashes
+and swells stay with `CrashAnswer` (ADR 0471).

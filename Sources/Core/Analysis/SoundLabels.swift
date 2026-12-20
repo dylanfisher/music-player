@@ -36,6 +36,11 @@ package enum SoundLabels {
     package static let piano = ["piano"]
     package static let electricGuitar = ["electric_guitar"]
     package static let synthesizer = ["synthesizer"]
+    /// The families whose coming in the director answers (ADR 0479), with `strings`,
+    /// `synthesizer` and `crowd`.
+    package static let keys = piano + ["electric_piano", "hammond_organ", "organ"]
+    package static let horns = ["brass_instrument", "saxophone"]
+    package static let guitars = electricGuitar + ["acoustic_guitar"]
     /// The crash and ride, which the director's crash reading takes as a prior (ADR 0471).
     package static let cymbal = "cymbal"
     /// The label every second of a track holds.

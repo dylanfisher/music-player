@@ -123,6 +123,8 @@ package struct SongPlan {
     let usualDrums: Float?
     /// The turns inside a section the director answers (`SectionTurns`, ADR 0472).
     let turns: [SectionTurns.Turn]
+    /// The instruments coming in the director answers (`InstrumentEntrances`, ADR 0479).
+    let entrances: [InstrumentEntrances.Entrance]
     /// Each section's traits as a shift from the track's (`PartReading.shifts(in:)`, ADR 0461).
     let partShifts: [TrackCharacter.Traits]
     /// The deep map's phrases, where its bars are sure; nil where the director counts its own.
@@ -209,10 +211,15 @@ package struct SongPlan {
         }
         range = map.mixRange
         usualDrums = PartReading.usualDrums(in: map)
+        let bar = (grid?.beatSeconds ?? 0.5) * Double(map.deep?.bars?.beatsPerBar ?? 4)
         turns = SectionTurns.answered(
             SectionTurns.turns(in: map), events: events + score.fakes,
-            returns: score.bassReturns,
-            bar: (grid?.beatSeconds ?? 0.5) * Double(map.deep?.bars?.beatsPerBar ?? 4))
+            returns: score.bassReturns, bar: bar)
+        entrances = InstrumentEntrances.answered(
+            InstrumentEntrances.entrances(in: map),
+            near: map.sections.map(\.startSeconds) + (events + score.fakes).map(\.seconds)
+                + LayerEvents(map: map).events.map(\.seconds)
+                + score.bassReturns.map(\.seconds) + turns.map(\.seconds), bar: bar)
         partShifts = PartReading.shifts(in: map)
         let character = map.character
         traits = TrackCharacter.Traits(

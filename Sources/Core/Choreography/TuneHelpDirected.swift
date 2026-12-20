@@ -77,6 +77,11 @@ extension Tune {
             "The track's shape paces its plan: a ramp keeps its biggest looks for late, an "
                 + "arch for its peak, and an even track dwells longer. Dissonance leans to "
                 + "rougher looks, and moving chords change color more. It needs the track's map."
+        case .entranceAnswer:
+            "When the map hears an instrument come in, a piano, strings, horns, a guitar or a "
+                + "synth, it leads for a few bars: the color leans to a hue of its own, its "
+                + "notes stand out and the flock swells a little. Applause lightens the body; "
+                + "0 leaves them unanswered."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

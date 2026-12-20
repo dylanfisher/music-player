@@ -97,8 +97,9 @@ extension Director {
     /// line's filter (`AcidRise`), a synth swell (`SwellAnswer`), the track's reverb
     /// (`SpaceAnswer`), the chord's bend by the harmony's motion (`ArcAnswer`), a crash or
     /// cymbal swell (`CrashAnswer`), which reads the `live` features, before the director
-    /// eases them, since a crash is judged on its onset, and
-    /// the map's moments (`MomentAnswer`) and the turns inside a section (`TurnAnswer`).
+    /// eases them, since a crash is judged on its onset, and the map's moments
+    /// (`MomentAnswer`), the turns inside a section (`TurnAnswer`) and the instruments coming
+    /// in (`EntranceAnswer`).
     @inline(never) mutating func stepAnswers(
         _ direction: inout Direction, _ features: LiveFeatures, _ live: LiveFeatures,
         at position: Double?,
@@ -125,5 +126,6 @@ extension Director {
         crashAnswer.apply(to: &direction)
         stepMoments(&direction, at: position, base: base, beat: clock.beatSeconds)
         stepTurns(&direction, at: position, base, dt)
+        stepEntrances(&direction, at: position, base, dt)
     }
 }
