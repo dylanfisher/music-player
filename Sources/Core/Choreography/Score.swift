@@ -56,7 +56,10 @@ struct Score: Equatable {
             SongPlan.looks(at: starts, deep: map.deep)
         }
         let (planned, fakes) = Self.events(of: map, dropLed: dropLed)
-        let events = budget(planned, map: map, reading: reading)
+        // The arrival after a breakdown joins after the budget, which sizes the drops alone.
+        let events =
+            (budget(planned, map: map, reading: reading)
+            + arrivalAfterBreakdown(of: map, planned: planned)).sorted { $0.seconds < $1.seconds }
         let roots = SongPlan.roots(of: sections, at: looks ?? starts, deep: map.deep)
         let streams = sections.map { stream(seed: seed, start: $0.startSeconds) }
         let roles = roles(
@@ -65,7 +68,7 @@ struct Score: Equatable {
         return Score(
             starts: starts, looks: looks, roots: roots, streams: streams, events: events,
             fakes: fakes,
-            bassReturns: SongPlan.bassReturns(of: map, events: events + fakes), roles: roles,
+            bassReturns: SongPlan.returns(of: map, events: events + fakes), roles: roles,
             ending: ending(of: map),
             leads: leads(
                 of: map, roles: roles, roots: roots, streams: streams, reading: reading))
@@ -129,6 +132,30 @@ struct Score: Equatable {
             return nil
         }
         return (planned.filter { !isFake($0.section) }, planned.filter { isFake($0.section) })
+    }
+
+    /// The map's rank-1 arrival where it follows a breakdown, on a track whose `planned`
+    /// events have a drop, where `events(of:dropLed:)` plans none: the whole band coming back
+    /// after a breakdown into a part that isn't a drop (Shiva "Cosmic Dance Of Shiva" at
+    /// 1:50). It swells as an arrival does, at `SongPlan.lesserSize`, so the largest drop
+    /// stays the event the strongest material is held for. None on a track with no drop,
+    /// whose arrivals are planned already.
+    static func arrivalAfterBreakdown(of map: SongMap, planned: [SongPlan.Event]) -> [SongPlan
+        .Event]
+    {
+        let sections = map.sections
+        guard planned.contains(where: \.isDrop),
+            let index = sections.indices.first(where: {
+                $0 > 0 && sections[$0].arrivalRank == 1 && sections[$0 - 1].kind == .breakdown
+            }),
+            !planned.contains(where: { $0.section == index })
+        else { return [] }
+        return [
+            SongPlan.Event(
+                kind: .arrival(rank: 1),
+                seconds: SongPlan.beatOnOrAfter(sections[index].startSeconds, in: map.beats),
+                section: index, size: SongPlan.lesserSize)
+        ]
     }
 
     /// The kinds of moment a build's tension is heard in.

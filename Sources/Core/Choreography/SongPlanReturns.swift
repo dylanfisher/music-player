@@ -36,6 +36,71 @@ extension SongPlan {
         }
     }
 
+    /// The size of a layer return whose part rose `LayerReturns.leastRise`, and of one that
+    /// rose twice that: above a bass return's, as the part's strength is surer than the low
+    /// band's step.
+    static let layerReturnSizes: ClosedRange<Float> = 0.8...1
+    /// A light burst comes with a layer return where the section's intensity reaches this.
+    static let layerBurstIntensity: Float = 0.6
+
+    /// The returns the director answers: the drums' and the bass's layer returns, and the
+    /// deep map's bass returns a bar or more from them, in order.
+    static func returns(of map: SongMap, events: [Event]) -> [BassReturn] {
+        let layered = layerReturns(of: map, events: events)
+        let bar = (map.beats?.beatSeconds ?? 0.5) * Double(map.deep?.bars?.beatsPerBar ?? 4)
+        let bass = bassReturns(of: map, events: events).filter { back in
+            !layered.contains { abs($0.seconds - back.seconds) <= bar }
+        }
+        return (layered + bass).sorted { $0.seconds < $1.seconds }
+    }
+
+    /// The drums' and the bass's layer returns (`LayerReturns`), on the grid's nearest beat:
+    /// none within a bar of a planned event or a fake drop, with one inside its low stretch,
+    /// which is the event's own, or with the music stopped over that stretch, a drop's rest;
+    /// of two within a bar, the larger. Sized by the rise, with a light burst in an intense
+    /// section.
+    static func layerReturns(of map: SongMap, events: [Event]) -> [BassReturn] {
+        guard let layers = map.layers else { return [] }
+        let grid = map.beats
+        let bar = (grid?.beatSeconds ?? 0.5) * Double(map.deep?.bars?.beatsPerBar ?? 4)
+        let low = Double(LayerReturns.lowSeconds)
+        let found = [(layers.drums, BassReturn.Part.drumsLayer), (layers.bass, .bassLayer)]
+            .flatMap { layer, part in
+                layer.map { LayerReturns.steps(of: $0).map { (step: $0, part: part) } } ?? []
+            }
+        var kept: [(step: LayerReturns.Step, part: BassReturn.Part, seconds: Double)] = []
+        for (step, part) in found.sorted(by: { $0.step.seconds < $1.step.seconds }) {
+            let seconds =
+                grid.map { $0.seconds(ofBeat: $0.nearestBeat(to: step.seconds)) }
+                ?? step.seconds
+            let levels = stride(from: step.seconds - low, to: step.seconds, by: 0.5).map {
+                map.frame(at: $0).level
+            }
+            guard
+                !events.contains(where: {
+                    abs($0.seconds - seconds) <= bar
+                        || ($0.seconds < seconds && $0.seconds >= seconds - low)
+                }),
+                levels.reduce(0, +) / Float(levels.count) >= IntensityMix.silentLevel
+            else { continue }
+            if let last = kept.last, seconds - last.seconds <= bar {
+                if step.rise > last.step.rise { kept[kept.count - 1] = (step, part, seconds) }
+                continue
+            }
+            kept.append((step, part, seconds))
+        }
+        let least = LayerReturns.leastRise
+        return kept.map { step, part, seconds in
+            let sure = min(max((step.rise - least) / least, 0), 1)
+            let section = map.sections[map.section(at: seconds)]
+            return BassReturn(
+                seconds: seconds,
+                size: layerReturnSizes.lowerBound
+                    + (layerReturnSizes.upperBound - layerReturnSizes.lowerBound) * sure,
+                burst: section.intensity >= layerBurstIntensity, part: part)
+        }
+    }
+
     /// The deep map's section a plan's section is read in, which `seconds`, its look time,
     /// places it in: the one starting nearest it within `snapSeconds`, as a look time snaps to
     /// a change of letter, else the one it falls in. The deep map's sections are another list

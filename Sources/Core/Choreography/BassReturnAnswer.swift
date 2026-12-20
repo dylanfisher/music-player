@@ -10,10 +10,19 @@ import Analysis
 /// return is a lighter moment than a drop, and the kick's push is the answer that moves each
 /// particle its own way.
 extension SongPlan {
-    /// A bass return the director answers: its beat and its size, 0 to 1.
+    /// A bass return the director answers: its beat and its size, 0 to 1; whether a light
+    /// burst comes with it, and what came back (`layerReturns(of:events:)`).
     struct BassReturn: Equatable {
+        enum Part: String {
+            case bass = "bass return"
+            case drumsLayer = "drums return"
+            case bassLayer = "bass layer return"
+        }
+
         var seconds: Double
         var size: Float
+        var burst = false
+        var part = Part.bass
     }
 
     /// The size of a return the deep map is least sure of, and of one it is sure of.
@@ -43,8 +52,8 @@ extension SongPlan {
 }
 
 /// The beats after a bass return's beat (ADR 0437), where the kick pushes harder, as after a
-/// drop's burst (`AfterDrop`) but for half as long and at most `SongPlan.bassReturnSizes`'
-/// top: a share falling from the return's size to 0 over `beats`, smooth at both ends, and the
+/// drop's burst (`AfterDrop`) but for half as long and at most `SongPlan.layerReturnSizes`'
+/// top (ADR 0457): a share falling from the return's size to 0 over `beats`, smooth at both ends, and the
 /// light lifted by `light` of it, eased in over `lightInBeats`. The kick's throw, which moves
 /// each particle its own way (ADR 0438), is lifted by `throwLift` of the share, so the return
 /// reads in the body's grain rather than as the wave's swell of the whole cloud (ADR 0450).
@@ -86,6 +95,9 @@ struct BassReturnLift {
 }
 
 extension Director {
+    /// A layer return's light burst at its full size, against a planned drop's 1 or more.
+    static let layerReturnBurst: Float = 0.35
+
     /// Hands a bass return the plan fired this step to the drums' stage, which answers it
     /// (`answerBassReturn`). Not while idle.
     mutating func noteBassReturn(_ back: SongPlan.BassReturn?) {
@@ -106,11 +118,24 @@ extension Director {
             || sinceBurst < CameraCuts.afterBurstBeats * beat
         let size = (pending?.size ?? 0) * base.float(.bassReturn) * (1 - shown.calm)
         let started = afterDrop.bassReturn.start(size: calmed ? 0 : size)
+        let bursts = started && pending?.burst == true
         if let pending {
             note(
                 started
-                    ? String(format: "bass return, size %.2f", afterDrop.bassReturn.size)
-                    : String(format: "bass return at %.1f s under a burst", pending.seconds))
+                    ? String(
+                        format: "%@, size %.2f%@", pending.part.rawValue,
+                        afterDrop.bassReturn.size, bursts ? ", light burst" : "")
+                    : String(
+                        format: "%@ at %.1f s under a burst", pending.part.rawValue, pending.seconds
+                    ))
+        }
+        // A layer return in an intense part bursts lightly, and counts as a burst for rule 8.
+        if bursts {
+            direction.burst = max(
+                direction.burst,
+                Self.layerReturnBurst * afterDrop.bassReturn.size
+                    * direction.orchestrated.directorBurst)
+            sinceBurst = 0
         }
         direction.kick = max(direction.kick, afterDrop.kick)
         direction.light *= afterDrop.bassReturn.lightLift

@@ -158,7 +158,7 @@ package struct Director {
     private var loosenFor: Float = 0
     var accent: Float = 0
     private var clumpedFor: Float = 0
-    private(set) var sinceBurst: Float = .infinity
+    var sinceBurst: Float = .infinity
     private var sinceDrop: Float = .infinity
     /// The highest the swell has been lately, outside a breakdown: how intense the music
     /// before one was.
