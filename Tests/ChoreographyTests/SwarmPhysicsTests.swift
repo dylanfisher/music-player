@@ -144,6 +144,25 @@ import simd
         #expect(SwarmPhysics.distinctBands(flat, isTapped: true) > 0.7)
     }
 
+    /// A busy main part with distinct bands, where the species come in, gets 1.3 times the
+    /// noise of a main part without them, which breaks the walls of the cell foam (ADR 0470);
+    /// a drop keeps its own.
+    @Test func aBusyMainPartWithSpeciesGetsMoreNoise() {
+        func last(_ kind: SongSection.Kind, drive: Float) -> SwarmPhysics.Frame {
+            var physics = SwarmPhysics()
+            let moment = SwarmPhysics.Moment(
+                kind: kind, isBreakdown: false, build: 0, calm: 0, isIdle: false,
+                beatSeconds: Self.beat, dt: Self.dt, drive: drive, distinctBands: 0.9,
+                macroActive: false)
+            return Self.frames(&physics, moment, seconds: 8).last!
+        }
+        let plain = last(.main, drive: 0)
+        let busy = last(.main, drive: 0.9)
+        #expect(busy.species > 0.99 && plain.species == 0, "\(busy) \(plain)")
+        #expect(abs(busy.noise / plain.noise - 1.3) < 0.01, "\(busy.noise) \(plain.noise)")
+        #expect(last(.drop, drive: 0.9).noise == last(.drop, drive: 0).noise)
+    }
+
     /// The map of `theDirectorGivesEachSectionsPhysics…`, in the character `calm`.
     static func partsMap(calm: Float = 0.1) -> SongMap {
         SongPlanTests.map(

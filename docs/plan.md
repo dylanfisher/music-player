@@ -759,6 +759,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - **The cell-wall foam** (four notes): render the four moments with Species Life at 0 and at
      its default, and with Cell Escape and Separation moved, to find what draws the walls;
      then cut the walls or let the music's forces bend and break them.
+     Built: the flow draws the walls and the species only sharpen them (ADR 0470, with the
+     table); a main part's noise rises with the species' share, to 1.3 times, and on generated
+     busy music the web's ridge share falls from 0.101 to 0.056. The default picture changed
+     in busy main parts. Left: the director-on web wasn't reproduced on generated music, so the
+     owner's four moments judge whether it is enough, or foggy.
    - **The synth swell answered** (Gravitational Arch 3:14): a directed tightening and
      brightening that follows the swell and loosens after it. It needs the brightness over a
      section from entry 17 as its reading.

@@ -128,6 +128,10 @@ package struct SwarmPhysics {
     static let easeLeast: Float = 1
     /// The calm's share past which the track's mood is calm whatever the part.
     static let calmFrom: Float = 0.5
+    /// How much more noise a main part gets at full species life (ADR 0470): there the flow
+    /// gathers the flock onto bright walls round dark cells, and the species sharpen them;
+    /// 1.3 times the noise breaks the walls into a faint, moving cellular hint without a fog.
+    static let foamNoise: Float = 0.3
 
     package private(set) var frame = Frame.neutral
     private var seconds: Float = 0
@@ -185,6 +189,7 @@ package struct SwarmPhysics {
                 TrackCharacter.smooth(moment.drive, 0.4...0.75)
                 * TrackCharacter.smooth(moment.distinctBands, 0.3...0.7)
         }
+        if mood == .main { aim.noise *= 1 + Self.foamNoise * aim.species }
         // Hard music sits at the transition too, but tight, as its owner asked (ADR 0247):
         // its noise circles, more the harder it is, so the flock loses its order without
         // spreading, in every part but a breakdown, which loosens past the transition.
