@@ -417,7 +417,7 @@ struct FlockUniforms {
     var outlineLobes = SIMD4<Float>.zero
     /// Swimmers Join (ADR 0464, `SwimmerJoin`): x how hard the swimmers are drawn onto the
     /// body's dense parts and carried by them; 0 for none, which leaves their step as ADR
-    /// 0440's. yzw unused.
+    /// 0440's. y the play's seed their shapes are drawn from (`SwimmerShape`). zw unused.
     var swimJoin = SIMD4<Float>.zero
     /// Density Drag (ADR 0477, `DensityDrag`): x the directed lever, how far each particle's
     /// speeds follow the density round it; 0 leaves them as they were. yzw unused.

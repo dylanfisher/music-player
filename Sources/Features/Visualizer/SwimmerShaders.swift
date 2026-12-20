@@ -79,10 +79,11 @@ enum SwimmerShaders {
                 felt = body.hit;
                 glow = body.glow;
             }
-            // Drawn onto the body's dense parts and carried by them (ADR 0464); none at 0.
+            // Drawn onto the body's dense parts and carried by them (ADR 0464), each in a shape
+            // of its own (ADR 0478); none at 0.
             if (u.swimJoin.x > 0.0) {
                 SwimJoined joined = swimJoined(p, v, u, atlas);
-                steered += joined.a - joined.give * apart;
+                steered += joined.a - joined.give * apart + swimShaped(p, v, gradient, identity, u);
                 lifted += joined.top;
             }
             steered += u.steer.w * (flowAt(p, u.motion.w, u.swimFlock.z) * u.swimFlock.w - v);
@@ -148,5 +149,6 @@ extension FreeFilaments {
     /// The filaments' source and the swimmers', which the steer pass's source takes as one:
     /// one more piece there is past what the compiler type-checks in time.
     static let withSwimmers =
-        source + SwimmerFeel.source + SwimmerJoin.source + SwimmerShaders.source
+        source + SwimmerFeel.source + SwimmerJoin.source + SwimmerShape.source
+        + SwimmerShaders.source
 }

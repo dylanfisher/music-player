@@ -814,8 +814,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
      Built: Swimmers Join (ADR 0464), default 0, in the swimmers' own kernel: drawn up the
      density's slope read a fifth of the radius round each swimmer, separation given up and
      the mean velocity round it taken on where the body is dense; at 262,144 particles the
-     body's density at the swimmers rises from 0.59 to 0.72 of its own. Left: the per-swimmer
-     shape, and a still on the owner's moment to judge the strength.
+     body's density at the swimmers rises from 0.59 to 0.72 of its own. Each swimmer's shape
+     (ADR 0478), inside the same lever: per place from the play's seed, a dart to an eel,
+     straight, curled, a pair or a ring of a few, each a force. Left: the shapes' strengths,
+     and a still on the owner's moment to judge the strength.
    - **Speed Spread to 1.5** for the director, with item 29's slow body.
      Built: a 71 s wander per track takes the directed value to 1.5 at its peak, over more of
      the swing on hard music and under a slow body (`SpreadReach`, ADR 0464); the default

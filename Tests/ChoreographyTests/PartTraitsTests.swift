@@ -122,6 +122,8 @@ extension TuningValues {
             .replacing(", arcShare: 0.0,", with: ",")
             // Local Order as the mood sets it reaches nothing under Flock Order at 0 (ADR 0469).
             .replacing(/, localOrder: [-0-9.e]+/, with: "")
+            // The swimmers' shapes' seed reaches nothing under Swimmers Join at 0 (ADR 0478).
+            .replacing(/, shapeSeed: [-0-9.e]+/, with: "")
     }
 
     /// At Part Share 0 the director's output over a seeded run, with the map and without, is

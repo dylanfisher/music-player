@@ -52,6 +52,8 @@ package struct Swimmers {
         /// How hard the swimmers are drawn onto the body's dense parts and carried by them
         /// (ADR 0464): the panel's Swimmers Join, directed, 0 to 1.
         package var join: Float = 0
+        /// The play's seed each swimmer's shape is drawn from (ADR 0478), 0 to 1.
+        package var shapeSeed: Float = 0
 
         package static let none = Frame()
     }
@@ -187,6 +189,7 @@ package struct Swimmers {
             var phase = SeededRandom(seed: moment.seed ^ Self.joinSalt)
             joinPhase = 2 * Float.pi * phase.next()
             joinClock = 0
+            frame.shapeSeed = phase.next()
         }
         if moment.changes != changes {
             changes = moment.changes
