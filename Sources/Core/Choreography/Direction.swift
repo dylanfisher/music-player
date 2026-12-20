@@ -121,7 +121,7 @@ package struct Direction: Equatable {
     package var hitTravel = HitTravel.Frame.none
     /// How much the flock holds itself in place of the bound (item 27, slice 2).
     package var selfHold = SelfHold.Frame.none
-    /// The species as the map's layers (spike 28), `.none` for the species as before.
+    /// The species as the map's layers (ADR 0457), `.none` for the species as before.
     package var populations = Populations.Frame.none
     /// The size of a bass return's answer starting this frame, 0 for none (ADR 0437).
     package var bassReturn: Float = 0
@@ -272,6 +272,7 @@ package struct Direction: Equatable {
         case .planetGravity: kept(planetGravity, in: tune)
         case .excitationWaves: kept(excitationWaves, in: tune)
         case .speciesLife: kept(speciesLife, in: tune)
+        case .populations: kept(populations.share, in: tune)
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

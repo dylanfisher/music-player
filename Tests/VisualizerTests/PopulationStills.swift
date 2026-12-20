@@ -8,7 +8,7 @@ import simd
 @testable import Visualizer
 @testable import VisualizerCorpus
 
-/// Spike 28 (populations), opt-in: `VISUALIZER_POPULATIONS_STILLS=<folder>
+/// The populations (ADR 0457), opt-in: `VISUALIZER_POPULATIONS_STILLS=<folder>
 /// VISUALIZER_POPULATIONS_TRACK=<id> ./scripts/test --filter PopulationStills`. On the corpus
 /// track, at its map's first `VISUALIZER_POPULATIONS_EVENTS` (3) layer events after 20 s (or
 /// the seconds `VISUALIZER_POPULATIONS_AT` names, comma-separated), with `VISUALIZER_CORPUS_TUNE`'s

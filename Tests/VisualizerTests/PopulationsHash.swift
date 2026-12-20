@@ -7,10 +7,10 @@ import simd
 @testable import Choreography
 @testable import Visualizer
 
-/// Spike 28 (populations), opt-in: `VISUALIZER_POPULATIONS_HASH=1 ./scripts/test --filter
-/// PopulationsHash`. Prints a hash of every particle's position and light, every 25 frames over 400, of
-/// 16k particles with the species on, so a build with the spike at Populations 0 can be held
-/// against one without it, bit for bit, on this Mac's GPU. Measures only.
+/// The populations (ADR 0457), opt-in: `VISUALIZER_POPULATIONS_HASH=1 ./scripts/test --filter
+/// PopulationsHash`. Prints a hash of every particle's position and light, every 25 frames over
+/// 400, of 16k particles with the species on, so a build with the populations at 0 can be held
+/// against one without them, bit for bit, on this Mac's GPU. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_POPULATIONS_HASH"] != nil),
     .serialized, .largeStack)

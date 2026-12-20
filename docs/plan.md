@@ -490,6 +490,15 @@ every landing, then leftovers by how much picture they buy, and the landing last
    do: soften the bodies, which gathered hard read as neat tinted balls (drawn, not organic);
    let a silent population go faster; find why the lit share falls 5 to 6% on two tracks; bass
    and drums alone stay lobes (0.74 to 0.89). Then it lands behind its lever at 0.
+   **Built (ADR 0457), behind Populations at 0, bit for bit at 0 by `PopulationsHash`:** the
+   places, softened (a weaker pull with a wider core and a halo, places bent and grip uneven
+   by slow sines, loosened near a neighbour, centres drifting), a silent population drawn back
+   into the playing ones, and its light and the bass's and voice's glow lifted. Stills
+   (`populations3/` in the scratchpad): folded, lobed bodies with soft edges where the spike's
+   were balls, but one body pressed to the bound still reads round. Billie Jean's lit share
+   now 4% under 0 (was 6%): the cause is the gathering itself, not the light. Left: bass and
+   drums alone now part less (0.12 to 0.19 before the voice); Award Tour's silent pair still
+   apart 0.9 at +6 s; the owner's eyes on it in the app; the per-population pushes.
 3. **Round 5's three faults** (the owner's snapshots of 2026-12-17 to 2026-12-19, noted below
    the list; these three are to fix next). Entries 4 and 5 are the wider fix behind them.
    - **Missed: drums or bass coming back inside a section** (four notes). Gravitational Arch

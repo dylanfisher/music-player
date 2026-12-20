@@ -395,7 +395,7 @@ struct FlockUniforms {
     /// A spike, Local Order: x what the noise gains with the order around a particle, signed;
     /// 0 leaves the noise alone. yzw unused.
     var localOrder = SIMD4<Float>.zero
-    /// The populations (spike 28, `PopulationLanes`): x their share, 0 for the species as
+    /// The populations (ADR 0457, `PopulationLanes`): x their share, 0 for the species as
     /// before; the hits' and light's multipliers a species, xyz; the species' rows, which the
     /// species' field reads in place of the chase matrix while the share is above 0.
     var population = SIMD4<Float>.zero

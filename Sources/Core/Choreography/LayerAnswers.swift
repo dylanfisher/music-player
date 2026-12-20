@@ -168,7 +168,7 @@ struct LayerAnswers {
     var back = Director.Eased(0)
     var bass = Director.Eased(0)
     var voice = Director.Eased(0)
-    /// The layers' presence the populations read (spike 28).
+    /// The layers' presence the populations read (ADR 0457).
     var population = Populations.Presence()
     /// Whether it acts on the flock: false only for the stills that show a moment without it
     /// (`LayerStills`), as the app always has it true.

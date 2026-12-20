@@ -494,9 +494,9 @@ extension Tune {
             "How far each species' force follows its own band, the lows, the mids or the "
                 + "highs."
         case .populations:
-            "Makes the species the map's bass, voice and drums: who chases whom, and how hard, "
-                + "follows which of them is playing, and each answers mostly to its own. 0 is "
-                + "the species as before."
+            "Makes the species the map's bass, voice and drums, each a loose body in a place "
+                + "the director moves as they play: the drums trail the bass, the voice stands "
+                + "apart, and a silent one melts back into the others. 0 is the species as before."
         case .planetGravity:
             "Orbs pull the flock into orbit about their axes, flattened into a disk, in "
                 + "concentric rings: strongest in a breakdown or a calm part, none in a build "
