@@ -236,7 +236,10 @@ extension Director {
             downbeat: downbeat, sectionStart: sectionStart,
             burst: direction.burst > 0 || direction.comet > 0,
             beatsSinceBurst: sinceBurst / beat, preparation: build.value,
-            holding: holdsLook || cuts.explore.holding, hardness: shown.hardness,
+            holding: holdsLook || cuts.explore.holding,
+            // The tier follows the part's hardness, not the whole track's (ADR 0457).
+            hardness: PartReading(plan: plan, position: position, live: intensity.value)
+                .hardness(of: shown.hardness),
             calm: shown.calm,
             formation: looks.look.formation, axis: looks.geometry.axis,
             beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling,

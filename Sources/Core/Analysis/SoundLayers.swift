@@ -126,7 +126,7 @@ package struct SoundLayers: Sendable, Equatable, Codable {
     }
 
     /// The seconds a layer of a track `durationSeconds` long holds, the last one partial.
-    static func secondCount(durationSeconds: Double) -> Int {
+    package static func secondCount(durationSeconds: Double) -> Int {
         max(1, Int(durationSeconds.rounded(.up)))
     }
 

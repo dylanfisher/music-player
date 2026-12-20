@@ -119,6 +119,8 @@ package struct SongPlan {
     let dropLed: Bool
     package let range: (lowest: Float, highest: Float)
     package let traits: TrackCharacter.Traits
+    /// The drums' usual strength, which a part is read against (`PartReading.usualDrums`).
+    let usualDrums: Float?
     /// The deep map's phrases, where its bars are sure; nil where the director counts its own.
     package let phrases: Phrases?
     /// Where each section's look changes on sure bars: its start, or the deep map's change
@@ -202,6 +204,7 @@ package struct SongPlan {
             beatOffset = 0
         }
         range = map.mixRange
+        usualDrums = PartReading.usualDrums(in: map)
         let character = map.character
         traits = TrackCharacter.Traits(
             hardness: character.hardness, pace: character.pace, drops: character.drops,

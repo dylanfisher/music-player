@@ -13,7 +13,9 @@ import Testing
     static let beat = SongPlanTests.beat
 
     /// A drums layer of `duration` seconds whose strength each second is `strength` of it.
-    static func layer(_ strength: (Int) -> Float) -> SoundLayers.Layer {
+    static func layer(duration: Double = duration, _ strength: (Int) -> Float)
+        -> SoundLayers.Layer
+    {
         let seconds = SoundLayers.secondCount(durationSeconds: duration)
         return SoundLayers.Layer(
             reader: .musicUnderstanding,

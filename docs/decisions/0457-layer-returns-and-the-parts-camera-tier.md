@@ -27,6 +27,14 @@ hardness alone.
   and the other answers after it as after any burst. None near a planned event (a bar either
   side, or inside its 6 s low stretch) or over a stopped stretch; a bass return within a bar
   of one is dropped, the layer return answering it.
+- **The camera's tier reads the part** (`PartReading`): the track's hardness times
+  `smooth(energy, 0.3...0.65)`, the energy the map section's intensity times
+  `smooth(drums / usual drums, 0.3...0.7)` (usual: the drums layer's upper quartile; no
+  gate under 0.1 or with no layer), or with no map the director's 3 s intensity. The tier
+  changes as before at a section's start, and also at once when the part crosses up into a
+  harder tier, so the cuts start with the kick; it softens only at a section's start. The
+  part's traits are one value, made where the camera reads them, for plan entry 4 to widen
+  (pace, calm, the other readers of the track's hardness).
 - **A rank-1 arrival after a breakdown** is planned on a track with drops too, at
   `lesserSize`, after the gesture budget, so it never shrinks a drop or becomes the top event.
 
@@ -36,6 +44,10 @@ hardness alone.
   map, for a reading the stored layers already give.
 - **Lowering `BassReturns`' 0.15 step** — rejected: the low band saturates in a full mix (a
   0.12 step at 228 s), so a lower bar finds swells, not parts.
+- **The section's intensity alone for the tier** — rejected: Gravitational Arch's main part
+  reads 0.94 from 213.8 s, 14 s before its kick; the drums' layer marks the kick.
+- **Re-deciding the tier on every frame** — rejected: a part that dips below the threshold
+  for a bar would flip the camera between tiers; softening waits for a section as before.
 - **A drop-sized burst on a layer return** — rejected: a return inside a part is a smaller
   moment than a drop, and the drop's look change and move would break the part's look.
 

@@ -3,7 +3,8 @@
 /// start, calm music never jumps and drifts on one continuous path. The one definition of the
 /// three, from the thresholds that exist: calm from `LookDirector.calmLooks`, hard from
 /// `CameraCuts.cuts`, medium what is neither.
-enum CameraTier: Equatable {
+enum CameraTier: Int, Equatable {
+    /// In order of how hard the camera moves.
     case calm, medium, hard
 
     /// How far past a threshold the music must go to leave the tier it is in, on either side
@@ -26,5 +27,10 @@ enum CameraTier: Equatable {
         CameraTier(
             hardness: hardness + (self == .hard ? Self.band : -Self.band),
             calm: calm + (self == .calm ? Self.band : -Self.band))
+    }
+
+    /// Whether this tier moves the camera harder than `other`: calm, then medium, then hard.
+    func isHarder(than other: CameraTier) -> Bool {
+        rawValue > other.rawValue
     }
 }
