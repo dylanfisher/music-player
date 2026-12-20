@@ -489,7 +489,80 @@ every landing, then leftovers by how much picture they buy, and the landing last
    do: soften the bodies, which gathered hard read as neat tinted balls (drawn, not organic);
    let a silent population go faster; find why the lit share falls 5 to 6% on two tracks; bass
    and drums alone stay lobes (0.74 to 0.89). Then it lands behind its lever at 0.
-3. **The fish bowl's glass** (item 23; the owner, 2026-12-17, Wormhole 4:17: "mostly trapped
+3. **A flock at its transition: Local Order, the test scenes and the alignment** (asked for by
+   the owner, 2026-12-19: what is the cheapest way to more emergent behaviour, then "go ahead and
+   add this to plan"). Almost every lever is one number for the whole flock, so the flock is in
+   one state everywhere. Built on `spike/local-order` (b4785637, 45a4f25a), not on
+   `phase/99-visualizer`:
+   - **Local Order** (Flock, -2 to 2, 0 by default): each particle's noise scaled by how well
+     the cell it is in agrees on a heading, read from the density grid the steer pass already
+     samples. Over 0 an ordered patch gets more noise and a loose one less; under 0 the
+     reverse. No new pass or texture. The panel's value goes to the shader as it is.
+   - **Test scenes** in the tuning panel's Actions (`TestScene`): Bare Field, Flock and Noise,
+     Flow Alone. Each turns the director, the audio, the orbs' forces and the camera's orbit
+     off and colours a particle by its heading. The owner asked for them because he could not
+     see what Local Order did on a track.
+
+   What the scenes measured, at 32,768 particles, one run a setting, as the mean over cells a
+   fifth of a unit wide of the length of the cell's mean heading (about 0.15 to 0.2 is random,
+   1 a stream; `TestSceneTests.order`):
+   - At the panel's alignment (0.09) the flock never orders. At alignment 2 it scores 0.60 with
+     no noise, 0.21 at Order and Disorder 0.1 and 0.17 at 0.5. The looks' gene for alignment is
+     0 to 0.6, the build's mood multiplies it by 6, and Force Scale weakens it again on calm
+     music. So the noise `SwarmPhysics` calls "at the transition" is far past it: the flock is
+     disordered in every mood, and what order a track shows is the flow's (0.73 with the flow
+     alone).
+   - At alignment 8 the transition is between noise 0.1 (0.72) and 0.25 (0.25); at alignment 30
+     it is near 0.5 (0.66, spread over cells 0.19).
+   - There Local Order decides the side: at alignment 30 and noise 0.5, 0.93 at -2, 0.66 at 0
+     and 0.35 at 2; at alignment 8 and noise 0.25, 0.73 at -2 against 0.25 at 0. Away from the
+     transition, and wherever the flow orders the cells, it only scales the noise evenly, which
+     is why it showed nothing on a track.
+
+   Waits on the owner trying Flock and Noise with Local Order at -2 and 2 (see Waiting on the
+   owner). The scenes land either way. If he wants the rest, in this order:
+   1. **Land the scenes and the lever on `phase/99-visualizer`.** The spike's two commits, and
+      the three plan commits made while its branch was checked out (79077702, 0bdfb6ed and the
+      one that adds this entry), cherry-picked; then the branch goes. One ADR for both: scenes
+      load over the defaults as a preset does and keep the structural values but the audio;
+      the lever reads the grid's own mean. A scene per mechanism is added when a slice needs
+      one, not ahead of it.
+   2. **Find the transition where the app runs.** Move the cells' measure out of the test into
+      a helper the corpus tool can call, and measure it at the tiers' particle counts (the
+      grid's density per cell changes with the count, so 32,768 is not the app), at Force
+      Scale 1 and at a calm track's, with the flow off and on. The result is the noise at
+      which the cells score 0.5 for a given alignment, as a small table or a fit, defined once
+      (principle 1).
+   3. **Put the flock at it.** Raise the alignment the looks use to where a transition
+      exists (the gene's range, the promoted looks' values, the moods' multipliers), and make
+      `SwarmPhysics`'s noise of 1 mean the measured transition. This changes the default
+      picture, so the ADR says what changed (rule 2) and the stills are judged before and
+      after on a calm, a hard and two middle tracks; fog and lit share no worse. If streams
+      everywhere read as drawn, stop here and keep the lever for the scenes alone.
+   4. **Order against the flow.** With the flow on, every cell reads as ordered. Try the
+      cell's mean against the mean of a wider neighbourhood (a mip of the same grid, as
+      Self-held reads), so a stream inside a current still counts; keep whichever measure
+      separates the scenes' stream from their boil with the flow on.
+   5. **The director directs it** (rule 7): Local Order as a value the mood sets inside a range
+      the track's character gives, eased, with its marker on the row through
+      `Direction.value(of:)`. A first table to judge, not a decision: a build under 0 so
+      streams lock before the drop, a breakdown and a calm part over 0, a drop near 0. Not a
+      look gene until the owner has tried it live, as Self-held.
+
+   Tests, as light as the other slices: the scenes' test that each loads with the director
+   off, and `localOrderTipsTheFlockScene` (both on the spike, 5 s together); the exact-match
+   tests already hold the lever's 0, which `./scripts/check --changed` passed at 45a4f25a; for
+   step 2 a logic test of the table and for step 5 one of the mood's value, both in
+   `ChoreographyTests` with no GPU; one wiring test that the directed value reaches the
+   uniform. Step 3 exits on stills. Frame time before and after for steps 3 and 4 with p95,
+   the worst frame and the count over budget; the lever itself adds one branch. Soak on
+   `mbp2021` after it lands.
+
+   Not built, maybes for a later spike: the top speed falling with the density around a
+   particle, so clusters form and evaporate with no attraction; and a momentum grid that keeps
+   a share of the last step's, so a hit leaves a current and a moving body a wake (a second
+   atlas, and care with the splat's whole-number sums, ADR 0251).
+4. **The fish bowl's glass** (item 23; the owner, 2026-12-17, Wormhole 4:17: "mostly trapped
    inside hte sphere, like a fish bowl ... it would also be nice if this scene was in a more
    organic shape, not just the obvious sphere all the time. sometimes is ok"). The glass is the
    bound's spring: `boundBand` softens it only for a flock faster than the spring holds, so on
@@ -500,55 +573,55 @@ every landing, then leftovers by how much picture they buy, and the landing last
    Beethoven 180 and 262 s and One More Time 178 s, with fog and lit share no worse. Don't
    redo the three Self-held tries on `bowl-fix` (a8be2a7a): they kept the rim or traded it
    for a dimmer halo.
-4. **`UPnPOutputTests`** (queued by the owner, 2026-12-19; not visualizer work). Two pause and
+5. **`UPnPOutputTests`** (queued by the owner, 2026-12-19; not visualizer work). Two pause and
    seek tests against the fake renderer hang until the 600 s kill when test targets run side
    by side; all 68 pass alone in 11 s. Find the cause and fix it; failing that, run the
    target alone in `scripts/test`.
-5. **Split each spectrum into its percussive and harmonic parts** (queued by the owner,
+6. **Split each spectrum into its percussive and harmonic parts** (queued by the owner,
    2026-12-19). Median filters over the spectrogram, with vDSP and no new dependency: across
    frequency for the percussive part, across time for the harmonic. Nothing in `Analysis` does
    it yet. The drum trackers read the percussive part; the voice, melody, chroma and struck
    notes read the harmonic part. Build it in the map's pass first. Add it to the live
    analysis only if the harmonic filter's delay (half its window) fits, with its buffers made
    once. Measure before and after on the corpus: false kicks (Billie Jean's within 30 ms of a
-   snare, entry 11) and false snares and hats.
-6. **Hold the voice on a real mix, the cheap way** (queued by the owner, 2026-12-19). The
+   snare, entry 12) and false snares and hats.
+7. **Hold the voice on a real mix, the cheap way** (queued by the owner, 2026-12-19). The
    detector almost never holds a voice on a real mix (see the sung spans below). Feed it the
-   harmonic part from entry 5 beside `CentreMask`, and let the map's voice layer
+   harmonic part from entry 6 beside `CentreMask`, and let the map's voice layer
    (`SoundLayers`: Music Understanding on macOS 27, SoundAnalysis below) lower its threshold
    inside the stretches the layer calls present. Measure the share of the layer's present
    seconds the detector holds, on the corpus, before and after. That share decides 99v0c2's
-   stems (entry 18). Populations' voice body (entry 2) gains from it.
-7. **The pinned and rebuilt kernels differ on loud frames.**
+   stems (entry 19). Populations' voice body (entry 2) gains from it.
+8. **The pinned and rebuilt kernels differ on loud frames.**
    `aPinnedKernelStepsLoudMusicAsTheRebuiltOne` holds 1 half-float unit at frame 60 with the
    glide at 0; over frames 61 to 99 the mirror and the tunnel spike for single frames, to 15
    units (36 at the default glide). Find the term that compiles differently; the test's
    bound stays. A harness is uncommitted in worktree `agent-a9e1d80d614d25514`.
-8. **Item 29's eight tests.** At Slow Body 0.75 eight GPU wiring tests of other features fail
+9. **Item 29's eight tests.** At Slow Body 0.75 eight GPU wiring tests of other features fail
    because their generated music isn't calm (`FlockEventsTests`' build rise and breath,
    `PianoFormWiringTests`' run and swell, `SwimmersFeelTests`' two, `OrganicShapeTests`'
    structure, `FlockCameraTests`' bound's band). Make each hold at any Slow Body, without
    loosening what it asserts, so the default can move when the owner has tried it.
-9. **Forms that don't read** (items 4, 11, 12; `FieldFormSight` measures them and bounds
-   nothing). None has a local fix, so the first step is a written proposal for each, then a
-   build behind a lever:
-   - the pillars: 57 to 65% of the guide lies past the bound; fitted inside, the flock
-     gathers at the pillar ends (ADR 0353);
-   - the hoops' holes are not dark on calm music (four hoops cross each other's holes), and
-     on hard music their bass breath carries half the figure past the bound;
-   - the tunnel draws only its middle (a third of its guide lies past the bound);
-   - the mirror's flock spills above its planes on hard music;
-   - every field form on Louder's quiet intro (30 s) is dim (lit share 0.05);
-   - the attractor reads as a small diagram on grain (ADR 0303); on calm music the knot and
-     the strip are small folds in fur;
-   - the flat, evenly lit body on One More Time at 295 s (ADR 0346's leftover);
-   - forms that still read as drawn, from the survey: the mirror, the attractor, the tunnel,
-     the columns and rings on hard music, the sheets.
-10. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
+10. **Forms that don't read** (items 4, 11, 12; `FieldFormSight` measures them and bounds
+    nothing). None has a local fix, so the first step is a written proposal for each, then a
+    build behind a lever:
+    - the pillars: 57 to 65% of the guide lies past the bound; fitted inside, the flock
+      gathers at the pillar ends (ADR 0353);
+    - the hoops' holes are not dark on calm music (four hoops cross each other's holes), and
+      on hard music their bass breath carries half the figure past the bound;
+    - the tunnel draws only its middle (a third of its guide lies past the bound);
+    - the mirror's flock spills above its planes on hard music;
+    - every field form on Louder's quiet intro (30 s) is dim (lit share 0.05);
+    - the attractor reads as a small diagram on grain (ADR 0303); on calm music the knot and
+      the strip are small folds in fur;
+    - the flat, evenly lit body on One More Time at 295 s (ADR 0346's leftover);
+    - forms that still read as drawn, from the survey: the mirror, the attractor, the tunnel,
+      the columns and rings on hard music, the sheets.
+11. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
    held and the camera near (Beethoven's torus, One More Time's tunnel and mirror, Breathe's
    ribbons and torus), and a takeover's haze after a burst's scatter (Archangel 2:29). Rule G
    (3d5b41c2) is in; see the owner's question on calm haze below before changing the floor.
-11. **Small faults in what the music is heard as** (items 10, 16):
+12. **Small faults in what the music is heard as** (items 10, 16):
    - the breath doesn't read where the camera is inside a lit body (Incandescent, Breathe);
      any deeper breath must keep `theLitShareHoldsOnACalmSignal`;
    - Breathe's beat clock locks late (its map has no steady beat; a vote needs 10 low onsets
@@ -556,8 +629,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Billie Jean's false kicks within 30 ms of a snare pass the low-led rule (ADR 0296);
    - a strip held on a panned snare, to decide whether Hits start on their side stays at 1
      (ADR 0444: the hat's and snare's lean shows in no strip yet).
-12. **New readings of the sound** (queued by the owner, 2026-12-19), in this order, each
-    behind a lever at 0. Each reads the percussive or harmonic part from entry 5 where that
+13. **New readings of the sound** (queued by the owner, 2026-12-19), in this order, each
+    behind a lever at 0. Each reads the percussive or harmonic part from entry 6 where that
     helps.
     - Space over time: the deep map's `reverbSeconds` read per section, not once per track,
       so a dry verse opening into a wet chorus shows; echoes, a hit repeating at a fixed gap
@@ -572,19 +645,19 @@ every landing, then leftovers by how much picture they buy, and the landing last
       riser.
     - Distortion and saturation per section: spectral flatness and how squashed the peaks
       are. A measure only; the pump by hardness was tried and not kept (below).
-13. **Phases of matter, third idea** (item 27 slice 4): the temperature scaling a drop's own
+14. **Phases of matter, third idea** (item 27 slice 4): the temperature scaling a drop's own
     answers. The first try heated the whole flock and fogged the drop; the second
     (`MatterHeat`, edge only, `worktree-agent-a72b8f8b278074766`) kept the form but was too
     faint to read, and its cold end only dimmed. Value doubtful: one pass, then drop it.
-14. **Camera leftovers** (item 15; ADRs 0343, 0365, 0446): a paced move that starts just
+15. **Camera leftovers** (item 15; ADRs 0343, 0365, 0446): a paced move that starts just
     before a drop's preparation can run into the held bars; the layers' entrances; the far
     jump at the drop and the push quickening; a live plan without a map (large).
-15. **An unmapped track's first seconds** (item 14 C): a sketch from the first 30 s and
+16. **An unmapped track's first seconds** (item 14 C): a sketch from the first 30 s and
     windows spread over the rest, and a prior from the tags and the album's and artist's
     stored maps, so a track that arrives unmapped doesn't listen in for 9 s. The map made
     ahead is done (ADR 0420). Value unproven: measure how often a track arrives unmapped
     first.
-16. **Performance** (items 1, 19; the owner, 2026-12-10: "no optimization is too small if it
+17. **Performance** (items 1, 19; the owner, 2026-12-10: "no optimization is too small if it
     gets us better overall FPS"). The goal is 120 fps at 120 Hz, full screen, HDR, on the
     primary Mac. Judge every change on the 95th-percentile frame, the worst frame and the
     count over 8.33 ms beside the mean.
@@ -609,9 +682,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
       against 9106bfd0; the splat's rise of 0.13 to 0.25 ms since 4e9e983f, not bisected.
     - **A comprehensive pass, then a second by agents that haven't read the first** (the
       owner's plan of 2026-12-10), once the above is done.
-17. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
+18. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
     version bump, `main`. The owner pushes.
-18. **Deferred until after the performance passes** (item 21), specs at the end of this
+19. **Deferred until after the performance passes** (item 21), specs at the end of this
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
@@ -631,6 +704,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
 **Waiting on the owner.**
 
 To try live (all built, each behind its lever):
+- The Flock and Noise test scene (the tuning panel's Actions, on `spike/local-order`) with
+  Local Order at -2 and at 2: whether streams that form and dissolve in places are wanted,
+  which decides entry 3's steps 2 to 5.
 - Hits travel at 1 (ADR 0445; a blind judge preferred the old kick, so it is at 0). The
   snare, the piano and a hit passing from ring to ring wait on this.
 - Self-held at 1 (item 27 slice 2).
@@ -922,7 +998,7 @@ cover.
   the same album's and artist's tracks; unsure whether built). A tempo lock has a target on only
   the 11 corpus tracks with a first-part grid; on the rest the right answer is no lock.
 - **99v0c2, what Music Understanding lacks:** notes and pitch from basic-pitch (Core ML) and stem
-  separation only if instrument activity, and the cheap voice of entry 6, fall short (a maybe,
+  separation only if instrument activity, and the cheap voice of entry 7, fall short (a maybe,
   the owner, 2026-12-19). For the stems, Demucs v4 (`htdemucs`, MIT, code and weights)
   converted with `coremltools`, the STFT done in Swift with vDSP since it converts badly;
   Open-Unmix (`umxhq`, MIT) is the easier, weaker fallback. Check each model's licence before
