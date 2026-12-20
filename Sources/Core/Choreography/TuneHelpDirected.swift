@@ -1,0 +1,166 @@
+/// The tuning panel's help (ADR 0247) for what the director does with the music's dynamics, the
+/// part playing and the analysis's readings, apart from `help` for the file's size.
+extension Tune {
+    var directedHelp: String {
+        switch self {
+        case .dynamicSpread:
+            "How far the intensity moves the spread: quiet parts loosen into a wide, slow "
+                + "field, loud parts tighten."
+        case .dynamicSpeed:
+            "How many stops the intensity moves the top speed, slower when quiet and faster "
+                + "when loud."
+        case .dynamicDistance:
+            "How far quiet parts move the camera back; loud parts bring it close."
+        case .dynamicStreak:
+            "How many stops the intensity moves the streak length, longer when loud."
+        case .dynamicShocks:
+            "How much quiet parts weaken the onset shocks; at 1 a quiet part has none."
+        case .calmSlowing:
+            "How much a calm track slows everything: few onsets, no steady beat, quiet. At "
+                + "0.6 a fully calm track moves at 40% of the pace."
+        case .slowBody:
+            "How much of a calm track's slow body music that isn't calm takes: the flock's "
+                + "speed, the flow, the orbs, the shapes' spin and the camera's orbit slow, a "
+                + "look holds longer and changes more slowly, the camera's moves last longer, "
+                + "and the calm swarm, haze, slow trails and swimmers come in, while kicks, "
+                + "snares, colour, light, bursts and cuts keep the music's own pace, larger by "
+                + "Accent Lift. The director gives it to medium music and less of it to hard "
+                + "music, whole in a main part, more in a breakdown, less into a build and "
+                + "none at a drop, back over a few bars. 0 leaves the body's pace as it was."
+        case .accentLift:
+            "How much the accents gain while Slow Body slows the body, so they carry the "
+                + "pace: the kick's and snare's throws, the shocks, colour on hits, comets, "
+                + "sparkle, the piano's glints and bursts grow, and a hit's light a little. "
+                + "Nothing changes with Slow Body at 0 or at a drop."
+        case .partShare:
+            "How far the director reads the part playing rather than the whole track: how "
+                + "hard, fast and calm the music is now moves the looks' pace and ease, what the "
+                + "calm holds back, the light, the pump, Slow Body, the swimmers and the focal "
+                + "shell, over a bar at a section's start. The track's formations, palettes and "
+                + "drops stay its own. 0 reads the whole track alone."
+        case .pulseAnswer:
+            "While the map hears a sure sidechain, gate or tremolo, the body swells at its rate "
+                + "in place of the beat's breath; under a wobble or a Reese bass's beating the "
+                + "flow's strength swings with it. Deeper pulses answer more. 0 leaves them alone."
+        case .acidRise:
+            "As an acid line's filter opens, the flock brightens and more of it burns white, "
+                + "and it loosens again as the filter closes. A sweep up leads the rise a little. "
+                + "0 leaves the light alone."
+        case .swellAnswer:
+            "As a synth swells over seconds, the flock brightens, saturates and its edge "
+                + "hardens while the body draws in a little; as the swell falls they loosen. "
+                + "Drums and a steady loud passage don't count. 0 leaves swells unanswered."
+        case .spaceAnswer:
+            "A wet track, one with a long reverb, lengthens the streaks and slow trails, and a "
+                + "dry one shortens them, eased over a bar. It needs the track's map. "
+                + "0 leaves the trails alone."
+        case .crashAnswer:
+            "A crash washes the flock with light and lets the body out a little, fading as the "
+                + "cymbal rings out; a cymbal swell brightens the hats' sparkle into the next "
+                + "part. 0 leaves cymbals unanswered."
+        case .momentAnswer:
+            "The track's hardest hit throws and lights hardest, its quietest point stills and "
+                + "dims the body, a fill stutters pieces of it out, and a fake drop holds the "
+                + "build. It needs the track's map. 0 leaves these moments unanswered."
+        case .rhythmAnswer:
+            "Each part's rhythm shapes the background pulse: half time pulses every second "
+                + "beat, larger and slower, a break or tresillo pulses on its own hits, swung "
+                + "ones late, and a part with no beat lets the pulse go. It needs the track's map."
+        case .turnAnswer:
+            "Where the drums, bass or voice drop out or come back inside a part, the flock "
+                + "loosens, dims and drifts while they are gone and swells a little on the bar "
+                + "they return. It needs the track's map. 0 leaves these turns unanswered."
+        case .tomClapAnswer:
+            "Each tom throws a piece of the body, turning with its pitch, so a tom run rolls "
+                + "round. A clap flicks light across the body's edge in place of the snare's."
+        case .arcAnswer:
+            "The track's shape paces its plan: a ramp keeps its biggest looks for late, an "
+                + "arch for its peak, and an even track dwells longer. Dissonance leans to "
+                + "rougher looks, and moving chords change color more. It needs the track's map."
+        case .litShare:
+            "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
+                + "flock wider and the picture brightens, over tens of seconds, never at once."
+        case .focusHold:
+            "How far the director leans the picture toward somewhere to look: an even field "
+                + "of particles gathers its light (less of the frame kept lit, denser banks, "
+                + "less spread, a stronger pull to the orbs), and one small object alone opens "
+                + "up. It moves over seconds, never during a takeover, a drop or a burst. Needs "
+                + "the director; 0 leaves the picture as it was."
+        case .ambientWind:
+            "How hard a calm track's particles follow the haze: layers drifting past each "
+                + "other at different depths, and a cloud's slow curl. 0 turns it off."
+        case .hazeLayers:
+            "How many layers of haze lie across the flock, around which the count wanders."
+        case .ambientHold:
+            "The longest a calm track keeps one look before the director changes part of it. "
+                + "The hold itself wanders around this."
+        case .hazeBanks:
+            "How hard a calm track's haze gathers into banks: a few large dense places that "
+                + "slide and change over minutes, with thin veils between. 0 leaves it even."
+        case .cameraCuts:
+            "How often hard music's camera cuts, in one frame, to another side, height or "
+                + "distance on a phrase's downbeat: the chance a section's start cuts, half that "
+                + "a phrase's. Between cuts it pushes in slowly; music that doesn't cut swings in "
+                + "and out. 0 holds the camera to the drift alone."
+        case .cameraTurnCeiling:
+            "The fastest the camera turns on average over a bar, in radians a second: an eased "
+                + "move that would turn faster takes longer. Cuts aren't turns and don't count. "
+                + "The director lowers it on calm music and raises it a little on hard music."
+        case .cameraRollCeiling:
+            "The fastest calm music's camera rolls about its line of sight, in radians a "
+                + "second, as its slow path tilts the picture a few degrees either way. 0 keeps "
+                + "the picture level. The director lowers it on the calmest music."
+        case .cameraGlide:
+            "How long the view takes to catch up with what turns it, in seconds: the moves, a "
+                + "change of look's framing and a shape's pull toward its views all turn it as "
+                + "one, so two causes close together make one smooth turn, not two steps. Cuts "
+                + "stay instant. 0 turns the view at once, as before."
+        case .cameraPace:
+            "The least an ordinary eased camera move lasts, in seconds: a section's turn, a "
+                + "phrase's rotation and the return after a run of cuts. Cuts, a drop's move, "
+                + "an opening's moves and the beat-locked moves inside a run of cuts keep their "
+                + "length; the director lengthens it on calm music and in a breakdown and "
+                + "shortens it on hard music. 0 keeps the moves' own lengths."
+        case .insideNeedsForm:
+            "Keeps the camera out of a shape whose particles are a loose cloud round it, as a "
+                + "calm haze or a field takeover leaves it, so it shows whole with black round "
+                + "it and not as grain from edge to edge; a shape held firm still lets the "
+                + "camera in. On calm music the look round from inside stops at the haze's edge, "
+                + "and a view from outside is left to the fog count, so the haze can fill the "
+                + "frame. 0 lets the camera in as before."
+        case .cameraExplore:
+            "Now and then, outside hard music's runs of cuts, the camera glides into the "
+                + "middle of the shape and turns slowly about it for 16 to 32 seconds, its turn "
+                + "wandering through different ways, then turns back and glides out: a look "
+                + "round from inside. How far in it goes and how fast it turns; the director "
+                + "picks when. 0 never takes it."
+        case .melodyColor:
+            "The most times an hour the melody palette comes in: black and white with the "
+                + "few saturated streaks in the hue of the note the melody holds, once the note "
+                + "has stood out for a few seconds, and out when it no longer does. 0 never, the default: "
+                + "it follows a held tone, a drone or a bass note, more than a tune."
+        case .pianoNotes:
+            "How brightly a piano's struck notes light the flock: each note lights and gently "
+                + "pushes the particles at its own place, low keys left and high keys right, as "
+                + "bright as it was struck, fading as it decays. Only while the track sounds like "
+                + "a piano. 0 turns it off."
+        case .pianoAnswers:
+            "What a piano's note does to the form at its place. At 1 each look draws, from what "
+                + "suits its shape, two of four answers that its notes take in turn: a rounded "
+                + "swell of the surface, a punch outward that throws a small plume and falls "
+                + "back, a pulse that runs along the form's strands, and a press on the form's "
+                + "side from the side its key sits on, each lit a little; a loose look takes the "
+                + "press and the glint. At 0 every note is a glint, a lit place the flock parts "
+                + "around, as before."
+        case .ambientFade:
+            "How long a calm track's change of look takes to fade in."
+        case .slowDrift:
+            "How far the slow values wander over minutes: the haze's way and layers, the "
+                + "trails, the tracers and the hold. 0 holds them at their middles."
+        case .calmLightCeiling:
+            "The most a calm track's light is raised, in stops, its own lift and that of a "
+                + "frame pushed wide or short of its lit share together."
+        default: preconditionFailure("\(self) has its help in `help`")
+        }
+    }
+}
