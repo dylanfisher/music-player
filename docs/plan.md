@@ -474,14 +474,15 @@ landed, item by item, with its measurements and the owner's notes in full, is in
 [plan-archive.md](plan-archive.md#99-the-plan-as-it-stood-on-2026-12-19), with the finished
 parts before it; the ADRs in `docs/decisions/` hold each decision. Item numbers below are the
 build order's, which commits and ADRs cite. The full gate last passed end to end at 0e06f3ce
-(2026-12-15). The last soak on `mbp2021` was at 3d5b41c2; the two camera fixes after it
-(057db98b, c1ef1f94) have had none.
+(2026-12-15). The last soak on `mbp2021` was at 580818e4, with the camera fixes, Local Order and
+the test scenes in: the kernel switch 5 of 5, `VisualizerTests` 473 with 5 known issues,
+`VisualizerCorpusTests` 110 of 110.
 
 **What remains, in order.** Each entry can be built without the owner unless it says otherwise.
 The order puts what the owner has asked for most recently or most often first, then what costs
 every landing, then leftovers by how much picture they buy, and the landing last.
 
-1. **Soak the tip on `mbp2021`**, first thing on a resume: it covers the camera fixes.
+1. **Soak the tip on `mbp2021`**: done at 580818e4 (above). Soak again after each batch lands.
 2. **Populations** (item 28; the owner chose to build it, 2026-12-19). Bass, voice and drums
    each as a population with a centre the music moves. On `spike/populations-2` (11c31342; page
    `docs/visualizer-spike-populations.md` there): the populations part into two or three
