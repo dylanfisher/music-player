@@ -72,6 +72,10 @@ extension Tune {
                 + "disorder is above 0. Over 0, aligned streams grow restless and loose "
                 + "patches calm, so order forms and dissolves in places; under 0, streams "
                 + "freeze and the seams between them boil."
+        case .flockOrder:
+            "Puts the flock where it tips between ordered streams and a boil: the alignment is "
+                + "raised and the noise set to the measured edge, so bodies form, merge and "
+                + "split. The director then moves Local order by the part. 0 is the flock as before."
         case .holdRange:
             "How far around itself a particle sees the flock it is drawn back to, in the "
                 + "sphere's radii: short splits the body into lobes, long holds it as one."

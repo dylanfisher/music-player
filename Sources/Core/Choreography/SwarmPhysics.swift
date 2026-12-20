@@ -70,6 +70,9 @@ package struct SwarmPhysics {
         /// about a circle of its own, which disorders the flock without spreading it, for hard
         /// music, where a wandering heading walks it apart.
         package var circling: Float = 0
+        /// Local Order as the mood sets it in the track's range, -2 to 2, eased, which the
+        /// director gives only under Flock Order (`FlockOrder.localOrder`).
+        package var localOrder: Float = 0
         package var mood = Mood.main
 
         package static let neutral = Frame()
@@ -82,7 +85,7 @@ package struct SwarmPhysics {
                 noise: easeIn(noise), alignment: easeIn(alignment), slimeSeconds: slimeSeconds,
                 slime: easeIn(slime), cells: easeIn(cells), gravity: easeIn(gravity),
                 wave: easeIn(wave), species: species * fade, circling: circling * fade,
-                mood: mood)
+                localOrder: localOrder * fade, mood: mood)
         }
     }
 
@@ -193,6 +196,9 @@ package struct SwarmPhysics {
         if mood == .main { aim = aim.toward(.calm, Self.carried(moment)) }
         // With nothing playing the physics rests at the transition.
         if moment.isIdle { aim = Mood.main.target }
+        aim.localOrder = FlockOrder.localOrder(
+            unit: FlockOrder.localOrder(moment.isIdle ? .main : mood), hardness: moment.hardness,
+            calm: moment.calm)
         let share = SongCues.share(
             moment.dt, max(Self.easeBeats * moment.beatSeconds, Self.easeLeast))
         frame.noise += (aim.noise - frame.noise) * share
@@ -204,6 +210,7 @@ package struct SwarmPhysics {
         frame.wave += (aim.wave - frame.wave) * share
         frame.species += (aim.species - frame.species) * share
         frame.circling += (aim.circling - frame.circling) * share
+        frame.localOrder += (aim.localOrder - frame.localOrder) * share
         frame.mood = mood
         return frame
     }

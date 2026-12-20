@@ -14,7 +14,7 @@ package enum Tune: String, CaseIterable {
     // The flock.
     case alignment, cohesion, separation, crowdDensity, flowStrength, flowSpeed, flowScale
     case centerPull, boundPull, topSpeed, lowestSpeed, headroom, speedKnee, forceScale, levelPace,
-        speedSpread, selfHeld, holdRange, localOrder
+        speedSpread, selfHeld, holdRange, localOrder, flockOrder
     // The swarm's own physics (ADR 0259).
     case swarmJitter, slimeTrails, cellEscape, cellBranch, cellExplode, speciesLife, speciesBands
     case planetGravity, populations
@@ -216,6 +216,10 @@ package enum Tune: String, CaseIterable {
         // flock is not in one state everywhere. Over 0, aligned patches grow restless and
         // loose ones calm; under 0, order feeds itself. 0 is the one noise for all, as before.
         case .localOrder: Self.number("Local order", .flock, -2...2, 0)
+        // How far the flock is put at its transition between a stream and a boil, the
+        // alignment raised and the noise set from `FlockTransition` (`FlockOrder`); the
+        // director then moves Local Order by the part. 0 is the flock as before.
+        case .flockOrder: Self.number("Flock order", .flock, 0...1, 0)
         case .topSpeed: Self.number("Top speed", .flock, 0.05...2, 0.45, "u/s")
         case .lowestSpeed: Self.number("Lowest speed", .flock, 0...1, 0.15, "u/s")
         // The soft limits' highest ceiling, times the top speed, and the speed the fast few's

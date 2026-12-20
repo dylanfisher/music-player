@@ -51,6 +51,8 @@ package struct Direction: Equatable {
     package var planetGravity: Float
     package var excitationWaves: Float
     package var speciesLife: Float
+    /// Local Order, the panel's but under Flock Order, where the mood moves it (ADR 0469).
+    package var localOrder: Float
     /// The orbs the look asks for, which `Orbs` fades to rather than taking at once, so it
     /// isn't one of the values the panel's markers follow.
     package var orbCount: Float
@@ -236,6 +238,7 @@ package struct Direction: Equatable {
         excitationWaves = base.float(.excitationWaves)
         // The species come in only where the director lets them, so they start at none.
         speciesLife = 0
+        localOrder = base.float(.localOrder)
         orbCount = base.float(.orbCount)
         orchestrated = ParameterOrchestrator.Values(base: base)
     }
@@ -279,6 +282,7 @@ package struct Direction: Equatable {
         case .planetGravity: kept(planetGravity, in: tune)
         case .excitationWaves: kept(excitationWaves, in: tune)
         case .speciesLife: kept(speciesLife, in: tune)
+        case .localOrder: localOrder
         case .populations: kept(populations.share, in: tune)
         case .flashTravel: kept(flash.level, in: tune)
         case .swimmersJoin: kept(swimmers.join, in: tune)
@@ -304,6 +308,9 @@ package struct Direction: Equatable {
         excitationWaves = kept(base.float(.excitationWaves) * swarm.wave, in: .excitationWaves)
         speciesLife =
             speciesAllowed ? kept(base.float(.speciesLife) * swarm.species, in: .speciesLife) : 0
+        localOrder = FlockOrder.localOrder(
+            panel: base.float(.localOrder), directed: swarm.localOrder,
+            lever: base.float(.flockOrder))
     }
 
     /// The trail values are the panel's times the track's gradation, which can pass the row's

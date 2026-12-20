@@ -1,0 +1,70 @@
+# 0469. A flock at its transition: Local Order and Flock Order
+
+- **Date:** 2026-12-20
+- **Status:** accepted, built off by default (Local order 0, Flock order 0) for the owner to try
+
+## Context
+
+Almost every lever is one number for the whole flock, so the flock is in one state
+everywhere. The owner liked bodies that form, merge and split (round 5, plan entry 6), in
+frames where the alignment was far above the panel's 0.09. The Local Order spike measured that
+at the panel's alignment the flock never orders at any noise: the transition between a stream
+and a boil exists only from an alignment of about 8, and only there does a local rule decide
+which side a patch falls on.
+
+## Decision
+
+**Local order** (Flock, -2 to 2, 0): each particle's noise scaled by how well its cell agrees
+on a heading, read from the density grid the steer already samples, no new pass. Over 0 an
+ordered patch gets more noise and a loose one less; under 0 the reverse. **Test scenes** in
+the panel's Actions (Bare Field, Flock and Noise, Flow Alone) load over the defaults as a
+preset does, keeping the structural values but the audio, with the director, audio, orbs'
+forces and orbit off and each particle coloured by its heading.
+
+**The transition, measured** (`FlockTransition`, from `FlockTransitionTable`): the noise at
+which the Flock and Noise scene's cells score 0.5, one bisection of six 600-frame runs a point.
+
+| alignment | 32,768 | 262,144 | 32,768, flow | 262,144, flow |
+|---|---|---|---|---|
+| 2 | 0.031 | 0.059 | 0.147 | 0.160 |
+| 8 | 0.174 | 0.223 | 0.263 | 0.286 |
+| 30 | 0.554 | 0.711 | 0.602 | 0.772 |
+
+Read between points on a log scale of alignment and count, straight in the flow (0 to its
+default 1.512), held at the ends, and falling to 0 under alignment 2.
+
+**Flock order** (Flock, 0 to 1, 0), in the renderer after the swarm's values (`FlockOrder`):
+the steer's alignment is moved the lever's share of the way up to 8, before the mood's
+multiplier, and its noise the lever's share of the way to the table's noise for the
+resulting alignment times the mood's share of the transition (`SwarmPhysics`' noise, 1 at it),
+which is held to 0.6 to 1.6. A noise of 0 stays 0. Only the steer's two numbers change; the
+flock's own forces do the rest (rule 17).
+
+**The director** (rule 7) moves Local order only under Flock order: the mood sets -1 to 1
+(build -1, drop 0, main 0.3, breakdown 0.8, calm 1), widened under 0 by hardness to -2 and
+over 0 by calm to 2, eased over two beats; the panel's value is moved the lever's share of
+the way to it, and the row's marker shows it. Flock order itself is the owner's to set while
+he tries it, so the director leaves it fixed.
+
+## Alternatives considered
+
+- **Raise the looks' alignment and make the moods' noise of 1 the measured transition by
+  default** (entry 6, step 3 as planned): it changes every track's picture before the owner
+  has seen it. The lever does the same and can become the default.
+- **The cap's place**: without it a build (noise share 0.15 at six times the alignment) locks
+  the flock into one stream and a breakdown (2.5) boils past the transition.
+- **Lifting in the steer kernel**: a branch there can change rounding at 0 (ADR 0378); the
+  uniforms are moved in Swift and the kernel is unchanged.
+
+## Consequences
+
+- At Flock order 0 the uniforms are those of before: `BoundOutlineHash` (16k particles, 600
+  directed frames, calm and hard) matched the phase tip bit for bit.
+- With Flock order at 1 by default, `hardTechnoStaysTightWithoutCollapsing` (22 cases) and
+  `SphereGiveTests` passed: the cap is `FlockOrder.shares` and `FlockOrder.alignment`.
+- At the panel's alignment the Flock and Noise scene's cells score 0.16 (spread 0.07) at 0
+  and 0.48 (spread 0.17) at 1.
+- The Swarm Jitter and Alignment rows' markers don't show the lifted values.
+- Measured with the director off, at Force Scale 1, on one Mac; the app's 2M tier reads the
+  262,144 row. Order against the flow (entry 6, step 4) is not built: with the flow on, the
+  cells read as ordered by the current, so the flow's rows are higher.

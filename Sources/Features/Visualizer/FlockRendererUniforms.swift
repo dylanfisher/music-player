@@ -385,6 +385,7 @@ extension FlockRenderer {
         uniforms.snarePart = snareThrow.partLane
         encodeBuild(&uniforms, direction, dt: dt, up: pose.camera.up)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
+        encodeFlockOrder(&uniforms, t: t)
         uniforms.shapeKinds = look.shape.shapes.kinds
         let shapeWeights =
             look.shape.shapes.weights * t.float(.formationPull) * ambience.formationPull

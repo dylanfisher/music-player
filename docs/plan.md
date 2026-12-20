@@ -685,21 +685,34 @@ every landing, then leftovers by how much picture they buy, and the landing last
       Scale 1 and at a calm track's, with the flow off and on. The result is the noise at
       which the cells score 0.5 for a given alignment, as a small table or a fit, defined once
       (principle 1).
+      Built (ADR 0469): `FlockTransition`, measured at 32,768 and 262,144 particles, flow off
+      and at its default, alignments 2, 8 and 30 (noise 0.031 to 0.772); `FlockOrderMeasure`
+      holds the cells' measure. Left: Force Scale and a calm track's, the 2M tier, and the
+      corpus tool calling the helper.
    3. **Put the flock at it.** Raise the alignment the looks use to where a transition
       exists (the gene's range, the promoted looks' values, the moods' multipliers), and make
       `SwarmPhysics`'s noise of 1 mean the measured transition. This changes the default
       picture, so the ADR says what changed (rule 2) and the stills are judged before and
       after on a calm, a hard and two middle tracks; fog and lit share no worse. If streams
       everywhere read as drawn, stop here and keep the lever for the scenes alone.
+      Built as a lever, not the default (ADR 0469): Flock Order, 0 to 1, raises the alignment
+      toward 8 and sets the noise from the table times the mood's share, held to 0.6 to 1.6;
+      0 matches the tip bit for bit. At 1 the scene at the panel's alignment scores 0.48 from
+      0.16. Left: stills on a calm, a hard and two middle tracks, fog and lit share, frame time,
+      and the owner's try before it becomes the default.
    4. **Order against the flow.** With the flow on, every cell reads as ordered. Try the
       cell's mean against the mean of a wider neighbourhood (a mip of the same grid, as
       Self-held reads), so a stream inside a current still counts; keep whichever measure
       separates the scenes' stream from their boil with the flow on.
+      Not built.
    5. **The director directs it** (rule 7): Local Order as a value the mood sets inside a range
       the track's character gives, eased, with its marker on the row through
       `Direction.value(of:)`. A first table to judge, not a decision: a build under 0 so
       streams lock before the drop, a breakdown and a calm part over 0, a drop near 0. Not a
       look gene until the owner has tried it live, as Self-held.
+      Built (ADR 0469), under Flock Order only: build -1, drop 0, main 0.3, breakdown 0.8,
+      calm 1, widened under 0 by hardness and over 0 by calm to ±2, eased over two beats.
+      Left: judging the table on the owner's three moments.
 
    Tests, as light as the other slices: the scenes' test that each loads with the director
    off, and `localOrderTipsTheFlockScene` (both on the spike, 5 s together); the exact-match
