@@ -123,7 +123,7 @@ package struct Director {
     /// The 16 beats after a drop's burst, where the bass pushes harder (ADR 0413).
     var afterDrop = AfterDrop()
     /// How much of Slow Body's share the part of the track takes, eased (plan item 29).
-    var bodyWhen = BodyWhen()
+    var bodyWhen = BodyWhen(), crashAnswer = CrashAnswer()
     var style = EvolvingStyle(), synthSwell = SwellAnswer(), spaceAnswer = SpaceAnswer()
     /// The mids and highs, eased.
     private(set) var mids = Eased(0)
@@ -994,7 +994,7 @@ package struct Director {
             &direction, kickFires: kickFires, features: features, beat: beat, dt: dt, base: base)
         stepRise(&direction, base: base, dt: dt, beat: beat)
         stepBreath(&direction, base: base, dt: dt, beat: beat, gridded: grid != nil)
-        stepAnswers(&direction, features, at: planning ? mappedPosition : nil, base, dt)
+        stepAnswers(&direction, features, live, at: planning ? mappedPosition : nil, base, dt)
         return focused(direction, base: base, dt: dt)
     }
 }

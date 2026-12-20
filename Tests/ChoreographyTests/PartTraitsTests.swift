@@ -113,6 +113,7 @@ extension TuningValues {
             .replacing(", formVariety: 0.0", with: "")
             .replacing(", swell: 0.0", with: "")
             .replacing(", space: 0.0", with: "")
+            .replacing(", crash: 0.0", with: "")
             // Local Order as the mood sets it reaches nothing under Flock Order at 0 (ADR 0469).
             .replacing(/, localOrder: [-0-9.e]+/, with: "")
     }

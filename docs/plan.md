@@ -898,6 +898,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
       `dissonance`, `chordChangesPerBar` and `loudnessRangeDB`, still unread.
     - More drum kinds: the crash and the cymbal swell (a long bright decay, a release),
       toms (pitched low hits, often in a fill), and the clap apart from the snare.
+      Built: Crash Answer (ADR 0471), default 0: `CymbalReading` reads a crash and a swell
+      live from the bands, the map's cymbal score a prior; light, white and a gentle build
+      release follow the crash's decay, and a swell brightens the hats' sparkle. Left: toms
+      and the clap; a crash on a section's first beat isn't weighed; the release throws the
+      whole body, not only its outer shell; unchecked on real tracks.
     - Brightness over a section: the spectral centroid followed across it, which only
       `MomentFinder` computes now, so a filter opening through a build reads apart from a
       riser.

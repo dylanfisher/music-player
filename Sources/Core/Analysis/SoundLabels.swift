@@ -20,7 +20,7 @@ package enum SoundLabels {
             "whistling", "yodeling",
             "piano", "electric_piano", "synthesizer", "hammond_organ", "organ", "electric_guitar",
             "acoustic_guitar", "bass_guitar", "double_bass", "drum_kit", "bass_drum", "snare_drum",
-            "hi_hat", "cymbal", "tabla", "violin_fiddle", "cello", "orchestra", "brass_instrument",
+            "hi_hat", cymbal, "tabla", "violin_fiddle", "cello", "orchestra", "brass_instrument",
             "saxophone", "flute", "harp", "sitar", "steelpan", "vibraphone", "marimba_xylophone",
             "timpani", "gong", "theremin",
             "applause", "cheering", "crowd", "booing", "laughter",
@@ -29,13 +29,15 @@ package enum SoundLabels {
         ]
     /// The groups of labels the reading by kind counts (99v0d, ADR 0311), each heard where
     /// any of its labels is.
-    package static let drums = ["drum_kit", "bass_drum", "snare_drum", "hi_hat", "cymbal"]
+    package static let drums = ["drum_kit", "bass_drum", "snare_drum", "hi_hat", cymbal]
     package static let strings = ["orchestra", "violin_fiddle", "cello", "timpani", "harp"]
     package static let jazzBand = ["saxophone", "brass_instrument", "double_bass", "vibraphone"]
     package static let crowd = ["applause", "cheering", "crowd"]
     package static let piano = ["piano"]
     package static let electricGuitar = ["electric_guitar"]
     package static let synthesizer = ["synthesizer"]
+    /// The crash and ride, which the director's crash reading takes as a prior (ADR 0471).
+    package static let cymbal = "cymbal"
     /// The label every second of a track holds.
     package static let music = "music"
     /// The score from which a label counts as heard: over it, the voice labels read a voice in

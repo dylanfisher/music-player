@@ -319,6 +319,10 @@ extension Tune {
             "A wet track, one with a long reverb, lengthens the streaks and slow trails, and a "
                 + "dry one shortens them, eased over a bar. It needs the track's map. "
                 + "0 leaves the trails alone."
+        case .crashAnswer:
+            "A crash washes the flock with light and lets the body out a little, fading as the "
+                + "cymbal rings out; a cymbal swell brightens the hats' sparkle into the next "
+                + "part. 0 leaves cymbals unanswered."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

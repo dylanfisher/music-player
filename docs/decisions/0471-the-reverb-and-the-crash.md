@@ -19,6 +19,17 @@ over a bar, it scales the streaks' length, the slow trails' length and the speed
 at by up to 0.7 octaves each way, each clamped to its range. The map holds the reverb once per
 track, so the answer is per track: a dry verse opening into a wet chorus doesn't show yet.
 
+**Crash Answer** (default 0). No tracker read a cymbal, so `CymbalReading` reads one from the
+live bands, before the director eases them. A crash: the highs (3.3 kHz up) at least 0.25 and
+the mids at least 0.1 over their resting level, which sits under the hits, and at 0.35 s the
+highs' lowest since the peak still holds 0.6 of the rise; the map's `cymbal` score at that
+second moves the 0.6 by up to 0.15 either way. It rings while the highs hold a tenth of the
+rise, its level following them down. A swell: the highs' floor climbing 0.04 to 0.5 a second,
+whole after 3 s. `CrashAnswer` lifts the light up to 1.6 times and the whiteness by 0.25 and
+throws the body out through the build's release (`BuildRise.release`, each particle its own
+strength, never one sheet), at a quarter of a drop's, the larger of it and a drop's; a swell
+raises the hats' sparkle's light up to 2.5 times. No camera move.
+
 ## Alternatives considered
 
 - **A reverb per section stored in the map** — rejected for now: stored maps have one shape,
@@ -27,9 +38,17 @@ track, so the answer is per track: a dry verse opening into a wet chorus doesn't
   hides any tail under about 0.7 s, so it would only tell wet from very wet.
 - **The hits' own afterglow** (the sparkle's and the wave's fades) — left: they are the
   renderer's constants, and this slice stays in `Choreography`.
+- **A crash from the hat tracker's hits** — rejected: a hat and a crash both rise in the highs;
+  only the decay tells them apart, and the bands carry it.
+- **A force on the outer shell alone** — not built: a new steer pass and a GPU proof; the
+  release's per-particle throw was already there.
 
 ## Consequences
 
 - On a hard track the streaks often sit at their longest already, so a wet one lengthens
   them little there; the slow trails and the dry side show more.
-- The constants are set on generated maps only; unchecked on real maps.
+- A crash is answered 0.35 s after it strikes, so the light comes late on a drop's hit;
+  the drop's own burst covers that hit.
+- A swell under 16th hats may not read: the floor follows the troughs between them.
+- Toms and the clap are left for later. The constants are set on generated maps and
+  features only; unchecked on real tracks.
