@@ -13,6 +13,13 @@ package struct DrumReading: Sendable, Equatable {
     /// sure, the kick at once.
     package var snareLateSeconds: Float = 0
     package var hatLateSeconds: Float = 0
+    /// A tom's strength, 0 for none, its pitch in Hz and its step in semitones from the last
+    /// tom of its run, 0 for a run's first; and a clap's strength, 0 for none
+    /// (`TomClapTracker`, ADR 0475). Each is reported once judged, a tom about 0.1 s late.
+    package var tom: Float = 0
+    var tomPitchHz: Float = 0
+    package var tomStep: Float = 0
+    package var clap: Float = 0
 
     /// A hit this sure is heard as one: the reading sheet's lane and the picture's per-hit
     /// figure count it. The snare's most is 0.5, so a hit needs less.
@@ -23,13 +30,15 @@ package struct DrumReading: Sendable, Equatable {
 
     /// The stronger of each hit here and in `other`: the hits of several hops heard at once.
     func merged(with other: DrumReading) -> DrumReading {
-        DrumReading(
+        let stronger = other.tom > tom ? other : self
+        return DrumReading(
             kick: max(kick, other.kick), snare: max(snare, other.snare), hat: max(hat, other.hat),
             kickConfidence: max(kickConfidence, other.kickConfidence),
             snareConfidence: max(snareConfidence, other.snareConfidence),
             hatConfidence: max(hatConfidence, other.hatConfidence),
             snareLateSeconds: max(snareLateSeconds, other.snareLateSeconds),
-            hatLateSeconds: max(hatLateSeconds, other.hatLateSeconds))
+            hatLateSeconds: max(hatLateSeconds, other.hatLateSeconds), tom: stronger.tom,
+            tomPitchHz: stronger.tomPitchHz, tomStep: stronger.tomStep, clap: max(clap, other.clap))
     }
 }
 

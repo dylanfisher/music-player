@@ -335,6 +335,10 @@ extension Tune {
             "Where the drums, bass or voice drop out or come back inside a part, the flock "
                 + "loosens, dims and drifts while they are gone and swells a little on the bar "
                 + "they return. It needs the track's map. 0 leaves these turns unanswered."
+        case .tomClapAnswer:
+            "Each tom throws a piece of the body, the way turning round as a fill steps down "
+                + "or up in pitch, so a tom run rolls through the body. A clap flicks light "
+                + "across the body's edge in place of the snare's scatter. 0 leaves them alone."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

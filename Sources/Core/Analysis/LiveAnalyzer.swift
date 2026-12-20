@@ -124,6 +124,7 @@ package final class LiveAnalyzer {
     private var melodyTracker = MelodyTracker(rateHz: 44_100)
     private var sweepTracker = SweepTracker(rateHz: 44_100)
     private var drumTracker = DrumTracker(rateHz: 44_100)
+    private var tomClapTracker = TomClapTracker(rateHz: 44_100)
     private var window = [Float](repeating: 0, count: points)
     private var leftWindow = [Float](repeating: 0, count: points)
     private var rightWindow = [Float](repeating: 0, count: points)
@@ -354,6 +355,7 @@ package final class LiveAnalyzer {
         melodyTracker = MelodyTracker(rateHz: rate)
         sweepTracker = SweepTracker(rateHz: rate)
         drumTracker = DrumTracker(rateHz: rate)
+        tomClapTracker = TomClapTracker(rateHz: rate)
         drumSplit =
             splitsDrums
             ? SpectrumSplit(
@@ -443,10 +445,16 @@ package final class LiveAnalyzer {
             }
             if runsTrackers {
                 // Each hit is held until the caller reads: one call's hops are read once.
-                features.drums = features.drums.merged(
-                    with: drumTracker.advance(
-                        spectrum: drums, fullScalePower: fft.fullScalePower,
-                        hat: accentTracker.features.hiHatPulse == 1))
+                var reading = drumTracker.advance(
+                    spectrum: drums, fullScalePower: fft.fullScalePower,
+                    hat: accentTracker.features.hiHatPulse == 1)
+                window.withUnsafeBufferPointer { window in
+                    tomClapTracker.advance(
+                        samples: UnsafeBufferPointer(
+                            rebasing: window[(Self.points - Self.hopSamples)...]),
+                        spectrum: drums, fullScalePower: fft.fullScalePower, into: &reading)
+                }
+                features.drums = features.drums.merged(with: reading)
             }
         }
         features.vocal = vocalDetector.features

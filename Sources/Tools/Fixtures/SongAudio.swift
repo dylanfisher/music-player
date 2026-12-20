@@ -55,6 +55,30 @@ struct SongAudio {
         self.random = random
     }
 
+    /// A tom: a sine at `hz`, sagging a little in pitch as it rings, under a slow decay and a
+    /// 2 ms attack.
+    mutating func tom(at seconds: Double, hz: Double, gain: Double) {
+        add(at: seconds, length: 1.2) { t in
+            let phase = 2 * .pi * hz * (t - 0.05 * 0.1 * (1 - exp(-t / 0.1)))
+            return gain * min(t / 0.002, 1) * exp(-t / 0.3) * sin(phase)
+        }
+    }
+
+    /// A clap: three bursts of noise 10 ms apart, differenced so it has little low body, the
+    /// last ringing on.
+    mutating func clap(at seconds: Double, gain: Double) {
+        var last = 0.0
+        var random = random
+        add(at: seconds, length: 0.25) { t in
+            let noise = Double.random(in: -1...1, using: &random)
+            defer { last = noise }
+            let flam = min(Int(t / 0.01), 2)
+            let since = t - Double(flam) * 0.01
+            return gain * exp(-since / (flam == 2 ? 0.05 : 0.002)) * (noise - last) / 2
+        }
+        self.random = random
+    }
+
     /// A held tone, faded in and out over 10 ms so it gives no onset.
     mutating func tone(_ hz: Double, from start: Double, to end: Double, gain: Double) {
         add(at: start, length: end - start) { t in

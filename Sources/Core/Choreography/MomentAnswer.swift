@@ -185,7 +185,10 @@ extension Director {
         }
         if answer.fill > 0 {
             direction.snarePart = MomentAnswer.part(direction.snarePart, progress: answer.fill)
-            if answer.stutter != 0, !calmed, direction.snareTwist == 0 {
+            // Toms running in the fill throw on their own times in place of its beats.
+            if answer.stutter != 0, !calmed, direction.snareTwist == 0,
+                !heardSnare.tomClap.rolling
+            {
                 direction.snareTwist =
                     answer.stutter
                     * KickWave.size(
