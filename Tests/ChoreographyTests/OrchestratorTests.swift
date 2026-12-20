@@ -247,9 +247,12 @@ import Testing
         #expect(spread < 0.01, "\(spread)")
     }
 
-    /// The kick's levers (ADR 0459) reach their range's top in a hard, sparse drop and stay at
-    /// or under the panel's value on calm music. Fails if the director holds a kick lever
-    /// under its top on hard music, or lifts it over the panel's value on calm music.
+    /// The kick's levers (ADR 0459) reach toward their range's top in a hard, sparse drop and
+    /// stay at or under the panel's value on calm music: the throw and the lone kick to the
+    /// top, the hardness and the thump as far as the sphere's clump bound lets the defaults
+    /// stand (`SphereGiveTests`; the amended ADR, the owner's to raise). Fails if the director
+    /// holds a kick lever under that share on hard music, or lifts it over the panel's value
+    /// on calm music.
     @Test func theKicksLeversReachTheirTopsOnHardMusicOnly() {
         let tunes: [Tune] = [.kickThrow, .loneKick, .kickHardness, .thump]
         func most(calm: Float, hardness: Float, kind: SongSection.Kind?) -> [Tune: Float] {
@@ -269,9 +272,12 @@ import Testing
         }
         let hard = most(calm: 0, hardness: 1, kind: .drop)
         let calm = most(calm: 1, hardness: 0, kind: nil)
+        let reach: [Tune: Float] = [
+            .kickThrow: 0.95, .loneKick: 0.95, .kickHardness: 0.85, .thump: 0.65,
+        ]
         for tune in tunes {
             let top = Float(tune.range.upperBound)
-            #expect(hard[tune]! >= 0.95 * top, "\(tune.rawValue) hard \(hard[tune]!)")
+            #expect(hard[tune]! >= reach[tune]! * top, "\(tune.rawValue) hard \(hard[tune]!)")
             #expect(
                 calm[tune]! <= Float(tune.defaultValue), "\(tune.rawValue) calm \(calm[tune]!)")
         }
