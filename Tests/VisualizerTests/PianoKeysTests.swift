@@ -53,6 +53,8 @@ import simd
             // Seed 1's look has swimmers; coupled, they gather into the field and change who
             // lies at the key's place (ADR 0440). `SwimmersFeelTests` lights them.
             renderer.tuning[.swimmersFeel] = 0
+            // The whole track's traits, which the brightness was measured on (ADR 0461).
+            renderer.tuning[.partShare] = 0
             // A field fills the frame, so the key's place has particles to light whatever
             // look the seed would pick.
             renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .field)!)

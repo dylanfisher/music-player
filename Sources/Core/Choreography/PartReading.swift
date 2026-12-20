@@ -6,8 +6,8 @@ import Foundation
 /// the kick drum kicks in". The part's energy is its map section's intensity, held down while
 /// the drums' layer is well under its usual strength, so a main part that the mix already
 /// reads as intense counts once the kick is in; with no map, the director's own intensity
-/// over its last 3 s. Only the camera's tier reads it so far; plan entry 4 moves the other
-/// readers of the track's hardness, calm and pace onto it. Values in, values out.
+/// over its last 3 s. The camera's tier reads it; the rest of the director reads the part's
+/// traits (`PartTraits`, ADR 0461), whose section shifts are made here. Values in, values out.
 struct PartReading {
     /// The energy under which the part counts as none of the track's hardness, and over which
     /// as all of it.

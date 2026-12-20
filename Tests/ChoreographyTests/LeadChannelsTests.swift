@@ -211,7 +211,7 @@ import Testing
     @Test func theLayersLeadingTheOrbsHoldTheirValues() throws {
         var director = Director(seed: 3)
         director.startTrack(nil, seed: 3)
-        LeadVoiceTests.play(&director, to: 20, heard: DirectorTests.hard)
+        LeadVoiceTests.play(&director, to: 20, base: .trackOnly, heard: DirectorTests.hard)
         try #require(director.leadVoice.lead(of: .orbs) == .layers)
         let holds = director.leadChannels.holds
         let lane = try #require(ParameterOrchestrator.Holds.tunes.firstIndex(of: .pathRadius))

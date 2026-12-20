@@ -258,7 +258,7 @@ import simd
 
     /// Hard music leaves no trail and gets no haze; calm music's trails come in slowly.
     @Test func aHardSignalGetsNoTrailAndACalmOneDoes() {
-        var old = TuningValues()
+        var old = TuningValues.trackOnly
         old[.trailVariety] = 0
         old[.fieldTakeovers] = 0
         let hard = Self.direct(90, base: old, source: DirectorTests.hard).frames

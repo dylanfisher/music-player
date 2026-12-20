@@ -64,7 +64,7 @@ import simd
     /// voice of 0, the hue as it was before the lead voice.
     @Test func aFrameWithNoPianoIsUnchanged() {
         let notes: [Float] = [69, 71, 72, 76, 74]
-        var base = TuningValues()
+        var base = TuningValues.trackOnly
         base[.leadVoice] = 0
         let frames = DirectorTests.run(seconds: 24, base: base, director: Director(seed: 7)) {
             seconds in

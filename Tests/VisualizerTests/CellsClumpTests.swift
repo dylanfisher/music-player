@@ -44,6 +44,8 @@ import simd
         renderer.follow(track: VisualizedTrack(title: "Calm", artist: nil, genre: nil), seed: 5)
         var tuning = TuningValues()
         tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        // The whole track's calm, which the clumping was measured on (ADR 0461).
+        tuning[.partShare] = 0
         renderer.tuning = tuning
         var clumping: [Float] = []
         var contrast: [Float] = []

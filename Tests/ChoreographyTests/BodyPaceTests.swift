@@ -68,7 +68,7 @@ import Testing
     }
 
     static func tuned(_ lever: Float, accents: Float = 0.5) -> TuningValues {
-        var base = TuningValues()
+        var base = TuningValues.trackOnly
         base[.slowBody] = Double(lever)
         base[.accentLift] = Double(accents)
         return base

@@ -121,6 +121,8 @@ package struct SongPlan {
     package let traits: TrackCharacter.Traits
     /// The drums' usual strength, which a part is read against (`PartReading.usualDrums`).
     let usualDrums: Float?
+    /// Each section's traits as a shift from the track's (`PartReading.shifts(in:)`, ADR 0461).
+    let partShifts: [TrackCharacter.Traits]
     /// The deep map's phrases, where its bars are sure; nil where the director counts its own.
     package let phrases: Phrases?
     /// Where each section's look changes on sure bars: its start, or the deep map's change
@@ -205,6 +207,7 @@ package struct SongPlan {
         }
         range = map.mixRange
         usualDrums = PartReading.usualDrums(in: map)
+        partShifts = PartReading.shifts(in: map)
         let character = map.character
         traits = TrackCharacter.Traits(
             hardness: character.hardness, pace: character.pace, drops: character.drops,
@@ -364,15 +367,18 @@ package struct SongPlan {
     /// vouches for: in a track with drops, in an intense drop or main part, away from every
     /// planned event and fake drop. In a track with none, the map may have missed one, so a
     /// return that comes near the top, in an intense part of a track the map doesn't call
-    /// calm, still bursts.
-    func allowsLiveBurst(at seconds: Double, fast: Float) -> Bool {
-        let section = map.sections[sectionIndex(at: seconds)]
+    /// calm, still bursts: the calm of the part, `part` of the way from the track's (ADR 0461).
+    /// The director logs one it holds back, at most once a burst's spacing.
+    func allowsLiveBurst(at seconds: Double, fast: Float, part: Float = 0) -> Bool {
+        let index = sectionIndex(at: seconds)
+        let section = map.sections[index]
         let away = self.seconds(ofBeats: Self.liveBurstBeats)
         guard section.intensity >= Self.liveBurstIntensity,
             !(events + fakes).contains(where: { abs($0.seconds - seconds) < away })
         else { return false }
         guard events.contains(where: \.isDrop) else {
-            return traits.calm < LookDirector.calmLooks && fast >= Self.strongReturn
+            let calm = traits.mixed(with: traits.shifted(partShifts[index]), part).calm
+            return calm < LookDirector.calmLooks && fast >= Self.strongReturn
         }
         return [.drop, .main].contains(section.kind)
     }

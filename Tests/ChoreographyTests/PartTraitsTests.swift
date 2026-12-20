@@ -1,0 +1,131 @@
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import Choreography
+
+extension TuningValues {
+    /// The defaults at Part Share 0: the director reads the whole track's traits alone, as
+    /// before ADR 0461. Tests that pin what it did then run at this.
+    static var trackOnly: TuningValues {
+        var values = TuningValues()
+        values[.partShare] = 0
+        return values
+    }
+}
+
+/// The director's behaviour read from the part playing, mixed with the whole track's
+/// (`PartTraits`, ADR 0461), on generated maps.
+@Suite(.largeStack) struct PartTraitsTests {
+    /// A hard track of 120 s: a quiet intro to 60 s, then a main part.
+    static let hard = SongPlan(
+        map: SongPlanTests.map(
+            duration: 120,
+            [
+                SongPlanTests.Part(start: 0, kind: .intro, intensity: 0.05),
+                SongPlanTests.Part(start: 60, kind: .main, intensity: 0.95),
+            ], calm: 0.1), families: [], phraseBeats: 16)
+    /// A calm track of 120 s: soft to 90 s, then a loud peak.
+    static let calm = SongPlan(
+        map: SongPlanTests.map(
+            duration: 120,
+            [
+                SongPlanTests.Part(start: 0, kind: .main, intensity: 0.15),
+                SongPlanTests.Part(start: 90, kind: .main, intensity: 0.95),
+            ], calm: 0.8), families: [], phraseBeats: 16)
+
+    /// The mix `plan`'s part at `seconds` gives after 8 s there at Part Share `share`.
+    static func mixed(_ plan: SongPlan, at seconds: Double, share: Float = 0.7)
+        -> TrackCharacter.Traits
+    {
+        var part = PartTraits()
+        let shift = plan.partShifts[plan.map.section(at: seconds)]
+        for _ in 0..<480 {
+            part.advance(
+                track: plan.traits, shift: shift, sound: .neutral, share: share, isIdle: false,
+                beat: 0.5, dt: 1.0 / 60)
+        }
+        return part.mixed(plan.traits)
+    }
+
+    /// The hard track's quiet intro reads calm and softer, its main part hard; the drops stay
+    /// the track's.
+    @Test func aHardTracksQuietIntroLeansCalm() {
+        let track = Self.hard.traits
+        let intro = Self.mixed(Self.hard, at: 30)
+        let main = Self.mixed(Self.hard, at: 90)
+        #expect(intro.calm > LookDirector.calmLooks && intro.calm > track.calm + 0.4)
+        #expect(intro.hardness < track.hardness - 0.3)
+        #expect(main.hardness >= track.hardness && main.calm <= track.calm)
+        #expect(intro.drops == track.drops && main.drops == track.drops)
+    }
+
+    /// The calm track's loud peak is livelier than the track, its soft part calm.
+    @Test func aCalmTracksLoudPeakGetsLivelier() {
+        let track = Self.calm.traits
+        let soft = Self.mixed(Self.calm, at: 30)
+        let peak = Self.mixed(Self.calm, at: 100)
+        #expect(peak.calm < track.calm - 0.2 && peak.hardness > track.hardness + 0.4)
+        #expect(peak.pace > track.pace)
+        #expect(soft.calm >= track.calm - 0.05)
+    }
+
+    /// With no map the part is what the sound has said lately, over about 8 bars.
+    @Test func withNoMapThePartFollowsTheSound() {
+        var part = PartTraits()
+        let track = TrackCharacter.Traits(hardness: 0.8, pace: 0.7, drops: 0.5, calm: 0.1)
+        let quiet = TrackCharacter.Traits(hardness: 0.1, pace: 0.2, drops: 0, calm: 0.9)
+        for _ in 0..<(60 * 60) {
+            part.advance(
+                track: track, shift: nil, sound: quiet, share: 0.7, isIdle: false, beat: 0.5,
+                dt: 1.0 / 60)
+        }
+        let mixed = part.mixed(track)
+        #expect(mixed.calm > 0.6 && mixed.hardness < 0.4 && mixed.drops == track.drops)
+    }
+
+    /// In the director, the hard track's intro is shown calmer than at Part Share 0.
+    @Test func theDirectorShowsThePart() {
+        func shown(_ share: Double) -> TrackCharacter.Traits {
+            var base = TuningValues()
+            base[.partShare] = share
+            var director = Director(seed: 3)
+            director.useMap(Self.hard.map)
+            for index in 0..<(30 * 60) {
+                _ = director.step(
+                    features: DirectorTests.hard(Double(index) / 60), occupancy: nil,
+                    dt: 1.0 / 60, base: base, position: Double(index) / 60)
+            }
+            return director.shown
+        }
+        let (part, track) = (shown(0.7), shown(0))
+        #expect(part.calm > track.calm + 0.3 && part.hardness < track.hardness - 0.2)
+    }
+
+    /// `direction` as text, each set's members sorted, as a set's order changes from run to run.
+    static func text(of direction: Direction) -> String {
+        String(describing: direction).replacing(/Set\(\[([^\]]*)\]\)/) { match in
+            "Set([" + match.1.split(separator: ", ").sorted().joined(separator: ", ") + "])"
+        }
+    }
+
+    /// At Part Share 0 the director's output over a seeded run, with the map and without, is
+    /// what it was before the part was read (pinned at caee89b2, before ADR 0461).
+    @Test func atPartShareZeroTheDirectorIsAsBefore() {
+        // FNV-1a over every tenth frame's direction as text, which spells each value exactly.
+        var print: UInt64 = 0xcbf2_9ce4_8422_2325
+        var base = TuningValues()
+        base[.partShare] = 0
+        for map in [Self.hard.map, nil] {
+            let frames = DirectorTests.run(
+                seconds: 90, base: base, director: Director(seed: 5), map: map,
+                source: DirectorTests.hard)
+            for frame in frames.enumerated().filter({ $0.offset % 10 == 0 }).map(\.element) {
+                for byte in Self.text(of: frame.direction).utf8 {
+                    print = (print ^ UInt64(byte)) &* 0x100_0000_01b3
+                }
+            }
+        }
+        #expect(String(print, radix: 16) == "3c7752fc4ba18b66")
+    }
+}

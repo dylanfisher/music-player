@@ -128,9 +128,10 @@ package struct Director {
     /// The mids and highs, eased.
     private(set) var mids = Eased(0)
     private var highs = Eased(0)
-    /// The character as it shapes the kick, the shocks and the strobe, eased, so a new track's
-    /// character doesn't jump them; and a build, eased back after its drop.
+    /// The character mixed with the part's (`part`, ADR 0461) as it shapes the kick, the shocks
+    /// and the strobe, eased, so it doesn't jump; and a build, eased back after its drop.
     package private(set) var shown = TrackCharacter.Traits.neutral
+    var part = PartTraits()
     package private(set) var build = Eased(0)
     var lastPhrase: PhraseEvent?
     private var driftSeconds: Float = 0
@@ -250,7 +251,7 @@ package struct Director {
         swarm.reset()
         intensity.startTrack()
         cues = SongCues()
-        (plan, restWait) = (nil, nil)
+        (plan, restWait, part) = (nil, nil, PartTraits())
         // The last track's tempo, onsets and lulls say nothing of this one.
         clock = BeatClock()
         (lookBeat, lookArrival) = (Int.min / 2, nil)
@@ -453,7 +454,7 @@ package struct Director {
         let fast = intensity.fast
         let orchestratedNow = orchestrator.current(base: base)
         let burstAt = orchestratedNow.burstIntensity
-        let traits = character.traits
+        let traits = stepPart(at: planning ? mappedPosition : nil, base: base, beat: beat, dt: dt)
         // Hard music cuts on phrases; a calm track gets no comets.
         let hardCut = TrackCharacter.smooth(traits.hardness, LookDirector.hardCuts)
         let intense =
@@ -496,10 +497,10 @@ package struct Director {
             hueJump.target +=
                 orchestratedNow.directorShift * (0.25 + 0.2 * random.next()) * hueLead.free
         }
-        // With the map, a live burst is one it vouches for (`SongPlan.allowsLiveBurst`); one
-        // it holds back is logged, at most once a burst's spacing, so the owner can see it.
         let vouched =
-            !planning || mappedPosition.map { plan!.allowsLiveBurst(at: $0, fast: fast) } == true
+            !planning
+            || mappedPosition.map { plan!.allowsLiveBurst(at: $0, fast: fast, part: part.share) }
+                == true
         // A drop's burst comes through a look's hold (rule 3); an entrance's waits for it.
         func mayBurst(drop: Bool = false) -> Bool {
             guard !isIdle, !macro.isActive, drop || !holdsLook,
@@ -542,7 +543,7 @@ package struct Director {
             beatFast.insert(fast, at: 0)
         }
         if fast >= burstAt, seconds >= Self.easeInSeconds,
-            trackSeconds >= Self.lullSeconds, character.calm < LookDirector.calmLooks,
+            trackSeconds >= Self.lullSeconds, traits.calm < LookDirector.calmLooks,
             fast - beatFast[Self.returnBeats] >= Self.returnJump,
             fast - lullLevel() >= Self.lullDepth, mayBurst()
         {
@@ -568,7 +569,7 @@ package struct Director {
             // An outro's kick after a fall of a few beats isn't a drop: the breakdown must
             // have held a while.
             let held = breakdownSeconds >= Self.heldBreakdownBeats * beat
-            if peak >= burstAt && steady && held && character.calm < LookDirector.calmLooks
+            if peak >= burstAt && steady && held && traits.calm < LookDirector.calmLooks
                 && mayBurst(drop: true)
             {
                 burst(.drop)

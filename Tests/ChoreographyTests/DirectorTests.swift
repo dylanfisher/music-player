@@ -261,7 +261,7 @@ import Testing
     /// look multiplies a value and whatever jump lands on it.
     @Test(arguments: UInt32(1)...8, [false, true])
     func driftedValuesStayInTheirRangesAndNeverJump(seed: UInt32, mapped: Bool) {
-        var base = TuningValues()
+        var base = TuningValues.trackOnly
         base[.driftDepth] = 1
         base[.driftRate] = 4
         // A lever whose default is 0 gives the director nothing to move (ADR 0330).
@@ -815,7 +815,7 @@ import Testing
     /// A slow swell, with the drift and phrase shifts off: the spread falls, the top speed
     /// and the light rise, never back.
     @Test func aSwellMovesTheSpreadSpeedAndLightOneWay() {
-        var base = TuningValues()
+        var base = TuningValues.trackOnly
         base[.driftDepth] = 0
         base[.directorShift] = 0
         base[.barAccent] = 0

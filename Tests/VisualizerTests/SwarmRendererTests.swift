@@ -75,6 +75,8 @@ extension TuningValues {
     @Test func theDefaultsRunWavesAndGateSpeciesOnBusyDistinctBands() throws {
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: Self.particles)
+        // The whole track's traits, which the gate was measured on (ADR 0461).
+        made.tuning[.partShare] = 0
         // Calm music holds species off and builds no species atlas.
         try step(made, 5, features: Self.quiet)
         #expect(made.swarmGrid.holdsWaves)

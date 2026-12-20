@@ -393,6 +393,8 @@ import simd
                 formation, frames: 1, particles: 1024, organic: true
             ) {
                 $0.tuning[.director] = 1
+                // The whole track's hardness, which the hold reads at Part Share 0 (ADR 0461).
+                $0.tuning[.partShare] = 0
                 $0.follow(track: OrganicStills.track("hard"), seed: 7)
             }
             var shaping = AudioShaping()

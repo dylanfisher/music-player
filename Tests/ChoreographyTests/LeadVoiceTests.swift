@@ -461,14 +461,14 @@ import Testing
         var old = Director(seed: 3)
         plain.startTrack(nil, seed: 3)
         old.startTrack(nil, seed: 3)
-        var zero = TuningValues()
+        var zero = TuningValues.trackOnly
         zero[.leadVoice] = 0
         var (differing, otherwise) = (0, 0)
         for index in 0..<Int(20 * Self.fps) {
             let features = DirectorTests.hard(Double(index) / Self.fps)
             let dt = Float(1 / Self.fps)
             let direction = plain.step(
-                features: features, occupancy: nil, dt: dt, base: TuningValues())
+                features: features, occupancy: nil, dt: dt, base: .trackOnly)
             let before = old.step(features: features, occupancy: nil, dt: dt, base: zero)
             if direction.baseHue != before.baseHue || direction.color != before.color {
                 differing += 1
@@ -519,7 +519,7 @@ import Testing
     @Test func aMoveOfTheSliderEasesTheHue() {
         var director = Director(seed: 3)
         director.startTrack(nil, seed: 3)
-        var base = TuningValues()
+        var base = TuningValues.trackOnly
         base[.leadVoice] = 0
         Self.play(&director, to: 10, base: base) { Self.sung($0, note: 64) }
         base[.leadVoice] = 1
@@ -642,7 +642,7 @@ import Testing
                 directions.append(
                     director.step(
                         features: features, occupancy: nil, dt: Float(1 / fps),
-                        base: TuningValues()))
+                        base: .trackOnly))
                 #expect(silent.allSatisfy { director.leadVoice.reports[$0] == 0 })
             }
             let hues = stride(from: 300, to: directions.count, by: 300).map {

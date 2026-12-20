@@ -58,9 +58,8 @@ extension Director {
                 * BodyPace(base, shown, bodyWhen.share).lengthens
         seconds = LookBlend.lengthened(
             seconds, reason: reason, mingle: mingle || looks.mingle != nil,
-            lever: base.float(.lookBlend),
-            calm: character.traits.calm, trackSeconds: trackSeconds, beat: clock.beatSeconds,
-            beats: clock.beats)
+            lever: base.float(.lookBlend), calm: part.mixed(character.traits).calm,
+            trackSeconds: trackSeconds, beat: clock.beatSeconds, beats: clock.beats)
         return seconds
     }
 

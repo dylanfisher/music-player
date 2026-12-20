@@ -161,7 +161,7 @@ import simd
     /// hard, 0.9, and keeps all of it: its noise circles, but for the breakdown's. The panel
     /// holds the shells, since the cells look sets the swarm's noise in place of the part's.
     @Test func theDirectorGivesEachSectionsPhysics() {
-        var base = TuningValues()
+        var base = TuningValues.trackOnly
         base[.formation] = Double(Formation.allCases.firstIndex(of: .shells)!)
         let run = SongPlanTests.run(
             seconds: 79, map: Self.partsMap(), base: base, source: SongPlanTests.lull)
@@ -182,7 +182,8 @@ import simd
     /// main part wanders around the transition.
     @Test func aMiddlingTrackGetsEachSectionsPhysicsToo() {
         let run = SongPlanTests.run(
-            seconds: 79, map: Self.partsMap(calm: 0.35), source: SongPlanTests.lull)
+            seconds: 79, map: Self.partsMap(calm: 0.35), base: .trackOnly,
+            source: SongPlanTests.lull)
         let hardness = run.director.character.traits.hardness
         #expect(SwarmPhysics.circlingHardness.contains(hardness), "\(hardness)")
         let main = run.frames[Int(5 * SongPlanTests.fps)..<Int(29 * SongPlanTests.fps)].map {
@@ -437,7 +438,7 @@ import simd
         ])
 
     static func macroTuning() -> TuningValues {
-        var base = TuningValues()
+        var base = TuningValues.trackOnly
         base[.macroEvents] = 1
         return base
     }

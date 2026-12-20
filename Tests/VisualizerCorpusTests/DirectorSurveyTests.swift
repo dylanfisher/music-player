@@ -144,9 +144,12 @@ import Testing
         let map = Self.map(duration: 40, parts, deep: deep)
         let fps = 60.0
         var recorder = MoveRecorder(framesPerSecond: fps)
+        // At Part Share 0, the whole track's traits, which this was pinned on (ADR 0461).
+        var base = TuningValues()
+        base[.partShare] = 0
         let run = DirectorTimeline.run(
             track: VisualizedTrack(title: "generated", artist: nil, genre: "Drum & Bass"),
-            seed: 1, map: map, framesPerSecond: fps,
+            seed: 1, map: map, framesPerSecond: fps, base: base,
             observe: { recorder.record(seconds: $0, direction: $1, trace: $2) },
             features: { frame in
                 frame > Int(30 * fps) ? nil : Self.hard(Double(frame) / fps, lull: 12..<24)

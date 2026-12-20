@@ -293,6 +293,12 @@ extension Tune {
                 + "pace: the kick's and snare's throws, the shocks, colour on hits, comets, "
                 + "sparkle, the piano's glints and bursts grow, and a hit's light a little. "
                 + "Nothing changes with Slow Body at 0 or at a drop."
+        case .partShare:
+            "How far the director reads the part playing rather than the whole track: how "
+                + "hard, fast and calm the music is now moves the looks' pace and ease, what the "
+                + "calm holds back, the light, the pump, Slow Body, the swimmers and the focal "
+                + "shell, over a bar at a section's start. The track's formations, palettes and "
+                + "drops stay its own. 0 reads the whole track alone."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

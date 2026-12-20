@@ -541,7 +541,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      director's intensity), harder at once on a rise, softer at a section. Left: the named
      tracks' maps are in the corpus folder, which builders don't read, so 228, 287 to 302,
      117, 110 and 43 s are unchecked; the owner's next listen, or a corpus run, checks them.
-4. **Read the part, not the track** (item 31): not started. The owner, 2026-12-19, after round
+4. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
    the timeframe of music, not the track as a whole". The director's hardness, calm, pace and drops
@@ -569,6 +569,15 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Done when: Gravitational Arch's intro gets medium or calm moves and its hard cuts come with
      the kick; a hard track's breakdown softens; a calm track's loud peak gets livelier without
      leaving its cast. Seed-pinned director tests move; they are share tests, not gates.
+   - **Built (2026-12-20, ADR 0461), on generated maps only:** `PartTraits`, each section's
+     shift from the track's traits made once in the plan (`SongPlan.partShifts`), live the
+     sound's traits over 8 bars, eased over a bar; the director's `traits` is the track's moved
+     Part Share (0.7) toward the part's, drops kept, and `shown` eases toward it, so every
+     reader of either follows the part; Look Blend's calm and `allowsLiveBurst` too. Bit for
+     bit the old director at 0 (`atPartShareZeroTheDirectorIsAsBefore`). Left: `shown.pace`
+     never eases from 0.5 (swimmers, tracers, Self-held read neither track nor part); Calm
+     Slows the Motion (`paceScale`) reads the track's calm; the tier's re-decision when the
+     mix crosses; the named tracks unchecked (corpus maps).
 5. **Read what the analysis already makes** (item 32): not started. The owner, 2026-12-19: "we
    need to make sure director is taking advantage of information available". An audit that
    day (at 4de28116) of

@@ -82,7 +82,7 @@ import Testing
                 let features = shaping.features(
                     live: source(Double(index) * dt), mode: .live, smoothingSeconds: 0.3, dt: dt)
                 _ = director.step(
-                    features: features, occupancy: nil, dt: Float(dt), base: TuningValues())
+                    features: features, occupancy: nil, dt: Float(dt), base: .trackOnly)
                 guard index % Int(30 * Self.fps) == 0 else { continue }
                 let quiet = Swimmers.quiet(calm: director.shown.calm, pace: director.shown.pace)
                 let driving = PulsePeriod.driving(

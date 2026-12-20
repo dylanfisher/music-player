@@ -266,7 +266,7 @@ extension DirectorTests {
     static func rigPoses(seed: UInt32, seconds: Double = 90) -> [CameraRig.Pose] {
         var director = Director(seed: seed)
         var rig = CameraRig()
-        let base = TuningValues()
+        let base = TuningValues.trackOnly
         let dt = Float(1 / fps)
         var poses: [CameraRig.Pose] = []
         var (position, seeks) = (0.0, 0)
