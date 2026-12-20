@@ -282,7 +282,7 @@ import Testing
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both.
-        #expect(moved.count == 47 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 48 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -312,12 +312,13 @@ import Testing
             // default, and these maps have no pulses nor the pattern an acid line (ADR 0465).
             // Form Variety is off by default (ADR 0467), and Swell Answer (ADR 0468) and
             // Space Answer and Crash Answer (ADR 0471), and Moment Answer (ADR 0473), and
-            // Rhythm Answer (ADR 0474).
+            // Rhythm Answer (ADR 0474) and Turn Answer (ADR 0472).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
                 && tune != .boundOutline && tune != .pulseAnswer && tune != .acidRise
                 && tune != .formVariety && tune != .swellAnswer && tune != .spaceAnswer
                 && tune != .crashAnswer && tune != .momentAnswer && tune != .rhythmAnswer
+                && tune != .turnAnswer
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

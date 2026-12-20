@@ -48,9 +48,9 @@ package struct DeepMap: Sendable, Equatable, Codable {
     var arcConfidence: Float
     var peakSeconds: Double
     /// The seconds each unit of `surprise` starts at: the bars, or with no bars steady blocks.
-    var units: [Double]
+    package var units: [Double]
     /// For each unit, how far it is from everything before it, 0 to 255.
-    var surprise: Data
+    package var surprise: Data
     /// The first and last second, which say whether the track runs into the next.
     var head: Edge
     var tail: Edge

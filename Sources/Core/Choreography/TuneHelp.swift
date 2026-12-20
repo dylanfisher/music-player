@@ -331,6 +331,10 @@ extension Tune {
             "Each part's rhythm shapes the background pulse: half time pulses every second "
                 + "beat, larger and slower, a break or tresillo pulses on its own hits, swung "
                 + "ones late, and a part with no beat lets the pulse go. It needs the track's map."
+        case .turnAnswer:
+            "Where the drums, bass or voice drop out or come back inside a part, the flock "
+                + "loosens, dims and drifts while they are gone and swells a little on the bar "
+                + "they return. It needs the track's map. 0 leaves these turns unanswered."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

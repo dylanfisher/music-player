@@ -588,6 +588,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
       reads only whether a part is present (`LayerEvents`), and only the song strip reads the
       strength. With it the deep map's `surprise` (internal), how far each bar is from everything
       before it: the readiest signal for round 5's missed returns and mini drops inside a section.
+      **Built (2026-12-20, ADR 0472), on generated maps only:** `SectionTurns`, a layer stepping
+      0.2 over 2 bars or a bar's surprise 0.3 over its section's, no boundary within 2 bars,
+      answered behind Turn Answer (0): a thin-out loosens and dims the body to the next fill-in,
+      a fill-in swells as a small arrival; a fill-in a layer return takes is left to it. Left:
+      287 to 302 s unchecked (corpus maps); a surprise's direction reads the saturating level;
+      the Arrivals bullet below did not fall out of it.
    2. `DeepMap.pulses`: sidechain, gate, tremolo, wobble and a Reese bass's beating, each a stretch
       with its rate, period, depth and confidence. Nothing reads them: a flock that pumps with the
       sidechain or wobbles with the bass.

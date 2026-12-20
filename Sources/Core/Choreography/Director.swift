@@ -96,9 +96,9 @@ package struct Director {
     private(set) var wasPlanning = false
     /// Whether the takeover is held back for the strongest section, this step.
     var heldBack = false
-    /// A planned swell, and the size it fades from.
+    /// A planned swell, and the size it fades from; a turn that fills in raises the aim too.
     private var swell: Float = 0
-    private var swellAim: Float = 0
+    var swellAim: Float = 0
     /// What the music does to the shape library's formations (ADR 0260), and the camera's
     /// side of their axis, which the renderer tells it.
     package var shapes = ShapeDrive()
@@ -121,7 +121,7 @@ package struct Director {
     /// How long the breakdown now has lasted, for a build.
     private var breakdownSeconds: Float = 0
     /// The 16 beats after a drop's burst, where the bass pushes harder (ADR 0413).
-    var afterDrop = AfterDrop()
+    var afterDrop = AfterDrop(), turnAnswer = TurnAnswer()
     /// How much of Slow Body's share the part of the track takes, eased (plan item 29).
     var bodyWhen = BodyWhen(), crashAnswer = CrashAnswer(), momentAnswer = MomentAnswer()
     var style = EvolvingStyle(), synthSwell = SwellAnswer(), spaceAnswer = SpaceAnswer()
