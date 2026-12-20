@@ -749,6 +749,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - **The synth swell answered** (Gravitational Arch 3:14): a directed tightening and
      brightening that follows the swell and loosens after it. It needs the brightness over a
      section from entry 17 as its reading.
+     Built: Swell Answer (ADR 0468), default 0: `SynthSwell` reads the swell live from the
+     bands' mids, highs and centroid; light and white edge (shared with Acid Rise, the larger
+     leads), saturation, the focal band and the orbs' pull follow it. Left: a try on 3:14 to
+     set the strength and whether it becomes a default.
    - **Swimmers that belong to the forms**: pulled into a ring's band and carried by a ring's
      pass; then a per-swimmer shape drawn from its number.
      Built: Swimmers Join (ADR 0464), default 0, in the swimmers' own kernel: drawn up the
@@ -874,6 +878,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - Brightness over a section: the spectral centroid followed across it, which only
       `MomentFinder` computes now, so a filter opening through a build reads apart from a
       riser.
+      Built: live, as `SynthSwell` (ADR 0468), nothing stored in the map; a climb faster than
+      0.3 a second is left to the riser. Left: a per-section centroid in the map, if a plan
+      ever needs one.
     - Distortion and saturation per section: spectral flatness and how squashed the peaks
       are. A measure only; the pump by hardness was tried and not kept (below).
 18. **Phases of matter, third idea** (item 27 slice 4): the temperature scaling a drop's own
@@ -1017,6 +1024,7 @@ the rest join the items named.
   then loosen on the down swell"). Round 1's quiet synth swell again; the brightness over a
   section, queued on `spike/local-order`, is the reading. The answer, a directed tightening
   and brightening that follows the swell and loosens after it, is new.
+  Built: Swell Answer (ADR 0468), default 0, read live; left: the owner's try on 3:14.
 - **Liked:** Shackleton 2:10 (2026-12-17, missed by round 4): "this use of space and hard
   edges, even though we are so zoomed in", the mirror in a drop, close, mostly black.
 
@@ -1024,7 +1032,8 @@ the rest join the items named.
 - **Leaving the frame** (snapshot round 1): built as `EdgeEscape.swift` (62776a20,
   `worktree-agent-a96bddef3e0b4c5b1`), never judged or landed, and the plan never said why.
   ADR 0276 dropped an earlier try because escapees move the reach the camera frames.
-- Three of round 1's notes with no ADR: a quiet synth swell brightens or saturates slowly;
+- Three of round 1's notes with no ADR: a quiet synth swell brightens or saturates slowly
+  (built behind Swell Answer, ADR 0468);
   high synth blips show as highlights; the colour stays before a drop.
 - Whether the corpus run for the beat spans' phase check and the reading's kind weights (ADRs
   0301, 0311) was ever read; and whether the four corpus tracks with no grid should get no

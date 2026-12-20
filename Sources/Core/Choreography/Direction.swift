@@ -164,6 +164,8 @@ package struct Direction: Equatable {
     /// What answers the analysis's readings (ADR 0465), for the panel's markers: x Pulse
     /// Answer's share now, 0 outside a sure pulse stretch; y Acid Rise's rise.
     var answers = SIMD2<Float>.zero
+    /// Swell Answer's share now (ADR 0468), for the panel's marker.
+    var swell: Float = 0
     /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
     /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
     var pulsePeriod = 1
@@ -283,6 +285,7 @@ package struct Direction: Equatable {
         case .boundOutline: kept(body.outline.amount, in: tune)
         case .pulseAnswer: answers.x
         case .acidRise: answers.y
+        case .swellAnswer: swell
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

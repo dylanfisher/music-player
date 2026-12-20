@@ -1,0 +1,124 @@
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import Choreography
+
+/// A synth swell read from the live features and answered with light, colour and a harder
+/// edge (`SynthSwell`, `SwellAnswer`, ADR 0468).
+struct SwellAnswerTests {
+    static let dt: Float = 1.0 / 60
+
+    /// A pad under steady bass whose mids and highs swell over 8 s from 1 s, brightest at
+    /// 5 s, the higher bands the more.
+    static func pad(_ seconds: Double) -> LiveFeatures {
+        let swell =
+            seconds < 1 || seconds > 9 ? 0 : Float(0.5 - 0.5 * cos((seconds - 1) / 8 * 2 * .pi))
+        var bands = SIMD16<Float>(repeating: 0.35)
+        for band in 0..<5 { bands[band] = 0.5 }
+        for band in 5..<16 { bands[band] += swell * (0.1 + 0.3 * Float(band - 5) / 10) }
+        return LiveFeatures(bands: bands, level: 0.6, onsets: .zero, isTapped: true)
+    }
+
+    /// A steady loud passage.
+    static func steady(_ seconds: Double) -> LiveFeatures {
+        LiveFeatures(
+            bands: SIMD16(repeating: 0.8), level: 0.85, onsets: .zero, isTapped: true)
+    }
+
+    /// Four on the floor at 128 BPM over a quiet pad: each kick loud in the low bands with a
+    /// click in the low mids, falling away as the analyzer's release lets it.
+    static func kicks(_ seconds: Double) -> LiveFeatures {
+        let beat = 60.0 / 128
+        let since = Float(seconds.truncatingRemainder(dividingBy: beat))
+        let hit = exp(-since / 0.3)
+        var bands = SIMD16<Float>(repeating: 0.3)
+        for band in 0..<5 { bands[band] += 0.6 * hit }
+        for band in 5..<9 { bands[band] += 0.4 * hit }
+        return LiveFeatures(bands: bands, level: 0.5 + 0.4 * hit, onsets: .zero, isTapped: true)
+    }
+
+    /// The swell's level each half second over `seconds` of `source`.
+    static func levels(_ source: (Double) -> LiveFeatures, seconds: Double) -> [Float] {
+        var reading = SynthSwell()
+        var levels: [Float] = []
+        for index in 0..<Int(seconds * 60) {
+            reading.step(source(Double(index) / 60), dt: dt)
+            if index % 30 == 29 { levels.append(reading.level) }
+        }
+        return levels
+    }
+
+    /// The pad's swell rises to its peak and falls after it.
+    @Test func aPadSwellRisesThenFalls() {
+        let levels = Self.levels(Self.pad, seconds: 14)
+        let peak = levels.indices.max { levels[$0] < levels[$1] }!
+        #expect(levels[peak] > 0.5)
+        // The peak comes in the swell's second half, after the tone's climb.
+        #expect((8...14).contains(peak))
+        #expect(levels[3] < levels[6] && levels[6] < levels[peak])
+        #expect(levels.last! < 0.2 * levels[peak])
+        var reading = SynthSwell()
+        var rising: [Bool] = []
+        for index in 0..<(8 * 60) {
+            reading.step(Self.pad(Double(index) / 60), dt: Self.dt)
+            if index == 210 || index == 419 { rising.append(reading.rising) }
+        }
+        #expect(rising == [true, false])
+    }
+
+    /// A steady loud passage, a four-on-the-floor kick pattern and a sudden entrance read no
+    /// swell.
+    @Test func steadyLoudKicksAndAnEntranceReadNone() {
+        #expect(Self.levels(Self.steady, seconds: 20).allSatisfy { $0 == 0 })
+        #expect(Self.levels(Self.kicks, seconds: 20).allSatisfy { $0 == 0 })
+        let entrance = Self.levels(
+            { $0 < 4 ? Self.pad(0) : Self.steady($0) }, seconds: 20)
+        #expect(entrance.allSatisfy { $0 == 0 })
+    }
+
+    /// The directed light, saturation and edge follow the swell up and loosen after it; at
+    /// Swell Answer 0 nothing moves; the acid rise and the swell lead the light, never add.
+    @Test func theLightAndEdgeFollowTheSwell() {
+        let still = Direction(base: TuningValues())
+        func directed(at seconds: Double, lever: Float, acid: Float = 0) -> Direction {
+            var answer = SwellAnswer()
+            for index in 0..<Int(seconds * 60) {
+                answer.step(Self.pad(Double(index) / 60), lever: lever, dt: Self.dt)
+            }
+            var direction = still
+            var rise = AcidRise()
+            var synth = SynthFeatures.zero
+            synth.acidResonance = 1
+            synth.acidFrequency = acid
+            for _ in 0..<60 { rise.step(synth, lever: 1, dt: Self.dt) }
+            rise.apply(to: &direction, swell: answer.share)
+            answer.apply(to: &direction)
+            direction.focal = answer.sharpened(FocalShell.Frame(strength: 0.5))
+            return direction
+        }
+        let peak = directed(at: 6, lever: 1)
+        #expect(peak.swell > 0.5)
+        #expect(peak.light > still.light * 1.2 && peak.whiteHot < still.whiteHot - 0.07)
+        #expect(peak.saturation > still.saturation && peak.orbAttraction > still.orbAttraction)
+        #expect(peak.focal.strength > 0.5 && peak.focal.width < FocalShell.softWidth)
+        let after = directed(at: 14, lever: 1)
+        #expect(after.light < peak.light && after.saturation < peak.saturation)
+        let off = directed(at: 6, lever: 0)
+        #expect(off.swell == 0 && off.light == still.light && off.saturation == still.saturation)
+        #expect(off.focal == FocalShell.Frame(strength: 0.5))
+        // A whole acid rise beside the swell lifts the light by the acid rise alone.
+        let both = directed(at: 6, lever: 1, acid: 1)
+        let acid = directed(at: 6, lever: 0, acid: 1)
+        #expect(both.light == acid.light && both.whiteHot == acid.whiteHot)
+    }
+
+    /// Through the director, the panel's marker follows the swell at Swell Answer 1.
+    @Test func theDirectorAnswersTheSwell() {
+        var base = TuningValues()
+        base[.swellAnswer] = 1
+        let frames = DirectorTests.run(seconds: 8, base: base, source: Self.pad)
+        let marks = frames.map { $0.direction.value(of: .swellAnswer)! }
+        #expect(marks.max()! > 0.3 && marks.first! == 0)
+    }
+}

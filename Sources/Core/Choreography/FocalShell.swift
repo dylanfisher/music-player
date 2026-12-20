@@ -199,13 +199,14 @@ extension Director {
                 hardness: shown.hardness, calm: shown.calm, onsets: onsets),
             barSeconds: Float(Director.barBeats) * clock.beatSeconds,
             resting: cues.isBreakdown || zone < 0, dt: dt)
-        direction.focal = focalShell.step(
+        let focal = focalShell.step(
             FocalShell.Moment(
                 lever: base.float(.focalShell), hardness: shown.hardness, calm: shown.calm,
                 onsets: onsets,
                 depth: FocalShell.depth(
                     of: direction.look.shape, sharp: looks.band.visits.reach),
                 beats: clock.beats, phraseAt: phraseAt, beat: clock.beatSeconds, dt: dt))
+        direction.focal = synthSwell.sharpened(focal)
         return direction
     }
 }

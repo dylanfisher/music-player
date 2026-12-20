@@ -307,6 +307,10 @@ extension Tune {
             "As an acid line's filter opens, the flock brightens and more of it burns white, "
                 + "and it loosens again as the filter closes. A sweep up leads the rise a little. "
                 + "0 leaves the light alone."
+        case .swellAnswer:
+            "As a synth swells over seconds, the flock brightens, saturates and its edge "
+                + "hardens while the body draws in a little; as the swell falls they loosen. "
+                + "Drums and a steady loud passage don't count. 0 leaves swells unanswered."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

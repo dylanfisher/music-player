@@ -33,11 +33,13 @@ struct AcidRise {
         rise += (Self.target(synth, lever: lever) - rise) * SongCues.share(dt, Self.easeSeconds)
     }
 
-    /// Raises `direction`'s light and hardens its white edge by the rise; sets the marker.
-    func apply(to direction: inout Direction) {
+    /// Raises `direction`'s light and hardens its white edge by the rise or by the synth
+    /// swell's `swell` (ADR 0468), whichever is larger, never both (rule 12); sets the marker.
+    func apply(to direction: inout Direction, swell: Float = 0) {
         direction.answers.y = rise
-        guard rise > 0 else { return }
-        direction.light *= 1 + Self.light * rise
-        direction.whiteHot = max(direction.whiteHot - Self.whiteHot * rise, 0)
+        let lead = max(rise, swell)
+        guard lead > 0 else { return }
+        direction.light *= 1 + Self.light * lead
+        direction.whiteHot = max(direction.whiteHot - Self.whiteHot * lead, 0)
     }
 }
