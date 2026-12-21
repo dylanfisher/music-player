@@ -960,10 +960,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     (0.6 and 0.35 outside). On a generated mix (a sung line over a centred four-on-the-floor
     kick, snare and hats) the share of the layer's seconds held: drums at 3x 0% to 91%, at 2x
     71% to 91%, at 1x 91% to 91%; drums alone are never held. It adds about 28 ms a second of
-    audio in a debug build. Left: the corpus measurement,
-    `./scripts/visualizer-corpus held [id...]` (`voice-hold.md`; the layer from the stored
-    Music Understanding results, else SoundAnalysis over each copy), then the owner's call on
-    turning it on.
+    audio in a debug build. The measurement is `./scripts/visualizer-corpus held <id>…`
+    (`voice-hold.md`), on a few sung tracks only, never the whole corpus.
     A partial run (2026-12-20, 12 tracks, stopped by the owner) held 0.9% of the layer's
     present frames on Gangsta's Paradise, 2.9% on Black Dog and 0% on Teen Spirit, from 0%
     everywhere, with 2 frames held where the layer is absent: not enough.
@@ -1362,6 +1360,13 @@ want to prioritize landing features, not ceremony of tests". That afternoon a ch
   time at 2,000,000 particles on its slower GPU, before against after. One job at a time
   there; a landing made while one runs is covered by the next. Nothing waits for it: what it
   finds is fixed forward on the tip, by the builder that caused it.
+- **A measurement uses the fewest tracks that answer it** (the owner, 2026-12-20, after the
+  voice hold's run took four hours for 12 of 37 tracks: "a ridiculously long time for
+  something a few obvious vocal tracks could describe"). Name three to five tracks that show
+  the thing, pass their ids (`./scripts/visualizer-corpus <command> <id>…`), and stop at
+  about ten minutes. A run over the whole corpus needs the owner's word first. If the
+  answer is plain without measuring, don't measure: land the feature behind its lever and
+  let the owner look. The goal is features landed for the owner to review.
 - **A test that fails only beside other work doesn't hold a landing.** It gets one rerun
   alone; if it passes, the branch lands and the flake gets a line under "What builders keep
   rediscovering".
