@@ -191,6 +191,21 @@ import Testing
         }
     }
 
+    /// Under Praised Leanings (ADR 0502) the rise and the section after the top draw the
+    /// nudge and flip more often than without, over 200 seeds. Fails with it once in each.
+    @Test func theNudgeAndFlipComesMoreOften() {
+        func drawn(leanings: Bool) -> Int {
+            (UInt32(1)...200).reduce(0) { count, seed in
+                let plan = CameraPlan.lay(
+                    score: Self.score(starts: Self.starts, roles: Self.arc, seed: seed),
+                    beatSeconds: 0.5, leanings: leanings)
+                return count + [1, 4].filter { plan.sections[$0].pattern == .nudgeAndFlip }.count
+            }
+        }
+        let (before, after) = (drawn(leanings: false), drawn(leanings: true))
+        #expect(Float(after) > 1.3 * Float(before) && before > 0, "\(before) to \(after)")
+    }
+
     /// Through the director: on a map of hard music, every sequence the cuts start takes the
     /// pattern the plan laid for where the track is, or the fill in a section's last phrase.
     /// Mutation: the director passing no pick fails.

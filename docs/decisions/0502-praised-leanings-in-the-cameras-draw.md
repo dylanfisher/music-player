@@ -28,9 +28,11 @@ in the draw, never rules:
   under 0.15 and not over 0.4 (`leanEnergies`). The owner saw it at Lover's Acid 5:01, track
   calm 0.09 and part 0.07, where `shown.calm`, moved a third of the way to the part's by Part
   Share, left the lean near 0. Off, the lean reads the calm alone, bit for bit.
+- The nudge and flip (ADR 0466), which praised Acid Schroeder 2:03 and Lover's Acid 3:05
+  ran, is in the rise's and the after's families twice (`CameraPlan.families`).
 
-Off, the camera draws as before: `CameraShot.evenSizes` live and `CameraPlan.evenHeldSizes`
-with a map. `SongPlan` lays the camera's plan twice, with the leanings (`camera`) and without
+Off, the camera draws as before: `CameraShot.evenSizes` live, and with a map
+`CameraPlan.evenHeldSizes` and the nudge and flip once in a family. `SongPlan` lays the camera's plan twice, with the leanings (`camera`) and without
 (`evenCamera`), and the cuts read the lever's. A close shot is framed by the floor as every
 shot is (`CameraFloor`), so it never puts the eye inside a fog of flock; only a move that asks
 for it goes inside.

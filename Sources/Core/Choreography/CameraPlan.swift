@@ -35,13 +35,14 @@ struct CameraPlan: Equatable {
     /// The patterns each part of the arc draws among, by its section's stream. The top
     /// section's are the busiest; those after it leave out the top's own. The rise may take
     /// the nudge and flip, three small steps and a jump to the other side on the fourth beat,
-    /// which the owner liked (ADR 0466). Only the hard tier runs sequences, so calm and
-    /// medium music never show it.
+    /// which the owner liked (ADR 0466), and round 9's praised moments ran (ADR 0502): it is
+    /// in the rise's and the after's twice, once under Praised Leanings off. Only the hard
+    /// tier runs sequences, so calm and medium music never show it.
     static let families: [Score.Arc: [CameraCuts.Pattern]] = [
         .opening: [.everyFourBeats],
-        .rising: [.everyFourBeats, .jumpEase, .creep, .nudgeAndFlip],
+        .rising: [.everyFourBeats, .jumpEase, .creep, .nudgeAndFlip, .nudgeAndFlip],
         .peak: [.nudgeAndFlip, .stutterSnap, .fill],
-        .after: [.jumpEase, .creep, .nudgeAndFlip],
+        .after: [.jumpEase, .creep, .nudgeAndFlip, .nudgeAndFlip],
         .ending: [.everyFourBeats],
     ]
     /// The sizes held back to before the top section: full and close, which round 9's
@@ -84,6 +85,11 @@ struct CameraPlan: Equatable {
             case .build?: pattern = .creep
             default:
                 var family = families[role.arc] ?? [.everyFourBeats]
+                if !leanings, let extra = family.lastIndex(of: .nudgeAndFlip),
+                    extra != family.firstIndex(of: .nudgeAndFlip)
+                {
+                    family.remove(at: extra)
+                }
                 if role.arc == .after, let peak, let top = sections[peak].pattern {
                     family.removeAll { $0 == top }
                 }
