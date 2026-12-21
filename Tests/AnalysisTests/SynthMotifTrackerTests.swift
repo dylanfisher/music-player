@@ -38,7 +38,7 @@ private func runSynth(
 
 /// Generates a TB-303-style acid sawtooth through a resonant 2-pole state-variable low-pass
 /// filter whose cutoff sweeps exponentially from `startCutoffHz` to `endCutoffHz`.
-private func acidFilterSweep(
+func acidFilterSweep(
     noteHz: Double = 65.41, startCutoffHz: Double, endCutoffHz: Double, q: Double = 8.0,
     seconds: Double, rate: Double = 48_000
 ) -> [Float] {

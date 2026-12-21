@@ -17,6 +17,10 @@ final class SongMapBuilder {
     static let calmWithoutDrops: Float = 0.6
     /// The share of the heard frames whose mix is the bottom of the intensity's range.
     static let bottomShare = 0.05
+    /// The acid line's course (ADR 0496): a second is heard where the resonance's mean share
+    /// of heard over it is at least this, and the line present where that holds this long.
+    static let acidHeardSecond: Float = 0.5
+    static let acidHeldSeconds = 4
 
     private let analyzer: LiveAnalyzer
     private let rateHz: Double
@@ -40,6 +44,11 @@ final class SongMapBuilder {
     private let chromaReader: ChromaReader
     private var chromaSums: [Float] = []
     private var chromaCounts: [Int] = []
+    /// Each second's sums of the acid line's openness and of its resonance's heard share, and
+    /// its hops, from the synth tracker the analyzer runs on every hop.
+    private var acidLineSums: [Float] = []
+    private var acidHeardSums: [Float] = []
+    private var acidHops: [Int] = []
 
     /// The map reads none of the analyzer's trackers, so they don't run unless `trackers`
     /// asks, as a test that they change nothing in the map does. With `splits` the chroma is
@@ -96,6 +105,15 @@ final class SongMapBuilder {
             chromaCounts.append(0)
         }
         let features = analyzer.features
+        let second = max(0, Int(center))
+        while acidHops.count <= second {
+            acidLineSums.append(0)
+            acidHeardSums.append(0)
+            acidHops.append(0)
+        }
+        acidLineSums[second] += features.synth.acidLine
+        acidHeardSums[second] += features.synth.acidHeardShare
+        acidHops[second] += 1
         deep.lowFlux.append(analyzer.flux[0])
         deep.midFlux.append(analyzer.flux[1])
         deep.highFlux.append(analyzer.flux[2])
@@ -139,6 +157,19 @@ final class SongMapBuilder {
     /// peaks, a quarter of a window before the end of the window the click is rising in.
     private func windowEnd(hop: Int) -> Double {
         startSeconds + Double(hop * LiveAnalyzer.hopSamples) / rateHz
+    }
+
+    /// The acid line's course over the track, nil where no line is heard (ADR 0496).
+    private func acidCourse(durationSeconds: Double) -> Course? {
+        let seconds = SoundLayers.secondCount(durationSeconds: durationSeconds)
+        func mean(_ sums: [Float], _ second: Int) -> Float {
+            second < acidHops.count && acidHops[second] > 0
+                ? sums[second] / Float(acidHops[second]) : 0
+        }
+        return Course(
+            values: (0..<seconds).map { mean(acidLineSums, $0) },
+            heard: (0..<seconds).map { mean(acidHeardSums, $0) >= Self.acidHeardSecond },
+            heldSeconds: Self.acidHeldSeconds, durationSeconds: durationSeconds)
     }
 
     /// The beat of the samples added: the felt grid the map keeps and the tempo's grid the
@@ -256,13 +287,14 @@ final class SongMapBuilder {
         first(firstPart)
         deep.chroma = chroma
         deep.bands = bandMeans
-        let deepMap = DeepMapBuilder.build(
+        var deepMap = DeepMapBuilder.build(
             deep, grid: found.tempo?.ending(by: durationSeconds),
             doubledByMids: found.doubledByMids, offGrid: found.offGrid, sections: sections,
             frames: MomentFinder.Frames(
                 level: level, low: low, intensity: intensity, onsetRate: onsetRate,
                 bands: bandMeans, frameSeconds: SongMap.frameSeconds),
             durationSeconds: durationSeconds, sectionsFrom: sectionsFrom)
+        deepMap.acid = acidCourse(durationSeconds: durationSeconds)
         return SongMap(
             durationSeconds: durationSeconds, frames: frames, beats: beats,
             sections: sections, peakStretches: peakStretches, character: character,

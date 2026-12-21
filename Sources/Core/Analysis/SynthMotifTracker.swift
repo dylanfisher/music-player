@@ -23,6 +23,26 @@ public struct SynthFeatures: Sendable, Equatable {
         motifConfidence: 0, motifFrequency: 0, motifResonance: 0, motifChanged: 0)
 }
 
+/// The acid line as Acid Rise answers it live and the map stores its course (ADR 0465, ADR
+/// 0496), one reading for both, so the course and the live value are on the same scale.
+extension SynthFeatures {
+    /// The resonance over which the line is an acid line, from none to whole.
+    static let acidHeard: ClosedRange<Float> = 0.15...0.4
+    /// How far a whole sweep up or down moves the opening past where the resonance is.
+    static let acidSweepShare: Float = 0.5
+
+    /// How far the resonance stands out as an acid line, 0 to 1.
+    package var acidHeardShare: Float { SongCharacter.smooth(acidResonance, Self.acidHeard) }
+
+    /// Where the filter is, 0 closed to 1 open, pushed on by its sweep.
+    package var acidOpening: Float {
+        min(max(acidFrequency + Self.acidSweepShare * acidSweepVelocity, 0), 1)
+    }
+
+    /// The line's openness: where the filter is, as far as the resonance is heard, 0 to 1.
+    var acidLine: Float { acidHeardShare * acidOpening }
+}
+
 /// Tracks resonant acid filter sweeps (200 Hz–4.5 kHz) and persistent narrowband synth motifs
 /// (150 Hz–5 kHz) from each hop's power spectrum (ADR 0261). Buffers are allocated once;
 /// per-hop updates allocate nothing.

@@ -5,7 +5,7 @@ import Foundation
 /// changes the flock's texture and colour more than its light. The rise follows where the
 /// resonance is (`SynthFeatures.acidFrequency`, 0 to 1 from 200 Hz to 4.5 kHz), pushed on by
 /// its sweep (`acidSweepVelocity`), while the resonance stands out enough to be an acid line
-/// (`acidResonance` over `heard`), times Acid Rise, eased over `easeSeconds` (rule 4). As it
+/// (`acidResonance` over `SynthFeatures.acidHeard`), times Acid Rise, eased over `easeSeconds` (rule 4). As it
 /// rises:
 /// - the flow's turbulence grows finer and faster (`flowScale`, `flowSpeed`), by more when the
 ///   sweep covers more octaves (`SweepReading.extentOctaves`), eased over `textureSeconds`;
@@ -19,10 +19,6 @@ import Foundation
 /// and moves only forces and colour (rule 17). At Acid Rise 0 nothing changes. Values in,
 /// values out.
 struct AcidRise {
-    /// The resonance over which the line is an acid line, from none to whole.
-    static let heard: ClosedRange<Float> = 0.15...0.4
-    /// How far a whole sweep up or down moves the rise past where the resonance is.
-    static let sweepShare: Float = 0.5
     /// The seconds the rise and the filter's place ease over: about a 16th at 128 BPM, so they
     /// follow the sweep, not each note.
     static let easeSeconds: Float = 0.25
@@ -62,14 +58,9 @@ struct AcidRise {
     /// Acid Rise, as the last step read it.
     private(set) var lever: Float = 0
 
-    /// Where `synth` says the filter is, 0 to 1, pushed on by its sweep.
-    static func opening(_ synth: SynthFeatures) -> Float {
-        min(max(synth.acidFrequency + sweepShare * synth.acidSweepVelocity, 0), 1)
-    }
-
     /// What `synth` says the rise is heading for under Acid Rise `lever`.
     static func target(_ synth: SynthFeatures, lever: Float) -> Float {
-        lever * TrackCharacter.smooth(synth.acidResonance, heard) * opening(synth)
+        lever * synth.acidHeardShare * synth.acidOpening
     }
 
     /// The share of the white-hot fall at `rise`: none until its top third, whole at 1.
@@ -83,12 +74,12 @@ struct AcidRise {
         self.lever = lever
         let target = Self.target(synth, lever: lever)
         rise += (target - rise) * SongCues.share(dt, Self.easeSeconds)
-        open += (Self.opening(synth) - open) * SongCues.share(dt, Self.easeSeconds)
+        open += (synth.acidOpening - open) * SongCues.share(dt, Self.easeSeconds)
         let swing =
             Self.narrowSwing + (1 - Self.narrowSwing)
             * TrackCharacter.smooth(sweep.extentOctaves, Self.extent)
         texture += (rise * swing - texture) * SongCues.share(dt, Self.textureSeconds)
-        let held: Float = lever > 0 ? TrackCharacter.smooth(synth.acidResonance, Self.heard) : 0
+        let held: Float = lever > 0 ? synth.acidHeardShare : 0
         strand += (held - strand) * SongCues.share(dt, Self.strandSeconds)
         if strand < 1e-4 && held == 0 { strand = 0 }
     }

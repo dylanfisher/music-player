@@ -57,6 +57,9 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// What it reads of each drop of the map's own sections: a fake or not, the build and the
     /// stop before it (`DropReading`), in the sections' order; empty with no grid.
     package var drops: [DropReading]
+    /// The acid line's course (ADR 0496): its openness a second, where it is heard, the
+    /// track's own range of it and its peak; nil where no line is heard.
+    package var acid: Course?
 
     package enum Arc: String, Sendable, Codable, CaseIterable {
         /// Rising to its peak in the last third.
@@ -81,7 +84,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         case reverbConfidence
         case grain, grainConfidence, moments, loudnessRangeDB, arc, arcConfidence, peakSeconds
         case units, surprise, head, tail
-        case drops
+        case drops, acid
     }
 
     init(
@@ -91,7 +94,8 @@ package struct DeepMap: Sendable, Equatable, Codable {
         reverbSeconds: Float,
         reverbConfidence: Float, grain: Float, grainConfidence: Float, moments: [Moment],
         loudnessRangeDB: Float, arc: Arc, arcConfidence: Float, peakSeconds: Double,
-        units: [Double], surprise: Data, head: Edge, tail: Edge, drops: [DropReading] = []
+        units: [Double], surprise: Data, head: Edge, tail: Edge, drops: [DropReading] = [],
+        acid: Course? = nil
     ) {
         precondition(units.count == surprise.count, "a surprise for each unit")
         self.bars = bars
@@ -120,6 +124,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         self.head = head
         self.tail = tail
         self.drops = drops
+        self.acid = acid
     }
 
     package init(from decoder: any Decoder) throws {
@@ -150,6 +155,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         head = try container.decode(Edge.self, forKey: .head)
         tail = try container.decode(Edge.self, forKey: .tail)
         drops = try container.decode([DropReading].self, forKey: .drops)
+        acid = try container.decodeIfPresent(Course.self, forKey: .acid)
         let unit: ClosedRange<Float> = 0...1
         guard chordChangesPerBar.isFinite, chordChangesPerBar >= 0,
             [
@@ -178,6 +184,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
             && moments.allSatisfy { $0.seconds <= durationSeconds }
             && pulses.allSatisfy { $0.endSeconds <= durationSeconds + 1 }
             && drops.allSatisfy { $0.seconds <= durationSeconds }
+            && (acid?.fits(durationSeconds: durationSeconds) ?? true)
             && bars.map { $0.firstDownbeat < min($0.beatsPerBar, $0.grid.count) } ?? true
     }
 }
