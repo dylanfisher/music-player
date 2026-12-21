@@ -77,6 +77,18 @@ enum SectionFinder {
     /// How near, in seconds, a boundary of the deep map's is the same as one of the profile's.
     static let replacedWithin = 4.0
 
+    /// A section longer than this is read again on its own (ADR 0494): the whole song's
+    /// threshold and merge join a long track's riff changes, swells and short drops into one.
+    static let longSeconds = 90.0
+    /// The seconds of intensity averaged on each side of a swell, and the least change of
+    /// those means a swell's boundary has.
+    static let swellSideSeconds = 16.0
+    static let leastSwell: Float = 0.1
+    /// The shortest part a long section is split into: four bars of four beats, and no
+    /// shorter than `partSeconds`; `shortestSeconds` with no beat.
+    static let partBeats = 16.0
+    static let partSeconds = 6.0
+
     /// The sections of a track of `intensity.count` frames `frameSeconds` long, each with its
     /// intensity, its hits a second and a profile of `dimensions` values, flat in `profiles`;
     /// with no drops unless `allowsDrops`. `extra` are more boundaries, in seconds, which the
@@ -106,12 +118,7 @@ enum SectionFinder {
         var starts = [0.0]
         var confirmedStarts: [Double] = []
         for candidate in candidates {
-            var seconds = candidate
-            if let beats, seconds >= beats.firstSeconds - beats.beatSeconds / 2,
-                seconds <= beats.seconds(ofBeat: beats.count - 1) + beats.beatSeconds / 2
-            {
-                seconds = beats.seconds(ofBeat: beats.nearestBeat(to: seconds))
-            }
+            let seconds = snapped(candidate, to: beats)
             if seconds - starts[starts.count - 1] >= shortestSeconds,
                 durationSeconds - seconds >= shortestSeconds / 2
             {
@@ -125,6 +132,10 @@ enum SectionFinder {
             starts, profiles: profiles, dimensions: dimensions, intensity: intensity,
             frameSeconds: frameSeconds, durationSeconds: durationSeconds,
             shortestSeconds: shortMerged, confirmed: confirmedStarts)
+        starts = split(
+            starts, profiles: profiles, dimensions: dimensions, intensity: intensity,
+            frameSeconds: frameSeconds, durationSeconds: durationSeconds, beats: beats,
+            allowsDrops: allowsDrops, shortestSeconds: shortMerged)
         if level.count == count {
             starts = advancePastLeadingRests(
                 starts, level: level, frameSeconds: frameSeconds,
@@ -398,13 +409,85 @@ enum SectionFinder {
         return first..<last
     }
 
+    /// `starts` with each section longer than `longSeconds` split where its own profile or
+    /// intensity changes most (ADR 0494). The changes are read against the section's own, not
+    /// the whole track's, so a long track's riff change or swell is one even where its loudest
+    /// change is far larger; the parts are then merged unless they differ in intensity or in the
+    /// bands' shape, where the whole track's merge joins parts alike in either. A calm track's
+    /// texture wanders without a new part, so its parts split only at its swells, each no
+    /// shorter than `shortestSeconds`.
+    static func split(
+        _ starts: [Double], profiles: [Float], dimensions: Int, intensity: [Float],
+        frameSeconds: Double, durationSeconds: Double, beats: BeatGrid?, allowsDrops: Bool,
+        shortestSeconds: Double
+    ) -> [Double] {
+        let shortest =
+            shortestSeconds > Self.shortestSeconds
+            ? shortestSeconds
+            : beats.map { max(partSeconds, partBeats * $0.beatSeconds) } ?? Self.shortestSeconds
+        let ends = Array(starts.dropFirst()) + [durationSeconds]
+        var split: [Double] = []
+        for (start, end) in zip(starts, ends) {
+            split.append(start)
+            guard end - start > longSeconds else { continue }
+            let span = frames(
+                start: start, end: end, frameSeconds: frameSeconds, count: intensity.count)
+            let local = Array(intensity[span])
+            // A change of intensity, short (a drop's return) or slow (a swell), placed where
+            // the intensity first reaches the level after it, so a step is at its edge.
+            func arrivals(sideSeconds: Double) -> [Int] {
+                let side = Int(sideSeconds / frameSeconds)
+                return boundaryFrames(
+                    profiles: local, dimensions: 1, count: local.count,
+                    frameSeconds: frameSeconds, sideSeconds: sideSeconds, least: leastSwell,
+                    reachSeconds: shortest
+                ).map { frame in
+                    let after = frame..<min(local.count, frame + side)
+                    let level = after.reduce(0) { $0 + local[$1] } / Float(after.count)
+                    let earlier = (frame - side)..<frame
+                    let rising = level > earlier.reduce(0) { $0 + local[$1] } / Float(side)
+                    return after.first { rising ? local[$0] >= level : local[$0] <= level }
+                        ?? frame
+                }
+            }
+            var changes =
+                arrivals(sideSeconds: sideSeconds)
+                + arrivals(sideSeconds: swellSideSeconds)
+            if allowsDrops {
+                let flat = (span.lowerBound * dimensions)..<(span.upperBound * dimensions)
+                changes += boundaryFrames(
+                    profiles: Array(profiles[flat]), dimensions: dimensions, count: span.count,
+                    frameSeconds: frameSeconds, reachSeconds: shortest)
+            }
+            let inner = changes.map {
+                snapped(Double(span.lowerBound + $0) * frameSeconds, to: beats)
+            }
+            .filter { $0 - start >= shortest && end - $0 >= shortest }
+            let parts = merged(
+                [start] + Set(inner).sorted(), profiles: profiles, dimensions: dimensions,
+                intensity: intensity, frameSeconds: frameSeconds, durationSeconds: end,
+                shortestSeconds: shortest, alikeInEither: false)
+            split += parts.dropFirst()
+        }
+        return split
+    }
+
+    /// `seconds` moved to the nearest of `beats`, if it falls within them.
+    private static func snapped(_ seconds: Double, to beats: BeatGrid?) -> Double {
+        guard let beats, seconds >= beats.firstSeconds - beats.beatSeconds / 2,
+            seconds <= beats.seconds(ofBeat: beats.count - 1) + beats.beatSeconds / 2
+        else { return seconds }
+        return beats.seconds(ofBeat: beats.nearestBeat(to: seconds))
+    }
+
     /// `starts` without those that begin a part like the one before it, the most alike pair
     /// first, each merged part judged on its whole; those in `confirmed` only to remove a part
-    /// shorter than `shortestSeconds`.
+    /// shorter than `shortestSeconds`. Alike is alike in intensity or in profile, or with
+    /// `alikeInEither` false, in both intensity and the bands' shape, as a return is.
     static func merged(
         _ starts: [Double], profiles: [Float], dimensions: Int, intensity: [Float],
         frameSeconds: Double, durationSeconds: Double, shortestSeconds: Double,
-        confirmed: [Double] = []
+        confirmed: [Double] = [], alikeInEither: Bool = true
     ) -> [Double] {
         struct Part {
             var start: Double
@@ -434,9 +517,17 @@ enum SectionFinder {
             let scores = (1..<parts.count).map { index -> Float in
                 let before = parts[index - 1]
                 let after = parts[index]
-                let score = min(
-                    abs(before.mean - after.mean) / mergeIntensity,
-                    distance(before.average, after.average) / mergeDistance)
+                let intensityScore = abs(before.mean - after.mean) / mergeIntensity
+                // Within a long section a louder stretch of the same sound moves every band;
+                // only a change of the bands' shape is a new part.
+                let score =
+                    alikeInEither
+                    ? min(intensityScore, distance(before.average, after.average) / mergeDistance)
+                    : max(
+                        intensityScore,
+                        centeredBandDistance(
+                            before.average, after.average, bandCount: max(1, dimensions - 1))
+                            / returnShapeDistance)
                 // The first and last parts are an intro and an outro, which can be short.
                 let beforeShort = index > 1 && after.start - before.start < shortestSeconds
                 let afterShort =
@@ -466,10 +557,12 @@ enum SectionFinder {
         return earlier
     }
 
-    /// The frames where the profile changes most, each the largest change within the shortest
-    /// section on either side.
+    /// The frames where the profile, averaged over `sideSeconds` on each side, changes most,
+    /// each the largest change within `reachSeconds` on either side and at least `least`.
     static func boundaryFrames(
-        profiles: [Float], dimensions: Int, count: Int, frameSeconds: Double
+        profiles: [Float], dimensions: Int, count: Int, frameSeconds: Double,
+        sideSeconds: Double = sideSeconds, least: Float = leastChange,
+        reachSeconds: Double = shortestSeconds
     ) -> [Int] {
         let side = Int(sideSeconds / frameSeconds)
         guard count > 2 * side else { return [] }
@@ -498,8 +591,8 @@ enum SectionFinder {
         }
         let sorted = change[side...(count - side)].sorted()
         let typical = sorted[Int(0.95 * Double(sorted.count - 1))]
-        let threshold = max(leastChange, leastShareOfTypical * typical)
-        let reach = Int(shortestSeconds / frameSeconds)
+        let threshold = max(least, leastShareOfTypical * typical)
+        let reach = Int(reachSeconds / frameSeconds)
         return (side...(count - side)).filter { frame in
             guard change[frame] >= threshold else { return false }
             let window = max(0, frame - reach)...min(count - 1, frame + reach)

@@ -910,6 +910,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
    five moments' sections before and after, on those three tracks only. 4d's break density
    and 4h's courses then answer the parts it finds; the fills' direction (building up or
    falling away) is read from the break density's slope across a part.
+   Built, 2026-12-21 (ADR 0494): the finder's threshold is half the 95th percentile of the
+   whole track's profile changes, it reads the profile and not the intensity, and its merge
+   joins parts alike in intensity *or* profile, so a riff change, a swell or a break whose
+   bands barely move is merged away. Now a section over 90 s is read again on its own:
+   intensity changes over 6 s and 16 s and profile changes over 6 s against the section's
+   own changes, parts kept if they differ in intensity or band shape, four bars at the shortest; analysis
+   revision 7 rebuilds stored maps. None of the three tracks is in the corpus, so no before
+   and after was measured; the owner listens for the five moments.
 4l. **Slow changes, in patches, and looks that blend** (round 9, six notes: Lightning Bolt
    1:14 "across all our transitions i think we can lengthen them quite a bit to allow
    emergent changes", Eastman 2:29 "one form decaying and turning into another slowly and in
