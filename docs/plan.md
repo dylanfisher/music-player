@@ -1184,6 +1184,59 @@ every landing, then leftovers by how much picture they buy, and the landing last
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
 
+**The owner's snapshots, round 8** (2026-12-20 15:23 to 16:02, at 2777e775, seven notes, all
+marked reviewed). Every new lever at 1, 2M particles, GPU 5.0 to 6.0 ms. Tracks: Shackleton
+"Hamas Rule" (1:12.1), Traversable Wormhole "Where 2D Meets 3D (Chris Liebing Remix)" (5:15.7,
+5:35.0), Tree Hopping "Tough Summer" (0:30.3, 1:31.7), Squarepusher "My Red Hot Car" (2:35.2),
+Autechre "Gantz Graf" (0:51.7). Not yet built into entries; the build order waits for the
+owner.
+- **A hard edge that stays and decays** (Shackleton 1:12: "a very hard edged column view for
+  about 6 seconds ... it should have stayed on the hard edged longer ... and ease into the
+  softening"; Wormhole 5:15: "i want to see the hard edged version longer, explore it more,
+  and see it naturally decay over time"). Both in drops of hard tracks (hardness 0.91, 0.90),
+  both after a look change on a burst (lattice 16 s earlier; rings 8 s earlier). At Shackleton
+  the showing's drawn softness was 0.93, its hardness 0.07. A showing draws its softness
+  evenly and the music doesn't choose it (`FormBody.draw`), eased in over 4 s
+  (`showingSeconds`), so a hard frame from the burst or the edge swing gives way to the drawn
+  soft bound in seconds. Unconfirmed: which of the burst, Edge Swing or the previous showing's
+  hardness gave the first 6 s. To build: a hard edge as a state the director holds for
+  bars in a hard part, then softens over a long time, not a value redrawn per showing.
+- **Escape: strands far out, the space made bigger** (Tree Hopping 1:31: "a variable chance
+  for the particles to escape ... wispy trails of particles extending far off in various
+  directions ... to make the space we are looking at seem much bigger ... allow and
+  encourage, not a hardfast rule"; Gantz Graf 0:51: "strands/tendrils extend way off in some
+  directions - creating unique asymmetrical forms ... research on Ikebana"). Tree Hopping was
+  the rings look, stacked hoops, compact in the frame; Gantz Graf a ribbons mingle from
+  cymatics, a sheet of folded membranes with one long arm out to the left, which is the kind
+  of strand the note asks for. `EdgeEscape.swift` (round 1, branch
+  `worktree-agent-a96bddef3e0b4c5b1`, never judged or landed) is the first thing to read.
+  Ikebana's rules, as forces: three lines of unequal length (about 1, 3/4 and 9/16 of each
+  other) at unequal angles, a scalene triangle, from one compact base; empty space as part of
+  the form; line over mass. So: per showing, by seed, a few far attractors that pull thin
+  streams out of the body, at uneven lengths and ways, most showings none, and the camera
+  floor framing the body, not the strands' reach (ADR 0276's reason the first try was
+  dropped).
+- **Swimmers as a field of their own** (Tree Hopping 0:30: "i like how this scene looked
+  before the softer particle cloud was overlaid on the swimmers ... big fields or emergent
+  flocking swimmers/boids/other shapes, and those shapes can do interesting behaviors").
+  The nova look, Swimmers Join at 1: the frame is a soft bright ellipsoid with the swimmers
+  as short bright curls inside and round it, the cloud covering most of them. To build: a
+  showing where the swimmers are the subject, the cloud thinned or away, and the swimmers'
+  own flocking reads at scale. Round 2 asked for swimmers as a look.
+- **A cannon with a shaft** (Wormhole 5:35, an idea for later: "spherical cannon shape that
+  then funnels particles through its central shaft, or swimmers congregate and swim through
+  it"). The frame: the rings look, hoops stacked on a common axis round a hollow core, read
+  as a barrel, hard-edged (body hardness 0.60). A new formation: a flow down the hoops' axis
+  that particles or swimmers enter at one end and leave at the other.
+- **Intense breaks as drops** (Squarepusher 2:35: "a series of very intense drum breaks ...
+  kind of like a drop in dubstep music, would be cool to have some of the most intense breaks
+  really dramatic"). Section kind main, intensity 0.91, the director's 0.76; subFlocks, a
+  soft lobed cloud, look changed on the share 15 s before. The answer budget keeps all
+  answers at that energy, so the fault is the vocabulary, not the budget: fast edited breaks
+  get the same answers as a steady kick. To build: read the break's density (snare and
+  onset rate, rolls, fills) as its own intensity, and answer the densest breaks as a drop:
+  the hard camera, the hard edge above, each drum its own verb (entry 4).
+
 **The owner's snapshots, round 7** (2026-12-20 10:36 to 10:50, at 721049ca, seven notes, all
 marked reviewed). Every new lever at 1, 2M particles. Tracks: Traversable Wormhole "Where 2D
 Meets 3D (Chris Liebing Remix)" (0:37.4, 1:29.1), Skream "2D" (0:25.6), Shackleton "Hamas
