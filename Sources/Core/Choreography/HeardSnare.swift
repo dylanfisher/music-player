@@ -30,6 +30,8 @@ struct HeardSnare {
     var spreadReach = SpreadReach()
     /// The toms and claps (ADR 0475), kept here for the same reason.
     var tomClap = TomClapAnswer()
+    /// Each drum's verb (ADR 0487), kept here for the same reason.
+    var verbs = DrumVerbs()
 
     /// The sense of the sweep a snare in `drums` starts, 1 or -1, nil for no snare heard.
     mutating func step(drums: DrumReading, dt: Float) -> Float? {
@@ -98,12 +100,15 @@ extension Director {
             : 0
         direction.hatSparkleLight = HeardHat.share(
             hardCut: TrackCharacter.smooth(shown.hardness, LookDirector.hardCuts))
-        stepFlash(
-            &direction, snared: direction.snareTwist != 0, giveWay: giveWay, dt: dt, base: base)
+        let snared = direction.snareTwist != 0
+        stepFlash(&direction, snared: snared, giveWay: giveWay, dt: dt, base: base)
         heardSnare.tomClap.apply(
             to: &direction,
             snareSize: KickWave.size(strength: base.float(.snareTwist), kick: 1, giveWay: giveWay)
                 * heardSnare.spray.scale, calmed: calmed)
+        hearDrums(
+            direction, snared: snared, tomClapped: !snared && direction.snareTwist != 0,
+            giveWay: giveWay, dt: dt, base: base)
         shootSwimmers(&direction, hit: (kickFires && !kickCalmed) || (sense != nil && !calmed))
     }
 

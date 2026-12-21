@@ -41,7 +41,10 @@ import Testing
     /// Mutations: starting its lift at the drop's size fails the floors'; not
     /// raising the kick to the floor on the return's own frame fails the wave's.
     @Test func aBassReturnIsAnsweredLighterThanADrop() throws {
-        let frames = Self.play(Self.map(returnAt: Self.back))
+        // A kick whose verb is thrown releases the body itself (ADR 0487), not the return.
+        var base = TuningValues()
+        base[.drumVerbs] = 0
+        let frames = Self.play(Self.map(returnAt: Self.back), base: base)
         let answered = frames.filter { $0.direction.bassReturn > 0 }
         #expect(answered.count == 1, "\(answered.map(\.seconds))")
         let answer = try #require(answered.first)

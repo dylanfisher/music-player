@@ -127,11 +127,12 @@ extension Director {
         let cymbal = position.flatMap { at in plan?.map.sounds?.score(SoundLabels.cymbal, at: at) }
         crashAnswer.step(
             live, prior: cymbal, lever: answerBudget.lever(.crash, .crashAnswer, base), dt: dt)
-        crashAnswer.apply(to: &direction)
+        crashAnswer.apply(to: &direction, light: heardSnare.verbs.crashLight)
         stepMoments(&direction, at: position, base: base, beat: clock.beatSeconds)
         stepTurns(&direction, at: position, base, dt)
         stepEntrances(&direction, at: position, base, dt)
         stepEdgeHold(&direction, at: position, base, dt)
         stepBudget(&direction, at: position, base, dt)
+        stepDrumVerbs(&direction, dt)
     }
 }

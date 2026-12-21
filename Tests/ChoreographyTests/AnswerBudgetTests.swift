@@ -14,6 +14,9 @@ import Testing
     static func base(_ budget: Double) -> TuningValues {
         var base = TuningValues()
         base[.answerBudget] = budget
+        // A kick on another verb than light gives its flash up (ADR 0487), which isn't the
+        // budget's doing.
+        base[.drumVerbs] = 0
         return base
     }
 

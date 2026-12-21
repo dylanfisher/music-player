@@ -93,6 +93,11 @@ extension Tune {
                 + "it comes to the hard wall, stays there for 8 to 16 bars whatever the look, "
                 + "then softens back over 16 to 32 bars. Calmer music keeps each look's own "
                 + "edge; 0 leaves it to the look."
+        case .drumVerbs:
+            "How far each drum answers in its own way, drawn per track so no two share one: "
+                + "light, a fast burst, a slow bloom of the body, pieces thrown off, or a step "
+                + "of hue. A drum on another verb than light gives its light up; 0 leaves "
+                + "every drum's answer as it was."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

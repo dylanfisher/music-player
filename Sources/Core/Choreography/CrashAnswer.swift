@@ -193,13 +193,14 @@ struct CrashAnswer {
         (crash, swell) = (lever * reading.crash, lever * reading.swell)
     }
 
-    /// Answers on `direction`; sets the marker, the larger of the two.
-    func apply(to direction: inout Direction) {
+    /// Answers on `direction`, the crash's light and whiteness by `light`, the share a crash
+    /// on another verb keeps (`DrumVerbs`); sets the marker, the larger of the two.
+    func apply(to direction: inout Direction, light: Float = 1) {
         direction.crash = max(crash, swell)
         guard crash > 0 || swell > 0 else { return }
-        direction.light *= 1 + Self.light * crash
+        direction.light *= 1 + Self.light * crash * light
         direction.whiteness = min(
-            direction.whiteness + Self.whiteness * crash + Self.swellWhiteness * swell, 1)
+            direction.whiteness + Self.whiteness * crash * light + Self.swellWhiteness * swell, 1)
         direction.release = max(direction.release, Self.release * crash)
         direction.hatSparkleLight *= 1 + Self.sparkle * swell
     }

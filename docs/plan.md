@@ -597,6 +597,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
      Give each drum type its own response from a small set: swimmers or particles thrown off,
      a fast burst, a slow bloom, a colour shift. The pairing is chosen per track from its
      seed (rule 15), so a track keeps its pairing and two tracks differ.
+     **Built (2026-12-20, ADR 0487):** `DrumVerbs`, behind Drum Verbs (1): the kick, snare,
+     tom, clap and crash each draw one of five verbs per track, a seeded permutation: light
+     (their own, a tom's flash), a burst (a shock from the low orb), a bloom (the orbs' pull
+     let go over beats), thrown (the release throw) or a hue step; a drum off light gives its
+     light up, its motion stays. Left: unjudged live, the sizes first guesses; the hats keep
+     their sparkle; with Tom and Clap Answer or Crash Answer at 0 those drums have no verb.
    - **Jagged edges in patches, not the whole outline** (Shackleton 1:55: "it might make sense
      in quick bursts on a fast song, like a techno track, but here it would look better if only
      some parts of the form was responding that way, and the jagged explosions could have
