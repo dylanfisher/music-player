@@ -28,6 +28,8 @@ struct TileHarness {
                 options: FlockPipelines.compileOptions(accents: true))
             : nil
         renderer = try FlockRenderer(device: device, particleCount: 64)
+        // The uniforms are the panel's values, with no director answer scaling them.
+        renderer.tuning[.director] = 0
         self.width = width
         self.height = height
     }
