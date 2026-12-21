@@ -723,6 +723,60 @@ every landing, then leftovers by how much picture they buy, and the landing last
    band's own loudness range over the track; the stereo width's and pan's course; the bass's
    pitch; silences. The table goes in this entry, ranked by what the eye would gain; the
    owner picks from it, and 4g builds the top of it without waiting if no answer comes.
+   **Survey (2026-12-20):** read from code and ADRs, nothing run. Cost codes, per minute of
+   audio. **F**: free, the map's analyzer already runs it each hop and drops the answer
+   (`accentTracker` and `synthMotifTracker` run outside `runsTrackers`, LiveAnalyzer.swift:460).
+   **T**: the melody, sweep and drum trackers, off in the map (`SongMapBuilder` passes
+   `trackers: false`, ADR 0261: "about double the analyzer's work"); `TrackerRun` already runs
+   them over a file and is only used by the corpus tools. Measured for 4 min (ADR 0463, release):
+   map 0.51 s, `TrackerRun` 0.81 s, so about +0.08 s a minute. **S**: the drum split, map 0.51 to
+   1.18 s, trackers 0.81 to 2.44 s (about +0.17 and +0.4 s a minute). **N**: needs something the
+   pass doesn't do (stereo decode, voice split); cost unknown.
+
+   | Reading (type, file) | Answered by | Course in the map? | What the whole course changes | Cost |
+   |---|---|---|---|---|
+   | Acid line: `SynthFeatures` acidFrequency, acidResonance, acidSweepVelocity (`SynthMotifTracker`) | `AcidRise`, `ElementLayers`, `DirectorLead` (motif) | No | The peak is the largest thing, early teasing stays small; the line's entrance is an event; a rise over minutes (Alphawave 6:21) is prepared | F |
+   | Sweep: `SweepReading` extent, cycle, prominence, bassHz (`SweepTracker`) | `LeadVoice` "sweep", `PulseAnswer`, `LayerAnswers` | No (`filterSweep` moment, one point) | Which stretches really sweep (confidence is capped at 0.4, a hint); the lead is picked by range | T |
+   | Riser and sweep ahead of the top (`Moment` riser, filterSweep, roll; centroid in `MomentFinder`) | `MomentAnswer` (ADR 0473) | Yes, partly: `DeepMap.moments` (start, end) | Already placed ahead; its slope would size the build | Done |
+   | Synth swell (`SynthSwell` from the bands) | `SynthSwell` answer, `AnswerBudget` .swell | No (ADR 0468 stored nothing) | A swell seen coming; its height against the track's | F |
+   | Kick pattern: `PatternReading` fourOnTheFloor, kickedShare, `DrumReading.kick` (`DrumPattern`, `DrumTracker`) | `RhythmAnswer`, `DirectorParts`, `DirectorLead`, `DrumVerbs` | Partly: `SectionReading.rhythm`, one enum a section | A kick dropping out or to half time is seen a bar ahead; a return is an entrance | T, S |
+   | Snare, tom, clap hits a bar (`DrumReading`, `TomClapTracker`) | `SnareSpray`, `TomClapAnswer`, `DrumVerbs`, budget | No | Where a snare or tom roll begins; which drum leads a part before it plays | T, S |
+   | Fills (`Moment.fill`) and break density (`BreakIntensity`) | `MomentAnswer`; `BreakIntensity` (live only) | Fills yes; density no | A break's peak is placed ahead like a drop (ADR 0489 left this to 4h) | Fills done; density T |
+   | Hats' density: `AccentFeatures.hiHatRate` (`AccentTracker`) | `ElementLayers` (sparkle) | No (`SongMap` onsetRate counts all onsets) | Sparkle sized to the track's busiest hats; a hat entrance | F |
+   | Crash and cymbal swell (`CymbalReading`, bands) | `CrashAnswer` | Names a second a cymbal: `SoundNames` (prior) | Crashes on a section's first beat weighed (ADR 0471 left) | F |
+   | Melody and lead register (`MelodyReading`, `MelodyTracker`; `RiffTracker`) | `DirectorNotes`, `DirectorShapes`, `RiffSteps`, `Melody` | No (chroma per beat, `DeepMap.chroma`, is private) | A lead climbing to its top register; the camera and hue climb with it | T |
+   | Each band's loudness range (`LiveFeatures.bands`; `DeepMapInput.bands`, dropped) | `FeatureScale`, `ArcAnswer` | Partly: `SongMap` level and low a tenth of a second; `loudnessRangeDB` | Every band answered against its own range, not only the low | F |
+   | Stereo width, pan (`StereoFeatures`, `LiveAnalyzer`) | `StereoShow`, `StereoVisuals` | No | A widening into a chorus is the largest spread | N: the map's pass is mono (SongMapper.swift:476) |
+   | Bass pitch (`SweepReading.bassHz`) | Nothing (no director file reads `bassHz`) | No | A bass line's climb or drop to a low note | T |
+   | Silence, near-silence (`SongMap` level; `Moment` stop, quietest; `preDropRestSeconds`) | `MomentAnswer`, `SongPlan` | Yes: moments, section rests | Nothing to add | Done |
+   | Voice pitch (`VocalFeatures.pitchHz`, `VocalDetector`) | `VoiceFigure` | Layer yes (`SoundLayers.voice`); pitch no | The figure's height follows the line over the track | N: runs in the pass, mono, no centre; the split is 28 ms a second in debug (ADR 0481), release unknown |
+   | Dissonance, chord changes (`DeepMap`) | `ArcAnswer` only | Yes: `dissonance` a second | Wired for the arc; nothing more | Done |
+
+   Ranking, by the eye's gain against the cost:
+   1. **The acid line**, the pattern: free (F), the owner asked, and it decides how big the same
+      answer is in the intro and at the peak. Store its resonance-weighted course.
+   2. **Drum patterns by section** (kick, snare, break density): the clearest ahead-of-time gains
+      (a half-time kick, a roll, a break's peak) and 4d's density needs them; T and S, about
+      +0.25 s a minute with the split, on one grid-counted pass.
+   3. **Each band's loudness range** and **hats' density**: free, and they scale answers that
+      now use fixed values (sparkle, light). One byte a second each.
+   4. **Sweep and bass pitch**: they cost T, but one pass gives sweep, bass and melody register
+      together; value is moderate, since the sweep is capped at a hint.
+   Not worth storing: riser/fill/stop/quietest (moments hold them), dissonance, chord changes
+   and silence (stored), crashes (the names prior and a sparse event), swell (live answers it
+   well within 2 to 16 s), stereo and voice pitch (N: a new decode and a split for a small look).
+
+   For 4g, the neighbours: `DeepMap.Pulse` (startSeconds, endSeconds, kind, depthDB,
+   confidence; DeepMap.swift) is the stretches shape, found in 8 s windows and joined
+   (`PulseReader.joined`); `SoundLayers.Layer` (SoundLayers.swift: `strength` a byte a second,
+   `present` stretches, `strength(at:)`, `isPresent(at:)`, `fits`) is the course shape, about 1
+   byte a second, and `SongMap`'s frames (`intensityCodes` and the other code arrays, 10 a
+   second) the finer one. A course is a `Layer`-like pair plus the low, middle and high and the
+   peak. The map's pass does decode the file once (`SongMapBuilder.add`, mono, hops of 256
+   samples, `DeepMapInput` kept while the map is made), so the acid line's values ride on it. The
+   trackers don't share it: `trackers: false` and `TrackerRun` is a second analyzer over the
+   same file, so 4g should turn them on in the builder (`LiveAnalyzer(trackers: true)`) and call
+   `BeatTrackers` in `DeepMapBuilder` once the grid is known, as `TrackerRun.finish` does.
 4g. **The map stores each reading's course.** The map's pass runs the live trackers the
    survey ranks over the file once and stores, for each, one shape (search first: the
    pulses' stretches and the layers' byte a second are the neighbours): a value a bar or a
