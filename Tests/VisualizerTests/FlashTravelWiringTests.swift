@@ -21,6 +21,14 @@ import simd
         made.tuning[.partShare] = 0
         // The budget of answers (ADR 0482) holds the flash back in a part that quiet.
         made.tuning[.answerBudget] = 0
+        // The kick's answer here is the flash: Drum Verbs gives some tracks' kicks another verb
+        // and takes the light from them.
+        made.tuning[.drumVerbs] = 0
+        // The flash passes through a dense, connected body (ADR 0460): Edge Patches (ADR 0491)
+        // push the body's edge out on each kick and Escape Strands pull strands out of it, which
+        // thin it, so the flash reaches fewer particles than the lever alone gives.
+        made.tuning[.edgePatches] = 0
+        made.tuning[.escapeStrands] = 0
         var kick: Int?
         var lanes: [SIMD4<Float>] = []
         let commands = try #require(made.makeCommandBuffer())
