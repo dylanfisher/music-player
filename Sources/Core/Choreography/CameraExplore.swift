@@ -37,6 +37,10 @@ struct CameraExplore {
     /// The pace and the calm over which the lean comes in.
     static let leanPaces: ClosedRange<Float> = 0.5...0.8
     static let leanCalms: ClosedRange<Float> = 0.25...0.5
+    /// The part's energy (`PartReading`) over which a quiet part stops counting as calm for
+    /// the lean, under Praised Leanings (ADR 0502): the owner saw the look round in Lover's
+    /// Acid at 5:01, a part at 0.07 on a track whose calm is 0.09.
+    static let leanEnergies: ClosedRange<Float> = 0.15...0.4
 
     private var random: SeededRandom
     private(set) var stage = Stage.waiting
@@ -64,9 +68,14 @@ struct CameraExplore {
         range.lowerBound + random.next() * (range.upperBound - range.lowerBound)
     }
 
-    /// How far music of `pace` and `calm`, as shown, is a calm part of a fast track, 0 to 1.
-    static func lean(pace: Float, calm: Float) -> Float {
-        TrackCharacter.smooth(pace, leanPaces) * TrackCharacter.smooth(calm, leanCalms)
+    /// How far music of `pace` and `calm`, as shown, is a calm part of a fast track, 0 to 1;
+    /// a part of `partEnergy` counts as calm too, by `leanings` (Praised Leanings, 0 or 1).
+    static func lean(
+        pace: Float, calm: Float, partEnergy: Float = 1, leanings: Float = 0
+    ) -> Float {
+        let quiet = leanings * (1 - TrackCharacter.smooth(partEnergy, leanEnergies))
+        return TrackCharacter.smooth(pace, leanPaces)
+            * max(TrackCharacter.smooth(calm, leanCalms), quiet)
     }
 
     /// Steps the shot by `dt`: in the camera tier `tier` (none before the cuts' first frame),

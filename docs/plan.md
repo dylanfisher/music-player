@@ -1163,6 +1163,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    **Built (2026-12-21, leaning 2, ADR 0502):** Praised Leanings (on), a director toggle;
    `CameraPlan.heldSizes` `[.full, .close]`, `CameraShot.cutSizes` `[.far, .full, .close,
    .close]`. Off, `evenHeldSizes` and `evenSizes` as before (`SongPlan.evenCamera`).
+   **Built (2026-12-21, leaning 3, ADR 0502):** `CameraExplore.lean` takes the larger of the
+   calm's lean and the part's quiet, `1 - smooth(energy, 0.15...0.4)`, under Praised Leanings.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on

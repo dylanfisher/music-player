@@ -258,7 +258,10 @@ extension Director {
         ).expecting(clock, dt: dt)
         cuts.explore.step(
             dt: dt, moment: moment, tier: cuts.tier, depth: base.float(.cameraExplore),
-            lean: CameraExplore.lean(pace: shown.pace, calm: shown.calm))
+            lean: CameraExplore.lean(
+                pace: shown.pace, calm: shown.calm,
+                partEnergy: PartReading(plan: plan, position: position, live: intensity.value)
+                    .energy, leanings: base.float(.praisedLeanings)))
         direction.camera = cuts.explore.applied(
             to: cuts.step(dt: dt, moment: moment, rate: base.float(.cameraCuts)))
         if let started = cuts.started { note(CameraCuts.startedNote + started.rawValue) }

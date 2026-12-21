@@ -23,6 +23,11 @@ in the draw, never rules:
 - Sections held back before the peak take full or close (`heldSizes = [.full, .close]`); far
   stays out of them, as a dim haze on a shape's look. A cut draws among far, full, close and
   close (`cutSizes`), so close comes twice as often as each other size.
+- The look round from inside (`CameraExplore.lean`, ADR 0315's amendment) leans in on a quiet
+  part of a fast track, not only a calm one: the part's energy (`PartReading`) counts as calm
+  under 0.15 and not over 0.4 (`leanEnergies`). The owner saw it at Lover's Acid 5:01, track
+  calm 0.09 and part 0.07, where `shown.calm`, moved a third of the way to the part's by Part
+  Share, left the lean near 0. Off, the lean reads the calm alone, bit for bit.
 
 Off, the camera draws as before: `CameraShot.evenSizes` live and `CameraPlan.evenHeldSizes`
 with a map. `SongPlan` lays the camera's plan twice, with the leanings (`camera`) and without

@@ -103,6 +103,13 @@ import simd
         #expect(CameraExplore.lean(pace: 0.9, calm: 0.6) == 1)
         #expect(CameraExplore.lean(pace: 0.9, calm: 0.1) == 0)
         #expect(CameraExplore.lean(pace: 0.3, calm: 0.6) == 0)
+        // A quiet part of a fast, hard track leans too under Praised Leanings (ADR 0502), as
+        // at Lover's Acid 5:01 (the track's calm 0.09, the part's energy 0.07); a loud part
+        // leans none, and with the lever off the quiet part as before.
+        #expect(CameraExplore.lean(pace: 0.9, calm: 0.09, partEnergy: 0.07, leanings: 1) == 1)
+        #expect(CameraExplore.lean(pace: 0.9, calm: 0.09, partEnergy: 0.7, leanings: 1) == 0)
+        #expect(CameraExplore.lean(pace: 0.9, calm: 0.09, partEnergy: 0.07, leanings: 0) == 0)
+        #expect(CameraExplore.lean(pace: 0.3, calm: 0.09, partEnergy: 0.07, leanings: 1) == 0)
         func inside(_ lean: Float) -> Float {
             let frames = Self.run(seed: 3, depth: 1, seconds: 600, lean: lean).frames
             return Float(frames.filter { $0.explore > 0 }.count) / Float(frames.count)
