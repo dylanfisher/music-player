@@ -1038,6 +1038,126 @@ every landing, then leftovers by how much picture they buy, and the landing last
    worked, or a force that lets it happen on other formations (hard rods mingling with any
    flock, not only columns'). The table goes in this entry; the owner picks, and the top
    leanings are built without waiting if no answer comes.
+   Survey (2026-12-21, one Sonnet agent; read from the 45 saved states of round 9, 16 praised,
+   29 the contrast set; every state is from commit 40e881c or the one before, so none has the
+   builds of 2026-12-21). Each praised moment, what its state shows, and what stands out:
+   - Lightning Bolt 1:07 (2 Towers, 120 bpm, main, intensity 0.30 on a pace-0.90 track): a
+     sphere mingling into cells (97% through 12.7 s), line, bright law, shadows palette, 6 orbs,
+     orbit camera from inside, medium tier, full shot. Stands out: the frame is dense and lit
+     (occupancy 0.45 against a median 0.29, lit 0.64, contrast 1.03), an ordered flock
+     (alignment 2.0, cohesion 0.45, noise 0.28), slow trails on (0.56, ending at 7.7 times),
+     swimmers 0.14 joined 0.78, a hard-wall bound (band 0.05).
+   - Lover's Acid 3:05 (177 bpm, build, intensity 0.71): columns to columns (a cut, one axis),
+     solid, triad, 6 orbs, above camera with the nudgeAndFlip pattern, hard tier. Stands out:
+     the swarm's build mood (noise 0.15, alignment 6, cells 0, local order -1.86) with a cloud
+     field takeover at weight 1 (cloud 0.98) around hard columns (hardness 1, parts 3);
+     sparse and dark (occupancy 0.12, contrast 3.73, lit 0.28); strobe 3; swimmers 0.13.
+   - Windowlicker 1:31 (123 bpm, drop, intensity 0.64): galaxy to lattice, paths, bright, mono,
+     6 orbs, push camera, a far shot (the only one of 45), hard tier. Stands out: a sand field
+     takeover at weight 1 round the lattice, a hard-wall bound (band 0.01), swimmers 0.14
+     joined 0.76, the drop's swarm (noise 0.6, cells 1.2); lit 0.43, occupancy 0.21.
+   - Plastikman 1:16 (140 bpm, breakdown, intensity 0.02): sheets to takeover, line, even,
+     heading palette, 5 orbs, orbit, side-on full shot, 3 s after a section's change. Stands
+     out: the brightest frame of the set (lit 0.81, contrast 0.86) in the hushed part of a hard
+     track (hardness 0.66), a swimmer showing 0.65, slow trails (0.80, 9.3 times), body
+     softness 0.49.
+   - Acid Schroeder 0:57, 1:08, 1:16 (137 bpm, main, hardness 0.86, pace 0.91, intensity 0.09
+     to 0.11): mirror to sheets and sheets to shells, solid, tracer palette (dark, the fast
+     particles hot), 4 orbs, above and orbit; at 1:16 the tracer palette is 27% eased into
+     hues. Stands out: slow trails on a hard track (0.62 to 0.84 over 1.6 to 3.2 s, ending
+     8 to 9 times), the strobe at 3, flash 0.8 to 1.0, the tracer share 0.8 to 1.1, the
+     frame half lit (lit 0.56 to 0.60, occupancy 0.41 to 0.52, contrast 1.1 to 1.6).
+   - Acid Schroeder 2:03, 2:12, 2:30 (the same section, three cuts in 26 s): sphere to sphere
+     each time, a cut that held the formation and changed one axis, solid,
+     bright, hues, 4 orbs, close shots at the hard tier. 2:03 runs nudgeAndFlip (beat 53 of
+     64) from inside; 2:12 is push, lit 0.80, flash 0.98, hit light 3.47, saturation 0.74;
+     2:30 is push with contrast 6.37 (a few bright specks on dark, lit 0.37). The unpraised
+     1:43, same section, was a full shot, orbit, lit 0.44: the kick reads when the camera is
+     close and the flock lit.
+   - Acid Schroeder 2:47 (hues, sphere to mirror): the section's change (index 2), a tween
+     camera, inside look, close, medium tier, swimmer showing 0.89, a soft body (hardness
+     0.03, softness 0.70), the lowest hit light (2.13) of the Acid states.
+   - Plastikman 8:22 (main, rise 0.82): torus knot to tunnel, paths, even, mono, 7 orbs,
+     orbit, medium tier. Stands out: slow trails 0.24 (9.2 times), the cloud at 0.90, body
+     softness 0.65; the tunnel's weight is hardness times pace, so it needs a hard fast part.
+   - Eastman 2:29 (breakdown to main, hardness 0.19): galaxy to field, paths, bright, mono, 3
+     orbs. 2:08 was cells to galaxy (the owner called it flat) and 2:29 is galaxy to field, both
+     arrived. Stands out: trails 0.75 (8.5 times), body softness 0.78, the held body's
+     pieces apart (0.71) held at 0.94, swimmers 0. What the owner saw (cells coming apart
+     into swimmers) is the sequence, not this frame.
+   - Lover's Acid 5:01 (main, intensity 0.07, hardness 0.86, calm trait 0.09): nova to mirror,
+     line, mono, 7 orbs, push camera, close, creep pattern, hard tier. Stands out: swimmer
+     showing 0.99, lit 0.72, contrast 1.07. The look-around was seconds before; the state has
+     no explore (0).
+   - (Equation) 0:37 (main, intensity 0.68): mirror to cells, paths, bright, heading, 5 orbs,
+     swimmer showing 1.0; an ordered flock (alignment 4.0, cohesion 0.76, noise 0.05), cells
+     weight 2.0, the highest of the set.
+   - (Equation) 2:28 (drop): helix to ribbons, solid, even, tracer, 4 orbs, inside camera,
+     close; a sand field at 1.0, swimmers 0.63, the body's pieces apart 0.95, contrast 3.10.
+   Shared by the praised and rarer in the contrast set (n = 16 and 29; Acid Schroeder is
+   7 of the 16, so the figure without it, of 9, follows):
+   - A camera that isn't the full shot: close or far in 7 of 16 against 3 of 29 (3 of 9),
+     and a cut pattern or tween running in 4 against 1.
+   - Swimmers showing 0.6 or more on music that isn't calm: 5 of 16 against 3 of 22 non-calm
+     (4 of 9).
+   - A frame lit past 0.55: 8 of 16 against 5 of 29 (3 of 9); flash 0.8 or more, 11 against 9.
+   - Slow trails on (0.5 or more): 10 of 16 against 6 of 29, but 3 of 9 without Acid
+     Schroeder: mostly the track's. Contrast at an end (under 1.15 or over 2.9): 9 against 5.
+   - A look that has arrived (progress 0.99 or more): 14 of 16 against 18 of 29. The contrast
+     set caught 11 of 29 mid-mingle; its notes are mostly wishes.
+   - A one-axis cut that held the formation: 4 of 16 against 1 of 29, but 1 of 9 without
+     Acid Schroeder, so it is that track's, which has a map.
+   - A hard form with a field round it (field weight 1 on a hard formation): 3 states (cloud
+     round columns, sand round a lattice, sand round ribbons), 5 of 29 in the contrast set;
+     the praise is for the mingling, which one frame can't show.
+   - Young looks: a median 3.8 s since the change began, against 8.9 s. The owner marks what
+     he sees just after a change, so part of "what made it" is the change itself.
+   Not shared: the palette (9 coloured, 7 mono or tracer), the formation, the arrangement
+   once Acid Schroeder is set aside.
+   Leanings, never rules, likeliest to be seen and smallest to build first. Built on
+   2026-12-21 and not proposed again: Tracer Showings (ADR 0500), the inside look-around
+   (ADR 0315's amendment), escape strands as a field (ADR 0493), swimmers in the music
+   (ADR 0497), slow mingles (ADR 0495).
+   1. Swimmer showings on hard and medium music. `SwimmerShowing.chances` 0.1...0.4 by
+      `suit` (half quiet, half a soft part): the least chance is where the praised ones
+      were. Raise the range to 0.2...0.4 (SwimmerShowing.swift:21). ADR 0497 let swimmers
+      feel the music but not show more often; the praised states had them at 0.6 to 1.
+   2. Close shots sooner. `CameraPlan.heldSizes` is `[.full]` before a track's peak
+      (CameraPlan.swift:51), and a cut draws far, full, close evenly
+      (`CameraShot.cutSizes`, CameraShot.swift:44), so 35 of 45 states are full. Make
+      held sizes `[.full, .close]` and weight close twice in `cutSizes`. The kick showed in
+      Acid Schroeder 2:12 with a close push and not at 1:43 with a full orbit.
+   3. The look-around where the owner saw it. At Lover's Acid 5:01 the track's calm is 0.09
+      and the part's intensity 0.07; `CameraExplore.leanCalms` 0.25...0.5 (CameraExplore
+      .swift:39) reads `shown.calm` (DirectorParts.swift:259), which Part Share (0.35) moves
+      a third of the way from the track's, so the lift of ADR 0315's amendment likely stays
+      near 0 there. Lower the range to 0.1...0.35, or read the part's intensity too.
+   4. A hard form with time in a field. `FieldTakeover` has a 0.1 to 0.3 chance per phrase,
+      at most 3 phrases, 2 resting (FieldTakeover.swift:99 to 102). On a non-calm track with a
+      hard formation, let it last up to 6 phrases and rest 1. Weight is one frame's
+      evidence of 3 states; the owner's "minutes" is not readable from them.
+   5. The split-second move. `CameraPlan.families` (CameraPlan.swift:42) gives `.nudgeAndFlip`
+      one of four in rising and three in after; praised 2:03 and 3:05 ran it, 5:01 ran
+      `.creep`. Add a second `.nudgeAndFlip` to `.rising` and `.after`.
+   6. An ordered flock outside a build. The swarm's build mood (noise 0.15, alignment 6,
+      cells 0, SwarmPhysics.swift:38) was Lover's Acid 3:05, and cells with alignment 2 to 4
+      were two more (3 of 16 against 2 of 29 at noise 0.3 or under). Let a hard look hold
+      the build's values for a draw of 15% of looks, without a build.
+   7. Hold the formation, cut an axis, on a track with no map. `DirectorBeats.swift:133`
+      changes the formation on every other phrase (`% 2`); make it every third, and weight
+      the cut's axis draw (`LookDirector.swift:385`, four even) to palette and camera, the
+      two the praised cuts changed. Mapped tracks already do this (DirectorBeats.swift:120).
+   8. Watch, not build: ADR 0495 stretches a hard part's mingle 1.5 to 3 times
+      (`MingleLength.hard`). The praised looks that mingled did so over 4 to 13 s (the
+      contrast set's mean is 21 s); the owner asked for the slow ones on
+      Lightning Bolt 1:14, a medium track. If a hard track spends its minutes mid-blend,
+      cap `MingleLength.hard` at 1.5 to 2.
+   What the built ones still miss against the praised states: Tracer Showings draw the
+   share, length, hue and dark body but not the slow trails, which were 0.6 to 0.8 at
+   1.6 to 3.2 s on Acid Schroeder 0:57; the look-around waits on a calm the praised part
+   didn't have (3); strands and swimmers work on a body but the camera still frames the
+   body (ADR 0493) so (Equation) 2:28's pieces apart, at 0.95, stay in frame; swimmers
+   show on hard music at most one look in ten (1).
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
