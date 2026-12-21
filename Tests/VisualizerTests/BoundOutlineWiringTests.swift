@@ -35,6 +35,9 @@ import simd
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 20_000)
         made.tuning[.director] = 1
         made.tuning[.boundOutline] = lever
+        // The scene is quiet, where the budget of answers holds the outline back (ADR 0482):
+        // Answer Budget 0 measures the outline lever alone.
+        made.tuning[.answerBudget] = 0
         var shaping = AudioShaping()
         let dt: Float = 1.0 / 30
         for batch in 0..<24 {
