@@ -422,6 +422,14 @@ See the events table.</p>
     until another sounds. The budget eases over 1.5 s, each share over a beat. At Answer
     budget 0 every answer fires whole in every part.</td><td><span class="lever">Answer
     budget 1</span></td></tr>
+  <tr><td>A hard edge held, then decaying (ADR 0484)</td><td>Whether the part is hard, as the
+    camera's tier reads it. Where it turns hard, the flock's edge eases to the hard wall over
+    2 s and stays there for 8 to 16 bars, drawn from the track's seed, whatever look comes in
+    between; then it softens back to the look's own edge over 16 to 32 bars. The music's
+    softening push on the edge (Edge swing) waits while it holds. A part that stops being hard
+    starts the softening early, and another hold waits until the music has left the hard tier.
+    Calm and medium parts keep each look's drawn edge. At Edge hold 0 each look's edge is as
+    drawn.</td><td><span class="lever">Edge hold 1</span></td></tr>
   <tr><td>A lone kick in a quiet part</td><td>Hits harder than its level alone would give,
     fading over half a beat.</td><td><span class="lever">Lone kick 1.5</span></td></tr>
   <tr><td>Snare</td><td>Particles thrown sideways, each its own distance. The way it throws

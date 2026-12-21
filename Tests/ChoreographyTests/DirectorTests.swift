@@ -283,7 +283,7 @@ import Testing
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both.
-        #expect(moved.count == 52 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 53 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -316,7 +316,8 @@ import Testing
             // Rhythm Answer (ADR 0474) and Turn Answer (ADR 0472), and Tom and Clap Answer
             // (ADR 0475) and Arc Answer (ADR 0476) and Entrance Answer (ADR 0479). The answers'
             // budget holds back only in a quiet part, and every part of these maps is intense
-            // (ADR 0482).
+            // (ADR 0482). With no map the pattern's live part never reads hard, so the edge's
+            // hold never starts (ADR 0484).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
                 && tune != .boundOutline && tune != .pulseAnswer && tune != .acidRise
@@ -324,6 +325,7 @@ import Testing
                 && tune != .crashAnswer && tune != .momentAnswer && tune != .rhythmAnswer
                 && tune != .turnAnswer && tune != .tomClapAnswer && tune != .arcAnswer
                 && tune != .entranceAnswer && !(mapped && tune == .answerBudget)
+                && !(!mapped && tune == .edgeHold)
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

@@ -186,6 +186,8 @@ package struct Direction: Equatable {
     var instrumentEntrance: Float = 0
     /// How much the budget of answers holds back now (ADR 0482), 0 in an intense part.
     var budget: Float = 0
+    /// How far the edge is held hard now (ADR 0484), 0 outside a hard part's hold.
+    var edgeHold: Float = 0
     /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
     /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
     var pulsePeriod = 1
@@ -317,6 +319,7 @@ package struct Direction: Equatable {
         case .arcAnswer: arcShare
         case .entranceAnswer: instrumentEntrance
         case .answerBudget: budget
+        case .edgeHold: edgeHold
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

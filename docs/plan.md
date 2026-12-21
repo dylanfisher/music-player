@@ -632,6 +632,16 @@ every landing, then leftovers by how much picture they buy, and the landing last
    director holds a hard edge as a state for a seeded number of bars, then lets it soften
    over many bars, never redrawn on a look change in between. Calm music keeps today's draw
    (rule 6). Judge stills on the two moments, at the start, mid-hold and late in the decay.
+   **Built (2026-12-20, ADR 0484), on generated maps only:** `EdgeHold`, behind Edge Hold (1).
+   The code says the burst never touches the bound: its softness is the showing's even draw,
+   eased over 4 s, moved by Edge Swing by intensity and taken at 0.4 on music that isn't
+   calm, so the first hard seconds were the previous showing's draw easing out or Edge Swing
+   (which, on the two moments, unread). Where the part turns hard (`PartReading`,
+   `CameraTier`) the edge eases to the hard wall over 2 s, holds 8 to 16 seeded bars through
+   any look change, then softens to the showing's draw over 16 to 32 bars; Edge Swing's
+   softening push waits while it holds; calm and medium parts keep the draw. Left: the stills
+   on the two moments (Shackleton 1:12, Wormhole 5:15) unjudged, so the bar counts are
+   guesses; the decay ends at the showing's draw, at most 0.4 soft on loud music.
 4c. **Strands that escape far out** (round 8, Tree Hopping 1:31 and Gantz Graf 0:51). Read
    `EdgeEscape.swift` on `worktree-agent-a96bddef3e0b4c5b1` first (round 1, never judged),
    and ADR 0276's reason the earlier try was dropped: escapees moved the reach the camera

@@ -87,6 +87,11 @@ extension Tune {
                 + "where a kick plays, keeps its whole strength and the rest ease back, the "
                 + "flash and the light on a hit most. A drop or an intense part answers with "
                 + "everything; 0 lets every answer fire whole in every part."
+        case .edgeHold:
+            "How far a hard part, a drop or an intense main part, holds the flock's edge hard: "
+                + "it comes to the hard wall, stays there for 8 to 16 bars whatever the look, "
+                + "then softens back over 16 to 32 bars. Calmer music keeps each look's own "
+                + "edge; 0 leaves it to the look."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."
