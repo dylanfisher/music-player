@@ -177,8 +177,9 @@ extension Tune {
         case .cameraExplore:
             "Now and then, outside hard music's runs of cuts, the camera glides into the "
                 + "middle of the shape and turns slowly about it for 16 to 32 seconds, its turn "
-                + "wandering through different ways, then turns back and glides out: a look "
-                + "round from inside. How far in it goes and how fast it turns; the director "
+                + "wandering through different ways and its aim drifting off the middle, then "
+                + "turns back and glides out: a look round from inside, more often on calm "
+                + "parts of fast music. How far in it goes and how fast it turns; the director "
                 + "picks when. 0 never takes it."
         case .melodyColor:
             "The most times an hour the melody palette comes in: black and white with the "

@@ -57,3 +57,17 @@ was removed under rule 17.
 - A hand-held noise on the rotation and an impulse on a hit: with the moves (99v2b), seeded and
   a function of time.
 - 99x's cursor plane should pass through the rig's target once something sets it.
+
+## Amendment, 2026-12-21 (plan entry 4p)
+
+The owner, round 9, Lover's Acid 5:01: "the looking around from inside that was happening a
+few seconds before this was nice ... encourage that a bit more". The look round from inside
+(`CameraExplore`) turned the eye about the center, so it always looked at the center. Now,
+while it is in, the rig also turns the aim about the eye (`InsideLook`): up to 0.45 rad across
+and 0.2 up on two slow waves each way (periods 31 to 67 s, under 0.08 rad a second), scaled
+by the shot's share, so it eases in and out with the glide; the eye stays where the turn puts
+it, and the rig's target moves by the aim's turn. On a calm part of a fast track (the shown
+pace 0.5 to 0.8, calm 0.25 to 0.5, `CameraExplore.lean`) the wait before a shot counts up to
+2.5 times as fast and the shot lasts up to 1.5 times as long. Both sit under Camera Explore:
+at 0 neither runs, and at a lean of 0 the shot's timing is as before, bit for bit, so the
+director's pinned hash holds. Nothing answers a hit; the cuts' split-second move is unchanged.

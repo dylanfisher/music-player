@@ -7,9 +7,9 @@ import simd
 /// The camera's look round from inside (`CameraExplore`).
 @Suite struct CameraExploreTests {
     /// Six minutes of medium music at 139.5 BPM, a section every 32 beats, on the torus, the
-    /// cuts and a rig stepped as the director steps them, the look round at `depth`; nil
-    /// steps no look round at all, as before it.
-    static func run(seed: UInt32, depth: Float?, seconds: Float = 360) -> (
+    /// cuts and a rig stepped as the director steps them, the look round at `depth` and
+    /// `lean`; nil steps no look round at all, as before it.
+    static func run(seed: UInt32, depth: Float?, seconds: Float = 360, lean: Float = 0) -> (
         frames: [CameraCuts.Frame], poses: [CameraRig.Pose]
     ) {
         var cuts = CameraCuts(seed: seed)
@@ -37,7 +37,8 @@ import simd
             shape.framing = Formation.torus.cameraFraming
             inputs.shape = shape
             if let depth {
-                cuts.explore.step(dt: dt, moment: moment, tier: cuts.tier, depth: depth)
+                cuts.explore.step(
+                    dt: dt, moment: moment, tier: cuts.tier, depth: depth, lean: lean)
                 inputs.move = cuts.explore.applied(to: cuts.step(dt: dt, moment: moment, rate: 1))
             } else {
                 inputs.move = cuts.step(dt: dt, moment: moment, rate: 1)
@@ -93,5 +94,46 @@ import simd
             2 * acos(min(abs(simd_dot(a.exploreTurn.vector, b.exploreTurn.vector)), 1))
         }
         #expect((steps.max() ?? 0) < 0.01, "a step of \(steps.max() ?? 0) rad")
+    }
+
+    /// On a calm part of a fast track (plan entry 4p) the look round comes sooner and stays
+    /// longer: over ten minutes on the same seed it is in for more of the time, and music
+    /// that isn't both leans none. Mutation: the step ignoring `lean`.
+    @Test func aCalmPartOfAFastTrackLooksRoundMore() {
+        #expect(CameraExplore.lean(pace: 0.9, calm: 0.6) == 1)
+        #expect(CameraExplore.lean(pace: 0.9, calm: 0.1) == 0)
+        #expect(CameraExplore.lean(pace: 0.3, calm: 0.6) == 0)
+        func inside(_ lean: Float) -> Float {
+            let frames = Self.run(seed: 3, depth: 1, seconds: 600, lean: lean).frames
+            return Float(frames.filter { $0.explore > 0 }.count) / Float(frames.count)
+        }
+        let (usual, leaning) = (inside(0), inside(1))
+        #expect(leaning > 1.4 * usual && usual > 0, "\(usual) to \(leaning)")
+    }
+
+    /// While the look round is in, the aim wanders off the center about the eye, slowly, and
+    /// never steps; the eye's way from the center is the turn's, as before. Mutation: the rig
+    /// not turning the aim keeps it on the center.
+    @Test func insideTheAimWandersSlowlyAndNeverSteps() {
+        let run = Self.run(seed: 3, depth: 1)
+        // How far the view looks off the center, in radians.
+        let off = run.poses.map { pose in
+            let toCenter = simd_normalize(-pose.camera.eye)
+            return acos(min(max(simd_dot(-pose.camera.back, toCenter), -1), 1))
+        }
+        let inside = run.frames.indices.filter { run.frames[$0].explore == 1 }
+        #expect(inside.map { off[$0] }.max()! > 0.2, "the aim stayed on the center")
+        #expect(
+            run.frames.indices.filter { run.frames[$0].explore == 0 }.allSatisfy {
+                off[$0] < 1e-3
+            })
+        let steps = zip(off, off.dropFirst()).map { abs($1 - $0) }
+        // Under 0.6 rad a second, at 120 frames a second.
+        #expect(steps.max()! < 0.005, "a step of \(steps.max()!) rad")
+        for second in stride(from: Float(0), to: 300, by: 1.0 / 60) {
+            let a = InsideLook.angles(clock: second, share: 1)
+            let b = InsideLook.angles(clock: second + 1.0 / 60, share: 1)
+            #expect(simd_length(b - a) < 0.1 / 60 && all(abs(a) .<= InsideLook.reach))
+        }
     }
 }

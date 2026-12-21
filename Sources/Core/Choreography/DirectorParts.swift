@@ -255,7 +255,8 @@ extension Director {
             edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look)
         ).expecting(clock, dt: dt)
         cuts.explore.step(
-            dt: dt, moment: moment, tier: cuts.tier, depth: base.float(.cameraExplore))
+            dt: dt, moment: moment, tier: cuts.tier, depth: base.float(.cameraExplore),
+            lean: CameraExplore.lean(pace: shown.pace, calm: shown.calm))
         direction.camera = cuts.explore.applied(
             to: cuts.step(dt: dt, moment: moment, rate: base.float(.cameraCuts)))
         if let started = cuts.started { note(CameraCuts.startedNote + started.rawValue) }

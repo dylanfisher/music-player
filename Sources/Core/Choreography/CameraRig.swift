@@ -15,6 +15,8 @@ package struct CameraRig {
     package var orbitElevation: Float = 0
     /// The calm camera's turn with a field form's flow (`CameraFraming.turned`).
     var flowTurn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+    /// The seconds the look round from inside has run, the aim's wander's clock (`InsideLook`).
+    private var insideClock: Float = 0
     private var overhead = OverheadView()
     /// The view's glide toward the way the parts give (ADR 0446).
     private(set) var glide = CameraGlide()
@@ -176,16 +178,25 @@ package struct CameraRig {
                 loose: inputs.loose, calm: inputs.calm, explored: explored,
                 compression: inputs.compression) * move.push
         var way = framed.orientation
+        var looked = SIMD2<Float>.zero
         if move.explore > 0 {
-            // The look round from inside goes no farther into a loose form than the floor.
+            // The look round from inside goes no farther into a loose form than the floor, and
+            // its aim wanders about the eye as it goes.
             floored *= CameraExplore.distance(move.explore * (1 - inputs.loose))
-            way = move.exploreTurn * way
+            insideClock += inputs.dt
+            looked = InsideLook.angles(clock: insideClock, share: move.explore)
+            way = move.exploreTurn * way * InsideLook.turn(looked)
         }
         let orientation = held(glided(way, inputs), dt: inputs.dt, cut: move.cut)
         var camera = FlockCamera(orientation: orientation, distance: inputs.eyeDistance ?? floored)
         (camera.target, camera.roll) = (inputs.target, inputs.roll + move.roll)
+        if looked != .zero {
+            // The eye stays where the way without the wander puts it; only the aim turns.
+            let unturned = (orientation * InsideLook.turn(looked).inverse).act(SIMD3(0, 0, 1))
+            camera.target += (unturned - camera.back) * camera.distance
+        }
         var depth = floored
-        if inputs.target != .zero { depth = simd_length(inputs.target + camera.back * floored) }
+        if camera.target != .zero { depth = simd_length(camera.target + camera.back * floored) }
         let fieldOfView =
             Self.held(inputs.fieldOfView, at: camera.distance, inputs: inputs) * (1 - inputs.punch)
         // The frame shifts by the body's aim as far as the camera is outside the flock, so a

@@ -1012,6 +1012,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
    more"). Raise the inside camera's share on the music where it showed (a calm part of a
    fast track), and let it turn to look around rather than hold one aim. The split-second
    fast move worked on Acid Schroeder 2:03; keep it.
+   Built: the look round from inside (`CameraExplore`) is the inside camera that looks round;
+   it comes 2.5 times as often and stays 1.5 times as long on a calm part of a fast track,
+   and while in, its aim wanders slowly about the eye (`InsideLook`, ADR 0315's amendment of
+   2026-12-21). Under Camera Explore; no new lever. Unjudged on Lover's Acid 5:01.
 4q. **What worked, encouraged as tendencies** (round 9's praised moments, and those of
    rounds 1 to 8). The owner: these "aren't steadfast rules ... just emergent properties
    that i like". One Sonnet agent reads the state of every praised snapshot (the look, its

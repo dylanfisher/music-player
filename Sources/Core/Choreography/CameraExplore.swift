@@ -29,6 +29,14 @@ struct CameraExplore {
     static let swell: Float = 0.45
     static let swellSeconds: Float = 11
     static let wanderSeconds: Float = 17
+    /// What a calm part of a fast track, where the owner liked it (plan entry 4p), does at its
+    /// fullest `lean`: the wait counts `waitLift` more of each second, and the shot inside
+    /// lasts `longerLift` more.
+    static let waitLift: Float = 1.5
+    static let longerLift: Float = 0.5
+    /// The pace and the calm over which the lean comes in.
+    static let leanPaces: ClosedRange<Float> = 0.5...0.8
+    static let leanCalms: ClosedRange<Float> = 0.25...0.5
 
     private var random: SeededRandom
     private(set) var stage = Stage.waiting
@@ -56,11 +64,18 @@ struct CameraExplore {
         range.lowerBound + random.next() * (range.upperBound - range.lowerBound)
     }
 
+    /// How far music of `pace` and `calm`, as shown, is a calm part of a fast track, 0 to 1.
+    static func lean(pace: Float, calm: Float) -> Float {
+        TrackCharacter.smooth(pace, leanPaces) * TrackCharacter.smooth(calm, leanCalms)
+    }
+
     /// Steps the shot by `dt`: in the camera tier `tier` (none before the cuts' first frame),
-    /// at the depth `depth`, 0 to 1. It starts only where it may explore, and leaves when it
-    /// no longer may: hard music, a build toward a planned event, an opening's moves or a look
-    /// with no shape of its own.
-    mutating func step(dt: Float, moment: CameraCuts.Moment, tier: CameraTier?, depth: Float) {
+    /// at the depth `depth`, 0 to 1, on music leaning `lean` to a calm part of a fast track.
+    /// It starts only where it may explore, and leaves when it no longer may: hard music, a
+    /// build toward a planned event, an opening's moves or a look with no shape of its own.
+    mutating func step(
+        dt: Float, moment: CameraCuts.Moment, tier: CameraTier?, depth: Float, lean: Float = 0
+    ) {
         guard depth > 0 else {
             (stage, elapsed, share) = (.waiting, 0, 0)
             turn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
@@ -70,15 +85,17 @@ struct CameraExplore {
             tier != nil && tier != .hard && moment.preparation < CameraCuts.preparing
             && moment.opening == nil && !moment.formation.views.isEmpty
         depthShown = depth
-        elapsed += dt
+        let counted = stage == .waiting ? dt * (1 + Self.waitLift * lean) : dt
+        elapsed += counted
         switch stage {
         case .waiting:
             guard allowed else {
-                elapsed -= dt
+                elapsed -= counted
                 break
             }
             if elapsed >= length {
-                (stage, elapsed, length) = (.entering, 0, draw(Self.exploreSeconds))
+                let longer = 1 + Self.longerLift * lean
+                (stage, elapsed, length) = (.entering, 0, draw(Self.exploreSeconds) * longer)
                 phases = SIMD4(
                     draw(0...6.3), draw(0...6.3), draw(0...6.3), draw(0...6.3))
             }
