@@ -590,6 +590,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      squared), rolled from an integer hash of the flash's seed, the cell, the way and the step;
      an even body's octahedron fill 0.98 to 0.27. Bit for bit at 0. Left: judged only on the
      kernel over an even ball, where it reads as a ragged blob; unseen live in a flock.
+     Round 9, peakgabber 4:01, live: "when the cells light up i still wish there was more
+     unique chaining and branching of color/light, so it really felt organic and less
+     rounded/circular ... emergent behavior within just the particles chain-lighting". Still
+     reads round: check the frame was lit by Flash Travel, then thin the chance so a chain
+     runs as branches a few cells wide, not a filled blob.
    - **Each drum its own verb** (Shackleton 0:43: "it would be nice if they could be reflected
      in different ways (not just flashes of light), it could be particles (or swimmers)
      shooting off, exploding (fast or slow), color, etc"). The analysis tells kick, snare,
@@ -689,6 +694,16 @@ every landing, then leftovers by how much picture they buy, and the landing last
    holds, and lets the bound take them back. Past the grid nothing counts toward the camera's reach. Left:
    unjudged on the two moments and a calm track; the chance, lengths, share and width are
    guesses.
+   **Round 9 asks for more of it** (five notes): 2 Towers 1:40, "the periphery cullar forms
+   could really shoot out far, much farther ... while still maintaining the majority of the
+   form where it is"; (Equation) 0:37, the swimmers "pushed in even further small strands off
+   the main form, swim off, create asymmetical forms that push way off the canvas"; (Equation)
+   2:28, "allowing really unique compositions that take over and extend pass the frame
+   sometimes"; peakgabber 3:25, a lone compact body with "some small swimmers drifting off ...
+   or a few whisps"; Lucky Star 4:10, a cellular form with "parts of it drawn and extending
+   far off the page". So: lengths past the frame, not 1.5 to 2 radii, on some showings;
+   swimmers among the strands; strands on cells and other compact forms; a few loose
+   drifters as a lighter version. Still by seed, most showings unchanged.
 4d. **Intense breaks answered as drops** (round 8, Squarepusher 2:35). Read the break's
    density live (snare and onset rate, rolls, fills) as an intensity of its own; over a
    seeded threshold the densest stretches get a drop's answers: the hard camera tier, 4b's
@@ -705,6 +720,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
    (neither the corpus nor the snapshots read), so the weights and the 1 to 3 are guesses;
    entry 4's verb per drum is not wired (it lands apart, `DrumVerbs`); the break's course in
    the map is 4f to 4h.
+   **Round 9**: 2 Towers 5:17, the snare "at the big swells ... should really push a drastic
+   and massive hit when appropriate ... sometimes ... consecutive comet hits ... the snare
+   is just smashing comets over and over the form, for a number of bars"; 5:32, the climax.
+   A barrage: at a swell's peak, by seed, the snare throws a comet on each hit for a few
+   bars, with rule 8's cadence waived for the barrage alone. Squarepusher 2:58: the director
+   should know "when a drum fill and breakdown is building up or going down" and move fast
+   and jarring with it. Both need 4k's sections first.
 4e. **Swimmers as the subject** (round 8, Tree Hopping 0:30; round 2 asked for swimmers as a
    look). Some showings make the swimmers the field: the cloud thinned or away, more
    swimmers, framed wide enough that their flocking reads. Search `Swimmers.swift` and
@@ -718,6 +740,16 @@ every landing, then leftovers by how much picture they buy, and the landing last
    the stills on Tree Hopping 0:30 unjudged, so the chance, depth and fill are guesses; no
    shoot-offs where the look's own draw had no swimmers; the wider fill reads on calm music
    only once the floor engages on the fog.
+   **Round 9, the swimmers in the music** (four notes): Easy 0:28, "i don't see the swimmers
+   affected by the kick or excited by the music like the other particles are"; Easy 1:16,
+   "more affected by the spin of the rest of the particles, so it looks like they are moving
+   around the spheres"; peakgabber 2:57, a large cell that could "split up slowly/naturally
+   into multiple cells ... potentically subdividing back into the small swimmers"; and
+   Windowlicker 1:31, loved: "the emergent pillars combined with the swimmers". To build:
+   the swimmers take the flock's flow (its spin) as a force of their own, and the kick's and
+   other drums' pushes, scaled by a lever at 1; a cell that splits by seed into smaller
+   cells and then swimmers, slowly (4l's patches). Read `Swimmers.swift` for why they ignore
+   both today.
 4f. **Survey: what to read of the whole track up front** (the owner, 2026-12-20: "does the
    director analyze the whole track and how the acid line changes across the whole song?").
    It doesn't: Acid Rise reads three live values eased over 0.25 s, so a half-open filter is
@@ -813,6 +845,103 @@ every landing, then leftovers by how much picture they buy, and the landing last
    there, with a flow down the axis that particles, or swimmers once 4e lands, enter at one
    end and leave at the other. Forces only; the director picks it now and then. Stills from
    its framing camera (rule 16).
+4j. **Round 9's faults first: the black frame, the frame drops, the jumpy camera** (round 9,
+   notes below the list). Each a short read before the round's features, a fix where the
+   cause is found:
+   - **Black** (peakgabber 4:58: "visualizer just went black here"): lit, occupancy and
+     contrast all 0, the camera framing normally (distance 0.90, outside 0.96), a mingle
+     from torus to ribbons in the shadows palette at 0.91, `screenChanges` 2. Find what
+     zeroed the light: the shadows palette's end of the mingle, the bright law, or the
+     screen change. A test on that state that fails today.
+   - **Aliasing in dense cells** (peakgabber 4:51: "weird color/shadows/aliasing ... in the
+     dense cells in upper right"): the same mingle at 0.06, shadows palette. Likely one
+     cause with the black frame; read them together.
+   - **A jumpy camera** (peakgabber 2:47): cells to fountain, mingle at 0.05, orbit camera,
+     1 frame dropped, so not the pacing. Read the camera's course over the mingle's start.
+   - **Frame drops**: 20 of 39 snapshots dropped 35 to 43 % of 240 frames, the visualizer's
+     own GPU 8.6 to 8.9 ms against 8.3 ms at 120 Hz, the total 11 to 12.7 ms (another
+     client about 3 ms); the rest ran 5 to 6 ms, as round 8 did. Bimodal across kernels
+     (sphere, plain, music), so the kernel isn't the cause. First find the other GPU client
+     (load average 7 to 8 at 19:02; a test run?), then, if the 8.8 ms is the visualizer's
+     own, which state doubles it. Motion notes ("jumpy") are read in this light.
+4k. **The section map is too coarse to see drops** (round 9: Windowlicker 0:53 and 2:40
+   "drop missed", 2 Towers 0:59 "missed this breakdown and drop", 2 Towers 5:32 "the climax",
+   Squarepusher 2:58 "a series of big breakdowns, mashups, quick build ups"). Windowlicker
+   is one drop section from 22 s to 362 s, 2 Towers one main section from 52 s to 416 s
+   (drops trait 0.09), Squarepusher 2:58 inside one main section from 122 s to 252 s, so the
+   director's plan has no part to answer. Read why the section finder joins them (its
+   window, its novelty threshold, a long song's normalization), then split at the changes
+   it misses: a riff change, the swells of a long repetitive song, a mini drop. Check the
+   five moments' sections before and after, on those three tracks only. 4d's break density
+   and 4h's courses then answer the parts it finds; the fills' direction (building up or
+   falling away) is read from the break density's slope across a part.
+4l. **Slow changes, in patches, and looks that blend** (round 9, six notes: Lightning Bolt
+   1:14 "across all our transitions i think we can lengthen them quite a bit to allow
+   emergent changes", Eastman 2:29 "one form decaying and turning into another slowly and in
+   patches", Plastikman 1:52 "break down parts of the scene/shape at a time, not all at
+   once", Squarepusher 2:15 "looks can be partially one look and partially the other",
+   Windowlicker 1:31, and round 5's merging bodies). Mingles ran 10 to 13 s (Mingle Bars),
+   40 s on peakgabber. Three steps, each behind a lever at 1:
+   - **Longer**: the director draws a mingle's length from the part, up to many bars, longer
+     on calm and repetitive music, while the other cues (light, drums, camera) carry the
+     energy (Lightning Bolt 1:14: "we can allow other visual queues to keep up the
+     excitement even if the forms change slowly").
+   - **In patches**: a mingle advances by seeded regions of the body, not by one value for
+     every particle, so one part has become the new form while another still holds the old
+     (Eastman 2:29: the cellular form breaking into swimmers). Read `LookMingle` first.
+   - **Held between**: some mingles, by seed, stop part way and hold both looks for bars,
+     then go on or go back (Squarepusher 2:15: "toggle back and forth"); the forces of both
+     run, so the physics makes something neither look makes alone.
+   Judge stills on Eastman 2:29 and Lightning Bolt 1:14, at the start, middle and end.
+4m. **Holes that aren't the middle** (round 9: peakgabber 2:05, "the driving synth sound just
+   punches holes through the middle of the frame ... breaking up various parts of the
+   structure, creating big holes in areas that drift apart ... unique rifts, not just
+   consistent circles"; Eastman 2:08, "the piano holes are punched in the middle"). First
+   find what punches them (the piano answer, the pulse, an orb's push from the centre).
+   Then each punch takes a seeded place on the body, off centre, its shape stretched and
+   torn by the flow (a rift, not a sphere), and some open and drift apart over bars. Forces
+   only (rule 17). Judge stills on the two moments.
+4n. **Drums seen on hard tracks** (round 9: Acid Schroeder 1:43 "not really getting any sense
+   of the drums", Easy 0:28 "the kick isn't very obvious ... the most prominent part of this
+   intro", 2 Towers 5:17 the snare, Plastikman 2:36 "claps come in here and arent really
+   represented"). A lead to check first: the live intensity reads 0.09 to 0.14 on Acid
+   Schroeder, 0.01 to 0.07 on peakgabber, 0.02 to 0.05 on Plastikman, all hard tracks;
+   `PartReading` takes the map's section times its drums, the live value only without a
+   plan. Read what `AnswerBudget` got at those four moments: if the part read quiet, the
+   budget eased every drum but one to 0.3. Then: a part where a drum is the loudest thing
+   makes it the lead (Easy's kick), and the claps reach `DrumVerbs`. The snare at a swell:
+   see 4d.
+4o. **Tracers and strobe on more music** (round 9: Acid Schroeder 0:57, "encourage this more
+   for faster and medium songs, too. there's a lot of room to explore what can be done with
+   tracers (how many, what color, how long, etc)"; 1:08 and 1:16, the strobe and tracers "in
+   monochrome"). ADR 0434 thinned the tracers on fast music at the owner's ask (2026-12-15:
+   "on a fast song they immediately blur the image"); what worked here was the tracer palette
+   as a look, a few long lines over a dark body. So, not more tracers everywhere: showings,
+   by seed and pace, where the tracers are the look, with their count, colour (their own
+   hue, the palette's, white) and length drawn per showing, more often on medium and fast
+   music; monochrome likelier with them. Judge stills on Acid Schroeder 0:57 and a medium
+   track.
+4p. **Looking around from inside** (round 9, Lover's Acid 5:01: "the looking around from
+   inside that was happening a few seconds before this was nice ... encourage that a bit
+   more"). Raise the inside camera's share on the music where it showed (a calm part of a
+   fast track), and let it turn to look around rather than hold one aim. The split-second
+   fast move worked on Acid Schroeder 2:03; keep it.
+4q. **What worked, encouraged as tendencies** (round 9's praised moments, and those of
+   rounds 1 to 8). The owner: these "aren't steadfast rules ... just emergent properties
+   that i like". One Sonnet agent reads the state of every praised snapshot (the look, its
+   change and progress, the palette, the camera, the levers the director set, the part's
+   energy and hardness) and writes, per moment, what made it, and across them what they
+   share. Round 9's: the colourful cloud (Lightning Bolt 1:07, cells in shadows from sphere),
+   hard rods mingling with the flock for minutes (Lover's Acid 3:05, columns), pillars with
+   swimmers (Windowlicker 1:31, lattice), the hypnotic takeover (Plastikman 1:16), the
+   composition and colour (Acid Schroeder 2:30, sphere in hues, push camera), the kick shown
+   in the colour (Acid Schroeder 2:12), the breakdown (Acid Schroeder 2:47), the tunnel's
+   movement (Plastikman 8:22), the strobe and tracers (4o), the fast camera (4p). Then each
+   shared trait becomes a leaning, never a rule: a weight in the director's draw (rule 15's
+   cast, the look's choice, a lever's range) that makes it likelier on the music where it
+   worked, or a force that lets it happen on other formations (hard rods mingling with any
+   flock, not only columns'). The table goes in this entry; the owner picks, and the top
+   leanings are built without waiting if no answer comes.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -1339,6 +1468,37 @@ every landing, then leftovers by how much picture they buy, and the landing last
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
+
+**The owner's snapshots, round 9** (2026-12-20 19:02 to 20:28, at 40e881c3, 39 notes, all
+marked reviewed). Every new lever at 1, 2M particles. 20 of 39 dropped 35 to 43 % of their
+frames (entry 4j). Tracks: Squarepusher "My Red Hot Car", Aphex Twin "Windowlicker" and
+"(Equation)", peakgabber "Untitled81", Julius Eastman "Evil Nigger", Lightning Bolt "2 Towers",
+Madonna "Lucky Star", Syntheme "Easy", Luke Vibert "Lover's Acid", Ceephax Acid Crew "Acid
+Schroeder", Plastikman "System 7 - Alphawave (Plastikman Acid House Remix)". Entries 4j to 4q
+build them, with additions to entry 4 (the chain), 4c, 4d and 4e (approved 2026-12-20). In
+this order: 4j's faults, 4k's sections (4d's and 4n's moments need them), then 4l, 4c's and
+4e's additions, 4n, 4m, 4o, 4p, and 4q's survey beside them.
+- **Slow changes, in patches** (4l): Lightning Bolt 1:14, Eastman 2:29, Plastikman 1:52,
+  Squarepusher 2:15, Windowlicker 1:31.
+- **Strands far out, uneven** (4c): 2 Towers 1:40, (Equation) 0:37 and 2:28, peakgabber 3:25,
+  Lucky Star 4:10.
+- **Swimmers in the music** (4e): Easy 0:28 and 1:16, peakgabber 2:57, Windowlicker 1:31.
+- **Drums unseen** (4n, 4d): Acid Schroeder 1:43, Easy 0:28, 2 Towers 5:17, Plastikman 2:36.
+- **Drops and climaxes missed** (4k, 4d): Windowlicker 0:53 and 2:40, 2 Towers 0:59 and 5:32,
+  Squarepusher 2:58. The section map holds one section across each.
+- **Holes punched in the middle** (4m): peakgabber 2:05, Eastman 2:08.
+- **Chain light still round** (entry 4): peakgabber 4:01.
+- **Tracers and strobe** (4o): Acid Schroeder 0:57, 1:08, 1:16.
+- **Camera** (4p, 4j): inside, looking around, Lover's Acid 5:01; the split-second move
+  works, Acid Schroeder 2:03; a jumpy move, peakgabber 2:47.
+- **Faults** (4j): black, peakgabber 4:58; aliasing in dense cells, peakgabber 4:51.
+- **Liked, to encourage as tendencies, not rules** (4q): Lightning Bolt 1:07 ("love this look
+  of colors and kind of atmosphereic cloud quality"), Lover's Acid 3:05 ("how much time the
+  hard edged rods/columns/pillars have to mingle with the rest of the flock"), Windowlicker
+  1:31 ("love the emergent pillars combined with the swimmers"), Plastikman 1:16 ("great
+  hypnotic takeover"), Acid Schroeder 2:12 (the kick in the colour), 2:30 ("really
+  interesting composition and color work"), 2:47 ("great breakdown"), Plastikman 8:22
+  ("really cool movement and shapes"), Eastman 2:29 (the cells turning into swimmers).
 
 **The owner's snapshots, round 8** (2026-12-20 15:23 to 16:02, at 2777e775, seven notes, all
 marked reviewed). Every new lever at 1, 2M particles, GPU 5.0 to 6.0 ms. Tracks: Shackleton
