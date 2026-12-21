@@ -1384,6 +1384,10 @@ never a bound or a test, and they outrank a judge of stills.
 - `TuningSnapshotTests.numbersRecallKeepsAndAMiddleIsKeptWithItsParents` fails under load with
   "keep.json ... no such file" (twice on 2026-12-19, at 31 s where it takes under 1 s) and
   passes alone. The cause is not found; rerun it alone before judging a check.
+- `FlashTravelWiringTests.aKicksFlashLightsTheBodyAndMovesNothing` lit 0 particles once on
+  `mbp2021`, in a run beside all of `ChoreographyTests` (2026-12-20, with the answer budget),
+  and passes alone on both Macs with and without the budget. Not explained; to check first:
+  whether what ran before it can change the chain's seed or the frame the kick lands on.
 - In the steer kernel even a branch that never runs can change the rounding of every
   formation: prove a lever's 0 with a position hash on the GPU over a few hundred directed
   frames, and put a new force in a pass of its own when 0 must be free (ADR 0378).
