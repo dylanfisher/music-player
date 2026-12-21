@@ -1317,8 +1317,8 @@ smoke test (it runs at the default without a crash or a NaN, and has some effect
 detectors); and one `./scripts/check --changed` on the merged tree. Dropped unless something
 looks wrong: named mutation runs, a test per behaviour, blind judges, strips at 2,000,000 and
 the tables of measures, an ADR for a decision that is obvious, a soak after every landing (one
-a batch). A builder hands back within about 90 minutes, and two build at once on the primary
-Mac. Not changed: exact-match tests, soak bounds, and existing tests, which a builder reports
+a batch). A builder hands back within about 90 minutes; how many build at once is under
+"Features first" below. Not changed: exact-match tests, soak bounds, and existing tests, which a builder reports
 and doesn't delete; whether a broken test of emergent behaviour may go is the owner's to say.
 
 **Land at 80%** (the owner, 2026-12-19): "prioritize landing features and not getting stuck in
@@ -1326,6 +1326,30 @@ endless testing and perfecting of matching screenshots when all we need is a fea
 80% good enough". A feature gets one pass and lands behind its lever, or as the new default
 where the owner asked for the change, with what is left written in its entry. No rounds of
 stills against a target; a second pass on a feature waits for the owner's note on it.
+
+**Features first, from 2026-12-20.** The owner, after two features landed in four hours: "i
+want to prioritize landing features, not ceremony of tests". That afternoon a check took over
+30 minutes where it takes 8, because three builders and a corpus measurement shared this Mac
+(load 40 to 93), and every branch ran the whole changed check and often a second run on
+`mbp2021` before it landed. From now on:
+- **One builder tests on this Mac and one on `mbp2021`, no more.** Each agent edits in its
+  worktree here; the second sends its builds and tests to `mbp2021` with `./scripts/remote`.
+  Nothing else heavy runs beside them: a corpus measurement, a perf run or a soak takes a
+  Mac's turn, it doesn't share it.
+- **A branch lands on targeted tests.** The builder runs format, typecheck and the suites it
+  touched or added (`./scripts/test --filter`), plus the lever-at-0 hash where it changed a
+  kernel or a pass. That is enough to land a feature behind its lever or a director-side
+  change. The whole `./scripts/check --changed` and the soak run once a batch, on the tip,
+  after three or four branches have landed; what they find is fixed forward on the tip.
+- **A test that fails only beside other work doesn't hold a landing.** It gets one rerun
+  alone; if it passes, the branch lands and the flake gets a line under "What builders keep
+  rediscovering".
+- **Default-changing branches** still get the slow GPU tests (`hardTechnoStaysTight…`,
+  `eachShapeHasNoFog…`, `aSphereWithFixedOrbs…`, `theLitShareHolds…`) before they land, once,
+  on whichever Mac is free.
+- **A commit is never chained behind a slow step.** Docs and test-only edits commit at once.
+- New levers default to 1 (the owner, 2026-12-20: "lets set levers to 1 as the default, and
+  we will continue refining the behavior as we move forward"); 0 still gives the old picture.
 
 **When the queue runs out, and when `mbp2021` is down** (the retro, 2026-12-19). Before the
 orchestrator says nothing is left without the owner, a read-only agent audits this section for
@@ -1337,7 +1361,8 @@ that night 14 commits went 11 h without one, and one of them had broken
 
 **Who works where.** The owner runs `./scripts/dev` from the main checkout, so every builder
 works in a worktree of its own and the orchestrator fast-forwards or cherry-picks onto the
-phase branch, never rewriting it. At most one job at a time on `mbp2021`. A fix goes back to
+phase branch, never rewriting it. At most one job at a time on `mbp2021`, its builder's
+tests or the batch's soak. A fix goes back to
 the agent that built the part, with its context. `.git/hooks/pre-commit` links to
 `scripts/pre-commit`, so every worktree's commits run format, surface and dupes on what is
 staged. A commit that changes what the director reads, decides or answers updates
