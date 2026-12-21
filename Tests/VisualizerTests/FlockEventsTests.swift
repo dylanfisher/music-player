@@ -758,6 +758,9 @@ import simd
         made.tuning[.director] = 1
         made.tuning[.buildRise] = strength
         made.tuning[.buildRelease] = release
+        // The release and the lift here are the build's own: Drum Verbs gives a kick the verb of
+        // a throw (ADR 0487), which sets the release lane on its own.
+        made.tuning[.drumVerbs] = 0
         made.useMap(Self.buildMap)
         var (rise, most): (Float, Float) = (0, 0)
         var (burstFrame, releaseFrame): (Int?, Int?) = (nil, nil)
