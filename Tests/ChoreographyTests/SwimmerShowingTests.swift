@@ -19,6 +19,30 @@ import Testing
         return (swimmers, body)
     }
 
+    /// A rest takes the showing away by its depth (`IdleSleep`): half awake gives half the
+    /// share, asleep leaves the swimmers and the body as drawn. Fails if `apply` ignores `awake`.
+    @Test func aRestTakesTheShowingAwayByItsDepth() throws {
+        var showing = SwimmerShowing()
+        var change = 0
+        while !showing.drawn {
+            change += 1
+            try #require(change < 100)
+            showing.step(
+                changes: change, seed: 3, suit: 1, lever: 1, beat: Self.beat, dt: Self.dt)
+        }
+        for _ in 0..<Int(4 / Self.dt) {
+            showing.step(changes: change, seed: 3, suit: 1, lever: 1, beat: Self.beat, dt: Self.dt)
+        }
+        var (swimmers, body) = Self.drawn()
+        let (before, beforeBody) = (swimmers, body)
+        showing.apply(to: &swimmers, &body, awake: 0)
+        #expect(swimmers.share == before.share && body.nearer == beforeBody.nearer)
+        #expect(body.wider == 0 && showing.share(awake: 0) == 0)
+        #expect(showing.share(awake: 0.5) == 0.5 * showing.share)
+        showing.apply(to: &swimmers, &body, awake: 1)
+        #expect(body.wider == showing.share)
+    }
+
     /// Over 400 showings on 20 tracks, at a middling suit: some become swimmer showings and
     /// most don't, near the drawn chance; and quiet, soft music draws more than a hard part.
     @Test func someShowingsBecomeSwimmerShowingsAndMostDont() {

@@ -81,7 +81,7 @@ package struct Director {
     /// Quiet-passage visibility floor and relative-contrast surges (ADR 0255).
     private var contrast = DynamicContrast()
     /// Living paused/idle sleep, seeded resting spread, and track-change haze dissolve (ADR 0255).
-    private var sleep = IdleSleep(seed: 1)
+    private(set) var sleep = IdleSleep(seed: 1)
     /// The table-driven orchestrator moving the flock, orb, spread and event tunes (ADR 0267).
     var orchestrator = ParameterOrchestrator(seed: 1)
     var pendingTrackLook = false

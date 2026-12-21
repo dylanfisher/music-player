@@ -88,11 +88,17 @@ struct SwimmerShowing {
     /// How far the showing is a swimmer showing now, under the lever.
     var share: Float { shown * lever }
 
+    /// `share` less the depth of a rest: a rest keeps its own picture, which swimmers drawn
+    /// onto the dense parts would gather into clumps, so `awake`, 1 less the depth, scales it.
+    func share(awake: Float) -> Float { share * min(max(awake, 0), 1) }
+
     /// `swimmers` and `body` taken toward a swimmer showing by the share: the swimmers' share
     /// toward the whole flock, the floor's nearer framing let go and its fill toward
     /// `wideFill`.
-    func apply(to swimmers: inout Swimmers.Frame, _ body: inout FormBody.Frame) {
-        let share = share
+    func apply(
+        to swimmers: inout Swimmers.Frame, _ body: inout FormBody.Frame, awake: Float = 1
+    ) {
+        let share = self.share(awake: awake)
         guard share > 0 else { return }
         swimmers.share += (1 - min(swimmers.share, 1)) * share
         body.nearer *= 1 - share
@@ -117,7 +123,8 @@ extension Director {
                 calm: shown.calm, pace: shown.pace,
                 partHardness: part.hardness(of: shown.hardness)),
             lever: lever, beat: clock.beatSeconds, dt: dt)
-        swimmerShowing.apply(to: &direction.swimmers, &direction.body)
-        direction.swimmerShowing = swimmerShowing.share
+        let awake = 1 - sleep.depth
+        swimmerShowing.apply(to: &direction.swimmers, &direction.body, awake: awake)
+        direction.swimmerShowing = swimmerShowing.share(awake: awake)
     }
 }

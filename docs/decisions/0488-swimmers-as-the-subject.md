@@ -55,3 +55,8 @@ time. At 0 the director's output is as before (`atPartShareZeroTheDirectorIsAsBe
 - On calm music the floor engages only while the measured fog is over what it allows
   (`CameraFloor.heed`), so the wider fill reads there only once the school spreads.
 - Left: unjudged on Tree Hopping 0:30; the chance, the depth and the fill are first guesses.
+
+2026-12-21: at the new defaults `pausesAcrossSeedsDoNotCollapseIntoClumps` counted 8 of 20 seeds
+clumped (the bound is 6), and 6 or fewer with Swimmer Showings at 0: a showing's swimmers are
+drawn onto the body's dense parts (ADR 0464), which in a rest gather the clumps its spread keeps
+open. The showing now gives way by the rest's depth (`Director.stepSwimmerShowing`).
