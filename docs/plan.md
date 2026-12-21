@@ -1367,6 +1367,14 @@ want to prioritize landing features, not ceremony of tests". That afternoon a ch
   about ten minutes. A run over the whole corpus needs the owner's word first. If the
   answer is plain without measuring, don't measure: land the feature behind its lever and
   let the owner look. The goal is features landed for the owner to review.
+- **The corpus is a small, fixed core; a note's track is not added to it** (the owner,
+  2026-12-20: "we should keep a small and consistent core corpus, and analyze the other
+  files only for that feedback, but not necessarily running every test"). A capture or a
+  note adds nothing to the manifest. The track it was taken on is read for that note alone:
+  its snapshot's values first, and its audio only if the fix needs it and the owner says so.
+  The manifest grew to 42 tracks, 14 of them (ids 32 to 43) from snapshot notes; to do:
+  mark those as note tracks, so the corpus tests, baselines and timelines run the core only
+  and a note track runs by id. Which tracks are core is the owner's call.
 - **A test that fails only beside other work doesn't hold a landing.** It gets one rerun
   alone; if it passes, the branch lands and the flake gets a line under "What builders keep
   rediscovering".

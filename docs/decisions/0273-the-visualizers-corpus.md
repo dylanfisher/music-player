@@ -76,6 +76,12 @@ Hyvin", "Kotilainen" and "Onttola", Aleksi Perälä's "FI3AC2381010" and Travers
 "Where 2D Meets 3D (Chris Liebing Remix)". Copied and sent to `mbp2021` as before; their
 windows are the snapshots' moments.
 
+**Amended 2026-12-20: no more tracks from notes.** The owner: "we should keep a small and
+consistent core corpus, and analyze the other files only for that feedback, but not necessarily
+running every test." A snapshot or a note no longer adds its track. The 14 added from notes
+(ids 32 to 43) are to be marked as note tracks, read by id for their note and left out of the
+runs over the corpus; until then a run names its ids ([plan.md](../plan.md), "Features first").
+
 **A missing track fails the run** with its id and path. Nothing is skipped with a note.
 
 AGENTS.md's boundary names the copy: it reads the library, as the Discogs survey's runs do, and
