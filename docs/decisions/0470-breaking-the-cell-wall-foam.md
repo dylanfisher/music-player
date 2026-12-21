@@ -52,3 +52,11 @@ noise. The noise rises in the swarm's frame, so Flock order's transition noise f
 Left: the director-on frame at the owner's moments wasn't reproduced on generated music (the
 director's looks gave no web there), so whether this cut is enough on the four moments is the
 owner's try; if the busy parts read foggy, lower `SwarmPhysics.foamNoise`.
+
+2026-12-20: at the new defaults (every lever 1, ADR 0483) the foam came back, 0.37 against the
+bound: Flock Order alone 0.36 (its noise, the transition's, is lower than the part's raised
+noise, and its alignment of 8 holds particles on the walls) and Density Drag alone 0.16 (it
+slows particles in the dense walls). Both now give way by the species share the foam cut
+already uses (`SwarmPhysics.foamShare`): Flock Order's lever, and Density Drag's, are scaled
+by one less that share, so at full species life neither acts, and the foam reads under 0.08
+again. At either lever 0 the steer's uniforms are unchanged.

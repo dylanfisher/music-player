@@ -422,7 +422,9 @@ extension FlockRenderer {
         encodeFlash(&uniforms, dt: dt, camera: pose.camera, wave: events.newWave)
         uniforms.selfHold = SelfHeld.uniform(direction?.selfHold)
         uniforms.localOrder.x = t.float(.localOrder)
-        uniforms.densityDrag.x = t.float(.densityDrag)
+        uniforms.densityDrag.x =
+            t.float(.densityDrag)
+            * (1 - SwarmPhysics.foamShare(species: (direction?.swarm ?? swarm).species))
         (uniforms.outline, uniforms.outlineShape, uniforms.outlineLobes) =
             BoundOutlineShaders.uniforms(shownBody.outline)
         uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base, scatter: scatter)

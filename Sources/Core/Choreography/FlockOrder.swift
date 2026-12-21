@@ -14,11 +14,15 @@ package enum FlockOrder {
     /// The steer pass's alignment and noise at `lever`, from the panel's and director's
     /// `alignment` (before the mood's `multiplier`) and `noise`; the mood's `share` of the
     /// transition's noise, 1 at it. A noise of 0 stays 0, so the panel's 0 still turns it off.
+    /// The lever gives way by the part's `foam` share (ADR 0470's amendment): in a busy main
+    /// part the transition's lower noise and the raised alignment rebuild the cell-wall foam
+    /// the swarm's noise broke. At 0 it is as before.
     package static func lifted(
         alignment: Float, multiplier: Float, noise: Float, share: Float, lever: Float,
-        particles: Int, flow: Float
+        particles: Int, flow: Float, foam: Float = 0
     ) -> (alignment: Float, noise: Float) {
         guard lever > 0 else { return (alignment, noise) }
+        let lever = lever * (1 - foam)
         let raised = alignment + lever * max(Self.alignment - alignment, 0)
         guard noise > 0 else { return (raised, noise) }
         let edge = FlockTransition.noise(

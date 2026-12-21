@@ -11,7 +11,8 @@ extension FlockRenderer {
         (uniforms.steer.x, uniforms.order.x) = FlockOrder.lifted(
             alignment: uniforms.steer.x, multiplier: 1 + uniforms.order.y,
             noise: uniforms.order.x, share: swarm.noise, lever: lever,
-            particles: particleCount, flow: uniforms.steer.w)
+            particles: particleCount, flow: uniforms.steer.w,
+            foam: SwarmPhysics.foamShare(species: swarm.species))
         uniforms.localOrder.y = lever
     }
 }

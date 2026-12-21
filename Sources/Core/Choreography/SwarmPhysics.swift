@@ -133,6 +133,11 @@ package struct SwarmPhysics {
     /// 1.3 times the noise breaks the walls into a faint, moving cellular hint without a fog.
     static let foamNoise: Float = 0.3
 
+    /// How much of the foam's cut the forces that hold particles on the cell walls give way
+    /// to, 0 to 1 at full species life: Flock Order's lower noise and Density Drag's slowing in
+    /// the dense walls rebuild the foam (ADR 0470's amendment).
+    package static func foamShare(species: Float) -> Float { min(max(species, 0), 1) }
+
     package private(set) var frame = Frame.neutral
     private var seconds: Float = 0
 
