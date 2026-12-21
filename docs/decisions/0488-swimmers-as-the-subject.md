@@ -60,3 +60,7 @@ time. At 0 the director's output is as before (`atPartShareZeroTheDirectorIsAsBe
 clumped (the bound is 6), and 6 or fewer with Swimmer Showings at 0: a showing's swimmers are
 drawn onto the body's dense parts (ADR 0464), which in a rest gather the clumps its spread keeps
 open. The showing now gives way by the rest's depth (`Director.stepSwimmerShowing`).
+
+Amended 2026-12-21 (plan entry 4q, leaning 1): the chance's low end is 0.2, so the range is 0.2
+to 0.4 by the suit. Round 9's praised swimmers were on hard and medium music at 0.6 to 1, where
+the suit is least; at 0.1 those showed one look in ten. Swimmer Showings 0 still shows none.

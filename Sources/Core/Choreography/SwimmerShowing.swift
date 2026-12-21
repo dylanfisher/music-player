@@ -17,8 +17,10 @@ import Foundation
 /// with no swimmers there is no swimmer showing; at 0 the director is as before,
 /// bit for bit. Values in, values out.
 struct SwimmerShowing {
-    /// The chance a showing is a swimmer showing where the part suits it least and most.
-    static let chances: ClosedRange<Float> = 0.1...0.4
+    /// The chance a showing is a swimmer showing where the part suits it least and most. The
+    /// least is a fifth, so hard and medium music show them too, where the owner praised them
+    /// at 0.6 to 1 (plan entry 4q).
+    static let chances: ClosedRange<Float> = 0.2...0.4
     /// How far a swimmer showing goes, drawn: the share of the cloud's particles it hands to
     /// the swimmers, and the share of the way the floor goes to `wideFill`.
     static let depths: ClosedRange<Float> = 0.6...1

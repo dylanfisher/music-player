@@ -66,6 +66,14 @@ import Testing
         #expect(share(suit: 1) > share(suit: 0) + 0.15)
     }
 
+    /// Hard and medium music, which suit swimmers least, still show them one look in five at
+    /// the lever's 1, where round 9's praised ones were (plan entry 4q). Fails at 0.1...0.4.
+    @Test func hardMusicGetsSwimmerShowingsToo() {
+        let hard = SwimmerShowing.suit(calm: 0.1, pace: 0.9, partHardness: 0.9)
+        #expect(SwimmerShowing.chance(suit: hard, lever: 1) >= 0.2)
+        #expect(SwimmerShowing.chance(suit: 0, lever: 0) == 0)
+    }
+
     /// In a whole swimmer showing, eased in: the swimmers' share is up, the cloud keeps less,
     /// the floor's nearer framing is let go and its fill wider than the whole ball's, each in
     /// its range. Fails without the showing's apply or the floor's wider fill.

@@ -1158,6 +1158,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    didn't have (3); strands and swimmers work on a body but the camera still frames the
    body (ADR 0493) so (Equation) 2:28's pieces apart, at 0.95, stay in frame; swimmers
    show on hard music at most one look in ten (1).
+   **Built (2026-12-21, leaning 1, ADR 0488 amended):** `SwimmerShowing.chances` 0.2...0.4,
+   so a showing on the least suited part, hard or medium, is a swimmer showing one look in five.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
