@@ -160,4 +160,44 @@ import Testing
         #expect(first > 0)
         #expect(zip(on[..<first], off[..<first]).allSatisfy { $0.direction == $1.direction })
     }
+
+    /// A showing turns the palette mono only where the track's cast holds mono, and when it
+    /// falls back the palette eases to the one the look had, never left mono (ADR 0500).
+    @Test func aMonoShowingKeepsToTheCastAndTheLooksPaletteReturns() throws {
+        var (monos, returns) = (0, 0)
+        for seed in UInt32(1)...8 {
+            var director = Director(seed: seed)
+            director.startTrack(nil, seed: seed)
+            var base = TrackCastTests.casting()
+            base[.tracerShowings] = 1
+            var was: Palette?
+            var due: (Int, Int)?
+            var count = director.looks.changes
+            for index in 1...Int(300 * 10) {
+                _ = director.step(
+                    features: DirectorTests.hard(Double(index) / 10), occupancy: nil, dt: 0.1,
+                    base: base)
+                let palette = director.looks.look.palette
+                if director.looks.changes != count, let cast = director.cast,
+                    director.looks.lastReason != .hand
+                {
+                    #expect([cast.home, cast.contrast].contains(palette), "seed \(seed)")
+                }
+                count = director.looks.changes
+                if let from = director.tracerShowing.monoFrom {
+                    if was == nil { monos += 1 }
+                    was = from
+                } else if let from = was {
+                    was = nil
+                    if palette == from { returns += 1 }
+                    if palette == .mono, from != .mono { due = (index + 200, count) }
+                }
+                if let (at, changes) = due, index >= at {
+                    due = nil
+                    #expect(palette != .mono || changes != count, "seed \(seed) stayed mono")
+                }
+            }
+        }
+        #expect(monos > 0 && returns > 0, "\(monos) mono showings, \(returns) returns")
+    }
 }

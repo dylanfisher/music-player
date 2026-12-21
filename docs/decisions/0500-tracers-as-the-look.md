@@ -59,3 +59,8 @@ stay capped at the tracers' share, so a showing with few tracers has few trails.
 
 - Open for the owner: every constant above is a first guess, unjudged on Acid Schroeder 0:57
   or a medium track; whether a white or hued line over a mono body reads as he meant.
+
+2026-12-21: a showing drawn mono turns the palette to mono only where the track's cast holds
+mono (rule 15, `TrackCastTests`), and when it falls back the palette eases to the one the look
+had before, if still mono; the look's stored palette is the one the cast test reads, and the
+picture mixes two palettes only, so an overlay was not available.

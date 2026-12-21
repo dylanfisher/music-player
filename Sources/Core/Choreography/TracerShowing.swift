@@ -92,6 +92,8 @@ package struct TracerShowing {
     private var changes = 0
     private var random = SeededRandom(seed: 1)
     private var seed: UInt32?
+    /// The palette the look had when the showing turned it mono, to ease back to.
+    var monoFrom: Palette?
     private var lever: Float = 0
 
     /// The chance a showing on music of `pace` makes the tracers the look under `lever`.
@@ -160,6 +162,9 @@ package struct TracerShowing {
         range.lowerBound + (range.upperBound - range.lowerBound) * x
     }
 
+    /// Whether the showing is falling back or out.
+    var falling: Bool { target == 0 }
+
     /// How far the showing is in now, under the lever.
     var share: Float { shown * lever }
 
@@ -180,7 +185,7 @@ package struct TracerShowing {
 
 extension Director {
     /// Steps the tracer showing (`TracerShowing`) and takes `direction` toward it; a showing
-    /// drawn monochrome turns the palette to mono as it grows in. Out of line, so `step`'s
+    /// drawn monochrome turns the palette to mono as it grows in, where the track's cast holds mono, and back as it falls. Out of line, so `step`'s
     /// frame stays small.
     @inline(never) mutating func stepTracerShowing(
         _ direction: inout Direction, _ base: TuningValues, _ dt: Float
@@ -188,9 +193,17 @@ extension Director {
         let began = tracerShowing.step(
             changes: looks.changes, seed: trackSeed, pace: shown.pace,
             lever: base.float(.tracerShowings), beat: clock.beatSeconds, dt: dt)
-        if began, tracerShowing.active.mono,
-            ![.mono, .tracer, .melody].contains(looks.look.palette)
+        let palette = looks.look.palette
+        if let was = tracerShowing.monoFrom, tracerShowing.falling {
+            // The showing falls back: the palette eases to the look's own again, if still mono.
+            tracerShowing.monoFrom = nil
+            if palette == .mono { looks.usePalette(was, over: tracerShowing.seconds) }
+        }
+        // Only a mono the track's cast holds, so the look keeps to the cast (rule 15).
+        if began, tracerShowing.active.mono, ![.mono, .tracer, .melody].contains(palette),
+            cast.map({ [$0.home, $0.contrast].contains(.mono) }) ?? true
         {
+            tracerShowing.monoFrom = palette
             looks.usePalette(.mono, over: tracerShowing.seconds)
         }
         tracerShowing.apply(to: &direction)
