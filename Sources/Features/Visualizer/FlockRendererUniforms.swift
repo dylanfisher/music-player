@@ -608,6 +608,9 @@ extension FlockRenderer {
         uniforms.formTo = mingle.to.form
         uniforms.mingleShapes = SIMD4(
             mingle.from.shapes, mingle.to.shapes, mingle.looseness, mingle.edge)
+        let patch = mingle.patch
+        guard patch.weight > 0 else { return }
+        uniforms.minglePatch = (SIMD4(patch.weight, patch.scale, 0, 0), SIMD4(patch.drift, 0))
     }
 
     /// The banks' four waves for the shader: along tetrahedral ways in the frame of the haze's

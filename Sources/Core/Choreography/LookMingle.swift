@@ -60,8 +60,44 @@ package struct LookMingle: Equatable {
     package var looseness: Float = 0
     /// How long a particle's change of side takes, as a share of its side's cycle.
     package var edge: Float = 0.12
+    /// How the share runs over the body (ADR 0495), last, so a mingle without patches prints
+    /// as it did.
+    package var patch = Patch()
 
     package static let none = LookMingle()
+
+    /// The mingle in patches (ADR 0495): how far the share runs unevenly over the body, the
+    /// noise's scale in 1/u and where it has drifted to. A weight of 0 runs one share.
+    package struct Patch: Equatable, CustomStringConvertible {
+        package var weight: Float = 0
+        package var scale: Float = 1
+        package var drift = SIMD3<Float>.zero
+
+        /// The noise's scale, drawn for each mingle, in 1/u: about two to three patches across
+        /// the body.
+        static let scales: ClosedRange<Float> = 0.9...1.5
+        /// How fast the noise drifts, in its own units a second, so the front wanders.
+        static let driftSpeed: Float = 0.03
+        private static let salt: UInt32 = 0x0495_9A7C
+
+        package var description: String {
+            weight > 0 ? "weight \(weight) scale \(scale) drift \(drift)" : "no patches"
+        }
+
+        /// The patches at Mingle in Patches `lever` for the mingle the change after `change`
+        /// changes of the track seeded `seed` started, `seconds` into it; none at 0.
+        static func drawn(lever: Float, seed: UInt32, change: Int, seconds: Float) -> Patch {
+            guard lever > 0 else { return Patch() }
+            var random = SeededRandom(
+                seed: seed ^ salt ^ (UInt32(truncatingIfNeeded: change) &* 0x27D4_EB2F))
+            let scale = scales.lowerBound + random.next() * (scales.upperBound - scales.lowerBound)
+            let start = SIMD3(random.next(), random.next(), random.next()) * 64
+            let way = SIMD3(random.next(), random.next(), random.next()) * 2 - 1
+            let unit = simd_length(way) > 1e-3 ? simd_normalize(way) : SIMD3<Float>(1, 0, 0)
+            return Patch(
+                weight: lever, scale: scale, drift: start + unit * driftSpeed * seconds)
+        }
+    }
 
     /// The largest ratio to the blend: a look nearly gone has few particles on its side, and
     /// they needn't pull harder than this.
@@ -226,5 +262,8 @@ extension Director {
             turns: looks.mingleTurns, values: values)
         let kind = mingle.to.shapes.first.kind
         direction.mingle.drawn(shapes, variant: self.shapes.variant(of: kind))
+        direction.mingle.patch = .drawn(
+            lever: base.float(.minglePatches), seed: trackSeed, change: looks.changes,
+            seconds: mingleState?.elapsed ?? 0)
     }
 }

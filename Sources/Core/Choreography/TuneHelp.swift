@@ -841,6 +841,11 @@ extension Tune {
                 + "change: up to about 8 times on calm music, 1.5 to 3 times on hard music, so "
                 + "the forms change slowly while the light, drums and camera carry the energy. "
                 + "0 keeps Mingle Length's."
+        case .minglePatches:
+            "How unevenly a mingle moves over the body: a drifting noise of each place moves the "
+                + "change ahead in some regions and holds it back in others, so one part has "
+                + "become the new look while another still holds the old, along a ragged front. "
+                + "0 moves every particle by one share."
         case .sceneMegapixels:
             "With the scene capped, the most pixels drawn before scaling up. Higher is "
                 + "crisper on a big screen and costs more."

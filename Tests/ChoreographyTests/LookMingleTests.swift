@@ -677,4 +677,34 @@ import simd
         }
         #expect(held <= FreeTime.cellsLongest + Float(32 * Self.beat), "cells held \(held) s")
     }
+
+    /// A running mingle carries its patches (ADR 0495): Mingle in Patches' weight, a scale
+    /// drawn for the change, and a drift that moves slowly; at the lever's 0 none, which
+    /// prints as a mingle did before them.
+    @Test func aMingleCarriesItsPatches() throws {
+        for lever in [1.0, 0] {
+            var base = Self.base()
+            base[.minglePatches] = lever
+            var director = DirectorPhraseTests.director(Self.map(calm: 0.5), at: 6)
+            director.nextLook(base: base)
+            var patches: [LookMingle.Patch] = []
+            for index in 1...40 {
+                let time = 6 + Double(index) / 20
+                let direction = director.step(
+                    features: DirectorTests.hard(time), occupancy: nil, dt: 0.05, base: base,
+                    position: time)
+                if direction.mingle.isActive { patches.append(direction.mingle.patch) }
+            }
+            let (first, last) = (try #require(patches.first), try #require(patches.last))
+            if lever == 0 {
+                #expect(patches.allSatisfy { $0 == LookMingle.Patch() })
+                #expect(first.description == "no patches")
+                continue
+            }
+            #expect(patches.allSatisfy { $0.weight == 1 && $0.scale == first.scale })
+            #expect(LookMingle.Patch.scales.contains(first.scale), "\(first)")
+            let moved = simd_length(last.drift - first.drift)
+            #expect(moved > 0 && moved <= LookMingle.Patch.driftSpeed * 2.01, "\(moved)")
+        }
+    }
 }

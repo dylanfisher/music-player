@@ -436,4 +436,7 @@ struct FlockUniforms {
     /// that pushes the whole outline, as before.
     var edgePatch = SIMD4<Float>.zero
     var edgePatchWays = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
+    /// A mingle in patches (ADR 0495, `MinglePatchShaders`): x the weight, y the noise's scale
+    /// in 1/u; the noise's drift. All 0 for one share over the body, as before.
+    var minglePatch = (SIMD4<Float>.zero, SIMD4<Float>.zero)
 }

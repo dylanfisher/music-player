@@ -953,6 +953,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      times a stretch drawn per change from the track's seed, 1.5 to 3 on hard parts up to
      4 to 8 on soft ones, at most 64 bars or 120 s. Repetition is not read yet; calm stands
      in. Unjudged on the two moments.
+   - Built, In patches (ADR 0495, Mingle in Patches at 1): each particle's share is the
+     mingle's moved by a drifting noise of its place (`MinglePatchShaders`), a dissolve exact
+     at 0 and 1, in the mingle's steer twins. Unjudged.
 4m. **Holes that aren't the middle** (round 9: peakgabber 2:05, "the driving synth sound just
    punches holes through the middle of the frame ... breaking up various parts of the
    structure, creating big holes in areas that drift apart ... unique rifts, not just

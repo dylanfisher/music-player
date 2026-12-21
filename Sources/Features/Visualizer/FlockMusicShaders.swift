@@ -290,7 +290,7 @@ enum FlockMusicShaders {
             if (!first && !second) return false;
             if (u.shapeLook.w < 0.1 + 0.8 * random01(id * 7u + 203u)) return false;
             float4 h = shapeNumbers(id);
-            float onSecond = shapeSecond(h, id, u);
+            float onSecond = shapeSecond(h, id, p, u);
             if (!(onSecond < 0.5 ? first : second)) return false;
             float variant = onSecond >= 0.5 ? u.shapeKinds.w : u.shapeKinds.y;
             if (variant >= 0.5) return false;

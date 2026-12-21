@@ -125,7 +125,7 @@ enum FlockShaders {
             float4 population, populationHit, populationLight, populationRows[3], populationAt[3];
             float4 flash, flashOrigin;
             float4 outline, outlineShape, outlineLobes, swimJoin, densityDrag, strands[6];
-            float4 edgePatch, edgePatchWays[4];
+            float4 edgePatch, edgePatchWays[4], minglePatch[2];
         };
 
         struct Orb {
@@ -779,7 +779,7 @@ enum FlockShaders {
             // flow, attraction and formations' and shape's pulls. Each term is scaled where the
             // sum takes it, only in the kernels with the mingle's code: the others keep the
             // expressions they had before it.
-            MingleOwn own = mingleOwn(identity, u);
+            MingleOwn own = mingleOwn(identity, p, u);
             float3 flow = flowPull(q, w, u);
             steered += mingling(u) ? own.forces.z * flow : flow;
             // The planets' pull gives way where a cell is already past its settling density, so
