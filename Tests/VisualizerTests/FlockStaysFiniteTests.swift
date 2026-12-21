@@ -1,0 +1,86 @@
+import Foundation
+import Testing
+import simd
+
+@testable import Analysis
+@testable import Choreography
+@testable import Visualizer
+
+/// The flock stays finite and in the picture through a mingle's tail with the newest forces
+/// out together (peakgabber 4:58, "visualizer just went black": the density grid held nothing
+/// for seconds, the state a mingle from a torus at share 0.99, escape strands and edge
+/// patches out on loud music).
+@Suite(.serialized, .largeStack) struct FlockStaysFiniteTests {
+    /// The flock after `seconds` of the generated hard music with the director on, a mingle
+    /// from a torus held at `share`, the escape field at weight 1 reaching `reach` body radii
+    /// with `strands` of the ways over its threshold, and Edge Patches on: its particles'
+    /// positions and velocities, and the occupancy counted last.
+    static func run(
+        seed: UInt32, reach: Float, strands: Float, share: Float = 0.99, seconds: Int = 60,
+        hiccups: Bool = false
+    ) throws -> (positions: [SIMD4<Float>], velocities: [SIMD4<Float>], occupancy: Float) {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 16384)
+        renderer.tuning[.director] = 1
+        renderer.tuning[.edgePatches] = 1
+        var from = Look.start
+        from.formation = .torus
+        var frame = 0
+        renderer.directing = { direction in
+            direction.escapeStrands = EscapeStrands.Frame(
+                weight: 1, side: SIMD3(1, 0, 0), share: strands, reach: reach, scale: 4,
+                drift: SIMD3(Float(frame) / 600, 0, 0), seed: Float(seed))
+            direction.edgePatches = 0.33
+            direction.edgePatchSeed = seed
+            direction.mingle = .between(
+                .of(from), .of(.start), share: share, loud: 0.5,
+                turns: Float(frame % 600) / 600,
+                values: LookMingle.Values(bars: 8, sideBars: 4, loosest: 0.4, edge: 0.19))
+        }
+        var shaping = AudioShaping()
+        for batch in 0..<(seconds * 2) {
+            try autoreleasepool {
+                let commands = try #require(renderer.makeCommandBuffer())
+                for _ in 0..<30 {
+                    let features = shaping.features(
+                        live: DirectorTests.hard(Double(frame) / 60), mode: .live,
+                        smoothingSeconds: renderer.tuning[.audioSmoothing], dt: 1.0 / 60)
+                    // A stall, as a screen change or a long frame makes: a step of half a
+                    // second and one of none.
+                    let dt: Float =
+                        hiccups && frame % 600 == 300
+                        ? 0.5 : hiccups && frame % 600 == 301 ? 0 : 1.0 / 60
+                    renderer.encodeStep(features: features, dt: dt, on: commands)
+                    frame += 1
+                }
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+            _ = batch
+        }
+        return (
+            try renderer.readPositions(), try renderer.readVelocities(),
+            try renderer.readOccupancy()
+        )
+    }
+
+    /// Fails if any particle is non-finite or the grid holds nothing at the end.
+    @Test(arguments: [
+        (UInt32(1), Float(6), Float(0.2), false), (7, 6, 0.05, false), (3, 2, 0.08, false),
+        (11, 6, 0.4, false), (5, 6, 0.2, true),
+    ])
+    func theFlockStaysFiniteThroughAMinglesTail(
+        seed: UInt32, reach: Float, strands: Float, hiccups: Bool
+    ) throws {
+        let end = try Self.run(seed: seed, reach: reach, strands: strands, hiccups: hiccups)
+        let bad = end.positions.indices.filter {
+            !(end.positions[$0].allFinite && end.velocities[$0].allFinite)
+        }
+        #expect(bad.isEmpty, "\(bad.count) of \(end.positions.count) particles not finite")
+        #expect(end.occupancy > 0, "occupancy \(end.occupancy)")
+    }
+}
+
+extension SIMD4 where Scalar == Float {
+    fileprivate var allFinite: Bool { x.isFinite && y.isFinite && z.isFinite && w.isFinite }
+}

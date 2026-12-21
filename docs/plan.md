@@ -866,7 +866,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
      (finite, edge 0.19), the palette (a dim blue, never 0), the escape strands (2 % of the
      particles each). What is left: the density atlas held no density at all (`reach` nil,
      `occupancyLight` eased to 1.0000029, so it held for 5 s or more), which no kernel read
-     explains; it needs the GPU, a mingle at 0.99 with strands out, on mbp2021.
+     explains. GPU test on this Mac (`FlockStaysFiniteTests`): 60 s of hard music, director
+     on, a mingle from a torus held at 0.99 (edge 0.19), the escape field at weight 1 (reach 2
+     and 6 radii, shares 0.05 to 0.4), Edge Patches on, with and without a half-second stall
+     and a zero step every 10 s: every position and velocity finite and the occupancy above 0
+     in all 5 runs. So no non-finite spread from the new forces, and not a long frame. Open:
+     a paused or resumed flock, thinning changes, and the GPU itself (a lost command buffer).
    - **Aliasing in dense cells** (peakgabber 4:51: "weird color/shadows/aliasing ... in the
      dense cells in upper right"): the same mingle at 0.06, shadows palette. Likely one
      cause with the black frame; read them together.
