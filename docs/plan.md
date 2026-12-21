@@ -864,6 +864,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
      (sphere, plain, music), so the kernel isn't the cause. First find the other GPU client
      (load average 7 to 8 at 19:02; a test run?), then, if the 8.8 ms is the visualizer's
      own, which state doubles it. Motion notes ("jumpy") are read in this light.
+     The orchestrator, 2026-12-21: the other client was most likely its own work. After
+     40e881c3 landed at 18:44 three agents ran on this Mac until the pause, two of them GPU
+     test suites (the sweep of `VisualizerTests`, the soak fixes), and the strands builder
+     after them. So from now a builder's GPU suites go to mbp2021 (`./scripts/remote`), and
+     this Mac runs only format, typecheck and `ChoreographyTests`. Still to rule out: edge
+     patches' extra pass (c2e0e0c2), measured at 2M on mbp2021 with the lever at 0 and 1.
 4k. **The section map is too coarse to see drops** (round 9: Windowlicker 0:53 and 2:40
    "drop missed", 2 Towers 0:59 "missed this breakdown and drop", 2 Towers 5:32 "the climax",
    Squarepusher 2:58 "a series of big breakdowns, mashups, quick build ups"). Windowlicker
