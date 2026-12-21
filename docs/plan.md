@@ -704,6 +704,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
    far off the page". So: lengths past the frame, not 1.5 to 2 radii, on some showings;
    swimmers among the strands; strands on cells and other compact forms; a few loose
    drifters as a lighter version. Still by seed, most showings unchanged.
+   **Reworked as a field** (ADR 0493). The owner, live, on the build above: "should not be
+   limited to two or three ... any number can extend any length ... it looks like 2 or 3
+   random lines extend out". The slots, ratios and share are gone: a drifting, narrow-peaked
+   escape field over the ways out, leaning to a drawn side, lets particles past half the
+   reach go where it is high and pushes them as far as the peak is high, so none to many
+   strands of any length, on any look. For round 9 the reach is drawn over 1 to 6 radii, some
+   past the frame; a few wisps are the low end of the drawn share. Left: swimmers among the
+   strands; unjudged live.
 4d. **Intense breaks answered as drops** (round 8, Squarepusher 2:35). Read the break's
    density live (snare and onset rate, rolls, fills) as an intensity of its own; over a
    seeded threshold the densest stretches get a drop's answers: the hard camera tier, 4b's
