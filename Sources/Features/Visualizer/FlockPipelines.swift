@@ -41,6 +41,8 @@ final class FlockPipelines: @unchecked Sendable {
     let outlinePipeline: MTLComputePipelineState
     /// A hit's push in patches after the steer (`EdgePatchShaders`, ADR 0491).
     let edgePatchPipeline: MTLComputePipelineState
+    /// The rifts a note opens, after the steer (`RiftPunchShaders`, ADR 0499).
+    let riftPipeline: MTLComputePipelineState
     let sort: ParticleSort.Pipelines
     let splat: GridSplat.Pipelines
     let swarm: SwarmGrid.Pipelines
@@ -256,6 +258,7 @@ final class FlockPipelines: @unchecked Sendable {
             function: try function("outlineParticles"))
         edgePatchPipeline = try device.makeComputePipelineState(
             function: try function("edgePatchParticles"))
+        riftPipeline = try device.makeComputePipelineState(function: try function("riftParticles"))
         sort = try ParticleSort.Pipelines(device: device, library: library)
         splat = try GridSplat.Pipelines(device: device, library: library)
         swarm = try SwarmGrid.Pipelines(device: device, library: library)

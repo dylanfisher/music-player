@@ -972,6 +972,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
    Then each punch takes a seeded place on the body, off centre, its shape stretched and
    torn by the flow (a rift, not a sphere), and some open and drift apart over bars. Forces
    only (rule 17). Judge stills on the two moments.
+   - Built (ADR 0499, Rift Punches at 1): the holes were the piano notes' glint and punch,
+     pushing round the line of sight through the key's place, the frame's middle for middle
+     keys. Under the lever the steer drops those pushes and each such note opens a torn, bent
+     rift at a seeded place off the centre, a pass of its own (`RiftPunchShaders`); some
+     drift apart over 2 to 6 bars. The orbs' round onset kick is left. Unjudged.
 4n. **Drums seen on hard tracks** (round 9: Acid Schroeder 1:43 "not really getting any sense
    of the drums", Easy 0:28 "the kick isn't very obvious ... the most prominent part of this
    intro", 2 Towers 5:17 the snare, Plastikman 2:36 "claps come in here and arent really

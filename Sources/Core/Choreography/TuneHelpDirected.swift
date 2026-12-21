@@ -193,6 +193,11 @@ extension Tune {
                 + "side from the side its key sits on, each lit a little; a loose look takes the "
                 + "press and the glint. At 0 every note is a glint, a lit place the flock parts "
                 + "around, as before."
+        case .riftPunch:
+            "Where a piano's or a lead's note opens the body: each at its own place away from "
+                + "the middle, as a torn, bent rift stretched along the flow, and some open "
+                + "slowly and drift apart over a few bars. 0 parts the flock round the note's "
+                + "line of sight, a round hole through the middle for the middle keys."
         case .ambientFade:
             "How long a calm track's change of look takes to fade in."
         case .slowDrift:

@@ -280,7 +280,7 @@ extension Tune {
             .ambientWind,
             .hazeLayers, .ambientHold, .hazeBanks, .cameraCuts, .cameraTurnCeiling,
             .cameraRollCeiling, .cameraGlide, .cameraPace, .insideNeedsForm, .cameraExplore,
-            .melodyColor, .pianoNotes, .pianoAnswers, .ambientFade, .slowDrift,
+            .melodyColor, .pianoNotes, .pianoAnswers, .riftPunch, .ambientFade, .slowDrift,
             .calmLightCeiling:
             directedHelp
         case .planFromMap:

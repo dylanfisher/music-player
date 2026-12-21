@@ -89,7 +89,9 @@ enum PianoFormShaders {
                     // sight through it, so it shows as a lit place on the frame.
                     float near = note.w * exp(-dot(aside, aside)
                                               / (u.noteShape.w * u.noteShape.w));
-                    acceleration += notePush * near * aside / max(length(aside), 1e-4);
+                    // Under Rift Punches the note opens a rift instead (ADR 0499).
+                    if (u.riftPunch.x <= 0.0)
+                        acceleration += notePush * near * aside / max(length(aside), 1e-4);
                     glow = max(glow, near);
                     continue;
                 }
@@ -125,7 +127,8 @@ enum PianoFormShaders {
                                           random01(identity * 29u + 703u),
                                           random01(identity * 29u + 704u));
                     float3 way = normalize(normal + \(punchSpread) * plume + 1e-4);
-                    acceleration += \(punchPush) * own * size * thrown * near * way;
+                    if (u.riftPunch.x <= 0.0)
+                        acceleration += \(punchPush) * own * size * thrown * near * way;
                     glow = max(glow, \(lights.y) * note.w * near);
                     hit = max(hit, \(hits.y) * size * during(age, \(punchSeconds)) * near);
                 } else if (kind == 3u) {

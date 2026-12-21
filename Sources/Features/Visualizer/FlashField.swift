@@ -295,6 +295,10 @@ extension FlockRenderer {
             encoder.setComputePipelineState(pipelines.edgePatchPipeline)
             dispatch(encoder, pipelines.edgePatchPipeline)
         }
+        if RiftPunchShaders.runs(steering) {
+            encoder.setComputePipelineState(pipelines.riftPipeline)
+            dispatch(encoder, pipelines.riftPipeline)
+        }
         if BoundOutlineShaders.runs(steering) {
             encoder.setComputePipelineState(pipelines.outlinePipeline)
             dispatch(encoder, pipelines.outlinePipeline)

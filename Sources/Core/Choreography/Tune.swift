@@ -46,7 +46,7 @@ package enum Tune: String, CaseIterable {
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
-    case pianoNotes, pianoAnswers
+    case pianoNotes, pianoAnswers, riftPunch
     case ambientVariety, fieldTakeovers, fieldExcitement, macroEvents
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs, trackCast
@@ -515,6 +515,10 @@ package enum Tune: String, CaseIterable {
         // What a piano's note does to the form: 0 the glints, 1 the answers on its structure
         // (ADR 0441).
         case .pianoAnswers: Self.number("Piano answers", .director, 0...1, 1)
+        // Where and how a note's punch opens the body: 0 at its place on the frame, round and
+        // through the middle for the middle keys; 1 a torn rift at a seeded place off the
+        // body's centre, some drifting apart over bars (ADR 0499).
+        case .riftPunch: Self.number("Rift punches", .director, 0...1, 1)
         case .calmLightCeiling:
             Self.number("Calm light ceiling", .director, 0...6, 4, "stops")
         // What the director plans from the song's map (ADR 0249).

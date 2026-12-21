@@ -508,6 +508,12 @@ extension FlockRenderer {
             viewProjection: pose.viewProjection)
         uniforms.noteShape = SIMD4(Self.lookWay(pose.viewProjection), Self.noteReach)
         uniforms.noteAnswers = PianoFormShaders.lanes(direction?.pianoLanes ?? .glints)
+        (uniforms.riftPunch, uniforms.rifts) = RiftPunchShaders.uniforms(
+            lever: direction == nil ? 0 : base.float(.riftPunch),
+            frame: direction?.riftPunches ?? .init(),
+            centre: SIMD3(uniforms.thrown.x, uniforms.thrown.y, uniforms.thrown.z),
+            reach: uniforms.reach.x, right: pose.camera.right, up: pose.camera.up,
+            look: SIMD3(uniforms.noteShape.x, uniforms.noteShape.y, uniforms.noteShape.z))
         // A limit of the screen, not a look: the director leaves it where the panel has it.
         uniforms.raster.z = base.float(.accentMargin)
         // Dense Light, and in its spare y the bands' weight on cymatics' standing waves

@@ -443,4 +443,17 @@ struct FlockUniforms {
     /// circulation the swimmers take, y the share of the drums' pushes; zw unused. All 0 for
     /// none, which leaves the swimmers' step as ADR 0464's.
     var swimMusic = SIMD4<Float>.zero
+    /// Rift punches (ADR 0499, `RiftPunchShaders.uniforms`): x the lever, which drops the
+    /// piano's glint and punch pushes from the steer, y the tearing noise's cells per unit;
+    /// four lanes for each of the four rifts. All 0 for the piano's pushes, as before.
+    var riftPunch = SIMD4<Float>.zero
+    typealias Rifts = (
+        SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>,
+        SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>,
+        SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>
+    )
+    var rifts: Rifts = (
+        .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero,
+        .zero, .zero, .zero, .zero
+    )
 }
