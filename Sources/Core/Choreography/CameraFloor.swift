@@ -96,13 +96,16 @@ package struct CameraFloor: Equatable {
     /// The fill the floor frames the reach at for a showing framed `nearer`, 0 to 1, with an
     /// edge of `hardness`, 0 to 1 (`FormBody`), on music `calm`, 0 to 1: from the whole ball's
     /// `fill` toward `calmFill` by the calm and the nearness, and toward `notCalmFill` by the
-    /// rest and the edge's hardness, less what the counted fog has taken back.
-    package func fill(nearer: Float, calm: Float, hardness: Float) -> Float {
+    /// rest and the edge's hardness, less what the counted fog has taken back; then `wider`,
+    /// 0 to 1, of the way to a swimmer showing's `SwimmerShowing.wideFill` (ADR 0488).
+    package func fill(nearer: Float, calm: Float, hardness: Float, wider: Float = 0) -> Float {
         let calm = min(max(calm, 0), 1)
         let near =
             (Self.calmFill - Self.fill) * calm * min(max(nearer, 0), 1)
             + (Self.notCalmFill - Self.fill) * (1 - calm) * min(max(hardness, 0), 1)
-        return Self.fill + near * (1 - heldBack)
+        let fill = Self.fill + near * (1 - heldBack)
+        guard wider > 0 else { return fill }
+        return fill + (SwimmerShowing.wideFill - fill) * min(wider, 1)
     }
 
     /// The radius inside which `reachShare` of the light lies, of `bins` each `width` wide from

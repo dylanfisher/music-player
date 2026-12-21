@@ -682,6 +682,15 @@ every landing, then leftovers by how much picture they buy, and the landing last
    look). Some showings make the swimmers the field: the cloud thinned or away, more
    swimmers, framed wide enough that their flocking reads. Search `Swimmers.swift` and
    Swimmers Join (ADR first) before adding a kind. Judge stills on Tree Hopping 0:30.
+   **Built (2026-12-20, ADR 0488), on generated music only:** `SwimmerShowing`, behind Swimmer
+   Showings (1). No new kind: the swimmers' share is the one value they trade against the
+   cloud. On a change of look, from the track's seed, 0.1 to 0.4 of showings by how quiet,
+   slow and soft the part is become swimmer showings, 0.6 to 1 deep: the swimmers take that
+   share of the cloud's particles, and the camera floor drops its nearer framing and frames the
+   reach at down to 0.6 of the half height (`FormBody.Frame.wider`), eased over two bars. Left:
+   the stills on Tree Hopping 0:30 unjudged, so the chance, depth and fill are guesses; no
+   shoot-offs where the look's own draw had no swimmers; the wider fill reads on calm music
+   only once the floor engages on the fog.
 4f. **Survey: what to read of the whole track up front** (the owner, 2026-12-20: "does the
    director analyze the whole track and how the acid line changes across the whole song?").
    It doesn't: Acid Rise reads three live values eased over 0.25 s, so a half-open filter is

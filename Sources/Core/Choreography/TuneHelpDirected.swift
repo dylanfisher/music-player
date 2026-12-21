@@ -98,6 +98,11 @@ extension Tune {
                 + "light, a fast burst, a slow bloom of the body, pieces thrown off, or a step "
                 + "of hue. A drum on another verb than light gives its light up; 0 leaves "
                 + "every drum's answer as it was."
+        case .swimmerShowings:
+            "How often and how fully a look makes the swimmers the subject, likelier on quiet, "
+                + "soft parts: they take most or all of the flock from the cloud, and the camera "
+                + "stands back so their flocking reads. It eases in and out with the look; 0 "
+                + "leaves each look's swimmers as drawn."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

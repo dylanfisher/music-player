@@ -171,7 +171,8 @@ package struct CameraRig {
             inputs.floor.framed(
                 framed.distance, fieldOfView: inputs.fieldOfView, outside: outside,
                 fill: inputs.floor.fill(
-                    nearer: body.nearer, calm: inputs.calm, hardness: body.hardness),
+                    nearer: body.nearer, calm: inputs.calm, hardness: body.hardness,
+                    wider: body.wider),
                 loose: inputs.loose, calm: inputs.calm, explored: explored,
                 compression: inputs.compression) * move.push
         var way = framed.orientation

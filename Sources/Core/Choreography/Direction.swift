@@ -193,6 +193,8 @@ package struct Direction: Equatable {
     var edgeHold: Float = 0
     /// The drums' verbs' largest lasting answer now (ADR 0487), 0 with none.
     var drumVerbs: Float = 0
+    /// How far the showing is a swimmer showing now (ADR 0488), 0 for none.
+    var swimmerShowing: Float = 0
     /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
     /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
     var pulsePeriod = 1
@@ -326,6 +328,7 @@ package struct Direction: Equatable {
         case .answerBudget: budget
         case .edgeHold: edgeHold
         case .drumVerbs: drumVerbs
+        case .swimmerShowings: swimmerShowing
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

@@ -132,6 +132,7 @@ extension Director {
         stepTurns(&direction, at: position, base, dt)
         stepEntrances(&direction, at: position, base, dt)
         stepEdgeHold(&direction, at: position, base, dt)
+        stepSwimmerShowing(&direction, at: position, base, dt)
         stepBudget(&direction, at: position, base, dt)
         stepDrumVerbs(&direction, dt)
     }

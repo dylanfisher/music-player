@@ -41,7 +41,7 @@ package enum Tune: String, CaseIterable {
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
     case slowBody, accentLift, partShare, pulseAnswer, acidRise, swellAnswer, spaceAnswer,
         crashAnswer, momentAnswer, rhythmAnswer, turnAnswer, tomClapAnswer, arcAnswer,
-        entranceAnswer, answerBudget, edgeHold, drumVerbs
+        entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -474,6 +474,9 @@ package enum Tune: String, CaseIterable {
         // How far each drum answers with its own verb, drawn per track, in place of light
         // (ADR 0487); 0 leaves every drum's answer as it was.
         case .drumVerbs: Self.number("Drum verbs", .director, 0...1, 1)
+        // How often and how fully a showing makes the swimmers the field, the cloud thinned
+        // and the frame wider (ADR 0488); 0 leaves each look's swimmers.
+        case .swimmerShowings: Self.number("Swimmer showings", .director, 0...1, 1)
         // What calm music does over minutes (ADR 0248, 99i3).
         case .litShare: Self.number("Calm keeps the frame lit", .director, 0...0.95, 0.8)
         // How far the director leans the picture toward the focus figure's band (99u2,

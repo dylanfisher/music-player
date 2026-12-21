@@ -33,6 +33,9 @@ package struct FormBody {
         package var aim = SIMD2<Float>.zero
         /// How much nearer than the whole ball the camera floor frames the flock, 0 to 1.
         package var nearer: Float = 0
+        /// How far a swimmer showing (ADR 0488) takes the floor's fill toward
+        /// `SwimmerShowing.wideFill`, wider than the whole ball, 0 to 1.
+        package var wider: Float = 0
         /// How soft the flock's bound is, 0 for its hard wall to 1.
         package var softness: Float = 0
         /// How hard a showing's edge is, one less its drawn `softness`, for the camera floor's
@@ -93,6 +96,7 @@ package struct FormBody {
             }
             let showing = SongCues.share(dt, FormBody.showingSeconds)
             shown.nearer += (target.nearer - shown.nearer) * showing
+            shown.wider += (target.wider - shown.wider) * showing
             shown.softness += (target.softness - shown.softness) * showing
             shown.hardness += (target.hardness - shown.hardness) * showing
             shown.swing += (target.swing - shown.swing) * SongCues.share(dt, 1 / Self.rate)
