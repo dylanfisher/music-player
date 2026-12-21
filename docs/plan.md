@@ -1064,6 +1064,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     as it already does for the layer answers, the populations and the leads; the detector's
     pitch, syllables and vibrato only shape it. Without a layer the detector decides as now.
     The layer is a value a second, so a phrase's gap under a second no longer disperses it.
+    Built (ADR 0485): where the map has a voice layer, its presence as `LayerEvents` holds it
+    (gaps under 6 s joined, as the populations read it) turns the figure on and off, eased
+    1 s in and 1.5 s out; without one the detector decides as before. Voice figure defaults
+    to 1. Unjudged on real tracks.
 13. **The pinned and rebuilt kernels differ on loud frames.**
     `aPinnedKernelStepsLoudMusicAsTheRebuiltOne` holds 1 half-float unit at frame 60 with the
     glide at 0; over frames 61 to 99 the mirror and the tunnel spike for single frames, to 15

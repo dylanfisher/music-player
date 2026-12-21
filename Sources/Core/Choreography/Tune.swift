@@ -690,7 +690,7 @@ package enum Tune: String, CaseIterable {
         // How hard a few of the particles gather round the place's lead's note (99v-c).
         case .melodyPath: Self.number("Melody path", .color, 0...1, 0)
         // How hard a share of the particles gathers round the voice while one is sure (99w4b).
-        case .voiceFigure: Self.number("Voice figure", .color, 0...1, 0)
+        case .voiceFigure: Self.number("Voice figure", .color, 0...1, 1)
 
         case .orbitSpeed: Self.number("Orbit speed", .camera, 0...0.5, 0.04, "rad/s")
         // The camera's comfort ceiling: its turn over a bar (ADR 0316).

@@ -256,10 +256,13 @@ before.</div>
     two sides' hue a little apart, the right warmer; a hat, a snare or a piano note answers
     more on the side it is panned to. Pans under 0.15 count as centred, so a mono mix looks
     as it did. See the events table.</td></tr>
-  <tr><td>Voice</td><td>The voice figure (off by default). With
+  <tr><td>Voice</td><td>The voice figure. Where the map has a voice layer, the layer decides
+    when it is on, joined over gaps under 6 s as the populations read it, and the detector's
+    pitch, syllables and vibrato only set its height, swell and shimmer (ADR 0485). Without a
+    layer the detector decides: on over 0.6 for 0.5 s, off under 0.35 for 1 s. With
     <code>VoiceHold.onTheMix</code> (off), the detector reads the harmonic part of the
     spectrum, and inside the stretches the map's voice layer calls present the figure comes on
-    at 0.3 and goes off under 0.12, from 0.6 and 0.35 (ADR 0481).</td></tr>
+    at 0.3 and goes off under 0.12 (ADR 0481).</td></tr>
   <tr><td>Silence for 2 s</td><td>Idle: the picture goes to sleep, and wakes over a quarter
     second when sound comes back. A pause holds the intensity where it was, so a resumed song is
     at strength within about half a second. A mapped track starts its intensity from the map's
@@ -586,8 +589,8 @@ See the events table.</p>
     music, under 1% on fast); the rest stay sharp.</td><td><span class="lever">Tracers
     0.03</span></td></tr>
   <tr><td>Melody, voice</td><td>A few particles follow the melody's pitch; a loose cloud
-    follows the voice.</td><td><span class="lever off">Melody path 0</span><span
-    class="lever off">Voice figure 0</span></td></tr>
+    follows the voice, while the map's voice layer calls it present.</td><td><span
+    class="lever off">Melody path 0</span><span class="lever">Voice figure 1</span></td></tr>
 </table>
 <p class="src" style="margin-top:8px">Anything holding the flock (a takeover, a drop's move)
 makes the drum answers give way to it.</p>

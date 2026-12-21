@@ -92,4 +92,47 @@ import Testing
         }
         #expect(!figure.isOn)
     }
+
+    /// Where the map has a voice layer it alone decides (ADR 0485): present, the figure comes
+    /// on with the detector silent; absent, a sure detector doesn't bring it on. Fails if the
+    /// layer is ignored (`if let layer` dropped).
+    @Test func theMapsVoiceLayerDecidesWhereThereIsOne() {
+        var sung = VoiceFigure()
+        for _ in 0..<180 {
+            sung.step(Self.sung(0, hertz: 0), heard: true, layer: true, fade: 1, dt: Self.dt)
+        }
+        #expect(sung.isOn && sung.weight > 0.9, "\(sung.weight)")
+        var absent = VoiceFigure()
+        for _ in 0..<180 {
+            absent.step(Self.sung(0.9), heard: true, layer: false, fade: 1, dt: Self.dt)
+        }
+        #expect(!absent.isOn && absent.weight == 0)
+        // The detector still shapes it: its pitch lifts it and its cues swell it.
+        #expect(absent.height != 0 && absent.swell > 0.4, "\(absent.height) \(absent.swell)")
+    }
+
+    /// Through the director, a map whose voice layer is present from 10 s to 30 s and from
+    /// 31 s to 45 s brings the figure on with the detector at 0, holds it over the gap of a
+    /// second, and eases it out after 45 s; the same map without the layer never brings it on.
+    /// Fails if `stepVoice` leaves the layer out (`layer:` made nil).
+    @Test func theDirectorTakesTheFigureFromTheMapsVoiceLayer() {
+        func weights(_ layers: SoundLayers?) -> [Float] {
+            let map = DirectorLayerTests.map(layers)
+            let frames = DirectorTests.run(seconds: 55, map: map) { seconds in
+                var features = DirectorTests.hard(seconds)
+                features.vocal = Self.sung(0, hertz: 0)
+                return features
+            }
+            return [8, 25, 30.5, 31, 44, 54].map { at in
+                frames.first { $0.time >= at }!.direction.voice.w
+            }
+        }
+        let voice = SoundLayers(
+            voice: DirectorLayerTests.layer([(10, 30), (31, 45)]))
+        let layered = weights(voice)
+        #expect(layered[0] == 0, "\(layered)")
+        #expect(layered[1...4].allSatisfy { $0 > 0.9 }, "\(layered)")
+        #expect(layered[5] < 0.1, "\(layered)")
+        #expect(weights(nil).allSatisfy { $0 == 0 })
+    }
 }
