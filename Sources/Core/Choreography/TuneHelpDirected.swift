@@ -123,6 +123,10 @@ extension Tune {
                 + "lines, their count, length and color (a hue of their own, the palette's or "
                 + "white) drawn per look, over a dimmed body, often in monochrome. They ease in "
                 + "and out with the look; 0 leaves the tracers as they are."
+        case .snareBarrage:
+            "How often a swell's peak, a part at the top of the track's range that it rises "
+                + "into, makes the snare throw a massive comet on every hit for 2 to 8 bars, each "
+                + "comet its own way; at most two a track. 0 draws none."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

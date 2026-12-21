@@ -74,10 +74,11 @@ struct AnswerBudget {
     /// none), under Answer Budget `lever`. A beat `returns` (the director's burst on a drums
     /// return) hands the kick the lead, whole at once: the kick that follows isn't held back.
     /// `loudness`, 0 to 1, is how loud the part is absolutely where its drums are in, and
-    /// `drumsLead` how far they are its most present thing (`PartReading.drumsLead`).
+    /// `drumsLead` how far they are its most present thing (`PartReading.drumsLead`). An answer
+    /// that `leads` (the snare through its barrage, ADR 0501) takes the lead while it does.
     mutating func step(
         energy: Float, wants: [Float], section: Int?, lever: Float, beat: Float, dt: Float,
-        returns: Bool = false, loudness: Float = 0, drumsLead: Float = 0
+        returns: Bool = false, loudness: Float = 0, drumsLead: Float = 0, leads: Answer? = nil
     ) {
         guard lever > 0 || restraint > 0 || shares.contains(where: { $0 != 1 }) else { return }
         let held = Self.heldBars * Float(Director.barBeats) * beat
@@ -102,6 +103,7 @@ struct AnswerBudget {
         }
         // A drum coming in after bars without it is what the ear follows: it leads.
         if let entered = silent.first(where: sounding) { lead = entered }
+        if let leads, lever > 0 { (lead, since[leads.rawValue]) = (leads, 0) }
         if returns, lever > 0 { shares[Answer.kick.rawValue] = 1 }
         let seconds = max(beat, Self.leastEaseSeconds)
         // A loud, steady track sits near the bottom of its own range, so its parts' energy
@@ -171,7 +173,8 @@ extension Director {
             beat: clock.beatSeconds, dt: dt, returns: direction.burst > 0,
             loudness: part.drums
                 * PartReading.loudness(plan: plan, position: position, live: intensity.loudness),
-            drumsLead: PartReading.drumsLead(plan: plan, position: position))
+            drumsLead: PartReading.drumsLead(plan: plan, position: position),
+            leads: heardSnare.barrage.isRunning ? .snare : nil)
         let hits = heardSnare.verbs.hits
         answerBudget.apply(to: &direction, tomClapped: hits.tom > 0 || hits.clap > 0)
         direction.budget = answerBudget.restraint

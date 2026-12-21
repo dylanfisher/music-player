@@ -32,6 +32,8 @@ struct HeardSnare {
     var tomClap = TomClapAnswer()
     /// Each drum's verb (ADR 0487), kept here for the same reason.
     var verbs = DrumVerbs()
+    /// The barrage of comets at a peak (ADR 0501), kept here for the same reason.
+    var barrage = SnareBarrage()
 
     /// The sense of the sweep a snare in `drums` starts, 1 or -1, nil for no snare heard.
     mutating func step(drums: DrumReading, dt: Float) -> Float? {

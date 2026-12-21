@@ -735,6 +735,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
    bars, with rule 8's cadence waived for the barrage alone. Squarepusher 2:58: the director
    should know "when a drum fill and breakdown is building up or going down" and move fast
    and jarring with it. Both need 4k's sections first.
+   Built: Snare Barrage, default 1 (ADR 0501, 2026-12-21). A peak is a section in the top
+   quarter of the track's section range, louder than the one before; half of them, highest
+   first, at most two a track, draw 2 to 8 bars in which every snare throws a top-size comet
+   (eased in over two) on its own drawn path, past rule 8's cadence; the snare leads the
+   budget. The fill's slope (Break Intensity) leans the tier's hardness by up to 0.15, so a
+   building break goes hard sooner and a falling one relaxes sooner. Map only; unjudged.
 4e. **Swimmers as the subject** (round 8, Tree Hopping 0:30; round 2 asked for swimmers as a
    look). Some showings make the swimmers the field: the cloud thinned or away, more
    swimmers, framed wide enough that their flocking reads. Search `Swimmers.swift` and

@@ -99,7 +99,8 @@ extension Director {
     /// cymbal swell (`CrashAnswer`), which reads the `live` features, before the director
     /// eases them, since a crash is judged on its onset, and the map's moments
     /// (`MomentAnswer`), the turns inside a section (`TurnAnswer`) and the instruments coming
-    /// in (`EntranceAnswer`).
+    /// in (`EntranceAnswer`), and the snare's barrage (`SnareBarrage`) before the budget, which
+    /// lets the snare lead it.
     @inline(never) mutating func stepAnswers(
         _ direction: inout Direction, _ features: LiveFeatures, _ live: LiveFeatures,
         at position: Double?,
@@ -139,6 +140,7 @@ extension Director {
         stepSwimmerShowing(&direction, at: position, base, dt)
         stepEscapeStrands(&direction, at: position, base, dt)
         stepRiftPunches(&direction, base, dt)
+        stepSnareBarrage(&direction, features, at: position, base, dt)
         stepBudget(&direction, at: position, base, dt)
         stepDrumVerbs(&direction, dt)
         stepTracerShowing(&direction, base, dt)

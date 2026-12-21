@@ -119,8 +119,9 @@ import Testing
         let rise = 1 - exp(-Self.dt / (BreakIntensity.riseBeats * Self.beat))
         for gap in stride(from: 0.55, through: 1.0, by: 0.01) {
             var breaks = BreakIntensity()
-            var tier = CameraTier.medium
+            var (tier, leaned) = (CameraTier.medium, CameraTier.medium)
             var (changes, last, lastHardness, steepest) = (0, Float(0), Float(0), Float(0))
+            var leanedChanges = 0
             for index in 0..<Int(60 * 60) {
                 let seconds = Double(index) / 60
                 let beats = seconds / Double(Self.beat)
@@ -143,10 +144,46 @@ import Testing
                 let next = tier.next(hardness: breaks.hardness, calm: 0)
                 if next != tier { changes += 1 }
                 tier = next
+                // The hardness the director reads, leaned by the fill's slope (ADR 0501).
+                let nextLeaned = leaned.next(hardness: breaks.leaning, calm: 0)
+                if nextLeaned != leaned { leanedChanges += 1 }
+                leaned = nextLeaned
             }
             #expect(steepest <= rise + 1e-4, "gap \(gap): \(steepest)")
             #expect(changes <= 1, "gap \(gap): the tier changed \(changes) times")
+            #expect(leanedChanges <= 1, "gap \(gap): leaned, it changed \(leanedChanges) times")
         }
+    }
+
+    /// The fill's slope (ADR 0501) reads building while a plain beat turns into a dense break
+    /// and falling away while the break thins back, near 0 once either holds, and moves no
+    /// more than its ease allows a frame. Leaned by it, the hardness reaches the hard tier's
+    /// point sooner on the way up and leaves it sooner on the way down.
+    @Test func theFillSlopeReadsBuildingAndFallingAway() {
+        // The change comes at bar 8, 16 s in.
+        let building = Self.run({ $0 < 8 ? Self.sparse($0) : Self.dense($0) }, seconds: 40)
+        let falling = Self.run({ $0 < 8 ? Self.dense($0) : Self.sparse($0) }, seconds: 40)
+        let change = Int(16 / Self.dt)..<Int(24 / Self.dt)
+        let settled = Int(36 / Self.dt)..<building.count
+        let most = building[change].map(\.fillSlope).max()!
+        let least = falling[change].map(\.fillSlope).min()!
+        #expect(most > 0.4 && least < -0.4, "\(most) \(least)")
+        #expect(building[settled].allSatisfy { abs($0.fillSlope) < 0.1 })
+        #expect(falling[settled].allSatisfy { abs($0.fillSlope) < 0.1 })
+        let ease = 2 * (1 - exp(-Self.dt / (BreakIntensity.slopeBeats * Self.beat)))
+        for run in [building, falling] {
+            let steepest = zip(run, run.dropFirst()).map { abs($1.fillSlope - $0.fillSlope) }.max()!
+            #expect(steepest <= ease + 1e-5, "\(steepest)")
+        }
+        let hard = BreakIntensity.hardAt
+        let up = (
+            building.firstIndex { $0.leaning >= hard }!,
+            building.firstIndex { $0.hardness >= hard }!
+        )
+        let down = (
+            falling.lastIndex { $0.leaning >= hard }!, falling.lastIndex { $0.hardness >= hard }!
+        )
+        #expect(up.0 < up.1 && down.0 < down.1, "\(up) \(down)")
     }
 
     /// A break with no kick pattern, as the live analysis would give it: the level moderate, so

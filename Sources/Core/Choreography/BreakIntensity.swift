@@ -11,8 +11,12 @@ import Foundation
 /// flap it. Over a threshold drawn per track from its seed the break reads as hard, and the
 /// camera's tier and the edge's hold take it as a max with the part's own (`partHardness`),
 /// through the tier's own hysteresis. A drop's one-off events (the burst, the look change, the
-/// hue jump) stay the drop's. Break Intensity scales it; at 0 the director is as before, bit for
-/// bit. Values in, values out.
+/// hue jump) stay the drop's. The owner, round 9, at Squarepusher 2:58: the director should know
+/// "when a drum fill and breakdown is building up or going down" (ADR 0501). The density's
+/// change a bar reads as the fill's slope, building or falling away, eased over a bar, which
+/// also smooths out the ripple of single hits; the hardness the camera reads leans with it, so
+/// a building break takes the hard tier sooner and one falling away gives it up sooner. Break
+/// Intensity scales it; at 0 the director is as before, bit for bit. Values in, values out.
 struct BreakIntensity {
     /// The weighted hits a beat under which the drums read as no break and over which as the
     /// densest: a backbeat over four on the floor is about 1, a break with ghost notes and
@@ -33,6 +37,12 @@ struct BreakIntensity {
     /// The hardness the reading gives at the threshold: the middle of `LookDirector.hardCuts`,
     /// where the camera's tier turns hard (`CameraCuts.cuts`).
     static let hardAt = (LookDirector.hardCuts.lowerBound + LookDirector.hardCuts.upperBound) / 2
+    /// The density's change a bar that reads as the steepest slope, and the beats the slope
+    /// eases over.
+    static let slopeSpan: Float = 0.4
+    static let slopeBeats = Float(Director.barBeats)
+    /// How far the steepest slope leans the hardness the camera reads (`leaning`).
+    static let slopeLean: Float = 0.15
 
     /// The break's density, 0 to 1, eased, times the lever.
     var reading: Float { density * lever }
@@ -40,8 +50,18 @@ struct BreakIntensity {
     /// threshold, one for one with the density past it, so the tier's band
     /// (`CameraTier.band`) is the density's band too.
     var hardness: Float { lever * min(max(Self.hardAt + density - threshold, 0), 1) }
+    /// Whether the break is building, to 1, or falling away, to -1, eased, times the lever.
+    var fillSlope: Float { slope * lever }
+    /// The hardness the camera's tier and the edge's hold read: `hardness`, leaned by the
+    /// slope, so a building break turns the tier hard sooner and one falling away lets it go
+    /// sooner.
+    var leaning: Float {
+        lever * min(max(Self.hardAt + density - threshold + Self.slopeLean * slope, 0), 1)
+    }
     /// The eased density, before the lever.
     private(set) var density: Float = 0
+    /// The slope, eased, before the lever.
+    private(set) var slope: Float = 0
     /// The track's threshold, eased to a new track's over a bar.
     private(set) var threshold: Float = 0
     /// The weighted hits, each fading over `windowBeats`.
@@ -66,7 +86,7 @@ struct BreakIntensity {
     mutating func step(_ drums: DrumReading, seed: UInt32, lever: Float, beat: Float, dt: Float) {
         self.lever = lever
         guard lever > 0 else {
-            (density, hits, self.seed) = (0, 0, nil)
+            (density, hits, self.seed, slope) = (0, 0, nil, 0)
             return
         }
         if seed != self.seed {
@@ -84,7 +104,12 @@ struct BreakIntensity {
         hits += count(drums, beat: beat)
         let target = TrackCharacter.smooth(hits / Self.windowBeats, Self.rates)
         let beats = target > density ? Self.riseBeats : Self.fallBeats
+        let before = density
         density += (target - density) * SongCues.share(dt, beats * beat)
+        guard dt > 0 else { return }
+        let bar = Float(Director.barBeats) * beat
+        let steep = min(max((density - before) / dt * bar / Self.slopeSpan, -1), 1)
+        slope += (steep - slope) * SongCues.share(dt, Self.slopeBeats * beat)
     }
 
     /// The weight of the new hits in `drums`. A frame with no new samples still holds the last
@@ -111,10 +136,11 @@ struct BreakIntensity {
 
 extension Director {
     /// The part's hardness at the map's `position`, nil with none, as the camera's tier and the
-    /// edge's hold read it: the part's own (`PartReading`), or the break's when harder.
+    /// edge's hold read it: the part's own (`PartReading`), or the break's, leaned by its
+    /// slope, when harder.
     func partHardness(at position: Double?) -> Float {
         let part = PartReading(plan: plan, position: position, live: intensity.value)
-        return max(part.hardness(of: shown.hardness), breaks.hardness)
+        return max(part.hardness(of: shown.hardness), breaks.leaning)
     }
 
     /// Steps the break's density (`BreakIntensity`) on the drums `features` hears, and gives
@@ -126,5 +152,6 @@ extension Director {
             features.isTapped ? features.drums : .none, seed: trackSeed,
             lever: base.float(.breakIntensity), beat: clock.beatSeconds, dt: dt)
         direction.breakIntensity = breaks.reading
+        direction.fillSlope = breaks.fillSlope
     }
 }

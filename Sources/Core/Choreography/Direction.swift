@@ -207,6 +207,12 @@ package struct Direction: Equatable {
     package var riftPunches = RiftPunches.Frame()
     /// The tracers as the look now (ADR 0500), `share` 0 for none.
     package var tracerShowing = TracerShowing.Frame()
+    /// The snare's barrage of comets now (ADR 0501), and this step's comet's path; none at
+    /// Snare Barrage 0.
+    package var snareBarrage = SnareBarrage.Frame()
+    /// Whether the break is building (to 1) or falling away (to -1) now, eased (ADR 0501),
+    /// times Break Intensity.
+    var fillSlope: Float = 0
     /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
     /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
     var pulsePeriod = 1
@@ -348,6 +354,7 @@ package struct Direction: Equatable {
         case .escapeStrands: escapeStrands.weight
         case .edgePatches: edgePatches
         case .tracerShowings: tracerShowing.share
+        case .snareBarrage: snareBarrage.share
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

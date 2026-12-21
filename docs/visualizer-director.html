@@ -459,8 +459,21 @@ See the events table.</p>
     seed (0.6 to 0.75 of the densest) the part reads as hard to the camera's tier and the
     edge's hold, as a drop's part does, with the same hysteresis: the camera cuts in its hard
     manner and the edge is held hard, with no map and no steady kick. The burst, the look
-    change and the hue jump stay the drop's. At Break intensity 0 the part reads as its
-    own.</td><td><span class="lever">Break intensity 1</span></td></tr>
+    change and the hue jump stay the drop's. The fill's slope, the density's change a bar,
+    eased over a bar, reads whether the break is building or falling away
+    (ADR 0501): building, the hardness leans up by as much as 0.15, so the hard tier comes
+    sooner; falling away, it leans down, so the tier relaxes sooner. At Break intensity 0 the
+    part reads as its own.</td><td><span class="lever">Break intensity 1</span></td></tr>
+  <tr><td>A snare barrage at a peak (ADR 0501)</td><td>The map's sections and the snares
+    the drums tracker hears. A peak is a section in the top quarter of the track's range of
+    section intensities and louder than the one before. From the track's seed, highest peak
+    first, half the peaks draw a barrage of 2 to 8 bars, at most two a track (half the peaks
+    where they are half its sections). In a drawn peak, from its first snare, every snare
+    throws a comet at the top of the comet range (the first two at 55% and 80%), each through
+    its own drawn place and on its own way, never within about 73&deg; of the last; the
+    comets' cadence is waived for the barrage alone. The snare leads the budget of answers
+    while it runs. It ends after its bars or with the section. No map, no barrage. At Snare
+    barrage 0 none is drawn.</td><td><span class="lever">Snare barrage 1</span></td></tr>
   <tr><td>A hit's edge push in patches (ADR 0491)</td><td>Each kick heard (or each beat with
     none), and whether the part is hard, as the camera's tier reads it, at 125 BPM and up. A
     hit (its lift of the top speed, the low onset's shock, the kick's wave, thump and throw, a

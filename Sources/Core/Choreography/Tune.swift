@@ -42,7 +42,7 @@ package enum Tune: String, CaseIterable {
     case slowBody, accentLift, partShare, pulseAnswer, acidRise, swellAnswer, spaceAnswer,
         crashAnswer, momentAnswer, rhythmAnswer, turnAnswer, tomClapAnswer, arcAnswer,
         entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
-        escapeStrands, edgePatches, tracerShowings
+        escapeStrands, edgePatches, tracerShowings, snareBarrage
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -492,6 +492,9 @@ package enum Tune: String, CaseIterable {
         // How often some showings make a few long tracers the look over a dimmed body, likelier
         // on faster music (ADR 0500); 0 leaves the tracers as ADR 0434 has them.
         case .tracerShowings: Self.number("Tracer showings", .director, 0...1, 1)
+        // How often a swell's peak draws a barrage, the snare throwing a comet on each hit for
+        // a few bars (ADR 0501); 0 draws none.
+        case .snareBarrage: Self.number("Snare barrage", .director, 0...1, 1)
         // What calm music does over minutes (ADR 0248, 99i3).
         case .litShare: Self.number("Calm keeps the frame lit", .director, 0...0.95, 0.8)
         // How far the director leans the picture toward the focus figure's band (99u2,

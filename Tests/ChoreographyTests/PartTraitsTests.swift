@@ -160,6 +160,8 @@ extension TuningValues {
             .replacing(", riftPunches: no rifts,", with: ",")
             .replacing(", patch: no patches)", with: ")")
             .replacing(", tracerShowing: no tracer showing,", with: ",")
+            .replacing(", snareBarrage: no barrage,", with: ",")
+            .replacing(", fillSlope: 0.0,", with: ",")
             // Local Order as the mood sets it reaches nothing under Flock Order at 0 (ADR 0469).
             .replacing(/, localOrder: [-0-9.e]+/, with: "")
             // The swimmers' shapes' seed reaches nothing under Swimmers Join at 0 (ADR 0478).
@@ -191,6 +193,7 @@ extension TuningValues {
         base[.mingleHold] = 0
         base[.swimmerMusic] = 0
         base[.tracerShowings] = 0
+        base[.snareBarrage] = 0
         for map in [Self.hard.map, nil] {
             let frames = DirectorTests.run(
                 seconds: 90, base: base, director: Director(seed: 5), map: map,

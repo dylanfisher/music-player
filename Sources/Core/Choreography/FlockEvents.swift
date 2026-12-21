@@ -202,8 +202,11 @@ package struct FlockEvents {
     }
 
     /// Starts a comet across the volume through a point near the center, in a random
-    /// direction; `size` scales its kick and, up to 1, its light.
-    package mutating func startComet(size: Float) {
+    /// direction, or on `path`, a point in the unit ball and a unit way, where the director
+    /// drew it (ADR 0501); `size` scales its kick and, up to 1, its light.
+    package mutating func startComet(
+        size: Float, path: (aim: SIMD3<Float>, way: SIMD3<Float>)? = nil
+    ) {
         guard size > 0 else { return }
         let values = CometValues(
             radius: tuning.float(.cometRadius), drag: tuning.float(.cometDrag),
@@ -212,8 +215,8 @@ package struct FlockEvents {
             spin: tuning.float(.cometSpin), spinSeconds: tuning.float(.cometSpinSeconds),
             kick: tuning.float(.cometKick))
         let comet = RunningComet(
-            aim: randomInBall(), direction: randomDirection(), age: 0, size: size,
-            values: values)
+            aim: path?.aim ?? randomInBall(), direction: path?.way ?? randomDirection(), age: 0,
+            size: size, values: values)
         let slot =
             comets.firstIndex { $0 == nil }
             ?? comets.indices.max { comets[$0]!.age < comets[$1]!.age }!
