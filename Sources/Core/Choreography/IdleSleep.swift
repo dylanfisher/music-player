@@ -274,5 +274,10 @@ struct IdleSleep {
         direction.swarm.slime += (rest.slime - direction.swarm.slime) * d
         direction.swarm.cells += (rest.cells - direction.swarm.cells) * d
         direction.swarm.gravity += (rest.gravity - direction.swarm.gravity) * d
+        // Density Drag slows particles in the dense cells and Bound Outline gathers the body
+        // into its lobes (ADRs 0477, 0462): in a rest both feed the clumps the rest's own
+        // spread is there to keep open, so each gives way by the depth.
+        direction.orchestrated.densityDrag *= 1 - d
+        direction.body.outline.amount *= 1 - d
     }
 }

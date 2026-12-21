@@ -57,3 +57,7 @@ amount (`Direction.value(of:)`).
 - Not judged on the corpus (out of a builder's reach) nor at the owner's moments: Billie
   Jean 290 to 293 s, Beethoven 180 and 262 s, One More Time 178 s. Fog and lit share there
   are unmeasured.
+
+2026-12-20: with Density Drag the outline tipped `pausesAcrossSeedsDoNotCollapseIntoClumps` to
+7 of 20 seeds clumped (the bound is 6) at the new default; either alone at 0 passed. In a rest
+the amount now gives way by the rest's depth (`IdleSleep.apply`), as Density Drag's does.

@@ -62,6 +62,24 @@ import Testing
         #expect(sleep.depth < 0.15, "still asleep half a second after waking: \(sleep.depth)")
     }
 
+    /// In a rest Density Drag and Bound Outline give way by the depth: a whole rest takes both
+    /// to 0, an awake frame leaves them (ADRs 0477, 0462).
+    @Test func aRestTakesDensityDragAndTheOutlineAway() {
+        var sleep = IdleSleep(seed: 3)
+        var frame = IdleSleep.Frame()
+        for _ in 0..<1200 { frame = sleep.step(isIdle: true, dt: 1 / 60) }
+        func applied(_ frame: IdleSleep.Frame) -> (drag: Float, outline: Float) {
+            var direction = Direction(base: TuningValues())
+            direction.orchestrated.densityDrag = 0.8
+            direction.body.outline.amount = 0.6
+            IdleSleep.apply(to: &direction, frame: frame, base: TuningValues(), loosen: 0)
+            return (direction.orchestrated.densityDrag, direction.body.outline.amount)
+        }
+        #expect(applied(IdleSleep.Frame()) == (0.8, 0.6))
+        #expect(frame.depth > 0.99)
+        #expect(applied(frame).drag < 0.01 && applied(frame).outline < 0.01)
+    }
+
     /// A track skipped while paused, from a haze's rest to the clumps', eases from one rest to
     /// the other: no value it sets jumps between frames (ADR 0266).
     @Test func aChangeOfRestWhilePausedEasesOver() {

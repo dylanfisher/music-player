@@ -58,3 +58,9 @@ row stays 0.
 - The factor follows the cell's density, not a body's: a thin strand inside a dense body
   reads as sparse. The frame time at 2M particles is unmeasured; the change is one
   smoothstep per particle.
+
+2026-12-20: at the new default `pausesAcrossSeedsDoNotCollapseIntoClumps` counted 7 of 20 seeds
+clumped against the bound of 6, and 6 with Density Drag at 0: it slows the particles in the
+dense cells, and in a rest that gathers the clumps the rest's spread keeps open. It now gives
+way by the rest's depth (`IdleSleep.apply`), so a whole rest takes it to 0; awake it is as
+before. Bound Outline gives way the same way (ADR 0462).
