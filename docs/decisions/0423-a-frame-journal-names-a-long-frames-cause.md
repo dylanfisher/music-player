@@ -53,6 +53,12 @@ the end less the later of the start and the frame before's end, and `in flight` 
 the GPU at its commit, itself among them. Snapshots have them as `gpuOwnMilliseconds` and
 `inFlight` in `frame.conditions`.
 
+Amended 2026-12-21: a density count that reads nothing, 0 or not a number while the flock plays,
+journals what it read, the last step's seconds, the steer kernel, the mingle's share, the
+particles, the thinning and the screen changes, and dumps once at its onset (`EmptyCountWatch`);
+a frame's command buffer that ends in an error journals what the GPU said and dumps too, both
+under the long frame's 5 s limit (peakgabber 4:58, a black frame with an empty grid).
+
 ## Consequences
 
 The next time the owner sees a stall, the cause is in the file without a snapshot or a

@@ -130,6 +130,9 @@ final class FlockFrames: RenderBody {
     private var journaledTiles = 0
     private var journaledKernels = (ready: 0, failed: 0)
     private var framesToKernels = 0
+    /// The density counts that read nothing (ADR 0423), and the screen changes heard.
+    private var emptyCount = EmptyCountWatch()
+    private var screenChangesHeard = 0
     /// The snapshots waiting for a frame to be drawn.
     var captures: [FrameCapture.Done] = []
 
@@ -225,6 +228,7 @@ final class FlockFrames: RenderBody {
                 captures.append(done)
                 journal.record(.capture, at: CACurrentMediaTime())
             case .screen(let restarted):
+                screenChangesHeard += 1
                 journal.record(.screen(restarted: restarted), at: CACurrentMediaTime())
             case .frameLog(let log): frameLog = log
             }
@@ -307,7 +311,9 @@ final class FlockFrames: RenderBody {
         commands.present(drawable)
         let times = gpuTimes
         commands.addCompletedHandler { done in
-            times.record(start: done.gpuStartTime, end: done.gpuEndTime, at: CACurrentMediaTime())
+            times.record(
+                start: done.gpuStartTime, end: done.gpuEndTime, at: CACurrentMediaTime(),
+                error: done.status == .error ? done.error : nil)
         }
         inFlight = times.committing()
         commands.commit()
@@ -340,6 +346,7 @@ final class FlockFrames: RenderBody {
     /// asks for, which it writes off this thread.
     private func journalFrame(now: Double, nominal: Double) {
         defer { lastFrameAt = now }
+        journalFailures(now: now)
         guard let last = lastFrameAt else { return }
         let frame = FrameJournal.Frame(
             interval: now - last, cpu: cpuSeconds ?? 0, drawableWait: drawableWait ?? 0,
@@ -348,6 +355,28 @@ final class FlockFrames: RenderBody {
             headroom: headroom, look: journaledLook)
         guard let dump = journal.record(frame, at: now, nominal: nominal) else { return }
         frameLog.dump(dump, end: now)
+    }
+
+    /// Notes in the journal, and dumps it, a command buffer that ended in an error and the
+    /// onset of a density count that read nothing while the flock played, with what the step
+    /// and the count had (ADR 0423): the cause of a black frame.
+    private func journalFailures(now: Double) {
+        var dump: [FrameJournal.Stamped]?
+        if let failure = gpuTimes.takeFailure() {
+            dump = journal.recordDumping(.commandFailed(failure), at: now)
+        }
+        let occupancy = renderer.occupancy
+        if emptyCount.onset(occupancy: occupancy, playing: !model.isPaused), let occupancy {
+            let step = renderer.lastStep
+            let found = FrameJournal.EmptyCount(
+                occupancy: occupancy, lit: renderer.litShare, step: step?.motion.x ?? 0,
+                kernel: renderer.snapshotSteerKernel,
+                mingle: step.flatMap { $0.mingle.y > 0 ? $0.mingle.x : nil },
+                particles: renderer.particleCount, thinning: renderer.splatThinning,
+                screenChanges: screenChangesHeard)
+            dump = journal.recordDumping(.emptyCount(found), at: now) ?? dump
+        }
+        if let dump { frameLog.dump(dump, end: now) }
     }
 
     /// What a snapshot of the frame drawn at `now` records of the frames and the Mac

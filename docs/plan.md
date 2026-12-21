@@ -872,6 +872,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
      and a zero step every 10 s: every position and velocity finite and the occupancy above 0
      in all 5 runs. So no non-finite spread from the new forces, and not a long frame. Open:
      a paused or resumed flock, thinning changes, and the GPU itself (a lost command buffer).
+     The journal now names it next time (ADR 0423): a density count that reads 0 or no number
+     while playing, and a command buffer that ends in an error, each dump the last 3 s with
+     the step, kernel, mingle share, thinning and screen changes (before, no frame checked its
+     buffer's status).
    - **Aliasing in dense cells** (peakgabber 4:51: "weird color/shadows/aliasing ... in the
      dense cells in upper right"): the same mingle at 0.06, shadows palette. Likely one
      cause with the black frame; read them together.

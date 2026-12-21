@@ -17,6 +17,7 @@ final class GPUTimes: @unchecked Sendable {
     private var last: Sample?
     private var lastEnd: Double?
     private var inFlight = 0
+    private var failure: String?
 
     /// Counts a frame about to be committed, and returns how many are then on the GPU, it
     /// among them; each is counted off when `record` hears it complete.
@@ -29,11 +30,21 @@ final class GPUTimes: @unchecked Sendable {
 
     /// Records a frame that ran on the GPU from `start` to `end`, heard complete at `at` on the
     /// clock the view's frames use.
-    func record(start: Double, end: Double, at: Double) {
+    func record(start: Double, end: Double, at: Double, error: Error? = nil) {
         lock.withLock {
+            if let error { failure = "\(error)" }
             inFlight -= 1
             last = Sample(seconds: end - start, own: end - max(start, lastEnd ?? start), at: at)
             lastEnd = end
+        }
+    }
+
+    /// What a frame's command buffer that ended in an error reported, once, nil after it has
+    /// been taken or with none.
+    func takeFailure() -> String? {
+        lock.withLock {
+            defer { failure = nil }
+            return failure
         }
     }
 

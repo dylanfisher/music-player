@@ -55,6 +55,33 @@ package struct FrameJournal: Sendable {
         case capture
         /// How many steer kernels are ready and how many failed, when either changed.
         case kernels(ready: Int, failed: Int)
+        /// The density count read nothing, or no number, while the flock played (ADR 0423).
+        case emptyCount(EmptyCount)
+        /// A frame's command buffer ended in an error, which the GPU reported as `text`.
+        case commandFailed(String)
+    }
+
+    /// What a count that read nothing found: the count's occupancy and lit share, the last
+    /// step's seconds, the steer kernel's name, the mingle's share (nil with none), the
+    /// particles and the density field's thinning, and the screen changes heard.
+    package struct EmptyCount: Equatable, Sendable {
+        package var occupancy: Float
+        package var lit: Float?
+        package var step: Float
+        package var kernel: String
+        package var mingle: Float?
+        package var particles: Int
+        package var thinning: Int
+        package var screenChanges: Int
+
+        package init(
+            occupancy: Float, lit: Float?, step: Float, kernel: String, mingle: Float?,
+            particles: Int, thinning: Int, screenChanges: Int
+        ) {
+            (self.occupancy, self.lit, self.step, self.kernel) = (occupancy, lit, step, kernel)
+            (self.mingle, self.particles) = (mingle, particles)
+            (self.thinning, self.screenChanges) = (thinning, screenChanges)
+        }
     }
 
     package enum Entry: Equatable, Sendable {
@@ -94,6 +121,15 @@ package struct FrameJournal: Sendable {
         guard frame.interval > Self.longIntervals * nominal,
             time - lastDump >= Self.dumpEverySeconds
         else { return nil }
+        lastDump = time
+        return entries(since: time - Self.dumpSeconds)
+    }
+
+    /// Records `event` as one that asks for a dump, at `time`, and returns the dump of the last
+    /// `dumpSeconds`: nil if one was made in the `dumpEverySeconds` before, as a long frame's.
+    package mutating func recordDumping(_ event: Event, at time: Double) -> [Stamped]? {
+        store(Stamped(time: time, entry: .event(event)))
+        guard time - lastDump >= Self.dumpEverySeconds else { return nil }
         lastDump = time
         return entries(since: time - Self.dumpSeconds)
     }
@@ -147,7 +183,31 @@ package struct FrameJournal: Sendable {
         case .tiles(let entries): "tile lists grew to \(entries) entries"
         case .capture: "capture"
         case .kernels(let ready, let failed): "steer kernels: \(ready) ready, \(failed) failed"
+        case .emptyCount(let c):
+            "the density count read nothing: occupancy \(c.occupancy), lit "
+                + "\(c.lit.map { "\($0)" } ?? "-"), step \(c.step) s, kernel \(c.kernel), "
+                + "mingle \(c.mingle.map { "\($0)" } ?? "-"), \(c.particles) particles, "
+                + "thinning \(c.thinning), \(c.screenChanges) screen changes"
+        case .commandFailed(let text): "a command buffer failed: \(text)"
         }
+    }
+}
+
+/// Whether a density count that reads nothing is new (ADR 0423): the count's occupancy of the
+/// grid is 0 or not a number while the flock plays, which asks once, at its onset, not each
+/// frame it goes on, and again after the count has read something.
+package struct EmptyCountWatch: Sendable {
+    private var empty = false
+
+    package init() {}
+
+    /// Whether `occupancy`, the last count's, nil before the first, is the onset of an empty
+    /// one; `playing` is false while paused, when the flock isn't stepped.
+    package mutating func onset(occupancy: Float?, playing: Bool) -> Bool {
+        guard playing, let occupancy else { return false }
+        let nothing = !(occupancy > 0)
+        defer { empty = nothing }
+        return nothing && !empty
     }
 }
 

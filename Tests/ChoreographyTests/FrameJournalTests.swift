@@ -112,4 +112,41 @@ import Testing
         #expect(text.components(separatedBy: "a long frame at").count == 3)
         #expect(text.components(separatedBy: " -1.000 s capture").count == 3)
     }
+
+    /// A count that reads nothing asks for a dump once, at its onset, not on each frame it goes
+    /// on, and again after one that read something; never while paused or before a count; a
+    /// number that isn't one counts as nothing. Fails if it asks each frame, never re-arms,
+    /// or asks while paused.
+    @Test func anEmptyCountAsksOnceAtItsOnset() {
+        var watch = EmptyCountWatch()
+        let reads: [(Float?, Bool)] = [
+            (nil, true), (0.4, true), (0, true), (0, true), (.nan, true), (0, false), (0.3, true),
+            (.nan, true),
+        ]
+        let asks = reads.map { watch.onset(occupancy: $0.0, playing: $0.1) }
+        #expect(asks == [false, false, true, false, false, false, false, true])
+    }
+
+    /// The empty count's entry and a failed command buffer's are in the dump with their values,
+    /// and share the 5 s limit with a long frame's. Fails if the values are left out or an
+    /// entry dumps inside the limit.
+    @Test func anEmptyCountsEntryNamesWhatTheStepHad() throws {
+        var journal = FrameJournal()
+        let found = FrameJournal.EmptyCount(
+            occupancy: 0, lit: 0, step: 0.0167, kernel: "fieldOnly with a mingle", mingle: 0.99,
+            particles: 2_000_000, thinning: 4, screenChanges: 2)
+        let first = journal.recordDumping(.emptyCount(found), at: 20)
+        let dump = try #require(first)
+        let text = FrameJournal.text(dump, end: 20)
+        for word in [
+            "occupancy 0", "fieldOnly with a mingle", "mingle 0.99", "thinning 4", "2 screen",
+        ] {
+            #expect(text.contains(word), "\(word) in \(text)")
+        }
+        let soon = journal.recordDumping(.commandFailed("lost"), at: 22)
+        #expect(soon == nil)
+        let after = journal.recordDumping(.commandFailed("lost"), at: 26)
+        let later = try #require(after)
+        #expect(FrameJournal.text(later, end: 26).contains("a command buffer failed: lost"))
+    }
 }
