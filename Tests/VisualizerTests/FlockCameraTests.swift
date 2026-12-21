@@ -300,6 +300,8 @@ import simd
             // The band alone at the guard: the outline and Flock Order held at 0 (ADR 0483).
             made.tuning[.boundOutline] = 0
             made.tuning.holdFlockLevers()
+            // A strand that escapes skips the band and the guard on purpose (ADR 0490).
+            made.tuning[.escapeStrands] = 0
             var shaping = AudioShaping()
             var most: Float = 0
             for batch in 0..<28 {
