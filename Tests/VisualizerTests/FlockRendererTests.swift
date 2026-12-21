@@ -627,6 +627,9 @@ import simd
         // The scene path, not the tiles, so the scene texture holds the frame drawn.
         values[.trails] = 1
         values[.sceneCap] = 0
+        // The flock's own spread over the frame, which Density Drag and Flock Order gather
+        // (ADR 0483): the count of lit pixels reads the particles alone.
+        values.holdFlockLevers()
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 20_000)
         renderer.tuning = values
