@@ -607,6 +607,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
      and slide along (rules 1 and 17, nothing drawn), the director letting one form now and
      then and dissolve again. The frame was a lattice with long straight streaks, the nearest
      thing the flock has now.
+   - **An answer is more than brighter** (the owner, 2026-12-20: "is there more we can be
+     doing with parameters like 'acid rise' so that its not just making it brighter/whiter?").
+     Acid Rise (ADR 0465) only multiplies the light and lowers the white-hot threshold. Give
+     it a verb of its own, by forces and colour: the turbulence grows finer and faster as the
+     filter opens and smooth and heavy as it closes; the resonance roughens the edge (the
+     jagged patches above); the hue moves with the cutoff in place of the white; and a strand
+     of the flock carries the line, its height the line's pitch, not the whole body. Then
+     the same pass over Swell Answer and the others that answer mostly by light.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
