@@ -260,6 +260,10 @@ struct Intensity {
         return heardSpan
     }
 
+    /// How loud the 3 s mix is absolutely, 0 to 1, apart from the track's range: a loud steady
+    /// part sits at the bottom of its track's range and still reads loud here.
+    var loudness: Float { IntensityMix.absolute(mix) }
+
     private var heardSpan: Float? { highest.flatMap { high in lowest.map { high - $0 } } }
 
     /// The swell on this track's own measure, not easing from the last track's, or nil before

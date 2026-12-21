@@ -46,6 +46,22 @@ batch, it changes nothing.
 and its whole share at once, so the kick that follows isn't held back at the beat's return
 (`theBeatComingBackLiftsThePictureWithinABeat`: the kick rose 0.27 under its share of 0.3 to 1).
 
+2026-12-21, round 9 (plan entry 4n): the drums went unseen on hard tracks. The part's
+energy is its intensity, scaled between the track's quietest twentieth and its single loudest
+3 s; a loud, compressed track spends most of its time near the bottom of that range (live
+0.01 to 0.14 on Acid Schroeder, peakgabber and Plastikman), so the budget held every drum but
+the kick at 0.3 and the kick's flash, as light on a hit, at 0.1. Three changes, all inside
+the lever. While a drum sounds, the energy is at least 0.5 times the absolute loudness of
+the map's frame there (`IntensityMix.absolute`; the live 3 s mix, which lingers 3 s into a
+breakdown, only without a map) times the drums layer's share of its usual strength: a loud part
+holds back about 0.4, between a quiet part and a drop, and a loud buildup without drums as
+before. Where the drums layer is at its usual strength and 0.2 over the voice's and the
+bass's (`PartReading.drumsLead`), the lead drum's own flash keeps its light (Easy's intro
+kick); a breakdown on a map with no layers is as before. A drum coming in after 2 bars
+without it takes the lead (Plastikman's claps), and a tom's or clap's throw in the snare's
+place, which takes the toms' and claps' share through its lever, is no longer scaled again by
+the snare's (a clap read 0.09 of itself). Unjudged on the owner's tracks.
+
 ## Alternatives considered
 
 - **Lower defaults** — rejected: the owner wants every lever at 1; the cure is the director's.

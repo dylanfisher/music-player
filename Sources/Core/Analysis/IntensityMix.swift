@@ -31,10 +31,16 @@ package enum IntensityMix {
         levelShare * level + lowShare * low + onsetShare * min(onsetRate / denseOnsets, 1)
     }
 
+    /// How loud `mix` is absolutely, 0 to 1: 0 to `quietMix`, 1 from `loudMix`, whatever the
+    /// track's own range.
+    package static func absolute(_ mix: Float) -> Float {
+        min(max((mix - quietMix) / (loudMix - quietMix), 0), 1)
+    }
+
     /// `mix` between `lowest` and `highest`, leaning on the absolute mix while the range is
     /// narrow, then capped by the absolute mix.
     package static func scaled(_ mix: Float, lowest: Float, highest: Float) -> Float {
-        let absolute = min(max((mix - quietMix) / (loudMix - quietMix), 0), 1)
+        let absolute = absolute(mix)
         let ceiling = quietCeiling + (1 - quietCeiling) * absolute
         let span = highest - lowest
         let relative = span > 1e-6 ? min(max((mix - lowest) / span, 0), 1) : absolute

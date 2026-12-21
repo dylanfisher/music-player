@@ -982,6 +982,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
    budget eased every drum but one to 0.3. Then: a part where a drum is the loudest thing
    makes it the lead (Easy's kick), and the claps reach `DrumVerbs`. The snare at a swell:
    see 4d.
+   Built: the lead held. The energy is scaled in the track's own range, which a compressed
+   track sits at the bottom of; the budget now reads a loud part with drums as at least 0.5
+   (ADR 0482, 2026-12-21). The lead drum's flash keeps its light where the drums layer leads
+   the part (it was at 0.1); a drum coming in takes the lead; a clap's throw was held back
+   twice (0.09 of itself), now once. Clap detection is live (`TomClapTracker`); whether it
+   hears Plastikman 2:36's claps is unread. Unjudged.
 4o. **Tracers and strobe on more music** (round 9: Acid Schroeder 0:57, "encourage this more
    for faster and medium songs, too. there's a lot of room to explore what can be done with
    tracers (how many, what color, how long, etc)"; 1:08 and 1:16, the strobe and tracers "in

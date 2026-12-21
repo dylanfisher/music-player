@@ -134,6 +134,107 @@ import Testing
         }
     }
 
+    /// The budget after 10 s of a part of `energy`, `loudness` and `drumsLead` at Answer
+    /// Budget 1, `sounding` wanting to answer each frame.
+    static func settled(
+        energy: Float, loudness: Float = 0, drumsLead: Float = 0,
+        sounding: [AnswerBudget.Answer] = [.kick]
+    ) -> AnswerBudget {
+        var budget = AnswerBudget()
+        var wants = [Float](repeating: 0, count: AnswerBudget.Answer.allCases.count)
+        for answer in sounding { wants[answer.rawValue] = 1 }
+        for _ in 0..<600 {
+            budget.step(
+                energy: energy, wants: wants, section: 0, lever: 1, beat: 0.4, dt: Self.dt,
+                loudness: loudness, drumsLead: drumsLead)
+        }
+        return budget
+    }
+
+    /// The kick's flash as the director starts it, through `budget`.
+    static func kickFlash(_ budget: AnswerBudget) -> FlashTravel.Frame {
+        var direction = Direction(base: TuningValues())
+        direction.flash.level = 0.8
+        direction.flash.size = 0.6
+        budget.apply(to: &direction)
+        return direction.flash
+    }
+
+    /// Round 9's hard tracks (plan entry 4n): a compressed track's 3 s mix sits near the
+    /// bottom of its own range, under one dense peak, so its part reads 0.15 though the mix is
+    /// as loud as hard techno; read on its energy alone, every drum but the kick eased to 0.3.
+    /// Its loudness with the drums sounding reads it as a driven part: the kick still leads
+    /// whole and the rest answer more than in a quiet part, less than in a drop. Fails if the
+    /// budget reads the part's energy alone, or opens everything on a loud part.
+    @Test func aLoudSteadyPartIsntHeldBackAsQuiet() {
+        let energy = IntensityMix.scaled(0.86, lowest: 0.84, highest: 0.97)
+        #expect(energy < 0.2 && IntensityMix.absolute(0.86) == 1, "\(energy)")
+        let quiet = Self.settled(energy: energy)
+        #expect(quiet.share(.snare) < 0.32, "\(quiet.shares)")
+        let loud = Self.settled(energy: energy, loudness: 1, sounding: [.kick, .snare])
+        #expect(loud.lead == .kick && loud.share(.kick) == 1, "\(loud.shares)")
+        #expect(loud.share(.snare) > 0.6 && loud.share(.snare) < 0.9, "\(loud.shares)")
+        // A loud part with no drums sounding is no driven part.
+        let undriven = Self.settled(energy: energy, loudness: 1, sounding: [.swell])
+        #expect(undriven.share(.snare) < 0.32, "\(undriven.shares)")
+    }
+
+    /// Easy's intro (round 9: "the kick isn't very obvious ... the most prominent part of this
+    /// intro"): a quiet part whose drums' layer is at its usual strength over the bass reads
+    /// the drums as its most present thing, and the kick leading it keeps its whole flash,
+    /// where it was held to a tenth; with the bass over them it is held back as before. Fails
+    /// if the lead's own light is held back with the rest.
+    @Test func aPartWithOnlyAKickLetsTheKicksFlashThrough() {
+        var map = SongPlanTests.map(
+            duration: 120, [SongPlanTests.Part(start: 0, kind: .intro, intensity: 0.05)])
+        map.layers = SoundLayers(
+            drums: LayerReturnTests.layer(duration: 120) { _ in 0.8 },
+            bass: LayerReturnTests.layer(duration: 120) { $0 < 60 ? 0.2 : 0.9 })
+        let plan = SongPlan(map: map, families: [], phraseBeats: 16)
+        let lead = PartReading.drumsLead(plan: plan, position: 30)
+        #expect(lead > 0.99 && PartReading.drumsLead(plan: plan, position: 90) == 0, "\(lead)")
+        let energy = PartReading(plan: plan, position: 30, live: 0.5).energy
+        let kickAlone = Self.settled(energy: energy, drumsLead: lead)
+        #expect(kickAlone.lead == .kick && kickAlone.share(.kick) == 1)
+        let flash = Self.kickFlash(kickAlone)
+        #expect(abs(flash.level - 0.8) < 0.01 && abs(flash.size - 0.6) < 0.01, "\(flash)")
+        #expect(kickAlone.share(.light) < 0.15, "\(kickAlone.shares)")
+        let held = Self.kickFlash(Self.settled(energy: energy))
+        #expect(held.level < 0.1 && held.size == 0, "\(held)")
+    }
+
+    /// Plastikman 2:36 (round 9: "claps come in here and arent really represented"): claps
+    /// coming in over the kick take the lead, so their answer has its whole share, and their
+    /// throw in the snare's place, which took that share through its lever, isn't held back
+    /// again as a snare's. Fails if the kick keeps the lead over a drum coming in, or the
+    /// clap's throw is scaled twice.
+    @Test func clapsComingInLeadAndAreHeldBackOnce() {
+        var budget = Self.settled(energy: 0.1)
+        #expect(budget.lead == .kick && budget.share(.tomClap) < 0.32)
+        var wants = [Float](repeating: 0, count: AnswerBudget.Answer.allCases.count)
+        wants[AnswerBudget.Answer.kick.rawValue] = 1
+        wants[AnswerBudget.Answer.tomClap.rawValue] = 0.5
+        for _ in 0..<60 {
+            budget.step(energy: 0.1, wants: wants, section: 0, lever: 1, beat: 0.4, dt: Self.dt)
+        }
+        #expect(budget.lead == .tomClap && budget.share(.tomClap) > 0.99, "\(budget.shares)")
+        #expect(budget.share(.kick) < 0.5, "\(budget.shares)")
+        var base = TuningValues()
+        base[.tomClapAnswer] = 1
+        #expect(budget.lever(.tomClap, .tomClapAnswer, base) > 0.99)
+        func twist(_ tomClapped: Bool) -> Float {
+            var direction = Direction(base: TuningValues())
+            direction.snareTwist = 0.4
+            budget.apply(to: &direction, tomClapped: tomClapped)
+            return direction.snareTwist
+        }
+        #expect(twist(true) == 0.4 && twist(false) < 0.2, "\(twist(true)) \(twist(false))")
+        // The clap's hit reaches its own verb: on a track whose clap isn't on light it moves
+        // its verb's channel.
+        let seed = (UInt32(1)...64).first { DrumVerbs.pairing(seed: $0)[3] != .light } ?? 0
+        #expect(!DrumVerbsTests.answer(.clap, seed: seed).moved.isEmpty)
+    }
+
     /// At Answer Budget 0 every share stays 1 exactly and nothing is held back.
     @Test func atZeroNothingIsHeldBack() {
         let budget = Self.run(0, seconds: 66).director.answerBudget

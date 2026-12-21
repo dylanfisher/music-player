@@ -19,8 +19,16 @@ struct PartReading {
     static let leastUsualDrums: Float = 0.1
     static let usualShare = 0.75
 
+    /// The drums' strength over the part, past `drumsLead`'s margin over the voice's and the
+    /// bass's, under which the drums aren't the most present thing in it, and over which they
+    /// are (ADR 0482).
+    static let drumsLead: ClosedRange<Float> = 0...0.2
+
     /// The part's energy, 0 to 1.
     var energy: Float
+    /// How far the drums sound at their usual strength, 0 to 1: 1 with no map or no drums
+    /// layer to tell.
+    private(set) var drums: Float = 1
 
     /// The part at `position` of `plan`, or with neither, from the director's `live`
     /// intensity.
@@ -30,12 +38,35 @@ struct PartReading {
             return
         }
         let section = plan.map.sections[plan.map.section(at: position)]
-        let drums: Float =
+        drums =
             plan.usualDrums.map { usual in
                 let strength = plan.map.layers?.drums?.strength(at: position) ?? usual
                 return TrackCharacter.smooth(strength / usual, Self.drumsRange)
             } ?? 1
         energy = section.intensity * drums
+    }
+
+    /// How far the drums are the most present thing at `position` of `plan`, 0 to 1: at their
+    /// usual strength and over the voice's and the bass's by `drumsLead`. 0 with no map or no
+    /// drums layer to tell.
+    static func drumsLead(plan: SongPlan?, position: Double?) -> Float {
+        guard let plan, let position, let usual = plan.usualDrums,
+            let layers = plan.map.layers, let drums = layers.drums
+        else { return 0 }
+        let strength = drums.strength(at: position)
+        let others = [layers.voice, layers.bass].compactMap { $0?.strength(at: position) }
+        return TrackCharacter.smooth(strength / usual, drumsRange)
+            * TrackCharacter.smooth(strength - (others.max() ?? 0), drumsLead)
+    }
+
+    /// How loud the part at `position` of `plan` is absolutely, 0 to 1, by the map's frame
+    /// there, so a loud part's ending doesn't linger as the 3 s mix does; with neither, the
+    /// director's `live` loudness (`Intensity.loudness`).
+    static func loudness(plan: SongPlan?, position: Double?, live: Float) -> Float {
+        guard let plan, let position else { return live }
+        let frame = plan.map.frame(at: position)
+        return IntensityMix.absolute(
+            IntensityMix.mix(level: frame.level, low: frame.low, onsetRate: frame.onsetRate))
     }
 
     /// The share of the track's `hardness` this part is played with.
