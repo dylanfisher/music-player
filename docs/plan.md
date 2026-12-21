@@ -607,7 +607,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      and slide along (rules 1 and 17, nothing drawn), the director letting one form now and
      then and dissolve again. The frame was a lattice with long straight streaks, the nearest
      thing the flock has now.
-   - **An answer is more than brighter**: entries 4a to 4d, next.
+   - **An answer is more than brighter**: entries 4a and 4f to 4h.
 4a. **Acid Rise gets verbs of its own** (the owner, 2026-12-20: "is there more we can be
    doing with parameters like 'acid rise' so that its not just making it brighter/whiter?").
    Acid Rise (ADR 0465) only multiplies the light by up to 1.4 and lowers the white-hot
@@ -622,9 +622,35 @@ every landing, then leftovers by how much picture they buy, and the landing last
      pitch, bending on the slides; the rest stays with the drums (entry 4's "less at once").
    `SweepReading`'s extent and cycle, unread so far, size the texture's swing. Texture and
    the strand first, since they change the motion. Then the same pass over Swell Answer and
-   the others that answer mostly by light. It lands on the live readings and gains 4d's
+   the others that answer mostly by light. It lands on the live readings and gains 4h's
    whole-track knowledge when that lands.
-4b. **Survey: what to read of the whole track up front** (the owner, 2026-12-20: "does the
+4b. **A hard edge held, then decaying** (round 8, Shackleton 1:12 and Wormhole 5:15; notes
+   below the list). Each showing draws its softness evenly, blind to the music
+   (`FormBody.draw`), and eases to it over 4 s, so a hard edge in a drop gives way to a soft
+   bound in seconds. First read which of the burst, Edge Swing or the previous showing gave
+   the first hard seconds, on the two moments. Then: in a hard part (`PartReading`), the
+   director holds a hard edge as a state for a seeded number of bars, then lets it soften
+   over many bars, never redrawn on a look change in between. Calm music keeps today's draw
+   (rule 6). Judge stills on the two moments, at the start, mid-hold and late in the decay.
+4c. **Strands that escape far out** (round 8, Tree Hopping 1:31 and Gantz Graf 0:51). Read
+   `EdgeEscape.swift` on `worktree-agent-a96bddef3e0b4c5b1` first (round 1, never judged),
+   and ADR 0276's reason the earlier try was dropped: escapees moved the reach the camera
+   frames, so the floor frames the body, not the strands. Then, after Ikebana: some
+   showings, by seed, draw two or three far attractors at unequal lengths (about 1, 3/4,
+   9/16) and unequal ways from one side of the body, that pull thin streams out and let
+   them fall back; most showings draw none (encouraged, not a rule). Forces only (rule 17),
+   behind a lever at 1. Judge stills on the two moments and one calm track.
+4d. **Intense breaks answered as drops** (round 8, Squarepusher 2:35). Read the break's
+   density live (snare and onset rate, rolls, fills) as an intensity of its own; over a
+   seeded threshold the densest stretches get a drop's answers: the hard camera tier, 4b's
+   hard edge, and entry 4's verb per drum. The break's course joins 4f's candidates (each
+   drum's pattern by section), so 4h later places it ahead of time. Judge on Squarepusher
+   2:35 and two other break-heavy tracks.
+4e. **Swimmers as the subject** (round 8, Tree Hopping 0:30; round 2 asked for swimmers as a
+   look). Some showings make the swimmers the field: the cloud thinned or away, more
+   swimmers, framed wide enough that their flocking reads. Search `Swimmers.swift` and
+   Swimmers Join (ADR first) before adding a kind. Judge stills on Tree Hopping 0:30.
+4f. **Survey: what to read of the whole track up front** (the owner, 2026-12-20: "does the
    director analyze the whole track and how the acid line changes across the whole song?").
    It doesn't: Acid Rise reads three live values eased over 0.25 s, so a half-open filter is
    answered the same in the intro and at the peak (Alphawave 6:21, "picking up intensity",
@@ -638,8 +664,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    kick dropping to half time); the hats' density; the lead's register by section; each
    band's own loudness range over the track; the stereo width's and pan's course; the bass's
    pitch; silences. The table goes in this entry, ranked by what the eye would gain; the
-   owner picks from it, and 4c builds the top of it without waiting if no answer comes.
-4c. **The map stores each reading's course.** The map's pass runs the live trackers the
+   owner picks from it, and 4g builds the top of it without waiting if no answer comes.
+4g. **The map stores each reading's course.** The map's pass runs the live trackers the
    survey ranks over the file once and stores, for each, one shape (search first: the
    pulses' stretches and the layers' byte a second are the neighbours): a value a bar or a
    second, the track's own range of it (low, middle, high), its stretches present, and its
@@ -648,7 +674,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    and made again. A track with no map yet reads live as now. Each tracker's cost is added
    to the map's time a minute of audio in its ADR; measure on three to five tracks, never
    the corpus ("Features first").
-4d. **The director uses the whole track.** For each answer, in the order 4c lands courses:
+4h. **The director uses the whole track.** For each answer, in the order 4g lands courses:
    - **Scaled to the track's own range**: the answer is whole at the course's high, not at a
      fixed value, so the peak is the largest thing and the early teasing stays small.
    - **Ahead of time**: a rise the course shows coming is prepared as a drop is (the long
@@ -660,6 +686,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
    Then the audit that closes it: `docs/visualizer-director.html` gains a column, for every
    answer, saying whether it reads the moment or the track; a row that reads the moment
    alone names why (nothing to know ahead) or becomes a line here. Levers stay at 1.
+4i. **The cannon: a shaft through stacked hoops** (round 8, Wormhole 5:35, an idea for
+   later). A formation of hoops on one axis round a hollow core, as the rings look made
+   there, with a flow down the axis that particles, or swimmers once 4e lands, enter at one
+   end and leave at the other. Forces only; the director picks it now and then. Stills from
+   its framing camera (rule 16).
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -1188,8 +1219,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
 marked reviewed). Every new lever at 1, 2M particles, GPU 5.0 to 6.0 ms. Tracks: Shackleton
 "Hamas Rule" (1:12.1), Traversable Wormhole "Where 2D Meets 3D (Chris Liebing Remix)" (5:15.7,
 5:35.0), Tree Hopping "Tough Summer" (0:30.3, 1:31.7), Squarepusher "My Red Hot Car" (2:35.2),
-Autechre "Gantz Graf" (0:51.7). Not yet built into entries; the build order waits for the
-owner.
+Autechre "Gantz Graf" (0:51.7). Entries 4b to 4e and 4i build them (approved 2026-12-20).
 - **A hard edge that stays and decays** (Shackleton 1:12: "a very hard edged column view for
   about 6 seconds ... it should have stayed on the hard edged longer ... and ease into the
   softening"; Wormhole 5:15: "i want to see the hard edged version longer, explore it more,
