@@ -7,7 +7,7 @@ import Testing
 /// The snare's barrage of comets at a swell's peak (ADR 0501): which parts are peaks, how many
 /// draw a barrage, a comet on every snare for the drawn bars each on its own way, nothing
 /// outside one, and nothing at Snare Barrage 0.
-@Suite struct SnareBarrageTests {
+@Suite(.largeStack) struct SnareBarrageTests {
     static let dt: Float = 1.0 / 60
     /// A beat a little under the snares' half second apart, so no snare lands on a barrage's
     /// last instant.

@@ -6,7 +6,7 @@ import Testing
 
 /// A synth swell read from the live features and answered with light, colour and a harder
 /// edge (`SynthSwell`, `SwellAnswer`, ADR 0468).
-struct SwellAnswerTests {
+@Suite(.largeStack) struct SwellAnswerTests {
     static let dt: Float = 1.0 / 60
 
     /// A pad under steady bass whose mids and highs swell over 8 s from 1 s, brightest at
