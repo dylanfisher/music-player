@@ -1,7 +1,8 @@
 # 0490. Strands that escape far out
 
 - **Date:** 2026-12-20
-- **Status:** accepted
+- **Status:** accepted; superseded in part by `0493-escape-strands-emerge-from-a-field.md` (the
+  drawn strands and their share became an escape field)
 
 ## Context
 

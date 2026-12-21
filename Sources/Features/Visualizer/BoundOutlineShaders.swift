@@ -78,7 +78,7 @@ enum BoundOutlineShaders {
             if (id >= uint(u.grid.w)) return;
             if (u.swim.x > 0.0 && swims(identities[id], u)) return;
             float4 stored = positions[id];
-            if (strandHolds(stored.w, u)) return; // a strand that is out frees it (ADR 0490)
+            if (strandHolds(stored.xyz - u.thrown.xyz, stored.w, u)) return; // freed (ADR 0493)
             float3 from = stored.xyz - u.thrown.xyz;
             float scale = 1.0;
             if (u.parts[0].w > 0.0) {

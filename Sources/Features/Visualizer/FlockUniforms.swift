@@ -423,9 +423,10 @@ struct FlockUniforms {
     /// Density Drag (ADR 0477, `DensityDrag`): x the directed lever, how far each particle's
     /// speeds follow the density round it; 0 leaves them as they were. yzw unused.
     var densityDrag = SIMD4<Float>.zero
-    /// The escaping strands (ADR 0490, `EscapeStrandShaders`): each strand's far point, xyz,
-    /// and weight, w, then its curve's middle point, xyz, and its stream's width at the body,
-    /// w, in world units. All 0 for no strand, which the steer pass skips.
+    /// The escape field (ADR 0493, `EscapeStrandShaders`): the weight, the noise's threshold,
+    /// the headroom over it and the noise's scale; the side's way and the reach past the edge
+    /// in body radii; the drift and the noise's seed; three unused. All 0 for none, which the
+    /// steer pass skips.
     var strands = (
         SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero,
         SIMD4<Float>.zero, SIMD4<Float>.zero

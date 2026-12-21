@@ -109,9 +109,10 @@ extension Tune {
                 + "camera moves in its hard manner and the edge is held hard. The burst and the "
                 + "look change stay the drop's; 0 leaves the part's own reading."
         case .escapeStrands:
-            "How often, how far and how hard a look pulls two or three thin strands of particles "
-                + "far out of the body, all on one side at uneven lengths, likelier on loud parts. "
-                + "They grow in over a bar or two, hold, and fall back; 0 draws none."
+            "How often, how far and how hard a look lets thin strands of particles escape far "
+                + "out of the body, likelier on loud parts: a drifting field picks where, mostly "
+                + "on one side, so any number reach any length. They grow in, hold, and fall back "
+                + "as the field moves on; 0 draws none."
         case .edgePatches:
             "How far a hit throws out only a few soft patches of the flock's edge, each at its "
                 + "own strength and new on each kick, about a third of the edge. Fast, hard music "

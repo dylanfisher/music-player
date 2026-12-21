@@ -965,7 +965,7 @@ enum FlockShaders {
             p += v * dt;
             // A stream that re-entered moves its last position too, so nothing draws the jump.
             if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, stored.w);
-            if (!strandHolds(stored.w, u)) stopAtTheGuard(p, v, u);
+            if (!strandHolds(from, stored.w, u)) stopAtTheGuard(p, v, u);
             positions[id] = float4(p, stored.w);
             velocities[id] = float4(v, density);
             // Its light, worked out once here rather than at each vertex that draws it.

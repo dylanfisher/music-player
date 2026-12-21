@@ -1,94 +1,118 @@
 import Choreography
 
-/// The escaping strands in Metal (ADR 0490, `EscapeStrands`), read from `FlockUniforms.strands`:
-/// a force in the steer pass (rule 17). Each strand holds a thin share of the particles, by
-/// their own number. Each is pulled toward a place of its own on a curve from just inside the
-/// body's edge, through the strand's middle point, out to its far point, and a ball round that
-/// place, narrowing toward the tip and swelling and thinning along the stream as it sways, so
-/// the stream has an uneven edge and no line. The curve grows out with the strand's weight. The
-/// weight also gives back that share of the bound's spring and the grid's brake, and while a
-/// strand is out its particles skip the bound's band, the outline's pass (`BoundOutlineShaders`)
-/// and the grid's guard, so they reach past the grid, where the density the camera's reach is
-/// measured on counts nothing (`OccupancyCount`). As the weight eases away the bound takes them
-/// back. With no strand out the steer pass skips all of it, and the flock moves as before, bit
-/// for bit.
+/// The escaping strands in Metal (ADR 0490, ADR 0493, `EscapeStrands`), read from
+/// `FlockUniforms.strands`: a force in the steer pass (rule 17). An escape field over the ways
+/// out of the body, the snare's two-octave value noise (`SnarePartMask`) sampled on the unit way
+/// at the drawn scale and drifting, leans toward the drawn side by a raised threshold away from
+/// it. A particle out past `edge` of the body's reach, on any look, whose way's field stands
+/// over its own threshold, the drawn one raised by a jitter of its own number, is let go: the
+/// field's weight gives back that share of the bound's spring and the grid's brake, it skips
+/// the bound's band, the outline's pass (`BoundOutlineShaders`) and the grid's guard, and it is pushed out. How far
+/// over the threshold the field stands sets the push and how far past the edge it carries, up
+/// to the drawn reach at the highest peak, so each peak is a strand of its own length, thinning
+/// toward its tip, and as many as the field has. Past that end the push fades and a soft spring
+/// holds it; a particle the field has moved on from, still out past `stray` of the reach, is
+/// kept off the band and the guard and that spring brings it back. The flock's own steering and
+/// a sideways push that turns with a second noise bend each strand as it goes. With the weight
+/// 0 the steer pass skips all of it, and the flock moves as before, bit for bit.
 enum EscapeStrandShaders {
-    /// The share of the particles each strand holds.
-    static let share: Float = 0.02
-    /// Where the stream leaves from, as a share of the body's reach along its way; the spring's
-    /// rate toward a particle's place, 1/s²; and how much of its speed it loses a second.
-    static let root: Float = 0.8
-    static let pull: Float = 12
-    static let damping: Float = 3
+    /// How far out a particle must be, as a share of the body's reach, to be let go: half way,
+    /// so a cell or other compact form inside the reach has strands too. Past `stray` a
+    /// particle the field has left stays free until the spring brings it back.
+    static let edge: Float = 0.5
+    static let stray: Float = 1.3
+    /// How much the threshold rises on the far side from the drawn side, and at most by a
+    /// particle's own number, in the noise's units.
+    static let lean: Float = 0.2
+    static let jitter: Float = 0.06
+    /// The push out at the highest peak, in body reaches a second squared, and its least share
+    /// at a peak's foot; the sideways push's share of it.
+    static let push: Float = 12
+    static let footPush: Float = 0.3
+    static let bend: Float = 0.8
+    /// The share of the headroom from the threshold to the noise's top over which a peak
+    /// carries its whole reach: the noise seldom comes near its top.
+    static let peak: Float = 0.4
+    /// The spring back past a strand's end, 1/s², and how much outward speed is lost a second
+    /// over the push's fade.
+    static let back: Float = 1.5
+    static let damping: Float = 1.5
 
-    /// Which particles a strand holds, before the bound's code, which reads it.
+    /// Whether the field lets a particle go, before the bound's code, which reads it. The noise
+    /// is `SnarePartMask`'s, defined later in the source.
     static let membership = """
-        // Whether any strand is out.
-        static bool strandsOut(constant FlockUniforms &u) {
-            return u.strands[0].w > 0.0 || u.strands[2].w > 0.0 || u.strands[4].w > 0.0;
+        static float partNoise(float3 x, uint seed);
+
+        // Whether the escape field is out.
+        static bool strandsOut(constant FlockUniforms &u) { return u.strands[0].x > 0.0; }
+
+        // How far over its own threshold the escape field stands for the particle numbered
+        // `number` on the unit way `way`, below 0 where it doesn't.
+        static float strandOver(float3 way, float number, constant FlockUniforms &u) {
+            float4 field = u.strands[0];
+            float4 side = u.strands[1];
+            float4 drift = u.strands[2];
+            float n = partNoise(way * field.w + drift.xyz, uint(drift.w));
+            float facing = 0.5 - 0.5 * dot(way, side.xyz);
+            return n - field.y - \(lean) * facing - \(jitter) * fract(number * 6151.0);
         }
 
-        // Which strand holds the particle numbered `number`, 0 to 2, or 3 for none.
-        static uint strandOf(float number) {
-            float pick = fract(number * 6151.0);
-            return pick < \(3 * share) ? min(uint(pick / \(share)), 2u) : 3u;
-        }
-
-        // Whether a strand that is out holds the particle numbered `number`.
-        static bool strandHolds(float number, constant FlockUniforms &u) {
+        // Whether the field lets the particle numbered `number` go, `from` the bound's centre.
+        static bool strandHolds(float3 from, float number, constant FlockUniforms &u) {
             if (!strandsOut(u)) return false;
-            uint strand = strandOf(number);
-            return strand < 3u && u.strands[2u * strand].w > 0.0;
+            float r = length(from);
+            if (r <= \(edge) * u.reach.x) return false;
+            if (r > \(stray) * u.reach.x) return true;
+            return strandOver(from / r, number, u) > 0.0;
         }
 
         """
 
     static let source = """
-        // The strands' acceleration of the particle numbered `number` at `p`, moving at `v`,
-        // `from` the bound's centre at `r` with its wall at `wall`: none unless a strand that is
-        // out holds it. The pull toward its place, and the share of the bound's spring and the
-        // grid's brake the strand's weight gives back.
+        // The escape field's acceleration of the particle numbered `number` at `p`, moving at
+        // `v`, `from` the bound's centre at `r` with its wall at `wall`: none unless the field
+        // lets it go. The push out as far as the field stands over its threshold, fading to a
+        // soft spring past the strand's end, a sideways push by a second noise, and the share of
+        // the bound's spring and the grid's brake the field's weight gives back.
         static float3 strandPull(float3 p, float3 v, float3 from, float r, float wall, float dt,
                                  float number, constant FlockUniforms &u) {
-            if (!strandHolds(number, u)) return float3(0.0);
-            uint strand = strandOf(number);
-            float4 tip = u.strands[2u * strand];
-            float4 bend = u.strands[2u * strand + 1u];
-            uint seed = uint(number * 16777216.0);
-            float along = random01(seed * 41u + 1902u);
-            float t = along * tip.w;
-            float3 root = normalize(tip.xyz) * u.reach.x * \(root);
-            float3 curve = (1.0 - t) * (1.0 - t) * root + 2.0 * t * (1.0 - t) * bend.xyz
-                + t * t * tip.xyz;
-            float wave = sin(11.0 * along + 0.6 * u.motion.w + 2.1 * float(strand));
-            float width = bend.w * (1.0 - 0.7 * along) * (0.6 + 0.4 * wave);
-            float3 own = inBall(random01(seed * 41u + 1903u), random01(seed * 41u + 1904u),
-                                random01(seed * 41u + 1905u)) * width;
+            if (!strandHolds(from, number, u)) return float3(0.0);
+            float4 field = u.strands[0];
+            float4 side = u.strands[1];
+            float4 drift = u.strands[2];
+            float3 way = from / max(r, 1e-4);
+            float height = saturate(strandOver(way, number, u) / max(\(peak) * field.z, 1e-4));
+            float end = u.reach.x * (1.0 + side.w * height);
+            float fade = 1.0 - smoothstep(0.75 * end, end, r);
+            float strength = height > 0.0 ? \(footPush) + \(1 - footPush) * height : 0.0;
+            float3 across = cross(side.xyz, way);
+            float turn = partNoise(way * 0.5 * field.w + 0.7 * drift.xyz, uint(drift.w) + 3u);
+            float3 pushed = \(push) * u.reach.x * strength * fade
+                * (way + \(bend) * (2.0 * turn - 1.0) * across);
+            float outward = max(dot(v, way), 0.0);
+            float3 held = (\(back) * max(r - end, 0.0) + \(damping) * (1.0 - fade) * outward)
+                * way;
             float3 walled = boundSpring(from, r, wall, u.body.x, u);
             if (u.selfHold.x > 0.0) walled *= 1.0 - u.selfHold.x;
             float3 given = walled + gridEdgeBrake(p, v, dt, u);
-            return tip.w * (\(pull) * (curve + own - p) - \(damping) * v + given);
+            return field.x * (pushed - held + given);
         }
 
         """
 }
 
 extension FlockRenderer {
-    /// The escaping strands from `direction`, in world units by the body's reach `reach`, none
-    /// with the director off. The director has applied Escape Strands.
+    /// The escape field from `direction`, none with the director off: x the weight, y the
+    /// noise's threshold for the drawn share (`SnarePartMask.pieceThreshold`), z the headroom
+    /// from it to the noise's top, w the scale; the side and the reach in body radii; the
+    /// drift and the seed. The director has applied Escape Strands.
     static func encodeStrands(_ uniforms: inout FlockUniforms, _ direction: Direction?) {
-        guard let frame = direction?.escapeStrands, frame.weight > 0 else {
-            uniforms.strands = (.zero, .zero, .zero, .zero, .zero, .zero)
-            return
-        }
-        let reach = uniforms.reach.x
-        func world(_ strand: EscapeStrands.Strand) -> (SIMD4<Float>, SIMD4<Float>) {
-            let tip = SIMD4(SIMD3(strand.tip.x, strand.tip.y, strand.tip.z) * reach, strand.tip.w)
-            let bend = SIMD4(
-                SIMD3(strand.bend.x, strand.bend.y, strand.bend.z) * reach, strand.bend.w * reach)
-            return (tip, bend)
-        }
-        let (a, b, c) = (world(frame.strands[0]), world(frame.strands[1]), world(frame.strands[2]))
-        uniforms.strands = (a.0, a.1, b.0, b.1, c.0, c.1)
+        uniforms.strands = (.zero, .zero, .zero, .zero, .zero, .zero)
+        guard let frame = direction?.escapeStrands, frame.weight > 0 else { return }
+        let threshold = SnarePartMask.pieceThreshold(frame.share)
+        let top = SnarePartMask.pieceLevels[SnarePartMask.pieceLevels.count - 1]
+        uniforms.strands.0 = SIMD4(frame.weight, threshold, top - threshold, frame.scale)
+        uniforms.strands.1 = SIMD4(frame.side, frame.reach)
+        uniforms.strands.2 = SIMD4(frame.drift, frame.seed)
     }
 }
