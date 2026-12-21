@@ -28,10 +28,11 @@ extension TuningValues {
     }
 
     /// These values with the slow mingles' levers at 0 (ADR 0495): a mingle of Mingle Length's
-    /// bars, for the tests of a cadence of changes the longer mingles stretch.
+    /// bars that never holds, for the tests of a cadence of changes they stretch.
     var beforeSlowMingles: TuningValues {
         var values = self
         values[.mingleLength] = 0
+        values[.mingleHold] = 0
         return values
     }
 }
@@ -182,6 +183,7 @@ extension TuningValues {
         base[.edgePatches] = 0
         base[.mingleLength] = 0
         base[.minglePatches] = 0
+        base[.mingleHold] = 0
         for map in [Self.hard.map, nil] {
             let frames = DirectorTests.run(
                 seconds: 90, base: base, director: Director(seed: 5), map: map,

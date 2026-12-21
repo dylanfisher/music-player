@@ -846,6 +846,11 @@ extension Tune {
                 + "change ahead in some regions and holds it back in others, so one part has "
                 + "become the new look while another still holds the old, along a ragged front. "
                 + "0 moves every particle by one share."
+        case .mingleHold:
+            "How often a mingle stops part way, holds both looks for 8 to 32 bars while their "
+                + "forces make something neither makes alone, then goes on, sometimes first back "
+                + "part of the way: about a quarter of mingles, more on calm music, none where "
+                + "the track cuts on phrases. 0 never holds."
         case .sceneMegapixels:
             "With the scene capped, the most pixels drawn before scaling up. Higher is "
                 + "crisper on a big screen and costs more."

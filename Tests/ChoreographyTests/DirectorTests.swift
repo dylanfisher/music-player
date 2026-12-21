@@ -520,8 +520,10 @@ import Testing
     }
 
     /// The look changes only on phrases' downbeats, at least every section, and never to the
-    /// formation it had or the one before.
+    /// formation it had or the one before. At the old cadence: a held mingle holds off the
+    /// changes after it (ADR 0495).
     @Test func theLookChangesOnDownbeatsAndNeverRepeats() {
+        let base = TuningValues().beforeSlowMingles
         var formations: [Formation] = []
         var director = Director()
         var shaping = AudioShaping()
@@ -530,7 +532,7 @@ import Testing
             let features = shaping.features(
                 live: .untapped, mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
             _ = director.step(
-                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: base)
             let formation = director.looks.look.formation
             if formations.last != formation {
                 // At 120 BPM, a phrase of 16 beats is 8 s.

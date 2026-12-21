@@ -72,6 +72,9 @@ package struct LookDirector {
     /// Whether the change easing now is a mingle (ADR 0281), and the look it leaves.
     private(set) var mingles = false
     private var fromLook = Look.start
+    /// The running mingle's stop between its looks (ADR 0495); nil for a share that eases
+    /// straight through.
+    private(set) var mingleHold: MingleHold?
     /// The particles' clock of sides in a mingle, in turns, and the bars in which a particle
     /// changes side twice at the last step.
     var mingleTurns: Float = 0
@@ -151,7 +154,9 @@ package struct LookDirector {
     var floored = false
 
     /// How far the change has eased, 0 to 1.
-    var eased: Float { LookEase.share(progress, slow: slowStart) }
+    var eased: Float {
+        mingleHold?.share(at: progress) ?? LookEase.share(progress, slow: slowStart)
+    }
 
     /// The shape now, partway through a change, or at a middle's share.
     package var shape: LookShape {
@@ -176,6 +181,12 @@ package struct LookDirector {
             from: fromLook, to: look, elapsed: progress * seconds, length: seconds)
     }
 
+    /// Holds the mingle that starts now, if one does, as `hold` gives, over `seconds`.
+    mutating func holdMingle(_ hold: MingleHold, over seconds: Float) {
+        guard mingles, progress == 0 else { return }
+        (mingleHold, self.seconds, easeTime) = (hold, seconds, seconds)
+    }
+
     /// Shortens the mingle that starts now, if one does, to `seconds` at most.
     mutating func shortenMingle(to seconds: Float) {
         guard mingles, progress == 0 else { return }
@@ -187,6 +198,13 @@ package struct LookDirector {
     mutating func unmingle(over seconds: Float) {
         guard mingles else { return }
         mingles = false
+        if mingleHold != nil {
+            // A held share isn't the plain ease's: the rest eases on from the shape it holds.
+            fromShape = shape
+            let rest = min((1 - progress) * self.seconds, seconds)
+            (mingleHold, progress, self.seconds) = (nil, 0, rest)
+            return
+        }
         self.seconds = min(self.seconds, seconds / max(1 - progress, 1e-3))
     }
 
@@ -490,7 +508,7 @@ package struct LookDirector {
             cells.draw(&draws, jump: cells.presence == 0)
         }
         keptShown.change(at: progress, to: kept.picked(look.formation, palette))
-        progress = 0
+        (progress, mingleHold) = (0, nil)
         let seconds = relayed ? max(seconds, relay?.seconds ?? 0) : seconds
         (self.seconds, easeTime) = (seconds, seconds)
         // A mingle whose twins still compile is a plain change over the same seconds.
@@ -522,7 +540,7 @@ package struct LookDirector {
             cells.draw(&random, jump: cells.presence == 0)
         }
         keptShown.change(at: progress, to: picked.kept.picked(look.formation, look.palette))
-        progress = 0
+        (progress, mingleHold) = (0, nil)
         seconds = left
     }
 
@@ -574,7 +592,7 @@ package struct LookDirector {
         look = held
         progress = 0
         self.seconds = seconds
-        mingles = false
+        (mingles, mingleHold) = (false, nil)
         return true
     }
 
@@ -609,6 +627,7 @@ package struct LookDirector {
         (fromPalette, heldPalette, paletteProgress) = (asked.from.palette, nil, 1)
         // The share as the change's progress, for the panel's look line.
         (progress, self.seconds, mingles) = (asked.share, seconds, asked.kind == .mingle)
+        mingleHold = nil
         return true
     }
 
@@ -618,7 +637,7 @@ package struct LookDirector {
         let near = ended.share >= 0.5
         (earlier, from, elapsed, easeTime) = (nil, near ? ended.from : ended.to, 0, seconds)
         look = ended.nearer
-        (progress, self.seconds, mingles) = (0, seconds, false)
+        (progress, self.seconds, mingles, mingleHold) = (0, seconds, false, nil)
         // Two palettes are all the picture mixes: the one it leaves and the nearer parent's.
         fromPalette = near ? ended.from.palette : ended.to.palette
         let toward = near ? ended.share : 1 - ended.share

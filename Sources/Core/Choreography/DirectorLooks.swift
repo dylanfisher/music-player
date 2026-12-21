@@ -33,6 +33,7 @@ extension Director {
             takeover: takeover ?? (heldBack || arcAnswer.holdsBack ? false : nil), among: among,
             outside: outside, massed: massed, mingle: mingle, recalling: recalling,
             cast: castInUse(base), relay: relay, steps: steps, random: &draws)
+        holdMingle(&next, base: base)
         if mingle || next.relayed { shortenMingle(&next) }
         next.floored = floored
         if hidden { return false }

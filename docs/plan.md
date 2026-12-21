@@ -956,6 +956,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Built, In patches (ADR 0495, Mingle in Patches at 1): each particle's share is the
      mingle's moved by a drifting noise of its place (`MinglePatchShaders`), a dissolve exact
      at 0 and 1, in the mingle's steer twins. Unjudged.
+   - Built, Held between (ADR 0495, Hold Between Looks at 1): 15 to 40% of mingles by
+     softness, none on a track that cuts on phrases, stop at 0.3 to 0.7 for 8 to 32 bars, a
+     third going back part way for 4 to 16 bars more (`MingleHold`). Unjudged.
 4m. **Holes that aren't the middle** (round 9: peakgabber 2:05, "the driving synth sound just
    punches holes through the middle of the frame ... breaking up various parts of the
    structure, creating big holes in areas that drift apart ... unique rifts, not just
