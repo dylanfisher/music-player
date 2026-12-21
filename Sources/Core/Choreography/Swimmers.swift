@@ -54,6 +54,11 @@ package struct Swimmers {
         package var join: Float = 0
         /// The play's seed each swimmer's shape is drawn from (ADR 0478), 0 to 1.
         package var shapeSeed: Float = 0
+        /// Swimmers in music (ADR 0497, `SwimmerMusic`): the share of the body's flow and
+        /// circulation the swimmers take, the lever times the look's strength, eased; and the
+        /// share of the drums' pushes, the lever.
+        package var music: Float = 0
+        package var musicDrums: Float = 0
 
         package static let none = Frame()
     }
@@ -91,6 +96,7 @@ package struct Swimmers {
     var pinned: Draw?
     private(set) var frame = Frame.none
     private var random = SeededRandom(seed: 1)
+    private var music = SwimmerMusic()
     /// The hits' own stream, so how many hits a look heard moves no later look's draw.
     private var hits = SeededRandom(seed: 1)
     private var seed: UInt32?
@@ -125,6 +131,8 @@ package struct Swimmers {
         /// Under Slow Body (plan item 29) `calm` is the calm the body behaves as and this the
         /// music's own; nil for `calm`.
         var ownCalm: Float?
+        /// The panel's Swimmers in music.
+        var music: Float = 0
     }
 
     /// A particle's place in the order the swimmers are released in, 0 up to 1, by its own
@@ -192,6 +200,7 @@ package struct Swimmers {
             joinPhase = 2 * Float.pi * phase.next()
             joinClock = 0
             frame.shapeSeed = phase.next()
+            music.restart(seed: moment.seed)
         }
         if moment.changes != changes {
             changes = moment.changes
@@ -206,6 +215,7 @@ package struct Swimmers {
                 Self.chance(quiet: $0.quiet, driving: $0.driving)
             }
             draw = Self.draw(&random, quiet: quiet, driving: driving, own: own)
+            music.draw()
             from = frame
             elapsed = 0
             seconds = max(draw.bars * 4 * moment.beat, 0.5)
@@ -219,6 +229,8 @@ package struct Swimmers {
         let drums = 1 - (1 - draw.drums) * lever * (draw.share > 0 ? 1 : 0)
         frame.share = from.share + (share - from.share) * eased
         frame.drums = from.drums + (drums - from.drums) * eased
+        frame.music = music.step(lever: moment.music, dt: dt)
+        frame.musicDrums = min(max(moment.music, 0), 1)
         frame.shoot = 0
         frame.shootShare = draw.shootShare
         frame.feel = min(max(moment.feel, 0), 1)
@@ -265,7 +277,7 @@ extension Director {
                 hardness: shown.hardness, drive: drive, beat: clock.beatSeconds,
                 lever: base.float(.swimmers), feel: base.float(.swimmersFeel),
                 join: base.float(.swimmersJoin),
-                ownCalm: shown.calm),
+                ownCalm: shown.calm, music: base.float(.swimmerMusic)),
             dt: dt)
         // The beats after a drop keep their floor (ADR 0413): a swimmers look is often drawn
         // on the drop's own change of look, and its scale would take the drop's kick away.

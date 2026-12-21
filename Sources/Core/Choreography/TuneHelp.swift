@@ -717,6 +717,11 @@ extension Tune {
                 + "strand, and carried along as those move, and how far each takes a shape of "
                 + "its own: a dart or an eel, curled, a pair or a small ring. The director moves "
                 + "it with the music's drive. 0 leaves them where the body alone puts them."
+        case .swimmerMusic:
+            "How far the swimmers move with the music: they ride the body's flow and its "
+                + "turning round the orbs, at a strength the director draws per look, and each "
+                + "kick and drum push excites them, each swimmer its own amount. 0 leaves them "
+                + "swimming at their own slow pace."
         case .calmStructure:
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
                 + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "

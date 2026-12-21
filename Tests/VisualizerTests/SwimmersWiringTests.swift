@@ -41,6 +41,8 @@ import simd
         made.tuning.silenceSwarm()
         made.tuning[.director] = 1
         made.tuning[.swimmers] = lever
+        // What the swimmers did before Swimmers in music (ADR 0497), which tests its own.
+        made.tuning[.swimmerMusic] = 0
         return made
     }
 

@@ -65,6 +65,7 @@ import simd
         made.tuning.silenceSwarm()
         made.tuning[.director] = 1
         made.tuning[.swimmersJoin] = 1
+        made.tuning[.swimmerMusic] = 0
         made.trackSeed = track
         made.restartTrack()
         try SwimmersWiringTests.steps(made, 0..<600) { frame in

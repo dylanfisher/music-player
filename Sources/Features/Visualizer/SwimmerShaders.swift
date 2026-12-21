@@ -86,6 +86,14 @@ enum SwimmerShaders {
                 steered += joined.a - joined.give * apart + swimShaped(p, v, gradient, identity, u);
                 lifted += joined.top;
             }
+            // The body's flow and spin and the drums' pushes (ADR 0497); none at 0.
+            if (u.swimMusic.x > 0.0 || u.swimMusic.y > 0.0) {
+                SwimMusic music = swimMusicOf(p, v, identity, swimTopShare * u.softSpeed.z, u,
+                                              orbs, shocks, atlas);
+                steered += music.a;
+                lifted += music.lift;
+                felt = max(felt, music.hit);
+            }
             steered += u.steer.w * (flowAt(p, u.motion.w, u.swimFlock.z) * u.swimFlock.w - v);
             float top = swimTopShare * u.softSpeed.z + lifted;
             if (swimShot(p, u)) {
@@ -96,6 +104,15 @@ enum SwimmerShaders {
             float r = length(p);
             float wall = u.reach.x * (1.0 - boundSoftStart * u.body.x);
             float3 held = -boundSpring(p, r, wall, u.body.x, u) - gridEdgeBrake(p, v, dt, u);
+            // A swimmer on a way the escape field stands over swims out along it (ADR 0497), at
+            // the body's pace; one the field has left is held as before.
+            bool loose = u.swimMusic.y > 0.0 && strandsOut(u)
+                && r > \(EscapeStrandShaders.edge) * u.reach.x
+                && strandOver(p / r, stored.w, u) > 0.0;
+            if (loose) {
+                held += u.swimMusic.y * strandPull(p, v, p, r, wall, dt, stored.w, u);
+                top = max(top, u.motion.y);
+            }
             float struck = float(lights[id].a) * u.hits.x;
             if (felt > 0.0) struck = max(struck, saturate(felt));
             if (u.limits.y > 0.5) {
@@ -107,7 +124,7 @@ enum SwimmerShaders {
                 if (speed > top) v *= top / speed;
             }
             p += v * dt;
-            stopAtTheGuard(p, v, u);
+            if (!loose) stopAtTheGuard(p, v, u);
             positions[id] = float4(p, stored.w);
             velocities[id] = float4(v, density);
             // Lit as the paused flock is, its speed against its own top.
@@ -150,5 +167,5 @@ extension FreeFilaments {
     /// one more piece there is past what the compiler type-checks in time.
     static let withSwimmers =
         source + SwimmerFeel.source + SwimmerJoin.source + SwimmerShape.source
-        + SwimmerShaders.source
+        + SwimmerMusicShaders.source + SwimmerShaders.source
 }

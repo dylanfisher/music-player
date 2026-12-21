@@ -758,6 +758,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
    other drums' pushes, scaled by a lever at 1; a cell that splits by seed into smaller
    cells and then swimmers, slowly (4l's patches). Read `Swimmers.swift` for why they ignore
    both today.
+   Built: Swimmers in music (ADR 0497), default 1: the swimmers' kernel adds the body's flow,
+   its circulation round each swimmer and the orbs' spin, at a strength drawn per look, 0.3 to
+   1, and every drum push the body gets, each swimmer by its own number, the kick's throw as a
+   burst along its heading; swimmers on an escape strand's way swim off with it. Left: the
+   strengths unjudged live; the cell that splits into swimmers.
 4f. **Survey: what to read of the whole track up front** (the owner, 2026-12-20: "does the
    director analyze the whole track and how the acid line changes across the whole song?").
    It doesn't: Acid Rise reads three live values eased over 0.25 s, so a half-open filter is

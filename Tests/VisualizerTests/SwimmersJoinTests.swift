@@ -21,6 +21,7 @@ import simd
         made.tuning.silenceSwarm()
         made.tuning[.director] = 1
         made.tuning[.swimmersJoin] = lever
+        made.tuning[.swimmerMusic] = 0
         var lanes: [Float] = []
         let commands = try #require(made.makeCommandBuffer())
         for frame in 0..<600 {

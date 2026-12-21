@@ -56,7 +56,7 @@ package enum Tune: String, CaseIterable {
         terrainBend, terrainSaddle, terrainTwist, terrainWaves, terrainPulls, shapeProportions,
         bodyThrow,
         edgeBand, boundOutline, fineStructure, focalShell, filaments, swimmers, swimmersFeel,
-        swimmersJoin
+        swimmersJoin, swimmerMusic
     case selfStir, orbPairing, orbFade, lookEase, lookBlend,
         monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
@@ -576,6 +576,9 @@ package enum Tune: String, CaseIterable {
         // How hard the swimmers are drawn onto the body's dense parts and carried by them
         // (ADR 0464); 0 is ADR 0440's swimmers.
         case .swimmersJoin: Self.number("Swimmers join", .look, 0...1, 1)
+        // How far the swimmers take the body's flow and spin and the drums' pushes, at a
+        // strength the director draws per look (ADR 0497); 0 is ADR 0464's swimmers.
+        case .swimmerMusic: Self.number("Swimmers in music", .look, 0...1, 1)
         // How much of the light the focal shell takes, which the director scales by the
         // music and the look and pulls into focus on a phrase or a bar (ADR 0417).
         case .focalShell: Self.number("Focal shell", .look, 0...1, 1)

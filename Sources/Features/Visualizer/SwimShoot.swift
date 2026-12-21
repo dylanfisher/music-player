@@ -69,6 +69,7 @@ extension FlockRenderer {
             uniforms.swimFeel = SIMD4(min(swimmers.feel, 1), thrown.x, thrown.y, thrown.z)
         }
         uniforms.swimJoin = SIMD4(min(swimmers.join, 1), swimmers.shapeSeed, 0, 0)
+        uniforms.swimMusic = SIMD4(min(swimmers.music, 1), min(swimmers.musicDrums, 1), 0, 0)
         // The snare's throw of the swimmers alone leaves the body be.
         if swimmers.snare == .swimmers {
             (uniforms.snare, uniforms.snareWay, uniforms.snareAxis) = (.zero, .zero, .zero)

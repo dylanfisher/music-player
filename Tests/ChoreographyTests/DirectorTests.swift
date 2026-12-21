@@ -279,7 +279,7 @@ import Testing
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both. The new levers'
         // default of 1 (ADR 0483) adds no row: the director moves its rows at any default.
-        #expect(moved.count == 58 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 59 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range

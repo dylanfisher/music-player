@@ -130,8 +130,9 @@ extension TuningValues {
     /// (ADR 0467), Density Drag (ADR 0477), the answers' budget (ADR 0482), the edge's hold
     /// (ADR 0484) and the drums' verbs (ADR 0487), the swimmer showing and its wider floor
     /// (ADR 0488), the break's density (ADR 0489), the escaping strands (ADR 0490), the
-    /// edge's patches (ADR 0491) and the mingle's patches (ADR 0495) left out while they are
-    /// 0, so a run with them off spells what it did before they were added.
+    /// edge's patches (ADR 0491), the mingle's patches (ADR 0495) and the swimmers in music
+    /// (ADR 0497) left out while they are 0, so a run with them off spells what it did before
+    /// they were added.
     static func text(of direction: Direction) -> String {
         String(describing: direction).replacing(/Set\(\[([^\]]*)\]\)/) { match in
             "Set([" + match.1.split(separator: ", ").sorted().joined(separator: ", ") + "])"
@@ -161,6 +162,7 @@ extension TuningValues {
             .replacing(/, localOrder: [-0-9.e]+/, with: "")
             // The swimmers' shapes' seed reaches nothing under Swimmers Join at 0 (ADR 0478).
             .replacing(/, shapeSeed: [-0-9.e]+/, with: "")
+            .replacing(", music: 0.0, musicDrums: 0.0)", with: ")")
     }
 
     /// At Part Share 0 the director's output over a seeded run, with the map and without, is
@@ -184,6 +186,7 @@ extension TuningValues {
         base[.mingleLength] = 0
         base[.minglePatches] = 0
         base[.mingleHold] = 0
+        base[.swimmerMusic] = 0
         for map in [Self.hard.map, nil] {
             let frames = DirectorTests.run(
                 seconds: 90, base: base, director: Director(seed: 5), map: map,
