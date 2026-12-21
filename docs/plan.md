@@ -1318,8 +1318,8 @@ detectors); and one `./scripts/check --changed` on the merged tree. Dropped unle
 looks wrong: named mutation runs, a test per behaviour, blind judges, strips at 2,000,000 and
 the tables of measures, an ADR for a decision that is obvious, a soak after every landing (one
 a batch). A builder hands back within about 90 minutes; how many build at once is under
-"Features first" below. Not changed: exact-match tests, soak bounds, and existing tests, which a builder reports
-and doesn't delete; whether a broken test of emergent behaviour may go is the owner's to say.
+"Features first" below. Not changed: exact-match tests, soak bounds, and existing tests,
+which a builder reports and doesn't delete; whether a broken test of emergent behaviour may go is the owner's to say.
 
 **Land at 80%** (the owner, 2026-12-19): "prioritize landing features and not getting stuck in
 endless testing and perfecting of matching screenshots when all we need is a feature that is
