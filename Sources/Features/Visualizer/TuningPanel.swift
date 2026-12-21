@@ -215,7 +215,6 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
         items += TestScene.allCases.map { scene in
             (scene.title, { [weak self] in self?.model.load(scene) })
         }
-        items += [nil, (NewLevers.title, { [weak self] in self?.model.raiseNewLevers() })]
         actions.addItem(withTitle: "Actions")
         for item in items {
             guard let (title, handler) = item else {

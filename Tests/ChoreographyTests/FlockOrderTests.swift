@@ -76,6 +76,7 @@ import Testing
         #expect(FlockOrder.localOrder(panel: 0, directed: -1.5, lever: 1) == -1.5)
         var base = TuningValues()
         base[.localOrder] = 0.4
+        base[.flockOrder] = 0
         var direction = Direction(base: base)
         direction.swarm.localOrder = -1.5
         direction.setSwarmValues(base: base, speciesAllowed: true)

@@ -20,6 +20,7 @@ import simd
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: count)
             renderer.tuning[.director] = 0
+            renderer.tuning.holdFlockLevers()
             for _ in 0..<240 {
                 try autoreleasepool {
                     var u = renderer.makeUniforms(

@@ -17,8 +17,6 @@ import Testing
         base[.edgeSwing] = 0.8
         base[.coilFamily] = 0.8
         base[.cameraPunch] = 0.04
-        base[.formVariety] = 0.5
-        base[.densityDrag] = 0.5
         return base
     }()
 

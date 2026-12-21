@@ -297,6 +297,9 @@ import simd
             let made = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: 20_000)
             made.tuning[.edgeBand] = band
+            // The band alone at the guard: the outline and Flock Order held at 0 (ADR 0483).
+            made.tuning[.boundOutline] = 0
+            made.tuning.holdFlockLevers()
             var shaping = AudioShaping()
             var most: Float = 0
             for batch in 0..<28 {

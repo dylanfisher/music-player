@@ -21,6 +21,7 @@ struct FormVarietyHash {
     {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 16384)
         made.tuning[.director] = 0
+        made.tuning[.formVariety] = 0
         made.tuning.silenceSwarm()
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         var line = "form variety hash \(formation):"

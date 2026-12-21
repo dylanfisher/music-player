@@ -83,6 +83,8 @@ package struct Swimmers {
     static let joinWander: Float = 0.15
     static let joinSeconds: Float = 53
     static let joinSalt: UInt32 = 0x0464_501E
+    /// The most of its span the join moves in a second, as the flash's level does.
+    static let joinEaseSpans = FlashTravel.easeSpans
 
     private(set) var draw = Draw.none
     /// Set by a measure to hold one draw whatever the look.
@@ -221,9 +223,13 @@ package struct Swimmers {
         frame.shootShare = draw.shootShare
         frame.feel = min(max(moment.feel, 0), 1)
         if dt > 0 { joinClock += dt }
-        frame.join = Self.join(
+        let join = Self.join(
             lever: moment.join, drive: moment.drive,
             wander: sin(2 * Float.pi * joinClock / Self.joinSeconds + joinPhase))
+        // Eased, so a new track's wander or the director's start doesn't step it (rule 4);
+        // the lever at 0 is 0 at once, as before the join.
+        let most = Self.joinEaseSpans * max(dt, 0)
+        frame.join = moment.join > 0 ? frame.join + min(max(join - frame.join, -most), most) : 0
     }
 
     /// Swimmers Join at `lever` on music at `drive`, with its wander at `wander`, -1 to 1:

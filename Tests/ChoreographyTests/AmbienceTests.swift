@@ -64,6 +64,8 @@ import simd
         var base = TuningValues()
         base[.intensityLight] = 0
         base[.barAccent] = 0
+        // The swell's light, another lift, held at 0 as these are (ADR 0483).
+        base[.swellAnswer] = 0
         var director = Director(seed: 3)
         director.startTrack(nil, seed: 3)
         var brightest: Float = 0

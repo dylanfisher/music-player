@@ -13,6 +13,27 @@ extension TuningValues {
     /// values at work with nothing else moving the flock.
     mutating func silenceSwarm() {
         for tune in SwarmRendererTests.swarm { self[tune] = 0 }
+        holdFlockLevers()
+    }
+
+    /// Density Drag and Flock Order at 0, as before they defaulted to 1 (ADR 0483), for a test
+    /// of something else that moves the flock, measured alone.
+    mutating func holdFlockLevers() {
+        self[.densityDrag] = 0
+        self[.flockOrder] = 0
+    }
+
+    /// Every lever that defaults to 1 since ADR 0483 at 0, for a test of another feature that
+    /// they all touch, measured alone.
+    mutating func holdNewLevers() {
+        for lever in [
+            Tune.flashTravel, .boundOutline, .swimmersJoin, .formVariety, .flockOrder,
+            .densityDrag, .pulseAnswer, .acidRise, .swellAnswer, .spaceAnswer, .crashAnswer,
+            .momentAnswer, .rhythmAnswer, .turnAnswer, .tomClapAnswer, .arcAnswer,
+            .entranceAnswer,
+        ] {
+            self[lever] = 0
+        }
     }
 }
 
@@ -208,6 +229,8 @@ extension TuningValues {
         // director picks.
         var tuning = TuningValues()
         tuning[.formation] = Double(Formation.allCases.firstIndex(of: .galaxy)!)
+        // Flock Order sets the noise in the jitter's place (ADR 0469): held at 0 here.
+        tuning.holdFlockLevers()
         made.tuning = tuning
         var shaping = AudioShaping()
         var made60: FlockUniforms?

@@ -10,9 +10,9 @@ import Testing
 @Suite(.largeStack) struct AnswerBudgetTests {
     static let dt: Float = 1.0 / 60
 
-    /// Every new lever at 1, as the owner runs them, Answer Budget at `budget`.
+    /// The defaults, every new lever at 1 (ADR 0483), Answer Budget at `budget`.
     static func base(_ budget: Double) -> TuningValues {
-        var base = NewLevers.values(over: TuningValues())
+        var base = TuningValues()
         base[.answerBudget] = budget
         return base
     }

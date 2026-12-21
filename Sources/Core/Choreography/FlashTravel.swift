@@ -36,8 +36,13 @@ package struct FlashTravel {
     static let wanderSeconds: Float = 47
     /// The snare's flash's size against the kick's.
     static let snareSize: Float = 0.8
+    /// The most of its span the level shown moves in a second, a third of the director's
+    /// fastest, so a new track's wander or the director's start doesn't step it (rule 4).
+    static let easeSpans: Float = Director.fastestSpans / 3
 
     private var seed: UInt32?
+    /// The level shown, eased toward each step's.
+    private var shown: Float = 0
     private var phase: Float = 0
     private var clock: Float = 0
 
@@ -77,6 +82,21 @@ package struct FlashTravel {
         guard size > 0 else { return Frame(level: level) }
         return Frame(level: level, size: size, fromSnare: !kicked && snared)
     }
+
+    /// `frame` with its level eased from the last one shown by at most `easeSpans` a second;
+    /// the lever at 0 gives no frame at once, as before the flash.
+    mutating func eased(_ frame: Frame, lever: Float, dt: Float) -> Frame {
+        guard lever > 0 else {
+            shown = 0
+            return .none
+        }
+        let most = Self.easeSpans * max(dt, 0)
+        shown += min(max(frame.level - shown, -most), most)
+        guard shown > 0 else { return .none }
+        var eased = frame
+        eased.level = shown
+        return eased
+    }
 }
 
 extension Director {
@@ -89,9 +109,11 @@ extension Director {
         base: TuningValues
     ) {
         heardSnare.flash.follow(seed: trackSeed)
-        direction.flash = heardSnare.flash.step(
-            lever: base.float(.flashTravel), calm: shown.calm, hardness: shown.hardness,
+        let lever = base.float(.flashTravel)
+        let aim = heardSnare.flash.step(
+            lever: lever, calm: shown.calm, hardness: shown.hardness,
             kicked: direction.kickWave > 0, snared: snared,
             hit: KickWave.size(strength: 1, kick: direction.kick, giveWay: giveWay), dt: dt)
+        direction.flash = heardSnare.flash.eased(aim, lever: lever, dt: dt)
     }
 }

@@ -113,11 +113,9 @@ struct SwellAnswerTests {
         #expect(both.light == acid.light && both.whiteHot == acid.whiteHot)
     }
 
-    /// Through the director, the panel's marker follows the swell at Swell Answer 1.
+    /// Through the director, the panel's marker follows the swell at Swell Answer's default, 1.
     @Test func theDirectorAnswersTheSwell() {
-        var base = TuningValues()
-        base[.swellAnswer] = 1
-        let frames = DirectorTests.run(seconds: 8, base: base, source: Self.pad)
+        let frames = DirectorTests.run(seconds: 8, base: TuningValues(), source: Self.pad)
         let marks = frames.map { $0.direction.value(of: .swellAnswer)! }
         #expect(marks.max()! > 0.3 && marks.first! == 0)
     }

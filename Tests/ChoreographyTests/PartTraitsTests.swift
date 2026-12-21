@@ -12,6 +12,20 @@ extension TuningValues {
         values[.partShare] = 0
         return values
     }
+
+    /// The seventeen levers that landed at 0 and default to 1 since 2026-12-20 (ADR 0483).
+    static let newLevers: [Tune] = [
+        .flashTravel, .boundOutline, .swimmersJoin, .formVariety, .flockOrder, .densityDrag,
+        .pulseAnswer, .acidRise, .swellAnswer, .spaceAnswer, .crashAnswer, .momentAnswer,
+        .rhythmAnswer, .turnAnswer, .tomClapAnswer, .arcAnswer, .entranceAnswer,
+    ]
+
+    /// These values with every new lever at 0, the picture before them.
+    var beforeNewLevers: TuningValues {
+        var values = self
+        for lever in Self.newLevers { values[lever] = 0 }
+        return values
+    }
 }
 
 /// The director's behaviour read from the part playing, mixed with the whole track's
@@ -138,8 +152,8 @@ extension TuningValues {
     @Test func atPartShareZeroTheDirectorIsAsBefore() {
         // FNV-1a over every tenth frame's direction as text, which spells each value exactly.
         var print: UInt64 = 0xcbf2_9ce4_8422_2325
-        var base = TuningValues()
-        base[.partShare] = 0
+        // The new levers at 0 too (ADR 0483): what the director did before them.
+        var base = TuningValues.trackOnly.beforeNewLevers
         // The budget of answers (ADR 0482) at 0 is as before too.
         base[.answerBudget] = 0
         base[.edgeHold] = 0

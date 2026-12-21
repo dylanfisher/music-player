@@ -127,11 +127,9 @@ struct CrashAnswerTests {
         #expect(swelling.hatSparkleLight > still.hatSparkleLight && swelling.crash > 0.5)
     }
 
-    /// Through the director, the panel's marker follows the crash at Crash Answer 1.
+    /// Through the director, the panel's marker follows the crash at Crash Answer's default, 1.
     @Test(.largeStack) func theDirectorAnswersTheCrash() {
-        var base = TuningValues()
-        base[.crashAnswer] = 1
-        let frames = DirectorTests.run(seconds: 3, base: base, source: Self.crash)
+        let frames = DirectorTests.run(seconds: 3, base: TuningValues(), source: Self.crash)
         let marks = frames.map { $0.direction.value(of: .crashAnswer)! }
         print("DBG marks", marks.max()!, frames.count, frames.prefix(3).map(\.time))
         #expect(marks.max()! > 0.5 && marks.first! == 0)

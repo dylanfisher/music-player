@@ -15,6 +15,7 @@ import Testing
 struct SwimmersJoinHash {
     @Test func hashThePositions() throws {
         let made = try SwimmersWiringTests.renderer()
+        made.tuning[.swimmersJoin] = 0
         let draw = Swimmers.Draw(
             share: 0.4, drums: 0.5, shootChance: 1, shootSize: 1, shootShare: 0.5)
         var line = "swimmers join hash:"

@@ -476,7 +476,16 @@ parts before it; the ADRs in `docs/decisions/` hold each decision. Item numbers 
 build order's, which commits and ADRs cite. The full gate last passed end to end at 0e06f3ce
 (2026-12-15). The last soak on `mbp2021` was at 125c14c9, with populations and round 5's three
 faults in: the kernel switch 5 of 5, `VisualizerTests` 476 with 5 known issues,
-`VisualizerCorpusTests` 110 of 110.
+`VisualizerCorpusTests` 110 of 110. Since 2026-12-20 the seventeen levers that landed at 0
+default to 1, the owner's decision (ADR 0483): Flash Travel, Bound Outline, Swimmers Join, Form
+Variety, Flock Order, Density Drag and the director's eleven answers; Populations, Local Order,
+the voice on the mix and the spectrum's split stay off, and Raise the New Levers is gone. Each
+still gives the old picture at 0. Flash Travel's level and Swimmers Join now ease at a third of
+the director's fastest, so a new track or the director's start doesn't step them. Left at the
+new defaults: `aBusyMainPartBreaksTheCellFoam` fails (foam 0.37 against 0.08; Flock Order
+alone 0.36, Density Drag alone 0.16), the cell-wall foam round 5 asked to lose; and
+`theBeatComingBackLiftsThePictureWithinABeat` (the kick 0.27 against 0.3), which passes with
+Answer Budget at 0: the budget, with the new answers on, holds the kick back as the beat returns.
 
 **What remains, in order.** Each entry can be built without the owner unless it says otherwise.
 The order puts what the owner has asked for most recently or most often first, then what costs
@@ -549,9 +558,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      117, 110 and 43 s are unchecked; the owner's next listen, or a corpus run, checks them.
 4. **Round 7's notes: less at once, and each answer its own** (the owner's snapshots of
    2026-12-20, noted below the list; approved that day). All seven were taken with every new
-   lever at 1, which the owner wants to keep: "i have all the new parameters dialed up to 1, which i
-   want to keep, but this scene should be a little bit more focused". So the cure is the
-   director's, not lower defaults. In this order:
+   lever at 1, now the default (ADR 0483), which the owner wants to keep: "i have all the new
+   parameters dialed up to 1, which i want to keep, but this scene should be a little bit more
+   focused". So the cure is the director's, not lower defaults. In this order:
    - **A budget of answers per part** (Wormhole 0:37, Skream 0:25, Shackleton 0:22 and 1:55).
      Every answer fires at once, all the time and over the whole body: at Skream 0:25 the kick
      reads 0.007 and the flash is at 0.91 and full size; at Wormhole 0:37, a lone kick in a
@@ -750,7 +759,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
       before it: the readiest signal for round 5's missed returns and mini drops inside a section.
       **Built (2026-12-20, ADR 0472), on generated maps only:** `SectionTurns`, a layer stepping
       0.2 over 2 bars or a bar's surprise 0.3 over its section's, no boundary within 2 bars,
-      answered behind Turn Answer (0): a thin-out loosens and dims the body to the next fill-in,
+      answered behind Turn Answer (1): a thin-out loosens and dims the body to the next fill-in,
       a fill-in swells as a small arrival; a fill-in a layer return takes is left to it. Left:
       287 to 302 s unchecked (corpus maps); a surprise's direction reads the saturating level;
       the Arrivals bullet below did not fall out of it.
@@ -758,7 +767,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
       with its rate, period, depth and confidence. Nothing reads them: a flock that pumps with the
       sidechain or wobbles with the bass.
       **Built (2026-12-20, ADR 0465), on generated maps only:** `PulseAnswer`, behind Pulse
-      Answer (0): the most confident stretch over 0.5 answers at its own rate and depth, a
+      Answer (1): the most confident stretch over 0.5 answers at its own rate and depth, a
       sidechain, gate or tremolo taking the breath over from the beat, a wobble or beating
       swinging the flow's strength. Left: the light pump on heard kicks keeps the beat's
       timing; a wobble moves the flow, not the bass's place; unchecked on real maps (how often
@@ -766,7 +775,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    3. The acid line, live: `SynthFeatures.acidFrequency` and `acidSweepVelocity` (only
       `acidResonance` is read), and the sweep's extent, cycle, prominence and bass pitch
       (`SweepReading`): round 4's TB-303 rise.
-      **Built (2026-12-20, ADR 0465):** `AcidRise`, behind Acid Rise (0): the light up to 1.4
+      **Built (2026-12-20, ADR 0465):** `AcidRise`, behind Acid Rise (1): the light up to 1.4
       times and the white-hot threshold down 0.15 as the filter's frequency rises, led by its
       sweep, while the resonance stands out. Left: `SweepReading`'s extent, cycle, prominence
       and bass pitch are still unread; no tightening of the body; unchecked on Alphawave 6:21.
@@ -774,7 +783,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
       roll or filter sweep only times a build's start, and a key or tempo change only weighs a
       section's event.
       **Built (2026-12-20, ADR 0473), on generated maps only:** `MomentAnswer`, behind Moment
-      Answer (0): the largest hit's kick throw and hit light at their ranges' tops with a kick
+      Answer (1): the largest hit's kick throw and hit light at their ranges' tops with a kick
       wave; the quietest point's slow, dim body for 2 s each side; a fill's partial snare
       throws on its beats and a kick wave on the next downbeat; a fake's held build order and
       held-back kick and light. Left: toms read live (none feed the fill, which follows its
@@ -784,7 +793,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
       two-step, tresillo, straight, no pulse) and its swing (internal): the camera's pattern and
       the pulse's shape per part, with item 31.
       **Built (2026-12-20, ADR 0474), on generated maps only:** `RhythmAnswer`, behind Rhythm
-      Answer (0): four on the floor and straight as before; half time's low pulse every second
+      Answer (1): four on the floor and straight as before; half time's low pulse every second
       period, its breath over twice the period and larger; a break's, two-step's and
       tresillo's low pulse on their pattern's places, off-grid ones at 0.6, off-beats late by
       the swing; no pulse lets the low pulse and the breath go. Left: the camera's pattern per
@@ -795,7 +804,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
       internal: for the cast and the looks. Reverb, dissonance, chord changes and loudness range
       are also queued on `spike/local-order`'s plan.
       **Built (2026-12-20, ADR 0476), on generated maps only:** `ArcAnswer`, behind Arc Answer
-      (0): the arc holds the drifted ranges' top and the takeovers back (a ramp until late, an
+      (1): the arc holds the drifted ranges' top and the takeovers back (a ramp until late, an
       arch away from its peak, terraces by the section), a plateau or drone dwells 1.6 times
       and drifts slower; dissonance leans the cast rough and the swarm's noise up; chord changes
       scale the contrast palette's share and the chord's hue bend; the loudness range scales
@@ -814,7 +823,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      **Built (2026-12-20, ADR 0479), on generated maps only:** `InstrumentEntrances`, keys,
      strings, horns, guitars, synth and crowd coming in (smoothed score 0.3, held 2 bars,
      standing 0.1 over the track's level) and going out, on bars, none within a bar of a
-     section, layer event, return or turn; answered behind Entrance Answer (0): 8 bars' lead,
+     section, layer event, return or turn; answered behind Entrance Answer (1): 8 bars' lead,
      the hue leaning to the family's, the glints and melody path lifted (strings and synth
      slow and broad), a swell on its bar; a crowd lightens the body. Left: unchecked on real
      maps (thresholds); no live note reading for guitars, horns or synth; not a `LeadVoice`
@@ -895,11 +904,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
       picture, so the ADR says what changed (rule 2) and the stills are judged before and
       after on a calm, a hard and two middle tracks; fog and lit share no worse. If streams
       everywhere read as drawn, stop here and keep the lever for the scenes alone.
-      Built as a lever, not the default (ADR 0469): Flock Order, 0 to 1, raises the alignment
-      toward 8 and sets the noise from the table times the mood's share, held to 0.6 to 1.6;
-      0 matches the tip bit for bit. At 1 the scene at the panel's alignment scores 0.48 from
-      0.16. Left: stills on a calm, a hard and two middle tracks, fog and lit share, frame time,
-      and the owner's try before it becomes the default.
+      Built as a lever (ADR 0469), default 1 (ADR 0483): Flock Order, 0 to 1, raises the
+      alignment toward 8 and sets the noise from the table times the mood's share, held to 0.6
+      to 1.6; 0 matches the tip bit for bit. At 1 the scene at the panel's alignment scores 0.48
+      from 0.16. Left: stills on a calm, a hard and two middle tracks, fog and lit share.
    4. **Order against the flow.** With the flow on, every cell reads as ordered. Try the
       cell's mean against the mean of a wider neighbourhood (a mip of the same grid, as
       Self-held reads), so a stream inside a current still counts; keep whichever measure
@@ -931,7 +939,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    particle, so clusters form and evaporate with no attraction; and a momentum grid that keeps
    a share of the last step's, so a hit leaves a current and a moving body a wake (a second
    atlas, and care with the splat's whole-number sums, ADR 0251).
-   Built, the first (ADR 0477): Density Drag, default 0, scales each particle's top and
+   Built, the first (ADR 0477): Density Drag, default 1, scales each particle's top and
    lowest speed by its cell's density, 1.5 times when sparse to 0.3 times when dense, in the
    steer kernel; the director raises it on hard music and in a drop. On generated hard music
    the sparse quarter's speed over the dense quarter's goes from 1.09 to 2.28, and the dense
@@ -963,7 +971,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      (ADR 0445) moves the push and stays at 0. Round 4's liked colour pulse that "starts
      white in the dense centre and radiates out to each particle naturally" (Resist 1:32) is
      the same idea: judge it there too.
-     Built: Flash Travel (ADR 0460), default 0, a light-only grid channel of its own and a
+     Built: Flash Travel (ADR 0460), default 1, a light-only grid channel of its own and a
      pass after the steer; on the generated kick track it reads as a faint whitening, so the
      owner's try live decides its strength and whether it becomes a default.
    - **The cell-wall foam** (four notes): render the four moments with Species Life at 0 and at
@@ -977,13 +985,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - **The synth swell answered** (Gravitational Arch 3:14): a directed tightening and
      brightening that follows the swell and loosens after it. It needs the brightness over a
      section from entry 18 as its reading.
-     Built: Swell Answer (ADR 0468), default 0: `SynthSwell` reads the swell live from the
+     Built: Swell Answer (ADR 0468), default 1: `SynthSwell` reads the swell live from the
      bands' mids, highs and centroid; light and white edge (shared with Acid Rise, the larger
      leads), saturation, the focal band and the orbs' pull follow it. Left: a try on 3:14 to
      set the strength and whether it becomes a default.
    - **Swimmers that belong to the forms**: pulled into a ring's band and carried by a ring's
      pass; then a per-swimmer shape drawn from its number.
-     Built: Swimmers Join (ADR 0464), default 0, in the swimmers' own kernel: drawn up the
+     Built: Swimmers Join (ADR 0464), default 1, in the swimmers' own kernel: drawn up the
      density's slope read a fifth of the radius round each swimmer, separation given up and
      the mean velocity round it taken on where the body is dense; at 262,144 particles the
      body's density at the swimmers rises from 0.59 to 0.72 of its own. Each swimmer's shape
@@ -1007,7 +1015,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    Beethoven 180 and 262 s and One More Time 178 s, with fog and lit share no worse. Don't
    redo the three Self-held tries on `bowl-fix` (a8be2a7a): they kept the rim or traded it
    for a dimmer halo.
-   Built: Bound Outline (ADR 0462), default 0, the earlier branch's outline driven by the
+   Built: Bound Outline (ADR 0462), default 1, the earlier branch's outline driven by the
    director on calm music, moved out of the steer kernel into a pass after it, whose 0
    matches the tip bit for bit on a GPU hash (the steer branch did not). Left: the
    owner's moments above, with fog and lit share, need the corpus, which a builder can't
@@ -1098,7 +1106,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
       per showing, "not uniform"; a ring taking its own hit ("each separate ring could be
       affected in different ways"); a lattice's bar width and length drawn per bar, "quite
       big or quite small". No spec from the owner is needed for these.
-      Built: Form Variety, default 0 (ADR 0467): per showing the rings' count, spacing,
+      Built: Form Variety, default 1 (ADR 0467): per showing the rings' count, spacing,
       radii, thickness and strength and the lattice's cell; each bar's width and length; a
       kick or a snare pushes one to three rings. Rings of squares, rectangles or short lines,
       and rings that answer a push mirrored, later (ADR 0478). Left: a ring's turn answered,
@@ -1124,19 +1132,19 @@ every landing, then leftovers by how much picture they buy, and the landing last
       and widening, read from how the live pan and width move. Nothing outside `Analysis`
       reads `reverbSeconds`, `dissonance`, `chordChangesPerBar` or `loudnessRangeDB` yet:
       start by wiring the reverb to how long trails and afterglow last.
-      Built: Space Answer (ADR 0471), default 0: the map's reverb, once per track, scales the
+      Built: Space Answer (ADR 0471), default 1: the map's reverb, once per track, scales the
       streaks, the slow trails' length and the speed trails end at, eased over a bar. Left:
       a reverb per section (the map holds one per track, and a stored field is a new shape);
       the hits' own afterglow (the renderer's fades); echoes; auto-pan and widening;
       `dissonance`, `chordChangesPerBar` and `loudnessRangeDB`, still unread.
     - More drum kinds: the crash and the cymbal swell (a long bright decay, a release),
       toms (pitched low hits, often in a fill), and the clap apart from the snare.
-      Built: Crash Answer (ADR 0471), default 0: `CymbalReading` reads a crash and a swell
+      Built: Crash Answer (ADR 0471), default 1: `CymbalReading` reads a crash and a swell
       live from the bands, the map's cymbal score a prior; light, white and a gentle build
       release follow the crash's decay, and a swell brightens the hats' sparkle. Left: a
       crash on a section's first beat isn't weighed; the release throws the whole body, not
       only its outer shell; unchecked on real tracks.
-      Built: Tom and Clap Answer (ADR 0475), default 0: `TomClapTracker` reads toms with
+      Built: Tom and Clap Answer (ADR 0475), default 1: `TomClapTracker` reads toms with
       their pitch step and claps by their flams, live; a tom throws pieces round with its
       pitch, a fill's beats giving way, and a clap lights the edges in place of the snare's
       scatter. Left: unchecked on real tracks (a plucked bass note may read as a tom); toms
@@ -1371,7 +1379,7 @@ the rest join the items named.
   then loosen on the down swell"). Round 1's quiet synth swell again; the brightness over a
   section, queued on `spike/local-order`, is the reading. The answer, a directed tightening
   and brightening that follows the swell and loosens after it, is new.
-  Built: Swell Answer (ADR 0468), default 0, read live; left: the owner's try on 3:14.
+  Built: Swell Answer (ADR 0468), default 1, read live; left: the owner's try on 3:14.
 - **Liked:** Shackleton 2:10 (2026-12-17, missed by round 4): "this use of space and hard
   edges, even though we are so zoomed in", the mirror in a drop, close, mostly black.
 

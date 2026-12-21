@@ -2,6 +2,8 @@
 
 - **Date:** 2026-12-20
 - **Status:** accepted, built off by default (Density drag 0) for the owner to try
+- **Default 1 since 2026-12-20**, the owner's decision
+  ([ADR 0483](0483-the-new-levers-default-to-1.md)); 0 still gives the old picture.
 
 ## Context
 

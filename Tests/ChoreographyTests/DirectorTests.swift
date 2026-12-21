@@ -268,11 +268,6 @@ import Testing
         base[.edgeSwing] = 0.8
         base[.coilFamily] = 0.8
         base[.cameraPunch] = 0.04
-        base[.flashTravel] = 1
-        base[.boundOutline] = 1
-        base[.swimmersJoin] = 1
-        base[.flockOrder] = 1
-        base[.densityDrag] = 0.5
         let parts = stride(from: 0.0, to: 300, by: 32).enumerated().map {
             SongPlanTests.Part(
                 start: $0.element, kind: $0.offset % 2 == 0 ? .main : .build, intensity: 0.9)
@@ -282,7 +277,8 @@ import Testing
             map: mapped ? SongPlanTests.map(duration: 300, parts) : nil, source: Self.pattern)
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
-        // Speed Spread is among the specs and the director's own values both.
+        // Speed Spread is among the specs and the director's own values both. The new levers'
+        // default of 1 (ADR 0483) adds no row: the director moves its rows at any default.
         #expect(moved.count == 53 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
@@ -309,15 +305,15 @@ import Testing
             // follows the level alone holds still. The tracers' share follows the track's pace
             // alone, so it holds through a track (ADR 0434). The populations move only with the
             // map's sound layers, which these maps don't have (ADR 0457). The bound's outline
-            // comes in only on calm music (ADR 0462). Pulse Answer and Acid Rise are off by
-            // default, and these maps have no pulses nor the pattern an acid line (ADR 0465).
-            // Form Variety is off by default (ADR 0467), and Swell Answer (ADR 0468) and
-            // Space Answer and Crash Answer (ADR 0471), and Moment Answer (ADR 0473), and
-            // Rhythm Answer (ADR 0474) and Turn Answer (ADR 0472), and Tom and Clap Answer
-            // (ADR 0475) and Arc Answer (ADR 0476) and Entrance Answer (ADR 0479). The answers'
-            // budget holds back only in a quiet part, and every part of these maps is intense
-            // (ADR 0482). With no map the pattern's live part never reads hard, so the edge's
-            // hold never starts (ADR 0484).
+            // comes in only on calm music (ADR 0462). These maps have no pulses nor the pattern
+            // an acid line (ADR 0465). The other answers, on by default since ADR 0483, answer
+            // what these maps and the pattern may lack, so they may hold still: Form Variety
+            // (ADR 0467), Swell Answer (ADR 0468), Space Answer and Crash Answer (ADR 0471),
+            // Moment Answer (ADR 0473), Rhythm Answer (ADR 0474), Turn Answer (ADR 0472), Tom
+            // and Clap Answer (ADR 0475), Arc Answer (ADR 0476), Entrance Answer (ADR 0479).
+            // The answers' budget holds back only in a quiet part, and every part of these maps
+            // is intense (ADR 0482). With no map the pattern's live part never reads hard, so
+            // the edge's hold never starts (ADR 0484).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
                 && tune != .boundOutline && tune != .pulseAnswer && tune != .acidRise

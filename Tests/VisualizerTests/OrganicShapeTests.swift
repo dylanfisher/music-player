@@ -987,6 +987,9 @@ import simd
             // the kernels' terms, not the camera: with the glide the kernels' known float
             // difference lands on loud-lit particles, 2 to 4 units on the mirror and tunnel.
             made.tuning[.cameraGlide] = 0
+            // So too Density Drag (ADR 0483): its speeds put the kernels' lights 2 units apart
+            // on the mirror and tunnel.
+            made.tuning.holdFlockLevers()
             made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
             made.steerUniforms = { u in
                 u.breath = SIMD4(0.8, 0.4, 0, 0)

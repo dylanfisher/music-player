@@ -58,6 +58,7 @@ import simd
     ) throws -> Run {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: particles)
         made.tuning.silenceSwarm()
+        made.tuning.holdNewLevers()
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         made.tuning[.pianoAnswers] = kind == nil ? 0 : 1
         made.follow(track: VisualizedTrack(title: "piano", artist: nil, genre: nil), seed: 1)

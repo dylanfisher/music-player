@@ -2,6 +2,9 @@
 
 - **Date:** 2026-12-20
 - **Status:** accepted, built off by default (Local order 0, Flock order 0) for the owner to try
+- **Flock Order's default 1 since 2026-12-20**, the owner's decision
+  ([ADR 0483](0483-the-new-levers-default-to-1.md)); 0 still gives the old picture, and Local
+  Order stays 0.
 
 ## Context
 

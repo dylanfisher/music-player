@@ -11,8 +11,11 @@ import Testing
     /// the lever doesn't reach the uniforms or the table no longer finds the transition.
     @Test func flockOrderPutsTheSceneAtItsTransition() throws {
         let alignment = Tune.alignment.defaultValue
-        let before = try FlockOrderMeasure.order(.flock, [.alignment: alignment])
-        let at = try FlockOrderMeasure.order(.flock, [.alignment: alignment, .flockOrder: 1])
+        // Density Drag, another feature, held at 0 (ADR 0483); Flock Order's 0 set, not assumed.
+        let before = try FlockOrderMeasure.order(
+            .flock, [.alignment: alignment, .flockOrder: 0, .densityDrag: 0])
+        let at = try FlockOrderMeasure.order(
+            .flock, [.alignment: alignment, .flockOrder: 1, .densityDrag: 0])
         #expect((0.35...0.8).contains(at.cells), "\(at)")
         #expect(at.spread > before.spread, "\(at) against \(before)")
     }

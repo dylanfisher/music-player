@@ -221,10 +221,10 @@ package enum Tune: String, CaseIterable {
         // How far the flock is put at its transition between a stream and a boil, the
         // alignment raised and the noise set from `FlockTransition` (`FlockOrder`); the
         // director then moves Local Order by the part. 0 is the flock as before.
-        case .flockOrder: Self.number("Flock order", .flock, 0...1, 0)
+        case .flockOrder: Self.number("Flock order", .flock, 0...1, 1)
         // How far each particle's top and lowest speed follow the density round it, so a dense
         // body moves slowly and a lone particle flies (`DensityDrag`); 0 is the flock as before.
-        case .densityDrag: Self.number("Density drag", .flock, 0...1, 0)
+        case .densityDrag: Self.number("Density drag", .flock, 0...1, 1)
         case .topSpeed: Self.number("Top speed", .flock, 0.05...2, 0.45, "u/s")
         case .lowestSpeed: Self.number("Lowest speed", .flock, 0...1, 0.15, "u/s")
         // The soft limits' highest ceiling, times the top speed, and the speed the fast few's
@@ -348,7 +348,7 @@ package enum Tune: String, CaseIterable {
         case .hitTravelSpeed: Self.number("Hit speed", .events, 0.25...6, 3, "widths/beat")
         // A light on each answered kick and snare that spreads from the densest cell near it
         // through the dense cells, fading as it goes (ADR 0460); 0 lights none, as before.
-        case .flashTravel: Self.number("Flash travel", .events, 0...1, 0)
+        case .flashTravel: Self.number("Flash travel", .events, 0...1, 1)
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
         // Toward white, so a hit shows where the flock is already as bright as SDR goes.
@@ -434,37 +434,37 @@ package enum Tune: String, CaseIterable {
         case .partShare: Self.number("Part share", .director, 0...1, 0.35)
         // How much the flock answers the map's pulse stretches, sidechain to a Reese bass's
         // beating, at their own rate (ADR 0465); 0 leaves them unanswered.
-        case .pulseAnswer: Self.number("Pulse answer", .director, 0...1, 0)
+        case .pulseAnswer: Self.number("Pulse answer", .director, 0...1, 1)
         // How much an acid line's opening filter brightens the flock and hardens its white
         // edge (ADR 0465); 0 leaves the light alone.
-        case .acidRise: Self.number("Acid rise", .director, 0...1, 0)
+        case .acidRise: Self.number("Acid rise", .director, 0...1, 1)
         // How much a synth swell brightens, saturates and hardens the flock as it rises
         // (ADR 0468); 0 leaves it unanswered.
-        case .swellAnswer: Self.number("Swell answer", .director, 0...1, 0)
+        case .swellAnswer: Self.number("Swell answer", .director, 0...1, 1)
         // How much the track's reverb lengthens or shortens the trails (ADR 0471); 0 leaves
         // them alone.
-        case .spaceAnswer: Self.number("Space answer", .director, 0...1, 0)
+        case .spaceAnswer: Self.number("Space answer", .director, 0...1, 1)
         // How much a crash lights and lets out the flock and a cymbal swell lifts the hats'
         // sparkle (ADR 0471); 0 leaves them unanswered.
-        case .crashAnswer: Self.number("Crash answer", .director, 0...1, 0)
+        case .crashAnswer: Self.number("Crash answer", .director, 0...1, 1)
         // How much the map's largest hit, quietest point, fills and fake drops are answered
         // (ADR 0473); 0 leaves them unanswered.
-        case .momentAnswer: Self.number("Moment answer", .director, 0...1, 0)
+        case .momentAnswer: Self.number("Moment answer", .director, 0...1, 1)
         // How much the rhythm the map reads under each section shapes the background pulse
         // (ADR 0474); 0 leaves it on every beat.
-        case .rhythmAnswer: Self.number("Rhythm answer", .director, 0...1, 0)
+        case .rhythmAnswer: Self.number("Rhythm answer", .director, 0...1, 1)
         // How much a turn inside a section, a layer stepping down or up with no boundary,
         // loosens the flock or swells it (ADR 0472); 0 leaves turns unanswered.
-        case .turnAnswer: Self.number("Turn answer", .director, 0...1, 0)
+        case .turnAnswer: Self.number("Turn answer", .director, 0...1, 1)
         // How much a tom throws a piece of the body round with its pitch and a clap flicks
         // light over the body's edge (ADR 0475); 0 leaves them unanswered.
-        case .tomClapAnswer: Self.number("Tom and clap answer", .director, 0...1, 0)
+        case .tomClapAnswer: Self.number("Tom and clap answer", .director, 0...1, 1)
         // How much the track's arc, dissonance, chord changes and loudness range lean the
         // cast, the looks' pace, the color's and the dynamic rows (ADR 0476); 0 leaves them.
-        case .arcAnswer: Self.number("Arc answer", .director, 0...1, 0)
+        case .arcAnswer: Self.number("Arc answer", .director, 0...1, 1)
         // How much an instrument coming in, read from the map's sound names, takes the lead
         // for a few bars, and a crowd lightens the body (ADR 0479); 0 leaves them.
-        case .entranceAnswer: Self.number("Entrance answer", .director, 0...1, 0)
+        case .entranceAnswer: Self.number("Entrance answer", .director, 0...1, 1)
         // How much a quiet part holds its answers back to one lead, the light on a hit most
         // (ADR 0482); 0 lets every answer fire whole in every part.
         case .answerBudget: Self.number("Answer budget", .director, 0...1, 1)
@@ -542,7 +542,7 @@ package enum Tune: String, CaseIterable {
         case .edgeBand: Self.number("Edge band", .look, 0...1, 1)
         // How far a banded showing's bound leaves the sphere on calm music, elongated and
         // lobed, its band softening a slow flock too (`BoundOutline`); 0 is the old bound.
-        case .boundOutline: Self.number("Bound outline", .look, 0...1, 0)
+        case .boundOutline: Self.number("Bound outline", .look, 0...1, 1)
         // Past `FlockRenderer.grainCount` particles, how far the wander that thickens strands
         // and sheets shrinks with the count (ADR 0416); the director moves it a little.
         case .fineStructure: Self.number("Fine structure", .look, 0...1, 1)
@@ -557,7 +557,7 @@ package enum Tune: String, CaseIterable {
         case .swimmersFeel: Self.number("Swimmers feel the body", .look, 0...1, 1)
         // How hard the swimmers are drawn onto the body's dense parts and carried by them
         // (ADR 0464); 0 is ADR 0440's swimmers.
-        case .swimmersJoin: Self.number("Swimmers join", .look, 0...1, 0)
+        case .swimmersJoin: Self.number("Swimmers join", .look, 0...1, 1)
         // How much of the light the focal shell takes, which the director scales by the
         // music and the look and pulls into focus on a phrase or a bar (ADR 0417).
         case .focalShell: Self.number("Focal shell", .look, 0...1, 1)
@@ -574,7 +574,7 @@ package enum Tune: String, CaseIterable {
         case .ringSpread: Self.number("Ring spread", .look, 0...1, 0.5)
         // How far each showing's rings and lattice break from even, each ring taking its own
         // hits; 0 leaves them as they were (`FormVariety`).
-        case .formVariety: Self.number("Form variety", .look, 0...1, 0)
+        case .formVariety: Self.number("Form variety", .look, 0...1, 1)
         // How far the sheets, lattice, rings and columns are lit as the field forms are
         // (ADR 0298); the director moves it, most on hard music.
         case .formationLight: Self.number("Formation light", .look, 0...1, 0.8)
