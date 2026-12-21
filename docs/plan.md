@@ -1340,21 +1340,26 @@ want to prioritize landing features, not ceremony of tests". That afternoon a ch
 30 minutes where it takes 8, because three builders and a corpus measurement shared this Mac
 (load 40 to 93), and every branch ran the whole changed check and often a second run on
 `mbp2021` before it landed. From now on:
-- **One builder tests on this Mac and one on `mbp2021`, no more.** Each agent edits in its
-  worktree here; the second sends its builds and tests to `mbp2021` with `./scripts/remote`.
-  Nothing else heavy runs beside them: a corpus measurement, a perf run or a soak takes a
-  Mac's turn, it doesn't share it.
+- **All building is on this Mac; `mbp2021` tests in the background** (the owner, 2026-12-20:
+  "we do all building on this machine, and use mbp2021 just as performance testing, or some
+  other type of testing in the background when landing commits"). At most two builders at a
+  time here, each on targeted tests only, and nothing heavy beside them: the whole check, the
+  soak, a perf run and a corpus measurement go to `mbp2021`, or wait until no builder runs.
 - **A branch lands on targeted tests.** The builder runs format, typecheck and the suites it
   touched or added (`./scripts/test --filter`), plus the lever-at-0 hash where it changed a
   kernel or a pass. That is enough to land a feature behind its lever or a director-side
-  change. The whole `./scripts/check --changed` and the soak run once a batch, on the tip,
-  after three or four branches have landed; what they find is fixed forward on the tip.
+  change.
+- **After a landing, `mbp2021` checks the tip in the background**: the soak
+  (`./scripts/remote --send soak.sh … bash .build/soak.sh`), and every few landings the frame
+  time at 2,000,000 particles on its slower GPU, before against after. One job at a time
+  there; a landing made while one runs is covered by the next. Nothing waits for it: what it
+  finds is fixed forward on the tip, by the builder that caused it.
 - **A test that fails only beside other work doesn't hold a landing.** It gets one rerun
   alone; if it passes, the branch lands and the flake gets a line under "What builders keep
   rediscovering".
-- **Default-changing branches** still get the slow GPU tests (`hardTechnoStaysTight…`,
-  `eachShapeHasNoFog…`, `aSphereWithFixedOrbs…`, `theLitShareHolds…`) before they land, once,
-  on whichever Mac is free.
+- **Default-changing branches** land the same way; the background soak is what tells on
+  them (`hardTechnoStaysTight…`, `eachShapeHasNoFog…`, `aSphereWithFixedOrbs…`,
+  `theLitShareHolds…`), so the orchestrator reads each soak's result before the next batch.
 - **A commit is never chained behind a slow step.** Docs and test-only edits commit at once.
 - New levers default to 1 (the owner, 2026-12-20: "lets set levers to 1 as the default, and
   we will continue refining the behavior as we move forward"); 0 still gives the old picture.
@@ -1369,8 +1374,7 @@ that night 14 commits went 11 h without one, and one of them had broken
 
 **Who works where.** The owner runs `./scripts/dev` from the main checkout, so every builder
 works in a worktree of its own and the orchestrator fast-forwards or cherry-picks onto the
-phase branch, never rewriting it. At most one job at a time on `mbp2021`, its builder's
-tests or the batch's soak. A fix goes back to
+phase branch, never rewriting it. At most one job at a time on `mbp2021`. A fix goes back to
 the agent that built the part, with its context. `.git/hooks/pre-commit` links to
 `scripts/pre-commit`, so every worktree's commits run format, surface and dupes on what is
 staged. A commit that changes what the director reads, decides or answers updates
