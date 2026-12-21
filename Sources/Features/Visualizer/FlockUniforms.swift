@@ -430,4 +430,9 @@ struct FlockUniforms {
         SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero,
         SIMD4<Float>.zero, SIMD4<Float>.zero
     )
+    /// Edge Patches (ADR 0491, `EdgePatchShaders.uniforms`): x the lever, y each cap's edge, z
+    /// the mask's least, w the warp's phase; the caps' centres and strengths. All 0 for a hit
+    /// that pushes the whole outline, as before.
+    var edgePatch = SIMD4<Float>.zero
+    var edgePatchWays = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
 }

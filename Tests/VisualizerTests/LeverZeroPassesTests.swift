@@ -6,13 +6,15 @@ import Testing
 
 /// The passes after the steer cost nothing with their levers at 0, which default to 1 since
 /// 2026-12-20 (ADR 0483): with the director on over hard music, no step encodes the flash's
-/// field, the bound's outline or the forms' variety, the swimmers' step reads no join and the
-/// steer no current. Fails if one of them runs at its lever's 0, as a pass, a texture or a
+/// field, the bound's outline or the forms' variety, the swimmers' step reads no join, and the
+/// steer reads no current and no edge patches (ADR 0491). Fails if one of them runs at its lever's 0, as a pass, a texture or a
 /// branch taken.
 @Suite(.largeStack) struct LeverZeroPassesTests {
     @Test func noPassRunsForALeverAtZero() throws {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
-        for lever in [Tune.flashTravel, .boundOutline, .formVariety, .swimmersJoin, .flockOrder] {
+        for lever in [
+            Tune.flashTravel, .boundOutline, .formVariety, .swimmersJoin, .flockOrder, .edgePatches,
+        ] {
             made.tuning[lever] = 0
         }
         var shaping = AudioShaping()
@@ -30,6 +32,7 @@ import Testing
             #expect(!made.formVariety.runs(step), "frame \(frame)")
             #expect(step.swimJoin.x == 0, "frame \(frame)")
             #expect(step.localOrder.y == 0, "frame \(frame)")
+            #expect(step.edgePatch == .zero, "frame \(frame)")
             steps += 1
             commands.waitUntilCompleted()
         }

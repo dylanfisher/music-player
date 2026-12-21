@@ -610,6 +610,16 @@ every landing, then leftovers by how much picture they buy, and the landing last
      Hardness 2.37. First find what draws the spray (edge band, burst shock, or the harder
      kick from entry 8); then let it take seeded patches of the boundary at varied strengths,
      the whole outline only in short bursts on fast hard music.
+     **Built (2026-12-20, ADR 0491):** the cause: a hit's light lifts each struck particle's
+     top speed by Hit Speed (near 7 times), the low onset's shock (times Kick Hardness) and the
+     kick's wave, thump and throw push every direction alike, and the edge band stops each
+     particle at a radius of its own, the ragged spray. `EdgePatches`, behind Edge Patches (1):
+     a pass after the steer takes back the hit's pushes and lift outside four soft, warped caps
+     over the directions from the bound's centre, each 0.3 to 1 strong, 0.1 of it outside them,
+     drawn again on each kick (or beat) from the track's seed; they cover a third of the edge,
+     eased to the whole outline for one bar in about three in ten in a hard part at 125 BPM and
+     up. At 0 the pass doesn't run. Left: unjudged on Shackleton 1:55; Acid Rise's edge
+     roughening (entry 4a) can now drive these patches.
    - **Light that doesn't draw the formation** (Shackleton 1:26: "it doesn't look good when
      light hits in a way that looks like a 2d drawing"). The look had just cut to the galaxy
      in 0.43 s, on a burst, with light at 4.7, and the light traced its arms as a flat swirl.

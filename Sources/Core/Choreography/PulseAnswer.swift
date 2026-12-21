@@ -133,6 +133,7 @@ extension Director {
         stepEntrances(&direction, at: position, base, dt)
         stepBreaks(&direction, features, base, dt)
         stepEdgeHold(&direction, at: position, base, dt)
+        stepEdgePatches(&direction, features, at: position, base, dt)
         stepSwimmerShowing(&direction, at: position, base, dt)
         stepEscapeStrands(&direction, at: position, base, dt)
         stepBudget(&direction, at: position, base, dt)

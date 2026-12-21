@@ -199,6 +199,10 @@ package struct Direction: Equatable {
     var breakIntensity: Float = 0
     /// The strands escaping far out now (ADR 0490), each weight 0 for none.
     package var escapeStrands = EscapeStrands.Frame()
+    /// The share of the edge a hit pushes now (ADR 0491), and the seed its patches are drawn
+    /// from, new on each kick; both 0 at Edge Patches 0.
+    package var edgePatches: Float = 0
+    package var edgePatchSeed: UInt32 = 0
     /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
     /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
     var pulsePeriod = 1
@@ -256,6 +260,8 @@ package struct Direction: Equatable {
         heat = base.float(.heat)
         trailSpeed = base.float(.trailSpeed)
         tailFade = base.float(.tailFade)
+        // The edge's patches start at their usual share, as the director's first step gives it.
+        edgePatches = base.float(.edgePatches) > 0 ? EdgePatches.share : 0
         ambience.trailShare = base.float(.slowTrails)
         ambience.trailSeconds = base.float(.slowTrailSeconds)
         ambience.darkShare = base.float(.darkTrails)
@@ -335,6 +341,7 @@ package struct Direction: Equatable {
         case .swimmerShowings: swimmerShowing
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight
+        case .edgePatches: edgePatches
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

@@ -112,6 +112,11 @@ extension Tune {
             "How often, how far and how hard a look pulls two or three thin strands of particles "
                 + "far out of the body, all on one side at uneven lengths, likelier on loud parts. "
                 + "They grow in over a bar or two, hold, and fall back; 0 draws none."
+        case .edgePatches:
+            "How far a hit throws out only a few soft patches of the flock's edge, each at its "
+                + "own strength and new on each kick, about a third of the edge. Fast, hard music "
+                + "takes the whole edge for a bar now and then; 0 throws the whole edge on every "
+                + "hit."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

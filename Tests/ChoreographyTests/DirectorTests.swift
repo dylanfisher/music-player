@@ -279,7 +279,7 @@ import Testing
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both. The new levers'
         // default of 1 (ADR 0483) adds no row: the director moves its rows at any default.
-        #expect(moved.count == 57 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 58 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -316,7 +316,8 @@ import Testing
             // the edge's hold never starts (ADR 0484). The drums' verbs' marker moves only for a
             // drum on a lasting verb, and the pattern's only hits are its kicks, whose verb may
             // be light or the burst (ADR 0487). The pattern carries no drums tracker's reading,
-            // so the break's density stays 0 (ADR 0489).
+            // so the break's density stays 0 (ADR 0489). The edge's patches hold a third of the
+            // edge but in a hard part at 125 BPM and up, which these maps may lack (ADR 0491).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
                 && tune != .boundOutline && tune != .pulseAnswer && tune != .acidRise
@@ -326,7 +327,7 @@ import Testing
                 && tune != .entranceAnswer && !(mapped && tune == .answerBudget)
                 && !(!mapped && tune == .edgeHold)
                 && tune != .drumVerbs
-                && tune != .breakIntensity
+                && tune != .breakIntensity && tune != .edgePatches
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

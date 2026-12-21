@@ -425,6 +425,9 @@ extension FlockRenderer {
         uniforms.densityDrag.x =
             t.float(.densityDrag)
             * (1 - SwarmPhysics.foamShare(species: (direction?.swarm ?? swarm).species))
+        (uniforms.edgePatch, uniforms.edgePatchWays) = EdgePatchShaders.uniforms(
+            lever: direction == nil ? 0 : base.float(.edgePatches),
+            share: direction?.edgePatches ?? 0, seed: direction?.edgePatchSeed ?? 0)
         (uniforms.outline, uniforms.outlineShape, uniforms.outlineLobes) =
             BoundOutlineShaders.uniforms(shownBody.outline)
         uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base, scatter: scatter)

@@ -58,7 +58,7 @@ package struct Director {
     var riffSteps = RiffSteps()
     /// The kick the drums tracker hears, which the wave and the low pulse follow (ADR 0286).
     var heardKick = HeardKick()
-    var heardSnare = HeardSnare()
+    var heardSnare = HeardSnare(), edgePatches = EdgePatches()
     var heardHat = HeardHat(), answerBudget = AnswerBudget(), edgeHold = EdgeHold()
     var focalShell = FocalShell(), entranceAnswer = EntranceAnswer(), breaks = BreakIntensity()
     var rise = Eased(0), swimmerShowing = SwimmerShowing(), escapeStrands = EscapeStrands()

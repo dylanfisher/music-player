@@ -39,6 +39,8 @@ final class FlockPipelines: @unchecked Sendable {
     let formVarietyPipeline: MTLComputePipelineState
     /// The bound's outline after the steer (`BoundOutlineShaders`, ADR 0462).
     let outlinePipeline: MTLComputePipelineState
+    /// A hit's push in patches after the steer (`EdgePatchShaders`, ADR 0491).
+    let edgePatchPipeline: MTLComputePipelineState
     let sort: ParticleSort.Pipelines
     let splat: GridSplat.Pipelines
     let swarm: SwarmGrid.Pipelines
@@ -252,6 +254,8 @@ final class FlockPipelines: @unchecked Sendable {
             function: try function("formVarietyParticles"))
         outlinePipeline = try device.makeComputePipelineState(
             function: try function("outlineParticles"))
+        edgePatchPipeline = try device.makeComputePipelineState(
+            function: try function("edgePatchParticles"))
         sort = try ParticleSort.Pipelines(device: device, library: library)
         splat = try GridSplat.Pipelines(device: device, library: library)
         swarm = try SwarmGrid.Pipelines(device: device, library: library)
