@@ -386,7 +386,8 @@ struct FlockUniforms {
     /// (`KickTravel.waveSlots`); the wave a slot carries passes each particle with its front.
     var kickFront = SIMD4<Float>(repeating: -1)
     /// The lattice's and the columns' strands and the rings' stack: x Strand Length
-    /// (`StrandLength`), y Ring Spread; 0 leaves them as they were. zw unused.
+    /// (`StrandLength`), y Ring Spread; 0 leaves them as they were. z a tracer showing's tint
+    /// and w its hue, -1 for white (ADR 0500, `FlockTracerShaders.tint`); 0 for none.
     var lines = SIMD4<Float>.zero
     /// The flock's hold on itself (item 27, slice 2, `SelfHeld.uniform`): x Self-held's share,
     /// which the bound gives way by, y the level of the hold's field the steer pass reads;

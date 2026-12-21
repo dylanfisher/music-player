@@ -149,7 +149,7 @@ extension FlockShaders {
             }
             out.head = head;
             out.tail = tail;
-            out.color = half3(float3(lights[id].rgb)
+            out.color = half3(float3(tracerTint(lights[id].rgb, stored.w, u))
                               * (u.look.x * scale.light / pixelsLit(head, tail, out.still, u)));
         #if \(accentMacro)
             out.accent = accentOf(out.color, lights[id].a, u);

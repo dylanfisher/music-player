@@ -205,6 +205,8 @@ package struct Direction: Equatable {
     package var edgePatchSeed: UInt32 = 0
     /// The rifts a piano's or a lead's notes open now (ADR 0499), none at Rift Punches 0.
     package var riftPunches = RiftPunches.Frame()
+    /// The tracers as the look now (ADR 0500), `share` 0 for none.
+    package var tracerShowing = TracerShowing.Frame()
     /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
     /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
     var pulsePeriod = 1
@@ -345,6 +347,7 @@ package struct Direction: Equatable {
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight
         case .edgePatches: edgePatches
+        case .tracerShowings: tracerShowing.share
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

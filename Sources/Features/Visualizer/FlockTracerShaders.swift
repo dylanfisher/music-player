@@ -36,15 +36,37 @@ enum FlockTracerShaders {
             return out;
         }
 
+        // A tracer's light `light` in a tracer showing (ADR 0500): toward the showing's tint by
+        // `u.lines.z`, at its own brightest channel, the hue `u.lines.w` or white below 0. With
+        // no tint, the light as it is.
+        static half3 tracerTint(half3 light, float number, constant FlockUniforms &u) {
+            if (u.lines.z <= 0.0 || u.tracers.x >= 1.0 || !isTracer(number, u)) return light;
+            float3 rgb = float3(light);
+            float brightest = max(rgb.r, max(rgb.g, rgb.b));
+            float3 tint = u.lines.w < 0.0 ? float3(1.0) : hueColor(u.lines.w, 1.0);
+            return half3(mix(rgb, tint * brightest, u.lines.z));
+        }
+
         """
 }
 
 extension FlockTracerShaders {
-    /// The uniform at a tracers' `share`; at 1, (1, 0, 1, 1), which draws every streak as
-    /// before.
-    static func uniform(share: Float) -> SIMD4<Float> {
+    /// The uniform at a tracers' `share`, a tracer showing's (ADR 0500) lengthening and light
+    /// on it; at 1, (1, 0, 1, 1), which draws every streak as before.
+    static func uniform(
+        share: Float, showing: TracerShowing.Frame = TracerShowing.Frame()
+    ) -> SIMD4<Float> {
         share >= 1
-            ? SIMD4(1, 0, 1, 1) : SIMD4(share, Tracers.sharpFrames, Tracers.longer, Tracers.light)
+            ? SIMD4(1, 0, 1, 1)
+            : SIMD4(
+                share, Tracers.sharpFrames, Tracers.longer * showing.longer,
+                Tracers.light * showing.light)
+    }
+
+    /// The tracer showing's tint for `lines.zw` (`tracerTint`): its share and its hue, -1 for
+    /// white; (0, 0) for none, which draws every tracer in its own color.
+    static func tint(_ showing: TracerShowing.Frame) -> SIMD2<Float> {
+        showing.tint > 0 ? SIMD2(showing.tint, showing.hue) : .zero
     }
 
     /// The share of the flock the slow trails (ADR 0248) are drawn for: the ambience's, no

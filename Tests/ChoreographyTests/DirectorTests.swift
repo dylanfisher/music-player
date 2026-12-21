@@ -279,7 +279,7 @@ import Testing
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both. The new levers'
         // default of 1 (ADR 0483) adds no row: the director moves its rows at any default.
-        #expect(moved.count == 59 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 60 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -318,6 +318,8 @@ import Testing
             // be light or the burst (ADR 0487). The pattern carries no drums tracker's reading,
             // so the break's density stays 0 (ADR 0489). The edge's patches hold a third of the
             // edge but in a hard part at 125 BPM and up, which these maps may lack (ADR 0491).
+            // A tracer showing comes on a tenth to a quarter of looks, so a run may have none
+            // (ADR 0500).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
                 && tune != .boundOutline && tune != .pulseAnswer && tune != .acidRise
@@ -327,7 +329,7 @@ import Testing
                 && tune != .entranceAnswer && !(mapped && tune == .answerBudget)
                 && !(!mapped && tune == .edgeHold)
                 && tune != .drumVerbs
-                && tune != .breakIntensity && tune != .edgePatches
+                && tune != .breakIntensity && tune != .edgePatches && tune != .tracerShowings
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

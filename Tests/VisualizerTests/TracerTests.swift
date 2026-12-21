@@ -91,4 +91,46 @@ import Testing
         }
         #expect(took < Self.ceiling, "took \(took)")
     }
+
+    /// A tracer showing's tint (ADR 0500) colors the tracers' lines: 20,000 particles with
+    /// the director on, held to 3% tracers in a whole showing, draw a redder frame tinted red
+    /// than tinted green, and a greener one tinted green. Mutation: `tracerTint` returning the
+    /// light as it is draws the two frames alike.
+    @Test func aShowingsTintColorsTheTracers() throws {
+        let took = try ContinuousClock().measure {
+            func shares(hue: Float) throws -> SIMD3<Float> {
+                let renderer = try FlockRenderer(
+                    device: FlockRenderer.systemDevice(), particleCount: 20_000)
+                renderer.tuning.silenceSwarm()
+                renderer.tuning[.trails] = 0
+                renderer.tuning[.slowTrails] = 0
+                renderer.tuning[.brightness] = Tune.brightness.range.lowerBound
+                renderer.directing = {
+                    $0.tracers = 0.03
+                    $0.tracerShowing = TracerShowing.Frame(
+                        share: 1, longer: 1, light: 1, tint: 1, hue: hue)
+                }
+                let target = try renderer.makeTarget(width: 640, height: 360)
+                let commands = try #require(renderer.makeCommandBuffer())
+                for _ in 0..<20 {
+                    renderer.encodeFrame(
+                        into: target, features: FlockRendererTests.loud, dt: 1.0 / 60,
+                        headroom: 1, on: commands)
+                }
+                commands.commit()
+                commands.waitUntilCompleted()
+                let pixels = try renderer.pixels(of: target)
+                var sum = SIMD3<Float>.zero
+                for pixel in 0..<640 * 360 {
+                    sum += SIMD3(pixels[4 * pixel], pixels[4 * pixel + 1], pixels[4 * pixel + 2])
+                }
+                return sum / max(sum.x + sum.y + sum.z, 1e-6)
+            }
+            let red = try shares(hue: 0)
+            let green = try shares(hue: 1.0 / 3)
+            #expect(red.x > green.x + 0.02, "red \(red), green \(green)")
+            #expect(green.y > red.y + 0.02, "red \(red), green \(green)")
+        }
+        #expect(took < Self.ceiling, "took \(took)")
+    }
 }

@@ -1003,6 +1003,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
    hue, the palette's, white) and length drawn per showing, more often on medium and fast
    music; monochrome likelier with them. Judge stills on Acid Schroeder 0:57 and a medium
    track.
+   Built: Tracer Showings, default 1 (ADR 0500, 2026-12-21). 10% of looks on calm music to
+   25% on fast become tracer showings: 0.05 to 3% of the flock as tracers, lines 1.5 to 3
+   times longer, a hue of their own, white or the palette's, the body 40 to 75% darker with
+   the lines' light kept, mono in half; eased over a bar and a half. Unjudged.
 4p. **Looking around from inside** (round 9, Lover's Acid 5:01: "the looking around from
    inside that was happening a few seconds before this was nice ... encourage that a bit
    more"). Raise the inside camera's share on the music where it showed (a calm part of a

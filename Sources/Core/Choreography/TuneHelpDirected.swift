@@ -118,6 +118,11 @@ extension Tune {
                 + "own strength and new on each kick, about a third of the edge. Fast, hard music "
                 + "takes the whole edge for a bar now and then; 0 throws the whole edge on every "
                 + "hit."
+        case .tracerShowings:
+            "How often a look makes the tracers the look, likelier on faster music: a few long "
+                + "lines, their count, length and color (a hue of their own, the palette's or "
+                + "white) drawn per look, over a dimmed body, often in monochrome. They ease in "
+                + "and out with the look; 0 leaves the tracers as they are."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

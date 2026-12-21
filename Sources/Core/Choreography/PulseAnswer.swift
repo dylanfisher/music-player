@@ -141,5 +141,6 @@ extension Director {
         stepRiftPunches(&direction, base, dt)
         stepBudget(&direction, at: position, base, dt)
         stepDrumVerbs(&direction, dt)
+        stepTracerShowing(&direction, base, dt)
     }
 }
