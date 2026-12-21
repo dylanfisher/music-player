@@ -8,11 +8,15 @@ extension FlockRenderer {
         let lever = t.float(.flockOrder)
         guard lever > 0 else { return }
         let swarm = direction?.swarm ?? self.swarm
+        // The cells look sets the low noise and the alignment its cells stream on (ADR 0275),
+        // which the transition's higher noise would undo: the lever gives way by its weight too.
+        let cells = min(max(direction?.look.shape.cells ?? 0, 0), 1)
+        let foam = SwarmPhysics.foamShare(species: swarm.species)
         (uniforms.steer.x, uniforms.order.x) = FlockOrder.lifted(
             alignment: uniforms.steer.x, multiplier: 1 + uniforms.order.y,
             noise: uniforms.order.x, share: swarm.noise, lever: lever,
             particles: particleCount, flow: uniforms.steer.w,
-            foam: SwarmPhysics.foamShare(species: swarm.species))
+            foam: 1 - (1 - foam) * (1 - cells))
         uniforms.localOrder.y = lever
     }
 }

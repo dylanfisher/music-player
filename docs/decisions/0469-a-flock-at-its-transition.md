@@ -71,3 +71,9 @@ he tries it, so the director leaves it fixed.
 - Measured with the director off, at Force Scale 1, on one Mac; the app's 2M tier reads the
   262,144 row. With the flow on, the cells read as ordered by the current, so the flow's rows
   are higher; order against the flow (entry 6, step 4) is ADR 0480.
+
+2026-12-21: at the new default the cells look's order read 0.52 in `hardTechnoStaysTight…`
+(the band is 0.6 to 0.95) and 0.66 now. The cells look sets a noise of 0.05 to 0.3 so each cell
+streams (ADR 0275), and the lever's transition noise is higher. The lever gives way by the cells
+look's weight, with the foam share (ADR 0470), so on the cells look it leaves the look's own
+noise and alignment.
