@@ -42,6 +42,10 @@ The flash's size is now the director's kick for the hit, given way as the wave i
 is a fix at the source, outside the lever: with Flash Travel at 0, the default before this
 batch, it changes nothing.
 
+2026-12-20: a burst (a drums return, the first kicks after a break) gives the kick the lead
+and its whole share at once, so the kick that follows isn't held back at the beat's return
+(`theBeatComingBackLiftsThePictureWithinABeat`: the kick rose 0.27 under its share of 0.3 to 1).
+
 ## Alternatives considered
 
 - **Lower defaults** — rejected: the owner wants every lever at 1; the cure is the director's.

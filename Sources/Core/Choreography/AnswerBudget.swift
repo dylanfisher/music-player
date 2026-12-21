@@ -62,9 +62,11 @@ struct AnswerBudget {
 
     /// Steps `dt` at a beat `beat` long, in a part of `energy` 0 to 1, in map section
     /// `section` (nil with none), each answer wanting `wants` (by `Answer`'s order, 0 for
-    /// none), under Answer Budget `lever`.
+    /// none), under Answer Budget `lever`. A beat `returns` (the director's burst on a drums
+    /// return) hands the kick the lead, whole at once: the kick that follows isn't held back.
     mutating func step(
-        energy: Float, wants: [Float], section: Int?, lever: Float, beat: Float, dt: Float
+        energy: Float, wants: [Float], section: Int?, lever: Float, beat: Float, dt: Float,
+        returns: Bool = false
     ) {
         guard lever > 0 || restraint > 0 || shares.contains(where: { $0 != 1 }) else { return }
         if dt > 0 {
@@ -72,6 +74,9 @@ struct AnswerBudget {
                 since[index] = wants[index] > Self.leastWant ? 0 : since[index] + dt
             }
         }
+        // The beat's return counts as the kick sounding, so it leads and the next frame's
+        // choice of lead doesn't take it back.
+        if returns, lever > 0 { since[Answer.kick.rawValue] = 0 }
         let held = Self.heldBars * Float(Director.barBeats) * beat
         func sounding(_ answer: Answer) -> Bool { since[answer.rawValue] <= held }
         // A lead whose driver falls silent holds until another sounds: a lull's kick leads
@@ -83,6 +88,7 @@ struct AnswerBudget {
                 ?? Self.textures.filter(sounding).max { wants[$0.rawValue] < wants[$1.rawValue] }
             lead = sounds ?? lead
         }
+        if returns, lever > 0 { shares[Answer.kick.rawValue] = 1 }
         let seconds = max(beat, Self.leastEaseSeconds)
         let open = TrackCharacter.smooth(energy, Self.opens)
         restraint += (lever * (1 - open) - restraint) * SongCues.share(dt, Self.restraintSeconds)
@@ -138,7 +144,8 @@ extension Director {
         let section = position.flatMap { position in plan.map { $0.map.section(at: position) } }
         answerBudget.step(
             energy: energy, wants: wants, section: section, lever: base.float(.answerBudget),
-            beat: clock.beatSeconds, dt: dt)
+            beat: clock.beatSeconds, dt: dt,
+            returns: direction.burst > 0)
         answerBudget.apply(to: &direction)
         direction.budget = answerBudget.restraint
     }
