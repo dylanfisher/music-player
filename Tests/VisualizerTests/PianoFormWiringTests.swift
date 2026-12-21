@@ -59,6 +59,12 @@ import simd
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: particles)
         made.tuning.silenceSwarm()
         made.tuning.holdNewLevers()
+        // The note's move is read against a run of the same body: Swimmer Showings, Escape
+        // Strands and Edge Patches (ADRs 0488, 0490, 0491) move the body's own particles, and
+        // together they carry the two runs apart as far as the note's move.
+        made.tuning[.swimmerShowings] = 0
+        made.tuning[.escapeStrands] = 0
+        made.tuning[.edgePatches] = 0
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         made.tuning[.pianoAnswers] = kind == nil ? 0 : 1
         made.follow(track: VisualizedTrack(title: "piano", artist: nil, genre: nil), seed: 1)
