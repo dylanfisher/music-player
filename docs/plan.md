@@ -861,11 +861,23 @@ every landing, then leftovers by how much picture they buy, and the landing last
      from torus to ribbons in the shadows palette at 0.91, `screenChanges` 2. Find what
      zeroed the light: the shadows palette's end of the mingle, the bright law, or the
      screen change. A test on that state that fails today.
+     Not found by reading (the snapshot's own numbers, against the aliasing one's): the light
+     (`directed.light` 15.7 in all three, so not the black's), the strobe, the mingle's ratios
+     (finite, edge 0.19), the palette (a dim blue, never 0), the escape strands (2 % of the
+     particles each). What is left: the density atlas held no density at all (`reach` nil,
+     `occupancyLight` eased to 1.0000029, so it held for 5 s or more), which no kernel read
+     explains; it needs the GPU, a mingle at 0.99 with strands out, on mbp2021.
    - **Aliasing in dense cells** (peakgabber 4:51: "weird color/shadows/aliasing ... in the
      dense cells in upper right"): the same mingle at 0.06, shadows palette. Likely one
      cause with the black frame; read them together.
    - **A jumpy camera** (peakgabber 2:47): cells to fountain, mingle at 0.05, orbit camera,
      1 frame dropped, so not the pacing. Read the camera's course over the mingle's start.
+     Found: `ShapeOrganic.advance` took the treatment's share (`amount`) on a straight ramp
+     over a second, from the first frame of the change, and the camera's distance, axis, follow
+     and turn were scaled by it, so a mingle's start, its form still a thousandth of the
+     picture (the snapshot: weight 0.001, `shapeOrganic.distance` 0.73 at 1.9 s), dived the
+     camera from full speed at once. The camera now reads that share eased (smoothstep), so it
+     starts from rest (`ShapeOrganicCameraTests.theCameraStartsFromRestAsAMingleStarts`).
    - **Frame drops**: 20 of 39 snapshots dropped 35 to 43 % of 240 frames, the visualizer's
      own GPU 8.6 to 8.9 ms against 8.3 ms at 120 Hz, the total 11 to 12.7 ms (another
      client about 3 ms); the rest ran 5 to 6 ms, as round 8 did. Bimodal across kernels

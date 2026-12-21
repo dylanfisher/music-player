@@ -334,6 +334,53 @@ import simd
         #expect(most.distance < 0.04 && most.axis < 0.02, "\(from) to \(to): \(most)")
     }
 
+    /// The camera's change in distance in each frame at 60 a second, for 2 s from the frame a
+    /// look of `to` takes the place of a look with no field form (cells), as a mingle starts:
+    /// the new form's weight in the mix is a thousandth and slow, so it shows nothing yet.
+    static func stepsAtAMinglesStart(to: Formation, seed: UInt32) -> [Float] {
+        let fps: Float = 60
+        var organic = ShapeOrganic(seed: seed)
+        // A sphere shown first, so the treatment has run, then cells, which it leaves alone.
+        organic.draw(for: .sphere)
+        let (shown, left) = (Int(2 * fps), Int(5 * fps))
+        var last: Float?
+        var steps: [Float] = []
+        for index in 0..<Int(7 * fps) {
+            let started = index >= left
+            if index == left { organic.draw(for: to) }
+            let weight = started ? 0.001 * Float(index - left) / fps : 0
+            let (from, kind): (Formation, Formation) =
+                index < shown ? (.sphere, .sphere) : (.cells, .cells)
+            let mix = ShapeMix(strongestOf: [
+                .init(kind: from.shapeKind, variant: 0, weight: 1 - weight),
+                .init(kind: to.shapeKind, variant: 0, weight: weight),
+            ])
+            let frame = organic.advance(
+                ShapeOrganicTests.moment(index, dt: 1 / fps), formation: started ? to : kind,
+                mix: mix)
+            let now = Self.distance(frame)
+            if let last, started { steps.append(abs(now - last)) }
+            last = now
+        }
+        return steps
+    }
+
+    /// A mingle's start moves the camera from rest, not at once: the look's form is not yet in
+    /// the picture (its weight a thousandth), so the first frame's change in distance is under
+    /// a twentieth of the largest in the next two seconds. At first the treatment's share
+    /// rose a frame's worth of a straight ramp, and the camera dived at full speed from the
+    /// first frame of the change (peakgabber 2:47, "weird jumpy camera movement").
+    @Test(arguments: [Formation.fountain, .helix, .sphere, .torus])
+    func theCameraStartsFromRestAsAMingleStarts(_ to: Formation) {
+        for seed in UInt32(1)...12 {
+            let steps = Self.stepsAtAMinglesStart(to: to, seed: seed)
+            let most = steps.max() ?? 0
+            #expect(
+                steps[0] <= 0.05 * most + 1e-5,
+                "\(to) seed \(seed): the first frame moves \(steps[0]) of at most \(most)")
+        }
+    }
+
     /// The camera's distance, sampled each second over 60 s of a sphere's showing on calm
     /// music, then a torus's, stepped at `fps`.
     static func path(fps: Float) -> [Float] {

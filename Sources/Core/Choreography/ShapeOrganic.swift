@@ -647,6 +647,10 @@ package struct ShapeOrganic {
         let stood = away * value(.offCenter) * (kind.organicWhole ? Self.wholeStand : 1)
         stand = started ? stand + (stood - stand) * SongCues.share(dt, Self.viewSeconds) : stood
         guard amount > 0 else { return .legacy }
+        // The camera takes the treatment's share eased, not on the straight ramp it comes in on:
+        // a ramp starts at full speed, and a look that mingles in (its form still a thousandth of
+        // the picture) dived the camera toward the form from the first frame of the change.
+        let framing = amount * amount * (3 - 2 * amount)
         // Only a form framed as a field form grows and stands off center, past the frame's
         // edges, by its weight in the mix: its strands keep black between them, where another
         // shape of places would fill the frame.
@@ -674,8 +678,8 @@ package struct ShapeOrganic {
             waves: TerrainBend.restWaves + amount * (terrain.waves - TerrainBend.restWaves),
             form: amount * proportions.offsets,
             size: sizeAim, formSize: framedSize,
-            distance: 1 + amount * (camera.x - 1), alongAxis: amount * camera.y,
-            formRadii: formRadii, follow: amount * fieldShare, turn: amount * turn,
+            distance: 1 + framing * (camera.x - 1), alongAxis: framing * camera.y,
+            formRadii: formRadii, follow: framing * fieldShare, turn: framing * turn,
             hardHold: amount * hardHold, held: held)
     }
 }
