@@ -108,11 +108,12 @@ import Testing
 
     /// Through the director on the test pattern: on one of the first four tracks' seeds some
     /// showing in five minutes becomes a swimmer showing, with the swimmers' share up there;
-    /// at Swimmer Showings 0 none does.
+    /// at Swimmer Showings 0 none does, nor at Swimmers 0, where no swimmer is out.
     @Test func theDirectorDrawsSwimmerShowings() throws {
-        func run(_ lever: Double, seed: UInt32) -> [DirectorTests.Frame] {
+        func run(_ lever: Double, seed: UInt32, swimmers: Double = 1) -> [DirectorTests.Frame] {
             var base = TuningValues()
             base[.swimmerShowings] = lever
+            base[.swimmers] = swimmers
             return DirectorTests.run(
                 seconds: 300, base: base, director: Director(seed: seed),
                 source: DirectorTests.pattern)
@@ -126,5 +127,9 @@ import Testing
         #expect(showings.allSatisfy { $0.direction.body.wider > 0.5 })
         #expect(on.contains { $0.direction.swimmerShowing == 0 })
         #expect(run(0, seed: seed).allSatisfy { $0.direction.swimmerShowing == 0 })
+        #expect(
+            run(1, seed: seed, swimmers: 0).allSatisfy {
+                $0.direction.swimmerShowing == 0 && $0.direction.swimmers.share == 0
+            })
     }
 }

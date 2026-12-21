@@ -21,8 +21,9 @@ widest, the whole ball; each showing's `nearer` and edge hardness only bring it 
 stream of the track's seed draws whether the showing is a swimmer showing: a chance of 0.1
 where the part suits it least up to 0.4 where it suits most, the suit half the swimmers' own
 quiet (`Swimmers.quiet`, calm and slow) and half how soft the part is played (`PartReading`'s
-share of the track's hardness), and a depth of 0.6 to 1. The lever scales the chance and the
-depth. In a swimmer showing, at its eased depth `s`:
+share of the track's hardness), and a depth of 0.6 to 1. The lever, times the panel's Swimmers,
+scales the chance and the depth, so Swimmers at 0 leaves no swimmers and no swimmer showing.
+In a swimmer showing, at its eased depth `s`:
 
 - the swimmers' share goes `s` of the way from the look's draw to the whole flock, so the
   cloud keeps `1 - s` of what it held, none at depth 1;

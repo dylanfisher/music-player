@@ -13,7 +13,8 @@ import Foundation
 /// A showing is likelier where the part suits it: quiet, slow music and a part played soft
 /// (`PartReading`). How far it goes eases in and out over the change of look, as the swimmers'
 /// own draw does, so nothing jumps, a new track's first look and the director's first frame
-/// included. Swimmer Showings scales the chance and the depth; at 0 the director is as before,
+/// included. Swimmer Showings times the panel's Swimmers scales the chance and the depth, so
+/// with no swimmers there is no swimmer showing; at 0 the director is as before,
 /// bit for bit. Values in, values out.
 struct SwimmerShowing {
     /// The chance a showing is a swimmer showing where the part suits it least and most.
@@ -108,12 +109,14 @@ extension Director {
         _ direction: inout Direction, at position: Double?, _ base: TuningValues, _ dt: Float
     ) {
         let part = PartReading(plan: plan, position: position, live: intensity.value)
+        // The panel's Swimmers at 0 means no swimmers at all, so no showing of them either.
+        let lever = base.float(.swimmerShowings) * base.float(.swimmers)
         swimmerShowing.step(
             changes: looks.changes, seed: trackSeed,
             suit: SwimmerShowing.suit(
                 calm: shown.calm, pace: shown.pace,
                 partHardness: part.hardness(of: shown.hardness)),
-            lever: base.float(.swimmerShowings), beat: clock.beatSeconds, dt: dt)
+            lever: lever, beat: clock.beatSeconds, dt: dt)
         swimmerShowing.apply(to: &direction.swimmers, &direction.body)
         direction.swimmerShowing = swimmerShowing.share
     }
