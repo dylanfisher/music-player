@@ -212,6 +212,9 @@ import simd
             let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 16384)
             made.tuning.silenceSwarm()
             made.tuning[.director] = 1
+            // The throw measured across the whole body: Edge Patches (ADR 0491) would take most
+            // of it back outside its patches.
+            made.tuning[.edgePatches] = 0
             made.tuning[.hitsTravel] = travels
             made.tuning[.hitTravelSpeed] = 1
             var first: Int?
