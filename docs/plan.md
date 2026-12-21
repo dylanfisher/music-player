@@ -607,14 +607,59 @@ every landing, then leftovers by how much picture they buy, and the landing last
      and slide along (rules 1 and 17, nothing drawn), the director letting one form now and
      then and dissolve again. The frame was a lattice with long straight streaks, the nearest
      thing the flock has now.
-   - **An answer is more than brighter** (the owner, 2026-12-20: "is there more we can be
-     doing with parameters like 'acid rise' so that its not just making it brighter/whiter?").
-     Acid Rise (ADR 0465) only multiplies the light and lowers the white-hot threshold. Give
-     it a verb of its own, by forces and colour: the turbulence grows finer and faster as the
-     filter opens and smooth and heavy as it closes; the resonance roughens the edge (the
-     jagged patches above); the hue moves with the cutoff in place of the white; and a strand
-     of the flock carries the line, its height the line's pitch, not the whole body. Then
-     the same pass over Swell Answer and the others that answer mostly by light.
+   - **An answer is more than brighter**: entries 4a to 4d, next.
+4a. **Acid Rise gets verbs of its own** (the owner, 2026-12-20: "is there more we can be
+   doing with parameters like 'acid rise' so that its not just making it brighter/whiter?").
+   Acid Rise (ADR 0465) only multiplies the light by up to 1.4 and lowers the white-hot
+   threshold. An opening filter is a change of texture, not of loudness. All four, by forces
+   and colour (rules 7 and 17, nothing drawn), under the one lever, 0 as before:
+   - **Texture.** The turbulence grows finer and faster as the filter opens, smooth and
+     heavy as it closes.
+   - **Edge.** The resonance roughens the flock's edge, through entry 4's jagged patches.
+   - **Hue in place of white.** The hue moves with the cutoff, cool closed to hot open; the
+     white-hot share stays for the top of the range only.
+   - **A strand, not the body.** A share of the flock carries the line, its height the line's
+     pitch, bending on the slides; the rest stays with the drums (entry 4's "less at once").
+   `SweepReading`'s extent and cycle, unread so far, size the texture's swing. Texture and
+   the strand first, since they change the motion. Then the same pass over Swell Answer and
+   the others that answer mostly by light. It lands on the live readings and gains 4d's
+   whole-track knowledge when that lands.
+4b. **Survey: what to read of the whole track up front** (the owner, 2026-12-20: "does the
+   director analyze the whole track and how the acid line changes across the whole song?").
+   It doesn't: Acid Rise reads three live values eased over 0.25 s, so a half-open filter is
+   answered the same in the intro and at the peak (Alphawave 6:21, "picking up intensity",
+   is a rise over minutes). One Sonnet agent, reading code and ADRs only, no corpus run:
+   a table of every live reading (`LiveAnalyzer`'s trackers, `SynthFeatures`, the drums'
+   trackers, the melody, the stereo readings), with for each whether the map stores its
+   course, which decision the whole course would change, and its cost a minute of audio.
+   Candidates to weigh, the acid line first: the acid line's course (where it enters and
+   leaves, how far the filter opens in each section, its peak); sweeps and risers ahead of
+   their top; synth swells; each drum's pattern by section and where it changes (fills, a
+   kick dropping to half time); the hats' density; the lead's register by section; each
+   band's own loudness range over the track; the stereo width's and pan's course; the bass's
+   pitch; silences. The table goes in this entry, ranked by what the eye would gain; the
+   owner picks from it, and 4c builds the top of it without waiting if no answer comes.
+4c. **The map stores each reading's course.** The map's pass runs the live trackers the
+   survey ranks over the file once and stores, for each, one shape (search first: the
+   pulses' stretches and the layers' byte a second are the neighbours): a value a bar or a
+   second, the track's own range of it (low, middle, high), its stretches present, and its
+   peak. The acid line first, alone, as the pattern; then the survey's next three or four in
+   one branch each. The stored map has one shape (pre-release): an older map is discarded
+   and made again. A track with no map yet reads live as now. Each tracker's cost is added
+   to the map's time a minute of audio in its ADR; measure on three to five tracks, never
+   the corpus ("Features first").
+4d. **The director uses the whole track.** For each answer, in the order 4c lands courses:
+   - **Scaled to the track's own range**: the answer is whole at the course's high, not at a
+     fixed value, so the peak is the largest thing and the early teasing stays small.
+   - **Ahead of time**: a rise the course shows coming is prepared as a drop is (the long
+     plan holds back, then opens), and its top lands on the beat.
+   - **Entrances and peaks are events**: a line's first stretch and its peak go to the
+     entrances (ADR 0479) and the moments (ADR 0473).
+   - **The budget reads the courses** (ADR 0482): a part's lead voice is the reading that
+     is strongest against its own range in that part.
+   Then the audit that closes it: `docs/visualizer-director.html` gains a column, for every
+   answer, saying whether it reads the moment or the track; a row that reads the moment
+   alone names why (nothing to know ahead) or becomes a line here. Levers stay at 1.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
