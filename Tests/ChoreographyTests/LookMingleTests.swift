@@ -40,11 +40,13 @@ import simd
     }
 
     /// A panel of the defaults with the mingle's length at `bars`, and the scene director's
-    /// own changes, without the evolving style's relay (ADR 0454), which mingles a boundary.
+    /// own changes, without the evolving style's relay (ADR 0454), which mingles a boundary,
+    /// nor the longer mingles (ADR 0495), so a mingle runs Mingle Length's bars.
     static func base(bars: Double = 8) -> TuningValues {
         var base = TuningValues()
         base[.mingleBars] = bars
         base[.evolvingStyle] = 0
+        base[.mingleLength] = 0
         return base
     }
 

@@ -836,6 +836,11 @@ extension Tune {
         case .mingleEdge:
             "How long one particle's change of side takes, as a share of its side's cycle: "
                 + "small snaps it across, large eases it."
+        case .mingleLength:
+            "How much longer the director makes each mingle than Mingle Length, drawn for each "
+                + "change: up to about 8 times on calm music, 1.5 to 3 times on hard music, so "
+                + "the forms change slowly while the light, drums and camera carry the energy. "
+                + "0 keeps Mingle Length's."
         case .sceneMegapixels:
             "With the scene capped, the most pixels drawn before scaling up. Higher is "
                 + "crisper on a big screen and costs more."

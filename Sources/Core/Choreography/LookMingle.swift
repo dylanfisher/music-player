@@ -164,14 +164,18 @@ extension Director {
     /// neutral; on one that does, the change in `hardPhrase` where its index is odd, so a
     /// mingle takes the place of a cut and adds none, and over a beat less than the phrase at
     /// most, so the next phrase's cut still finds it ended. The index is the phrase's place on
-    /// the track's grid, so a seek gives the same answer as playing through. Nil for a plain
-    /// change, with no bars, or on a hard track with no phrase given.
+    /// the track's grid, so a seek gives the same answer as playing through. Longer Mingles
+    /// stretches it by a draw for the next change (`MingleLength`, ADR 0495). Nil for a
+    /// plain change, with no bars, or on a hard track with no phrase given.
     func mingleSeconds(
         hardCut: Float, beat: Float, base: TuningValues,
         hardPhrase: (index: Int, seconds: Float)? = nil
     ) -> Float? {
         let bars = mingleValues(base).bars
-        let seconds = bars * Float(Self.barBeats) * beat
+        let seconds = MingleLength.stretched(
+            bars * Float(Self.barBeats) * beat, lever: base.float(.mingleLength),
+            traits: part.mixed(character.traits), seed: trackSeed, change: looks.changes, beat: beat
+        )
         guard bars > 0 else { return nil }
         if hardCut <= 0.5 { return seconds }
         guard let hardPhrase, hardPhrase.index % 2 == 1 else { return nil }
@@ -186,10 +190,14 @@ extension Director {
     }
 
     /// How long a calm track's drift changes the look, and whether it mingles: a mingle over
-    /// the values' bars, or where none may, the panel's crossfade.
-    func drift(beat: Float, base: TuningValues) -> (seconds: Float, mingles: Bool) {
+    /// the values' bars, or where none may, the panel's crossfade; and how far ahead a
+    /// section's start holds it off: the length before Longer Mingles stretched it (ADR 0495),
+    /// since a section's change ends a running mingle at once.
+    func drift(beat: Float, base: TuningValues) -> (seconds: Float, mingles: Bool, window: Float) {
         let mingle = mingleSeconds(hardCut: 0, beat: beat, base: base)
-        return (mingle ?? base.float(.ambientFade), mingle != nil)
+        let seconds = mingle ?? base.float(.ambientFade)
+        let plain = mingleValues(base).bars * Float(Self.barBeats) * beat
+        return (seconds, mingle != nil, mingle == nil ? seconds : min(seconds, plain))
     }
 
     /// The share of each look's forces a loud part takes toward none, at `loud` from -1

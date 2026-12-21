@@ -64,7 +64,7 @@ package enum Tune: String, CaseIterable {
     // (ADR 0451), and the evolving style (ADR 0452).
     case rollStep, keptLooks, evolvingStyle
     // The look mingle.
-    case mingleBars, mingleChurn, mingleLoose, mingleEdge
+    case mingleBars, mingleChurn, mingleLoose, mingleEdge, mingleLength
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, denseGrain, brightness, whiteHot,
         heat, tracers
@@ -638,6 +638,9 @@ package enum Tune: String, CaseIterable {
         case .mingleChurn: Self.number("Side change", .mingle, 0.25...16, 2, "bars")
         case .mingleLoose: Self.number("Loosen at the middle", .mingle, 0...1, 0.4)
         case .mingleEdge: Self.number("Switch time", .mingle, 0.01...0.5, 0.12)
+        // How much longer the director draws each mingle, longer on calm music (ADR 0495); 0
+        // keeps Mingle Length's.
+        case .mingleLength: Self.number("Longer mingles", .mingle, 0...1, 1)
 
         case .particles: Self.choice("Particles", .particles, ParticleChoice.tier)
         // The frames of motion a streak spans, up to the longest.

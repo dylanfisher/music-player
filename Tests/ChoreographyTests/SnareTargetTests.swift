@@ -38,8 +38,10 @@ import Testing
 
     /// Over a calm and a hard run of the director, the draw moves only on a step where the
     /// look's count of changes moved, and it does move. Mutation: drawing again on each snare
-    /// heard moves it with no change of look.
+    /// heard moves it with no change of look. Without the longer mingles (ADR 0495), which
+    /// leave the calm run one or two changes.
     @Test func theDrawChangesOnlyWithTheLook() {
+        let base = TuningValues().beforeSlowMingles
         for source in [DirectorTests.ambient, DirectorTests.hard] {
             var director = Director(seed: 5)
             var shaping = AudioShaping()
@@ -52,7 +54,7 @@ import Testing
                         live: source(Double(index) * dt), mode: .live, smoothingSeconds: 0.3,
                         dt: dt)
                     _ = director.step(
-                        features: features, occupancy: nil, dt: Float(dt), base: TuningValues())
+                        features: features, occupancy: nil, dt: Float(dt), base: base)
                     let now = (director.looks.changes, director.heardSnare.target.drawn)
                     if let last, now.1 != last.drawn {
                         #expect(now.0 != last.changes, "the draw moved with no change of look")

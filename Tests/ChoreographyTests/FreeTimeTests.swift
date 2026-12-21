@@ -38,7 +38,8 @@ import Testing
             let features = shaping.features(
                 live: source(Double(index) * dt), mode: .live, smoothingSeconds: 0.3, dt: dt)
             _ = director.step(
-                features: features, occupancy: nil, dt: Float(dt), base: TuningValues())
+                features: features, occupancy: nil, dt: Float(dt),
+                base: TuningValues().beforeSlowMingles)
             // What a macro-event or a field takeover hides counts toward neither, as the band
             // counts it.
             if director.takenOver { continue }

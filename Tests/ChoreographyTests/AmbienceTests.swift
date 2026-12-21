@@ -41,7 +41,8 @@ import simd
     /// A calm track changes part of its look before its hold runs out, all through, with no
     /// burst or comet; a hold the panel shortens changes it more often.
     @Test func aCalmLookChangesWithinItsHold() {
-        var base = TuningValues()
+        // A longer mingle holds off the next drift through its length (ADR 0495).
+        var base = TuningValues().beforeSlowMingles
         base[.ambientHold] = 60
         let run = Self.direct(900, base: base, source: DirectorTests.ambient)
         var changes: [Double] = []
@@ -86,7 +87,9 @@ import simd
     /// drift mingles over (ADR 0281), which the log gives to a hundredth of a second.
     @Test(arguments: [0.0, 8])
     func aCalmDriftWaitsForTheFadeAndTheNextSection(mingleBars: Double) {
-        var base = TuningValues()
+        // A longer mingle reads the section's start over its length before the stretch
+        // (ADR 0495).
+        var base = TuningValues().beforeSlowMingles
         base[.ambientHold] = 20
         base[.ambientFade] = 40
         base[.mingleBars] = mingleBars

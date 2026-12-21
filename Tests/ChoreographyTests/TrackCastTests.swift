@@ -133,7 +133,8 @@ import Testing
     func tenMinutesKeepToTheCast(seed: UInt32, hard: Bool) throws {
         var director = Director(seed: seed)
         director.startTrack(nil, seed: seed)
-        let base = Self.casting(TuningValues())
+        // The longer mingles leave fewer changes in ten minutes (ADR 0495).
+        let base = Self.casting(TuningValues().beforeSlowMingles)
         let fps = 10.0
         var count = director.looks.changes
         var (changes, shown) = (0, Set<Formation>())

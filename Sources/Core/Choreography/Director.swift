@@ -684,14 +684,14 @@ package struct Director {
         // A calm look holds no longer than the hold, then part of it changes by a slow fade:
         // never inside the last change's fade, nor where a section's change is due within it.
         // On sure bars it waits for a phrase's downbeat, at most a phrase.
-        let (calmFade, driftMingles) = drift(beat: beat, base: base)
+        let (calmFade, driftMingles, window) = drift(beat: beat, base: base)
         let driftDue = max(
             looks.outOfAim(fixed: LookFrame.fixedLook(base))
                 ? 0 : ambience.frame.hold * arcAnswer.dwell, calmFade + Self.driftMargin)
         if Ambience.isCalm(traits.calm), !holdsLook, looks.mingle == nil, sinceLook >= driftDue,
             phrased || phrases.map({ sinceLook >= driftDue + Float($0.seconds) }) ?? true,
             !(planning
-                && mappedPosition.map { plan!.sectionStarts(after: $0, within: Double(calmFade)) }
+                && mappedPosition.map { plan!.sectionStarts(after: $0, within: Double(window)) }
                     == true)
         {
             changeLook(.drift, over: calmFade, base: base, mingle: driftMingles)

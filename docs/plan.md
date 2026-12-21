@@ -949,6 +949,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
      then go on or go back (Squarepusher 2:15: "toggle back and forth"); the forces of both
      run, so the physics makes something neither look makes alone.
    Judge stills on Eastman 2:29 and Lightning Bolt 1:14, at the start, middle and end.
+   - Built, Longer (ADR 0495, Longer Mingles at 1): each mingle runs Mingle Length's bars
+     times a stretch drawn per change from the track's seed, 1.5 to 3 on hard parts up to
+     4 to 8 on soft ones, at most 64 bars or 120 s. Repetition is not read yet; calm stands
+     in. Unjudged on the two moments.
 4m. **Holes that aren't the middle** (round 9: peakgabber 2:05, "the driving synth sound just
    punches holes through the middle of the frame ... breaking up various parts of the
    structure, creating big holes in areas that drift apart ... unique rifts, not just

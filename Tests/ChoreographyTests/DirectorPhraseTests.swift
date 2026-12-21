@@ -68,7 +68,7 @@ import Testing
     /// `to` at `fps`.
     static func changes(
         _ reason: LookDirector.Reason, _ director: inout Director, from: Double, to: Double,
-        fps: Double = 20
+        fps: Double = 20, base: TuningValues = TuningValues()
     ) -> [Double] {
         var times: [Double] = []
         var count = director.looks.changes
@@ -76,7 +76,7 @@ import Testing
             let time = from + Double(index) / fps
             _ = director.step(
                 features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
-                base: TuningValues(), position: time)
+                base: base, position: time)
             if director.looks.changes != count, director.looks.lastReason == reason {
                 times.append(time)
             }
@@ -326,17 +326,19 @@ import Testing
                     grid: $0.beats!, phraseFirstBar: 2, downbeat: sure ? 0.9 : 0.1,
                     sections: $0.sections)
             }
-            var director = Self.director(map, at: from - 3)
+            // Without the longer mingles (ADR 0495), whose length grows as the part eases to
+            // the calm, so the fade read here is the one the drift waits for.
+            var base = TuningValues()
+            base[.mingleLength] = 0
+            var director = Self.director(map, at: from - 3, base: base)
             // The character eases to the map's calm.
-            _ = Self.changes(.drift, &director, from: from - 3, to: from)
+            _ = Self.changes(.drift, &director, from: from - 3, to: from, base: base)
             // A minute of one look puts the free flock's share out of its aim, so the drift
             // is due once the last change's fade and its margin have passed.
             director.looks.step(dt: 60)
-            let fade = director.drift(
-                beat: director.clock.beatSeconds, base: TuningValues()
-            ).seconds
+            let fade = director.drift(beat: director.clock.beatSeconds, base: base).seconds
             director.sinceLook = fade + Director.driftMargin + 1
-            let drifts = Self.changes(.drift, &director, from: from, to: downbeat + 0.2)
+            let drifts = Self.changes(.drift, &director, from: from, to: downbeat + 0.2, base: base)
             let first = try #require(drifts.first)
             #expect(abs(first - (sure ? downbeat : from)) <= 2 / 20, "\(drifts)")
         }

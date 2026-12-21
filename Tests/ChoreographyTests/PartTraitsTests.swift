@@ -26,6 +26,14 @@ extension TuningValues {
         for lever in Self.newLevers { values[lever] = 0 }
         return values
     }
+
+    /// These values with the slow mingles' levers at 0 (ADR 0495): a mingle of Mingle Length's
+    /// bars, for the tests of a cadence of changes the longer mingles stretch.
+    var beforeSlowMingles: TuningValues {
+        var values = self
+        values[.mingleLength] = 0
+        return values
+    }
 }
 
 /// The director's behaviour read from the part playing, mixed with the whole track's
@@ -171,6 +179,7 @@ extension TuningValues {
         base[.breakIntensity] = 0
         base[.escapeStrands] = 0
         base[.edgePatches] = 0
+        base[.mingleLength] = 0
         for map in [Self.hard.map, nil] {
             let frames = DirectorTests.run(
                 seconds: 90, base: base, director: Director(seed: 5), map: map,
