@@ -964,6 +964,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
     `./scripts/visualizer-corpus held [id...]` (`voice-hold.md`; the layer from the stored
     Music Understanding results, else SoundAnalysis over each copy), then the owner's call on
     turning it on.
+    A partial run (2026-12-20, 12 tracks, stopped by the owner) held 0.9% of the layer's
+    present frames on Gangsta's Paradise, 2.9% on Black Dog and 0% on Teen Spirit, from 0%
+    everywhere, with 2 frames held where the layer is absent: not enough.
+    **Next, before stems (the owner, 2026-12-20: "why aren't we already taking it from the
+    track's map? that seems obvious"):** the map's voice layer decides when the figure is on,
+    as it already does for the layer answers, the populations and the leads; the detector's
+    pitch, syllables and vibrato only shape it. Without a layer the detector decides as now.
+    The layer is a value a second, so a phrase's gap under a second no longer disperses it.
 13. **The pinned and rebuilt kernels differ on loud frames.**
     `aPinnedKernelStepsLoudMusicAsTheRebuiltOne` holds 1 half-float unit at frame 60 with the
     glide at 0; over frames 61 to 99 the mirror and the tunnel spike for single frames, to 15
