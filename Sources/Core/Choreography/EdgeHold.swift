@@ -101,9 +101,8 @@ extension Director {
     @inline(never) mutating func stepEdgeHold(
         _ direction: inout Direction, at position: Double?, _ base: TuningValues, _ dt: Float
     ) {
-        let part = PartReading(plan: plan, position: position, live: intensity.value)
         edgeHold.step(
-            hardness: part.hardness(of: shown.hardness), calm: shown.calm, seed: trackSeed,
+            hardness: partHardness(at: position), calm: shown.calm, seed: trackSeed,
             lever: base.float(.edgeHold), beat: clock.beatSeconds, dt: dt)
         edgeHold.apply(to: &direction.body)
         direction.edgeHold = edgeHold.share * base.float(.edgeHold)

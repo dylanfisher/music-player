@@ -678,6 +678,16 @@ every landing, then leftovers by how much picture they buy, and the landing last
    hard edge, and entry 4's verb per drum. The break's course joins 4f's candidates (each
    drum's pattern by section), so 4h later places it ahead of time. Judge on Squarepusher
    2:35 and two other break-heavy tracks.
+   **Built (2026-12-20, ADR 0489), on generated drums only:** `BreakIntensity`, behind Break
+   Intensity (1). The drums tracker's hits a beat over a 6-beat average (snare or clap 1, a
+   tom or a snare within half a beat of the last 1.5, a kick 0.5), 1 to 3 read as 0 to 1,
+   eased up over a beat and down over a bar. Over a seeded threshold of 0.6 to 0.75 it gives
+   the part the hardness where the tier turns hard, as a max with `PartReading`'s, so the
+   camera's hard tier and Edge Hold take a dense break as a drop's part, with the tier's
+   hysteresis; no map needed, no burst or look change. Left: unjudged on Squarepusher 2:35
+   (neither the corpus nor the snapshots read), so the weights and the 1 to 3 are guesses;
+   entry 4's verb per drum is not wired (it lands apart, `DrumVerbs`); the break's course in
+   the map is 4f to 4h.
 4e. **Swimmers as the subject** (round 8, Tree Hopping 0:30; round 2 asked for swimmers as a
    look). Some showings make the swimmers the field: the cloud thinned or away, more
    swimmers, framed wide enough that their flocking reads. Search `Swimmers.swift` and

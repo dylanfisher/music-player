@@ -120,8 +120,8 @@ extension TuningValues {
     /// and the analysis answers' markers (ADRs 0465, 0468, 0471 to 0476 and 0479), Form Variety
     /// (ADR 0467), Density Drag (ADR 0477), the answers' budget (ADR 0482), the edge's hold
     /// (ADR 0484) and the drums' verbs (ADR 0487) and the swimmer showing and its wider floor
-    /// (ADR 0488) left out while they are 0, so a run with them off spells what it did before
-    /// they were added.
+    /// (ADR 0488) and the break's density (ADR 0489) left out while they are 0, so a run with
+    /// them off spells what it did before they were added.
     static func text(of direction: Direction) -> String {
         String(describing: direction).replacing(/Set\(\[([^\]]*)\]\)/) { match in
             "Set([" + match.1.split(separator: ", ").sorted().joined(separator: ", ") + "])"
@@ -143,6 +143,7 @@ extension TuningValues {
             .replacing(", drumVerbs: 0.0,", with: ",")
             .replacing(", swimmerShowing: 0.0,", with: ",")
             .replacing(", wider: 0.0,", with: ",")
+            .replacing(", breakIntensity: 0.0,", with: ",")
             // Local Order as the mood sets it reaches nothing under Flock Order at 0 (ADR 0469).
             .replacing(/, localOrder: [-0-9.e]+/, with: "")
             // The swimmers' shapes' seed reaches nothing under Swimmers Join at 0 (ADR 0478).
@@ -164,6 +165,7 @@ extension TuningValues {
         base[.edgeHold] = 0
         base[.drumVerbs] = 0
         base[.swimmerShowings] = 0
+        base[.breakIntensity] = 0
         for map in [Self.hard.map, nil] {
             let frames = DirectorTests.run(
                 seconds: 90, base: base, director: Director(seed: 5), map: map,

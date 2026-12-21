@@ -103,6 +103,11 @@ extension Tune {
                 + "soft parts: they take most or all of the flock from the cloud, and the camera "
                 + "stands back so their flocking reads. It eases in and out with the look; 0 "
                 + "leaves each look's swimmers as drawn."
+        case .breakIntensity:
+            "How far a dense stretch of drums (snares, rolls and fills, with or without a "
+                + "steady kick) is answered as a drop: over a threshold each track draws, the "
+                + "camera moves in its hard manner and the edge is held hard. The burst and the "
+                + "look change stay the drop's; 0 leaves the part's own reading."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

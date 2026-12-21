@@ -60,7 +60,7 @@ package struct Director {
     var heardKick = HeardKick()
     var heardSnare = HeardSnare()
     var heardHat = HeardHat(), answerBudget = AnswerBudget(), edgeHold = EdgeHold()
-    var focalShell = FocalShell(), entranceAnswer = EntranceAnswer()
+    var focalShell = FocalShell(), entranceAnswer = EntranceAnswer(), breaks = BreakIntensity()
     var rise = Eased(0), swimmerShowing = SwimmerShowing()
     /// The build's rise given way to all but a field takeover (ADR 0358).
     var wound = Eased(0)
