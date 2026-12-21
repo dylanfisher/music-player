@@ -836,6 +836,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
    and made again. A track with no map yet reads live as now. Each tracker's cost is added
    to the map's time a minute of audio in its ADR; measure on three to five tracks, never
    the corpus ("Features first").
+   **Built, the acid line (2026-12-21, ADR 0496), on generated audio only:** `Course`, a byte a
+   second plus present stretches, its low, middle and high (10th, 50th, 90th percentiles) and
+   peak found on decode; `DeepMap.acid` from `SynthFeatures.acidLine`, the value Acid Rise
+   reads live, riding on the pass's existing synth tracker (not measured). Revision 8: every
+   stored map is made again once. Left: the next readings in the same shape (drum patterns by
+   section, band ranges, hats' density), each its own branch.
 4h. **The director uses the whole track.** For each answer, in the order 4g lands courses:
    - **Scaled to the track's own range**: the answer is whole at the course's high, not at a
      fixed value, so the peak is the largest thing and the early teasing stays small.
@@ -848,6 +854,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
    Then the audit that closes it: `docs/visualizer-director.html` gains a column, for every
    answer, saying whether it reads the moment or the track; a row that reads the moment
    alone names why (nothing to know ahead) or becomes a line here. Levers stay at 1.
+   **Built, Acid Rise (2026-12-21, ADR 0496), on unit tests only:** the live openness against
+   the course's low and high as far as that range is 0.05 to 0.3 wide; a long term, the
+   course's mean over 12 bars ending a bar ahead, adds up to 0.4, one rise capped at the
+   lever; both ease over a bar; no course is the live rise exactly. The line's first stretch is
+   an entrance (family `acid`). Left: unjudged live (Alphawave 6:21 unchecked); the peak not a
+   moment (no `MomentAnswer` kind fits a held top); the other answers and the budget; the
+   page's moment-or-track column (only Acid Rise's row says it reads the track).
 4i. **The cannon: a shaft through stacked hoops** (round 8, Wormhole 5:35, an idea for
    later). A formation of hoops on one axis round a hollow core, as the rings look made
    there, with a flow down the axis that particles, or swimmers once 4e lands, enter at one

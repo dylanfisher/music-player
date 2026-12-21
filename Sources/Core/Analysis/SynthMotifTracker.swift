@@ -40,7 +40,7 @@ extension SynthFeatures {
     }
 
     /// The line's openness: where the filter is, as far as the resonance is heard, 0 to 1.
-    var acidLine: Float { acidHeardShare * acidOpening }
+    package var acidLine: Float { acidHeardShare * acidOpening }
 }
 
 /// Tracks resonant acid filter sweeps (200 Hz–4.5 kHz) and persistent narrowband synth motifs

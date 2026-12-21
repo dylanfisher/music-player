@@ -37,6 +37,28 @@ import Testing
         #expect(SongPlan(map: map, families: [], phraseBeats: 32).entrances == [entrance])
     }
 
+    /// The acid line comes in on the bar nearest the first stretch of its course, a whole
+    /// entrance, and goes out on the bar nearest its end, with no names read; the plan answers
+    /// it. Fails without the course's entrance.
+    @Test func theAcidLineComesInWhereItsCourseBegins() throws {
+        var map = SongFollowerTests.deepened(
+            SongPlanTests.map(
+                duration: 60,
+                [
+                    SongPlanTests.Part(start: 0, kind: .main, intensity: 0.8)
+                ]))
+        map.deep?.acid = Course(
+            values: [Float](repeating: 0.5, count: 60),
+            heard: (0..<60).map { (28..<46).contains($0) },
+            heldSeconds: 4, durationSeconds: 60)
+        let found = InstrumentEntrances.entrances(in: map)
+        #expect(found.count == 1, "\(found)")
+        let entrance = try #require(found.first)
+        #expect(entrance.family == .acid && abs(entrance.seconds - 16 * Self.bar) < 1e-6)
+        #expect(abs(try #require(entrance.exit) - 46) <= Self.bar && entrance.size == 1)
+        #expect(SongPlan(map: map, families: [], phraseBeats: 32).entrances == [entrance])
+    }
+
     /// A piano heard for a second, or for the whole track, comes in nowhere.
     @Test func aFlickerOrAConstantIsNone() throws {
         #expect(InstrumentEntrances.entrances(in: try Self.map { $0 == 20 }).isEmpty)

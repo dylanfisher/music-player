@@ -169,4 +169,98 @@ struct AcidRiseTests {
         #expect(steps.z > 0 && steps.z < 0.02)
         #expect(steps.w > 0 && steps.w < 0.05)
     }
+
+    /// A course of 120 s whose line opens from 0.2 to 0.9 over the first 90 s and holds,
+    /// heard throughout: its low about 0.27, its high 0.9.
+    static let building = Course(
+        values: (0..<120).map { 0.2 + 0.7 * min(Float($0) / 90, 1) },
+        heard: [Bool](repeating: true, count: 120), heldSeconds: 4, durationSeconds: 120)!
+
+    /// The rise after `seconds` held at the filter's `open`, read `at` into the track of
+    /// `course`, bars of 2 s.
+    static func coursed(open: Float, at: Double, course: Course?, seconds: Float = 8) -> AcidRise {
+        var acid = AcidRise()
+        var synth = SynthFeatures.zero
+        synth.acidResonance = 0.6
+        synth.acidFrequency = open
+        for index in 0..<Int(seconds * 60) {
+            acid.step(
+                synth, course: course, at: at + Double(index) * Double(dt), barSeconds: 2,
+                lever: 1, dt: dt)
+        }
+        return acid
+    }
+
+    /// With the course, a filter 0.4 open early in a track that opens much further later is a
+    /// small rise, and the course's high at its peak a whole one, where the live scale alone
+    /// gives each its own openness. Fails without the course's scale.
+    @Test func theCourseScalesTheRiseToTheTrack() {
+        let early = Self.coursed(open: 0.4, at: 4, course: Self.building).rise
+        let live = Self.coursed(open: 0.4, at: 4, course: nil).rise
+        #expect(abs(live - 0.4) < 0.01)
+        #expect(early < 0.6 * live, "\(early) against \(live)")
+        let peak = Self.coursed(open: 0.9, at: 100, course: Self.building).rise
+        #expect(peak > 0.99, "\(peak)")
+        #expect(Self.coursed(open: 0.9, at: 100, course: nil).rise < 0.91)
+    }
+
+    /// With the live values held, the long term builds the rise across the course's slow
+    /// opening, a bar ahead of where it stands. Fails without the long term.
+    @Test func theLongTermBuildsOverTheCourse() {
+        var acid = AcidRise()
+        var synth = SynthFeatures.zero
+        synth.acidResonance = 0.6
+        synth.acidFrequency = 0.6
+        var rises: [Float] = []
+        for index in 0..<(100 * 60) {
+            acid.step(
+                synth, course: Self.building, at: Double(index) * Double(Self.dt), barSeconds: 2,
+                lever: 1, dt: Self.dt)
+            if index % (20 * 60) == 20 * 60 - 1 { rises.append(acid.rise) }
+        }
+        #expect(zip(rises, rises.dropFirst()).allSatisfy { $1 > $0 + 0.02 }, "\(rises)")
+        #expect(rises.last! - rises.first! > 0.25, "\(rises)")
+    }
+
+    /// With no course the rise is exactly the live one, step for step, whatever the position.
+    @Test func withNoCourseTheRiseIsTheLiveOne() {
+        var plain = AcidRise()
+        var placed = AcidRise()
+        var synth = SynthFeatures.zero
+        synth.acidResonance = 0.3
+        for index in 0..<(4 * 60) {
+            synth.acidFrequency = Float(index % 97) / 97
+            synth.acidSweepVelocity = Float(index % 13) / 13 - 0.5
+            plain.step(synth, lever: 0.7, dt: Self.dt)
+            placed.step(
+                synth, course: nil, at: 37 + Double(index), barSeconds: 1.7, lever: 0.7,
+                dt: Self.dt)
+            #expect(placed.rise == plain.rise && placed.texture == plain.texture)
+        }
+        var once = AcidRise()
+        once.step(synth, lever: 0.7, dt: Self.dt)
+        #expect(
+            once.rise == AcidRise.target(synth, lever: 0.7) * SongCues.share(Self.dt, 0.25))
+    }
+
+    /// A course arriving mid-track, as the map does, eases the rise from the live scale to the
+    /// course's over a bar, never a jump. Fails if the course's scale is taken at once.
+    @Test func nothingJumpsWhenTheMapArrives() {
+        var acid = AcidRise()
+        var synth = SynthFeatures.zero
+        synth.acidResonance = 0.6
+        synth.acidFrequency = 0.5
+        var step: Float = 0
+        var last: Float?
+        for index in 0..<(10 * 60) {
+            let seconds = 20 + Double(index) * Double(Self.dt)
+            acid.step(
+                synth, course: index < 4 * 60 ? nil : Self.building, at: seconds, barSeconds: 2,
+                lever: 1, dt: Self.dt)
+            if let last, index > 4 * 60 - 2 { step = max(step, abs(acid.rise - last)) }
+            last = acid.rise
+        }
+        #expect(abs(acid.rise - 0.5) > 0.1, "\(acid.rise)")
+        #expect(step < 0.01, "\(step)")
+    }
 }

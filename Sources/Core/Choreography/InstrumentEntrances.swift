@@ -8,12 +8,13 @@ import Foundation
 /// `heldBars`, gaps under `heldBars` joined, and goes out where it falls under `offScore`.
 /// Each change is on the bar nearest it. One that stands under `leastStanding` over the
 /// track's own level of its family, as an instrument heard all through dips and comes back,
-/// is none. Read when a plan is laid, from the stored map. Values in, values out.
+/// is none. The acid line comes in where the map's course of it is first present (ADR 0496),
+/// a whole entrance. Read when a plan is laid, from the stored map. Values in, values out.
 enum InstrumentEntrances {
     enum Family: String, CaseIterable, Equatable {
-        case keys, strings, horns, guitars, synth, crowd
+        case keys, strings, horns, guitars, synth, crowd, acid
 
-        /// The labels it is the most of.
+        /// The labels it is the most of; none for the acid line, read from its course.
         var labels: [String] {
             switch self {
             case .keys: SoundLabels.keys
@@ -22,6 +23,7 @@ enum InstrumentEntrances {
             case .guitars: SoundLabels.guitars
             case .synth: SoundLabels.synthesizer
             case .crowd: SoundLabels.crowd
+            case .acid: []
             }
         }
 
@@ -62,24 +64,37 @@ enum InstrumentEntrances {
     static let leastStanding: Float = 0.1
     static let wholeStanding: Float = 0.4
 
-    /// The entrances of `map`, in order; none with no names or no bars.
+    /// The entrances of `map`, in order; none with no bars, and none named with no names.
     static func entrances(in map: SongMap) -> [Entrance] {
         let bars = SectionTurns.bars(of: map)
-        guard let names = map.sounds, bars.count > 1 else { return [] }
+        guard bars.count > 1 else { return [] }
         let bar = (bars.last! - bars.first!) / Double(bars.count - 1)
         func nearest(_ seconds: Double) -> Double {
             bars.min { abs($0 - seconds) < abs($1 - seconds) }!
         }
-        return Family.allCases.flatMap { family in
-            runs(of: smoothed(family, names), bar: bar).map { run in
+        let named =
+            map.sounds.map { names in
+                Family.allCases.filter { !$0.labels.isEmpty }.flatMap { family in
+                    runs(of: smoothed(family, names), bar: bar).map { run in
+                        Entrance(
+                            seconds: nearest(Double(run.start)), family: family,
+                            exit: run.end < names.seconds ? nearest(Double(run.end)) : nil,
+                            confidence: run.mean, standing: run.mean - run.level)
+                    }
+                }
+            } ?? []
+        let line = map.deep?.acid.flatMap { course in
+            course.present.first.map { stretch in
                 Entrance(
-                    seconds: nearest(Double(run.start)), family: family,
-                    exit: run.end < names.seconds ? nearest(Double(run.end)) : nil,
-                    confidence: run.mean, standing: run.mean - run.level)
+                    seconds: nearest(stretch.startSeconds), family: .acid,
+                    exit: stretch.endSeconds < map.durationSeconds
+                        ? nearest(stretch.endSeconds) : nil,
+                    confidence: course.middle, standing: wholeStanding)
             }
         }
-        .filter { $0.standing >= leastStanding }
-        .sorted { $0.seconds < $1.seconds }
+        return (named + (line.map { [$0] } ?? []))
+            .filter { $0.standing >= leastStanding }
+            .sorted { $0.seconds < $1.seconds }
     }
 
     /// `family`'s score each second, the most of its labels, as the mean over `smoothSeconds`
