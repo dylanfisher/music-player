@@ -172,6 +172,11 @@ import simd
         var base = TuningValues()
         base[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
         base[.cameraMove] = Double(CameraMove.allCases.firstIndex(of: .orbit)!)
+        // The lit share and the haze's banks are measured alone: the levers that default to 1
+        // since ADR 0483 gather the cloud and vary its form, and the swimmers' looks take
+        // particles out of the cloud the lit share counts.
+        base.holdNewLevers()
+        base[.swimmers] = 0
         let target = base.float(.litShare)
         let held = try run(base)
         let under = Float(held.lit.filter { $0 < target - 0.1 }.count) / Float(held.lit.count)
