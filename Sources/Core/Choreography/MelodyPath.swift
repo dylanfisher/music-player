@@ -20,9 +20,12 @@ enum MelodyPath {
     static func target(_ channels: LeadChannels, seconds: Float) -> SIMD4<Float> {
         let place = channels.place
         guard place.pull > 0 else { return .zero }
+        return point(height: channels.side(of: place.value), weight: place.pull, seconds: seconds)
+    }
+
+    /// The point at `height`, -1 to 1, and its `weight`, `seconds` into the track.
+    static func point(height: Float, weight: Float, seconds: Float) -> SIMD4<Float> {
         let angle = 2 * Float.pi * (seconds / turnSeconds).truncatingRemainder(dividingBy: 1)
-        return SIMD4(
-            reach * cos(angle), rise * channels.side(of: place.value), reach * sin(angle),
-            place.pull)
+        return SIMD4(reach * cos(angle), rise * height, reach * sin(angle), weight)
     }
 }

@@ -134,6 +134,9 @@ package struct Direction: Equatable {
     /// The melody's path (99v-c, `MelodyPath`): xyz its point in the flock's radii, w its
     /// weight before the panel's Melody path, 0 for none.
     package var melodyPath = SIMD4<Float>.zero
+    /// Whether an acid line holds the path (`AcidRise`): its weight is then Acid Rise's
+    /// already, and the panel's Melody path doesn't scale it.
+    package var acidPath = false
     /// The voice's figure (99w4b, `VoiceFigure`): xyz its point in the flock's radii, w its
     /// weight before the panel's Voice figure, 0 with no voice sure.
     package var voice = SIMD4<Float>.zero

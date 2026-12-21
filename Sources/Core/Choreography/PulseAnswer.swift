@@ -113,9 +113,11 @@ extension Director {
             clock: clock, dt: dt)
         let open = pulseAnswer.share > 0 ? 1 - min(max(heldShare(direction), 0), 1) : 1
         pulseAnswer.apply(to: &direction, open: open)
-        acidRise.step(features.synth, lever: answerBudget.lever(.acid, .acidRise, base), dt: dt)
+        acidRise.step(
+            features.synth, sweep: features.sweep,
+            lever: answerBudget.lever(.acid, .acidRise, base), dt: dt)
         synthSwell.step(features, lever: answerBudget.lever(.swell, .swellAnswer, base), dt: dt)
-        acidRise.apply(to: &direction, swell: synthSwell.share)
+        acidRise.apply(to: &direction, swell: synthSwell.share, seconds: trackSeconds)
         synthSwell.apply(to: &direction)
         spaceAnswer.step(
             position == nil ? nil : plan?.map.deep, lever: base.float(.spaceAnswer),

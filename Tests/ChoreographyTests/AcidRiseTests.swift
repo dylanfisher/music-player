@@ -4,12 +4,15 @@ import Testing
 @testable import Analysis
 @testable import Choreography
 
-/// The flock brightening and hardening as an acid line's filter opens (`AcidRise`, ADR 0465).
+/// The flock's texture, hue, light and the melody's path following an acid line's filter
+/// (`AcidRise`, ADR 0465).
 struct AcidRiseTests {
+    static let dt: Float = 1.0 / 60
+
     /// The rise over 8 s of a resonant line whose filter sweeps from `from` to `to`, a sample
-    /// a second, at Acid Rise `lever`, and the light and white-hot threshold at its end.
+    /// a second, at Acid Rise `lever`, and the direction it gives at its end.
     static func sweep(from: Float, to: Float, lever: Float = 1)
-        -> (rises: [Float], light: Float, whiteHot: Float)
+        -> (rises: [Float], direction: Direction)
     {
         var acid = AcidRise()
         var synth = SynthFeatures.zero
@@ -18,16 +21,32 @@ struct AcidRiseTests {
         var rises: [Float] = []
         for index in 0..<(8 * 60) {
             synth.acidFrequency = from + (to - from) * Float(index) / (8 * 60)
-            acid.step(synth, lever: lever, dt: 1.0 / 60)
+            acid.step(synth, lever: lever, dt: dt)
             if index % 60 == 59 { rises.append(acid.rise) }
         }
         var direction = Direction(base: TuningValues())
-        acid.apply(to: &direction)
-        return (rises, direction.light, direction.whiteHot)
+        acid.apply(to: &direction, seconds: 8)
+        return (rises, direction)
     }
 
-    /// The rise climbs with a rising sweep, falls with a falling one, and lifts the light and
-    /// lowers the white-hot threshold as it does.
+    /// The direction after `seconds` of a line held with its filter at `open` and resonance
+    /// `resonance`, at Acid Rise `lever`.
+    static func held(
+        open: Float, resonance: Float = 0.6, lever: Float = 1, seconds: Float = 4,
+        sweep: SweepReading = .none
+    ) -> (acid: AcidRise, direction: Direction) {
+        var acid = AcidRise()
+        var synth = SynthFeatures.zero
+        synth.acidResonance = resonance
+        synth.acidFrequency = open
+        for _ in 0..<Int(seconds * 60) { acid.step(synth, sweep: sweep, lever: lever, dt: dt) }
+        var direction = Direction(base: TuningValues())
+        acid.apply(to: &direction, seconds: seconds)
+        return (acid, direction)
+    }
+
+    /// The rise climbs with a rising sweep and falls with a falling one; the light gains by
+    /// 0.2 of the rise, and the white-hot threshold falls by its share in the top third.
     @Test func theRiseFollowsTheSweep() {
         let still = Direction(base: TuningValues())
         let up = Self.sweep(from: 0.1, to: 0.9)
@@ -35,7 +54,11 @@ struct AcidRiseTests {
         #expect(zip(up.rises, up.rises.dropFirst()).allSatisfy { $1 > $0 })
         #expect(zip(down.rises.dropFirst(), down.rises.dropFirst(2)).allSatisfy { $1 < $0 })
         #expect(up.rises.last! > 0.8 && down.rises.last! < 0.2)
-        #expect(up.light > still.light * 1.3 && up.whiteHot < still.whiteHot - 0.1)
+        let rise = up.rises.last!
+        #expect(up.direction.light == still.light * (1 + 0.2 * rise))
+        #expect(up.direction.whiteHot == still.whiteHot - 0.15 * AcidRise.whiteHotShare(rise))
+        #expect(down.direction.whiteHot == still.whiteHot)
+        #expect(AcidRise.whiteHotShare(2.0 / 3) == 0 && AcidRise.whiteHotShare(1) == 1)
     }
 
     /// At Acid Rise 0, or with no resonance to hear, nothing moves.
@@ -43,9 +66,107 @@ struct AcidRiseTests {
         let still = Direction(base: TuningValues())
         let off = Self.sweep(from: 0.1, to: 0.9, lever: 0)
         #expect(off.rises.allSatisfy { $0 == 0 })
-        #expect(off.light == still.light && off.whiteHot == still.whiteHot)
+        #expect(off.direction == still)
         var synth = SynthFeatures.zero
         synth.acidFrequency = 0.9
         #expect(AcidRise.target(synth, lever: 1) == 0)
+        #expect(Self.held(open: 0.9, resonance: 0).direction == still)
+        #expect(Self.held(open: 0.9, lever: 0).direction == still)
+    }
+
+    /// An open filter with its resonance heard makes the turbulence finer and faster and turns
+    /// the hue toward hot; a closed one leaves them; a wider sweep swings the texture further.
+    @Test func anOpenFilterTurnsTheTextureAndHue() {
+        let still = Direction(base: TuningValues())
+        let open = Self.held(open: 0.9).direction
+        let closed = Self.held(open: 0).direction
+        #expect(open.flowScale > still.flowScale * 1.3)
+        #expect(open.flowSpeed > still.flowSpeed * 1.3)
+        func toward(_ hue: Float, _ target: Float) -> Float { abs(KeyHue.wrapped(target - hue)) }
+        let hot = Colorist.hue(warmth: 0.9)
+        #expect(toward(open.baseHue, hot) < toward(still.baseHue, hot) - 0.05)
+        #expect(closed.flowScale == still.flowScale && closed.flowSpeed == still.flowSpeed)
+        #expect(closed.baseHue == still.baseHue && closed.light == still.light)
+        var wide = SweepReading.none
+        wide.extentOctaves = 2
+        let swept = Self.held(open: 0.9, sweep: wide).direction
+        #expect(swept.flowScale > open.flowScale && swept.flowSpeed > open.flowSpeed)
+    }
+
+    /// The white-hot threshold holds through the lower two thirds of the rise.
+    @Test func theWhiteHotFallsOnlyInTheTopThird() {
+        let still = Direction(base: TuningValues())
+        let middle = Self.held(open: 0.6, resonance: 1)
+        #expect(middle.acid.rise > 0.55 && middle.acid.rise < 2.0 / 3)
+        #expect(middle.direction.whiteHot == still.whiteHot)
+        #expect(middle.direction.light > still.light)
+        let top = Self.held(open: 1, resonance: 1).direction
+        #expect(top.whiteHot < still.whiteHot - 0.1)
+    }
+
+    /// While the line is heard it takes the melody's path, its point higher as the filter
+    /// opens; the melody's weight eases out to rest first, so the two never sum.
+    @Test func theLineTakesTheMelodysPath() {
+        let low = Self.held(open: 0.2).direction
+        let high = Self.held(open: 0.8).direction
+        #expect(low.acidPath && high.acidPath)
+        #expect(high.melodyPath.y > low.melodyPath.y)
+        #expect(abs(high.melodyPath.y - MelodyPath.rise * 0.6) < 0.01)
+        #expect(high.melodyPath.w > 0.9)
+        var acid = AcidRise()
+        var synth = SynthFeatures.zero
+        synth.acidResonance = 0.6
+        synth.acidFrequency = 0.8
+        let melody = SIMD4<Float>(0.5, -0.3, 0, 0.8)
+        var weights: [Float] = []
+        for index in 0..<(4 * 60) {
+            acid.step(synth, lever: 1, dt: Self.dt)
+            var direction = Direction(base: TuningValues())
+            direction.melodyPath = melody
+            acid.apply(to: &direction, seconds: Float(index) * Self.dt)
+            if !direction.acidPath {
+                let path = direction.melodyPath
+                #expect(path.x == melody.x && path.y == melody.y && path.z == melody.z)
+            }
+            weights.append(direction.melodyPath.w)
+        }
+        let rest = weights.indices.min { weights[$0] < weights[$1] }!
+        #expect(weights[rest] < 0.02)
+        #expect(weights[..<rest].allSatisfy { $0 <= melody.w })
+    }
+
+    /// A line coming in at once, then its filter closing at once, moves every value it answers
+    /// a little each frame, never a jump.
+    @Test func nothingJumps() {
+        var acid = AcidRise()
+        var wide = SweepReading.none
+        wide.extentOctaves = 2
+        var last: Direction?
+        var steps = SIMD4<Float>.zero
+        for index in 0..<(6 * 60) {
+            var synth = SynthFeatures.zero
+            if index >= 60 {
+                synth.acidResonance = 1
+                synth.acidFrequency = index < 3 * 60 ? 1 : 0
+            }
+            acid.step(synth, sweep: wide, lever: 1, dt: Self.dt)
+            var direction = Direction(base: TuningValues())
+            direction.melodyPath = SIMD4(0.5, -0.3, 0, 0.8)
+            acid.apply(to: &direction, seconds: Float(index) * Self.dt)
+            if let last {
+                steps = pointwiseMax(
+                    steps,
+                    SIMD4(
+                        abs(direction.flowScale - last.flowScale),
+                        abs(KeyHue.wrapped(direction.baseHue - last.baseHue)),
+                        abs(direction.light - last.light),
+                        abs(direction.melodyPath.w - last.melodyPath.w)))
+            }
+            last = direction
+        }
+        #expect(steps.x > 0 && steps.x < 0.04)
+        #expect(steps.y > 0 && steps.y < 0.05)
+        #expect(steps.z > 0 && steps.z < 0.02)
+        #expect(steps.w > 0 && steps.w < 0.05)
     }
 }

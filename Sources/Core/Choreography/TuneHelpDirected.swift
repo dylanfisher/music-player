@@ -43,9 +43,10 @@ extension Tune {
                 + "in place of the beat's breath; under a wobble or a Reese bass's beating the "
                 + "flow's strength swings with it. Deeper pulses answer more. 0 leaves them alone."
         case .acidRise:
-            "As an acid line's filter opens, the flock brightens and more of it burns white, "
-                + "and it loosens again as the filter closes. A sweep up leads the rise a little. "
-                + "0 leaves the light alone."
+            "As an acid line's filter opens, the flock's turbulence grows finer and faster and "
+                + "its hue turns from cool to hot, brightening a little and burning white near the "
+                + "top. While the line is heard it takes the melody's path, its point rising with "
+                + "the filter. 0 leaves them alone."
         case .swellAnswer:
             "As a synth swells over seconds, the flock brightens, saturates and its edge "
                 + "hardens while the body draws in a little; as the swell falls they loosen. "

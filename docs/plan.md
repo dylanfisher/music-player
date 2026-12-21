@@ -633,6 +633,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
    the strand first, since they change the motion. Then the same pass over Swell Answer and
    the others that answer mostly by light. It lands on the live readings and gains 4h's
    whole-track knowledge when that lands.
+   **Built (2026-12-20, ADR 0465's amendment), on unit tests only:** texture (`flowScale` up
+   to an octave finer, `flowSpeed` up to double, the swing sized by `SweepReading`'s extent),
+   hue toward the filter on the timbre's wheel, light 1.2 at most with the white-hot fall in the
+   top third, and the strand as a handover of the melody's path at rest. Left: unjudged live,
+   Alphawave 6:21 unchecked, the strand's 4 % share and its height by the cutoff (not the
+   notes) unjudged, the sweep's cycle unread, the edge (waits for entry 4's jagged patches),
+   and the same pass over Swell Answer and the others.
 4b. **A hard edge held, then decaying** (round 8, Shackleton 1:12 and Wormhole 5:15; notes
    below the list). Each showing draws its softness evenly, blind to the music
    (`FormBody.draw`), and eases to it over 4 s, so a hard edge in a drop gives way to a soft

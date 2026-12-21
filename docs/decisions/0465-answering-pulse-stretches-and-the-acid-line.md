@@ -54,3 +54,31 @@ with the marker field left out of its text while it is 0.
 - A 16th-note gate (about 8 Hz) swells the body faintly: the breath caps its speed by its beat.
 - The light pump on heard kicks keeps the beat's timing during a stretch.
 - `SweepReading`'s extent, cycle, prominence and bass pitch stay unread.
+
+## Amendment, 2026-12-20: Acid Rise answers by texture and hue (plan entry 4a)
+
+The owner: "is there more we can be doing with parameters like 'acid rise' so that its not
+just making it brighter/whiter?" An opening filter changes a line's texture, not its loudness.
+Under the same lever, still 0 as before, the rise now:
+
+- **Texture.** Scales the flow's noise scale by up to an octave and its speed by up to double
+  (`flowScale`, `flowSpeed`, the values the director sets by the mids and pace), within their
+  ranges, eased over a second. `SweepReading.extentOctaves` sizes the swing: half for a still
+  resonance, whole for a sweep of two octaves in two seconds. The cycle stays unread.
+- **Hue.** Pulls the base hue toward where the filter is on the timbre's wheel
+  (`Colorist.hue(warmth:)`, blue closed to orange open, through magenta), by the rise, after the
+  lead voice has set it.
+- **Light.** Gains up to 1.2 times, not 1.4, and the white-hot threshold falls by up to 0.15 in
+  the rise's top third only. The synth swell keeps its 1.4 and 0.15; each channel takes the
+  larger of the two answers, never their sum (rule 12).
+- **Strand.** While the line's resonance is heard, it takes the melody's path (99v-c): the
+  path's point rises with the filter (`MelodyPath.point`), and the path's 4 % of particles
+  follow it. The melody's weight eases to nothing over the first half of a one-second ease,
+  then the line's grows from nothing, as Pulse Answer hands over the breath, so one height
+  means one voice (rules 12 to 14). `Direction.acidPath` tells the renderer the weight is Acid
+  Rise's already, so the panel's Melody path, 0 by default, doesn't hide it.
+
+Rejected: a second strand force in the steer pass (a kernel change and a second meaning for
+height beside the melody's path); the line's pitch for the strand's height (the tracker's
+resonance moves with the filter, not the notes, and the bass's pitch under it is unread); and
+roughening the edge by the resonance, which waits for entry 4's jagged patches.

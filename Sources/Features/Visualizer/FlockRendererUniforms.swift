@@ -470,11 +470,12 @@ extension FlockRenderer {
             snare: direction?.snareTwist ?? 0, dt: dt)
         uniforms.form.w *= 1 - pillars
         uniforms.form.z *= 1 - hoops
-        // The melody's path (99v-c) as far as the panel lets it, none with the director off.
+        // The melody's path (99v-c) as far as the panel lets it, none with the director off; an
+        // acid line's hold of it (`AcidRise`) is as far as Acid Rise lets it.
         let path = direction?.melodyPath ?? .zero
         uniforms.melodyPath = SIMD4(
             path.x * Self.sphereRadius, path.y * Self.sphereRadius, path.z * Self.sphereRadius,
-            path.w * base.float(.melodyPath))
+            path.w * (direction?.acidPath == true ? 1 : base.float(.melodyPath)))
         Self.encodeVoice(&uniforms, direction, lever: base.float(.voiceFigure))
         Self.encodeStereoSides(&uniforms, direction, right: cameraRight)
         Self.encodeStereoShow(&uniforms, direction, right: cameraRight)

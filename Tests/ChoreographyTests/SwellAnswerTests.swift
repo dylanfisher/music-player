@@ -107,10 +107,13 @@ struct SwellAnswerTests {
         let off = directed(at: 6, lever: 0)
         #expect(off.swell == 0 && off.light == still.light && off.saturation == still.saturation)
         #expect(off.focal == FocalShell.Frame(strength: 0.5))
-        // A whole acid rise beside the swell lifts the light by the acid rise alone.
+        // A whole acid rise beside the swell lifts the light and hardens the edge by the larger
+        // of the two answers, never their sum (ADR 0465).
         let both = directed(at: 6, lever: 1, acid: 1)
         let acid = directed(at: 6, lever: 0, acid: 1)
-        #expect(both.light == acid.light && both.whiteHot == acid.whiteHot)
+        #expect(acid.light > still.light && acid.whiteHot < still.whiteHot)
+        #expect(both.light == max(peak.light, acid.light))
+        #expect(both.whiteHot == min(peak.whiteHot, acid.whiteHot))
     }
 
     /// Through the director, the panel's marker follows the swell at Swell Answer's default, 1.
