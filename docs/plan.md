@@ -672,6 +672,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
    9/16) and unequal ways from one side of the body, that pull thin streams out and let
    them fall back; most showings draw none (encouraged, not a rule). Forces only (rule 17),
    behind a lever at 1. Judge stills on the two moments and one calm track.
+   Built: Escape Strands, default 1 (ADR 0490). 15 to 35% of showings, likelier on loud
+   parts, draw two or three strands on one side at 1, 3/4 and 9/16 of a longest 1.5 to 2 body
+   radii past the edge. Each pulls 2% of the particles out along a curving stream by a spring
+   beside the voice's figure, frees them from the bound, the outline and the guard while it
+   holds, and lets the bound take them back. Past the grid nothing counts toward the camera's reach. Left:
+   unjudged on the two moments and a calm track; the chance, lengths, share and width are
+   guesses.
 4d. **Intense breaks answered as drops** (round 8, Squarepusher 2:35). Read the break's
    density live (snare and onset rate, rolls, fills) as an intensity of its own; over a
    seeded threshold the densest stretches get a drop's answers: the hard camera tier, 4b's

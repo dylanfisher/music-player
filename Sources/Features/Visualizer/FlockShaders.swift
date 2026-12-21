@@ -126,7 +126,7 @@ enum FlockShaders {
             float4 localOrder;
             float4 population, populationHit, populationLight, populationRows[3], populationAt[3];
             float4 flash, flashOrigin;
-            float4 outline, outlineShape, outlineLobes, swimJoin, densityDrag;
+            float4 outline, outlineShape, outlineLobes, swimJoin, densityDrag, strands[6];
         };
 
         struct Orb {
@@ -639,7 +639,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.source)\(DensityDrag.source)\(FlockOrderShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(EscapeStrandShaders.membership)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(EscapeStrandShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.source)\(DensityDrag.source)\(FlockOrderShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -836,8 +836,7 @@ enum FlockShaders {
             if (u.selfHold.x > 0.0) walled *= 1.0 - u.selfHold.x; // the flock holds itself
             acceleration -= walled; held -= walled;
             float3 braked = gridEdgeBrake(p, v, dt, u);
-            acceleration -= braked;
-            held -= braked;
+            acceleration -= braked; held -= braked;
             // What steers it, which the force scale weakens under the soft limits; the haze's
             // wind, whose speed is the flock's pace already, and the events keep their strength.
             float3 steering = acceleration;
@@ -929,6 +928,7 @@ enum FlockShaders {
             acceleration += built.xyz;
             if (u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
             acceleration += voicePull(p, identity, u) + stereoPull(p, identity, u);
+            if (strandsOut(u)) acceleration += strandPull(p, v, from, r, wall, dt, stored.w, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far
             // under the hard clamp too, and eases back as the hit fades.
@@ -966,7 +966,7 @@ enum FlockShaders {
             p += v * dt;
             // A stream that re-entered moves its last position too, so nothing draws the jump.
             if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, stored.w);
-            stopAtTheGuard(p, v, u);
+            if (!strandHolds(stored.w, u)) stopAtTheGuard(p, v, u);
             positions[id] = float4(p, stored.w);
             velocities[id] = float4(v, density);
             // Its light, worked out once here rather than at each vertex that draws it.

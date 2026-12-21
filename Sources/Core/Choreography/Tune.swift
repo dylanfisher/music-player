@@ -41,7 +41,8 @@ package enum Tune: String, CaseIterable {
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
     case slowBody, accentLift, partShare, pulseAnswer, acidRise, swellAnswer, spaceAnswer,
         crashAnswer, momentAnswer, rhythmAnswer, turnAnswer, tomClapAnswer, arcAnswer,
-        entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity
+        entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
+        escapeStrands
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -480,6 +481,9 @@ package enum Tune: String, CaseIterable {
         // How far a dense break of snares, rolls and fills reads as hard, as a drop's part does
         // (ADR 0489); 0 leaves the part's own hardness.
         case .breakIntensity: Self.number("Break intensity", .director, 0...1, 1)
+        // How often, how far and how hard some showings pull thin strands of particles far
+        // out of the body on one side (ADR 0490); 0 draws none.
+        case .escapeStrands: Self.number("Escape strands", .director, 0...1, 1)
         // What calm music does over minutes (ADR 0248, 99i3).
         case .litShare: Self.number("Calm keeps the frame lit", .director, 0...0.95, 0.8)
         // How far the director leans the picture toward the focus figure's band (99u2,

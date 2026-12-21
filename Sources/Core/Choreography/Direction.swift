@@ -197,6 +197,8 @@ package struct Direction: Equatable {
     var swimmerShowing: Float = 0
     /// The break's density now (ADR 0489), times Break Intensity.
     var breakIntensity: Float = 0
+    /// The strands escaping far out now (ADR 0490), each weight 0 for none.
+    package var escapeStrands = EscapeStrands.Frame()
     /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
     /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
     var pulsePeriod = 1
@@ -332,6 +334,7 @@ package struct Direction: Equatable {
         case .drumVerbs: drumVerbs
         case .swimmerShowings: swimmerShowing
         case .breakIntensity: breakIntensity
+        case .escapeStrands: escapeStrands.weight
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

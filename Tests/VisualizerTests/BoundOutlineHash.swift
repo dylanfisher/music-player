@@ -22,6 +22,7 @@ struct BoundOutlineHash {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 16384)
         made.tuning[.director] = 1
         made.tuning[.boundOutline] = 0
+        made.tuning[.escapeStrands] = 0
         var shaping = AudioShaping()
         var line = "bound hash \(name):"
         for frame in 0..<600 {
