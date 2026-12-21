@@ -31,10 +31,10 @@ import Testing
     ]
     static let starts: [Double] = [0, 30, 60, 90, 120, 150]
 
-    /// Held back, then opened: before the top section the cuts land on the full size only, never
-    /// far, which on a shape's look is haze; the opening takes every four beats, the breakdown
-    /// holds; the top opens to the close size and draws among the busiest, and the section
-    /// after it never takes the top's pattern, over 40 seeds. Mutations: no sizes held back
+    /// Held back, then opened: before the top section the cuts land on the full and close
+    /// sizes, never far, which on a shape's look is haze; the opening takes every four beats,
+    /// the breakdown holds; the top opens to far as well and draws among the busiest, and the
+    /// section after it never takes the top's pattern, over 40 seeds. Mutations: no sizes held back
     /// fails; far and full held back fails; the section after drawing from its whole family
     /// fails.
     @Test func theArcHoldsBackThenOpens() {
@@ -46,7 +46,8 @@ import Testing
             let sections = plan.sections
             #expect(sections[0].pattern == .everyFourBeats)
             #expect(sections[2].pattern == nil, "the breakdown holds")
-            for index in 0..<3 { #expect(sections[index].sizes == [.full], "\(index)") }
+            // Full and close, never far (ADR 0502); before it, full alone.
+            for index in 0..<3 { #expect(sections[index].sizes == [.full, .close], "\(index)") }
             #expect(sections[3].sizes.contains(.close))
             #expect(CameraPlan.families[.peak]!.contains(sections[3].pattern!))
             #expect(sections[4].pattern != sections[3].pattern, "seed \(seed): \(sections)")

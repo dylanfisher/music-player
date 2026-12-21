@@ -44,18 +44,21 @@ struct CameraPlan: Equatable {
         .after: [.jumpEase, .creep, .nudgeAndFlip],
         .ending: [.everyFourBeats],
     ]
-    /// The sizes held back to before the top section: full alone. Far is no small form on the
-    /// shapes' looks but a dim haze (Kaito's stills, 99v2e's fix round), so a held-back
-    /// section doesn't take it; from the top section on the cuts take the sizes they always
-    /// had (`CameraShot.cutSizes`).
-    static let heldSizes: [CameraShot.Size] = [.full]
+    /// The sizes held back to before the top section: full and close, which round 9's
+    /// praised moments were often at (ADR 0502). Far is no small form on the shapes' looks
+    /// but a dim haze (Kaito's stills, 99v2e's fix round), so a held-back section doesn't take
+    /// it; from the top section on the cuts take all of `CameraShot.cutSizes`.
+    static let heldSizes: [CameraShot.Size] = [.full, .close]
+    /// Held back under Praised Leanings off: full alone.
+    static let evenHeldSizes: [CameraShot.Size] = [.full]
     /// A section this many bars or longer, on one pattern, ends on a fill where the next
     /// changes pattern.
     static let fillBars = 16.0
 
     /// The camera's plan of `score`, on beats of `beatSeconds`; each section draws from its
     /// own stream, the score's for the section salted, so a section laid again draws alike.
-    static func lay(score: Score, beatSeconds: Double) -> CameraPlan {
+    /// Without `leanings`, as before Praised Leanings (ADR 0502).
+    static func lay(score: Score, beatSeconds: Double, leanings: Bool = true) -> CameraPlan {
         let roles = score.roles
         let peak = roles.firstIndex { $0.arc == .peak }
         var sections: [Section] = []
@@ -71,7 +74,10 @@ struct CameraPlan: Equatable {
             let role = roles[index]
             var stream = SeededRandom(seed: score.streams[index] ^ salt)
             let held = peak.map { index < $0 } ?? (role.arc == .opening)
-            let sizes = held ? heldSizes : CameraShot.cutSizes
+            let sizes =
+                leanings
+                ? (held ? heldSizes : CameraShot.cutSizes)
+                : (held ? evenHeldSizes : CameraShot.evenSizes)
             let pattern: CameraCuts.Pattern?
             switch role.part {
             case .breakdown?, .rest?: pattern = nil

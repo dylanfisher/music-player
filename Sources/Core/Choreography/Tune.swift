@@ -42,7 +42,7 @@ package enum Tune: String, CaseIterable {
     case slowBody, accentLift, partShare, pulseAnswer, acidRise, swellAnswer, spaceAnswer,
         crashAnswer, momentAnswer, rhythmAnswer, turnAnswer, tomClapAnswer, arcAnswer,
         entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
-        escapeStrands, edgePatches, tracerShowings, snareBarrage
+        escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -495,6 +495,9 @@ package enum Tune: String, CaseIterable {
         // How often a swell's peak draws a barrage, the snare throwing a comet on each hit for
         // a few bars (ADR 0501); 0 draws none.
         case .snareBarrage: Self.number("Snare barrage", .director, 0...1, 1)
+        // Round 9's praised moments as leanings in the camera's draw (ADR 0502); off, the
+        // camera's sizes, patterns and look round are drawn as before them.
+        case .praisedLeanings: Self.toggle("Praised leanings", .director)
         // What calm music does over minutes (ADR 0248, 99i3).
         case .litShare: Self.number("Calm keeps the frame lit", .director, 0...0.95, 0.8)
         // How far the director leans the picture toward the focus figure's band (99u2,

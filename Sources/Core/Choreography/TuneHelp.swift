@@ -277,7 +277,7 @@ extension Tune {
             .swellAnswer, .spaceAnswer, .crashAnswer, .momentAnswer, .rhythmAnswer, .turnAnswer,
             .tomClapAnswer, .arcAnswer, .entranceAnswer, .answerBudget, .edgeHold, .drumVerbs,
             .swimmerShowings, .breakIntensity, .escapeStrands, .edgePatches, .litShare, .focusHold,
-            .ambientWind, .tracerShowings, .snareBarrage,
+            .ambientWind, .tracerShowings, .snareBarrage, .praisedLeanings,
             .hazeLayers, .ambientHold, .hazeBanks, .cameraCuts, .cameraTurnCeiling,
             .cameraRollCeiling, .cameraGlide, .cameraPace, .insideNeedsForm, .cameraExplore,
             .melodyColor, .pianoNotes, .pianoAnswers, .riftPunch, .ambientFade, .slowDrift,

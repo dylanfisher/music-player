@@ -51,7 +51,9 @@ import simd
                     hardness: character.hardness, calm: character.calm, formation: formation,
                     beatDue: due, barDue: due && (beats + 1) % 4 == 0,
                     timeToBeat: (1 - phase) * beat, beatSeconds: beat, turnCeiling: 2.5,
-                    rollCeiling: 0.06, beats: beats)
+                    // The even sizes of before Praised Leanings (ADR 0502), which the old
+                    // prints drew.
+                    rollCeiling: 0.06, beats: beats, sizes: CameraShot.evenSizes)
                 var inputs = CameraRig.Inputs()
                 inputs.dt = dt
                 inputs.orbitSpeed = 0.04

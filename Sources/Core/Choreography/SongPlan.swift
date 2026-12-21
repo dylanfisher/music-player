@@ -102,8 +102,10 @@ package struct SongPlan {
     package let map: SongMap
     /// The whole track laid out from the map, the reading and the track's seed (ADR 0313).
     let score: Score
-    /// The camera's plan, laid with the score (99v2e, ADR 0343).
+    /// The camera's plan, laid with the score (99v2e, ADR 0343), and as before Praised
+    /// Leanings, for the lever off (ADR 0502).
     let camera: CameraPlan
+    let evenCamera: CameraPlan
     package var events: [Event] { score.events }
     /// The drops the deep map reads as fakes, sure from `leastFake`, which fire nothing of a
     /// drop's (99v-a): not in `events`, so nothing prepares for them, gathers into them or
@@ -192,6 +194,8 @@ package struct SongPlan {
         dropLed = Self.leadsWithDrops(families: families, reading: reading)
         score = Score.lay(map: map, reading: reading, dropLed: dropLed, seed: seed)
         camera = CameraPlan.lay(score: score, beatSeconds: grid?.beatSeconds ?? 0.5)
+        evenCamera = CameraPlan.lay(
+            score: score, beatSeconds: grid?.beatSeconds ?? 0.5, leanings: false)
         let events = score.events
         let top = events.first { $0.size == 1 }
         topSection = top?.section

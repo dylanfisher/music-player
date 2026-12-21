@@ -94,6 +94,9 @@ package struct CameraCuts {
         /// the camera out to far, 0 to 1.
         var planned: CameraPlan.Pick?
         var pull: Float = 0
+        /// The sizes a cut lands on with no plan (`CameraShot.evenSizes` under Praised
+        /// Leanings off).
+        var sizes = CameraShot.cutSizes
         /// The leads a sequence may lock to besides the kick, and the planned drop a build
         /// counts back from (ADR 0365).
         var leads = Leads()
@@ -720,7 +723,7 @@ package struct CameraCuts {
             after: shot,
             views: whole ? views.map { ShapeView(offAxis: $0.offAxis, side: $0.side) } : views,
             axis: moment.axis, random: &random, jumpCut: jumpCut,
-            sizes: whole ? [.full] : moment.planned?.sizes ?? CameraShot.cutSizes,
+            sizes: whole ? [.full] : moment.planned?.sizes ?? moment.sizes,
             turning: turning)
     }
 

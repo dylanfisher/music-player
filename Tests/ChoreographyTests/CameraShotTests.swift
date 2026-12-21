@@ -66,6 +66,19 @@ import simd
         }
     }
 
+    /// A cut lands close about twice as often as far (ADR 0502), with a shape's views and
+    /// without, and the sections held back before a track's peak take close too. Fails with
+    /// the even sizes.
+    @Test func cutsLandCloseTwiceAsOftenAsFar() {
+        for views in [Formation.torus.views, []] {
+            let shots = (UInt32(1)...4).flatMap { Self.shots(views, seed: $0).dropFirst() }
+            let close = Float(shots.filter { $0.size == .close }.count)
+            let far = Float(shots.filter { $0.size == .far }.count)
+            #expect(close > 1.5 * far && close < 2.7 * far, "\(close) close, \(far) far")
+        }
+        #expect(CameraPlan.heldSizes.contains(.close) && !CameraPlan.heldSizes.contains(.far))
+    }
+
     /// The same seed draws the same shots, and another seed others.
     @Test func shotsAreSeeded() {
         let views = Formation.helix.views

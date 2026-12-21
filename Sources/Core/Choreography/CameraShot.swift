@@ -40,8 +40,11 @@ struct CameraShot: Equatable {
 
     /// Film's 30-degree rule: a cut that turns less at the same size reads as a glitch.
     static let leastTurn: Float = .pi / 6
-    /// The sizes a cut picks among; `inside` is asked for by name.
-    static let cutSizes: [Size] = [.far, .full, .close]
+    /// The sizes a cut picks among, close twice as likely as each other (ADR 0502): the kick
+    /// read in round 9's praised close shots; `inside` is asked for by name.
+    static let cutSizes: [Size] = [.far, .full, .close, .close]
+    /// The sizes, evenly, under Praised Leanings off.
+    static let evenSizes: [Size] = [.far, .full, .close]
     /// Off the axis a shot without a shape's views stays this far from either pole.
     static let freeOffAxis: ClosedRange<Float> = 0.35...(Float.pi - 0.35)
     /// A jump cut's turn around the axis, under `leastTurn`.

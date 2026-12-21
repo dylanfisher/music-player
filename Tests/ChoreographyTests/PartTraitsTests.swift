@@ -194,6 +194,7 @@ extension TuningValues {
         base[.swimmerMusic] = 0
         base[.tracerShowings] = 0
         base[.snareBarrage] = 0
+        base[.praisedLeanings] = 0
         for map in [Self.hard.map, nil] {
             let frames = DirectorTests.run(
                 seconds: 90, base: base, director: Director(seed: 5), map: map,

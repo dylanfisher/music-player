@@ -217,7 +217,8 @@ extension Director {
         beat: Float, base: TuningValues, position: Double?, toDrop: Double?, resting: Bool
     ) {
         // The camera's plan where the track has a map and the director plans from it.
-        let camera = position.flatMap { _ in plan?.camera }
+        let leanings = base.float(.praisedLeanings) > 0
+        let camera = position.flatMap { _ in leanings ? plan?.camera : plan?.evenCamera }
         let riff = trackers.riff
         let counted = !riff.inSeconds
         let backbeat = position.flatMap { position in
@@ -250,7 +251,8 @@ extension Director {
             phraseBeats: phraseBeats,
             planned: position.flatMap { position in
                 camera?.pick(at: position, phraseSeconds: Double(phraseBeats) * Double(beat))
-            }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0, leads: leads,
+            }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0,
+            sizes: leanings ? CameraShot.cutSizes : CameraShot.evenSizes, leads: leads,
             opening: OpeningMoves.left(at: position, plan: plan),
             edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look)
         ).expecting(clock, dt: dt)

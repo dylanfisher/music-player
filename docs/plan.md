@@ -1160,6 +1160,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
    show on hard music at most one look in ten (1).
    **Built (2026-12-21, leaning 1, ADR 0488 amended):** `SwimmerShowing.chances` 0.2...0.4,
    so a showing on the least suited part, hard or medium, is a swimmer showing one look in five.
+   **Built (2026-12-21, leaning 2, ADR 0502):** Praised Leanings (on), a director toggle;
+   `CameraPlan.heldSizes` `[.full, .close]`, `CameraShot.cutSizes` `[.far, .full, .close,
+   .close]`. Off, `evenHeldSizes` and `evenSizes` as before (`SongPlan.evenCamera`).
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on

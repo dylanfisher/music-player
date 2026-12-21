@@ -1,0 +1,48 @@
+# 0502. Praised leanings in the camera's draw
+
+- **Date:** 2026-12-21
+- **Status:** accepted
+
+## Context
+
+Phase 99, plan entry 4q. The owner, on round 9's praised moments: they "aren't steadfast
+rules ... just emergent properties that i like". The survey of 16 praised states against 29
+others found a camera that isn't the full shot in 7 of 16 against 3 of 29: 35 of the 45 states
+were full, because sections before a track's peak held cuts to full alone (`CameraPlan
+.heldSizes`, ADR 0343) and after it a cut drew far, full and close evenly
+(`CameraShot.cutSizes`, ADR 0315). The kick read in Acid Schroeder 2:12, a close push, and not
+at 1:43, a full orbit, in the same section. These change what the camera draws by default,
+with no lever of their own, so the director's output at Part Share 0 and the new levers at 0
+(`PartTraitsTests.atPartShareZeroTheDirectorIsAsBefore`) would move with no way back.
+
+## Decision
+
+**Praised Leanings**, a director toggle, default on, makes round 9's camera leanings weights
+in the draw, never rules:
+
+- Sections held back before the peak take full or close (`heldSizes = [.full, .close]`); far
+  stays out of them, as a dim haze on a shape's look. A cut draws among far, full, close and
+  close (`cutSizes`), so close comes twice as often as each other size.
+
+Off, the camera draws as before: `CameraShot.evenSizes` live and `CameraPlan.evenHeldSizes`
+with a map. `SongPlan` lays the camera's plan twice, with the leanings (`camera`) and without
+(`evenCamera`), and the cuts read the lever's. A close shot is framed by the floor as every
+shot is (`CameraFloor`), so it never puts the eye inside a fog of flock; only a move that asks
+for it goes inside.
+
+## Alternatives considered
+
+- **One lever per leaning** — rejected: each is a small weight the owner judges by eye
+  together; the toggle exists so the before-hash can still be reached.
+- **A number lever scaling the weights** — rejected: a size list and a pattern family are
+  drawn by index from a seeded stream, so a fraction has no clean meaning there.
+- **Repinning the before-hash** — rejected: it pins the director before the new levers, and
+  would lose its point.
+
+## Consequences
+
+- The swimmer showings' leaning (ADR 0488 amended) needs no part of this: Swimmer Showings at 0
+  already shows none.
+- Tests that pinned the even sizes or the held full size and whose point is that value moved
+  to the new ones; tests whose point is something else hold the lever off.
+- Left: unjudged by the owner; the weights are the survey's guesses.

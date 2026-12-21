@@ -127,6 +127,10 @@ extension Tune {
             "How often a swell's peak, a part at the top of the track's range that it rises "
                 + "into, makes the snare throw a massive comet on every hit for 2 to 8 bars, each "
                 + "comet its own way; at most two a track. 0 draws none."
+        case .praisedLeanings:
+            "What the moments you praised share, as leanings in the camera's draw: close "
+                + "shots before the track's peak and twice as often after it. Off, the camera "
+                + "is drawn as before them."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."
