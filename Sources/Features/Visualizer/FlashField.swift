@@ -397,9 +397,15 @@ extension FlockRenderer {
     /// and the flash (ADR 0460), in that order, a split body's forces (ADR 0509) and the
     /// cannon's (ADR 0511) before the outline.
     func encodeAfterSteer(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
+        let together =
+            EdgePatchShaders.runs(steering) && BoundOutlineShaders.runs(steering)
+            && !RiftPunchShaders.runs(steering) && !splitsBody
+            && !CannonShaders.runs(direction?.cannon, steering)
         if EdgePatchShaders.runs(steering) {
-            encoder.setComputePipelineState(pipelines.edgePatchPipeline)
-            dispatch(encoder, pipelines.edgePatchPipeline)
+            let edges =
+                together ? pipelines.edgeOutlinePipeline : pipelines.edgePatchPipeline
+            encoder.setComputePipelineState(edges)
+            dispatch(encoder, edges)
         }
         if RiftPunchShaders.runs(steering) {
             encoder.setComputePipelineState(pipelines.riftPipeline)
@@ -407,7 +413,7 @@ extension FlockRenderer {
         }
         encodeCellSplit(encoder, steering)
         encodeCannon(encoder, steering)
-        if BoundOutlineShaders.runs(steering) {
+        if BoundOutlineShaders.runs(steering) && !together {
             encoder.setComputePipelineState(pipelines.outlinePipeline)
             dispatch(encoder, pipelines.outlinePipeline)
         }

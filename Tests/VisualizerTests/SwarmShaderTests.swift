@@ -93,7 +93,7 @@ struct SwarmHarness {
                                device float4 *out [[buffer(3)]],
                                uint id [[thread_position_in_grid]]) {
             out[id] = float4(particleLight(float4(0.0, 0.0, 0.0, 0.5), velocities[id], 1.0, u,
-                                           orbs), 0.0);
+                                           orbHue(float3(0.0), u, orbs)), 0.0);
         }
 
         // Steps a particle under the soft limits (ADR 0294): from `starts[id].xyz` with a

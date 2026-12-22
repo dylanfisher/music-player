@@ -67,23 +67,18 @@ enum BoundOutlineShaders {
             return u.outlineShape.z * back * from / r;
         }
 
-        // The pass: the change from the sphere's spring to the outline's, and the outline's
-        // band, a step of it on every particle but a swimmer, after the steer's own step. The
-        // bound's centre and scale are the steer's: a part's, thrown by a kick.
-        kernel void outlineParticles(
-            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
-            constant FlockUniforms &u [[buffer(2)]],
-            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
-            if (u.swim.x > 0.0 && swims(identities[id], u)) return;
-            float4 stored = positions[id];
-            if (strandHolds(stored.xyz - u.thrown.xyz, stored.w, u)) return; // freed (ADR 0493)
-            float3 from = stored.xyz - u.thrown.xyz;
+        // The change from the sphere's spring to the outline's, and the outline's band, a step
+        // of it on a particle numbered `number` at `stored` with the velocity `v`, after the
+        // steer's own step. The bound's centre and scale are the steer's: a part's, thrown by a
+        // kick.
+        static void outlined(thread float3 &stored, thread float3 &v, float number,
+                             constant FlockUniforms &u) {
+            if (strandHolds(stored - u.thrown.xyz, number, u)) return; // freed (ADR 0493)
+            float3 from = stored - u.thrown.xyz;
             float scale = 1.0;
             if (u.parts[0].w > 0.0) {
-                uint part = min(uint(fract(stored.w * 3571.0) * u.parts[1].w), 2u);
-                from = stored.xyz - u.parts[part].xyz;
+                uint part = min(uint(fract(number * 3571.0) * u.parts[1].w), 2u);
+                from = stored - u.parts[part].xyz;
                 scale = u.parts[2].w;
             }
             float r = length(from);
@@ -92,16 +87,31 @@ enum BoundOutlineShaders {
             float soft = u.body.x;
             float wall = u.reach.x * scale * (1.0 - boundSoftStart * soft);
             float shape = boundOutline(from, r, u);
-            float3 v = velocities[id].xyz;
             float dt = u.motion.x;
             float3 change = boundSpring(from, r, wall, soft, u)
                 - boundSpring(from, r, wall * shape, soft, u);
             float pull = u.bounds.y * (1.0 - boundSoftPull * soft);
-            change -= outlineBand(from, r, v, u.reach.x * scale * shape, pull, stored.w, dt, u);
+            change -= outlineBand(from, r, v, u.reach.x * scale * shape, pull, number, dt, u);
             if (u.selfHold.x > 0.0) change *= 1.0 - u.selfHold.x;
             change *= dt;
-            velocities[id].xyz = v + change;
-            positions[id] = float4(stored.xyz + change * dt, stored.w);
+            v += change;
+            stored += change * dt;
+        }
+
+        // The pass, on every particle but a swimmer.
+        kernel void outlineParticles(
+            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
+            constant FlockUniforms &u [[buffer(2)]],
+            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
+            uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            if (u.swim.x > 0.0 && swims(identities[id], u)) return;
+            float4 stored = positions[id];
+            float3 place = stored.xyz;
+            float3 v = velocities[id].xyz;
+            outlined(place, v, stored.w, u);
+            velocities[id].xyz = v;
+            positions[id] = float4(place, stored.w);
         }
 
         """

@@ -100,17 +100,16 @@ enum FlockOrderShaders {
         // agrees around it, `coherent`, and Local Order's measure of how well its cell agrees, 1
         // in a stream and near 0 in a boil, against the `flow` there. Where the flock is thin a
         // particle mostly reads itself, so its cell counts as half agreed.
-        static float localOrderGain(float3 q, float3 w, float3 mean, float density, float settle,
-                                    float coherent, constant FlockUniforms &u) {
+        static float localOrderGain(float3 flowing, float3 w, float3 mean, float density,
+                                    float settle, float coherent, constant FlockUniforms &u) {
             float gain = 1.0;
             float3 current = 0.0;
             if (u.localOrder.y > 0.0 && u.steer.w > 0.0) {
                 gain = exp2(u.localOrder.y * (flockOrderMedian - coherent) / flockOrderDoubling);
-                // The mean of the flow at those four points: their waves either way of `q` add up
-                // to the waves at `q`, lowered by the cosine of the way between. The flow's small
-                // ripples, a seventh of it, are lowered as the rest.
-                current = u.localOrder.y * flowTurned * u.bounds.w
-                    * flowAt(q, u.motion.w, u.flock.y);
+                // The mean of the flow at those four points: their waves either way of the
+                // particle add up to those at it, `flowing`, lowered by the cosine of the way
+                // between. The flow's small ripples, a seventh of it, are lowered as the rest.
+                current = u.localOrder.y * flowTurned * u.bounds.w * flowing;
             }
             if (u.localOrder.x != 0.0) {
                 float pace = max(length(w - current), 0.25 * u.motion.y);

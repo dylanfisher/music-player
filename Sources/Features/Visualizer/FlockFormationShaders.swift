@@ -318,9 +318,9 @@ enum FlockFormationShaders {
         // place, at any Shape Share.
         constant float shapeGive = 0.85;
 
-        // The steering's flow toward the field around `q`, against the velocity `w`.
-        static float3 flowPull(float3 q, float3 w, constant FlockUniforms &u) {
-            return u.steer.w * (flowAt(q, u.motion.w, u.flock.y) * u.bounds.w - w);
+        // The steering toward the flow at the particle, `flowing`, against its velocity `w`.
+        static float3 flowPull(float3 flowing, float3 w, constant FlockUniforms &u) {
+            return u.steer.w * (flowing * u.bounds.w - w);
         }
 
         // What the steering is scaled by where `hold` binds a particle to a shape.

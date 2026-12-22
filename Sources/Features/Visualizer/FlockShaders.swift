@@ -247,6 +247,13 @@ enum FlockShaders {
             return gridSlices(clamp(densityCellOf(p, u), 0.0, u.grid.x - 1.0), 0.0, grid, u);
         }
 
+        // A field that varies slowly over the density grid's cells, at the cell coordinate
+        // `cell`: one sample, whose 8-bit weights move it by under 1/256 of a cell's change.
+        static float3 slowAt(float3 cell, texture3d<float, access::sample> grid,
+                             constant FlockUniforms &u) {
+            return grid.sample(gridSampler, (cell + 0.5) / u.grid.x).rgb;
+        }
+
         // The density in a cell, clamped to the grid.
         static float densityIn(int3 cell, texture2d<float, access::read> atlas, int cells,
                                int columns) {
@@ -512,18 +519,23 @@ enum FlockShaders {
             return color;
         }
 
-        static float3 particleLight(float4 stored, float4 velocity, float depth,
-                                    constant FlockUniforms &u, constant Orb *orbs) {
+        // The hue at `p` of the orbs that pull there, by their strength and nearness.
+        static float3 orbHue(float3 p, constant FlockUniforms &u, constant Orb *orbs) {
             float3 hue = float3(0.0);
             float total = 1e-4;
             for (uint orb = 0; orb < orbsHued(u); orb++) {
-                float3 offset = stored.xyz - orbs[orb].center.xyz;
+                float3 offset = p - orbs[orb].center.xyz;
                 float near = dot(offset, offset);
                 float weight = orbs[orb].axis.w / (near * near + 1e-4);
                 hue += weight * orbs[orb].color.rgb;
                 total += weight;
             }
-            hue /= total;
+            return hue / total;
+        }
+
+        // `hue` is `orbHue`'s at the particle.
+        static float3 particleLight(float4 stored, float4 velocity, float depth,
+                                    constant FlockUniforms &u, float3 hue) {
             float far = smoothstep(u.view.z, u.view.w, depth);
             float fade = mix(1.0, 0.2, far);
             // Speed over the flock's pace, which under the soft limits is the bulk's ceiling.
@@ -616,7 +628,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(EscapeStrandShaders.membership)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(EscapeStrandShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.source)\(DensityDrag.source)\(EdgePatchShaders.source)\(RiftPunchShaders.source)\(CellSplitShaders.withHardForms)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(EscapeStrandShaders.membership)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(EscapeStrandShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.source)\(DensityDrag.source)\(EdgePatchShaders.source)\(RiftPunchShaders.source)\(CellSplitShaders.withHardForms)\(CellForces.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -638,6 +650,7 @@ enum FlockShaders {
                                    texture3d<float, access::sample> speciesForces [[texture(6)]],
                                    texture3d<float, access::sample> hitFront [[texture(7)]],
                                    texture3d<float, access::sample> holdField [[texture(8)]],
+                                   \(CellForces.arguments)
                                    const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                    const device uint *packed [[buffer(\(PackedFlock.index)), function_constant(steerPacked)]],
                                    uint at [[thread_position_in_grid]]) {
@@ -667,6 +680,11 @@ enum FlockShaders {
                 back = fold.back;
             }
             float3 w = transpose(back) * v;
+            // The orbs' hue and the flow, each read once from its cells (ADR 0510).
+            float3 hue = orbsHued(u) > 0u
+                ? slowAt(clamp(densityCellOf(p, u), 0.0, u.grid.x - 1.0), cellHue, u) : 0.0;
+            float3 cellAt = clamp(densityCellOf(q, u), 0.0, u.grid.x - 1.0);
+            float3 flowing = slowAt(cellAt, cellFlow, u);
             float4 here = densityAt(q, atlas, u);
             float density = here.a;
             float3 mean = here.rgb / max(density, 1e-4);
@@ -689,7 +707,7 @@ enum FlockShaders {
             if (u.order.x > 0.0) {
                 float3 jitter = jitterOf(identity, u);
                 if (u.localOrder.x != 0.0 || u.localOrder.y > 0.0)
-                    jitter *= localOrderGain(q, w, mean, density, settle, slope.w, u);
+                    jitter *= localOrderGain(flowing, w, mean, density, settle, slope.w, u);
                 steered += jitter;
             }
             // What the swarm's own physics lights, which joins the hit below.
@@ -762,14 +780,15 @@ enum FlockShaders {
             // sum takes it, only in the kernels with the mingle's code: the others keep the
             // expressions they had before it.
             MingleOwn own = mingleOwn(identity, p, u);
-            float3 flow = flowPull(q, w, u);
+            float3 flow = flowPull(flowing, w, u);
             steered += mingling(u) ? own.forces.z * flow : flow;
             // The planets' pull gives way where a cell is already past its settling density, so
             // it gathers a sparse haze into rings without crushing it onto the orbs.
             float orbitRoom = u.orbit.x > 0.0 ? 1.0 - smoothstep(settle, 2.0 * settle, density) : 0.0;
-            for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
-                steered += mingling(u) ? orbMingled(q, orbs[orb], u, own.forces.wy)
-                                       : orbAcceleration(q, orbs[orb], u);
+            if (!mingling(u)) steered += slowAt(cellAt, cellPull, u);
+            for (uint orb = 0; (mingling(u) || u.orbit.x > 0.0) && orb < uint(u.orbShape.z);
+                 orb++) {
+                if (mingling(u)) steered += orbMingled(q, orbs[orb], u, own.forces.wy);
                 if (u.orbit.x > 0.0) steered += orbitRoom * gravityAt(q, w, orbs[orb], u);
             }
             // The flock's own swirl, fed back, so it stirs itself.
@@ -956,7 +975,7 @@ enum FlockShaders {
             velocities[id] = float4(v, density);
             // Its light, worked out once here rather than at each vertex that draws it.
             float depth = (u.viewProjection * float4(p, 1.0)).w;
-            float3 light = particleLight(positions[id], velocities[id], depth, u, orbs) * hold.light
+            float3 light = particleLight(positions[id], velocities[id], depth, u, hue) * hold.light
                 * formBody.x;
             if (hold.bound > 0.0) light *= shapeShade(hold.normal, depth, u);
             if (steerShapes) light = organicLight(light, hold, identity, depth, density / settle, u);

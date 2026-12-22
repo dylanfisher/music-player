@@ -153,6 +153,7 @@ final class FlockRenderer {
     let field: MTLTexture
     /// The curl of the flock's mean velocity, a 3D texture as `grid` is, for its self-stir.
     private let curl: MTLTexture
+    let cellForces: CellForces
     private(set) var scene: MTLTexture?
     /// The last target drawn into, whose shape a step that draws nothing keeps.
     private var drawnSize = (width: 1920, height: 1080)
@@ -348,6 +349,7 @@ final class FlockRenderer {
         self.grid = grid
         self.field = field
         self.curl = curl
+        cellForces = try CellForces(device)
         scenePass.colorAttachments[0].loadAction = .clear
         scenePass.colorAttachments[0].clearColor = MTLClearColor(
             red: 0, green: 0, blue: 0, alpha: 0)
@@ -836,10 +838,11 @@ final class FlockRenderer {
         }
         events.write(shocks: &shocks, comets: &comets)
         uniforms.kickWaves = FlockWaveShaders.uniform(shocks)
+        var steering = uniforms
+        steerUniforms?(&steering)
+        encodeCellForces(steering, on: commands)
         pass("steer", commands) { commands in
             guard let encoder = commands.makeComputeCommandEncoder() else { return }
-            var steering = uniforms
-            steerUniforms?(&steering)
             encoder.setBuffer(positions, offset: 0, index: 0)
             encoder.setBuffer(velocities, offset: 0, index: 1)
             encoder.setBytes(&steering, length: MemoryLayout<FlockUniforms>.stride, index: 2)
@@ -851,6 +854,7 @@ final class FlockRenderer {
             encoder.setTexture(field, index: 1)
             encoder.setTexture(curl, index: 2)
             swarmGrid.bind(to: encoder, fallback: grid)
+            cellForces.bind(to: encoder)
             shocks.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 6) }
             comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
             encodeBodyStep(encoder, steering)

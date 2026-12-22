@@ -130,7 +130,7 @@ enum SwimmerShaders {
             // Lit as the paused flock is, its speed against its own top.
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             float4 paced = float4(v * (u.motion.y / max(top, 1e-4)), density);
-            float3 light = particleLight(positions[id], paced, depth, u, orbs)
+            float3 light = particleLight(positions[id], paced, depth, u, orbHue(p, u, orbs))
                 * rsqrt(max(u.swim.x, swimLightShare));
             float brightest = max(light.r, max(light.g, light.b));
             // A piano glint lights a swimmer as the steer pass lights the body.

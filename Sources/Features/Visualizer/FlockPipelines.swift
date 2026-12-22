@@ -31,6 +31,8 @@ final class FlockPipelines: @unchecked Sendable {
     /// Those kernels without the code of a frame's idle features (ADR 0505).
     let leanSteers: FlockLeanSteers
     let gradientPipeline: MTLComputePipelineState
+    /// `CellForces`' fields, before the steer.
+    let cellForcesPipeline: MTLComputePipelineState
     let countPipeline: MTLComputePipelineState
     let seedPipeline: MTLComputePipelineState
     /// The older formations' light, after the steer (ADR 0298).
@@ -48,6 +50,8 @@ final class FlockPipelines: @unchecked Sendable {
     let outlinePipeline: MTLComputePipelineState
     /// A hit's push in patches after the steer (`EdgePatchShaders`, ADR 0491).
     let edgePatchPipeline: MTLComputePipelineState
+    /// The two in one, where both run and no rift or split between them.
+    let edgeOutlinePipeline: MTLComputePipelineState
     /// A body dividing, after the steer (`CellSplitShaders`, ADR 0509).
     let splitPipeline: MTLComputePipelineState
     /// The stream through the rings, after the steer (`CannonShaders`, ADR 0511).
@@ -259,6 +263,8 @@ final class FlockPipelines: @unchecked Sendable {
         steerPipeline = try steer(SteerKernel(.plain))
         gradientPipeline = try device.makeComputePipelineState(
             function: try function("gradientField"))
+        cellForcesPipeline = try device.makeComputePipelineState(
+            function: try function("fillCellForces"))
         countPipeline = try device.makeComputePipelineState(
             function: try function("countOccupied"))
         seedPipeline = try device.makeComputePipelineState(
@@ -276,7 +282,9 @@ final class FlockPipelines: @unchecked Sendable {
         outlinePipeline = try device.makeComputePipelineState(
             function: try function("outlineParticles"))
         edgePatchPipeline = try device.makeComputePipelineState(
-            function: try function("edgePatchParticles"))
+            function: try function(EdgePatchShaders.name(outlines: false)))
+        edgeOutlinePipeline = try device.makeComputePipelineState(
+            function: try function(EdgePatchShaders.name(outlines: true)))
         splitPipeline = try device.makeComputePipelineState(
             function: try function("splitParticles"))
         cannonPipeline = try device.makeComputePipelineState(

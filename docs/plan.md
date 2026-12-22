@@ -1088,6 +1088,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
      last pass 0.62 / 0.61 / 0.65, the count 0.24, the rings 0.14. Frame mean / p95, before and
      after in one job: sphere 11.19 / 12.59 to 10.75 / 12.04, cells 9.80 / 10.48 to 9.04 / 9.62,
      calm 7.97 / 8.30 to 7.74 / 8.06.
+     **The steer's fields once a grid cell (ADR 0510)**: the flow, the orbs' pull and their hue,
+     and Edge Patches and Bound Outline as one kernel where both run. Before and after in one
+     job: sphere 10.71 / 11.97 to 10.11 / 11.57, cells 8.95 / 9.63 to 8.42 / 9.25, calm 7.76 /
+     8.11 to 7.40 / 7.76.
+     `Director.step` in release never passed 0.49 ms in 12,000 steps (mean 0.06), so the 4 to
+     5.6 ms once read on 3 frames of 400 was not found again: its long frames are the beats', 4 ms
+     against 1.3 in a debug build. `encodeFrame` stalled once or twice for 70 to 300 ms in the
+     first run of a changed build and not in the next: the driver filling its shader cache.
 4k. **The section map is too coarse to see drops** (round 9: Windowlicker 0:53 and 2:40
    "drop missed", 2 Towers 0:59 "missed this breakdown and drop", 2 Towers 5:32 "the climax",
    Squarepusher 2:58 "a series of big breakdowns, mashups, quick build ups"). Windowlicker

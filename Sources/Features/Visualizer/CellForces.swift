@@ -1,0 +1,76 @@
+import Choreography
+import Metal
+
+/// What the steer reads of the flow and the orbs, worked out once a grid cell instead of once
+/// a particle (ADR 0510): the flow, the orbs' pull and the hue they give, each a function of
+/// the place alone that turns over many cells. At 2M particles there are eight a cell.
+final class CellForces {
+    /// The flow, the orbs' pull and their hue, 3D textures on the density grid's cells.
+    private let fields: [MTLTexture]
+
+    init(_ device: MTLDevice) throws {
+        fields = try (0..<3).map { _ in
+            guard let made = FlockRenderer.gridTexture(device) else {
+                throw VisualizerError(description: "The GPU couldn't hold the cells' forces.")
+            }
+            return made
+        }
+    }
+
+    /// The first of the textures' indices in the steer's kernels, and the rest after it.
+    static let index = 9
+
+    /// The textures as a kernel that reads them takes them.
+    static let arguments = """
+        texture3d<float, access::sample> cellFlow [[texture(\(index))]],
+        texture3d<float, access::sample> cellPull [[texture(\(index + 1))]],
+        texture3d<float, access::sample> cellHue [[texture(\(index + 2))]],
+        """
+
+    func bind(to encoder: MTLComputeCommandEncoder) {
+        for (at, field) in fields.enumerated() {
+            encoder.setTexture(field, index: Self.index + at)
+        }
+    }
+
+    static let source = """
+        // The flow, the orbs' pull and their hue at the middle of each cell of the density
+        // grid, as it lies this step.
+        kernel void fillCellForces(texture3d<float, access::write> flow [[texture(\(index))]],
+                                   texture3d<float, access::write> pull [[texture(\(index + 1))]],
+                                   texture3d<float, access::write> hue [[texture(\(index + 2))]],
+                                   constant FlockUniforms &u [[buffer(2)]],
+                                   constant Orb *orbs [[buffer(3)]],
+                                   uint3 cell [[thread_position_in_grid]]) {
+            float3 center = ((float3(cell) - u.gridShift.xyz + 0.5) / u.grid.x * 2.0 - 1.0)
+                * u.grid.z;
+            flow.write(float4(flowAt(center, u.motion.w, u.flock.y), 0.0), cell);
+            float3 pulled = 0.0;
+            for (uint orb = 0; orb < uint(u.orbShape.z); orb++)
+                pulled += orbAcceleration(center, orbs[orb], u);
+            pull.write(float4(pulled, 0.0), cell);
+            if (orbsHued(u) > 0u) hue.write(float4(orbHue(center, u, orbs), 0.0), cell);
+        }
+
+        """
+}
+
+extension FlockRenderer {
+    /// Fills the steer's `cellForces` for `steering`, the steer's own uniforms.
+    func encodeCellForces(_ steering: FlockUniforms, on commands: MTLCommandBuffer) {
+        pass("cell forces", commands) { commands in
+            guard let encoder = commands.makeComputeCommandEncoder() else { return }
+            var steering = steering
+            encoder.setBytes(&steering, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+            setOrbs(encoder.setBytes, index: 3)
+            cellForces.bind(to: encoder)
+            encoder.setComputePipelineState(pipelines.cellForcesPipeline)
+            let side = 4
+            let groups = Self.gridCells / side
+            encoder.dispatchThreadgroups(
+                MTLSize(width: groups, height: groups, depth: groups),
+                threadsPerThreadgroup: MTLSize(width: side, height: side, depth: side))
+            encoder.endEncoding()
+        }
+    }
+}

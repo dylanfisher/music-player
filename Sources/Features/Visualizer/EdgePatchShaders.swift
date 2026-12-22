@@ -79,25 +79,19 @@ enum EdgePatchShaders {
             return mix(1.0, edgePatchFloor + (1.0 - edgePatchFloor) * lit, lever);
         }
 
-        // The pass: from each particle but a swimmer, the share of the hit's push it doesn't
-        // keep, a step of it, read where the steer read it, at the place before its step
-        // (`previous`). The bound's centre is the steer's: a part's, thrown by a kick. The
-        // steer's buffers and the hits' front are still bound on its encoder. A step taken back
-        // is never more than the particle's speed, where the steer's speed limit cut the push.
-        // The top speed is the steer's but for a shape's hold, a mingle and the build's rise.
-        kernel void edgePatchParticles(
-            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
-            constant FlockUniforms &u [[buffer(2)]], device float4 *previous [[buffer(4)]],
-            device half4 *lights [[buffer(5)]], constant Shock *shocks [[buffer(6)]],
-            texture3d<float, access::sample> hitFront [[texture(7)]],
-            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
+        // From a particle but a swimmer, at `stored` with the velocity `v` and `density` after
+        // the steer, the share of the hit's push it doesn't keep, a step of it, read where the
+        // steer read it, at the place before its step, `was`. The bound's centre is the
+        // steer's: a part's, thrown by a kick. A step taken back is never more than the
+        // particle's speed, where the steer's speed limit cut the push. The top speed is the
+        // steer's but for a shape's hold, a mingle and the build's rise. `struck` is the hit's
+        // light on it.
+        static void edgePatched(thread float3 &stored, thread float3 &v, float density,
+                                float4 was, float struck, uint identity,
+                                constant FlockUniforms &u, constant Shock *shocks,
+                                texture3d<float, access::sample> hitFront) {
             float dt = u.motion.x;
             if (dt <= 0.0) return;
-            uint identity = identities[id];
-            if (u.swim.x > 0.0 && swims(identity, u)) return;
-            float4 was = previous[id];
             float3 p = was.xyz;
             float3 from = p - u.thrown.xyz;
             if (u.parts[0].w > 0.0) {
@@ -119,7 +113,6 @@ enum EdgePatchShaders {
             float3 push = shockPush(p, identity, shocks, hit) + kicked.xyz + u.kick.y * p
                 + thrown.xyz;
             float3 change = -left * push * dt;
-            float3 v = velocities[id].xyz;
             float most = length(v);
             float size = length(change);
             if (size > most) change *= most / size;
@@ -127,10 +120,10 @@ enum EdgePatchShaders {
             // The hit's lift of the top speed, kept by the same share: `u.hits.y` times how
             // hard it struck, and the kick's and its throw's added speed. A particle past the
             // top it keeps is slowed to it; one under it is left.
-            float lift = u.hits.y * float(lights[id].a);
+            float lift = u.hits.y * struck;
             float added = u.kick.w * (kicked.w + abs(u.kick.z) * length(p)) + thrown.w;
             if (lift > 0.0 || added > 0.0) {
-                float factor = densityDragOf(velocities[id].w, u);
+                float factor = densityDragOf(density, u);
                 if (u.macroAt.y > 0.0) {
                     float phase = fract(was.w * 1973.0) * 6.2831853 + u.motion.w * 0.18;
                     float trait = sin(phase) * 0.65 + sin(phase * 1.73 + was.w * 37.0) * 0.35;
@@ -145,9 +138,45 @@ enum EdgePatchShaders {
                 float speed = length(v);
                 if (speed > top) v *= top / speed;
             }
-            velocities[id].xyz = v;
-            positions[id] = float4(positions[id].xyz + change * dt, positions[id].w);
+            stored += change * dt;
         }
 
+        \(kernel(outlines: false))
+        \(kernel(outlines: true))
+
         """
+
+    /// The kernel's name, with the bound's outline after the patches or without.
+    static func name(outlines: Bool) -> String {
+        outlines ? "edgeOutlineParticles" : "edgePatchParticles"
+    }
+
+    /// The pass as a kernel, with `outlines` the bound's outline (`BoundOutlineShaders`) after
+    /// it: each loads and stores the whole flock, so where both run, one kernel for the two
+    /// saves one of them (ADR 0510). The steer's buffers and the hits' front are still bound on
+    /// its encoder.
+    private static func kernel(outlines: Bool) -> String {
+        """
+        kernel void \(name(outlines: outlines))(
+            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
+            constant FlockUniforms &u [[buffer(2)]], device float4 *previous [[buffer(4)]],
+            device half4 *lights [[buffer(5)]], constant Shock *shocks [[buffer(6)]],
+            texture3d<float, access::sample> hitFront [[texture(7)]],
+            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
+            uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            uint identity = identities[id];
+            if (u.swim.x > 0.0 && swims(identity, u)) return;
+            float4 stored = positions[id];
+            float4 moving = velocities[id];
+            float3 place = stored.xyz;
+            float3 v = moving.xyz;
+            edgePatched(place, v, moving.w, previous[id], float(lights[id].a), identity, u,
+                        shocks, hitFront);
+            \(outlines ? "outlined(place, v, stored.w, u);" : "")
+            positions[id] = float4(place, stored.w);
+            velocities[id] = float4(v, moving.w);
+        }
+        """
+    }
 }
