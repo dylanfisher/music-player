@@ -924,7 +924,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      this Mac runs only format, typecheck and `ChoreographyTests`. Still to rule out: edge
      patches' extra pass (c2e0e0c2), measured at 2M on mbp2021 with the lever at 0 and 1.
      The ratchet on mbp2021 at 3745d34e then failed on all 26 rows, 12.4 to 18.5 ms against
-     5.1 to 7.5 recorded, so the default-on features are the likelier cause. Being attributed.
+     5.1 to 7.5 recorded. The attribution below has the cause.
      **The owner's decisions, 2026-12-22:**
      - Frame time: keep every feature on. First cut what changes no picture; if that isn't
        enough, rewrite the costliest features to be cheaper, small differences in look accepted.
@@ -935,15 +935,6 @@ every landing, then leftovers by how much picture they buy, and the landing last
        (ADR 0495). An exception for this lever, not a change to rule 2.
      - `coupledSwimmersAreDrawnIn` (0.956 to 0.97 here, the limit 0.95): strengthen how much the
        swimmers feel the body until it passes. The limit stays.
-     Attribution, 2026-12-22 (mbp2021, 2M, 3456x2234, GPU mean ms; in progress). At c7aed8f9
-     the tip's defaults: sphere 17.64 (steer 11.59), calm 13.05 (8.98), cells 15.68 (10.86).
-     With every lever added or defaulted on since the baseline held at 0: 15.20, 12.76,
-     13.02 (steer 10.46, 8.48, 8.51), so the levers cost 2.4, 0.3 and 2.7 ms and the rest of
-     the regression is in the steer kernel with the levers off. The baseline 69f676f9 on this
-     host: sphere 7.15, calm 6.09 (the recorded 6.27, 5.90 hold). Calm by commit: ea4b80a5
-     (13 Dec) 7.5, 4d5068a5 7.7, 78929ff0 8.5, dcceeeab 9.1, 9e2b6ba9 8.8, eca01947 11.0,
-     7b1a007d 12.2, a247df75 12.4: a creep of 0.3 to 1 ms a feature, none behind a lever.
-     Escape strands alone cost 0.2 to 0.3 ms of steer.
      Attribution, 2026-12-22 (mbp2021, 2M, 3456x2234, GPU mean ms, tip 9ad63695; the
      recorded baseline's commit 69f676f9 measures sphere 7.15, calm 6.09 on this host). The
      tip's defaults: sphere 17.64 (steer 11.58), calm 13.01 (8.98), cells 15.78 (10.20). With
@@ -959,7 +950,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      6.1 (69f676f9) to 7.5 (ea4b80a5, 13 Dec), 7.7, 8.5, 9.1, 8.8 (9e2b6ba9), 11.0 (eca01947),
      12.2 (7b1a007d), 12.4 (a247df75, 18 Dec): a creep of 0.3 to 1.5 ms a feature in the
      steer kernel with each feature's uniforms at 0 (its functions already return early),
-     so it is the kernel's size, not what runs.
+     so the likely cause is the kernel's size, not what runs (inferred, not measured).
 4k. **The section map is too coarse to see drops** (round 9: Windowlicker 0:53 and 2:40
    "drop missed", 2 Towers 0:59 "missed this breakdown and drop", 2 Towers 5:32 "the climax",
    Squarepusher 2:58 "a series of big breakdowns, mashups, quick build ups"). Windowlicker
