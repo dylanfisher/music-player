@@ -13,17 +13,23 @@ is coherent and boil where it isn't.
 
 ## Decision
 
-Under Flock order, with the flow on, the steer reads the analytic flow (`flowAt`) at the four
-corners of a tetrahedron a flow's scale (1 / Flow scale) around a particle. Their coherence,
+Under Flock order, with the flow on, the density gradient's pass reads the analytic flow
+(`flowAt`) at the four corners of a tetrahedron a flow's scale (1 / Flow scale) around each cell,
+and the steer reads the result with the gradient, whose fourth channel was free. Their coherence,
 the length of their sum over the sum of their lengths, sets the noise: `exp2(lever × (0.72 -
 coherence) / 0.15)`, so the median coherence over the ball keeps the table's noise, and the
 10th and 90th centiles (about 0.5 and 0.85) about double and halve it. Local order then reads
 a cell's agreement against the four points' mean flow, times the lever, so a stream inside the
-current still counts. The lever goes to the kernel as `localOrder.y`; at 0 the branch is not
-taken. Four more flow reads a particle, no pass, no texture (`FlockOrderShaders`).
+current still counts. That mean is the flow at the particle, the one its pull reads, times the
+cosine of the waves' turn over the way to a point; only the flow's small ripples, a seventh of
+it, differ. The lever goes to the kernel as `localOrder.y`; at 0 the branch is not taken. No
+pass and no texture, and the compiler reads the flow at the particle once for both
+(`FlockOrderShaders`).
 
 ## Alternatives considered
 
+- **The four reads for each particle**: built first. 48 sines each, 0.3 to 0.5 ms of the steer
+  at 2M on the second Mac, for a value that hardly changes from cell to cell.
 - **The density grid's mip, the flock's own mean motion over eight cells a side** (as
   planned): built first, with a copy and mip chain a step. The lock fed itself: where the flock
   ordered, its current grew coherent and its noise fell, and the whole Flock and Noise scene

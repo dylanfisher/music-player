@@ -267,7 +267,9 @@ enum FlockShaders {
             return sum.rgb / max(sum.a, 0.25);
         }
 
-        // The density gradient at each cell, and while the flock stirs itself the curl of its
+        \(FlockOrderShaders.source)
+        // The density gradient at each cell, how well the flow agrees there under Flock Order
+        // (ADR 0480), and while the flock stirs itself the curl of its
         // mean velocity, from the cells beside it, into 3D grids, and the atlas's cell into a
         // 3D copy, which the steer pass reads with its slices close in memory.
         kernel void gradientField(texture2d<float, access::read> atlas [[texture(0)]],
@@ -290,7 +292,7 @@ enum FlockShaders {
                 densityIn(cell + dy, atlas, cells, columns) - densityIn(cell - dy, atlas, cells, columns),
                 densityIn(cell + dz, atlas, cells, columns) - densityIn(cell - dz, atlas, cells, columns))
                 / (2.0 * h);
-            field.write(float4(gradient, 0.0), uint3(cell));
+            field.write(float4(gradient, cellAgreement(float3(cell), u)), uint3(cell));
             if (u.stir.x <= 0.0) return;
             int3 ex = int3(1, 0, 0);
             int3 ey = int3(0, 1, 0);
@@ -344,30 +346,6 @@ enum FlockShaders {
             }
             if (length(center) > u.bounds.x || density < u.hits.w) return;
             atomic_fetch_add_explicit(occupied, 1u, memory_order_relaxed);
-        }
-
-        // ABC flow, divergence free, so it stirs the flock without bunching it; its phases
-        // drift so the stirring never settles. Its large-scale part, less its mean over the
-        // unit ball, so it doesn't carry the whole flock off center: the mean of sin(kx + φ)
-        // there is sin φ · 3(sin k − k cos k)/k³, and of cos(kx + φ), cos φ times the same.
-        static float3 flowAt(float3 p, float t, float k) {
-            // Each multiply-add written as `fma`, so every steer kernel rounds it alike. Left to
-            // the compiler, a kernel fused them or not by what else it compiled, so two kernels
-            // stepping the same particles parted by an ulp here, and the gap grew (ADR 0282).
-            float3 phase = float3(0.11, 0.07, 0.05) * t;
-            float3 v = float3(sin(fma(p.z, k, phase.x)) + cos(fma(p.y, k, phase.y)),
-                              sin(fma(p.x, k, phase.z)) + cos(fma(p.z, k, phase.x)),
-                              sin(fma(p.y, k, phase.y)) + cos(fma(p.x, k, phase.z)));
-            float ballMean = 3.0 * (sin(k) - k * cos(k)) / (k * k * k);
-            v = fma(float3(-ballMean),
-                    float3(sin(phase.x) + cos(phase.y), sin(phase.z) + cos(phase.x),
-                           sin(phase.y) + cos(phase.z)),
-                    v);
-            float3 r = fma(p.yzx, float3(4.3), float3(1.7, 0.3, 2.9));
-            float3 w = float3(sin(r.z - phase.y) + cos(r.y + phase.z),
-                              sin(r.x - phase.x) + cos(r.z + phase.y),
-                              sin(r.y - phase.z) + cos(r.x + phase.x));
-            return fma(float3(0.15), w.zxy, v) * (1.0 / 2.3);
         }
 
         \(SwarmShaders.direction)// What an orb does to a particle at p: pushed out inside its shell and pulled in
@@ -638,7 +616,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(EscapeStrandShaders.membership)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(EscapeStrandShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.source)\(DensityDrag.source)\(FlockOrderShaders.source)\(EdgePatchShaders.source)\(RiftPunchShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(EscapeStrandShaders.membership)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(EscapeStrandShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.source)\(DensityDrag.source)\(EdgePatchShaders.source)\(RiftPunchShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -692,7 +670,8 @@ enum FlockShaders {
             float4 here = densityAt(q, atlas, u);
             float density = here.a;
             float3 mean = here.rgb / max(density, 1e-4);
-            float3 gradient = densityAt(q, field, u).rgb;
+            float4 slope = densityAt(q, field, u);
+            float3 gradient = slope.xyz;
             float settle = u.steer.z;
             float crowding = (settle - density) / max(settle, density);
 
@@ -710,7 +689,7 @@ enum FlockShaders {
             if (u.order.x > 0.0) {
                 float3 jitter = jitterOf(identity, u);
                 if (u.localOrder.x != 0.0 || u.localOrder.y > 0.0)
-                    jitter *= localOrderGain(q, w, mean, density, settle, u);
+                    jitter *= localOrderGain(q, w, mean, density, settle, slope.w, u);
                 steered += jitter;
             }
             // What the swarm's own physics lights, which joins the hit below.
