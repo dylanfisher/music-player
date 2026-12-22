@@ -944,6 +944,22 @@ every landing, then leftovers by how much picture they buy, and the landing last
      (13 Dec) 7.5, 4d5068a5 7.7, 78929ff0 8.5, dcceeeab 9.1, 9e2b6ba9 8.8, eca01947 11.0,
      7b1a007d 12.2, a247df75 12.4: a creep of 0.3 to 1 ms a feature, none behind a lever.
      Escape strands alone cost 0.2 to 0.3 ms of steer.
+     Attribution, 2026-12-22 (mbp2021, 2M, 3456x2234, GPU mean ms, tip 9ad63695; the
+     recorded baseline's commit 69f676f9 measures sphere 7.15, calm 6.09 on this host). The
+     tip's defaults: sphere 17.64 (steer 11.58), calm 13.01 (8.98), cells 15.78 (10.20). With
+     every lever added or defaulted on since held at 0: 15.20, 12.82, 13.00. So the levers
+     cost 2.4 (sphere), 0.2 (calm), 2.8 (cells), and 8.0, 6.7 and about 7 ms are not behind
+     a lever. Levers one group back to 1, ms added on sphere / cells: Swimmer showings,
+     Swimmers join, Swimmers in music 0.85 / 0.78; Flock order, Density drag, Bound outline
+     0.78 / 0.94; Edge patches, Rift punches, Mingle patches 0.83 / 0.67; Escape strands
+     0.29 / 0.44; the nineteen answer, edge, drum, break, tracer, Flash travel, Form
+     variety and piano levers together 0.26 / 0.17 (groups overlap, so they sum to a
+     little over the whole). Almost all of it is in the steer pass; edge patches' and
+     rifts' own passes don't run in these rows. The rest: calm's frame by commit grew from
+     6.1 (69f676f9) to 7.5 (ea4b80a5, 13 Dec), 7.7, 8.5, 9.1, 8.8 (9e2b6ba9), 11.0 (eca01947),
+     12.2 (7b1a007d), 12.4 (a247df75, 18 Dec): a creep of 0.3 to 1.5 ms a feature in the
+     steer kernel with each feature's uniforms at 0 (its functions already return early),
+     so it is the kernel's size, not what runs.
 4k. **The section map is too coarse to see drops** (round 9: Windowlicker 0:53 and 2:40
    "drop missed", 2 Towers 0:59 "missed this breakdown and drop", 2 Towers 5:32 "the climax",
    Squarepusher 2:58 "a series of big breakdowns, mashups, quick build ups"). Windowlicker
