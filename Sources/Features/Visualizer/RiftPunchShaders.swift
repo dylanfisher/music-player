@@ -40,7 +40,7 @@ enum RiftPunchShaders {
         var lanes = [SIMD4<Float>](repeating: .zero, count: 4 * RiftPunches.slots)
         guard lever > 0, reach > 0 else { return (.zero, rifts(lanes)) }
         func world(_ way: SIMD3<Float>) -> SIMD3<Float> {
-            right * way.x + up * way.y - look * way.z
+            Self.world(way, right: right, up: up, look: SIMD4(look, 0))
         }
         for (index, rift) in frame.rifts.prefix(RiftPunches.slots).enumerated()
         where rift.strength > 0 {
@@ -50,6 +50,13 @@ enum RiftPunchShaders {
             lanes[4 * index + 3] = SIMD4(reach * rift.width, rift.seed, hit * rift.punch, 0)
         }
         return (SIMD4(lever, tear / reach, 0, 0), rifts(lanes))
+    }
+
+    /// `way` on the camera's frame, across, up and toward the eye, in the world.
+    static func world(
+        _ way: SIMD3<Float>, right: SIMD3<Float>, up: SIMD3<Float>, look: SIMD4<Float>
+    ) -> SIMD3<Float> {
+        right * way.x + up * way.y - SIMD3(look.x, look.y, look.z) * way.z
     }
 
     private static func rifts(_ l: [SIMD4<Float>]) -> FlockUniforms.Rifts {

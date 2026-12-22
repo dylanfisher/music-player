@@ -34,6 +34,10 @@ final class FlashField {
     static let snareOut: Float = 0.5
     /// How many seeds a flash's chain draws from, which the half-float states hold exactly.
     static let seeds: UInt32 = 1024
+    /// Where a note's seeds start, over every hit's, which tells their cells apart.
+    static let noteSeeds: Float = 1024
+    /// How far from its place a note's seed looks for its densest cell, in the flock's radii.
+    static let noteReach: Float = 0.3
     /// The buffer and texture slots the kernels take beside the steer's.
     static let densestIndex = 9
     static let stateIndices = (before: 9, after: 10, grid: 11, atlas: 3)
@@ -45,13 +49,28 @@ final class FlashField {
     private var latest = 0
     /// Each cell's light, which the particles' pass samples.
     private(set) var grid: MTLTexture?
-    /// The densest cell the seed found, as its rank and index.
+    /// The densest cell each of the last seeds found, as its rank and index, `seedStride` bytes
+    /// apart, and the slot the seed now takes: a slot is cleared as its seed is encoded, when
+    /// the GPU may not have lit the flash before it yet.
     private let densest: MTLBuffer
-    /// The seed's stage: 1 to find the densest cell, 2 to light it, 0 for none.
+    private static let seedSlots = 8
+    private static let seedStride = 256
+    private var seedSlot = 0
+    /// A flash to start: its place and size, and whether a piano's note or a hit starts it.
+    struct Start: Equatable {
+        var at: SIMD3<Float>
+        var size: Float
+        var isNote = false
+    }
+    /// The flash being seeded and its stage: 1 to find the densest cell, 2 to light it, 0 for
+    /// none; and the hit and the note that wait for it, since the seed's buffer holds one.
     private var stage = 0
-    private var size: Float = 0
-    private var origin = SIMD3<Float>.zero
+    private var seeding = Start(at: .zero, size: 0)
+    private var hit: Start?
+    private var note: Start?
+    /// The seconds since the last hit's flash was seeded, and the last note's.
     private var since = Float.infinity
+    private var sinceNote = Float.infinity
     /// Whether the states hold nothing a step may read.
     private var isClear = true
     /// The flashes started, which draws each one's seed.
@@ -62,44 +81,55 @@ final class FlashField {
         self.pipelines = pipelines
         guard
             let densest = device.makeBuffer(
-                length: MemoryLayout<UInt32>.size, options: .storageModeShared)
+                length: Self.seedSlots * Self.seedStride, options: .storageModeShared)
         else { throw VisualizerError(description: "The GPU couldn't hold the flash's seed.") }
         self.densest = densest
     }
 
-    /// The lanes for a step of `dt` at `frame`, a flash starting at `at`: `flash` x the
-    /// directed level, y the cells a second, z the seed's stage (the reach to find, -1 less
-    /// the flash's seed to light, 0 none), w the flash's size; `flashOrigin` xyz the hit's
-    /// place, w 1 when the states start from nothing. All 0 while no flash may be lit, which
-    /// runs nothing.
-    func uniform(frame: FlashTravel.Frame, at: SIMD3<Float>, dt: Float)
+    /// The lanes for a step of `dt` at `frame`, a hit's flash starting at `at` and a note's as
+    /// `struck`: `flash` x the directed level, y the cells a second, z the seed's stage (the
+    /// reach to find, -1 less the flash's seed to light, 0 none), w the flash's size;
+    /// `flashOrigin` xyz its place, w 1 when the states start from nothing, plus 2 for a note.
+    /// All 0 while no flash may be lit, which runs nothing. A note's flash is lit whatever the
+    /// level.
+    func uniform(frame: FlashTravel.Frame, at: SIMD3<Float>, struck: Start? = nil, dt: Float)
         -> (flash: SIMD4<Float>, origin: SIMD4<Float>)
     {
-        guard frame.level > 0 else {
-            (stage, since, isClear) = (0, .infinity, true)
-            return (.zero, .zero)
+        if frame.level > 0 {
+            if frame.size > 0, stage == 0 || seeding.isNote {
+                hit = Start(at: at, size: frame.size)
+            }
+        } else {
+            (hit, since) = (nil, .infinity)
+            if !seeding.isNote { stage = 0 }
         }
-        if frame.size > 0, stage == 0 { (stage, size, origin) = (1, frame.size, at) }
-        var seeding: Float = 0
+        if let struck { note = struck }
+        if stage == 0, let next = hit ?? note {
+            if next.isNote { note = nil } else { hit = nil }
+            (stage, seeding) = (1, next)
+            seedSlot = (seedSlot + 1) % Self.seedSlots
+        }
+        since += dt
+        sinceNote += dt
+        var lane: Float = 0
         if stage == 1 {
-            seeding = Self.reach * FlockSpace.sphereRadius
+            lane = (seeding.isNote ? Self.noteReach : Self.reach) * FlockSpace.sphereRadius
             stage = 2
         } else if stage == 2 {
             var random = SeededRandom(seed: flashes ^ 0x0460_C4A1)
-            seeding = -1 - (random.next() * Float(Self.seeds)).rounded(.down)
+            lane = -1 - (random.next() * Float(Self.seeds)).rounded(.down)
+            if seeding.isNote { lane -= Self.noteSeeds }
             flashes &+= 1
             stage = 0
-            since = 0
-        } else {
-            since += dt
+            if seeding.isNote { sinceNote = 0 } else { since = 0 }
         }
-        guard seeding != 0 || since < Self.life else {
+        guard lane != 0 || min(since, sinceNote) < Self.life else {
             isClear = true
             return (.zero, .zero)
         }
         return (
-            SIMD4(frame.level, Self.cellsPerSecond, seeding, size),
-            SIMD4(origin, isClear ? 1 : 0)
+            SIMD4(frame.level, Self.cellsPerSecond, lane, seeding.size),
+            SIMD4(seeding.at, (isClear ? 1 : 0) + (seeding.isNote ? 2 : 0))
         )
     }
 
@@ -111,15 +141,18 @@ final class FlashField {
         overAtlas: (MTLComputeCommandEncoder) -> Void,
         overParticles: (MTLComputeCommandEncoder, MTLComputePipelineState) -> Void
     ) {
-        guard steering.flash.x > 0, make(side: atlas.width) else { return }
-        if steering.flash.z > 0 { densest.contents().storeBytes(of: 0, as: UInt32.self) }
+        guard steering.flash.y > 0, make(side: atlas.width) else { return }
+        let seedOffset = seedSlot * Self.seedStride
+        if steering.flash.z > 0 {
+            densest.contents().storeBytes(of: 0, toByteOffset: seedOffset, as: UInt32.self)
+        }
         let slots = Self.stateIndices
         encoder.setComputePipelineState(pipelines.field)
         encoder.setTexture(atlas, index: slots.atlas)
         encoder.setTexture(states[latest], index: slots.before)
         encoder.setTexture(states[1 - latest], index: slots.after)
         encoder.setTexture(grid, index: slots.grid)
-        encoder.setBuffer(densest, offset: 0, index: Self.densestIndex)
+        encoder.setBuffer(densest, offset: seedOffset, index: Self.densestIndex)
         overAtlas(encoder)
         latest = 1 - latest
         isClear = false
@@ -156,8 +189,10 @@ final class FlashField {
         constant int flashTouches = 1;
         constant float flashLaunch = 0.3;
         constant float flashSeed = 1.5;
-        constant float flashNarrow = 4.0;
+        constant float flashNarrow = 3.0;
         constant float flashHueSteps = 6.0;
+        constant float flashNotes = \(noteSeeds);
+        constant float flashNoteFall = 0.9;
 
         static float4 flashIn(int3 cell, texture2d<float, access::read> states, int cells,
                               int columns, bool clear) {
@@ -178,6 +213,12 @@ final class FlashField {
         // within `flashSeconds` doesn't catch, so a chain can't fill in beside itself: its
         // arms keep apart, and fork, run on or die by the chance alone. The seed's own cells
         // don't count, or few beside them would catch.
+        // A piano's note runs the same way, its seed from `flashNotes` up and its chance
+        // falling by `flashNoteFall` a step, so its chain is small. A hit's chain passes over a
+        // note's, a note's never takes or starts from a cell a hit's lit within
+        // `flashSeconds`, and neither blocks the other.
+        // The light's x is the hits' and z the notes', w the notes' times their size, and y
+        // both, turned from the seed's white to the particles' hue.
         kernel void flashField(texture2d<float, access::read> atlas [[texture(3)]],
                                texture2d<float, access::read> before [[texture(9)]],
                                texture2d<float, access::write> after [[texture(10)]],
@@ -189,7 +230,7 @@ final class FlashField {
             int columns = int(u.grid.y);
             int3 cell = int3(int(pixel.x) % cells, int(pixel.y) % cells,
                              int(pixel.y) / cells * columns + int(pixel.x) / cells);
-            bool clear = u.flashOrigin.w > 0.0;
+            bool clear = int(u.flashOrigin.w) % 2 == 1;
             float dt = u.motion.x;
             float density = densityIn(int3(round(float3(cell) + u.gridShift.xyz)), atlas, cells,
                                       columns);
@@ -205,22 +246,27 @@ final class FlashField {
             float crossing = 1.0 / max(u.flash.y, 1e-3);
             float held = flash * exp(-age / flashRest);
             uint index = uint(cell.x) + uint(cells) * (uint(cell.y) + uint(cells) * uint(cell.z));
-            int touched = 0;
-            for (uint way = 0; way < 27u && carry > 0.0 && touched <= flashTouches; way++) {
+            int2 touched = int2(0);
+            bool noted = seed >= flashNotes;
+            bool taken = u.flashOrigin.w >= 2.0 && flash > 0.0 && !noted && age < flashSeconds;
+            for (uint way = 0; way < 27u && carry > 0.0 && any(touched <= flashTouches); way++) {
                 int3 step = int3(int(way % 3u), int(way / 3u % 3u), int(way / 9u)) - 1;
                 int far = abs(step.x) + abs(step.y) + abs(step.z);
                 if (far == 0) continue;
                 float4 there = flashIn(cell + step, before, cells, columns, clear);
                 if (there.x <= 0.0) continue;
-                touched += there.w > 0.0 && there.y < flashSeconds ? 1 : 0;
+                bool note = there.z >= flashNotes;
+                touched[note] += there.w > 0.0 && there.y < flashSeconds ? 1 : 0;
                 float reached = there.y + dt - crossing * sqrt(float(far));
                 float carried = there.x * carry;
-                if (there.x < flashLeast || reached < 0.0 || carried <= held) continue;
+                if (there.x < flashLeast || reached < 0.0 || (note == noted && carried <= held)
+                    || (note && !noted && flash > 0.0 && age < flashSeconds)) continue;
                 // Past the step it arrives on; the tenth is for the ages' half-float rounding.
                 if (reached > 1.1 * dt) continue;
                 uint roll = hash((index * 32u + way)
                                  ^ hash(uint(there.z) * 4096u + uint(there.w)));
-                float chance = catches / sqrt(float(far)) * (there.w > 0.0 ? 1.0 : flashLaunch);
+                float chance = catches / sqrt(float(far)) * (there.w > 0.0 ? 1.0 : flashLaunch)
+                    * (note ? pow(flashNoteFall, there.w) : 1.0);
                 if (float(roll >> 8) * (1.0 / 16777216.0) >= chance) continue;
                 flash = carried;
                 // Under a crossing, so a long step doesn't take it past its own arrivals.
@@ -228,14 +274,15 @@ final class FlashField {
                 held = carried;
                 seed = there.z;
                 steps = there.w + 1.0;
+                noted = note;
             }
-            if (touched > flashTouches) {
+            if (touched[noted] > flashTouches) {
                 flash = here.x;
                 age = here.y + dt;
                 seed = here.z;
                 steps = here.w;
             }
-            if (u.flash.z > 0.0 && crowd >= 1.0) {
+            if (u.flash.z > 0.0 && crowd >= 1.0 && !taken) {
                 // The seed's first step finds the densest cell near the hit.
                 float3 center = ((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
                 float away = length(center - u.flashOrigin.xyz) / u.flash.z;
@@ -249,7 +296,7 @@ final class FlashField {
                 uint found = atomic_load_explicit(densest, memory_order_relaxed);
                 int place = int(found & 0x3FFFFu);
                 int3 start = int3(place % cells, place / cells % cells, place / (cells * cells));
-                if (found != 0u && length(float3(cell - start)) <= flashSeed) {
+                if (found != 0u && !taken && length(float3(cell - start)) <= flashSeed) {
                     flash = u.flash.w;
                     age = 0.0;
                     seed = -1.0 - u.flash.z;
@@ -258,9 +305,10 @@ final class FlashField {
             }
             if (age > 4.0 * flashRest) flash = 0.0;
             after.write(flash > 0.0 ? float4(flash, age, seed, steps) : float4(0.0), pixel);
-            float glow = flash * exp(-age / flashSeconds);
-            lit.write(float4(glow, glow * steps / (steps + flashHueSteps), 0.0, 0.0),
-                      uint3(cell));
+            float fade = flash > 0.0 ? exp(-age / flashSeconds) : 0.0;
+            float2 light = seed >= flashNotes ? float2(0.0, fade) : float2(flash * fade, 0.0);
+            lit.write(float4(light.x, (light.x + light.y) * steps / (steps + flashHueSteps),
+                             light.y, flash * light.y), uint3(cell));
         }
 
         // Each particle in a lit cell, after the steer: its light toward white near the seed and
@@ -276,16 +324,24 @@ final class FlashField {
             float4 cell = gridAt(positions[id].xyz, lit, u);
             // An arm is a cell wide, which the sample averages with the dark cells beside it.
             float glow = saturate(flashNarrow * cell.x) * u.flash.x;
-            if (glow < 0.005) return;
+            // A note's light is a glint's (`noteLight`), by its size where it is lit.
+            float note = cell.z > 0.0 ? saturate(flashNarrow * cell.z) * cell.w / cell.z : 0.0;
+            note *= \(FlockRenderer.noteLight);
+            if (glow < 0.005 && note < 0.005) return;
             half4 stored = lights[id];
             float3 light = float3(stored.rgb);
+            float hue = max(u.tint.x, cell.y / max(cell.x + cell.z, 1e-6));
             float brightest = max(light.r, max(light.g, light.b));
-            float level = max(brightest, flashFloor);
-            float3 base = brightest > 1e-4 ? light * (level / brightest) : float3(level);
-            float3 hot = washed(base, flashWhite * glow, max(u.tint.x, cell.y / cell.x),
-                                float3(level), false)
-                * (1.0 + flashGain * glow);
-            lights[id] = half4(half3(mix(light, hot, glow)), stored.a);
+            if (glow >= 0.005) {
+                float level = max(brightest, flashFloor);
+                float3 base = brightest > 1e-4 ? light * (level / brightest) : float3(level);
+                float3 hot = washed(base, flashWhite * glow, hue, float3(level), false)
+                    * (1.0 + flashGain * glow);
+                light = mix(light, hot, glow);
+            }
+            light = washed(light, saturate(0.25 * note), hue, float3(brightest), false)
+                * (1.0 + note);
+            lights[id] = half4(half3(light), stored.a);
         }
 
         """
@@ -293,10 +349,12 @@ final class FlashField {
 
 extension FlockRenderer {
     /// The flash's lanes from the director's frame: a kick's flash at its wave's centre, a
-    /// snare's out along its sweep's way, as `camera` sees it. None with the director off.
+    /// snare's out along its sweep's way, as `camera` sees it; a note's at its rift's edge or
+    /// its own place, at Flash Travel `lever`. After the notes' lanes, which it reads. None
+    /// with the director off.
     func encodeFlash(
         _ uniforms: inout FlockUniforms, dt: Float, camera: FlockCamera,
-        wave: SIMD3<Float>?
+        wave: SIMD3<Float>?, lever: Float
     ) {
         let frame = direction?.flash ?? .none
         var at = wave ?? .zero
@@ -307,8 +365,25 @@ extension FlockRenderer {
                 (way.x * camera.right + way.y * camera.up)
                 * (FlashField.snareOut * FlockSpace.sphereRadius)
         }
+        // A note's light is its glint's, at the lever, and the steer then gives none.
+        uniforms.riftPunch.z = lever > 0 ? 1 : 0
+        var struck: FlashField.Start?
+        let size = lever * uniforms.notes.0.w / Self.noteLight
+        if frame.note, size > 0, let direction {
+            let kind = PianoForm.Kind(rawValue: Int(direction.pianoLanes.kinds.x)) ?? .glint
+            var place = SIMD3(uniforms.notes.0.x, uniforms.notes.0.y, uniforms.notes.0.z)
+            if let edge = direction.riftPunches.edge {
+                place = RiftPunchShaders.world(
+                    edge, right: camera.right, up: camera.up, look: uniforms.noteShape)
+                place =
+                    SIMD3(uniforms.thrown.x, uniforms.thrown.y, uniforms.thrown.z)
+                    + uniforms.reach.x * place
+            }
+            struck = FlashField.Start(
+                at: place, size: size * PianoFormShaders.light(kind), isNote: true)
+        }
         (uniforms.flash, uniforms.flashOrigin) = swarmGrid.flash.uniform(
-            frame: frame, at: at, dt: dt)
+            frame: frame, at: at, struck: struck, dt: dt)
     }
 
     /// What runs on the steer's encoder after the steer: the hit's push in patches (ADR 0491),

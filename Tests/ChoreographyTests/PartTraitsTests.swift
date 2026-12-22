@@ -131,8 +131,9 @@ extension TuningValues {
     /// (ADR 0484) and the drums' verbs (ADR 0487), the swimmer showing and its wider floor
     /// (ADR 0488), the break's density (ADR 0489), the escaping strands (ADR 0490), the
     /// edge's patches (ADR 0491), the mingle's patches (ADR 0495), the swimmers in music
-    /// (ADR 0497), the rift punches (ADR 0499) and the tracer showing (ADR 0500) left out while
-    /// they are 0, so a run with them off spells what it did before they were added.
+    /// (ADR 0497), the rift punches (ADR 0499), the tracer showing (ADR 0500) and a note's chain
+    /// (ADR 0460) left out while they are 0, so a run with them off spells what it did before
+    /// they were added.
     static func text(of direction: Direction) -> String {
         String(describing: direction).replacing(/Set\(\[([^\]]*)\]\)/) { match in
             "Set([" + match.1.split(separator: ", ").sorted().joined(separator: ", ") + "])"
@@ -167,6 +168,7 @@ extension TuningValues {
             // The swimmers' shapes' seed reaches nothing under Swimmers Join at 0 (ADR 0478).
             .replacing(/, shapeSeed: [-0-9.e]+/, with: "")
             .replacing(", music: 0.0, musicDrums: 0.0)", with: ")")
+            .replacing(", note: false)", with: ")")
     }
 
     /// At Part Share 0 the director's output over a seeded run, with the map and without, is

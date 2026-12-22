@@ -45,6 +45,18 @@ enum PianoFormShaders {
     static let pulseHit: Float = 0.2
     /// The share of a glint's light each kind gives at its place: the run's at its front.
     static let lights = SIMD4<Float>(0.25, 0.35, 1, 0.6)
+    /// `kind`'s share of a glint's light.
+    static func light(_ kind: PianoForm.Kind) -> Float {
+        switch kind {
+        case .glint: 1
+        case .swell: lights.x
+        case .punch: lights.y
+        case .run: lights.z
+        case .press: lights.w
+        case .pulse: pulseLight
+        }
+    }
+
     /// The share of a hit each kind gives what it moves, which lifts its top speed so it
     /// can move, and its light a little.
     static let hits = SIMD4<Float>(0.15, 0.6, 0.2, 0.15)
@@ -78,6 +90,7 @@ enum PianoFormShaders {
                                float3 gradient, constant FlockUniforms &u,
                                thread float3 &acceleration, thread float &glow,
                                thread float &hit) {
+            float unlit = glow;
             for (uint index = 0; index < 4; index++) {
                 float4 note = u.notes[index];
                 if (note.w <= 0.0) continue;
@@ -171,6 +184,8 @@ enum PianoFormShaders {
                     hit = max(hit, \(hits.w) * size * during(age, \(pressSeconds)) * near);
                 }
             }
+            // Under Flash Travel a note's light is a chain's (`FlashField`), not a pool's.
+            if (u.riftPunch.z > 0.0) glow = unlit;
         }
 
         """

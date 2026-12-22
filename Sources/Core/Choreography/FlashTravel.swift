@@ -20,6 +20,9 @@ package struct FlashTravel {
         package var size: Float = 0
         /// Whether it starts at the snare's sweep rather than at the kick's wave.
         package var fromSnare = false
+        /// Whether a piano's note was struck this step, whose light runs as a chain of its own
+        /// (`Direction.glints`' first lane is the note), whatever `level` is.
+        package var note = false
 
         package static let none = Frame()
     }
@@ -40,7 +43,14 @@ package struct FlashTravel {
     /// fastest, so a new track's wander or the director's start doesn't step it (rule 4).
     static let easeSpans: Float = Director.fastestSpans / 3
 
+    /// A note this soon after the last chain is the same run, and starts none of its own, so a
+    /// fast run doesn't fill the body with light.
+    static let noteGap = RiftPunches.runSeconds
+
     private var seed: UInt32?
+    /// The piano's count of notes struck at the last step, and the time since a note's chain.
+    private var strikes: Int?
+    private var sinceNote = Float.infinity
     /// The level shown, eased toward each step's.
     private var shown: Float = 0
     private var phase: Float = 0
@@ -53,6 +63,17 @@ package struct FlashTravel {
         var random = SeededRandom(seed: seed ^ Self.salt)
         phase = 2 * Float.pi * random.next()
         clock = 0
+        (strikes, sinceNote) = (nil, .infinity)
+    }
+
+    /// Whether a note's chain starts this step of `dt`, from the piano's count of `strikes`.
+    mutating func strike(_ strikes: Int, dt: Float) -> Bool {
+        sinceNote += dt
+        let struck = self.strikes != nil && strikes != self.strikes
+        self.strikes = strikes
+        guard struck, sinceNote >= Self.noteGap else { return false }
+        sinceNote = 0
+        return true
     }
 
     /// How much of the lever the music lets through: none on calm music, `mediumShare` on
@@ -115,5 +136,13 @@ extension Director {
             kicked: direction.kickWave > 0, snared: snared,
             hit: KickWave.size(strength: 1, kick: direction.kick, giveWay: giveWay), dt: dt)
         direction.flash = heardSnare.flash.eased(aim, lever: lever, dt: dt)
+    }
+
+    /// The note's chain on `direction` (ADR 0460): one starts on a struck note. Out of line,
+    /// so `step`'s frame stays small.
+    @inline(never)
+    mutating func stepNoteChain(_ direction: inout Direction, _ base: TuningValues, _ dt: Float) {
+        guard base.float(.flashTravel) > 0 else { return }
+        direction.flash.note = heardSnare.flash.strike(piano.strikeCount, dt: dt)
     }
 }

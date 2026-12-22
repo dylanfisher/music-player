@@ -18,10 +18,12 @@ import simd
 
     /// The cells' states after `steps` frames at 60 a second over `density`, a flash of size 1
     /// and seed `seed` started at the grid's centre, and the seed's cell; x is the flash a
-    /// cell was reached by, 0 for none. `light` is what the particles' pass samples.
+    /// cell was reached by, 0 for none. With `note`, a note of the same seed starts from the same
+    /// place at that step. `light` is what the particles' pass samples.
     static func chain(
         _ harness: SwarmHarness, seed: Float, steps: Int = midTravel,
-        density: (Int, Int, Int) -> Float, timed: ((Double) -> Void)? = nil
+        density: (Int, Int, Int) -> Float, noteAt note: Int? = nil,
+        timed: ((Double) -> Void)? = nil
     ) throws -> (
         state: (Int, Int, Int) -> SIMD4<Float>, light: (Int, Int, Int) -> SIMD4<Float>,
         seed: SIMD3<Int>
@@ -37,10 +39,14 @@ import simd
         uniforms.hits.w = 1
         let slots = FlashField.stateIndices
         for step in 0..<steps {
+            let isNote = note.map { step >= $0 } ?? false
+            let stage = isNote ? step - note! : step
+            let lighting = -1 - seed - (isNote ? FlashField.noteSeeds : 0)
             let seeding: Float =
-                step == 0 ? FlashField.reach * FlockSpace.sphereRadius : step == 1 ? -1 - seed : 0
+                stage == 0 ? FlashField.reach * FlockSpace.sphereRadius : stage == 1 ? lighting : 0
+            if stage == 0 { densest.contents().storeBytes(of: 0, as: UInt32.self) }
             uniforms.flash = SIMD4(1, FlashField.cellsPerSecond, seeding, 1)
-            uniforms.flashOrigin = SIMD4(0, 0, 0, step == 0 ? 1 : 0)
+            uniforms.flashOrigin = SIMD4(0, 0, 0, (step == 0 ? 1 : 0) + (isNote ? 2 : 0))
             let commands = try #require(harness.queue.makeCommandBuffer())
             let encoder = try #require(commands.makeComputeCommandEncoder())
             encoder.setComputePipelineState(pipeline)
@@ -180,6 +186,26 @@ import simd
             #expect(shape.open > 3, "seed \(seed): \(shape.open) faces open")
             #expect(far > 8, "seed \(seed): \(far) cells out")
         }
+    }
+
+    /// A note struck where a hit's chain is running starts a chain of its own and changes no
+    /// cell the hit's lit in the last quarter second. Fails if a note takes such a cell or has
+    /// nowhere to start beside it, or its cells count against the hit's arms.
+    @Test func aNotesChainLeavesAHitsAlone() throws {
+        let harness = try SwarmHarness()
+        func cells(note: Int?) throws -> (hit: [SIMD3<Int>: SIMD4<Float>], notes: Int) {
+            let run = try Self.chain(harness, seed: 7, density: Self.even, noteAt: note)
+            var (hit, notes): ([SIMD3<Int>: SIMD4<Float>], Int) = ([:], 0)
+            for cell in Self.reached(run.state, from: .zero) {
+                let state = run.state(cell.x, cell.y, cell.z)
+                if state.z < FlashField.noteSeeds { hit[cell] = state } else { notes += 1 }
+            }
+            return (hit, notes)
+        }
+        let (alone, both) = (try cells(note: nil), try cells(note: 6))
+        #expect(alone.notes == 0 && both.notes > 30, "\(both.notes) cells of the note's")
+        let bright = alone.hit.filter { $0.value.y < 0.25 }
+        #expect(bright.count > 200 && bright.allSatisfy { both.hit[$0.key] == $0.value })
     }
 
     /// Opt-in, `VISUALIZER_FLASH_STILLS=<folder>`: the flash's light mid-travel over a ball

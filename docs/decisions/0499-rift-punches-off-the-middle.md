@@ -62,6 +62,8 @@ and the pass doesn't run: the steer is the tip's (`LeverZeroPassesTests`, the pi
 
 ## Consequences
 
-The glint's lit place on the frame stays where the key puts it while the hole opens elsewhere.
+The glint's lit place on the frame stays where the key puts it while the hole opens elsewhere;
+since 2026-12-22, with Flash Travel over 0, the note's light is a chain from the rift's edge
+instead ([ADR 0460](0460-a-flash-that-travels.md)).
 The constants are guesses; judge stills on peakgabber 2:05 and Eastman 2:08. Swimmers keep a
 glint's push of their own (ADR 0440).

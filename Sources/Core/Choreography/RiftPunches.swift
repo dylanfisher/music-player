@@ -83,6 +83,10 @@ package struct RiftPunches {
     /// The rifts now.
     package struct Frame: Equatable, Sendable, CustomStringConvertible {
         package var rifts = [Rift](repeating: Rift(), count: RiftPunches.slots)
+        /// The edge of the rift a note struck this step opened or strengthened, on the outer
+        /// side of its bend, placed as a rift is, where the note's light starts (ADR 0460);
+        /// nil on any other step.
+        package var edge: SIMD3<Float>?
 
         package init() {}
 
@@ -115,6 +119,7 @@ package struct RiftPunches {
             (trackSeed, self.strikes, last, sinceNote) = (seed, nil, nil, .infinity)
             frame = Frame()
         }
+        frame.edge = nil
         for index in frame.rifts.indices { advance(index, lever: lever, dt: dt) }
         sinceNote += dt
         let struck = self.strikes != nil && strikes != self.strikes
@@ -128,6 +133,8 @@ package struct RiftPunches {
         }
         sinceNote = 0
         advance(last!, lever: lever, dt: 0)
+        let rift = frame.rifts[last!]
+        frame.edge = rift.place + rift.bend + simd_normalize(rift.bend) * rift.width
     }
 
     /// A new rift of `size` after a gap of `gap` seconds since the last note, in the slot

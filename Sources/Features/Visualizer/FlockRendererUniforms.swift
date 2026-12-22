@@ -419,7 +419,6 @@ extension FlockRenderer {
         }
         (uniforms.kickTravel, uniforms.kickRuns) = kickPush.travel.uniform(
             dt: dt, tuning: t, giveWay: fieldShare)
-        encodeFlash(&uniforms, dt: dt, camera: pose.camera, wave: events.newWave)
         uniforms.selfHold = SelfHeld.uniform(direction?.selfHold)
         uniforms.localOrder.x = t.float(.localOrder)
         uniforms.densityDrag.x =
@@ -514,6 +513,9 @@ extension FlockRenderer {
             centre: SIMD3(uniforms.thrown.x, uniforms.thrown.y, uniforms.thrown.z),
             reach: uniforms.reach.x, right: pose.camera.right, up: pose.camera.up,
             look: SIMD3(uniforms.noteShape.x, uniforms.noteShape.y, uniforms.noteShape.z))
+        encodeFlash(
+            &uniforms, dt: dt, camera: pose.camera, wave: events.newWave,
+            lever: direction == nil ? 0 : base.float(.flashTravel))
         // A limit of the screen, not a look: the director leaves it where the panel has it.
         uniforms.raster.z = base.float(.accentMargin)
         // Dense Light, and in its spare y the bands' weight on cymatics' standing waves

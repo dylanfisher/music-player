@@ -107,19 +107,53 @@ and where they die is the chance's alone, and no path or count of arms is set. W
 - A cell gets one roll from each neighbor, on the step the flash arrives.
 - An arm keeps its light in thin matter (97% a cell at any density), so it ends by chance, not
   by dimming. This replaces the density's fourth root in the carry.
-- The particles' sample is scaled by 4 and capped at 1: an arm is a cell wide and the sample
+- The particles' sample is scaled by 3 and capped at 1: an arm is a cell wide and the sample
   averages it with the dark cells beside it. The brightest a particle gets is as before.
 - **Color along the chain**: the wash is toward white at the seed and turns to the particle's
   own hue, more saturated, along the arm (half by 6 steps), through `washed`'s color share.
 
 Measured on four seeds in an even body, 22 frames in (`FlashChainTests`): the light fills 0.07
 to 0.09 of its ball against 0.35 to 0.39, with about 4.7 of a cell's 6 faces open against 1.1.
-In `FlashTravelWiringTests`' thin flock, over six flash seeds, it lights 160 to 520 particles
-against 158 to 240, so flashes differ more in size; the test's own seed gives 520 against 240,
-and the light added there is 2.4 times the old. No pass, texture or sample is added; the field's
+In `FlashTravelWiringTests`' thin flock, over six flash seeds, the light added averages 239
+against the old rule's 235, and it lights 77 to 331 particles against 158 to 240, so flashes
+differ more in size. No pass, texture or sample is added; the field's
 step over an all-dense grid takes 0.13 ms against 0.33, as a cell stops reading at its second
 lit neighbor and rolls once a way.
 
 Rejected: a lower chance alone, which dies at the seed before it looks branched; lighting the
 cells beside an arm too, which closed the gaps (1.1 to 0.6 open); hops of two cells, which
 looked speckled. All the constants are guesses from the kernel's stills; none was judged live.
+
+## Amended 2026-12-22: a piano note's light is a chain too
+
+In the frame of the owner's note above, two piano glints were lit. A glint lights every particle
+near the line of sight through its note's place, a round pool, so the "rounded/circular" light
+was likelier theirs.
+
+With Flash Travel over 0, **a struck note seeds a small chain in the same field**, by the same
+rule, and the steer gives no note any light (`riftPunch.z`): not the glint's pool, nor the
+swell's, punch's and press's discs or the run's and pulse's rings (ADR 0441). Their pushes stay.
+
+- **Where**: at the edge of the rift the note opened (ADR 0499), so light and hole belong
+  together; without one, at the note's own place. The seed takes the densest cell near it.
+- **How bright**: the glint's light as the director gave it, times its kind's share and the
+  lever. It doesn't read the flash's level, which is near 0 on the calm music pianos play.
+- **How many**: a note within 0.12 s of the last chain starts none, and the chance falls by 0.9
+  a step, so a chain is small and a fast run doesn't fill the body.
+- **Apart from the drums**: a note's seeds are numbered from 1024 up, which tells its cells from a
+  hit's. A note never takes or starts from a cell a hit lit in the last 0.25 s, a hit's chain
+  passes over a note's, and neither counts against the other's arms. The seed's buffer holds
+  one flash, for two steps, so a hit goes first and a note waits.
+
+At 32,768 particles, 12 frames after a note (`NoteChainWiringTests`), the lit particles fill
+about 0.07 of their disc on the frame against the pool's 0.86 to 0.98, with less than half its
+light. No pass, texture, sample or uniform is added, but the flash's two passes now also run
+while notes play, up to 2 s after each. At 0 every particle's position and light matched the tip
+bit for bit over 420 frames with notes played, Piano Answers at 0 and at 1.
+
+The tests of the glint's own pool (`PianoKeysTests`, `SwimmersFeelTests`) now hold Flash Travel
+at 0, where the pool is.
+
+Rejected: a level of its own for each note's cells in a second field, which is another pass; and
+the pool dimmed under the chain, which keeps the round light. The constants are guesses, unseen
+live.

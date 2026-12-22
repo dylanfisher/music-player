@@ -408,7 +408,8 @@ struct FlockUniforms {
     var populationAt = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
     /// The flash that travels (ADR 0460, `FlashField.uniform`): x the directed level, y the
     /// cells a second, z the seed's stage, w the flash's size; `flashOrigin` xyz the hit's
-    /// place, w 1 when the field starts from nothing. All 0 for no flash, which runs nothing.
+    /// place, w 1 when the field starts from nothing, plus 2 for a note's. All 0 for no flash,
+    /// which runs nothing.
     var flash = SIMD4<Float>.zero
     var flashOrigin = SIMD4<Float>.zero
     /// The bound's outline (`BoundOutlineShaders.uniforms`): the long axis and the amount; the
@@ -445,7 +446,8 @@ struct FlockUniforms {
     /// none, which leaves the swimmers' step as ADR 0464's.
     var swimMusic = SIMD4<Float>.zero
     /// Rift punches (ADR 0499, `RiftPunchShaders.uniforms`): x the lever, which drops the
-    /// piano's glint and punch pushes from the steer, y the tearing noise's cells per unit;
+    /// piano's glint and punch pushes from the steer, y the tearing noise's cells per unit, z
+    /// 1 while a note's light is a chain's (ADR 0460), which drops it from the steer;
     /// four lanes for each of the four rifts. All 0 for the piano's pushes, as before.
     var riftPunch = SIMD4<Float>.zero
     typealias Rifts = (

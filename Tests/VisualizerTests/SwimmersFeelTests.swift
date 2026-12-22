@@ -112,6 +112,8 @@ import simd
                 lights: [Float], positions: [SIMD3<Float>], step: FlockUniforms?
             ) {
                 let made = try Self.renderer(feel: 1)
+                // Over 0 the note's light is a chain at its rift, not a glint's (ADR 0460).
+                made.tuning[.flashTravel] = 0
                 let commands = try #require(made.makeCommandBuffer())
                 let change = Self.hold(made, target: nil)
                 let steps = 4 * 60

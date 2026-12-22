@@ -601,8 +601,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
      0.08, open faces a cell 1.1 to 4.7. Judged on the kernel over an even
      ball only, unseen live. The owner's frame, read after: the flash was nearly out (level
      0.0016) and two piano glints were lit near the middle (0.43 and 0.51), each a round pool
-     by its shape (`PianoFormShaders`), so the glints' light is the likelier round one. Next:
-     a glint's light runs as a chain too.
+     by its shape (`PianoFormShaders`), so the glints' light is the likelier round one.
+     **Built (2026-12-22, ADR 0460 amended):** with Flash Travel over 0 a struck note's light,
+     of every piano kind, is a small chain by the same rule, from the edge of the rift it opened
+     or its own place, in place of the pool: 0.07 of its disc lit against 0.86 to 0.98, under
+     half the light. The drums' flash adds the light it did before the branches. Left: unseen
+     live; the flash's two passes now also run while notes play, unmeasured at 2,000,000.
    - **Each drum its own verb** (Shackleton 0:43: "it would be nice if they could be reflected
      in different ways (not just flashes of light), it could be particles (or swimmers)
      shooting off, exploding (fast or slow), color, etc"). The analysis tells kick, snare,

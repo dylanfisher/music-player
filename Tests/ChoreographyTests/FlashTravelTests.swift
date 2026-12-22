@@ -28,4 +28,19 @@ import Testing
             lever: 0, calm: 0, hardness: 0.9, kicked: true, snared: false, hit: 1, dt: 1.0 / 60)
         #expect(off == .none)
     }
+
+    /// A struck note starts a chain, and one struck within `noteGap` of it, as in a fast run,
+    /// starts none; a new track's first count is no strike. Mutation: without the gap the
+    /// second note starts one too.
+    @Test func aNoteStartsAChainAndAFastRunStartsNoMore() {
+        var flash = FlashTravel()
+        flash.follow(seed: 7)
+        let dt: Float = 0.05
+        var starts: [Bool] = []
+        for count in [3, 4, 5, 5, 6, 6] { starts.append(flash.strike(count, dt: dt)) }
+        #expect(starts == [false, true, false, false, true, false])
+        flash.follow(seed: 8)
+        let first = flash.strike(9, dt: dt)
+        #expect(!first)
+    }
 }

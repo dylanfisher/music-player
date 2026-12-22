@@ -49,6 +49,8 @@ import simd
                 device: FlockRenderer.systemDevice(), particleCount: 300_000)
             renderer.tuning.silenceSwarm()
             renderer.tuning[.pianoNotes] = amount
+            // Over 0 the note's light is a chain at its rift, not at its place (ADR 0460).
+            renderer.tuning[.flashTravel] = 0
             renderer.tuning[.spread] = 1
             // Seed 1's look has swimmers; coupled, they gather into the field and change who
             // lies at the key's place (ADR 0440). `SwimmersFeelTests` lights them.

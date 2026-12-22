@@ -65,7 +65,7 @@ enum SwimmerFeel {
                 float near = note.w * exp(-dot(aside, aside) / (u.noteShape.w * u.noteShape.w));
                 felt.a += c * \(glint) * \(FlockRenderer.notePush) * near * aside
                     / max(length(aside), 1e-4);
-                felt.glow = max(felt.glow, c * near);
+                if (u.riftPunch.z <= 0.0) felt.glow = max(felt.glow, c * near);
             }
             float shocked = 0.0;
             felt.a += c * \(burst) * shockPush(p, identity, shocks, shocked);
