@@ -188,6 +188,8 @@ final class FlashField {
         constant float flashFloor = 0.05;
         constant int flashTouches = 1;
         constant float flashLaunch = 0.3;
+        constant float flashReachSteps = 7.0;
+        constant float flashReachGain = 2.0;
         constant float flashSeed = 1.5;
         constant float flashNarrow = 3.0;
         constant float flashHueSteps = 6.0;
@@ -213,6 +215,9 @@ final class FlashField {
         // within `flashSeconds` doesn't catch, so a chain can't fill in beside itself: its
         // arms keep apart, and fork, run on or die by the chance alone. The seed's own cells
         // don't count, or few beside them would catch.
+        // A hit's chain holds a least reach: its arms' chance is `flashReachGain` times as high
+        // for the first `flashReachSteps` steps from the seed, so few die there and leave a
+        // flash too small to see. The rule on touching cells still keeps them apart.
         // A piano's note runs the same way, its seed from `flashNotes` up and its chance
         // falling by `flashNoteFall` a step, so its chain is small. A hit's chain passes over a
         // note's, a note's never takes or starts from a cell a hit's lit within
@@ -265,7 +270,8 @@ final class FlashField {
                 if (reached > 1.1 * dt) continue;
                 uint roll = hash((index * 32u + way)
                                  ^ hash(uint(there.z) * 4096u + uint(there.w)));
-                float chance = catches / sqrt(float(far)) * (there.w > 0.0 ? 1.0 : flashLaunch)
+                float arm = !note && there.w < flashReachSteps ? flashReachGain : 1.0;
+                float chance = catches / sqrt(float(far)) * (there.w > 0.0 ? arm : flashLaunch)
                     * (note ? pow(flashNoteFall, there.w) : 1.0);
                 if (float(roll >> 8) * (1.0 / 16777216.0) >= chance) continue;
                 flash = carried;

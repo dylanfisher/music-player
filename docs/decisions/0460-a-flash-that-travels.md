@@ -157,3 +157,14 @@ at 0, where the pool is.
 Rejected: a level of its own for each note's cells in a second field, which is another pass; and
 the pool dimmed under the chain, which keeps the round light. The constants are guesses, unseen
 live.
+
+## Amended 2026-12-22: a hit's chain holds a least reach
+
+A chain that lost its arms early stayed too small to see: in `FlashTravelWiringTests`' thin
+flock, over 24 flash seeds, a kick's flash lit 27 to 258 of 16,384 particles, under 80 on 10 of
+them. That test passed on its one seed's luck, and a small change to the flock failed it. **For
+the first 7 steps from the seed an arm's chance is now twice as high** (`flashReachSteps`,
+`flashReachGain`). Over the same seeds it lights 135 to 371, mean 218 against 120, and adds
+242 of light against 128, about the 239 above. The rule on touching cells still holds, so the
+arms stay apart (`FlashChainTests`). A note's chain is as it was. The test's one seed still
+decides it: 12 of the 24 light fewer than its 200. Unjudged live.
