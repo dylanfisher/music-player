@@ -83,6 +83,8 @@ extension CameraCuts {
     /// An opening's eased move (`OpeningMoves`): a rotation to a view of the shape showing, or
     /// with none a turn of the gentle tween's size, over one or two bars drawn from the
     /// opening's own stream, ending by the opening's end; none with less than a bar of it left.
+    /// One that would run into the first drop's preparation ends before it, no shorter than the
+    /// shortest an opening draws, a bar, or doesn't start (`CameraPace.fitted`).
     mutating func openingMove(_ moment: Moment) {
         let most = Self.openingBars(moment)
         guard most >= 1 else { return }
@@ -91,7 +93,9 @@ extension CameraCuts {
         let bars = openingMoves.drawBars(most: most)
         swap(&random, &openingMoves.random)
         defer { swap(&random, &openingMoves.random) }
-        startRotation(views, moment: moment, beats: bars * Float(Director.barBeats) * stride)
+        startRotation(
+            views, moment: moment, beats: bars * Float(Director.barBeats) * stride,
+            shortest: Self.barSeconds(moment))
     }
 
     /// Whether an opening's move is due on this step: in the opening with a bar of it left, on

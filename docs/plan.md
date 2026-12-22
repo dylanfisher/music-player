@@ -1760,8 +1760,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     a hard track's drops whose move is a cut jump out to far, and the push quickens over the
     last 8 beats (ADR 0365), all unjudged. Built, 2026-12-22: while an instrument that came in
     leads, the next eased move leans to a closer or a further view that suits it (ADR 0479),
-    unjudged; not on calm music's path. Open: an opening's moves (ADR 0428) may still run
-    into the first drop's preparation; the live plan. From round 5:
+    unjudged; not on calm music's path. Built, 2026-12-22: an opening's moves end before the
+    first drop's preparation or don't start (ADR 0428). Open: the live plan. From round 5:
     - the nudge and flip the owner liked (Between Kate And Naomi 0:54: three small jumps on
       the beat, a big one on the fourth, then again from a slightly different view; "one
       idea, not a rule"): `CameraPlan.families` offers `nudgeAndFlip` only to the peak and

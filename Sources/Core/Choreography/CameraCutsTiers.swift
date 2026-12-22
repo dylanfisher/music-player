@@ -91,9 +91,11 @@ extension CameraCuts {
 
     /// A rotation (`ShotMove.Kind.rotation`) or an arrival: an eased turn over `beats` that
     /// arrives on a beat, to a view of the shape showing, or with none a turn of the gentle
-    /// tween's size; `paced`, at least Camera Pace's seconds (`CameraPace`).
+    /// tween's size; `paced`, at least Camera Pace's seconds (`CameraPace`). It, or a move that
+    /// may be cut to `shortest` seconds, keeps out of a drop's preparation (`startTween`).
     mutating func startRotation(
-        _ views: [ShapeView], moment: Moment, beats: Float, paced: Bool = false
+        _ views: [ShapeView], moment: Moment, beats: Float, paced: Bool = false,
+        shortest: Float? = nil
     ) {
         let timed = beats * timing.beatSeconds
         let seconds = paced ? CameraPace.lengthened(timed, pace: moment.pace) : timed
@@ -105,14 +107,15 @@ extension CameraCuts {
                 toElevation: Self.leaned(random.next() * 2 - 1, to: registerLean)
                     * Self.gentleElevation,
                 toDistance: gentleDistance(random.next()), seconds: seconds, least: least,
-                paced: paced)
+                paced: paced, shortest: shortest)
             return
         }
         let drawn = drawShot(views, moment: moment, jumpCut: false, turning: 0, eased: true)
         let (angle, elevation) = Self.angles(drawn, axis: moment.axis)
         let started = startTween(
             turn: Self.wrapAngle(angle - frame.angle), toElevation: elevation,
-            toDistance: drawn.distance, seconds: seconds, least: least, paced: paced)
+            toDistance: drawn.distance, seconds: seconds, least: least, paced: paced,
+            shortest: shortest)
         if started { shot = drawn }
     }
 

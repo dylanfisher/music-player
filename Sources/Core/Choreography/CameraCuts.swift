@@ -882,27 +882,29 @@ package struct CameraCuts {
     /// Starts an eased view change from the frame shown, at the speed the running one has
     /// (rule 4), near `seconds` long and no shorter than `least` or than the ceilings let it
     /// turn: its fastest point under the rig's, its busiest bar under the comfort ceiling.
-    /// With the clock's beat expected, it arrives on one. A `paced` move (`CameraPace`) ends
-    /// before the next drop's preparation, or doesn't start: whether it did.
+    /// With the clock's beat expected, it arrives on one. A `paced` move (`CameraPace`), or one
+    /// that may be cut to `shortest` seconds, ends before the next drop's preparation, or
+    /// doesn't start: whether it did.
     @discardableResult
     mutating func startTween(
         turn: Float, toElevation: Float, toDistance: Float, seconds: Float, least: Float,
-        speeds: SIMD3<Float>? = nil, paced: Bool = false
+        speeds: SIMD3<Float>? = nil, paced: Bool = false, shortest: Float? = nil
     ) -> Bool {
         let bar = Float(Director.barBeats) * timing.beatSeconds
         let turning = (turn * turn + pow(toElevation - frame.elevation, 2)).squareRoot()
-        let shortest = max(
+        let least = max(
             least,
             ShotMove.leastSeconds(
                 turn: turning, fastest: Self.rigShare * CameraRig.turnCeiling,
                 ceiling: timing.turnCeiling, bar: bar))
-        var duration = max(seconds, shortest)
+        var duration = max(seconds, least)
         if let timeToBeat = timing.timeToBeat {
             duration = ShotMove.arriving(
-                duration, least: shortest, timeToBeat: timeToBeat, beat: timing.beatSeconds)
+                duration, least: least, timeToBeat: timeToBeat, beat: timing.beatSeconds)
         }
-        if paced {
-            guard let fitted = CameraPace.fitted(duration, least: shortest, timing)
+        if paced || shortest != nil {
+            guard
+                let fitted = CameraPace.fitted(duration, least: least, shortest: shortest, timing)
             else { return false }
             duration = fitted
         }

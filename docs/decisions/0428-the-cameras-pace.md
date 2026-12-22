@@ -160,3 +160,12 @@ app's frames do.
 - **The opening's patterns in the camera's score** (only `.everyFourBeats` there already). A
   plan changes the pattern of a sequence once it starts, not how often one starts nor the
   build's count-back.
+
+## Amendment, 2026-12-22: an opening's moves and the drop's preparation (plan entry 20)
+
+An opening's move ended by the opening's end, the drop itself, so it could turn through the bars
+that prepare it. It goes through `CameraPace.fitted` now, as the paced moves do (ADR 0446): it
+ends on the last beat before the preparation, no shorter than the bar that is the shortest an
+opening draws (Camera Pace, 4 s, would leave most of them out), or doesn't start. The moves
+aren't lengthened to the pace. The build's own eased count-back, which belongs in those bars, is
+as it was, and at Camera Pace 0 so are the moves.

@@ -73,6 +73,24 @@ import Testing
         }
     }
 
+    /// With 3 s to the first drop's preparation, a move of two bars of 2 s ends by its start and
+    /// one of a bar is as drawn; with 1.5 s left none starts; and at Camera Pace 0 each keeps
+    /// its length. Mutation: the move not fitted fails.
+    @Test func anOpeningsMoveKeepsOutOfTheDropsPreparation() {
+        func length(_ seed: UInt32, left: Float, pace: Float) -> Float? {
+            var cuts = CameraCuts(seed: seed)
+            cuts.timing = CameraCuts.Moment(
+                formation: .torus, pace: pace, toPreparation: left, opening: 30)
+            cuts.openingMove(cuts.timing)
+            return cuts.tween?.duration
+        }
+        let seeds = UInt32(1)...16
+        #expect(seeds.allSatisfy { [2, 3].contains(length($0, left: 3, pace: 4)) })
+        #expect(seeds.contains { length($0, left: 3, pace: 4) == 3 })
+        #expect(seeds.allSatisfy { length($0, left: 1.5, pace: 4) == nil })
+        #expect(seeds.contains { length($0, left: 3, pace: 0) == 4 })
+    }
+
     /// An opening's move, its length and its shot, draws from the opening's own stream: the
     /// cuts' next draws are the same as if it had made none (ADR 0428). Mutation: the length
     /// drawn from the cuts' stream (the draw before the swap moved after it) fails.

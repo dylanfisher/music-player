@@ -16,15 +16,18 @@ enum CameraPace {
 
     /// `seconds`, a move's length from `moment`, cut to the last beat before the next drop's
     /// preparation, so the camera is at rest while it gathers; nil where that is under `least`
-    /// or the pace, as a move cut shorter would be the quick one the pace is there against.
+    /// or the pace, as a move cut shorter would be the quick one the pace is there against;
+    /// `shortest` stands in for the pace on a move with a length of its own (`OpeningMoves`).
     /// At a pace of 0 a move keeps its length.
-    static func fitted(_ seconds: Float, least: Float, _ moment: CameraCuts.Moment) -> Float? {
+    static func fitted(
+        _ seconds: Float, least: Float, shortest: Float? = nil, _ moment: CameraCuts.Moment
+    ) -> Float? {
         guard moment.pace > 0, let room = moment.toPreparation, seconds > room else {
             return seconds
         }
         let beat = moment.beatSeconds
         let end = moment.timeToBeat.map { $0 + ((room - $0) / beat).rounded(.down) * beat } ?? room
         // A move that arrives on a beat may be half a beat under the pace.
-        return end >= max(least, min(moment.pace, most) - 0.5 * beat) ? end : nil
+        return end >= max(least, min(shortest ?? moment.pace, most) - 0.5 * beat) ? end : nil
     }
 }
