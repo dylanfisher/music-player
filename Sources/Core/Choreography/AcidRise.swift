@@ -25,14 +25,12 @@ struct AcidRise {
     /// The seconds the rise and the filter's place ease over: about a 16th at 128 BPM, so they
     /// follow the sweep, not each note.
     static let easeSeconds: Float = 0.25
-    /// The light's gain at a whole rise, and how far the white-hot threshold falls by its top.
+    /// The light's gain at a whole rise, and how far the white-hot threshold falls by its top;
+    /// a synth swell's too (ADR 0468), which shares the channel.
     static let light: Float = 0.2
     static let whiteHot: Float = 0.15
     /// The share of the rise under which the white-hot threshold stays.
     static let whiteHotFrom: Float = 2.0 / 3
-    /// A synth swell's light gain and white-hot fall (ADR 0468), sharing the channel.
-    static let swellLight: Float = 0.4
-    static let swellWhiteHot: Float = 0.15
     /// At a whole texture, the octaves the turbulence's scale rises by and the share its speed
     /// rises by, before the sweep's extent sizes them.
     static let finer: Float = 1
@@ -126,25 +124,38 @@ struct AcidRise {
         if strand < 1e-4 && held == 0 { strand = 0 }
     }
 
-    /// Answers on `direction` by the rise, with the synth swell's `swell` (ADR 0468) sharing the
-    /// light and white-hot threshold, the larger of the two leading each, never their sum (rule
-    /// 12); the line takes the melody's path `seconds` into the track; sets the marker.
-    func apply(to direction: inout Direction, swell: Float = 0, seconds: Float = 0) {
+    /// Answers on `direction` by the rise, sharing channels with the synth `swell` (ADR 0468),
+    /// the larger of the two leading each, never their sum (rule 12): both raise the light and
+    /// lower the white-hot threshold, so the larger is taken; the flow's scale and the hue,
+    /// which they move apart, change hands at rest (`SwellAnswer.weights`). The line takes the
+    /// melody's path `seconds` into the track; sets the marker.
+    func apply(
+        to direction: inout Direction, swell: SwellAnswer = SwellAnswer(), seconds: Float = 0
+    ) {
         direction.answers.y = rise
-        if rise > 0 || swell > 0 {
-            direction.light *= 1 + max(Self.light * rise, Self.swellLight * swell)
-            let fall = max(
-                Self.whiteHot * Self.whiteHotShare(rise), Self.swellWhiteHot * swell)
-            direction.whiteHot = max(direction.whiteHot - fall, 0)
+        let lit = max(rise, swell.share)
+        if lit > 0 {
+            direction.light *= 1 + Self.light * lit
+            direction.whiteHot = max(
+                direction.whiteHot - Self.whiteHot * Self.whiteHotShare(lit), 0)
         }
+        let weights = swell.weights
+        let gathered = max(swell.order, 0) * weights.swell
         if rise > 0 {
             direction.baseHue = KeyHue.pull(
                 direction.baseHue, toward: Colorist.hue(warmth: open),
-                share: Self.hueReach * rise)
+                share: Self.hueReach * rise * weights.acid)
+        }
+        if gathered > 0 {
+            direction.baseHue = KeyHue.pull(
+                direction.baseHue, toward: Colorist.hue(warmth: swell.reading.level),
+                share: SwellAnswer.hueReach * gathered)
+            direction.flowScale = Self.kept(
+                direction.flowScale * exp2(-SwellAnswer.broader * gathered), in: .flowScale)
         }
         if texture > 0 {
             direction.flowScale = Self.kept(
-                direction.flowScale * exp2(Self.finer * texture), in: .flowScale)
+                direction.flowScale * exp2(Self.finer * texture * weights.acid), in: .flowScale)
             direction.flowSpeed = Self.kept(
                 direction.flowSpeed * (1 + Self.faster * texture), in: .flowSpeed)
         }

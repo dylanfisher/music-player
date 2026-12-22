@@ -48,9 +48,10 @@ extension Tune {
                 + "top. While the line is heard it takes the melody's path, its point rising with "
                 + "the filter. 0 leaves them alone."
         case .swellAnswer:
-            "As a synth swells over seconds, the flock brightens, saturates and its edge "
-                + "hardens while the body draws in a little; as the swell falls they loosen. "
-                + "Drums and a steady loud passage don't count. 0 leaves swells unanswered."
+            "As a synth swells over seconds, the flock gathers into long, ordered streams, its "
+                + "edge hardens and its hue drifts from cool to hot; as the swell falls, the body "
+                + "comes loose, wider and softer than before, then settles over a few seconds. "
+                + "Drums and a steady passage don't count; 0 leaves swells unanswered."
         case .spaceAnswer:
             "A wet part, one with a long reverb, lengthens the streaks and slow trails, and a "
                 + "dry one shortens them, eased over a bar. It needs the track's map. "

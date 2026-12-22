@@ -673,6 +673,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
    Alphawave 6:21 unchecked, the strand's 4 % share and its height by the cutoff (not the
    notes) unjudged, the sweep's cycle unread, the edge (waits for entry 4's jagged patches),
    and the same pass over Swell Answer and the others.
+   **Built (2026-12-22, ADR 0468's amendment), on a generated pad only:** Swell Answer gathers
+   the body as the swell rises (ordered, a broader flow, a harder edge, the hue cool to hot)
+   and loosens it past rest as it falls, light 1.2 at most. Left: unjudged on Gravitational
+   Arch 3:14, every constant a guess.
 4b. **A hard edge held, then decaying** (round 8, Shackleton 1:12 and Wormhole 5:15; notes
    below the list). Each showing draws its softness evenly, blind to the music
    (`FormBody.draw`), and eases to it over 4 s, so a hard edge in a drop gives way to a soft

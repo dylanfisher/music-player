@@ -4,8 +4,8 @@ import Testing
 @testable import Analysis
 @testable import Choreography
 
-/// A synth swell read from the live features and answered with light, colour and a harder
-/// edge (`SynthSwell`, `SwellAnswer`, ADR 0468).
+/// A synth swell read from the live features and answered by gathering the flock as it rises
+/// and loosening it as it falls (`SynthSwell`, `SwellAnswer`, ADR 0468).
 @Suite(.largeStack) struct SwellAnswerTests {
     static let dt: Float = 1.0 / 60
 
@@ -84,7 +84,8 @@ import Testing
         func directed(at seconds: Double, lever: Float, acid: Float = 0) -> Direction {
             var answer = SwellAnswer()
             for index in 0..<Int(seconds * 60) {
-                answer.step(Self.pad(Double(index) / 60), lever: lever, dt: Self.dt)
+                answer.step(
+                    Self.pad(Double(index) / 60), lever: lever, acid: acid, dt: Self.dt)
             }
             var direction = still
             var rise = AcidRise()
@@ -92,14 +93,14 @@ import Testing
             synth.acidResonance = 1
             synth.acidFrequency = acid
             for _ in 0..<60 { rise.step(synth, lever: 1, dt: Self.dt) }
-            rise.apply(to: &direction, swell: answer.share)
+            rise.apply(to: &direction, swell: answer)
             answer.apply(to: &direction)
             direction.focal = answer.sharpened(FocalShell.Frame(strength: 0.5))
             return direction
         }
         let peak = directed(at: 6, lever: 1)
         #expect(peak.swell > 0.5)
-        #expect(peak.light > still.light * 1.2 && peak.whiteHot < still.whiteHot - 0.07)
+        #expect(peak.light > still.light * 1.1 && peak.light <= still.light * 1.2)
         #expect(peak.saturation > still.saturation && peak.orbAttraction > still.orbAttraction)
         #expect(peak.focal.strength > 0.5 && peak.focal.width < FocalShell.softWidth)
         let after = directed(at: 14, lever: 1)
@@ -114,6 +115,69 @@ import Testing
         #expect(acid.light > still.light && acid.whiteHot < still.whiteHot)
         #expect(both.light == max(peak.light, acid.light))
         #expect(both.whiteHot == min(peak.whiteHot, acid.whiteHot))
+    }
+
+    /// The pad's swell orders and gathers the body as it rises, its flow broader, its edge
+    /// harder and its hue moved; as it falls it loosens past rest, wider, softer and less
+    /// ordered; then it comes back to rest. Nothing steps anywhere, the peak included.
+    @Test func theBodyGathersOnTheRiseAndLoosensOnTheFall() {
+        var still = Direction(base: TuningValues())
+        still.body.softness = 0.4
+        var answer = SwellAnswer()
+        var frames: [Direction] = []
+        for index in 0..<(50 * 60) {
+            answer.step(Self.pad(Double(index) / 60), lever: 1, dt: Self.dt)
+            var direction = still
+            AcidRise().apply(to: &direction, swell: answer)
+            answer.apply(to: &direction)
+            frames.append(direction)
+        }
+        let rising = frames[Int(4.5 * 60)]
+        #expect(rising.swarm.alignment > 1.3 && rising.swarm.noise < 0.9)
+        #expect(rising.swarmJitter < still.swarmJitter && rising.flowScale < still.flowScale)
+        #expect(rising.orbAttraction > still.orbAttraction && rising.body.softness < 0.36)
+        #expect(rising.baseHue != still.baseHue)
+        let falling = frames[Int(9.5 * 60)]
+        #expect(falling.swarm.alignment < 0.9 && falling.swarm.noise > 1.1)
+        #expect(falling.swarmJitter > still.swarmJitter && falling.spread > still.spread)
+        #expect(falling.orbAttraction < still.orbAttraction && falling.body.softness > 0.44)
+        #expect(frames.last == still)
+        #expect(frames.map(\.light).max()! <= still.light * (1 + AcidRise.light))
+        func step(_ value: (Direction) -> Float) -> Float {
+            zip(frames, frames.dropFirst()).map { abs(value($1) - value($0)) }.max()!
+        }
+        let steps = [
+            step(\.swarm.alignment), step(\.swarm.noise), step(\.flowScale), step(\.light),
+            step(\.orbAttraction), step(\.spread), step(\.body.softness),
+        ]
+        #expect(steps.allSatisfy { $0 > 0 && $0 < 0.02 }, "\(steps)")
+        let turned = zip(frames, frames.dropFirst()).map {
+            abs(KeyHue.wrapped($1.baseHue - $0.baseHue))
+        }
+        #expect(turned.max()! < 0.01, "\(turned.max()!)")
+    }
+
+    /// An acid line over a swell takes the flow's scale and the hue from it, and gives them
+    /// back, one easing out before the other comes in: the flow is never broader and finer at
+    /// once, and nothing steps where the lead changes.
+    @Test func theAcidAndTheSwellHandTheFlowOver() {
+        let still = Direction(base: TuningValues())
+        var answer = SwellAnswer()
+        var acid = AcidRise()
+        var scales: [Float] = []
+        for index in 0..<(9 * 60) {
+            var synth = SynthFeatures.zero
+            if index >= 4 * 60 { (synth.acidResonance, synth.acidFrequency) = (1, 1) }
+            acid.step(synth, lever: 1, dt: Self.dt)
+            answer.step(Self.pad(Double(index) / 60), lever: 1, acid: acid.rise, dt: Self.dt)
+            var direction = still
+            acid.apply(to: &direction, swell: answer)
+            scales.append(direction.flowScale)
+        }
+        #expect(scales[4 * 60] < still.flowScale - 0.03)
+        #expect(scales.last! > still.flowScale * 1.3)
+        let steps = zip(scales, scales.dropFirst()).map { abs($1 - $0) }
+        #expect(steps.max()! < 0.05, "\(steps.max()!)")
     }
 
     /// Through the director, the panel's marker follows the swell at Swell Answer's default, 1.

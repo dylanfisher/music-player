@@ -51,3 +51,24 @@ while it is 0.
   a faster one is the riser's.
 - A swell slower than about 10 s leaks away as it climbs and reads weaker.
 - The constants are set on generated features only; unchecked on Gravitational Arch 3:14.
+
+## Amendment, 2026-12-22: the rise gathers, the fall loosens (plan entry 4a)
+
+The owner: "is there more we can be doing ... so that its not just making it brighter/whiter?"
+The rise and the fall now differ, by one signed order, 1 gathered to -1 loose, that passes
+through 0 at the peak, so nothing steps there:
+
+- **Rising**, by the swell's level: alignment up to 2.5 times, noise down to 0.6, the flow's
+  scale 0.6 octaves broader, the orbs' pull 1.3 times, the bound's softness down by 0.7 of
+  itself, the focal band sharper, and the hue pulled up to 0.6 toward the timbre's wheel, cool
+  at the swell's start to hot at its top.
+- **Falling**, by how far the level has come down from its peak while the tone falls
+  (`SynthSwell.climb`; a held tone isn't a fall): alignment down to 0.5, noise up to 1.5, the
+  orbs' pull down to 0.6, spread +0.12, the edge half way to soft; back to rest over 4 s.
+- **Light** gains 1.2 times at most, not 1.4, the white-hot fall in the level's top third, as
+  Acid Rise's.
+
+With an acid rise the larger leads each shared channel. The two move the flow's scale and the
+hue opposite ways, so those change hands at rest over a second. A build or a takeover holds
+the swell's motion back. The noise is scaled in `swarm.noise` too, since under Flock Order the
+steer pass reads that and not `swarmJitter`. The constants are guesses on a generated pad.

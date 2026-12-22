@@ -120,9 +120,12 @@ extension Director {
             course: position == nil ? nil : plan?.map.deep?.acid, at: position ?? 0,
             barSeconds: Float(Director.barBeats) * clock.beatSeconds,
             lever: answerBudget.lever(.acid, .acidRise, base), dt: dt)
-        synthSwell.step(features, lever: answerBudget.lever(.swell, .swellAnswer, base), dt: dt)
-        acidRise.apply(to: &direction, swell: synthSwell.share, seconds: trackSeconds)
-        synthSwell.apply(to: &direction)
+        synthSwell.step(
+            features, lever: answerBudget.lever(.swell, .swellAnswer, base), acid: acidRise.rise,
+            dt: dt)
+        acidRise.apply(to: &direction, swell: synthSwell, seconds: trackSeconds)
+        synthSwell.apply(
+            to: &direction, giveWay: max(heldShare(direction), leadIn.build.value))
         spaceAnswer.step(
             plan?.map.deep, at: position, lever: base.float(.spaceAnswer),
             barSeconds: Float(Director.barBeats) * clock.beatSeconds, dt: dt)

@@ -69,8 +69,9 @@ Under the same lever, still 0 as before, the rise now:
   (`Colorist.hue(warmth:)`, blue closed to orange open, through magenta), by the rise, after the
   lead voice has set it.
 - **Light.** Gains up to 1.2 times, not 1.4, and the white-hot threshold falls by up to 0.15 in
-  the rise's top third only. The synth swell keeps its 1.4 and 0.15; each channel takes the
-  larger of the two answers, never their sum (rule 12).
+  the rise's top third only. A synth swell has the same light and white since
+  2026-12-22 (ADR 0468's amendment); each channel takes the larger of the two answers, never
+  their sum (rule 12).
 - **Strand.** While the line's resonance is heard, it takes the melody's path (99v-c): the
   path's point rises with the filter (`MelodyPath.point`), and the path's 4 % of particles
   follow it. The melody's weight eases to nothing over the first half of a one-second ease,
