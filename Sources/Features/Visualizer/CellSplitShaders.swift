@@ -27,12 +27,12 @@ enum CellSplitShaders {
     /// The pull that sorts the particles of the pieces that go as swimmers, in u/s².
     static let sort: Float = 0.8
     /// How far the waves bend a cut, in body radii, and their ways' lengths in 1/radius.
-    static let bend: Float = 0.5
+    static let bend: Float = 0.62
     /// The place noise's cells a body radius, and how far one place opens before another.
     static let patch: Float = 1.7
     static let uneven: Float = 1.4
     /// How far the same noise moves a cut's edge, in body radii, so it is ragged close to.
-    static let ragged: Float = 0.24
+    static let ragged: Float = 0.36
     /// How far round it a piece's particle sees its piece, in body radii, and once they gather.
     static let range: Float = 0.3
     static let gatherRange: Float = 1.2

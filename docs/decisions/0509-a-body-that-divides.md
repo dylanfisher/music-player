@@ -52,5 +52,8 @@ At 0 nothing is drawn, no field is made and no pass runs.
 - At 2M on the M5 Max a step costs 0.27 ms more during a split (the steer's encoder 1.44 to 1.68
   ms, the held field 0.03) and nothing outside one. Not measured on the second Mac.
 - A split makes a cells frame wider, so the two tests of one whole tight body hold it at 0.
+- Far from a narrow cut the distance over its width is large, and Metal's fast `tanh` overflows to
+  NaN there, so it is clamped first (`theFlockStaysFiniteThroughASplit`).
 - A change of look can end a split early: the cells hold 20 to 45 s and a split takes 25 to 60.
+  Its forces then ease out over 4 s, and the swimmers go home at 5% of the flock a second.
 - Guessed, unjudged live: the chances, the offsets, the pushes and the share handed over.

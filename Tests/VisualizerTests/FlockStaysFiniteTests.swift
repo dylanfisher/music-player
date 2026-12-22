@@ -14,11 +14,15 @@ import simd
     /// The flock after `seconds` of the generated hard music with the director on, a mingle
     /// from a torus held at `share`, the escape field at weight 1 reaching `reach` body radii
     /// with `strands` of the ways over its threshold, and Edge Patches on: its particles'
-    /// positions and velocities, and the occupancy counted last.
+    /// positions, velocities and lights, and the occupancy counted last. With `split`, the
+    /// body is also part way through dividing (ADR 0509).
     static func run(
         seed: UInt32, reach: Float, strands: Float, share: Float = 0.99, seconds: Int = 60,
-        hiccups: Bool = false
-    ) throws -> (positions: [SIMD4<Float>], velocities: [SIMD4<Float>], occupancy: Float) {
+        hiccups: Bool = false, split: CellSplit.Frame? = nil
+    ) throws -> (
+        positions: [SIMD4<Float>], velocities: [SIMD4<Float>], lights: [SIMD4<Float>],
+        occupancy: Float
+    ) {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 16384)
         renderer.tuning[.director] = 1
@@ -30,6 +34,7 @@ import simd
             direction.escapeStrands = EscapeStrands.Frame(
                 weight: 1, side: SIMD3(1, 0, 0), share: strands, reach: reach, scale: 4,
                 drift: SIMD3(Float(frame) / 600, 0, 0), seed: Float(seed))
+            if let split { direction.cellSplit = split }
             direction.edgePatches = 0.33
             direction.edgePatchSeed = seed
             direction.mingle = .between(
@@ -58,8 +63,9 @@ import simd
             }
             _ = batch
         }
+        if split != nil { #expect(renderer.splitsBody) }
         return (
-            try renderer.readPositions(), try renderer.readVelocities(),
+            try renderer.readPositions(), try renderer.readVelocities(), try renderer.readLights(),
             try renderer.readOccupancy()
         )
     }
@@ -78,6 +84,31 @@ import simd
         }
         #expect(bad.isEmpty, "\(bad.count) of \(end.positions.count) particles not finite")
         #expect(end.occupancy > 0, "occupancy \(end.occupancy)")
+    }
+
+    /// The same while a body divides, its cuts at their least width and part way open, with
+    /// particles six radii out beside them. Fails if a term of the split's pass overflows far
+    /// from a cut, as a fast `tanh` of the distance over the width did.
+    @Test func theFlockStaysFiniteThroughASplit() throws {
+        var first = CellSplit.Cut()
+        first.way = SIMD3(1, 0, 0)
+        first.offset = CellSplit.offsets.lowerBound
+        first.width = CellSplit.widths.lowerBound
+        first.open = 0.3
+        var second = first
+        second.way = SIMD3(0, 1, 0)
+        (second.parent, second.side, second.dissolves) = (0, -1, true)
+        let end = try Self.run(
+            seed: 7, reach: 6, strands: 0.2, seconds: 20,
+            split: CellSplit.Frame(amount: 1, cuts: [first, second], sorted: 0.3, seed: 5))
+        let bad = end.positions.indices.filter {
+            !(end.positions[$0].allFinite && end.velocities[$0].allFinite
+                && end.lights[$0].allFinite)
+        }
+        #expect(bad.isEmpty, "\(bad.count) of \(end.positions.count) particles not finite")
+        #expect(end.occupancy > 0, "occupancy \(end.occupancy)")
+        #expect(
+            end.positions.contains { simd_length(SIMD3($0.x, $0.y, $0.z)) > 3 }, "none far out")
     }
 }
 
