@@ -1033,6 +1033,17 @@ every landing, then leftovers by how much picture they buy, and the landing last
      26275473: sphere 18.11 / 20.63 to 11.98 / 14.72 (steer 11.43 to 7.70), calm 13.13 / 13.44
      to 8.10 / 8.41 (8.90 to 3.98), cells 16.09 / 18.25 to 10.51 / 12.52 (10.22 to 6.74).
      Against the recorded baseline that is 1.91, 1.37 and 1.85 times, was 2.89, 2.23 and 2.83.
+     **Then, 2026-12-22**: the kick's wave loops aren't unrolled (1.2 to 1.3 ms less with a
+     snare, notes and a kick, up to 0.2 more without), the swimmers and the body step from a
+     packed list (ADR 0508), and the flow's agreement is read once a cell (ADR 0480). Now
+     sphere 11.20 / 12.77 (steer 6.14), calm 7.97 / 8.30 (3.75), cells 9.83 / 10.57 (5.39):
+     1.79, 1.35 and 1.73 times the baseline. With a snare, notes and a kick at once
+     (`+busy`), sphere 13.59 / 14.70, was 15.62 / 18.35, and calm 9.59 / 9.91, was 11.04 /
+     11.35. The sphere's and the cells' lean kernels hardly spill now, so what is left is
+     length: the orbs, the bound's band, the light and the species, 0.8 to 1.1 ms each on
+     the sphere.
+     A single 27 ms stall on the CPU, early in a session, was the snare's noise table, built
+     by the first frame to read it; it is built with the pipelines now.
      Flash Travel's two passes, which also run while notes play, add 0.10 to 0.15 ms. These
      rows play no snare or note, whose frames step with a fuller kernel. Left: the levers' own
      cost (swimmers, order, drag, outline, patches, strands), and the kick's wave loops, which
