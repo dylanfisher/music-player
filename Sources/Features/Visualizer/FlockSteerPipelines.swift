@@ -78,6 +78,16 @@ final class FlockSteerPipelines: @unchecked Sendable {
     /// Whether every kernel is ready: none compiling, none failed.
     var isComplete: Bool { lock.withLock { readyKernels.count == SteerKernel.all.count } }
 
+    /// Whether no kernel still compiles: each is ready or failed.
+    var isSettled: Bool {
+        lock.withLock {
+            !slots.values.contains {
+                if case .compiling = $0 { return true }
+                return false
+            }
+        }
+    }
+
     /// The kernel's pipeline, or nil while it compiles or if it didn't.
     func pipeline(_ kernel: SteerKernel) -> MTLComputePipelineState? {
         lock.withLock {
@@ -113,6 +123,15 @@ final class FlockSteerPipelines: @unchecked Sendable {
     /// and their mingle twins, come from `source` compiled again, with their macro, into a
     /// library of their own, once for all of them.
     static func compiler(device: MTLDevice, library: MTLLibrary, source: String) -> Compile {
+        let compile = leanCompiler(device: device, library: library, source: source)
+        return { kernel, done in compile(kernel, [], done) }
+    }
+
+    /// `compiler(device:library:source:)` for a kernel without the code of its idle features
+    /// (ADR 0505). It compiles the rebuilt forms' library again, at the first of their kernels.
+    static func leanCompiler(device: MTLDevice, library: MTLLibrary, source: String)
+        -> FlockLeanSteers.Compile
+    {
         let library = UncheckedLibrary(library: library)
         let rebuilt = SharedLibrary { made in
             device.makeLibrary(source: source, options: FlockPipelines.rebuiltOptions()) {
@@ -122,17 +141,17 @@ final class FlockSteerPipelines: @unchecked Sendable {
                         ?? .failure(error ?? VisualizerError(description: "no rebuilt library")))
             }
         }
-        return { kernel, done in
+        return { kernel, idle, done in
             guard kernel.variant != .rebuilt else {
                 rebuilt.use { made in
                     switch made {
-                    case .success(let library): compile(kernel, from: library, device, done)
+                    case .success(let library): compile(kernel, idle, from: library, device, done)
                     case .failure(let error): done(.failure(error))
                     }
                 }
                 return
             }
-            compile(kernel, from: library, device, done)
+            compile(kernel, idle, from: library, device, done)
         }
     }
 
@@ -186,14 +205,16 @@ final class FlockSteerPipelines: @unchecked Sendable {
     /// A failure already reported with another kernel's, of a library they share.
     private struct ReportedWithAnother: Error {}
 
-    /// Compiles `kernel` from `library` through Metal's asynchronous calls.
+    /// Compiles `kernel` without the code of `idle` from `library` through Metal's asynchronous
+    /// calls.
     private static func compile(
-        _ kernel: SteerKernel, from library: UncheckedLibrary, _ device: MTLDevice,
+        _ kernel: SteerKernel, _ idle: SteerIdle, from library: UncheckedLibrary,
+        _ device: MTLDevice,
         _ done: @escaping Done
     ) {
         library.library.makeFunction(
             name: FlockPipelines.steerName,
-            constantValues: FlockPipelines.steerConstants(kernel)
+            constantValues: FlockPipelines.steerConstants(kernel, idle: idle)
         ) { function, error in
             guard let function else {
                 done(.failure(error ?? VisualizerError(description: "no steer function")))

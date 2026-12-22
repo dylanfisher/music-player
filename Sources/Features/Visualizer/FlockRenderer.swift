@@ -841,7 +841,7 @@ final class FlockRenderer {
             guard let encoder = commands.makeComputeCommandEncoder() else { return }
             var steering = uniforms
             steerUniforms?(&steering)
-            let kernel = steerKernel?(pipelines, steering) ?? pipelines.steerOrPlain(for: steering)
+            let kernel = steerKernel?(pipelines, steering) ?? pipelines.leanSteer(for: steering)
             encoder.setComputePipelineState(kernel)
             encoder.setBuffer(positions, offset: 0, index: 0)
             encoder.setBuffer(velocities, offset: 0, index: 1)
@@ -874,7 +874,7 @@ final class FlockRenderer {
     var steerUniforms: ((inout FlockUniforms) -> Void)?
 
     /// Picks the steer kernel for the steer pass's uniforms in place of
-    /// `FlockPipelines.steerOrPlain(for:)`, for the tests that hold one variant to another;
+    /// `FlockPipelines.leanSteer(for:)`, for the tests that hold one variant to another;
     /// nil in the app.
     var steerKernel: ((FlockPipelines, FlockUniforms) -> MTLComputePipelineState?)?
 

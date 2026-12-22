@@ -677,7 +677,7 @@ enum FlockShaders {
             // Under the mirror, a share of the particles that grows with its weight steer as
             // their image in the folded part would, so the halves become each other's image.
             float pick = fract(stored.w * 104.729);
-            bool folded = pick < u.fold.x;
+            bool folded = steerRare && pick < u.fold.x;
             float3x3 back = float3x3(1.0);
             float3 q = p;
             if (folded) {
@@ -713,7 +713,7 @@ enum FlockShaders {
             // What the swarm's own physics lights, which joins the hit below.
             float glowed = 0.0;
             // The slime's slope with the bolt in w, the front's way with its excitation in w.
-            float4 slimeCell = u.wave.z > 0.0 || u.lightning.x > 0.0
+            float4 slimeCell = u.wave.z > 0.0 || (steerRare && u.lightning.x > 0.0)
                 ? gridAt(q, slimeSlope, u) : 0.0;
             if (u.wave.x > 0.0) {
                 float4 waveCell = gridAt(q, waveSlope, u);
@@ -722,7 +722,7 @@ enum FlockShaders {
                 glowed = max(glowed, front.w);
             }
             float boltFlash = 0.0;
-            if (u.lightning.x > 0.0) {
+            if (steerRare && u.lightning.x > 0.0) {
                 float bolt = slimeCell.w;
                 if (bolt > 0.02) {
                     float step = 2.0 * u.grid.z / u.grid.x;
@@ -774,7 +774,7 @@ enum FlockShaders {
                     * speciesPull(q, kind, speciesForces, u) / (density + 1.0);
             }
             steered += pull * crowding * gradient / (density + 1.0);
-            if (u.selfHold.x > 0.0) steered += selfHeldPull(q, density, settle, holdField, u);
+            if (steerRare && u.selfHold.x > 0.0) steered += selfHeldPull(q, density, settle, holdField, u);
             // In a mingle (ADR 0281) the particle steers by its side's look: its own pace, spin,
             // flow, attraction and formations' and shape's pulls. Each term is scaled where the
             // sum takes it, only in the kernels with the mingle's code: the others keep the
@@ -797,8 +797,8 @@ enum FlockShaders {
             float2 formBody = float2(1.0, 0.0);
             // The formations' and shapes' pulls, which the force scale leaves whole: weakened,
             // a calm haze's banks no longer stood out from an even one (ADR 0294).
-            float3 formed = formationPull(p, v, pick, density / settle, u,
-                                          mingling(u) ? u.form * own.form : u.form, formBody)
+            float3 formed = (steerForms ? formationPull(p, v, pick, density / settle, u,
+                                          mingling(u) ? u.form * own.form : u.form, formBody) : 0.0)
                 + (mingling(u) ? own.shape * hold.pull : hold.pull);
             acceleration += formed;
             // A macro-event takes over: the other steering gives way to a spring to the
@@ -832,7 +832,7 @@ enum FlockShaders {
             float boundSoft = u.body.x;
             float wall = u.reach.x * boundScale * (1.0 - boundSoftStart * boundSoft);
             float3 walled = boundSpring(from, r, wall, boundSoft, u);
-            if (u.selfHold.x > 0.0) walled *= 1.0 - u.selfHold.x; // the flock holds itself
+            if (steerRare && u.selfHold.x > 0.0) walled *= 1.0 - u.selfHold.x; // the flock holds itself
             acceleration -= walled; held -= walled;
             float3 braked = gridEdgeBrake(p, v, dt, u);
             acceleration -= braked; held -= braked;
@@ -863,18 +863,22 @@ enum FlockShaders {
             float hit = glowed;
             // A kick's wave, which moves where the particle is drawn, lights the band it
             // compresses (ADR 0286).
-            float glow = max(max(waveGlow(p, u), snareGlow(p, identity, u)),
-                             stereoGlow(p, identity, u)); // a panned hit's side (ADR 0444)
+            // The snare's throw casts particles across the frame, each its own way (ADR 0370): read
+            // here, beside its light, so what the two share isn't held to the end (ADR 0505).
+            float4 swept = steerDrums ? snareThrow(p, identity, u) : 0.0;
+            float glow = max(max(waveGlow(p, u), steerDrums ? snareGlow(p, identity, u) : 0.0),
+                             steerNotes ? stereoGlow(p, identity, u) : 0.0); // a panned hit's side
             // A travelling kick's waves push and light their band as its front passes
             // (`KickTravel`), in place of the spheres'.
             float4 travelledWave = 0.0;
-            if (u.kickTravel.x > 0.0) {
+            if (steerDrums && u.kickTravel.x > 0.0) {
                 glow = max(snareGlow(p, identity, u), stereoGlow(p, identity, u));
                 travelledWave = travelledWaves(p, hitFront, u, glow);
             }
             // A hat jolts a scattered share and lights it (ADR 0326).
             float sparkled = hatShare(p, identity, u);
             acceleration += shockPush(p, identity, shocks, hit);
+            #pragma clang loop unroll(disable)
             for (uint index = 0; index < cometCount; index++) {
                 Comet comet = comets[index];
                 if (comet.shape.y <= 0.0 && comet.swirl.x <= 0.0) continue;
@@ -905,28 +909,28 @@ enum FlockShaders {
                 }
             }
             // A piano's struck notes: glints (ADR 0253) or answers on the form (ADR 0441).
-            pianoNotes(p, identity, hold, back * gradient, u, acceleration, glow, hit);
+            if (steerNotes)
+                pianoNotes(p, identity, hold, back * gradient, u, acceleration, glow, hit);
             // The kick's waves carry what they pass outward, and its thump pushes the flock out
             // from the center as it rises and back as it falls (ADR 0292): forces the flock's
             // own answer. Each adds speed, of which the allowance's share passes the top speed.
-            float4 kicked = u.kickTravel.x > 0.0 ? travelledWave : wavePush(p, u);
+            float4 kicked = steerDrums && u.kickTravel.x > 0.0 ? travelledWave : wavePush(p, u);
             kicked.xyz += u.kick.y * p;
             kicked.w += abs(u.kick.z) * length(p);
             // The thrown body's centre's acceleration, so the flock goes with its bound (ADR 0334).
             kicked += u.thrownPull;
-            // The snare's throw casts particles across the frame, each its own way (ADR 0370).
-            float4 swept = snareThrow(p, identity, u);
             // And the kick's, each particle its own way (`KickThrow`), at once or as its front
             // reaches the particle (`KickTravel`).
-            float4 thrownKick = u.kickTravel.x > 0.0
+            float4 thrownKick = steerDrums && u.kickTravel.x > 0.0
                 ? kickTravelled(p, identity, gridAt(p, hitFront, u).xy, u, glow)
                 : kickThrow(p, identity, u);
             acceleration += kicked.xyz + swept.xyz + thrownKick.xyz;
             // The build's rise, the drop's throw, the breath and the hat's jolt (ADR 0325-0357).
             float4 built = buildAndBreath(p, identity, sparkled, u, glow);
             acceleration += built.xyz;
-            if (u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
-            acceleration += voicePull(p, identity, u) + stereoPull(p, identity, u);
+            if (steerNotes && u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
+            if (steerNotes)
+                acceleration += voicePull(p, identity, u) + stereoPull(p, identity, u);
             if (strandsOut(u)) acceleration += strandPull(p, v, from, r, wall, dt, stored.w, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far
@@ -947,7 +951,7 @@ enum FlockShaders {
 
             float3 banded = boundBand(from, r, v + acceleration * dt, wall, boundSoft, top,
                                       boundScale, stored.w, dt, u); // last of the forces
-            if (u.selfHold.x > 0.0) banded *= 1.0 - u.selfHold.x;
+            if (steerRare && u.selfHold.x > 0.0) banded *= 1.0 - u.selfHold.x;
             acceleration -= banded; held -= banded;
             if (u.limits.y > 0.5) {
                 float3 scaled = steering - held - banded - formed;
@@ -980,8 +984,8 @@ enum FlockShaders {
                            float3(brightest), false)
                 * (1.0 + u.hits.z * struck + glow);
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
-            if (u.population.x > 0.0) light *= ownLight(stored.w, glow, u);
-            lights[id] = half4(half3(stereoTone(light, p, u)), half(struck));
+            if (steerRare && u.population.x > 0.0) light *= ownLight(stored.w, glow, u);
+            lights[id] = half4(half3(steerNotes ? stereoTone(light, p, u) : light), half(struck));
         }
         """ + accents + denseLight + drawing + ParticleSort.source + GridSplat.source
 

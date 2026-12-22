@@ -29,6 +29,7 @@ enum ShockPush {
             float3 p, uint identity, constant Shock *shocks, thread float &hit
         ) {
             float3 pushed = 0.0;
+            #pragma clang loop unroll(disable)
             for (uint index = 0; index < shockCount; index++) {
                 Shock shock = shocks[index];
                 if (shock.shape.z <= 0.0 || shock.shape.w > 0.0) continue;

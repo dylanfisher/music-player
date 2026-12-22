@@ -91,6 +91,7 @@ enum PianoFormShaders {
                                thread float3 &acceleration, thread float &glow,
                                thread float &hit) {
             float unlit = glow;
+            #pragma clang loop unroll(disable)
             for (uint index = 0; index < 4; index++) {
                 float4 note = u.notes[index];
                 if (note.w <= 0.0) continue;

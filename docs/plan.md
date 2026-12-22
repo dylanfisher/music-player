@@ -1013,7 +1013,17 @@ every landing, then leftovers by how much picture they buy, and the landing last
      6.1 (69f676f9) to 7.5 (ea4b80a5, 13 Dec), 7.7, 8.5, 9.1, 8.8 (9e2b6ba9), 11.0 (eca01947),
      12.2 (7b1a007d), 12.4 (a247df75, 18 Dec): a creep of 0.3 to 1.5 ms a feature in the
      steer kernel with each feature's uniforms at 0 (its functions already return early),
-     so the likely cause is the kernel's size, not what runs (inferred, not measured).
+     so the cause is the kernel's size, not what runs. Measured since: the full kernel spills
+     464 bytes a particle to memory (sphere 528), and none with the optional code out.
+     **First fix, 2026-12-22 (ADR 0505)**: a frame steps with a kernel without its idle
+     features' code, the same to the bit. mbp2021, 2M, 3456x2234, GPU mean / p95 ms, before at
+     26275473: sphere 18.11 / 20.63 to 11.98 / 14.72 (steer 11.43 to 7.70), calm 13.13 / 13.44
+     to 8.10 / 8.41 (8.90 to 3.98), cells 16.09 / 18.25 to 10.51 / 12.52 (10.22 to 6.74).
+     Against the recorded baseline that is 1.91, 1.37 and 1.85 times, was 2.89, 2.23 and 2.83.
+     Flash Travel's two passes, which also run while notes play, add 0.10 to 0.15 ms. These
+     rows play no snare or note, whose frames step with a fuller kernel. Left: the levers' own
+     cost (swimmers, order, drag, outline, patches, strands), and the kick's wave loops, which
+     rolled would save more but change the rounding.
 4k. **The section map is too coarse to see drops** (round 9: Windowlicker 0:53 and 2:40
    "drop missed", 2 Towers 0:59 "missed this breakdown and drop", 2 Towers 5:32 "the climax",
    Squarepusher 2:58 "a series of big breakdowns, mashups, quick build ups"). Windowlicker

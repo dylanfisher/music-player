@@ -1,0 +1,100 @@
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import Choreography
+@testable import Visualizer
+
+/// The steer kernels without the code of a frame's idle features (ADR 0505).
+@Suite(.largeStack) struct LeanSteerTests {
+    /// Two flocks at the panel's defaults over hard music, one on the kernels the frames pick
+    /// and one held to the whole ones, stay the same to the bit, so a switch between them
+    /// can't show. Fails if a lean kernel leaves out code a frame runs, or if leaving it out
+    /// moves the compiler's rounding, as the hat's and a macro-event's code did.
+    @Test(arguments: [Formation.director, .sphere, .cells, .tunnel, .sheets, .lattice, .fountain])
+    func aLeanKernelStepsAsTheWholeOne(_ formation: Formation) throws {
+        let made = try (0..<2).map { _ in
+            let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4_096)
+            made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+            return made
+        }
+        made[1].steerKernel = { pipelines, u in pipelines.steerOrPlain(for: u) }
+        var shaping = [AudioShaping(), AudioShaping()]
+        var lean = 0
+        for frame in 0..<300 {
+            for (index, renderer) in made.enumerated() {
+                let features = shaping[index].features(
+                    live: DirectorTests.hard(Double(frame) / 60), mode: .live,
+                    smoothingSeconds: 0, dt: 1.0 / 60)
+                let commands = try #require(renderer.makeCommandBuffer())
+                renderer.encodeStep(features: features, dt: 1.0 / 60, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+            let step = try #require(made[0].lastStep)
+            if !SteerIdle(step).isEmpty { lean += 1 }
+        }
+        // The three that keep the whole kernel while they are up.
+        if ![.sheets, .lattice, .fountain].contains(formation) { #expect(lean > 0) }
+        #expect(try made[0].readPositions() == made[1].readPositions())
+        #expect(try made[0].readVelocities() == made[1].readVelocities())
+        #expect(try made[0].readLights() == made[1].readLights())
+    }
+
+    /// Any one feature on keeps its group's code in, and one of the rare group's all of it.
+    /// Fails with a feature missing from `SteerIdle.init`.
+    @Test func aFeatureThatIsOnKeepsItsCode() throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1024)
+        renderer.tuning[.director] = 0
+        try OrganicShapeTests.step(renderer, frames: 1)
+        var still = try #require(renderer.lastStep)
+        still.form = .zero
+        #expect(SteerIdle(still) == SteerIdle(SteerIdle.groups))
+        let on: [(SteerIdle, (inout FlockUniforms) -> Void)] = [
+            (.notes, { $0.notes.2.w = 1 }), (.notes, { $0.voice.w = 1 }),
+            (.notes, { $0.melodyPath.w = 1 }), (.notes, { $0.stereoSides.w = 1 }),
+            (.notes, { $0.stereoSide.w = -1 }), (.notes, { $0.stereoLight.y = 1 }),
+            (.drums, { $0.snare.x = -1 }), (.drums, { $0.snare.y = 1 }),
+            (.drums, { $0.snare.z = 1 }), (.drums, { $0.kickTravel.x = 1 }),
+            (.forms, { $0.form.w = 1 }), (.rare, { $0.fold.x = 1 }),
+            (.rare, { $0.lightning.x = 1 }),
+            (.rare, { $0.population.x = 1 }), (.rare, { $0.selfHold.x = 1 }),
+        ]
+        for (index, (group, turnOn)) in on.enumerated() {
+            var u = still
+            turnOn(&u)
+            let left = SteerIdle(u)
+            #expect(!left.contains(group), "feature \(index)")
+            #expect(left == (group == .rare ? [] : SteerIdle(still).subtracting(group)))
+        }
+    }
+    /// A lean kernel is nil, so its frames step with the whole one, while it compiles, which
+    /// only the first ask starts, and for good once it fails, which is reported once.
+    @Test func aLeanKernelIsCompiledOnceAndNeverWaitedFor() throws {
+        let built = try FlockPipelines.forDevice(FlockRenderer.systemDevice()).steerPipeline
+        let (asked, reports) = (Asked(), Asked())
+        let lean = FlockLeanSteers(
+            compile: { _, _, done in asked.add(done) }, report: { _ in reports.add { _ in } })
+        for _ in 0..<3 {
+            #expect(lean.pipeline(SteerKernel(.plain), .rare) == nil)
+            #expect(lean.pipeline(SteerKernel(.plain), .notes) == nil)
+        }
+        #expect(asked.all.count == 2)
+        asked.all[0](.success(built))
+        asked.all[1](.failure(VisualizerError(description: "no")))
+        for _ in 0..<3 {
+            #expect(lean.pipeline(SteerKernel(.plain), .rare) === built)
+            #expect(lean.pipeline(SteerKernel(.plain), .notes) == nil)
+        }
+        #expect(asked.all.count == 2)
+        #expect(reports.all.count == 1)
+    }
+
+    /// The compiles asked for, held until the test ends them.
+    private final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var held: [FlockSteerPipelines.Done] = []
+        var all: [FlockSteerPipelines.Done] { lock.withLock { held } }
+        func add(_ done: @escaping FlockSteerPipelines.Done) { lock.withLock { held.append(done) } }
+    }
+}

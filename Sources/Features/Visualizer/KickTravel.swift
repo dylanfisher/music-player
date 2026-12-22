@@ -178,6 +178,7 @@ struct KickTravel {
             float4 total = 0.0;
             float dt = u.motion.x;
             uint latest = uint(u.kickTravel.z);
+            #pragma clang loop unroll(disable)
             for (uint slot = 0; slot < 2u; slot++) {
                 float most = slot == 0u ? u.kickRuns.y : u.kickRuns.w;
                 if (most <= 0.0) continue;
@@ -220,6 +221,7 @@ struct KickTravel {
                 - gridAt(p - float3(0, h, 0), front, u).xy;
             float2 slopeZ = gridAt(p + float3(0, 0, h), front, u).xy
                 - gridAt(p - float3(0, 0, h), front, u).xy;
+            #pragma clang loop unroll(disable)
             for (uint index = 0; index < \(FlockWaveShaders.drawn); index++) {
                 float4 center = u.kickWaves[2 * index];
                 float4 shape = u.kickWaves[2 * index + 1];

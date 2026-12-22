@@ -54,6 +54,13 @@ enum FlockFormationShaders {
         // the mingle's branches is compiled, and each kernel is as it was before the mingle,
         // where a branch that never ran still moved a compiler's rounding of the rest.
         constant bool steerMingle [[function_constant(5)]];
+        // With the code of the features `SteerIdle` groups (ADR 0505), each compiled out of the
+        // kernels picked while its uniforms are 0: the melody's, the drums', the rarer looks'
+        // and the older formations'.
+        constant bool steerNotes [[function_constant(6)]];
+        constant bool steerDrums [[function_constant(7)]];
+        constant bool steerRare [[function_constant(8)]];
+        constant bool steerForms [[function_constant(9)]];
 
         // How much of the fade a particle's own switch from one shape to the other takes.
         constant float shapeWipeEdge = 0.15;

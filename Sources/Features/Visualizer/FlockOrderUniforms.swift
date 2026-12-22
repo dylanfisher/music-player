@@ -53,6 +53,7 @@ enum FlockOrderShaders {
                 float reach = 0.577 / max(u.flock.y, 0.1);
                 float3 sum = 0.0;
                 float lengths = 0.0;
+                #pragma clang loop unroll(disable)
                 for (int i = 0; i < 4; i++) {
                     float3 corner = float3(i & 1 ? 1.0 : -1.0, i & 2 ? 1.0 : -1.0,
                                            (i == 1 || i == 2) ? 1.0 : -1.0);

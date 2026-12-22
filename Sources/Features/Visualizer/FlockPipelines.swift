@@ -26,6 +26,8 @@ final class FlockPipelines: @unchecked Sendable {
     /// Every steer kernel, that one among them, the others filling in as they compile
     /// (ADR 0284): `steer(for:)` picks.
     let steers: FlockSteerPipelines
+    /// Those kernels without the code of a frame's idle features (ADR 0505).
+    let leanSteers: FlockLeanSteers
     let gradientPipeline: MTLComputePipelineState
     let countPipeline: MTLComputePipelineState
     let seedPipeline: MTLComputePipelineState
@@ -290,9 +292,23 @@ final class FlockPipelines: @unchecked Sendable {
             steers = FlockSteerPipelines(plain: steerPipeline) { kernel, done in
                 done(.success(compiled[kernel]!))
             }
+            let libraries = (library, rebuiltLibrary)
+            leanSteers = FlockLeanSteers { kernel, idle, done in
+                let from = kernel.variant == .rebuilt ? libraries.1! : libraries.0
+                done(
+                    Result {
+                        try device.makeComputePipelineState(
+                            function: from.makeFunction(
+                                name: Self.steerName,
+                                constantValues: Self.steerConstants(kernel, idle: idle)))
+                    })
+            }
         case .alongside(let compiler):
             steers = FlockSteerPipelines(
                 plain: steerPipeline, compile: compiler(device, library, source))
+            leanSteers = FlockLeanSteers(
+                compile: FlockSteerPipelines.leanCompiler(
+                    device: device, library: library, source: source))
         }
         accents = FlockAccentPipelines(
             device: device, source: compiledTiles ? FlockShaders.tileSource : FlockShaders.source,
@@ -353,6 +369,8 @@ final class FlockPipelines: @unchecked Sendable {
     static let steerPlacesIndex = 3
     static let steerFieldKindIndex = 4
     static let steerMingleIndex = 5
+    /// The first of `SteerIdle.groups`' constants, `steerNotes`, and the rest after it.
+    static let steerIdleIndex = 6
 
     /// The shaders' compile options, with the HDR accents' code in (99t6) or without it.
     static func compileOptions(accents: Bool) -> MTLCompileOptions {
@@ -372,14 +390,18 @@ final class FlockPipelines: @unchecked Sendable {
 
     /// The steer kernel's function constants for a variant: with the shape library's code,
     /// the audio-reactive kinds', the field forms' and the shapes of places', and with `kind`,
-    /// that field form's guide alone, and with a mingle's code.
+    /// that field form's guide alone, and with a mingle's code; without the code of `idle`.
     static func steerConstants(
         shapes: Bool, music: Bool, field: Bool, places: Bool, kind: ShapeKind? = nil,
-        mingle: Bool = false
+        mingle: Bool = false, idle: SteerIdle = []
     ) -> MTLFunctionConstantValues {
         let values = MTLFunctionConstantValues()
         var (shapes, music, field, places, mingle) = (shapes, music, field, places, mingle)
         values.setConstantValue(&mingle, type: .bool, index: steerMingleIndex)
+        for (index, group) in SteerIdle.groups.enumerated() {
+            var compiled = !idle.contains(group)
+            values.setConstantValue(&compiled, type: .bool, index: steerIdleIndex + index)
+        }
         values.setConstantValue(&shapes, type: .bool, index: steerShapesIndex)
         values.setConstantValue(&music, type: .bool, index: steerMusicIndex)
         values.setConstantValue(&field, type: .bool, index: steerFieldIndex)
@@ -394,12 +416,14 @@ final class FlockPipelines: @unchecked Sendable {
     /// The steer kernel's function, which every `SteerKernel` specializes.
     static let steerName = "steerParticles"
 
-    /// The function constants of `kernel`'s variant.
-    static func steerConstants(_ kernel: SteerKernel) -> MTLFunctionConstantValues {
+    /// The function constants of `kernel`'s variant, without the code of `idle`.
+    static func steerConstants(_ kernel: SteerKernel, idle: SteerIdle = [])
+        -> MTLFunctionConstantValues
+    {
         if let form = kernel.pinned {
             return steerConstants(
                 shapes: true, music: false, field: true, places: false, kind: form,
-                mingle: kernel.mingle)
+                mingle: kernel.mingle, idle: idle)
         }
         let (shapes, music, field, places, kind): (Bool, Bool, Bool, Bool, ShapeKind?) =
             switch kernel.variant {
@@ -417,7 +441,7 @@ final class FlockPipelines: @unchecked Sendable {
             }
         return steerConstants(
             shapes: shapes, music: music, field: field, places: places, kind: kind,
-            mingle: kernel.mingle)
+            mingle: kernel.mingle, idle: idle)
     }
 
     /// The steer kernel for the uniforms `u`, `SteerKernel.kernel`'s for its shapes and the
@@ -426,12 +450,26 @@ final class FlockPipelines: @unchecked Sendable {
     /// share 0 and ends it at 1, where it changes nothing, so the switch is invisible. A pinned
     /// kernel not ready gives way to the rebuilt forms' kernel with every guide (ADR 0363).
     func steer(for u: FlockUniforms) -> MTLComputePipelineState? {
-        let kernel = SteerKernel.kernel(
-            kinds: u.shapeKinds, weights: SIMD2(u.shapeWeights.x, u.shapeWeights.y),
-            field: u.organicA.x > 0, mingle: u.mingle.y > 0)
+        let kernel = Self.kernel(for: u)
         guard kernel.pinned != nil else { return steers.pipeline(kernel) }
         return steers.pipeline(kernel)
             ?? steers.pipeline(SteerKernel(kernel.variant, mingle: kernel.mingle))
+    }
+
+    private static func kernel(for u: FlockUniforms) -> SteerKernel {
+        SteerKernel.kernel(
+            kinds: u.shapeKinds, weights: SIMD2(u.shapeWeights.x, u.shapeWeights.y),
+            field: u.organicA.x > 0, mingle: u.mingle.y > 0)
+    }
+
+    /// The kernel a frame steps with: `steerOrPlain(for:)`'s without the code of the features
+    /// idle in `u` (ADR 0505) once that one is ready, and with it until then or if it failed.
+    /// It is compiled the first time a frame asks, and only once every kernel of `steers` is
+    /// done, so it holds none of those up.
+    func leanSteer(for u: FlockUniforms) -> MTLComputePipelineState {
+        guard steers.isSettled, let whole = steer(for: u) else { return steerOrPlain(for: u) }
+        let idle = SteerIdle(u)
+        return idle.isEmpty ? whole : leanSteers.pipeline(Self.kernel(for: u), idle) ?? whole
     }
 
     /// `steer(for:)`'s kernel, or while it compiles the plain one, with which the frame steps
