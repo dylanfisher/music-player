@@ -92,5 +92,8 @@ transition's, each answer at its fullest over none (all were 1):
 | build (0.15) | 1 | 1 | 1 |
 | calm (1.6) | 0.38 | 0.50 | 1 |
 
-Asked for were 0.1, 0.5 and 2. The arc's roughness (`ArcAnswer`, up to 0.3 of the noise) still
-moves the directed value alone.
+Asked for were 0.1, 0.5 and 2. The arc's roughness (`ArcAnswer`, up to 0.3 of the noise either
+way, for a whole track) had the same fault and goes through `scaleNoise` too since the same day,
+once at any Flock Order: a rough track's main part boils 1.3 times the transition's noise and a
+smooth one's 0.7. A drop, already at the cap's 0.6, can only be roughened, and a calm part or a
+breakdown, at its 1.6, only smoothed.

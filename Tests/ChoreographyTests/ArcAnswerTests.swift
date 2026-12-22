@@ -118,4 +118,32 @@ import Testing
         #expect(ArcAnswer.motion(Self.map(.other).deep) > 0.7)
         #expect(ArcAnswer.width(Self.map(.other).deep) > 0.7)
     }
+
+    /// A wholly rough track's noise reaches the steer pass `roughNoise` higher, once, with Flock
+    /// Order off, part way and whole. Mutation: the lean put on the panel's row instead, as it
+    /// was, is lost at Flock Order 1 and fails.
+    @Test func theRoughnessReachesTheSteerPassOnce() {
+        let plan = SongPlan(map: Self.map(.other), families: [], phraseBeats: 16)
+        func noise(arc: Double, order: Double) -> Float {
+            var base = TuningValues()
+            base[.arcAnswer] = arc
+            base[.flockOrder] = order
+            var answer = ArcAnswer()
+            let leant = answer.step(base, plan: plan, at: 40, dt: 1000)
+            var direction = Direction(base: leant)
+            direction.swarm = SwarmPhysics.Mood.main.target
+            direction.setSwarmValues(base: leant, speciesAllowed: true)
+            answer.apply(to: &direction)
+            return FlockOrder.lifted(
+                alignment: base.float(.alignment), multiplier: direction.swarm.alignment,
+                noise: direction.swarmJitter, share: direction.swarm.noise,
+                lever: base.float(.flockOrder), particles: 2_000_000,
+                flow: base.float(.flowStrength)
+            ).noise
+        }
+        for order in [0, 0.5, 1] {
+            let gain = noise(arc: 1, order: order) / noise(arc: 0, order: order)
+            #expect(abs(gain - 1 - ArcAnswer.roughNoise) < 0.01, "Flock Order \(order): \(gain)")
+        }
+    }
 }

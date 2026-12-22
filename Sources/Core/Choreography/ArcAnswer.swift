@@ -114,8 +114,7 @@ struct ArcAnswer {
     static func isEven(_ deep: DeepMap) -> Bool { deep.arc == .plateau || deep.arc == .drone }
 
     /// Steps `dt` toward the reading of `plan`'s map at the position `reported`, nil with
-    /// none, under Arc Answer in `base`, and returns `base` with the dynamic rows and the
-    /// swarm's noise leant.
+    /// none, under Arc Answer in `base`, and returns `base` with the dynamic rows leant.
     mutating func step(
         _ base: TuningValues, plan: SongPlan?, at reported: Double?, dt: Float
     ) -> TuningValues {
@@ -154,16 +153,15 @@ struct ArcAnswer {
         return leant(base)
     }
 
-    /// `base` with the dynamic rows scaled by the loudness range and the swarm's noise by
-    /// the roughness; `base` itself while neither leans.
+    /// `base` with the dynamic rows scaled by the loudness range; `base` itself while it
+    /// leans nothing.
     func leant(_ base: TuningValues) -> TuningValues {
-        guard range != 0 || rough != 0 else { return base }
+        guard range != 0 else { return base }
         var leant = base
         let scale = exp2(Self.rangeReach * range)
         for tune in Self.dynamicRows {
             leant[tune] = Double(base.float(tune) * scale)
         }
-        leant[.swarmJitter] = Double(base.float(.swarmJitter) * (1 + Self.roughNoise * rough))
         return leant
     }
 
@@ -177,12 +175,15 @@ struct ArcAnswer {
         return moment
     }
 
-    /// Bends `direction`'s hue further to the chord where the harmony moves, less where it
-    /// holds; sets the marker.
+    /// Scales `direction`'s noise by the roughness, bends its hue further to the chord where
+    /// the harmony moves, less where it holds, and sets the marker. The noise is scaled here,
+    /// not on the panel's row, since under Flock Order the steer pass takes it from the mood's
+    /// share (`Direction.scaleNoise`).
     func apply(to direction: inout Direction) {
         direction.arcShare = min(
             max(1 - top, (dwell - 1) / (Self.evenDwell - 1), abs(rough), abs(harmony), abs(range)),
             1)
+        if rough != 0 { direction.scaleNoise(1 + Self.roughNoise * rough) }
         guard harmony != 0 else { return }
         direction.color.chordBend *= exp2(Self.bendReach * harmony)
     }
