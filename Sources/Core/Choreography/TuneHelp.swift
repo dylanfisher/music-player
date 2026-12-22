@@ -79,7 +79,8 @@ extension Tune {
                 + "The director then moves Local order by the part. 0 is the flock as before."
         case .densityDrag:
             "Slows each particle where the flock is dense and speeds it where it is sparse, so a "
-                + "body moves heavily while thrown pieces fly and slow as they rejoin. 0 is off."
+                + "body moves heavily while thrown pieces fly and slow as they rejoin. It gives "
+                + "way to the cells look. 0 is off."
         case .holdRange:
             "How far around itself a particle sees the flock it is drawn back to, in the "
                 + "sphere's radii: short splits the body into lobes, long holds it as one."

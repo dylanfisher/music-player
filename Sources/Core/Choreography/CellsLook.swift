@@ -82,7 +82,9 @@ package struct CellsLook {
     subscript(_ value: Value) -> Float { shown[value.rawValue] }
 
     /// Lays the values over `direction`'s at the presence: the swarm's shares in place of the
-    /// part's, the rest as multipliers.
+    /// part's, the rest as multipliers. Density Drag gives way to the look by the presence: its
+    /// slowing in dense cells clumps the other looks as much as this one, and held this one's
+    /// own cells back (ADR 0275).
     package func apply(to direction: inout Direction) {
         let weight = presence
         guard weight > 0 else { return }
@@ -104,5 +106,6 @@ package struct CellsLook {
         direction.spread = scaled(.spread, direction.spread, self[.gather])
         direction.orchestrated.cohesion = scaled(
             .cohesion, direction.orchestrated.cohesion, self[.cohesion])
+        direction.orchestrated.densityDrag *= 1 - weight
     }
 }

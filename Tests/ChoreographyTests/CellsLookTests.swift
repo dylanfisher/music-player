@@ -70,7 +70,7 @@ import Testing
 
     /// With the panel's formation fixed to cells, once its ease is done the frame carries the
     /// look's noise, alignment and escaping cells in place of the part's, and its settling
-    /// density; with shells, the part's own.
+    /// density, and no Density Drag; with shells, the part's own and the drag.
     @Test func aCellsLookSetsTheSwarmsConditions() {
         func run(_ formation: Formation) -> (Direction, Director) {
             var base = TuningValues()
@@ -99,6 +99,7 @@ import Testing
         #expect(cells.swarm.noise != shells.swarm.noise)
         #expect(cells.swarmJitter < shells.swarmJitter, "cells \(cells.swarmJitter)")
         #expect(cells.cellEscape > shells.cellEscape, "cells \(cells.cellEscape)")
+        #expect(cells.value(of: .densityDrag) == 0 && shells.value(of: .densityDrag)! > 0)
     }
 
     /// Picked in the panel partway through a track, the cells look draws its showing on the

@@ -154,3 +154,19 @@ look would have made common. The density grid moves a fraction of a cell each st
   place of the breakdown's.
 - The cells look's ranges were set by renders of one calm track at 300k particles; the corpus's
   stills under `.build/emergent/cells/` are the check against the moderate reference.
+
+## Amended 2026-12-22: Density Drag gives way to the look
+
+With the new levers at 1 the cells look no longer clumped more than the shells. Density Drag
+(ADR 0477) slows particles in dense cells, which clumps the other free looks, and it held the
+cells look's own cells back. **It gives way by the look's weight**, eased in and out with the
+look's other conditions; on every other look it is as before. At the default levers the mean
+clumping over tracks' seeds 1 to 7, as `CellsClumpTests` measures it, goes from 0.30 to 0.36.
+A probe that reads no contrast between frames has it 0.32 to 0.39, and over seeds 1 to 28
+0.37 to 0.43.
+
+Rejected for now: Swimmer Showings (ADR 0488) giving way too. It would take the seven seeds'
+mean to about 0.41 (0.44 by the probe) but the 28 seeds' only from 0.43 to 0.45, mostly from
+one seed, and the cell split's swimmers lean on it. The cells look is judged by its own
+clumping: `CellsClumpTests` holds both
+levers at 0 to compare it with the shells, and holds its mean at the defaults over 0.33.

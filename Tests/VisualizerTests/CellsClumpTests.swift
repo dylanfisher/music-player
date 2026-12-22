@@ -37,17 +37,21 @@ import simd
     }
 
     /// The flock's clumping and the frame's contrast once a second from 6 s to 20 s of
-    /// `formation` held by the panel, each from the lowest.
-    static func measures(_ formation: Formation) throws -> (clumping: [Float], contrast: [Float]) {
+    /// `formation` held by the panel on a track of `seed`, each from the lowest, with the levers
+    /// in `held` at 0.
+    static func measures(_ formation: Formation, seed: UInt32 = 5, held: [Tune] = []) throws -> (
+        clumping: [Float], contrast: [Float]
+    ) {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: FlockEventsTests.fieldParticles)
-        renderer.follow(track: VisualizedTrack(title: "Calm", artist: nil, genre: nil), seed: 5)
+        renderer.follow(track: VisualizedTrack(title: "Calm", artist: nil, genre: nil), seed: seed)
         var tuning = TuningValues()
         tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         // The whole track's calm, which the clumping was measured on (ADR 0461).
         tuning[.partShare] = 0
         // The look as one whole body: a split parts it (ADR 0509).
         tuning[.cellSplit] = 0
+        for lever in held { tuning[lever] = 0 }
         renderer.tuning = tuning
         var clumping: [Float] = []
         var contrast: [Float] = []
@@ -66,6 +70,11 @@ import simd
         return (clumping.sorted(), contrast.sorted())
     }
 
+    /// Density Drag (ADR 0477) and Swimmer Showings (ADR 0488) clump the shells too, which the
+    /// comparison needs as a calm look that nothing but itself clumps. With them at their
+    /// defaults the shells clump as much as the cells.
+    static let clumpsEveryLook: [Tune] = [.densityDrag, .swimmerShowings]
+
     /// Held on calm music, the cells look's median clumping is a quarter over the shells':
     /// measured 0.37 against 0.25, where the cells look before it gathered the flock had 0.14.
     /// The frame's contrast doesn't tell them apart once the camera is inside the flock, and
@@ -74,8 +83,8 @@ import simd
     /// quiet machine, and fewer particles or seconds leave the two medians too close to tell
     /// apart.
     @Test(.soak) func aCellsShowingClumpsAndAnotherCalmOneDoesNot() throws {
-        let cells = try Self.measures(.cells)
-        let shells = try Self.measures(.shells)
+        let cells = try Self.measures(.cells, held: Self.clumpsEveryLook)
+        let shells = try Self.measures(.shells, held: Self.clumpsEveryLook)
         let cellsMedian = cells.clumping[cells.clumping.count / 2]
         let shellsMedian = shells.clumping[shells.clumping.count / 2]
         #expect(
@@ -86,5 +95,17 @@ import simd
         }
         #expect(overwhelmed(cells.contrast) <= 0.1, "cells \(cells.contrast)")
         #expect(overwhelmed(shells.contrast) <= 0.1, "shells \(shells.contrast)")
+    }
+
+    /// At the defaults the cells look clumps by itself: the mean over seven tracks' seeds of its
+    /// median clumping is over 0.33. Measured 0.36, and 0.30 with Density Drag not giving way
+    /// to the look (ADR 0275); one seed reads anywhere from 0.16 to 0.52.
+    @Test(.soak) func aCellsShowingClumpsAtTheDefaults() throws {
+        let medians = try (UInt32(1)...7).map { seed in
+            let cells = try Self.measures(.cells, seed: seed).clumping
+            return cells[cells.count / 2]
+        }
+        let mean = medians.reduce(0, +) / Float(medians.count)
+        #expect(mean > 0.33, "\(mean), \(medians)")
     }
 }
