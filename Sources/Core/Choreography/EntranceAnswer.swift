@@ -4,7 +4,7 @@ import Foundation
 /// For `leadBars`, or to its exit if sooner, the new instrument takes the lead: the base hue
 /// leans toward a hue of its family's, drawn from the track's seed, and the answer the
 /// director gives a lead's notes (the piano's glints, the melody's path) is lifted, or for the
-/// hats their sparkle (ADR 0504); strings
+/// hats their sparkle and for the kick its wave (ADR 0504); strings
 /// and pads ease in over `broadEaseBars` and loosen and light the body a little instead. Its
 /// bar raises the director's swell, the one an arrival takes, by `SongPlan.lesserSize` times
 /// its size. A crowd or applause loosens and lightens the whole body a little for its
@@ -109,6 +109,8 @@ struct EntranceAnswer {
                 direction.light *= 1 + Self.broadLight * share
             } else if family == .hats {
                 direction.hatSparkle = min(direction.hatSparkle * (1 + Self.noteLift * share), 1)
+            } else if family == .kick {
+                direction.kickWave = min(direction.kickWave * (1 + Self.noteLift * share), 1)
             } else {
                 let lift = 1 + Self.noteLift * share
                 for lane in 0..<4 { direction.glints[4 * lane + 2] *= lift }

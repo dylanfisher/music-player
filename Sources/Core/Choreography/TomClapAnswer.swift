@@ -26,7 +26,7 @@ struct TomClapAnswer {
     static let clapHoldSeconds: Float = 0.1
     /// A tom or clap within this of the last is the same one read again: a frame with no new
     /// samples still holds the last call's hits. Under the tracker's own least gaps.
-    static let againSeconds: Float = 0.05
+    static let againSeconds = TomClapTracker.againSeconds
     /// The seconds the marker fades over.
     static let markerFade: Float = 0.3
 

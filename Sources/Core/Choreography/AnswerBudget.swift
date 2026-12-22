@@ -75,7 +75,8 @@ struct AnswerBudget {
     /// return) hands the kick the lead, whole at once: the kick that follows isn't held back.
     /// `loudness`, 0 to 1, is how loud the part is absolutely where its drums are in, and
     /// `drumsLead` how far they are its most present thing (`PartReading.drumsLead`). An answer
-    /// that `leads` (the snare through its barrage, ADR 0501) takes the lead while it does.
+    /// that `leads` (the snare through its barrage, ADR 0501, or the kick over the beat before
+    /// the map brings it back, ADR 0504) takes the lead while it does.
     mutating func step(
         energy: Float, wants: [Float], section: Int?, lever: Float, beat: Float, dt: Float,
         returns: Bool = false, loudness: Float = 0, drumsLead: Float = 0, leads: Answer? = nil
@@ -167,6 +168,11 @@ extension Director {
         want(.moment, direction.moment)
         want(.turn, direction.sectionTurn)
         want(.entrance, direction.instrumentEntrance)
+        // The map knows the kick's return, so its first hit is already whole (ADR 0504).
+        let kickReturns =
+            position.map { at in
+                plan?.kick.returns(after: at, within: Double(clock.beatSeconds)) == true
+            } == true
         let section = position.flatMap { position in plan.map { $0.map.section(at: position) } }
         answerBudget.step(
             energy: part.energy, wants: wants, section: section, lever: base.float(.answerBudget),
@@ -174,7 +180,7 @@ extension Director {
             loudness: part.drums
                 * PartReading.loudness(plan: plan, position: position, live: intensity.loudness),
             drumsLead: PartReading.drumsLead(plan: plan, position: position),
-            leads: heardSnare.barrage.isRunning ? .snare : nil)
+            leads: heardSnare.barrage.isRunning ? .snare : kickReturns ? .kick : nil)
         let hits = heardSnare.verbs.hits
         answerBudget.apply(to: &direction, tomClapped: hits.tom > 0 || hits.clap > 0)
         direction.budget = answerBudget.restraint

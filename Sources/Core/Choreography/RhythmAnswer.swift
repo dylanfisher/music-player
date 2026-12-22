@@ -10,7 +10,10 @@ import Foundation
 /// breakbeat, a two-step and a tresillo pulse on their pattern's kick and snare places in the
 /// bar, the off-grid ones at `offGridShare`, the tresillo's 3+3+2 weighted; an off-beat place
 /// lands late by the section's swing. With no pulse the low pulse and the breath fade out and
-/// the body drifts on its slow forces. Where the drums tracker hears kicks the heard kicks
+/// the body drifts on its slow forces. Where the map has the kick's course (ADR 0504), a kick
+/// at half time inside a four on the floor or a straight section pulses as half time does,
+/// and one that drops out for a few bars takes the pulse with it, each read `easeBars` ahead,
+/// so the pulse has changed when the kick does and is back on the beat the kick is. Where the drums tracker hears kicks the heard kicks
 /// lead the low pulse, as before. Forces and light only (rule 17); the camera's pattern per
 /// rhythm is left. The answer eases over a bar, out and in again at a change of rhythm. At
 /// Rhythm Answer 0 nothing changes. Values in, values out.
@@ -104,13 +107,21 @@ struct RhythmAnswer {
         return Feel(rhythm: reading.rhythm, swing: reading.swing)
     }
 
-    /// Steps `dt` at the map's `position`, nil with none, under Rhythm Answer `lever`, with the
+    /// `feel`, or where its rhythm keeps the pulse as it is, the one the `kick`'s spell gives.
+    static func feel(_ feel: Feel?, kick: KickPattern.Kind?) -> Feel? {
+        guard let feel, let kick, places(feel.rhythm) == nil else { return feel }
+        return Feel(rhythm: kick == .half ? .halfTime : .noPulse, swing: feel.swing)
+    }
+
+    /// Steps `dt` at the map's `position`, nil with none, with what the `kick` does
+    /// `easeBars` ahead of it, under Rhythm Answer `lever`, with the
     /// pulse's `period` in beats and a beat of `beat` seconds.
     mutating func step(
-        _ deep: DeepMap?, at position: Double?, lever: Float, period: Int, beat: Float,
-        dt: Float
+        _ deep: DeepMap?, at position: Double?, kick: KickPattern.Kind? = nil, lever: Float,
+        period: Int, beat: Float, dt: Float
     ) {
-        let now = position.flatMap { at in deep.flatMap { Self.feel($0, at: at) } }
+        let feel = position.flatMap { at in deep.flatMap { Self.feel($0, at: at) } }
+        let now = Self.feel(feel, kick: kick)
             .flatMap { Self.places($0.rhythm) == nil ? nil : $0 }
         if share == 0 { lead = now }
         let target: Float = now != nil && now == lead ? lever : 0
@@ -172,8 +183,11 @@ extension Director {
     ) {
         let period = pulsePeriod.period
         let (beat, hearing) = (clock.beatSeconds, heardKick.hearing)
+        let ahead = Double(RhythmAnswer.easeBars * Float(Director.barBeats) * beat)
         pulsePeriod.rhythm.step(
-            plan?.map.deep, at: position, lever: base.float(.rhythmAnswer), period: period,
+            plan?.map.deep, at: position,
+            kick: position.flatMap { plan?.kick.kind(at: $0 + ahead) },
+            lever: base.float(.rhythmAnswer), period: period,
             beat: beat, dt: dt)
         pulsePeriod.rhythm.apply(
             to: &direction, clock: clock, period: period, onBeat: base.float(.breathOnBeat),

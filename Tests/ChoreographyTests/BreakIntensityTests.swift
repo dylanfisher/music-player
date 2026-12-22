@@ -116,7 +116,7 @@ import Testing
     /// frame, and the tier changes at most once in each, so a break that sits at the threshold
     /// doesn't flap it. A change of track eases the threshold to the next track's.
     @Test func nothingJumpsAndTheTierDoesNotFlap() {
-        let rise = 1 - exp(-Self.dt / (BreakIntensity.riseBeats * Self.beat))
+        let rise = 1 - exp(-Self.dt / (BreakDensity.riseBeats * Self.beat))
         for gap in stride(from: 0.55, through: 1.0, by: 0.01) {
             var breaks = BreakIntensity()
             var (tier, leaned) = (CameraTier.medium, CameraTier.medium)

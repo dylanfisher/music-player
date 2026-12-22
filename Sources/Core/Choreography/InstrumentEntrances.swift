@@ -9,10 +9,12 @@ import Foundation
 /// Each change is on the bar nearest it. One that stands under `leastStanding` over the
 /// track's own level of its family, as an instrument heard all through dips and comes back,
 /// is none. The acid line comes in where the map's course of it is first present (ADR 0496),
-/// a whole entrance, and the hats where theirs is (ADR 0504), a half one. Read when a plan is laid, from the stored map. Values in, values out.
+/// a whole entrance, and the hats where theirs is (ADR 0504), a half one. The kick
+/// comes in where it is back from `KickPattern.returnBars` or more out or at half time, a
+/// whole one. Read when a plan is laid, from the stored map. Values in, values out.
 enum InstrumentEntrances {
     enum Family: String, CaseIterable, Equatable {
-        case keys, strings, horns, guitars, synth, crowd, acid, hats
+        case keys, strings, horns, guitars, synth, crowd, acid, hats, kick
 
         /// The labels it is the most of; none for one read from the map's course of it.
         var labels: [String] {
@@ -23,7 +25,7 @@ enum InstrumentEntrances {
             case .guitars: SoundLabels.guitars
             case .synth: SoundLabels.synthesizer
             case .crowd: SoundLabels.crowd
-            case .acid, .hats: []
+            case .acid, .hats, .kick: []
             }
         }
 
@@ -98,7 +100,12 @@ enum InstrumentEntrances {
                 }
             }
         }
-        return (named + coursed)
+        let kicks = KickPattern(map: map).returns.map { seconds in
+            Entrance(
+                seconds: seconds, family: .kick, exit: nil,
+                confidence: map.deep?.kick?.middle ?? 0, standing: wholeStanding)
+        }
+        return (named + coursed + kicks)
             .filter { $0.standing >= leastStanding }
             .sorted { $0.seconds < $1.seconds }
     }

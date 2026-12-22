@@ -347,7 +347,8 @@ package struct Director {
         var planned = SongPlan.Step()
         if planning, let mappedPosition {
             planned = plan!.advance(
-                to: mappedPosition, dt: dt, leadBeats: base.float(.planLead), sought: jumped)
+                to: mappedPosition, dt: dt, leadBeats: base.float(.planLead),
+                breaks: base.float(.breakIntensity), sought: jumped)
             if planned.sought { note(String(format: "at %.1f s in the map", mappedPosition)) }
         }
         let gridBeat = mappedPosition.flatMap { mappedPosition in

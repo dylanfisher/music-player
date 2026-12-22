@@ -127,6 +127,10 @@ package struct SongPlan {
     let turns: [SectionTurns.Turn]
     /// The instruments coming in the director answers (`InstrumentEntrances`, ADR 0479).
     let entrances: [InstrumentEntrances.Entrance]
+    /// Where the kick thins or drops out and comes back (`KickPattern`, ADR 0504).
+    let kick: KickPattern
+    /// The bar the track's densest break reaches its top on (`BreakIntensity.peak`, ADR 0504).
+    let breakPeak: Double?
     /// Each section's traits as a shift from the track's (`PartReading.shifts(in:)`, ADR 0461).
     let partShifts: [TrackCharacter.Traits]
     /// The deep map's phrases, where its bars are sure; nil where the director counts its own.
@@ -224,6 +228,8 @@ package struct SongPlan {
             near: map.sections.map(\.startSeconds) + (events + score.fakes).map(\.seconds)
                 + LayerEvents(map: map).events.map(\.seconds)
                 + score.bassReturns.map(\.seconds) + turns.map(\.seconds), bar: bar)
+        kick = KickPattern(map: map)
+        breakPeak = BreakIntensity.peak(in: map, events: events + score.fakes)
         partShifts = PartReading.shifts(in: map)
         let character = map.character
         traits = TrackCharacter.Traits(
@@ -325,9 +331,10 @@ package struct SongPlan {
     /// each event. `sought` says the position jumped; so does one that went back further than
     /// `jumpSeconds` or on further than `longestHitch`: a frame that stalled less than that
     /// still fires what it passed. An event fires once, when the position first
-    /// passes it since the last jump, however the position wavers.
+    /// passes it since the last jump, however the position wavers. The densest break's peak is
+    /// prepared as an event of `lesserSize` is, times `breaks`, Break Intensity.
     package mutating func advance(
-        to seconds: Double, dt: Float, leadBeats: Float, sought: Bool = false
+        to seconds: Double, dt: Float, leadBeats: Float, breaks: Float = 0, sought: Bool = false
     ) -> Step {
         var step = Step()
         let last = position
@@ -376,6 +383,10 @@ package struct SongPlan {
                     step.announced = next
                 }
             }
+        }
+        if let breakPeak, breakPeak > seconds {
+            let into = 1 - (breakPeak - seconds) / self.seconds(ofBeats: Double(leadBeats))
+            step.prepare = max(step.prepare, breaks * Self.lesserSize * Float(max(into, 0)))
         }
         return step
     }
