@@ -52,7 +52,7 @@ extension Tune {
                 + "hardens while the body draws in a little; as the swell falls they loosen. "
                 + "Drums and a steady loud passage don't count. 0 leaves swells unanswered."
         case .spaceAnswer:
-            "A wet track, one with a long reverb, lengthens the streaks and slow trails, and a "
+            "A wet part, one with a long reverb, lengthens the streaks and slow trails, and a "
                 + "dry one shortens them, eased over a bar. It needs the track's map. "
                 + "0 leaves the trails alone."
         case .crashAnswer:

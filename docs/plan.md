@@ -1666,6 +1666,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
       a reverb per section (the map holds one per track, and a stored field is a new shape);
       the hits' own afterglow (the renderer's fades); echoes; auto-pan and widening;
       `dissonance`, `chordChangesPerBar` and `loudnessRangeDB`, still unread.
+      Built, 2026-12-22 (ADR 0506): echoes, live (Echo Answer, default 1: each repeat of a
+      delay re-fires its hit's throw or sparkle, smaller and elsewhere); auto-pan and
+      widening, live, through the stereo levers; and the reverb's course in the map, which
+      Space Answer reads for the part playing. Left: a listen on real tracks (every constant
+      is a guess), an echo under a louder sound, a stab's echo (its hit has no answer of its
+      own), a kick's or a low tom's echo.
     - More drum kinds: the crash and the cymbal swell (a long bright decay, a release),
       toms (pitched low hits, often in a fill), and the clap apart from the snare.
       Built: Crash Answer (ADR 0471), default 1: `CymbalReading` reads a crash and a swell

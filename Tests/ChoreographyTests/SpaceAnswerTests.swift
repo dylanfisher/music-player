@@ -62,4 +62,28 @@ import Testing
         let first = wet.first { $0.direction.space > 0 }!
         #expect(first.direction.space < 0.1)
     }
+
+    /// Where the map has the reverb's course, each part is answered by its own: a dry part
+    /// opening into a wet one shortens the trails and then lengthens them, turning over about a
+    /// bar; a part the course leaves out reads the track's (ADR 0506).
+    @Test func aPartIsAnsweredByItsOwnReverb() {
+        var map = Self.map(reverb: 0.8)
+        let count = SoundLayers.secondCount(durationSeconds: map.durationSeconds)
+        map.deep?.reverb = Course(
+            values: (0..<count).map { DeepMap.reverbScale($0 < 8 ? 0.25 : 3) },
+            heard: (0..<count).map { $0 < 20 }, heldSeconds: 4,
+            durationSeconds: map.durationSeconds)
+        var answer = SpaceAnswer()
+        var wetness: [Float] = []
+        for frame in 0..<(26 * 60) {
+            answer.step(map.deep, at: Double(frame) / 60, lever: 1, barSeconds: 2, dt: 1 / 60)
+            wetness.append(answer.wetness)
+        }
+        #expect(wetness[8 * 60 - 1] < -0.9 && wetness[18 * 60] > 0.9)
+        #expect(wetness[8 * 60 + 30] < 0 && abs(wetness[8 * 60] - wetness[8 * 60 - 1]) < 0.05)
+        #expect(abs(wetness[26 * 60 - 1]) < 0.1)
+        let frames = Self.frames(map, lever: 1)
+        #expect(frames[7 * 60].direction.space < -0.9)
+        #expect(frames.last!.direction.space > 0.9)
+    }
 }

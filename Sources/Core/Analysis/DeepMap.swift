@@ -72,10 +72,13 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// (ADR 0504); nil with none. The low bands' is in the map's frames.
     package var mids: LevelRange?
     package var highs: LevelRange?
+    /// The reverb's course over the track (ADR 0506), on `reverbScale`; nil where too few hits
+    /// ring alone to read a part.
+    var reverb: Course?
 
     /// Every course the map has.
     private var courses: [Course] {
-        [acid, hats, kick, snare, tomClap, breaks].compactMap { $0 }
+        [acid, hats, kick, snare, tomClap, breaks, reverb].compactMap { $0 }
     }
 
     package enum Arc: String, Sendable, Codable, CaseIterable {
@@ -101,7 +104,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         case reverbConfidence
         case grain, grainConfidence, moments, loudnessRangeDB, arc, arcConfidence, peakSeconds
         case units, surprise, head, tail
-        case drops, acid, hats, kick, snare, tomClap, breaks, mids, highs
+        case drops, acid, hats, kick, snare, tomClap, breaks, mids, highs, reverb
     }
 
     init(
@@ -178,6 +181,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         breaks = try container.decodeIfPresent(Course.self, forKey: .breaks)
         mids = try container.decodeIfPresent(LevelRange.self, forKey: .mids)
         highs = try container.decodeIfPresent(LevelRange.self, forKey: .highs)
+        reverb = try container.decodeIfPresent(Course.self, forKey: .reverb)
         let unit: ClosedRange<Float> = 0...1
         guard chordChangesPerBar.isFinite, chordChangesPerBar >= 0,
             [
@@ -212,6 +216,24 @@ package struct DeepMap: Sendable, Equatable, Codable {
 }
 
 extension DeepMap {
+    /// The reverbs the course's 0 and 1 stand for, in seconds, even by octaves between.
+    private static let reverbs: ClosedRange<Float> = 0.15...6
+
+    /// A reverb of `seconds` as its course keeps it, 0 to 1.
+    static func reverbScale(_ seconds: Float) -> Float {
+        DeepMath.clamp(
+            log2(max(seconds, reverbs.lowerBound) / reverbs.lowerBound)
+                / log2(reverbs.upperBound / reverbs.lowerBound))
+    }
+
+    /// The reverb of the part `position` seconds into the track falls in, nil where its course
+    /// has none.
+    package func partReverbSeconds(at position: Double) -> Float? {
+        guard let reverb, reverb.isPresent(at: position) else { return nil }
+        return Self.reverbs.lowerBound
+            * pow(Self.reverbs.upperBound / Self.reverbs.lowerBound, reverb.value(at: position))
+    }
+
     /// The bars: the grid at the track's tempo they are on, how many beats each holds, which
     /// beat of the grid is the first downbeat, and the phrase: how many bars, from which bar.
     package struct Bars: Sendable, Equatable, Codable {

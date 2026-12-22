@@ -94,7 +94,7 @@ extension Director {
     /// Answers the analysis's readings on `direction` at the map's `position`, nil with none:
     /// the accents' lift (plan item 29), the section's rhythm (`RhythmAnswer`), before the
     /// pulse stretches, which take the breath from it (`PulseAnswer`), the acid
-    /// line's filter against its course over the track (`AcidRise`), a synth swell (`SwellAnswer`), the track's reverb
+    /// line's filter against its course over the track (`AcidRise`), a synth swell (`SwellAnswer`), the part's reverb
     /// (`SpaceAnswer`), the chord's bend by the harmony's motion (`ArcAnswer`), a crash or
     /// cymbal swell (`CrashAnswer`), which reads the `live` features, before the director
     /// eases them, since a crash is judged on its onset, and the map's moments
@@ -124,7 +124,7 @@ extension Director {
         acidRise.apply(to: &direction, swell: synthSwell.share, seconds: trackSeconds)
         synthSwell.apply(to: &direction)
         spaceAnswer.step(
-            position == nil ? nil : plan?.map.deep, lever: base.float(.spaceAnswer),
+            plan?.map.deep, at: position, lever: base.float(.spaceAnswer),
             barSeconds: Float(Director.barBeats) * clock.beatSeconds, dt: dt)
         spaceAnswer.apply(to: &direction)
         arcAnswer.apply(to: &direction)

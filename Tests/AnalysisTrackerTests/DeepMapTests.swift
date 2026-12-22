@@ -606,32 +606,51 @@ import Testing
 
     // MARK: Texture
 
+    /// Snares every 0.9 s over `seconds`, each through a reverb of `reverb` seconds of its time,
+    /// 0 for none.
+    static func snares(seconds: Double, reverb: (Double) -> Double) -> SongAudio {
+        var audio = SongAudio(seconds: seconds)
+        var random = SplitMix64(seed: 3)
+        let noise = (0..<Int(3 * SongAudio.rateHz)).map { _ in
+            Double.random(in: -1...1, using: &random)
+        }
+        for (index, start) in stride(from: 0.5, to: seconds - 1, by: 0.9).enumerated() {
+            audio.snare(at: start, gain: index % 2 == 0 ? 0.3 : 0.25)
+            let length = reverb(start)
+            guard length > 0 else { continue }
+            audio.add(at: start, length: length) { t in
+                let sample = min(max(Int(t * SongAudio.rateHz), 0), noise.count - 1)
+                return 0.04 * noise[sample] * exp(-6.9 * t / length)
+            }
+        }
+        return audio
+    }
+
     /// Clicks played dry, and through a long reverb, are told apart.
     @Test func aReverbIsToldFromADryMix() throws {
-        func clicks(reverb: Double) -> SongAudio {
-            var audio = SongAudio(seconds: 16)
-            var random = SplitMix64(seed: 3)
-            let tail = (0..<Int(reverb * SongAudio.rateHz)).map { index -> Double in
-                let t = Double(index) / SongAudio.rateHz
-                return Double.random(in: -1...1, using: &random) * exp(-6.9 * t / reverb)
-            }
-            for (index, start) in stride(from: 0.5, to: 15, by: 0.9).enumerated() {
-                audio.snare(at: start, gain: index % 2 == 0 ? 0.3 : 0.25)
-                if reverb > 0 {
-                    audio.add(at: start, length: reverb) { t in
-                        let sample = min(max(Int(t * SongAudio.rateHz), 0), tail.count - 1)
-                        return 0.04 * tail[sample]
-                    }
-                }
-            }
-            return audio
-        }
-        let dry = try #require(clicks(reverb: 0).map.deep)
-        let wet = try #require(clicks(reverb: 2.5).map.deep)
+        let dry = try #require(Self.snares(seconds: 16) { _ in 0 }.map.deep)
+        let wet = try #require(Self.snares(seconds: 16) { _ in 2.5 }.map.deep)
         #expect(
             wet.reverbSeconds > 2 * dry.reverbSeconds,
             "dry \(dry.reverbSeconds) wet \(wet.reverbSeconds)")
         #expect(wet.reverbConfidence > 0.3 && dry.reverbConfidence > 0.3)
+    }
+
+    /// A dry half that opens into a wet one is two reverbs, each read well inside its half
+    /// (ADR 0506), and the course comes back from the store's coding; a held chord has none.
+    @Test func aDryHalfAndAWetHalfAreTwoReverbs() throws {
+        let deep = try #require(Self.snares(seconds: 40) { $0 < 20 ? 0 : 2.5 }.map.deep)
+        let dry = try #require(deep.partReverbSeconds(at: 10))
+        let wet = try #require(deep.partReverbSeconds(at: 30))
+        #expect(wet > 2 * dry, "dry \(dry) wet \(wet)")
+        #expect(deep.partReverbSeconds(at: 17)! < 1.5 * dry)
+        #expect(deep.partReverbSeconds(at: 23)! > wet / 1.5)
+        let coded = try PropertyListDecoder().decode(
+            DeepMap.self, from: PropertyListEncoder().encode(deep))
+        #expect(coded.reverb == deep.reverb)
+        var pad = SongAudio(seconds: 16)
+        pad.pad(from: 0, to: 16, gain: 0.3)
+        #expect(pad.map.deep?.reverb == nil)
     }
 
     /// Crackle and hiss added under a clean track are found.

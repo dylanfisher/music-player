@@ -32,6 +32,12 @@ swing: the orbs' lean, the sides' force and the hits' side, and a third of a hit
 with it. **Widening** is the last second's width over the last 8 s's; it adds up to 0.2 to the
 spread through Stereo Width Spreads. No new lever.
 
+**The reverb's course.** `DeepMap.reverb` is a `Course` (ADR 0496) on a log scale from 0.15 to
+6 s: each second the median fall of the hits within 8 s that ring alone, where four or more agree.
+A hit is strong against those around it, not the track's strongest, so a quiet verse is read from
+its own. Space Answer reads it where the track plays, eased over a bar, and the whole track's
+reading where it has none. `SongMapStore.analysisRevision` is 10: every map is made again once.
+
 ## Alternatives considered
 
 - **Repeats predicted from the gap and the fall** — rejected: a delay thrown on one hit in
@@ -41,6 +47,8 @@ spread through Stereo Width Spreads. No new lever.
   which are always on the beat; a free-running delay is not.
 - **Answering a repeat whose hit had no answer** (a chord stab) — not now: there is nothing to
   repeat, and the onset shocks already follow the mids.
+- **A reverb a section** — rejected: a verse can turn wet with nothing else to mark a boundary,
+  and a section of few hits has no reading of its own.
 
 ## Consequences
 
@@ -48,4 +56,5 @@ spread through Stereo Width Spreads. No new lever.
   a kick have no echo here.
 - Three hits a gap apart that fall evenly and start again whole read as an echo even where a
   drummer played them.
+- A part whose hits never ring alone for 0.35 s, as under fast hats, has no reverb of its own.
 - The constants are guesses, checked on generated audio only.

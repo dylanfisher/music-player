@@ -81,7 +81,7 @@ struct CourseTests {
         var audio = SongAudio(seconds: 20)
         audio.groove(bars: 0..<10, bpm: 128, kick: 0.5, hat: 0.1)
         let groove = audio.map
-        #expect(SongMapStore.analysisRevision == 9)
+        #expect(SongMapStore.analysisRevision == 10)
         SongMapStore(
             directory: directory, capacityBytes: SongMapStore.capacityBytes,
             revision: SongMapStore.analysisRevision - 1

@@ -20,6 +20,8 @@ at 0.3 s, by octaves, times the confidence's smooth step over 0.2 to 0.6. Times 
 over a bar, it scales the streaks' length, the slow trails' length and the speed trails end
 at by up to 0.7 octaves each way, each clamped to its range. The map holds the reverb once per
 track, so the answer is per track: a dry verse opening into a wet chorus doesn't show yet.
+Since 2026-12-22 the map holds its course too and the answer reads the part
+([ADR 0506](0506-echoes-sweeps-and-the-reverb-by-part.md)).
 
 **Crash Answer** (default 0). No tracker read a cymbal, so `CymbalReading` reads one from the
 live bands, before the director eases them. A crash: the highs (3.3 kHz up) at least 0.25 and

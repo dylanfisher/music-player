@@ -443,7 +443,7 @@ package enum Tune: String, CaseIterable {
         // How much a synth swell brightens, saturates and hardens the flock as it rises
         // (ADR 0468); 0 leaves it unanswered.
         case .swellAnswer: Self.number("Swell answer", .director, 0...1, 1)
-        // How much the track's reverb lengthens or shortens the trails (ADR 0471); 0 leaves
+        // How much the part's reverb lengthens or shortens the trails (ADR 0471); 0 leaves
         // them alone.
         case .spaceAnswer: Self.number("Space answer", .director, 0...1, 1)
         // How much a crash lights and lets out the flock and a cymbal swell lifts the hats'

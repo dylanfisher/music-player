@@ -77,7 +77,7 @@ enum DeepMapBuilder {
             accents.map {
                 Harmony.chordRate(beatChroma: $0.chroma, beatsPerBar: bars?.beatsPerBar ?? 4)
             } ?? (0, 0)
-        let reverb = TextureReader.reverb(input)
+        let reverb = TextureReader.reverb(input, durationSeconds: durationSeconds)
         let grain = TextureReader.grain(input, grid: grid)
         let hits = zip(peaks.low.times + peaks.mid.times, peaks.low.strengths + peaks.mid.strengths)
             .sorted { $0.0 < $1.0 }
@@ -139,7 +139,7 @@ enum DeepMapBuilder {
                         return beat.map { $0 / top }
                     })
             } ?? Data()
-        let deep = DeepMap(
+        var deep = DeepMap(
             bars: bars, tempoSpans: tempoSpans, keys: keys, chordChangesPerBar: chords.perBar,
             chordConfidence: chords.confidence, chroma: chroma,
             dissonance: DeepMath.codes(
@@ -156,6 +156,7 @@ enum DeepMapBuilder {
             head: edge(frames, input, at: settleSeconds),
             tail: edge(frames, input, at: durationSeconds - edgeSeconds),
             drops: drops)
+        deep.reverb = reverb.course
         return deep
     }
 
