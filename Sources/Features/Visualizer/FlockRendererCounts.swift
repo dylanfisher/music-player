@@ -61,4 +61,39 @@ extension FlockRenderer {
         }
         return (share, lit, contrast, count.reach)
     }
+
+    /// Counts the light the last pass draws of `scene` and, where the lines are in tiles, of
+    /// `tiled` (`WhiteCount`), once the last count is in.
+    func encodeWhites(
+        _ uniforms: FlockUniforms, scene: MTLTexture, tiled: MTLTexture?,
+        accented: FlockAccentPipelines.Built?, size: (width: Int, height: Int),
+        on commands: MTLCommandBuffer
+    ) {
+        guard let number = whiteCount.begin(on: commands),
+            let encoder = commands.makeComputeCommandEncoder()
+        else { return }
+        commands.addCompletedHandler { [whiteCount] _ in whiteCount.finish(number) }
+        let accents = Self.hasAccentRoom(uniforms) ? accented?.whites : nil
+        encoder.setComputePipelineState(accents ?? pipelines.whitesPipeline)
+        encoder.setTexture(scene, index: 0)
+        encoder.setTexture(slowTrails ?? scene, index: 1)
+        // Unread unless the lines were drawn in tiles.
+        encoder.setTexture(tiled ?? scene, index: 2)
+        encoder.setTexture(lineTiles?.around ?? scene, index: 3)
+        var toned = uniforms
+        setOrbReaches(encoder.setBytes, &toned, index: 5)
+        encoder.setBytes(&toned, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+        setOrbs(encoder.setBytes, index: 1)
+        encoder.setBuffer(trailRaster ?? positions, offset: 0, index: 3)
+        encoder.setBuffer(whiteCount.buffer, offset: 0, index: 4)
+        var target = SIMD2(UInt32(size.width), UInt32(size.height))
+        encoder.setBytes(&target, length: MemoryLayout<SIMD2<UInt32>>.size, index: 6)
+        let side = 8 * WhiteCount.stride
+        encoder.dispatchThreadgroups(
+            MTLSize(
+                width: (size.width + side - 1) / side, height: (size.height + side - 1) / side,
+                depth: 1),
+            threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
+        encoder.endEncoding()
+    }
 }

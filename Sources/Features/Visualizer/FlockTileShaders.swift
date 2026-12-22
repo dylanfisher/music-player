@@ -530,14 +530,16 @@ extension FlockShaders {
             }
         }
 
-        // A tile's lines added up in `light`, `planes` of fixed-point counts: the light's
+        \(LookAround.blocks)// A tile's lines added up in `light`, `planes` of fixed-point counts: the light's
         // three, and with the accents the accent light's, then the tile written to `scene`
-        // once, every pixel of it, the accent light in its alpha, or 1 without the accents.
+        // once, every pixel of it, the accent light in its alpha, or 1 without the accents; and
+        // its blocks' figures to `blocks`.
         template <uint planes>
         static void rasterTile(threadgroup atomic_uint *light, uint2 range,
                                const device TileLine *lines, const device uint *cursors,
                                const device uint *list, const device uint *starts,
-                               texture2d<half, access::write> scene, uint2 tile, uint2 tiles,
+                               texture2d<half, access::write> scene,
+                               texture2d<half, access::write> blocks, uint2 tile, uint2 tiles,
                                uint lane) {
             for (uint index = lane; index < planes * tileSide * tileSide; index += tileThreads) {
                 atomic_store_explicit(&light[index], 0u, memory_order_relaxed);
@@ -565,6 +567,31 @@ extension FlockShaders {
                 }
                 scene.write(half4(half3(held * (1.0 / rasterScale)), accent), at);
             }
+            uint across = tileSide / blockSide;
+            uint2 grid = uint2(blocks.get_width(), blocks.get_height());
+            for (uint index = lane; index < across * across; index += tileThreads) {
+                uint2 block = uint2(index % across, index / across);
+                if (any(tile * across + block >= grid)) continue;
+                float4 lights;
+                float4 accents = 0.0;
+                for (uint near = 0; near < 4u; near++) {
+                    uint2 at = block * blockSide + blockPoints[near];
+                    uint pixel = at.y * tileSide + at.x;
+                    uint brightest = 0u;
+                    for (uint plane = 0; plane < 3u; plane++) {
+                        brightest = max(brightest, atomic_load_explicit(
+                            &light[plane * tileSide * tileSide + pixel], memory_order_relaxed));
+                    }
+                    lights[near] = float(brightest) * (1.0 / rasterScale);
+                    if (planes > 3u) {
+                        accents[near] = float(atomic_load_explicit(
+                            &light[3u * tileSide * tileSide + pixel], memory_order_relaxed))
+                            * (1.0 / rasterScale);
+                    }
+                }
+                blocks.write(half4(blockFigures(lights, accents), 0.0h, 0.0h),
+                             tile * across + block);
+            }
         }
 
         // One threadgroup a tile, its light in threadgroup memory: three planes, or with the
@@ -576,15 +603,16 @@ extension FlockShaders {
                                const device uint *list [[buffer(8)]],
                                const device uint *starts [[buffer(10)]],
                                texture2d<half, access::write> scene [[texture(0)]],
+                               texture2d<half, access::write> blocks [[texture(1)]],
                                uint2 tile [[threadgroup_position_in_grid]],
                                uint2 tiles [[threadgroups_per_grid]],
                                uint lane [[thread_index_in_threadgroup]]) {
             threadgroup atomic_uint light[tilePlanes * tileSide * tileSide];
-            rasterTile<tilePlanes>(light, range, lines, cursors, list, starts, scene, tile, tiles,
-                                   lane);
+            rasterTile<tilePlanes>(light, range, lines, cursors, list, starts, scene, blocks, tile,
+                                   tiles, lane);
         }
 
-        // A number in [0, 1) from a pixel and the time, to round a faded count up or down by
+        \(LookAround.source)        // A number in [0, 1) from a pixel and the time, to round a faded count up or down by
         // chance: the count keeps its fraction on average, so a faint trail decays as the
         // exponential it is, where truncating takes a count off a frame however small.
         static float dither(uint pixel, float seconds) {

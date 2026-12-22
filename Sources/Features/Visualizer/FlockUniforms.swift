@@ -101,7 +101,7 @@ struct FlockUniforms {
     /// (99t6, `Tune.accentMargin`), w: 1 when the slow trails' tiles were added to.
     var raster: SIMD4<Float> = .zero
     /// The ceiling on white (ADR 0252): x what the slow trails' light is multiplied by, y what
-    /// the picture's is, z 1 when the last pass counts the frame's white, w the share of the
+    /// the picture's is, z unused, w the share of the
     /// trailing particles that draw dark.
     var ceiling = SIMD4<Float>(1, 1, 0, 0)
     /// Dense light (ADR 0285): x the Dense Light strength, 0 for the old tone exactly; y the

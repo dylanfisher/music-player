@@ -43,6 +43,7 @@ final class LineTiles {
     private let scanPipeline: MTLComputePipelineState
     private let scatterPipeline: MTLComputePipelineState
     private let rasterPipeline: MTLComputePipelineState
+    private let aroundPipeline: MTLComputePipelineState?
     private var lines: MTLBuffer
     private var list: MTLBuffer
     private var particles: Int
@@ -64,14 +65,19 @@ final class LineTiles {
     private var size = (width: 0, height: 0)
     /// The particles' lines, for the last pass; nil for the trails.
     private(set) var scene: MTLTexture?
+    /// The particles' figures a block of `LookAround.side` pixels a side, and around each, for
+    /// the last pass (`LookAround`); nil for the trails.
+    private var blocks: MTLTexture?
+    private(set) var around: MTLTexture?
 
-    /// The four compute pipelines for one `Kind`, cached per device in `FlockPipelines`. Metal
-    /// compute pipeline states are immutable once created.
+    /// The compute pipelines for one `Kind`, the last the particles' alone, cached per device
+    /// in `FlockPipelines`. Metal compute pipeline states are immutable once created.
     struct Pipelines: @unchecked Sendable {
         let line: MTLComputePipelineState
         let scan: MTLComputePipelineState
         let scatter: MTLComputePipelineState
         let raster: MTLComputePipelineState
+        let around: MTLComputePipelineState?
 
         init(device: MTLDevice, library: MTLLibrary, kind: Kind) throws {
             func pipeline(_ name: String) throws -> MTLComputePipelineState {
@@ -82,21 +88,25 @@ final class LineTiles {
             scan = try pipeline("tileScan")
             scatter = try pipeline("tileScatter")
             raster = try pipeline(kind == .particles ? "tileRaster" : "trailRaster")
+            around = kind == .particles ? try pipeline("lookAround") : nil
         }
     }
 
-    /// The particles' bin and raster from a library with the HDR accents' code (99t6), made by
-    /// `FlockAccentPipelines`; the trails carry no accents. Metal compute pipeline states are
-    /// immutable once created.
+    /// The particles' bin, raster and look around from a library with the HDR accents' code
+    /// (99t6), made by `FlockAccentPipelines`; the trails carry no accents. Metal compute
+    /// pipeline states are immutable once created.
     struct Accented: @unchecked Sendable {
         let line: MTLComputePipelineState
         let raster: MTLComputePipelineState
+        let around: MTLComputePipelineState
 
         init(device: MTLDevice, library: MTLLibrary) throws {
             line = try device.makeComputePipelineState(
                 function: FlockRenderer.function("tileLines", in: library))
             raster = try device.makeComputePipelineState(
                 function: FlockRenderer.function("tileRaster", in: library))
+            around = try device.makeComputePipelineState(
+                function: FlockRenderer.function("lookAround", in: library))
         }
     }
 
@@ -114,6 +124,7 @@ final class LineTiles {
         scanPipeline = pipelines.scan
         scatterPipeline = pipelines.scatter
         rasterPipeline = pipelines.raster
+        aroundPipeline = pipelines.around
         guard let total = device.makeBuffer(length: 4, options: .storageModeShared) else {
             throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.")
         }
@@ -213,11 +224,10 @@ final class LineTiles {
     /// scene: the particles' into `scene`, made when the size changes, which stays in `scene`,
     /// those whose identity is under `range`'s first as sprites of the radius whose float bits
     /// are its second; the trails', the trailing share from `range`'s first particle, into
-    /// `trails`. The four
-    /// kernels share one encoder on `commands`, or with `stages` each goes through it, named
-    /// "bin", "scan", "list" and "raster". With `accented`, the particles' bin and raster
-    /// carry the HDR accents into the scene's alpha. False when the GPU couldn't make what it
-    /// needs.
+    /// `trails`. The kernels share one encoder on `commands`, or with `stages` each goes through
+    /// it, named "bin", "scan", "list" and "raster", and for the particles "around"
+    /// (`LookAround`). With `accented`, the particles' bin and raster carry the HDR accents into
+    /// the scene's alpha. False when the GPU couldn't make what it needs.
     func encode(
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
         particles: (
@@ -269,6 +279,8 @@ final class LineTiles {
             encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
             encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
             encoder.setTexture(scene, index: 0)
+            encoder.setTexture(blocks, index: 1)
+            encoder.setTexture(around, index: 2)
         }
         func zeroCounts(_ commands: MTLCommandBuffer) -> Bool {
             guard let blit = commands.makeBlitCommandEncoder() else { return false }
@@ -277,7 +289,7 @@ final class LineTiles {
             return true
         }
         precondition(accented == nil || kind == .particles, "accents asked of the trails")
-        let kernels: [(name: String, pipeline: MTLComputePipelineState, groups: MTLSize)] = [
+        var kernels: [(name: String, pipeline: MTLComputePipelineState, groups: MTLSize)] = [
             (
                 "bin", accented?.line ?? linePipeline,
                 count > 0 ? perLine : MTLSize(width: 0, height: 1, depth: 1)
@@ -286,6 +298,9 @@ final class LineTiles {
             ("list", scatterPipeline, count > 0 ? perLine : MTLSize(width: 0, height: 1, depth: 1)),
             ("raster", accented?.raster ?? rasterPipeline, tiles),
         ]
+        if let aroundPipeline = accented?.around ?? aroundPipeline {
+            kernels.append(("around", aroundPipeline, tiles))
+        }
         func run(
             _ kernel: (name: String, pipeline: MTLComputePipelineState, groups: MTLSize),
             on encoder: MTLComputeCommandEncoder
@@ -300,6 +315,13 @@ final class LineTiles {
                     indirectBuffer: packed, indirectBufferOffset: 0,
                     threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
                 encoder.setBytes(&lineCount, length: 4, index: 13)
+                return
+            }
+            if kernel.name == "around" {
+                let blocks = side / LookAround.side
+                encoder.dispatchThreadgroups(
+                    kernel.groups,
+                    threadsPerThreadgroup: MTLSize(width: blocks, height: blocks, depth: 1))
                 return
             }
             encoder.dispatchThreadgroups(
@@ -346,7 +368,12 @@ final class LineTiles {
             descriptor.storageMode = .private
             descriptor.usage = [.shaderWrite, .shaderRead]
             scene = device.makeTexture(descriptor: descriptor)
-            guard scene != nil else { return false }
+            descriptor.pixelFormat = .rg16Float
+            descriptor.width = (width + LookAround.side - 1) / LookAround.side
+            descriptor.height = (height + LookAround.side - 1) / LookAround.side
+            blocks = device.makeTexture(descriptor: descriptor)
+            around = device.makeTexture(descriptor: descriptor)
+            guard scene != nil, blocks != nil, around != nil else { return false }
         }
         guard counts != nil, starts != nil else { return false }
         size = (width, height)

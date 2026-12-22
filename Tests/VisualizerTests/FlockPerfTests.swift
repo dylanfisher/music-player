@@ -234,16 +234,17 @@ struct FlockPerfTests {
     /// The passes in the order a frame runs them; the tiles' totals are their kernels' sums.
     static let passOrder = [
         "cell sort", "splat", "gradient", "swarm", "species", "count", "steer", "cell rank",
-        "slow trails", "particles", "sprites", "tone",
+        "slow trails", "particles", "sprites", "whites", "tone",
     ]
-    static let tileKernels = ["bin", "scan", "list", "raster"]
+    /// The tiles' kernels; the trails have all but the last.
+    static let tileKernels = ["bin", "scan", "list", "raster", "around"]
 
     /// `passes` with each tiled pass's kernels added up, frame by frame, under the pass's name.
     static func totaled(_ passes: [String: [Double]]) -> [String: [Double]] {
         var passes = passes
         for name in ["slow trails", "particles"] {
             let kernels = tileKernels.compactMap { passes["\(name) \($0)"] }
-            guard kernels.count == tileKernels.count else { continue }
+            guard kernels.count >= tileKernels.count - 1 else { continue }
             let frames = kernels.map(\.count).min() ?? 0
             let sums = (0..<frames).map { frame in kernels.reduce(0) { $0 + $1[frame] } }
             passes[name, default: []] += sums
@@ -438,7 +439,7 @@ struct FlockPerfTests {
             renderer.passTimes = nil
             let order = [
                 "splat", "gradient", "count", "steer", "slow trails", "particles", "sprites",
-                "tone",
+                "whites", "tone",
             ]
             let passText = order.compactMap { name in
                 passes[name].map { "\(name) \(Self.spread($0))" }

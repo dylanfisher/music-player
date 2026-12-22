@@ -99,7 +99,7 @@ import simd
         renderer.passTimes = PassTimes()
         let timed = try Self.lit(frames: 20, renderer: renderer)
         let passes = try #require(renderer.passTimes).drain()
-        for kernel in ["bin", "scan", "list", "raster"] {
+        for kernel in FlockPerfTests.tileKernels {
             #expect(passes["particles \(kernel)"]?.count == 20, "\(passes.keys.sorted())")
         }
         #expect(passes["particles"] == nil)

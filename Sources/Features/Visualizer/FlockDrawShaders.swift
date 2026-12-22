@@ -402,8 +402,6 @@ extension FlockShaders {
             float3 light;
             float3 accent;
             bool accents;
-            // Whether Dense Light changed the light.
-            bool dense;
         };
 
         // In the accents' library, `sampled`, the scene's light, and the orbs' light mapped to
@@ -471,12 +469,10 @@ extension FlockShaders {
             }
             // A dense core brought toward the knee (ADR 0285), the accents with the flock's
             // light, each keeping its share.
-            bool densed = false;
             if (around > 0.0) {
                 float3 sum = accents ? light + accent : light;
                 float3 dense = denser(sum, around, knee, headroom, u.dense.x);
-                densed = any(dense != sum);
-                if (densed) {
+                if (any(dense != sum)) {
                     if (accents) {
                         float share = (accent.r + accent.g + accent.b) / (sum.r + sum.g + sum.b);
                         accent = dense * share;
@@ -488,7 +484,7 @@ extension FlockShaders {
                 }
             }
             if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
-            TonedParts parts = {light, accent, accents, densed};
+            TonedParts parts = {light, accent, accents};
             return parts;
         }
 
@@ -514,16 +510,15 @@ extension FlockShaders {
         }
 
         // `parts` run through the accents' curve where it has accents, with the hold of the
-        // area around `pixel` on `accentLight`, the hits' light, looked up only where the hold
+        // area around the pixel on `accentLight`, the hits' light, looked up only where the hold
         // can change the pixel; the flock's light alone where it has none.
-        static float3 accentedLight(TonedParts parts, float accentLight, float2 pixel, float2 at,
+        static float3 accentedLight(TonedParts parts, float accentLight, float tiled, float2 at,
                                     texture2d<float, access::sample> scene,
-                                    texture2d<float, access::sample> tiled,
                                     constant FlockUniforms &u) {
             if (!parts.accents) return parts.light;
             float held = 0.0;
             if (accentLight > 0.0 && accentSplit(u) > 0.0 && heldMatters(parts, u)) {
-                held = accentHeld(accentLight, pixel, at, scene, tiled, u);
+                held = accentHeld(accentLight, tiled, at, scene, u);
             }
             return accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held);
         }
@@ -534,20 +529,16 @@ extension FlockShaders {
         // channel so a highlight keeps its hue. In the accents' pipeline, on a screen with room
         // for them, the accents, the light hits add (the scene's alpha) and the orbs', go on a
         // curve of their own (`accented`); elsewhere they go with the flock's.
-        fragment float4 toneFragment(ScreenPoint in [[stage_in]],
-                                     texture2d<float, access::sample> scene [[texture(0)]],
-                                     texture2d<float, access::sample> trail [[texture(1)]],
-                                     constant FlockUniforms &u [[buffer(0)]],
-                                     constant Orb *orbs [[buffer(1)]],
-                                 #if \(accentMacro)
-                                     texture2d<float, access::sample> tiled [[texture(2)]],
-                                 #else
-                                     texture2d<float, access::read> tiled [[texture(2)]],
-                                 #endif
-                                     const device uint *trails [[buffer(3)]],
-                                     device atomic_uint *whites [[buffer(4)]],
-                                     constant float *reaches [[buffer(5)]]) {
-            float2 pixel = in.position.xy;
+        // `pixel` is the target's, from its top left; `dense` whether Dense Light acts; `trailed`
+        // takes the slow trails' light there.
+        static float3 tonedPixel(float2 pixel, bool dense,
+                                 texture2d<float, access::sample> scene,
+                                 texture2d<float, access::sample> trail,
+                                 texture2d<float, access::read> tiled,
+                                 texture2d<float, access::sample> looked,
+                                 constant FlockUniforms &u, constant Orb *orbs,
+                                 const device uint *trails, constant float *reaches,
+                                 thread float4 &trailed) {
             float3 orbLight = float3(0.0);
             for (uint index = 0; index < uint(u.orbShape.z); index++) {
                 Orb orb = orbs[index];
@@ -595,7 +586,7 @@ extension FlockShaders {
         #endif
             }
             // The slow trails' light, and the darkness the dark ones cut out of the picture.
-            float4 trailed = float4(0.0);
+            trailed = float4(0.0);
             if (all(at >= 0.0) && all(at <= size)) {
                 if (u.raster.y > 0.5) {
         #if \(accentMacro)
@@ -632,12 +623,22 @@ extension FlockShaders {
             }
             // The ceiling on white brings the trails down first, then the whole picture.
             sampled = (sampled + trailAdded) * u.ceiling.y * (1.0 - min(trailed.w, 1.0));
+            // What lies around the pixel in the tiles (`lookAround`).
+            float2 tiledAround = float2(0.0);
+            if (u.raster.x > 0.5) {
+                constexpr sampler smoothly(coord::normalized, filter::linear, address::clamp_to_edge);
+                tiledAround = looked.sample(
+                    smoothly, pixel / (float2(looked.get_width(), looked.get_height())
+                                     * \(LookAround.side).0), level(0.0)).rg;
+            }
             // The light around a pixel over the knee, for Dense Light (ADR 0285).
             float around = 0.0;
-            if (u.dense.x > 0.0) {
+            if (dense && u.dense.x > 0.0) {
                 float3 lit = sampled + orbLight;
                 if (max(lit.r, max(lit.g, lit.b)) > u.tone.y) {
-                    around = denseAround(pixel, at, scene, tiled, u) * u.ceiling.y;
+                    around = tiledAround.x;
+                    if (u.raster.y > 0.5) around += denseAround(pixel, at, scene, u);
+                    around *= u.ceiling.y;
                 }
             }
         #if \(accentMacro)
@@ -645,7 +646,7 @@ extension FlockShaders {
             // As the scene's light, brought down by the ceiling and the dark trails.
             float scaled = accentLight * (u.ceiling.y * (1.0 - min(trailed.w, 1.0)));
             TonedParts parts = tonedParts(sampled, scaled, orbLight, around, u);
-            float3 light = accentedLight(parts, accentLight, pixel, at, scene, tiled, u);
+            return accentedLight(parts, accentLight, tiledAround.y, at, scene, u);
         #else
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.
@@ -673,63 +674,69 @@ extension FlockShaders {
                 light = mix(light, ramp * kept, 0.4 * u.tint.z * t);
                 brightest = max(light.r, max(light.g, light.b));
             }
-            // A dense core brought toward the knee (ADR 0285), the light before it kept for the
-            // counts.
-            float3 plain = light;
-            float plainBrightest = brightest;
-            bool densed = false;
+            // A dense core brought toward the knee (ADR 0285).
             if (around > 0.0) {
                 light = denser(light, around, knee, headroom, u.dense.x);
-                densed = any(light != plain);
                 brightest = max(light.r, max(light.g, light.b));
             }
             if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
+            return light;
         #endif
-            // One pixel in whiteStride a side counted, into whiteSlots counters each, and of
-            // those one in focusStride a side its luminance into the frame cell it lies in, over
-            // focusCopies counters, for the focus figure.
-            uint2 place = uint2(in.position.xy);
-            if (u.ceiling.z > 0.5 && place.x % whiteStride == 0u && place.y % whiteStride == 0u) {
-                // Both count the light as Dense Light at 0 draws it, so that it never moves the
-                // ceiling's exposure or the director's focus (ADR 0285).
-                float3 counted = light;
-        #if \(accentMacro)
-                if (parts.dense) {
-                    counted = accentedLight(tonedParts(sampled, scaled, orbLight, 0.0, u),
-                                            accentLight, pixel, at, scene, tiled, u);
-                }
-        #else
-                if (densed) {
-                    counted = plain;
-                    if (plainBrightest > knee) {
-                        counted *= rolledOff(plainBrightest, knee, headroom) / plainBrightest;
-                    }
-                }
-        #endif
-                uint slot = (place.x / whiteStride + place.y / whiteStride) % whiteSlots;
-                atomic_fetch_add_explicit(&whites[slot], 1u, memory_order_relaxed);
-                if (max(counted.r, max(counted.g, counted.b)) >= nearWhite) {
-                    atomic_fetch_add_explicit(&whites[whiteSlots + slot], 1u,
-                                              memory_order_relaxed);
-                }
-                if (max(trailed.r, max(trailed.g, trailed.b)) >= trailLit) {
-                    atomic_fetch_add_explicit(&whites[2u * whiteSlots + slot], 1u,
-                                              memory_order_relaxed);
-                }
-                if (place.x % focusStride == 0u && place.y % focusStride == 0u) {
-                    // The target's size: the scene's over its share of the target's, which the
-                    // scene's cap makes less than 1.
-                    float2 target = max(u.view.xy / u.tone.z, 1.0);
-                    uint2 cell = min(uint2(float2(place) * float2(focusCells) / target),
-                                     focusCells - 1u);
-                    float luma = dot(clamp(counted, 0.0, 1.0), focusLuminance);
-                    uint copy = (cell.y * focusCells.x + cell.x) * focusCopies
-                        + (place.x / focusStride + place.y / focusStride) % focusCopies;
-                    atomic_fetch_add_explicit(&whites[3u * whiteSlots + copy],
-                                              uint(luma * focusScale + 0.5), memory_order_relaxed);
-                }
+        }
+
+        fragment float4 toneFragment(ScreenPoint in [[stage_in]],
+                                     texture2d<float, access::sample> scene [[texture(0)]],
+                                     texture2d<float, access::sample> trail [[texture(1)]],
+                                     texture2d<float, access::read> tiled [[texture(2)]],
+                                     texture2d<float, access::sample> looked [[texture(3)]],
+                                     constant FlockUniforms &u [[buffer(0)]],
+                                     constant Orb *orbs [[buffer(1)]],
+                                     const device uint *trails [[buffer(3)]],
+                                     constant float *reaches [[buffer(5)]]) {
+            float4 trailed;
+            return float4(tonedPixel(in.position.xy, true, scene, trail, tiled, looked, u,
+                                     orbs, trails, reaches, trailed), 1.0);
+        }
+
+        // One pixel in whiteStride a side of the frame counted, into whiteSlots counters each,
+        // and of those one in focusStride a side its luminance into the frame cell it lies in,
+        // over focusCopies counters, for the focus figure. Both count the light as Dense Light
+        // at 0 draws it, so that it never moves the ceiling's exposure or the director's focus
+        // (ADR 0285). A pass of its own: counted by the last pass, one pixel in sixteen, it
+        // cost every pixel (ADR 0510).
+        kernel void countWhites(texture2d<float, access::sample> scene [[texture(0)]],
+                                texture2d<float, access::sample> trail [[texture(1)]],
+                                texture2d<float, access::read> tiled [[texture(2)]],
+                                texture2d<float, access::sample> looked [[texture(3)]],
+                                constant FlockUniforms &u [[buffer(0)]],
+                                constant Orb *orbs [[buffer(1)]],
+                                const device uint *trails [[buffer(3)]],
+                                device atomic_uint *whites [[buffer(4)]],
+                                constant float *reaches [[buffer(5)]],
+                                constant uint2 &target [[buffer(6)]],
+                                uint2 index [[thread_position_in_grid]]) {
+            uint2 place = index * whiteStride;
+            if (any(place >= target)) return;
+            float4 trailed;
+            float3 light = tonedPixel(float2(place) + 0.5, false, scene, trail, tiled,
+                                      looked, u, orbs, trails, reaches, trailed);
+            uint slot = (index.x + index.y) % whiteSlots;
+            atomic_fetch_add_explicit(&whites[slot], 1u, memory_order_relaxed);
+            if (max(light.r, max(light.g, light.b)) >= nearWhite) {
+                atomic_fetch_add_explicit(&whites[whiteSlots + slot], 1u, memory_order_relaxed);
             }
-            return float4(light, 1.0);
+            if (max(trailed.r, max(trailed.g, trailed.b)) >= trailLit) {
+                atomic_fetch_add_explicit(&whites[2u * whiteSlots + slot], 1u,
+                                          memory_order_relaxed);
+            }
+            if (any(place % focusStride != 0u)) return;
+            uint2 cell = min(uint2(float2(place) * float2(focusCells) / float2(target)),
+                             focusCells - 1u);
+            float luma = dot(clamp(light, 0.0, 1.0), focusLuminance);
+            uint copy = (cell.y * focusCells.x + cell.x) * focusCopies
+                + (place.x / focusStride + place.y / focusStride) % focusCopies;
+            atomic_fetch_add_explicit(&whites[3u * whiteSlots + copy],
+                                      uint(luma * focusScale + 0.5), memory_order_relaxed);
         }
         """
 }

@@ -79,3 +79,5 @@ change there would move every formation's light, not only the dense ones.
 - Stills: `DenseLightStills`, opt-in with `VISUALIZER_DENSE_STILLS=<folder>`; its `stats.tsv`
   gives the ceiling's exposure at each frame, and `VISUALIZER_DENSE_CEILING` sets White
   Ceiling.
+- **2026-12-22 (ADR 0510):** in the lines' tiles the light around is measured once a block of 4 by
+  4 pixels, over four rings, and the ceiling's count is a pass of its own.

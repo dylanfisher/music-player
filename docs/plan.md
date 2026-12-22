@@ -1080,6 +1080,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
      rows play no snare or note, whose frames step with a fuller kernel. Left: the levers' own
      cost (swimmers, order, drag, outline, patches, strands), and the kick's wave loops, which
      rolled would save more but change the rounding.
+     **The 5 ms outside the steer, 2026-12-22 (ADR 0510)**: pass by pass, the baseline's commit
+     against d4a0b0a2 (mean ms, sphere / cells / calm), what grew is the last pass, 0.87 / 0.94 /
+     0.72 to 2.00 / 1.91 / 1.47. The splat, the particles' tiles and the slow trails cost what
+     they did or less; the density gradient grew by 0.04. Dense Light's and the accents' rings
+     are now taken once a block of 4 by 4 pixels and the white count is a pass of its own: the
+     last pass 0.62 / 0.61 / 0.65, the count 0.24, the rings 0.14. Frame mean / p95, before and
+     after in one job: sphere 11.19 / 12.59 to 10.75 / 12.04, cells 9.80 / 10.48 to 9.04 / 9.62,
+     calm 7.97 / 8.30 to 7.74 / 8.06.
 4k. **The section map is too coarse to see drops** (round 9: Windowlicker 0:53 and 2:40
    "drop missed", 2 Towers 0:59 "missed this breakdown and drop", 2 Towers 5:32 "the climax",
    Squarepusher 2:58 "a series of big breakdowns, mashups, quick build ups"). Windowlicker

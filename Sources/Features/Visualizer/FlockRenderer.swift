@@ -658,37 +658,34 @@ final class FlockRenderer {
                 encoder.endEncoding()
             }
         }
+        pass("whites", commands) { commands in
+            encodeWhites(
+                uniforms, scene: scene, tiled: tiled, accented: accented,
+                size: (target.width, target.height), on: commands)
+        }
         tonePass.colorAttachments[0].texture = target
         pass("tone", commands) { commands in
             guard let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) else {
                 return
             }
-            // The frame's white, counted when the last count is in.
-            let counted = whiteCount.begin(on: commands)
-            uniforms.ceiling.z = counted == nil ? 0 : 1
-            if let counted {
-                commands.addCompletedHandler { [whiteCount] _ in whiteCount.finish(counted) }
-            }
             encoder.setRenderPipelineState(Self.accentTone(uniforms, accented) ?? tonePipeline)
             encoder.setFragmentTexture(scene, index: 0)
             encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
             var toned = uniforms
-            setOrbReaches(encoder, &toned, index: 5)
+            setOrbReaches(encoder.setFragmentBytes, &toned, index: 5)
             encoder.setFragmentBytes(&toned, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             setOrbs(encoder.setFragmentBytes, index: 1)
             // Unread unless the lines were drawn in tiles.
             encoder.setFragmentTexture(tiled ?? scene, index: 2)
+            encoder.setFragmentTexture(lineTiles?.around ?? scene, index: 3)
             encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
-            encoder.setFragmentBuffer(whiteCount.buffer, offset: 0, index: 4)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             encoder.endEncoding()
         }
         tonePass.colorAttachments[0].texture = nil
         if let (second, headroom) = secondTone {
-            // It counts no white.
             let share = tuning.float(.knee)
             uniforms.tone = Self.secondTone(uniforms.tone, headroom: headroom, share: share)
-            uniforms.ceiling.z = 0
             tonePass.colorAttachments[0].texture = second
             if let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) {
                 encoder.setRenderPipelineState(
@@ -696,13 +693,13 @@ final class FlockRenderer {
                 encoder.setFragmentTexture(scene, index: 0)
                 encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
                 var toned = uniforms
-                setOrbReaches(encoder, &toned, index: 5)
+                setOrbReaches(encoder.setFragmentBytes, &toned, index: 5)
                 encoder.setFragmentBytes(
                     &toned, length: MemoryLayout<FlockUniforms>.stride, index: 0)
                 setOrbs(encoder.setFragmentBytes, index: 1)
                 encoder.setFragmentTexture(tiled ?? scene, index: 2)
+                encoder.setFragmentTexture(lineTiles?.around ?? scene, index: 3)
                 encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
-                encoder.setFragmentBuffer(whiteCount.buffer, offset: 0, index: 4)
                 encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
                 encoder.endEncoding()
             }

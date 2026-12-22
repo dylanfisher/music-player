@@ -10,7 +10,7 @@ import simd
 
 /// Dense Light (ADR 0285) beside a very dense knot (plan item 4j): the last pass over a drawn
 /// scene of two small knots far over the knee in a sparse body of orange and blue dots, the
-/// shadows palette's two ends. `VISUALIZER_HALO_STILLS=<folder>` also writes each frame.
+/// shadows palette's two ends, as the hardware's lines and as the tiles'. `VISUALIZER_HALO_STILLS=<folder>` also writes each frame.
 @Suite(.serialized, .largeStack)
 struct DenseHaloTests {
     static let width = 432
@@ -54,21 +54,68 @@ struct DenseHaloTests {
         return texture
     }
 
-    /// `scene` through the last pass at `headroom`, with Dense Light at `dense`.
-    static func toned(_ scene: MTLTexture, headroom: Float, dense: Float) throws -> [Float] {
+    /// The figures of each block of `scene`, as the tiles' raster writes them.
+    static let blocksProbe = """
+        kernel void probeBlocks(texture2d<float, access::read> scene [[texture(0)]],
+                                texture2d<half, access::write> blocks [[texture(1)]],
+                                uint2 at [[thread_position_in_grid]]) {
+            float4 lights;
+            for (uint near = 0; near < 4u; near++) {
+                float3 light = scene.read(at * blockSide + blockPoints[near]).rgb;
+                lights[near] = max(light.r, max(light.g, light.b));
+            }
+            blocks.write(half4(blockFigures(lights, 0.0), 0.0h, 0.0h), at);
+        }
+        """
+
+    /// The light around each block of `scene`, by the tiles' kernels.
+    static func around(
+        _ scene: MTLTexture, uniforms: FlockUniforms, library: MTLLibrary,
+        on commands: MTLCommandBuffer
+    ) throws -> MTLTexture {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rg16Float, width: width / LookAround.side,
+            height: height / LookAround.side, mipmapped: false)
+        descriptor.usage = [.shaderRead, .shaderWrite]
+        let blocks = try #require(scene.device.makeTexture(descriptor: descriptor))
+        let around = try #require(scene.device.makeTexture(descriptor: descriptor))
+        var uniforms = uniforms
+        for name in ["probeBlocks", "lookAround"] {
+            let encoder = try #require(commands.makeComputeCommandEncoder())
+            encoder.setComputePipelineState(
+                try scene.device.makeComputePipelineState(
+                    function: FlockRenderer.function(name, in: library)))
+            encoder.setTexture(scene, index: 0)
+            encoder.setTexture(blocks, index: 1)
+            encoder.setTexture(around, index: 2)
+            encoder.setBytes(
+                &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+            encoder.dispatchThreadgroups(
+                MTLSize(width: blocks.width, height: blocks.height, depth: 1),
+                threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
+            encoder.endEncoding()
+        }
+        return around
+    }
+
+    /// `scene` through the last pass at `headroom`, with Dense Light at `dense`, as lines the
+    /// hardware drew or, with `tiles`, as the tiles'.
+    static func toned(
+        _ scene: MTLTexture, headroom: Float, dense: Float, tiles: Bool = false
+    ) throws -> [Float] {
         let renderer = try FlockRenderer(device: scene.device, particleCount: 64)
         renderer.tuning[.director] = 0
         var uniforms = renderer.makeUniforms(
             FlockRendererTests.quiet, dt: 0, headroom: headroom, width: width, height: height)
         uniforms.tone.z = 1
-        uniforms.raster = SIMD4(0, 1, 0, 0)
+        uniforms.raster = tiles ? SIMD4(1, 0, 0, 0) : SIMD4(0, 1, 0, 0)
         uniforms.trail.w = 0
         uniforms.draw.z = 1
         uniforms.orbShape.z = 0
         uniforms.ceiling = SIMD4(1, 1, 0, 0)
         uniforms.dense.x = dense
         let library = try scene.device.makeLibrary(
-            source: FlockShaders.source,
+            source: FlockShaders.tileSource + blocksProbe,
             options: FlockPipelines.compileOptions(accents: false))
         let target = try renderer.makeTarget(width: width, height: height)
         let descriptor = MTLRenderPipelineDescriptor()
@@ -82,9 +129,13 @@ struct DenseHaloTests {
         pass.colorAttachments[0].texture = target
         pass.colorAttachments[0].storeAction = .store
         let commands = try #require(renderer.makeCommandBuffer())
+        let around =
+            tiles
+            ? try around(scene, uniforms: uniforms, library: library, on: commands) : scene
         let encoder = try #require(commands.makeRenderCommandEncoder(descriptor: pass))
         encoder.setRenderPipelineState(pipeline)
         for index in 0..<3 { encoder.setFragmentTexture(scene, index: index) }
+        encoder.setFragmentTexture(around, index: 3)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
         for index in 1..<6 { encoder.setFragmentBuffer(unused, offset: 0, index: index) }
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
@@ -136,6 +187,12 @@ struct DenseHaloTests {
     /// the knot. Fails with every pixel's ring at one turn and radius, round a hard knot.
     @Test(arguments: [Float(1), 16], [false, true])
     func aKnotHoldsNoStar(headroom: Float, soft: Bool) throws {
+        for tiles in [false, true] {
+            try Self.expectNoStar(headroom: headroom, soft: soft, tiles: tiles)
+        }
+    }
+
+    static func expectNoStar(headroom: Float, soft: Bool, tiles: Bool) throws {
         let knee = FlockRenderer.knee(headroom: headroom, share: Float(Tune.knee.defaultValue))
         let centre = SIMD2<Float>(108, 500)
         for radius: Float in [14, 24, 40] {
@@ -143,13 +200,18 @@ struct DenseHaloTests {
                 device: FlockRenderer.systemDevice(), radius: radius, body: 1.8 * knee, knot: 60,
                 soft: soft, centres: [centre])
             let on = try Self.toned(
-                scene, headroom: headroom, dense: Float(Tune.denseLight.defaultValue))
+                scene, headroom: headroom, dense: Float(Tune.denseLight.defaultValue),
+                tiles: tiles)
             try Self.write(
                 on, headroom: headroom,
-                name: "knot-h\(headroom)-r\(radius)-\(soft ? "soft" : "hard")")
+                name:
+                    "knot-h\(headroom)-r\(radius)-\(soft ? "soft" : "hard")\(tiles ? "-tiles" : "")"
+            )
             let star = Self.star(on, centre: centre, radius: radius)
-            print("star", headroom, radius, soft, star)
-            #expect(star < 0.03, "\(star) at radius \(radius), \(headroom), soft \(soft)")
+            print("star", headroom, radius, soft, tiles, star)
+            #expect(
+                star < 0.03,
+                "\(star) at radius \(radius), \(headroom), soft \(soft), tiles \(tiles)")
         }
     }
 
@@ -170,21 +232,26 @@ struct DenseHaloTests {
     @Test(arguments: [Float(1), 16], [false, true])
     func aKnotDarkensNoBodyRoundIt(headroom: Float, soft: Bool) throws {
         for radius: Float in [14, 24, 40] {
-            try Self.expectNoHalo(headroom: headroom, radius: radius, soft: soft)
+            for tiles in [false, true] {
+                try Self.expectNoHalo(
+                    headroom: headroom, radius: radius, soft: soft, tiles: tiles)
+            }
         }
     }
 
-    static func expectNoHalo(headroom: Float, radius: Float, soft: Bool) throws {
+    static func expectNoHalo(
+        headroom: Float, radius: Float, soft: Bool, tiles: Bool
+    ) throws {
         let knee = FlockRenderer.knee(headroom: headroom, share: Float(Tune.knee.defaultValue))
         let scene = try Self.scene(
             device: FlockRenderer.systemDevice(), radius: radius, body: 1.8 * knee, knot: 60,
             soft: soft)
         let on = try Self.toned(
-            scene, headroom: headroom, dense: Float(Tune.denseLight.defaultValue))
-        let off = try Self.toned(scene, headroom: headroom, dense: 0)
+            scene, headroom: headroom, dense: Float(Tune.denseLight.defaultValue), tiles: tiles)
+        let off = try Self.toned(scene, headroom: headroom, dense: 0, tiles: tiles)
         try Self.write(
             on, headroom: headroom,
-            name: "halo-h\(headroom)-r\(radius)-\(soft ? "soft" : "hard")")
+            name: "halo-h\(headroom)-r\(radius)-\(soft ? "soft" : "hard")\(tiles ? "-tiles" : "")")
         let reach = (FlockRenderer.denseReach * Float(Self.height)).rounded(.down)
         var far: [Float] = []
         var near = Float.infinity
@@ -209,7 +276,11 @@ struct DenseHaloTests {
             }
         }
         let body = far.reduce(0, +) / Float(far.count)
-        #expect(near >= 0.9 * body, "\(near) round a knot against \(body) at \(headroom)")
-        if radius > reach { #expect(knot.on < 0.995 * knot.off, "\(knot) at \(headroom)") }
+        #expect(
+            near >= 0.9 * body,
+            "\(near) round a knot against \(body) at \(headroom), tiles \(tiles)")
+        if radius > reach {
+            #expect(knot.on < 0.995 * knot.off, "\(knot) at \(headroom), tiles \(tiles)")
+        }
     }
 }

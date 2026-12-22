@@ -497,7 +497,7 @@ import Testing
                                   uint id [[thread_position_in_grid]]) {
                 float2 pixel = pixels[id];
                 float own = accents.read(uint2(pixel)).a;
-                out[id] = accentHeld(own, pixel, pixel, accents, accents, u);
+                out[id] = accentHeld(own, 0.0, pixel, accents, u);
             }
             """
         let library = try device.makeLibrary(
@@ -517,7 +517,7 @@ import Testing
             bytesPerRow: width * MemoryLayout<SIMD4<Float>>.stride)
         var uniforms = try FlockRenderer(device: device, particleCount: 64).makeUniforms(
             FlockRendererTests.quiet, dt: 0, headroom: 8, width: width, height: height)
-        uniforms.raster = SIMD4(1, 0, 0.1, 0)
+        uniforms.raster = SIMD4(0, 1, 0.1, 0)
         uniforms.tone.z = 1
         let output = try #require(
             device.makeBuffer(length: pixels.count * 4, options: .storageModeShared))

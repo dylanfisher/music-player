@@ -10,8 +10,9 @@ extension FlockShaders {
         constant float denseRise = \(FlockRenderer.denseRise);
 
         // The mean brightest channel of the flock's light at the eight points of `accentRing`,
-        // `denseReach` of the frame's height from `pixel`, the dimmer half of the eight only:
-        // in the tiles one pixel each, in the scene, at `at`, the mean of four. A convex knot
+        // `denseReach` of the frame's height from `pixel`, the dimmer half of the eight only, in
+        // the scene drawn by the hardware, at `at`, each the mean of four pixels; the tiles'
+        // is `lookAround`'s. A convex knot
         // beside the pixel holds four of them at most, so it raises no level round itself,
         // where the mean of all eight cut a halo scalloped by them into the body there.
         // Points off the frame don't count, and as many fewer are left out; with none on it,
@@ -19,9 +20,8 @@ extension FlockShaders {
         // radius by its own hash, the same every frame: with one ring for all, the steps as
         // points cross a knot's edge drew an eight-pointed star inside it, and so they break
         // into grain.
-        template <typename Tiled>
         static float denseAround(float2 pixel, float2 at, texture2d<float, access::sample> scene,
-                                 Tiled tiled, constant FlockUniforms &u) {
+                                 constant FlockUniforms &u) {
             constexpr sampler boxSampler(coord::pixel, filter::linear, address::clamp_to_edge);
             uint seed = hash(uint(pixel.x) + (uint(pixel.y) << 14));
             // A turn of up to an eighth, the ring's own step, at 0.75 to 1.25 of the reach.
@@ -30,7 +30,6 @@ extension FlockShaders {
                                   * (0.75 + float(seed & 0xffffu) * (0.5 / 65536.0)), 1.0);
             float2 way = float2(cos(turn), sin(turn)) * reach;
             float2 sceneSize = float2(scene.get_width(), scene.get_height());
-            float2 tiledSize = float2(tiled.get_width(), tiled.get_height());
             float sum = 0.0;
             uint count = 0u;
             float4 high = float4(0.0); // the four brightest so far, the brightest first
@@ -38,25 +37,10 @@ extension FlockShaders {
                 float2 ring = accentRing[index];
                 float2 offset = round(float2(ring.x * way.x - ring.y * way.y,
                                              ring.x * way.y + ring.y * way.x));
-                float3 light = float3(0.0);
-                bool on = false;
-                if (u.raster.x > 0.5) {
-                    float2 point = pixel + offset;
-                    if (all(point >= 0.0) && all(point < tiledSize)) {
-                        light += tiled.read(uint2(point)).rgb;
-                        on = true;
-                    }
-                }
-                if (u.raster.y > 0.5) {
-                    // A corner of four pixels, which the linear sample averages.
-                    float2 point = at + (offset + 0.5) * u.tone.z;
-                    if (all(point >= 0.0) && all(point <= sceneSize)) {
-                        light += scene.sample(boxSampler, point).rgb;
-                        on = true;
-                    }
-                }
-                if (!on) continue;
-                light = clamp(light, 0.0, 60000.0);
+                // A corner of four pixels, which the linear sample averages.
+                float2 point = at + (offset + 0.5) * u.tone.z;
+                if (any(point < 0.0) || any(point > sceneSize)) continue;
+                float3 light = clamp(scene.sample(boxSampler, point).rgb, 0.0, 60000.0);
                 float brightest = max(light.r, max(light.g, light.b));
                 sum += brightest;
                 count++;

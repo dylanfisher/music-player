@@ -113,22 +113,22 @@ extension FlockShaders {
         // `accent`. A line of lightning or a few struck particles light two of the eight at
         // most and are not held; inside a hit across the flock all eight are lit and it is.
         // Only the points on the frame count, so a hit is held at the frame's edge as inside.
-        static float accentHeld(float accent, float2 pixel, float2 at,
+        // `tiled` is the accent light around it in the tiles, `lookAround`'s; the scene's drawn
+        // by the hardware is read here, at `at`.
+        static float accentHeld(float accent, float tiled, float2 at,
                                 texture2d<float, access::sample> scene,
-                                texture2d<float, access::sample> tiled,
                                 constant FlockUniforms &u) {
             // Whole pixels, then a half, from a pixel's center: a corner of four pixels, which
             // the linear sample averages.
             float reach = max(floor(accentReach * u.view.y), 1.0);
-            float2 offsets[8];
-            float2 scaled[8];
-            for (uint index = 0; index < 8u; index++) {
-                offsets[index] = round(accentRing[index] * reach) + 0.5;
-                scaled[index] = offsets[index] * u.tone.z;
+            float around = tiled;
+            if (u.raster.y > 0.5) {
+                float2 scaled[8];
+                for (uint index = 0; index < 8u; index++) {
+                    scaled[index] = (round(accentRing[index] * reach) + 0.5) * u.tone.z;
+                }
+                around += accentAround(scene, at, scaled);
             }
-            float around = 0.0;
-            if (u.raster.x > 0.5) around += accentAround(tiled, pixel, offsets);
-            if (u.raster.y > 0.5) around += accentAround(scene, at, scaled);
             return smoothstep(accentHeldFrom, accentHeldAt,
                               around / max(min(accent, 60000.0), 1e-6));
         }
