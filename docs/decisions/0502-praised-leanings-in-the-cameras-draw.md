@@ -53,3 +53,10 @@ for it goes inside.
 - Tests that pinned the even sizes or the held full size and whose point is that value moved
   to the new ones; tests whose point is something else hold the lever off.
 - Left: unjudged by the owner; the weights are the survey's guesses.
+
+Amended 2026-12-22 (plan entry 4q, leaning 4): on music that isn't calm, the track's and the
+part's, a field takeover (ADR 0257) round a hard form (`Formation.hard`) draws 1 to 6 phrases
+evenly in place of 1 to 3, and rests 1 phrase after it in place of 2. One draw serves both, so
+the run's other draws stay. A form that gives way to a softer one leaves the field its usual
+3. The owner, at Lover's Acid 3:05: "how much time the hard edged rods/columns/pillars have to
+mingle with the rest of the flock". A long takeover also holds the section's look for as long.

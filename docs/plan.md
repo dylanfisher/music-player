@@ -1233,6 +1233,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
    calm's lean and the part's quiet, `1 - smooth(energy, 0.15...0.4)`, under Praised Leanings.
    **Built (2026-12-21, leaning 5, ADR 0502):** `CameraPlan.families` has `.nudgeAndFlip`
    twice in `.rising` and `.after`; off, once.
+   **Built (2026-12-22, leaning 4, ADR 0502 amended):** a field takeover round a hard form
+   (`Formation.hard`), in music that isn't calm, lasts up to 6 phrases and rests 1, under
+   Praised Leanings. Unjudged; a long one also holds a section's look back.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on

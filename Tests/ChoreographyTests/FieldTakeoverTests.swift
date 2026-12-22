@@ -15,7 +15,7 @@ import simd
     static func run(
         _ takeover: inout FieldTakeover, beats: Int, calm: Float = 0.05, drive: Float = 0.8,
         kicked: Bool = true, chance: Float = 1, excitement: Float = 1, from first: Int = 0,
-        blocked: (Int) -> Bool = { _ in false }
+        hardForm: Bool = false, blocked: (Int) -> Bool = { _ in false }
     ) -> [(beat: Int, frame: FieldTakeover.Frame, note: String?)] {
         var out: [(Int, FieldTakeover.Frame, String?)] = []
         let steps = Int(beat / dt)
@@ -25,7 +25,7 @@ import simd
                     FieldTakeover.Moment(
                         beatBegan: step == 0, beats: count, phraseBeats: 16, beatSeconds: beat,
                         kicked: kicked, calm: calm, drive: drive, hardness: 0.7, isIdle: false,
-                        blocked: blocked(count), dt: dt),
+                        blocked: blocked(count), dt: dt, hardForm: hardForm),
                     chance: chance, excitement: excitement)
                 if step == 0 || step == steps - 1 || result.note != nil {
                     out.append((count, result.frame, result.note))
@@ -55,6 +55,54 @@ import simd
         for end in ends {
             #expect(!starts.contains { $0.beat > end.beat && $0.beat - end.beat <= 16 * 2 })
         }
+    }
+
+    /// Round a hard form a takeover runs past three phrases on some seeds and never past six,
+    /// and the next may come a phrase sooner; with another form none runs past three.
+    @Test func aTakeoverRoundAHardFormRunsLonger() {
+        func runs(hardForm: Bool) -> (phrases: [Int], rests: [Int]) {
+            var (phrases, rests) = ([Int](), [Int]())
+            for seed in UInt32(1)...12 {
+                var takeover = FieldTakeover(seed: seed)
+                var (start, end): (Int?, Int?) = (nil, nil)
+                for entry in Self.run(&takeover, beats: 16 * 60, hardForm: hardForm) {
+                    if entry.note?.hasPrefix("field takeover:") == true {
+                        if let end { rests.append((entry.beat - end) / 16) }
+                        start = entry.beat
+                    } else if entry.note != nil, let began = start {
+                        phrases.append((entry.beat - began) / 16)
+                        (start, end) = (nil, entry.beat)
+                    }
+                }
+            }
+            return (phrases, rests)
+        }
+        let (hard, other) = (runs(hardForm: true), runs(hardForm: false))
+        #expect(hard.phrases.contains { $0 > 3 } && hard.phrases.max()! == 6, "\(hard)")
+        #expect(other.phrases.max()! == 3, "\(other)")
+        #expect(hard.rests.min()! == 2 && other.rests.min()! == 3, "\(hard) \(other)")
+    }
+
+    /// The director gives the field that time on a hard form of a hard track, and never on a
+    /// calm track, on another form or with Praised Leanings off.
+    @Test func onlyAHardFormInMusicThatIsntCalmLeans() {
+        func leans(_ formation: Formation, praised: Bool = true, calm: Bool = false) -> Bool {
+            var base = TuningValues()
+            base[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+            base[.praisedLeanings] = praised ? 1 : 0
+            var director = Director(seed: 5)
+            director.startTrack(
+                VisualizedTrack(title: "t", artist: nil, genre: calm ? "Ambient" : "Techno"))
+            for index in 0..<(4 * 60) {
+                _ = director.step(
+                    features: DirectorTests.hard(Double(index) / 60), occupancy: nil, dt: Self.dt,
+                    base: base)
+            }
+            return director.leansHard(base)
+        }
+        #expect(leans(.columns))
+        #expect(!leans(.sphere) && !leans(.columns, praised: false))
+        #expect(!leans(.columns, calm: true))
     }
 
     /// A parting shock comes on a kick or a bar's downbeat, not on every beat.

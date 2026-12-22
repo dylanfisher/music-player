@@ -185,6 +185,13 @@ extension Director {
         shown.calm < LookDirector.calmLooks && !holdsCadence(direction)
     }
 
+    /// Whether a hard form (`Formation.hard`) stands in music that isn't calm, the track's and
+    /// the part's, where Praised Leanings lean toward it (ADR 0502's amendment).
+    func leansHard(_ base: TuningValues) -> Bool {
+        base.isOn(.praisedLeanings) && Formation.hard.contains(looks.look.formation)
+            && max(character.traits.calm, shown.calm) < LookDirector.calmLooks
+    }
+
     /// Steps the field takeover (ADR 0257) and writes its frame to `direction`. None starts,
     /// and none shakes on its bars, while the cadence holds; a macro-event, and the audition's
     /// mode (ADR 0449), take its chance.
@@ -197,7 +204,7 @@ extension Director {
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
                 kicked: kicked, calm: shown.calm, drive: drive, hardness: shown.hardness,
                 isIdle: isIdle, blocked: holdsCadence(direction) || holdsLook, dt: dt,
-                phraseDownbeat: phrase),
+                phraseDownbeat: phrase, hardForm: leansHard(base)),
             chance: macro.isActive || looks.auditioned
                 ? 0 : orchestrator.current(base: base).fieldTakeovers,
             excitement: base.float(.fieldExcitement))

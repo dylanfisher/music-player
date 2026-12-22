@@ -130,8 +130,9 @@ extension Tune {
                 + "comet its own way; at most two a track. 0 draws none."
         case .praisedLeanings:
             "What the moments you praised share, as leanings in the camera's draw: close "
-                + "shots before the track's peak and twice as often after it. Off, the camera "
-                + "is drawn as before them."
+                + "shots before the track's peak and twice as often after it; and a hard form "
+                + "gets longer in a field of sand, cloud, fog or haze. Off, all of it is drawn "
+                + "as before them."
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."

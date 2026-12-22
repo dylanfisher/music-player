@@ -1,8 +1,8 @@
 import Foundation
 
 /// A field takeover (ADR 0257): for medium and fast music, a phrase's downbeat sometimes brings
-/// in the calm's pixel field, a sand, a cloud, a fog or a haze, for one to three phrases, using
-/// the haze forces `Ambience` gives calm music. Inside it the beat excites the field: each beat
+/// in the calm's pixel field, a sand, a cloud, a fog or a haze, for one to three phrases, or up to
+/// six round a hard form (Praised Leanings, ADR 0502's amendment), using the haze forces `Ambience` gives calm music. Inside it the beat excites the field: each beat
 /// pulses the orbs' cores, each kick, or bar's downbeat, parts the particles with a shock at a random place, each
 /// bar's downbeat shakes them with a burst (none on or just after a director's burst), and the takeover's first beat opens with a larger
 /// one. The events go through `FlockEvents`. Values in, values out: the director gives it each
@@ -92,6 +92,9 @@ package struct FieldTakeover {
         /// Whether a phrase's downbeat began this step, where the director's phrases are the
         /// deep map's; nil to count it from `beats`.
         var phraseDownbeat: Bool? = nil
+        /// Whether a hard form stands in music that isn't calm, which the field is given time
+        /// to mingle with.
+        var hardForm = false
     }
 
     /// The chance a phrase starts a takeover, at the panel's value 1, at no drive and at full
@@ -100,6 +103,10 @@ package struct FieldTakeover {
     /// How many phrases it lasts at most, and the phrases it rests after one.
     static let longest = 3
     package static let rest = 2
+    /// The same round a hard form. The owner, round 9, at Lover's Acid 3:05: "how much time the
+    /// hard edged rods/columns/pillars have to mingle with the rest of the flock".
+    static let longestHard = 6
+    static let restHard = 1
     /// The beats the field comes in over and goes out over.
     static let comeInBeats: Float = 2
     static let goOutBeats: Float = 4
@@ -159,6 +166,8 @@ package struct FieldTakeover {
         let downbeat =
             (moment.phraseDownbeat
                 ?? (moment.beatBegan && moment.beats % moment.phraseBeats == 0)) && moment.dt > 0
+        let (longest, rest) =
+            moment.hardForm ? (Self.longestHard, Self.restHard) : (Self.longest, Self.rest)
         var opened = false
         // A seek back with the map puts the beat before the start, where the phrases counted
         // would hold the field until the beat came round again.
@@ -170,9 +179,12 @@ package struct FieldTakeover {
         if downbeat {
             held = nil
             if active {
-                if moment.beats - startBeat >= phrases * moment.phraseBeats || eligible < 0.5 {
+                // A form that has given way to a softer one leaves the field its usual time.
+                if moment.beats - startBeat >= min(phrases, longest) * moment.phraseBeats
+                    || eligible < 0.5
+                {
                     active = false
-                    resting = Self.rest
+                    resting = rest
                     note = "field takeover ends"
                 }
             } else if resting > 0 {
@@ -186,7 +198,7 @@ package struct FieldTakeover {
                 // The roll is drawn whether or not it can win, so a run repeats from its seed.
                 let roll = random.next()
                 let kind = pick(moment)
-                let phrases = 1 + min(Int(random.next() * Float(Self.longest)), Self.longest - 1)
+                let phrases = 1 + min(Int(random.next() * Float(longest)), longest - 1)
                 if roll < odds && moment.drive >= Self.leastDrive && !moment.isIdle {
                     held = (kind, phrases)
                 }
