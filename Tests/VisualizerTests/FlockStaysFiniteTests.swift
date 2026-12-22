@@ -86,6 +86,39 @@ import simd
         #expect(end.occupancy > 0, "occupancy \(end.occupancy)")
     }
 
+    /// One step whose kick has no number loses every particle, and the grid is empty at the
+    /// next; the flock is back in it the step after, near where it was, and counted, whether or
+    /// not a step sorted in between. Fails without the pass that puts them back
+    /// (`FiniteFlock`): no particle is ever finite again, a picture black for good.
+    @Test func aLostFlockIsBackAStepLater() throws {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 16384)
+        func step(kick: Float? = nil) throws {
+            let commands = try #require(renderer.makeCommandBuffer())
+            var uniforms = renderer.makeUniforms(
+                FlockRendererTests.quiet, dt: 1.0 / 60, headroom: 1, width: 64, height: 64)
+            if let kick { uniforms.kick.y = kick }
+            renderer.encodeStep(&uniforms, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        for _ in 0..<30 { try step() }
+        let before = try renderer.readOccupancy()
+        #expect(renderer.splat.finite.count == 0)
+        for lost in 1...12 {
+            try step(kick: .nan)
+            #expect(try renderer.readPositions().allSatisfy { !$0.x.isFinite })
+            try step()
+            try step()
+            #expect(renderer.splat.finite.count == lost * 16384)
+            #expect(try renderer.readPositions().allSatisfy(\.allFinite))
+            #expect(try renderer.readVelocities().allSatisfy(\.allFinite))
+            #expect(try renderer.readLights().allSatisfy(\.allFinite))
+            let occupancy = try renderer.readOccupancy()
+            #expect(occupancy > 0.7 * before, "\(occupancy) of \(before)")
+        }
+    }
+
     /// The same while a body divides, its cuts at their least width and part way open, with
     /// particles six radii out beside them. Fails if a term of the split's pass overflows far
     /// from a cut, as a fast `tanh` of the distance over the width did.

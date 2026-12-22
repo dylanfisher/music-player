@@ -170,6 +170,6 @@ extension FreeFilaments {
     /// The filaments' source and the swimmers', which the steer pass's source takes as one:
     /// one more piece there is past what the compiler type-checks in time.
     static let withSwimmers =
-        source + SwimmerFeel.source + SwimmerJoin.source + SwimmerShape.source
+        source + FiniteFlock.source + SwimmerFeel.source + SwimmerJoin.source + SwimmerShape.source
         + SwimmerMusicShaders.source + SwimmerShaders.source + PackedFlock.source
 }

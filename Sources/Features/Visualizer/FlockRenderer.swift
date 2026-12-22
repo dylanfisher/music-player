@@ -105,7 +105,7 @@ final class FlockRenderer {
     private var scattersInSplat: Bool?
     let queue: MTLCommandQueue
     /// The splat of the particles into the atlas, in compute.
-    private let splat: GridSplat
+    let splat: GridSplat
     private let gradientPipeline: MTLComputePipelineState
     let pipelines: FlockPipelines
     private let seedPipeline: MTLComputePipelineState

@@ -57,6 +57,8 @@ package struct FrameJournal: Sendable {
         case kernels(ready: Int, failed: Int)
         /// The density count read nothing, or no number, while the flock played (ADR 0423).
         case emptyCount(EmptyCount)
+        /// So many particles weren't finite after a step and were put back (`LostWatch`).
+        case lost(particles: Int)
         /// A frame's command buffer ended in an error, which the GPU reported as `text`.
         case commandFailed(String)
     }
@@ -188,6 +190,8 @@ package struct FrameJournal: Sendable {
                 + "\(c.lit.map { "\($0)" } ?? "-"), step \(c.step) s, kernel \(c.kernel), "
                 + "mingle \(c.mingle.map { "\($0)" } ?? "-"), \(c.particles) particles, "
                 + "thinning \(c.thinning), \(c.screenChanges) screen changes"
+        case .lost(let particles):
+            "\(particles) particles were no longer finite and were put back"
         case .commandFailed(let text): "a command buffer failed: \(text)"
         }
     }
@@ -208,6 +212,24 @@ package struct EmptyCountWatch: Sendable {
         let nothing = !(occupancy > 0)
         defer { empty = nothing }
         return nothing && !empty
+    }
+}
+
+/// Whether particles put back because they weren't finite are news (ADR 0423): the flock's own
+/// total, which only grows, has grown since the frame before and hadn't then, so a force that
+/// loses them on every frame asks once.
+package struct LostWatch: Sendable {
+    private var total = 0
+    private var growing = false
+
+    package init() {}
+
+    /// How many were lost since the frame before when that is an onset, else nil. A lower
+    /// `total` is a new flock's.
+    package mutating func onset(total now: Int) -> Int? {
+        let since = now < total ? now : now - total
+        defer { (total, growing) = (now, since > 0) }
+        return since > 0 && !growing ? since : nil
     }
 }
 

@@ -973,6 +973,19 @@ every landing, then leftovers by how much picture they buy, and the landing last
      while playing, and a command buffer that ends in an error, each dump the last 3 s with
      the step, kernel, mingle share, thinning and screen changes (before, no frame checked its
      buffer's status).
+     **Read again (2026-12-22):** the frame's cause is still not known, but one way to it is
+     closed. One step with no number in the kick's thump, the kick's throw or the step's
+     seconds (each lane of the uniforms set so in turn) loses every particle, and at 40e881c3
+     nothing brought one back: an empty grid and a black picture for good, as the snapshot
+     read. Nothing found gives those lanes such a value: the live analysis stays finite through
+     a sample that isn't, and steps down to the clock's finest are fine. Now such particles are
+     put back a step later and journaled (`FiniteFlock`); a sound value with no number would
+     still black the picture, as it stays in the director's and the renderer's own state.
+     Not the cause: `softSpeed`. Its `tanh` past a drive of about 44, and its `atanh` a few
+     steps of a float under the ceiling, had no number, but the line after turned that into a
+     speed of 0, so a hard-hit particle stopped dead, about 15 times in 20 s of hard music for
+     16k particles at the defaults. Fixed, both. Nor does one lost particle spread: the splat
+     sums whole numbers and leaves it out.
    - **Aliasing in dense cells** (peakgabber 4:51: "weird color/shadows/aliasing ... in the
      dense cells in upper right"): the same mingle at 0.06, shadows palette. Likely one
      cause with the black frame; read them together.

@@ -59,6 +59,12 @@ particles, the thinning and the screen changes, and dumps once at its onset (`Em
 a frame's command buffer that ends in an error journals what the GPU said and dumps too, both
 under the long frame's 5 s limit (peakgabber 4:58, a black frame with an empty grid).
 
+Amended 2026-12-22: particles that aren't finite after a step, which the splat counts and the
+next step puts back where they were (`FiniteFlock`), journal how many and dump at their onset
+(`LostWatch`), under the same limit: the repair must not hide the force that lost them. The
+repair is a pass of its own, which runs no thread while none is lost, because the same test in
+the steer kernel moved the rounding of every particle's step.
+
 ## Consequences
 
 The next time the owner sees a stall, the cause is in the file without a snapshot or a

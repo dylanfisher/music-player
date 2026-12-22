@@ -132,6 +132,7 @@ final class FlockFrames: RenderBody {
     private var framesToKernels = 0
     /// The density counts that read nothing (ADR 0423), and the screen changes heard.
     private var emptyCount = EmptyCountWatch()
+    private var lostParticles = LostWatch()
     private var screenChangesHeard = 0
     /// The snapshots waiting for a frame to be drawn.
     var captures: [FrameCapture.Done] = []
@@ -375,6 +376,9 @@ final class FlockFrames: RenderBody {
                 particles: renderer.particleCount, thinning: renderer.splatThinning,
                 screenChanges: screenChangesHeard)
             dump = journal.recordDumping(.emptyCount(found), at: now) ?? dump
+        }
+        if let lost = lostParticles.onset(total: renderer.splat.finite.count) {
+            dump = journal.recordDumping(.lost(particles: lost), at: now) ?? dump
         }
         if let dump { frameLog.dump(dump, end: now) }
     }

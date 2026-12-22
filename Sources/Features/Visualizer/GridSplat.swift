@@ -32,18 +32,23 @@ final class GridSplat {
     struct Pipelines: @unchecked Sendable {
         let add: MTLComputePipelineState
         let write: MTLComputePipelineState
+        let mend: MTLComputePipelineState
 
         init(device: MTLDevice, library: MTLLibrary) throws {
             add = try device.makeComputePipelineState(
                 function: FlockRenderer.function("splatAdd", in: library))
             write = try device.makeComputePipelineState(
                 function: FlockRenderer.function("splatWrite", in: library))
+            mend = try device.makeComputePipelineState(
+                function: FlockRenderer.function("mendParticles", in: library))
         }
     }
 
     private let pipelines: Pipelines
     /// Each atlas pixel's sums, in `planes`.
     private let sums: MTLBuffer
+    /// What the splat finds lost, and the pass that brings it back.
+    let finite: FiniteFlock
 
     init(device: MTLDevice, pipelines: Pipelines) throws {
         self.pipelines = pipelines
@@ -53,6 +58,7 @@ final class GridSplat {
                 options: .storageModePrivate)
         else { throw VisualizerError(description: "The GPU couldn't hold the splat's sums.") }
         self.sums = sums
+        finite = try FiniteFlock(device: device, pipeline: pipelines.mend)
     }
 
     /// Encodes the splat of the first `drawn` identities of the particles, by `uniforms`, into
@@ -67,6 +73,7 @@ final class GridSplat {
     ) -> Bool {
         guard let blit = commands.makeBlitCommandEncoder() else { return false }
         blit.fill(buffer: sums, range: 0..<sums.length, value: 0)
+        finite.clear(blit)
         blit.endEncoding()
         guard let encoder = commands.makeComputeCommandEncoder() else { return false }
         sort(encoder)
@@ -77,6 +84,7 @@ final class GridSplat {
         encoder.setBytes(&kinds, length: MemoryLayout<UInt32>.size, index: 3)
         encoder.setBuffer(identities, offset: 0, index: 4)
         encoder.setBuffer(sums, offset: 0, index: 5)
+        encoder.setBuffer(finite.lost, offset: 0, index: FiniteFlock.index)
         encoder.setTexture(atlas, index: 0)
         encoder.setTexture(species ?? atlas, index: 1)
         let width = min(256, pipelines.add.maxTotalThreadsPerThreadgroup)
@@ -129,6 +137,7 @@ extension GridSplat {
                              device uint *slots [[buffer(\(ParticleSort.slotsIndex))]],
                              device uint *toIdentities [[buffer(\(ParticleSort.spareIdentitiesIndex))]],
                              const device uint *sources [[buffer(\(ParticleSort.sourcesIndex))]],
+                             device atomic_uint *lost [[buffer(\(FiniteFlock.index))]],
                              uint id [[thread_position_in_grid]],
                              ushort lane [[thread_index_in_simdgroup]],
                              ushort width [[threads_per_simdgroup]]) {
@@ -142,6 +151,7 @@ extension GridSplat {
             int4 species = int4(0);
             if (id < uint(u.grid.w)) {
                 float4 stored = positions[id];
+                if (notFinite(stored.xyz)) noteLost(lost, uint(u.grid.w));
                 float3 cell = round(densityCellOf(stored.xyz, u));
                 if (all(cell >= 0.0) && all(cell <= u.grid.x - 1.0)) {
                     float2 at = atlasPixel(cell.xy, cell.z, u) - 0.5;

@@ -127,6 +127,17 @@ import Testing
         #expect(asks == [false, false, true, false, false, false, false, true])
     }
 
+    /// Particles put back ask at the first frame that finds some, with how many, not on each
+    /// frame that goes on finding them, and again after a frame without; a new flock's count
+    /// starts over. Fails if every growth asks, or a restart reads as none.
+    @Test func lostParticlesAskOnceAtTheirOnset() {
+        var watch = LostWatch()
+        let asks = [0, 0, 5, 9, 9, 10, 10, 3].map { watch.onset(total: $0) }
+        #expect(asks == [nil, nil, 5, nil, nil, 1, nil, 3])
+        let dump = [FrameJournal.Stamped(time: 1, entry: .event(.lost(particles: 5)))]
+        #expect(FrameJournal.text(dump, end: 1).contains("5 particles"))
+    }
+
     /// The empty count's entry and a failed command buffer's are in the dump with their values,
     /// and share the 5 s limit with a long frame's. Fails if the values are left out or an
     /// entry dumps inside the limit.
