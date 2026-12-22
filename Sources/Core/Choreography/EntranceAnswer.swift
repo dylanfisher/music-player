@@ -8,9 +8,11 @@ import Foundation
 /// each particle standing further from its neighbors, and strings and pads ease in over
 /// `broadEaseBars` on a stronger flow that carries the body, loosened a little. Its
 /// bar raises the director's swell, the one an arrival takes, by `SongPlan.lesserSize` times
-/// its size. A crowd or applause loosens the body and opens its grain for its length. Each eases out over `outBars`. Forces and light only, no camera move, never the
-/// flock moved as one (rule 17). A position that jumped fires nothing. At Entrance Answer 0
-/// nothing changes. Values in, values out.
+/// its size. A crowd or applause loosens the body and opens its grain for its length. Each
+/// eases out over `outBars`. Forces and light only, never the flock moved as one (rule 17), and
+/// it starts no camera move: while it leads, the camera's next eased move leans to a view that
+/// suits it (`view`). A position that jumped fires nothing. At Entrance Answer 0 nothing
+/// changes. Values in, values out.
 struct EntranceAnswer {
     typealias Family = InstrumentEntrances.Family
 
@@ -31,6 +33,9 @@ struct EntranceAnswer {
     static let broadFlow: Float = 0.35
     static let crowdLoosen: Float = 0.1
     static let crowdLight: Float = 0.04
+    /// The bars the view's lean eases in and out over: a move on the entrance's own bar has
+    /// none of it yet.
+    static let viewBars: Float = 2
     /// The separation's gain at a whole hats' lead or crowd.
     static let grainOpens: Float = 0.4
 
@@ -41,6 +46,9 @@ struct EntranceAnswer {
     /// another hands their forces over with no step.
     private(set) var broad: Float = 0
     private(set) var hats: Float = 0
+    /// The view the camera's next eased move leans to for the lead, 1 close to -1 far, eased
+    /// (`CameraCuts.viewLean`).
+    private(set) var view: Float = 0
     /// The family leading, the last to come in, nil before the first.
     private(set) var family: Family?
     /// The lead's hue as shown, gliding to a new family's at the share's ease.
@@ -62,7 +70,7 @@ struct EntranceAnswer {
         seed: UInt32, barSeconds: Float, dt: Float
     ) -> InstrumentEntrances.Entrance? {
         defer { last = position }
-        guard lever > 0 || max(share, crowd, broad, hats) > 0 else { return nil }
+        guard lever > 0 || max(share, crowd, broad, hats, abs(view)) > 0 else { return nil }
         let bar = Double(barSeconds)
         func inside(_ entrance: InstrumentEntrances.Entrance, _ at: Double, lead: Bool) -> Bool {
             let led = lead ? entrance.seconds + Self.leadBars * bar : .infinity
@@ -95,6 +103,9 @@ struct EntranceAnswer {
         }
         follow(&broad, lead?.family.isBroad == true, in: Self.broadEaseBars)
         follow(&hats, lead?.family == .hats, in: Self.noteEaseBars)
+        let suits: Float = lead.map { $0.family.isClose ? lever : -lever } ?? 0
+        view += (suits - view) * SongCues.share(dt, Self.viewBars * barSeconds)
+        if abs(view) < 1e-4 && suits == 0 { view = 0 }
         if let family {
             hue = KeyHue.glide(hue, toward: Self.hue(of: family, seed: seed), share: ease)
         }
@@ -152,7 +163,7 @@ struct EntranceAnswer {
 
 extension Director {
     /// Answers the plan's instruments coming in at the map's `position` (`EntranceAnswer`):
-    /// an entrance raises the arrival's swell by its size.
+    /// an entrance raises the arrival's swell by its size, and leans the camera's next move.
     mutating func stepEntrances(
         _ direction: inout Direction, at position: Double?, _ base: TuningValues, _ dt: Float
     ) {
@@ -166,5 +177,6 @@ extension Director {
             note("entrance: \(entered.description)")
         }
         entranceAnswer.apply(to: &direction)
+        cuts.viewLean = entranceAnswer.view
     }
 }

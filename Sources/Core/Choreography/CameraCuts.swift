@@ -259,6 +259,13 @@ package struct CameraCuts {
     /// move's height leans to by `registerShare` (`LeadRegister.camera`); 0 for no lean.
     var registerLean: Float = 0
     static let registerShare: Float = 0.4
+    /// The view that suits the instrument that came in, 1 close to -1 far, which the next eased
+    /// move's distance leans to (`EntranceAnswer.view`): by `viewShare` where it is drawn from a
+    /// range, and on a shape's views by up to `viewSizes` more draws of the nearest or the
+    /// furthest size it may take. 0 for no lean.
+    var viewLean: Float = 0
+    static let viewShare: Float = 0.5
+    static let viewSizes: Float = 2
     /// The tier the camera moves in (ADR 0317), nil until a track's first step; the seconds
     /// since the track started; whether a section of the map has started on it.
     var tier: CameraTier?
@@ -790,10 +797,12 @@ package struct CameraCuts {
     }
 
     /// A shot of `views` drawn after the one the camera shows, the frame's angles turned back
-    /// into a shot about the axis. A figure read whole keeps its one distance (ADR 0302).
+    /// into a shot about the axis. A figure read whole keeps its one distance (ADR 0302). An
+    /// `eased` move's sizes lean to the view that suits an instrument that came in (`viewLean`).
     mutating func drawShot(
-        _ views: [ShapeView], moment: Moment, jumpCut: Bool, turning: Float
+        _ views: [ShapeView], moment: Moment, jumpCut: Bool, turning: Float, eased: Bool = false
     ) -> CameraShot {
+        let sizes = moment.planned?.sizes ?? moment.sizes
         let whole = moment.formation.shapeKind.organicWhole
         let shown = FlockCamera(azimuth: frame.angle, elevation: frame.elevation, distance: 1)
         let from = CameraShot(way: shown.back, axis: moment.axis, size: shot.size)
@@ -802,7 +811,7 @@ package struct CameraCuts {
             after: shot,
             views: whole ? views.map { ShapeView(offAxis: $0.offAxis, side: $0.side) } : views,
             axis: moment.axis, random: &random, jumpCut: jumpCut,
-            sizes: whole ? [.full] : moment.planned?.sizes ?? moment.sizes,
+            sizes: whole ? [.full] : eased ? Self.leaned(sizes, to: viewLean) : sizes,
             turning: turning)
     }
 
@@ -827,6 +836,20 @@ package struct CameraCuts {
         drawn * (1 - registerShare * abs(lean)) + registerShare * lean
     }
 
+    /// `sizes` with the nearest of them, or for a `lean` under 0 the furthest, drawn more often.
+    static func leaned(_ sizes: [CameraShot.Size], to lean: Float) -> [CameraShot.Size] {
+        let ordered = sizes.sorted { $0.distance < $1.distance }
+        guard let suited = lean > 0 ? ordered.first : ordered.last else { return sizes }
+        return sizes + Array(repeating: suited, count: Int((viewSizes * abs(lean)).rounded()))
+    }
+
+    /// An eased move's distance with no shape's views, `drawn` 0 to 1 across its range, leaned
+    /// to `viewLean` within it.
+    func gentleDistance(_ drawn: Float) -> Float {
+        let suited: Float = viewLean > 0 ? 0 : 1
+        return 0.85 + 0.3 * (drawn + Self.viewShare * abs(viewLean) * (suited - drawn))
+    }
+
     mutating func startGentleTween(_ moment: Moment) {
         let calm = moment.calm
         let gate = TrackCharacter.smooth(calm, Ambience.calmRange)
@@ -839,7 +862,7 @@ package struct CameraCuts {
             * (1 - (1 - Self.calmTurn) * gate)
         let targetElevation =
             Self.leaned(random.next() * 2 - 1, to: registerLean) * Self.gentleElevation
-        let targetDistance: Float = 0.85 + 0.3 * random.next()
+        let targetDistance = gentleDistance(random.next())
         startTween(
             turn: turn, toElevation: targetElevation, toDistance: targetDistance,
             seconds: duration,

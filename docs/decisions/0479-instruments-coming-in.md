@@ -66,3 +66,19 @@ and swells stay with `CrashAnswer` (ADR 0471).
 
 The broad and the hats' shares each ease on their own, so one lead taking over from another
 hands its forces over; the spread and light stepped there before. The constants are guesses.
+
+## Amendment, 2026-12-22: the camera's next move suits the instrument (plan entry 20)
+
+An entrance still starts no camera move. While it leads, the camera's own next eased move (a
+section's turn, a phrase's rotation, an opening's move, a sequence's eased step) leans to a view
+that suits it: closer for keys, horns, guitars, the acid line and the hats, whose notes and grain
+are on the particles; further back for strings, a synth and the kick, which move the whole body.
+On a shape's views the nearest or the furthest of the sizes the move may take is drawn up to two
+times more; without views the distance goes up to half the way to that end of its range. The
+lean eases over 2 bars, so a move on the entrance's own bar has none of it, and it is Entrance
+Answer's, held back by the budget as the rest is. The draws are the same in number, so at 0 the
+camera is as before.
+
+Cuts don't lean, nor does calm music's one path: its waypoints are drawn a leg or two ahead, up
+to a minute, by when the lead has ended, and its distance spans only a tenth. The 2 bars, the two
+draws, the half and which families come close are guesses.

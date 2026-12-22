@@ -31,6 +31,15 @@ enum InstrumentEntrances {
 
         /// Whether it answers slowly and broadly, a held sound, rather than on its notes.
         var isBroad: Bool { self == .strings || self == .synth }
+
+        /// Whether a close view suits it: one that plays notes or opens the grain, seen on the
+        /// particles; a held sound, a kick or a crowd moves the whole body, seen from further.
+        var isClose: Bool {
+            switch self {
+            case .keys, .horns, .guitars, .acid, .hats: true
+            case .strings, .synth, .kick, .crowd: false
+            }
+        }
     }
 
     struct Entrance: Equatable {

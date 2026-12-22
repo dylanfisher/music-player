@@ -83,13 +83,15 @@ import Testing
     @Test func theHueLeanAndTheSwellLandOnTheBar() throws {
         let map = try Self.pianoIn()
         let at = 16 * Self.bar
-        func run(_ lever: Double, _ map: SongMap) -> (frames: [Direction], aims: [Float]) {
+        func run(_ lever: Double, _ map: SongMap)
+            -> (frames: [Direction], aims: [Float], views: [Float])
+        {
             var base = TuningValues()
             base[.entranceAnswer] = lever
             var director = Director(seed: 3)
             director.useMap(map)
             var frames: [Direction] = []
-            var aims: [Float] = []
+            var (aims, views) = ([Float](), [Float]())
             for index in 0..<Int(50 * DirectorTests.fps) {
                 let time = Double(index) / DirectorTests.fps
                 frames.append(
@@ -97,8 +99,9 @@ import Testing
                         features: DirectorTests.hard(time), occupancy: nil,
                         dt: Float(1 / DirectorTests.fps), base: base, position: time))
                 aims.append(director.swellAim)
+                views.append(director.cuts.viewLean)
             }
-            return (frames, aims)
+            return (frames, aims, views)
         }
         let raised = run(1, map)
         let off = run(0, map)
@@ -113,6 +116,43 @@ import Testing
         #expect(raised.frames[gone].instrumentEntrance < 0.1)
         #expect(off.frames.allSatisfy { $0.instrumentEntrance == 0 })
         #expect(off.aims.allSatisfy { $0 == 0 })
+        // The camera's lean has hardly begun on the entrance's bar and is a close view's later.
+        #expect(raised.views[Int((at + 0.05) * DirectorTests.fps)] < 0.05)
+        #expect(raised.views[Int((at + 6 * Self.bar) * DirectorTests.fps)] > 0.8)
+        #expect(off.views.allSatisfy { $0 == 0 })
+    }
+
+    /// An eased move draws a nearer view while a piano leads and a further one under strings,
+    /// on a shape's views and without, never beyond the range or the sizes it draws among; a
+    /// cut is drawn as before. Mutation: `drawShot` or `gentleDistance` not leaned fails.
+    @Test func theNextEasedMoveLeansToAViewThatSuitsTheInstrument() {
+        #expect(InstrumentEntrances.Family.keys.isClose)
+        #expect(!InstrumentEntrances.Family.strings.isClose)
+        let seeds = UInt32(1)...100
+        func drawn(_ lean: Float, _ formation: Formation, cut: Bool = false) -> [Float] {
+            seeds.map { seed in
+                var cuts = CameraCuts(seed: seed)
+                cuts.viewLean = lean
+                let moment = CameraCuts.Moment(formation: formation)
+                if cut {
+                    cuts.cut(
+                        to: formation.shotViews, moment: moment, jumpCut: false, turning: 0)
+                    return cuts.cutDistance
+                }
+                cuts.startRotation(formation.shotViews, moment: moment, beats: 8)
+                return cuts.tween!.toDistance
+            }
+        }
+        for formation in [Formation.torus, .director] {
+            let (near, even, far) = (
+                drawn(1, formation), drawn(0, formation), drawn(-1, formation)
+            )
+            func mean(_ values: [Float]) -> Float { values.reduce(0, +) / Float(values.count) }
+            #expect(mean(near) < mean(even) - 0.05, "\(formation)")
+            #expect(mean(far) > mean(even) + 0.05, "\(formation)")
+            #expect(near.min()! >= even.min()! - 0.01 && far.max()! <= even.max()! + 0.01)
+        }
+        #expect(drawn(1, .torus, cut: true) == drawn(0, .torus, cut: true))
     }
 
     /// Strings strengthen the flow and hats open the grain, with the light nearly as it was; one

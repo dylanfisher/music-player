@@ -104,11 +104,11 @@ extension CameraCuts {
                 turn: turn,
                 toElevation: Self.leaned(random.next() * 2 - 1, to: registerLean)
                     * Self.gentleElevation,
-                toDistance: 0.85 + 0.3 * random.next(), seconds: seconds, least: least,
+                toDistance: gentleDistance(random.next()), seconds: seconds, least: least,
                 paced: paced)
             return
         }
-        let drawn = drawShot(views, moment: moment, jumpCut: false, turning: 0)
+        let drawn = drawShot(views, moment: moment, jumpCut: false, turning: 0, eased: true)
         let (angle, elevation) = Self.angles(drawn, axis: moment.axis)
         let started = startTween(
             turn: Self.wrapAngle(angle - frame.angle), toElevation: elevation,
