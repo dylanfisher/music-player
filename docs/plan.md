@@ -935,6 +935,15 @@ every landing, then leftovers by how much picture they buy, and the landing last
        (ADR 0495). An exception for this lever, not a change to rule 2.
      - `coupledSwimmersAreDrawnIn` (0.956 to 0.97 here, the limit 0.95): strengthen how much the
        swimmers feel the body until it passes. The limit stays.
+     Attribution, 2026-12-22 (mbp2021, 2M, 3456x2234, GPU mean ms; in progress). At c7aed8f9
+     the tip's defaults: sphere 17.64 (steer 11.59), calm 13.05 (8.98), cells 15.68 (10.86).
+     With every lever added or defaulted on since the baseline held at 0: 15.20, 12.76,
+     13.02 (steer 10.46, 8.48, 8.51), so the levers cost 2.4, 0.3 and 2.7 ms and the rest of
+     the regression is in the steer kernel with the levers off. The baseline 69f676f9 on this
+     host: sphere 7.15, calm 6.09 (the recorded 6.27, 5.90 hold). Calm by commit: ea4b80a5
+     (13 Dec) 7.5, 4d5068a5 7.7, 78929ff0 8.5, dcceeeab 9.1, 9e2b6ba9 8.8, eca01947 11.0,
+     7b1a007d 12.2, a247df75 12.4: a creep of 0.3 to 1 ms a feature, none behind a lever.
+     Escape strands alone cost 0.2 to 0.3 ms of steer.
 4k. **The section map is too coarse to see drops** (round 9: Windowlicker 0:53 and 2:40
    "drop missed", 2 Towers 0:59 "missed this breakdown and drop", 2 Towers 5:32 "the climax",
    Squarepusher 2:58 "a series of big breakdowns, mashups, quick build ups"). Windowlicker
