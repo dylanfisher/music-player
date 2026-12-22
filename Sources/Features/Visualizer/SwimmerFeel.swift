@@ -15,7 +15,7 @@ import Choreography
 enum SwimmerFeel {
     /// How hard a swimmer is drawn toward the bound's centre, a share of the body's top speed
     /// a second, and the distance inside which the pull falls with it.
-    static let gather: Float = 1
+    static let gather: Float = 1.5
     static let gatherNear: Float = 0.3
     /// The shares of the orbs and of each hit.
     static let orbs: Float = 0.3

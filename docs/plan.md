@@ -957,6 +957,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
        (ADR 0495). An exception for this lever, not a change to rule 2.
      - `coupledSwimmersAreDrawnIn` (0.956 to 0.97 here, the limit 0.95): strengthen how much the
        swimmers feel the body until it passes. The limit stays.
+       2026-12-22: the gather is 1.5, was 1; the radius ratio is 0.916, was 0.956 (ADR 0440).
      Attribution, 2026-12-22 (mbp2021, 2M, 3456x2234, GPU mean ms, tip 9ad63695; the
      recorded baseline's commit 69f676f9 measures sphere 7.15, calm 6.09 on this host). The
      tip's defaults: sphere 17.64 (steer 11.58), calm 13.01 (8.98), cells 15.78 (10.20). With

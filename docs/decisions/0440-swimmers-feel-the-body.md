@@ -188,3 +188,11 @@ read for 800,000 swimmers.
   the same lanes the body does, so a travelling hit reaches them through `swimFelt` too.
 - At 0 the step is ADR 0433's to the bit: a probe digest of every particle's position after 600
   frames of swimmers at 0.4 with shoot-offs matched the code before this change.
+- **2026-12-22:** the gather is 1.5, was 1 (the owner: strengthen the pull). Features defaulted
+  on since had narrowed `coupledSwimmersAreDrawnIn`'s radius ratio from 0.91 to 0.956, over
+  its limit of 0.95. At 1, 1.5 and 2, the test's seed: 0.956, 0.916, 0.897; director seed 7:
+  0.990, 0.970, 0.962; seed 1234: 1.002, 0.978, 0.950. Swimmers' cells (`SwimmerCells`, 2
+  million, the test's music, share 0.4, mean of stills at frames 600, 900 and 1200) on the
+  same three seeds: 12.7, 6, 9 at 1; 11, 8.7, 10.3 at 1.5; 8, 7.3, 9 at 2. 1.5 keeps them,
+  and no run of dense cubes held over 1.5% of the swimmers. The owner's moment and track 15
+  were not rendered again.
