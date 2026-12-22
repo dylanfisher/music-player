@@ -45,6 +45,8 @@ package struct VisualizerModel {
     package private(set) var frames = FrameStats()
     /// The step the last frame took, for the tuning panel.
     package private(set) var lastStep: Float = 0
+    /// Whether the last frame's time wasn't a finite number, for the frame journal.
+    package private(set) var mendedStep = false
 
     /// `particles`: the device's tier, where the count starts.
     package init(particles: Int) {
@@ -97,14 +99,18 @@ package struct VisualizerModel {
     /// with no step asked for. The first frame since drawing started steps `nominal`, the
     /// screen's frame interval; after it, `timestep` says how (ADR 0245); never more than
     /// `maxStepSeconds`. The measured interval goes into the frame statistics either way, and
-    /// with `halving`, frames that run late halve `particles`.
+    /// with `halving`, frames that run late halve `particles`. An interval that isn't a finite
+    /// number counts as `nominal`, since the averages would keep it for good, and one under 0
+    /// as 0, a step that moves nothing.
     package mutating func step(now: Double, nominal: Double, timestep: TimestepMode, halving: Bool)
         -> Float?
     {
         defer { lastFrame = now }
+        mendedStep = false
         let dt: Double
         if let lastFrame {
-            let interval = max(now - lastFrame, 0)
+            mendedStep = !(now - lastFrame).isFinite
+            let interval = mendedStep ? nominal : max(now - lastFrame, 0)
             frames.record(interval: interval, at: now)
             frameSeconds =
                 frameSeconds.map { $0 + (interval - $0) * Self.frameAverageShare } ?? interval

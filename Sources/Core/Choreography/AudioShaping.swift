@@ -4,13 +4,19 @@ import Foundation
 /// The features the flock follows, from the source the Audio parameter picks, with the level
 /// and bands smoothed over the smoothing time (ADR 0245): a level that changes every frame
 /// changes the whole flock's top speed every frame. The onsets pass unsmoothed, since they're
-/// the beat.
+/// the beat. Every feature the director and the renderer hear comes through here, so this is
+/// where a value with no number is stopped: one kept in a follower of theirs would stay there
+/// for good, and the picture black.
 package struct AudioShaping {
     private var mode: AudioMode?
     /// The features frozen ones hold.
     private var held: LiveFeatures?
     private var patternSeconds = 0.0
     private var smoothed: LiveFeatures?
+    /// The last features heard, each value finite.
+    private var finite = LiveFeatures.untapped
+    /// The names of the values the last frame had to replace, none for an ordinary one.
+    package private(set) var mended: [String] = []
 
     package init() {}
 
@@ -18,6 +24,9 @@ package struct AudioShaping {
     package mutating func features(
         live: LiveFeatures, mode: AudioMode, smoothingSeconds: Double, dt: Double
     ) -> LiveFeatures {
+        var live = live
+        mended = live.mend(from: finite)
+        finite = live
         if mode != self.mode {
             self.mode = mode
             held = nil

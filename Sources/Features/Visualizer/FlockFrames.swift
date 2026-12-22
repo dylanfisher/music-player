@@ -133,6 +133,7 @@ final class FlockFrames: RenderBody {
     /// The density counts that read nothing (ADR 0423), and the screen changes heard.
     private var emptyCount = EmptyCountWatch()
     private var lostParticles = LostWatch()
+    private var mendedValues = MendedWatch()
     private var screenChangesHeard = 0
     /// The snapshots waiting for a frame to be drawn.
     var captures: [FrameCapture.Done] = []
@@ -379,6 +380,10 @@ final class FlockFrames: RenderBody {
         }
         if let lost = lostParticles.onset(total: renderer.splat.finite.count) {
             dump = journal.recordDumping(.lost(particles: lost), at: now) ?? dump
+        }
+        let mended = shaping.mended + (model.mendedStep ? ["the frame's time"] : [])
+        if let event = mendedValues.onset(mended) {
+            dump = journal.recordDumping(event, at: now) ?? dump
         }
         if let dump { frameLog.dump(dump, end: now) }
     }

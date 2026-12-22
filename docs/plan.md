@@ -986,6 +986,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      speed of 0, so a hard-hit particle stopped dead, about 15 times in 20 s of hard music for
      16k particles at the defaults. Fixed, both. Nor does one lost particle spread: the splat
      sums whole numbers and leaves it out.
+     Built, 2026-12-22 (ADR 0423): a sound value or a frame time with no number is replaced by
+     the last finite one before anything keeps it, and journaled at its onset.
    - **Aliasing in dense cells** (peakgabber 4:51: "weird color/shadows/aliasing ... in the
      dense cells in upper right"): the same mingle at 0.06, shadows palette. Likely one
      cause with the black frame; read them together.

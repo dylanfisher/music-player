@@ -59,6 +59,9 @@ package struct FrameJournal: Sendable {
         case emptyCount(EmptyCount)
         /// So many particles weren't finite after a step and were put back (`LostWatch`).
         case lost(particles: Int)
+        /// Sound values, or the frame's time, that weren't finite numbers and were replaced,
+        /// by name (`MendedWatch`).
+        case notFinite([String])
         /// A frame's command buffer ended in an error, which the GPU reported as `text`.
         case commandFailed(String)
     }
@@ -192,6 +195,8 @@ package struct FrameJournal: Sendable {
                 + "thinning \(c.thinning), \(c.screenChanges) screen changes"
         case .lost(let particles):
             "\(particles) particles were no longer finite and were put back"
+        case .notFinite(let names):
+            "no finite number for \(names.joined(separator: ", ")): the last one was kept"
         case .commandFailed(let text): "a command buffer failed: \(text)"
         }
     }
@@ -230,6 +235,20 @@ package struct LostWatch: Sendable {
         let since = now < total ? now : now - total
         defer { (total, growing) = (now, since > 0) }
         return since > 0 && !growing ? since : nil
+    }
+}
+
+/// Whether values replaced because they weren't finite numbers are news (ADR 0423): some were
+/// on this frame and none on the one before, so a source that goes on giving them asks once.
+package struct MendedWatch: Sendable {
+    private var mending = false
+
+    package init() {}
+
+    /// What to journal for a frame that replaced `names`, nil but at an onset.
+    package mutating func onset(_ names: [String]) -> FrameJournal.Event? {
+        defer { mending = !names.isEmpty }
+        return names.isEmpty || mending ? nil : .notFinite(names)
     }
 }
 

@@ -65,6 +65,13 @@ next step puts back where they were (`FiniteFlock`), journal how many and dump a
 repair is a pass of its own, which runs no thread while none is lost, because the same test in
 the steer kernel moved the rounding of every particle's step.
 
+Amended 2026-12-22, again: a sound value with no number, NaN or infinite, is replaced by the last
+finite frame's where the features enter (`AudioShaping`, `LiveFeatures.mend`), before the
+director's or the renderer's followers can keep it for good; a bad drum hit or echo's repeat is
+none, not the last one struck again. A frame interval that isn't finite counts as the screen's
+(`VisualizerModel.step`); one under 0 was a step of 0 already. Either is journaled by name and
+dumped at its onset (`MendedWatch`), under the same limit.
+
 ## Consequences
 
 The next time the owner sees a stall, the cause is in the file without a snapshot or a
