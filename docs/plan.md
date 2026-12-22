@@ -861,6 +861,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
    reads live, riding on the pass's existing synth tracker (not measured). Revision 8: every
    stored map is made again once. Left: the next readings in the same shape (drum patterns by
    section, band ranges, hats' density), each its own branch.
+   **Built, the drums, the hats and the bands (2026-12-22, ADR 0504), on generated audio
+   only:** courses of the hats (hits a second), the kick, the snare, the toms and claps (hits
+   a bar) and the breaks' density; the mids' and highs' low, middle and high alone. The pass
+   runs the drum trackers for them, with no split: 0.07 s more a
+   minute of audio (release, generated 10-minute track). Revision 9. Left: the sweep, the
+   bass's pitch and the melody's register (survey rank 4); no real track measured.
 4h. **The director uses the whole track.** For each answer, in the order 4g lands courses:
    - **Scaled to the track's own range**: the answer is whole at the course's high, not at a
      fixed value, so the peak is the largest thing and the early teasing stays small.
@@ -880,6 +886,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
    an entrance (family `acid`). Left: unjudged live (Alphawave 6:21 unchecked); the peak not a
    moment (no `MomentAnswer` kind fits a held top); the other answers and the budget; the
    page's moment-or-track column (only Acid Rise's row says it reads the track).
+   **Built, the drums, the hats, the bands and the budget (2026-12-22, ADR 0504), on unit
+   tests only:** the hats' sparkle, Break Intensity's density and Arc Answer's mids and highs
+   against the track's own ranges; a kick at half time or out known a bar ahead, its return
+   and the hats' first stretch entrances; the densest break's top prepared as a lesser drop;
+   a part's lead the reading strongest against its own range in it, drums first in loud
+   parts; the page's moment-or-track column on every row. Left: unjudged live; the snare's
+   course sizes nothing but the budget's lead; stereo, swells and piano notes read the moment
+   alone, for the reasons the page gives.
 4i. **The cannon: a shaft through stacked hoops** (round 8, Wormhole 5:35, an idea for
    later). A formation of hoops on one axis round a hollow core, as the rings look made
    there, with a flow down the axis that particles, or swimmers once 4e lands, enter at one

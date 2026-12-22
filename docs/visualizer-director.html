@@ -400,8 +400,12 @@ change, a kick lifted to at most 0.7 of a drop's. One within a bar of a drop is 
 See the events table.</p>
 
 <h2 id="events">Answers to musical events</h2>
+<p class="src"><b>Moment</b>: it reads only what is heard now, and the row says why.
+<b>Track</b>: it reads the map, its sections, moments or courses. <b>Both</b>: a hit or a level heard
+now, sized, gated or prepared by the map. With no map every row reads the moment, and a part's
+character is what the sound has said over the last 8 bars.</p>
 <table>
-  <tr><th>Event</th><th>What you see</th><th>Lever in the tuning panel (default)</th></tr>
+  <tr><th>Event</th><th>What you see</th><th>Moment or track</th><th>Lever in the tuning panel (default)</th></tr>
   <tr><td>Kick</td><td>A ring pushed out from the centre, and every particle thrown its own
     way, out in 30 ms and back in about a quarter second. Sized by how hard the music
     drives. With Hits travel raised (off by default, for the owner to try), the kick travels:
@@ -411,7 +415,10 @@ See the events table.</p>
     reach each particle as the front does, about three body widths a beat (each look a little
     faster or slower). The director moves the kick's throw, thump, hardness and lone kick
     (ADR 0459): on hard music from about the panel's value up to the slider's top, which a
-    drop reaches, and on calm music under the panel's value.</td><td><span class="lever">Kick
+    drop reaches, and on calm music under the panel's value.</td>
+    <td><b>Both:</b> the hit is heard; its force follows the part's hardness, and its
+    course says where it thins, goes and comes back.</td>
+    <td><span class="lever">Kick
     wave 0.8</span><span class="lever">Kick throw 1.5</span><span class="lever">Kick thump
     0.05</span><span class="lever">Kick hardness 1.5</span><span class="lever">Hits travel
     0</span><span class="lever">Hit speed 3</span></td></tr>
@@ -423,7 +430,10 @@ See the events table.</p>
     further along. Light only. The director gives it whole
     on hard music, 0.6 of it on medium music, none on calm, wandering by a fifth over
     47 s. A flash is as large as the hit that starts it: a kick the director gives 0.007
-    starts a flash of 0.007 (ADR 0482).</td><td><span
+    starts a flash of 0.007 (ADR 0482).</td>
+    <td><b>Both:</b> the hit starts it; whether and how whole follows the part's
+    hardness.</td>
+    <td><span
     class="lever">Flash travel 1</span></td></tr>
   <tr><td>A budget of answers per part (ADR 0482)</td><td>How much of the answers a part
     carries, from the part's energy as the camera's tier reads it. In a drop or an intense
@@ -439,8 +449,16 @@ See the events table.</p>
     however low its energy: a loud, compressed track's parts sit near the bottom of its own
     range. Where the map's drums layer is at its usual strength and over the voice's and the
     bass's, the lead drum's own flash keeps its light. A tom's or clap's throw takes its share
-    once, as the toms and claps, not again as the snare's. The budget eases over 1.5 s, each share over a beat. At Answer
-    budget 0 every answer fires whole in every part.</td><td><span class="lever">Answer
+    once, as the toms and claps, not again as the snare's. With the map's courses (ADR 0504) the lead of a
+    part is instead the reading that sounds and stands strongest in it against its own range
+    over the track: the kick, the snare, the toms and claps, the hats, the acid line or the
+    voice. In a loud part, or one the drums lead, only a drum does. The budget eases over
+    1.5 s, each share over a beat. At Answer
+    budget 0 every answer fires whole in every part.</td>
+    <td><b>Both:</b> which reading stands strongest in each part, by its course, picks
+    the lead; what sounds now decides among them. The snare's hits a bar are read
+    here.</td>
+    <td><span class="lever">Answer
     budget 1</span></td></tr>
   <tr><td>A hard edge held, then decaying (ADR 0484)</td><td>Whether the part is hard, as the
     camera's tier reads it. Where it turns hard, the flock's edge eases to the hard wall over
@@ -449,14 +467,20 @@ See the events table.</p>
     softening push on the edge (Edge swing) waits while it holds. A part that stops being hard
     starts the softening early, and another hold waits until the music has left the hard tier.
     Calm and medium parts keep each look's drawn edge. At Edge hold 0 each look's edge is as
-    drawn.</td><td><span class="lever">Edge hold 1</span></td></tr>
+    drawn.</td>
+    <td><b>Both:</b> the part's own hardness, or the live break's density against the
+    track's range.</td>
+    <td><span class="lever">Edge hold 1</span></td></tr>
   <tr><td>Each drum its own verb (ADR 0487)</td><td>Which drum hit: the kick, the snare, a
     tom, a clap or a crash. Each track draws, from its seed, one verb per drum, no two the
     same: light (the drum's own, a tom's flash), a fast burst (a shock from the low orb), a
     slow bloom (the orbs' pull let go and drawn back over beats), pieces thrown off (the
     release throw) or a step of hue that eases back over a beat. A drum on another verb gives
     up its light; the kick's wave and the snare's and toms' throws stay, and the hats keep
-    their sparkle. At Drum verbs 0 every drum answers as before.</td><td><span
+    their sparkle. At Drum verbs 0 every drum answers as before.</td>
+    <td><b>Moment:</b> the verbs answer one hit each and are drawn once for the track;
+    there is nothing more to know of a hit ahead of it.</td>
+    <td><span
     class="lever">Drum verbs 1</span></td></tr>
   <tr><td>Intense breaks answered as drops (ADR 0489)</td><td>How dense the drums are, live:
     the snares, claps, toms and kicks the drums tracker hears a beat over the last bar or two,
@@ -472,7 +496,10 @@ See the events table.</p>
     eased over a bar, reads whether the break is building or falling away
     (ADR 0501): building, the hardness leans up by as much as 0.15, so the hard tier comes
     sooner; falling away, it leans down, so the tier relaxes sooner. At Break intensity 0 the
-    part reads as its own.</td><td><span class="lever">Break intensity 1</span></td></tr>
+    part reads as its own.</td>
+    <td><b>Both:</b> the density is live, its range and its densest bar the
+    track's.</td>
+    <td><span class="lever">Break intensity 1</span></td></tr>
   <tr><td>A snare barrage at a peak (ADR 0501)</td><td>The map's sections and the snares
     the drums tracker hears. A peak is a section in the top quarter of the track's range of
     section intensities and louder than the one before. From the track's seed, highest peak
@@ -482,7 +509,9 @@ See the events table.</p>
     its own drawn place and on its own way, never within about 73&deg; of the last; the
     comets' cadence is waived for the barrage alone. The snare leads the budget of answers
     while it runs. It ends after its bars or with the section. No map, no barrage. At Snare
-    barrage 0 none is drawn.</td><td><span class="lever">Snare barrage 1</span></td></tr>
+    barrage 0 none is drawn.</td>
+    <td><b>Both:</b> the map's sections pick the peaks; the snares are heard.</td>
+    <td><span class="lever">Snare barrage 1</span></td></tr>
   <tr><td>A hit's edge push in patches (ADR 0491)</td><td>Each kick heard (or each beat with
     none), and whether the part is hard, as the camera's tier reads it, at 125 BPM and up. A
     hit (its lift of the top speed, the low onset's shock, the kick's wave, thump and throw, a
@@ -491,7 +520,9 @@ See the events table.</p>
     tenth of it. The patches
     cover about a third of the edge; in a hard, fast part a bar now and then (three in ten,
     never two in a row) eases to the whole outline over 0.4 s and back over 1.5 s. The light
-    on a hit stays whole. At Edge patches 0 every hit pushes the whole outline.</td><td><span
+    on a hit stays whole. At Edge patches 0 every hit pushes the whole outline.</td>
+    <td><b>Both:</b> the hit is heard; the part's hardness and the pace gate it.</td>
+    <td><span
     class="lever">Edge patches 1</span></td></tr>
   <tr><td>A mingle's length (ADR 0495)</td><td>How soft the part is: half how far it is from
     cutting on phrases, half its calm. Each mingle runs Mingle length's bars times a stretch
@@ -499,7 +530,9 @@ See the events table.</p>
     music up to 4 to 8 times on the softest, at most 64 bars or 120 s, never shorter than
     Mingle length's. On a hard track a mingle still ends before the next phrase's cut. The
     light, the drums and the camera carry the energy while the forms change slowly. At Longer
-    mingles 0 a mingle runs Mingle length's bars.</td><td><span class="lever">Longer mingles
+    mingles 0 a mingle runs Mingle length's bars.</td>
+    <td><b>Track:</b> the part's softness, from the map's sections.</td>
+    <td><span class="lever">Longer mingles
     1</span></td></tr>
   <tr><td>A mingle in patches (ADR 0495)</td><td>The track's seed and the count of changes.
     Each mingle draws a noise over the body, its scale 0.9 to 1.5 per unit (two or three
@@ -507,7 +540,10 @@ See the events table.</p>
     Each particle's share of the change is the mingle's share moved ahead where the noise is
     low and held back where it is high, so at the middle one region has become the new look
     while another still holds the old; at the mingle's start and end every particle is on one
-    look. At Mingle in patches 0 every particle steers by one share.</td><td><span
+    look. At Mingle in patches 0 every particle steers by one share.</td>
+    <td><b>Moment:</b> a drawn place on the body, with no music in it to know
+    ahead.</td>
+    <td><span
     class="lever">Mingle in patches 1</span></td></tr>
   <tr><td>A mingle held between looks (ADR 0495)</td><td>How soft the part is, and whether
     the track cuts on phrases. From the track's seed and the count of changes, 15% of mingles
@@ -517,21 +553,32 @@ See the events table.</p>
     hold 4 to 16 bars more, then go on to the new look. Each move eases in and out and takes
     its share of the mingle's length; the holds add to it. A boundary that ends a held
     mingle eases on from the shape it holds. At Hold between looks 0 no mingle
-    holds.</td><td><span class="lever">Hold between looks 1</span></td></tr>
+    holds.</td>
+    <td><b>Track:</b> the part's softness and whether the track cuts on phrases.</td>
+    <td><span class="lever">Hold between looks 1</span></td></tr>
   <tr><td>A lone kick in a quiet part</td><td>Hits harder than its level alone would give,
-    fading over half a beat.</td><td><span class="lever">Lone kick 1.5</span></td></tr>
+    fading over half a beat.</td>
+    <td><b>Moment:</b> a kick alone in a quiet passage, one hit against the level around
+    it; the kick's course says when kicks return, not which stands alone.</td>
+    <td><span class="lever">Lone kick 1.5</span></td></tr>
   <tr><td>Snare</td><td>Particles thrown sideways, each its own distance. The way it throws
     (sides, steps, drift, around) is drawn with the look, and so is how much of the body it
     takes: the whole body (4 looks in 10), one side of it, a few pieces of it, or a scattered
     share of its particles (2 in 10 each), a new place each snare. A part is 15% of the body on
     a soft passage and up to half on a loud one; the rest holds. On a soft passage up to half
     the whole body's looks light the body's outline instead, in uneven stretches, and barely
-    move it; none on a loud one.</td><td><span class="lever">Snare
+    move it; none on a loud one.</td>
+    <td><b>Moment:</b> each hit's throw is drawn with the look and sized by the
+    passage's level now. A roll is the barrage's and the budget's.</td>
+    <td><span class="lever">Snare
     twist 0.8</span><span class="lever">Snare parts 1</span></td></tr>
   <tr><td>Hat</td><td>A scattered share of particles jolts and lights, at most every 0.4 s.
     Full light on hard tracks, a quarter otherwise. With the map's course of the hats (ADR
     0504) a sparkle keeps 0.35 of its size where they are the track's sparsest and is whole
-    where they are its busiest, eased over a bar.</td><td><span class="lever">Hat sparkle
+    where they are its busiest, eased over a bar.</td>
+    <td><b>Both:</b> the hit is heard; its size is taken against the hats' course and
+    the track's hardness.</td>
+    <td><span class="lever">Hat sparkle
     0.8</span></td></tr>
   <tr><td>Stereo</td><td>A hit panned to one side sparks that side of the body, scattered
     particles lit and fading within a fifth of a second. A mix wider than a usual master's
@@ -539,11 +586,17 @@ See the events table.</p>
     seconds; the sides blend softly across the body. The hat's sparks, the snare's throw and
     the side a snare takes lean to the side they are panned to, and piano notes move toward
     it. The older sideways pull stays off: it moves the flock out of the
-    frame.</td><td><span class="lever">Stereo lights its side 1</span><span class="lever">Stereo
+    frame.</td>
+    <td><b>Moment:</b> the map's pass is mono, so no width or pan is known ahead (plan
+    4f: a stereo decode for a small gain).</td>
+    <td><span class="lever">Stereo lights its side 1</span><span class="lever">Stereo
     tints the sides 1</span><span class="lever">Hits start on their side 1</span><span
     class="lever off">Stereo pulls the sides 0</span></td></tr>
   <tr><td>No kick heard, steady beat</td><td>The body swells and settles once a beat, or
-    once every few beats, drawn with the look.</td><td><span class="lever">Pulse breath
+    once every few beats, drawn with the look.</td>
+    <td><b>Both:</b> the beat is the map's grid where it has one; that no kick is heard
+    is live.</td>
+    <td><span class="lever">Pulse breath
     1</span><span class="lever">Pulse period ×1</span><span class="lever">Breath on the
     beat 1</span></td></tr>
   <tr><td>A pulse stretch in the deep map: sidechain, gate, tremolo, wobble, a Reese
@@ -551,7 +604,9 @@ See the events table.</p>
     flock answers at the pulse's own rate, as deep as the pulse: a sidechain, gate or tremolo
     takes the breath over from the beat (the beat's breath fades out and the pulse's fades in,
     never both); a wobble or beating swings the flow's strength. Eased over a second; no camera
-    move.</td><td><span class="lever">Pulse answer 1</span></td></tr>
+    move.</td>
+    <td><b>Track:</b> the deep map's pulse stretches.</td>
+    <td><span class="lever">Pulse answer 1</span></td></tr>
   <tr><td>An acid line's filter, live and over the whole track (ADR 0465, ADR 0496)</td><td>As the resonance rises (and while it
     sweeps up) the flow's turbulence grows finer and faster (up to an octave finer and twice as
     fast, more for a wide sweep) and the hue turns from blue toward orange; the flock brightens
@@ -562,28 +617,37 @@ See the events table.</p>
     against the track's own range (its 10th to 90th percentile), so early teasing is small
     and the line's top is a whole rise; a track whose line barely moves keeps the fixed scale.
     A slow term, the course over the last 12 bars to a bar ahead, adds up to 0.4 more, so a
-    line building over minutes builds the picture too. The first answer that reads the whole
-    track and not only the moment; marking every answer so is left to a later pass. Without a
-    map it is live alone, as before.</td><td><span
+    line building over minutes builds the picture too. Without a map it is live alone, as before.</td>
+    <td><b>Both:</b> the opening is live, its range, its long rise and its first stretch
+    the course's.</td>
+    <td><span
     class="lever">Acid rise 1</span></td></tr>
   <tr><td>A synth swell, live (ADR 0468)</td><td>The mids' and highs' level and the bands'
     centroid followed over a second: a slow rise and fall over seconds is a swell, a steady
     passage, a kick pattern or a sudden entrance is not. As it rises the flock saturates, the
     orbs draw the body in a little and the focal band sharpens; its light and white edge share
-    the acid rise's channel, the larger leading. All loosen as it falls.</td><td><span
+    the acid rise's channel, the larger leading. All loosen as it falls.</td>
+    <td><b>Moment:</b> a swell is heard well within the 2 to 16 s it lasts, so its
+    course wasn't worth storing (plan 4f).</td>
+    <td><span
     class="lever">Swell answer 1</span></td></tr>
   <tr><td>The track's reverb in the deep map (ADR 0471)</td><td>A wet track (a reverb near
     2.5 s) lengthens the streaks and the slow trails and lets trails last at higher speeds, up
     to 1.6 times; a dry one (near 0.3 s) shortens them as far. Read once per track, since the
     map holds no reverb per section; eased in over a bar; nothing without a sure
-    reading.</td><td><span class="lever">Space answer 1</span></td></tr>
+    reading.</td>
+    <td><b>Track:</b> one reading for the whole track.</td>
+    <td><span class="lever">Space answer 1</span></td></tr>
   <tr><td>A crash or a cymbal swell, live (ADR 0471)</td><td>A crash is the highs and mids
     rising together whose highs still hold most of their rise a third of a second later (a hat
     or a snare has fallen back by then); the map's cymbal score, where there is one, makes it
     easier or harder. It washes the flock with light and white and lets the body out, each
     particle its own way, as a gentle build release, all fading as the crash rings out. A
     swell is the highs' floor climbing for 1 to 3 s: the hats' sparkle brightens into the
-    next part. No camera move.</td><td><span class="lever">Crash answer 1</span></td></tr>
+    next part. No camera move.</td>
+    <td><b>Both:</b> the crash is heard; the map's cymbal score makes it easier or
+    harder.</td>
+    <td><span class="lever">Crash answer 1</span></td></tr>
   <tr><td>A tom or a clap, live (ADR 0475)</td><td>Each tom throws pieces of the body through
     the snare's throw, a growing share through a run, never the whole; a run's first throws
     up, and each next one turns round from the last by its step in pitch, clockwise as a fill
@@ -591,7 +655,10 @@ See the events table.</p>
     throws (Moment answer) give way to them. A clap lights the form's edges wide and moves
     them a little every way, in place of the snare's scatter on that hit; a snare the reading
     can't tell from a clap keeps the snare's answer. No camera
-    move.</td><td><span class="lever">Tom and clap answer 1</span></td></tr>
+    move.</td>
+    <td><b>Both:</b> the hit is heard; the toms' and claps' course says how strong they
+    are in the part, for the budget.</td>
+    <td><span class="lever">Tom and clap answer 1</span></td></tr>
   <tr><td>The map's moments (ADR 0473)</td><td>The deep map's largest hit, quietest point,
     fills and fake drops, timed from the map's position. The largest hit takes the kick's throw
     and the hit's light to the tops of their ranges, with a kick wave on it. Around the quietest
@@ -599,7 +666,9 @@ See the events table.</p>
     fill throws a piece of the body on each of its beats, a growing piece, never the whole, and
     a kick wave lands on the next bar's first beat. A fake drop, which fires nothing already,
     holds the build's order where it was, slackening over the fake, and holds back the kick
-    and the light. No camera move.</td><td><span class="lever">Moment answer 1</span></td></tr>
+    and the light. No camera move.</td>
+    <td><b>Track:</b> the deep map's moments.</td>
+    <td><span class="lever">Moment answer 1</span></td></tr>
   <tr><td>Each part's rhythm (ADR 0474)</td><td>The rhythm the deep map reads under the section
     playing shapes the background pulse, the low pulse on the grid and the breath. Four on the
     floor and a straight beat keep it as it is. Half time pulses every second beat, or period,
@@ -609,13 +678,17 @@ See the events table.</p>
     course (ADR 0504), a kick at half time inside a four on the floor or straight part pulses
     as half time does, and one out for up to 8 bars takes the pulse with it, each read a bar
     ahead, so the pulse is on its way back before the kick is. Eased over a bar. No camera
-    move.</td><td><span class="lever">Rhythm answer 1</span></td></tr>
+    move.</td>
+    <td><b>Track:</b> the section's rhythm, and the kick's course a bar ahead.</td>
+    <td><span class="lever">Rhythm answer 1</span></td></tr>
   <tr><td>A turn inside a section, from the map (ADR 0472)</td><td>Where the drums, bass or
     voice layer steps down or up by a fifth of its strength over two bars, or a bar's surprise
     stands well over its section's, with no boundary within two bars. A thin-out loosens the
     body, lets the orbs' pull go a little and dims it until the part comes back (at most 16
     bars); a fill-in raises the arrival's swell by its size on its bar. A fill-in a layer
-    return already answers is left to it. No camera move.</td><td><span class="lever">Turn
+    return already answers is left to it. No camera move.</td>
+    <td><b>Track:</b> the layers' strength and each bar's surprise.</td>
+    <td><span class="lever">Turn
     answer 1</span></td></tr>
   <tr><td>The track's arc and harmony, from the deep map (ADR 0476)</td><td>The arc paces the
     long plan: a ramp holds the top of the drifted ranges and the takeovers back until late,
@@ -626,7 +699,10 @@ See the events table.</p>
     chord changes a bar take the contrast palette more often and bend the hue further to the
     chord; static harmony holds the color. A wide loudness range reaches further on the dynamic rows, a squashed one less. The mids'
     push on the stirring's scale and the highs' on the streaks are taken against the band's
-    own range over the track (ADR 0504), its usual level at a half. Eased over a bar; nothing without the map.</td><td><span
+    own range over the track (ADR 0504), its usual level at a half. Eased over a bar; nothing without the map.</td>
+    <td><b>Track:</b> the arc, the harmony and the mids' and highs' ranges; the two
+    bands' levels are live.</td>
+    <td><span
     class="lever">Arc answer 1</span></td></tr>
   <tr><td>An instrument coming in, from the map's sound names (ADR 0479)</td><td>Keys (piano,
     electric piano, organ), strings, horns (brass, sax), guitars or a synth whose score, the
@@ -639,7 +715,9 @@ See the events table.</p>
     arrival's swell by its size. An acid line's first stretch, the hats' first (half an entrance, lifting their
     sparkle) and a kick back after 4 bars out or at half time (lifting its wave) are entrances
     too, from their courses. Applause or a crowd loosens and lightens the whole body for its
-    length. Each eases out over a bar. No camera move.</td><td><span class="lever">Entrance answer 1</span></td></tr>
+    length. Each eases out over a bar. No camera move.</td>
+    <td><b>Track:</b> the sound names and the courses' first stretches and returns.</td>
+    <td><span class="lever">Entrance answer 1</span></td></tr>
   <tr><td>Piano</td><td>Each of the last 4 notes acts on the form near its key's place, low
     keys lower and to the left, spread over the form by a draw of each note's own, so a
     phrase is not a line. What it does depends on the note: a chord swells as one larger
@@ -650,7 +728,10 @@ See the events table.</p>
     pulse the branches: a ring runs out from the place, lighting the branches and swelling them
     out and back as it passes. Louder notes answer larger. Each is lit a little and back
     in place within a second or two. Smaller on soft passages. Only while no kick is heard. At Piano
-    answers 0, the old lit punch-out through the flock.</td><td><span class="lever">Piano
+    answers 0, the old lit punch-out through the flock.</td>
+    <td><b>Moment:</b> a note is answered as it sounds, by its own key and strength; the
+    map stores no notes.</td>
+    <td><span class="lever">Piano
     notes 1</span><span class="lever">Piano answers 1</span></td></tr>
   <tr><td>A note's rift (ADR 0499)</td><td>Each piano or lead note that would glint or punch.
     In place of the push round the note's line of sight, a round hole through the middle for
@@ -660,29 +741,43 @@ See the events table.</p>
     particle's flow, each particle its own share; what it reaches is struck a little. It eases
     out over 0.3 to 0.6 s; some rifts, likelier after a slow note, keep a small push for 2 to 6
     bars while they widen, so the parts drift apart. The glint's light stays at the key's
-    place. At Rift punches 0 the note's push is as before.</td><td><span class="lever">Rift
+    place. At Rift punches 0 the note's push is as before.</td>
+    <td><b>Moment:</b> as Piano: one note's place, drawn as it sounds.</td>
+    <td><span class="lever">Rift
     punches 1</span></td></tr>
   <tr><td>Bass returns (map, beat-gridded tracks only)</td><td>No build before it. On its
     beat a kick wave fires, and the kick lands harder and the light lifts a quarter of that,
     fading over 8 beats. Over those beats the kick throws each particle its own way up to
     three times as hard, even on a streaming field look, where a kick's throw otherwise
     gives way. Sized 0.35 to 0.7 by how sure
-    the map is.</td><td><span class="lever">Bass return 1</span></td></tr>
+    the map is.</td>
+    <td><b>Track:</b> the bass's returns on the map's beats.</td>
+    <td><span class="lever">Bass return 1</span></td></tr>
   <tr><td>Drums or bass come back inside a part (map, from the layers' strength)</td><td>The
     drums' or the bass's layer, held low for 6 s, rises by 80 of 255 within 2 s and holds 4 s
     (10 s for a part coming in for the first time, such as a kick entering after a long
     intro). Answered as a bass return, sized 0.8 to 1 by the rise, on the nearest beat; in a
     section of intensity 0.6 or more with a light burst (0.35 of a drop's), which holds the
     camera and the snare, hat and kick answers as a burst does. None within a bar of a planned
-    event, and a bass return within a bar of one is its.</td><td><span class="lever">Bass
+    event, and a bass return within a bar of one is its.</td>
+    <td><b>Track:</b> the drums' and bass's layers.</td>
+    <td><span class="lever">Bass
     return 1</span></td></tr>
   <tr><td>Bass drops out (8 s or more)</td><td>The flock thins and lifts away from its
-    centres.</td><td>none</td></tr>
+    centres.</td>
+    <td><b>Track:</b> the map's bass layer.</td>
+    <td>none</td></tr>
   <tr><td>Drums drop out, come back</td><td>Out: the pulse goes, the flock spreads. Back:
-    it tightens on the bar.</td><td>none</td></tr>
-  <tr><td>A voice enters</td><td>The flock gathers toward one figure.</td><td>none</td></tr>
+    it tightens on the bar.</td>
+    <td><b>Track:</b> the map's drums layer.</td>
+    <td>none</td></tr>
+  <tr><td>A voice enters</td><td>The flock gathers toward one figure.</td>
+    <td><b>Track:</b> the map's voice layer.</td>
+    <td>none</td></tr>
   <tr><td>Wide or panned mix</td><td>Width widens the flock; orb groups lean to their
-    side.</td><td><span class="lever">Stereo width spreads 1</span><span class="lever">Orbs
+    side.</td>
+    <td><b>Moment:</b> as Stereo: the map's pass is mono.</td>
+    <td><span class="lever">Stereo width spreads 1</span><span class="lever">Orbs
     follow the pan 1</span><span class="lever off">Stereo pulls the sides 0</span></td></tr>
   <tr><td>Swimmers (a look has them or not)</td><td>10 to 40% of particles leave the form
     and swim as small cells. A kick or snare can shoot cells off. They feel the body weakly:
@@ -694,6 +789,8 @@ See the events table.</p>
     music up to all of it at full drive, swaying by 15% over 53 s. The same lever gives each
     swimmer a shape drawn by its place from the play's seed: a dart or an eel, curled, a pair
     or a small ring (ADR 0478).</td>
+    <td><b>Both:</b> how likely and how large follows how calm and slow the music is;
+    the kicks and snares that shoot cells off are heard.</td>
     <td><span class="lever">Swimmers 1</span><span class="lever">Swimmers feel the body
     1</span><span class="lever">Swimmers join 1</span></td></tr>
   <tr><td>Swimmers in the music (ADR 0497)</td><td>On each change of look, from the track's
@@ -703,7 +800,10 @@ See the events table.</p>
     breath, shocks, the drop's release, the snare, the hat) reaches them too, each swimmer by
     its own amount, the kick's throw as a burst along its own heading, and only in the edge
     patches where those are on. Swimmers on an escape strand's way swim off along it. At
-    Swimmers in music 0 the swimmers are as before.</td><td><span class="lever">Swimmers in
+    Swimmers in music 0 the swimmers are as before.</td>
+    <td><b>Both:</b> the strength is drawn on each look; the pushes are the hits
+    heard.</td>
+    <td><span class="lever">Swimmers in
     music 1</span></td></tr>
   <tr><td>Swimmers as the subject (ADR 0488)</td><td>Whether the part suits swimmers: quiet,
     slow music played soft. On each change of look, from the track's seed, 20% of looks
@@ -712,7 +812,9 @@ See the events table.</p>
     cloud thins or goes, and the camera floor lets go of its nearer framing and frames the
     flock's reach at down to 0.6 of the frame's half height, wider than the whole ball, so
     the school reads. It eases in and out over two bars, at least 3 s, with the look. At
-    Swimmer showings 0 each look's swimmers are as drawn.</td><td><span
+    Swimmer showings 0 each look's swimmers are as drawn.</td>
+    <td><b>Track:</b> how calm, slow and soft the part is.</td>
+    <td><span
     class="lever">Swimmer showings 1</span></td></tr>
   <tr><td>Strands that escape far out (ADR 0490, 0493)</td><td>How loud and driven the part
     is. On each change of look, from the track's seed, 15% of looks where the part is calm up
@@ -723,10 +825,15 @@ See the events table.</p>
     the field is high, particles at the edge are let go and pushed out as far as the peak is
     high, so any number of strands reach any length and fall back as the field moves on. It
     grows in over a bar or two, holds 8 to 24 bars and falls back over two. The camera frames
-    the body, not the strands. At Escape strands 0 nothing is drawn.</td><td><span
+    the body, not the strands. At Escape strands 0 nothing is drawn.</td>
+    <td><b>Track:</b> how loud and driven the part is.</td>
+    <td><span
     class="lever">Escape strands 1</span></td></tr>
   <tr><td>Trails</td><td>Only a small share of particles draw long streaks (about 3% on slow
-    music, under 1% on fast); the rest stay sharp.</td><td><span class="lever">Tracers
+    music, under 1% on fast); the rest stay sharp.</td>
+    <td><b>Both:</b> the share follows the track's pace; the streaks are the particles'
+    own speed now.</td>
+    <td><span class="lever">Tracers
     0.03</span></td></tr>
   <tr><td>Tracers as the look (ADR 0500)</td><td>The track's pace. On each change of look,
     from the track's seed, 10% of looks on calm music up to 25% on fast music make the
@@ -735,9 +842,14 @@ See the events table.</p>
     light falls 40 to 75% under them while the lines keep theirs. Half of them turn the
     palette monochrome; the strobe is the look's. It grows in over a bar and a half, at
     least 2 s, holds through the look and falls back with it. At Tracer showings 0 the
-    tracers are as above.</td><td><span class="lever">Tracer showings 1</span></td></tr>
+    tracers are as above.</td>
+    <td><b>Track:</b> the track's pace.</td>
+    <td><span class="lever">Tracer showings 1</span></td></tr>
   <tr><td>Melody, voice</td><td>A few particles follow the melody's pitch; a loose cloud
-    follows the voice, while the map's voice layer calls it present.</td><td><span
+    follows the voice, while the map's voice layer calls it present.</td>
+    <td><b>Both:</b> the pitch is live; the map's voice layer says where the voice is,
+    and its strength in each part whether it leads.</td>
+    <td><span
     class="lever off">Melody path 0</span><span class="lever">Voice figure 1</span></td></tr>
 </table>
 <p class="src" style="margin-top:8px">Anything holding the flock (a takeover, a drop's move)

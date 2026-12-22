@@ -84,7 +84,7 @@ import simd
     /// the run. Before the first change of look the spray is the old throw's, `Draw.sides`.
     /// Mutations: a draw on every snare (the spray moves with no change of look); the follow
     /// given a fixed count (it never changes).
-    @Test(.timeLimit(.minutes(1))) func theSprayChangesOnlyWithTheLook() {
+    @Test(.largeStack) func theSprayChangesOnlyWithTheLook() {
         var director = Director(seed: 5)
         let dt: Float = 1.0 / 60
         #expect(director.heardSnare.spray.draw == .sides)

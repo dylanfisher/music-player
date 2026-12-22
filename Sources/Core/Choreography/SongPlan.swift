@@ -131,6 +131,9 @@ package struct SongPlan {
     let kick: KickPattern
     /// The bar the track's densest break reaches its top on (`BreakIntensity.peak`, ADR 0504).
     let breakPeak: Double?
+    /// How strongly each reading with a course stands in each section (`CourseLeads`, ADR
+    /// 0504), nil for a map with none.
+    let courseLeads: [[Float?]]?
     /// Each section's traits as a shift from the track's (`PartReading.shifts(in:)`, ADR 0461).
     let partShifts: [TrackCharacter.Traits]
     /// The deep map's phrases, where its bars are sure; nil where the director counts its own.
@@ -229,6 +232,7 @@ package struct SongPlan {
                 + LayerEvents(map: map).events.map(\.seconds)
                 + score.bassReturns.map(\.seconds) + turns.map(\.seconds), bar: bar)
         kick = KickPattern(map: map)
+        courseLeads = CourseLeads.strengths(in: map)
         breakPeak = BreakIntensity.peak(in: map, events: events + score.fakes)
         partShifts = PartReading.shifts(in: map)
         let character = map.character

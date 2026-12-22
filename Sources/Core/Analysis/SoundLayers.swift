@@ -93,6 +93,18 @@ package struct SoundLayers: Sendable, Equatable, Codable {
             present.contains { $0.startSeconds <= seconds && seconds < $0.endSeconds }
         }
 
+        /// The strength as a course (ADR 0504), with the track's own range of it; 0 outside its
+        /// stretches; nil where the part is never present.
+        package var course: Course? {
+            guard !present.isEmpty else { return nil }
+            var values = strength
+            for second in 0..<strength.count
+            where !present.contains(where: {
+                Int($0.startSeconds) <= second && Double(second) < $0.endSeconds
+            }) { values[values.startIndex + second] = 0 }
+            return Course(values: values, present: present)
+        }
+
         func fits(durationSeconds: Double) -> Bool {
             strength.count == SoundLayers.secondCount(durationSeconds: durationSeconds)
                 && (present.last?.endSeconds ?? 0) <= durationSeconds

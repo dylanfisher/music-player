@@ -10,21 +10,26 @@ import Foundation
 /// lead is what the part's music has (rule 12): the kick while kicks sound, else the snare,
 /// else the toms and claps, else the analysis's answer most wanting now; it holds until
 /// another sounds while it doesn't, and is chosen again at a section's start; a drum coming in
-/// takes it (Plastikman's claps). A loud part whose drums sound reads as driven however flat
-/// the track's range leaves its energy, and where the drums are the most present thing the
-/// lead's own flash keeps its light (round 9, ADR 0482). Shares ease over about a beat,
-/// rising in a quarter of one, and the restraint over 1.5 s.
+/// takes it (Plastikman's claps). Where the map has the readings' courses (ADR 0504), the lead
+/// of a part is instead the one of those sounding, the hats, the acid line and the voice among
+/// them, that stands strongest there against its own range over the track; where the part is
+/// loud or the drums lead it, the strongest of the drums; one coming in later takes it. A loud
+/// part whose drums sound reads as driven however flat the track's range leaves its energy, and
+/// where the drums are the most present thing the lead's own flash keeps its light (round 9,
+/// ADR 0482). Shares ease over about a beat, rising in a quarter of one, and the restraint over
+/// 1.5 s.
 /// Answer Budget scales the restraint: at 0 every share is 1 and each answer is as before,
 /// bit for bit. Values in, values out.
 struct AnswerBudget {
     /// The answers the budget shares out.
     enum Answer: Int, CaseIterable {
         case kick, snare, tomClap, light, outline, crash, swell, acid, pulse, moment, turn
-        case entrance
+        case entrance, hats, voice
     }
 
     /// The drums, which lead in this order where they sound, and the answers that may lead
-    /// where no drum does, the most wanting first. The light and the outline never lead.
+    /// where no drum does, the most wanting first. The light and the outline never lead, and the
+    /// hats and the voice only by the map's courses (`CourseLeads`).
     static let drums: [Answer] = [.kick, .snare, .tomClap]
     static let textures: [Answer] = [.crash, .swell, .acid, .pulse, .moment, .turn, .entrance]
     /// The share a held-back answer eases to in the quietest part, and the light's.
@@ -48,6 +53,9 @@ struct AnswerBudget {
     /// The energy a part at its loudest reads as while its drums sound: inside `opens`, so a
     /// loud steady part holds back less than a quiet one and more than a drop.
     static let loudEnergy: Float = 0.5
+    /// The loudness with drums in, or how far they are the part's most present thing, from
+    /// which only a drum leads by its course.
+    static let drumsFirst: Float = 0.5
 
     /// Each answer's share, 0 to 1, by `Answer`'s order.
     private(set) var shares = [Float](repeating: 1, count: Answer.allCases.count)
@@ -76,15 +84,17 @@ struct AnswerBudget {
     /// `loudness`, 0 to 1, is how loud the part is absolutely where its drums are in, and
     /// `drumsLead` how far they are its most present thing (`PartReading.drumsLead`). An answer
     /// that `leads` (the snare through its barrage, ADR 0501, or the kick over the beat before
-    /// the map brings it back, ADR 0504) takes the lead while it does.
+    /// the map brings it back, ADR 0504) takes the lead while it does. `courses`, each answer's
+    /// strength in the part (`CourseLeads`), nil with none, picks a part's lead.
     mutating func step(
         energy: Float, wants: [Float], section: Int?, lever: Float, beat: Float, dt: Float,
-        returns: Bool = false, loudness: Float = 0, drumsLead: Float = 0, leads: Answer? = nil
+        returns: Bool = false, loudness: Float = 0, drumsLead: Float = 0, leads: Answer? = nil,
+        courses: [Float?]? = nil
     ) {
         guard lever > 0 || restraint > 0 || shares.contains(where: { $0 != 1 }) else { return }
         let held = Self.heldBars * Float(Director.barBeats) * beat
         func sounding(_ answer: Answer) -> Bool { since[answer.rawValue] <= held }
-        let silent = Self.drums.filter { !sounding($0) }
+        let silent = Answer.allCases.filter { !sounding($0) }
         if dt > 0 {
             for index in since.indices {
                 since[index] = wants[index] > Self.leastWant ? 0 : since[index] + dt
@@ -93,17 +103,25 @@ struct AnswerBudget {
         // The beat's return counts as the kick sounding, so it leads and the next frame's
         // choice of lead doesn't take it back.
         if returns, lever > 0 { since[Answer.kick.rawValue] = 0 }
+        let strongest = courses.flatMap {
+            Self.strongest(
+                $0, sounding: sounding, drumsFirst: max(loudness, drumsLead) >= Self.drumsFirst)
+        }
         // A lead whose driver falls silent holds until another sounds: a lull's kick leads
         // the beat coming back.
         if section != self.section || lead.map(sounding) != true {
             self.section = section
             let sounds =
-                Self.drums.first(where: sounding)
+                strongest ?? Self.drums.first(where: sounding)
                 ?? Self.textures.filter(sounding).max { wants[$0.rawValue] < wants[$1.rawValue] }
             lead = sounds ?? lead
         }
+        // The part's strongest reading leads from where it comes in, as a line a few bars late.
+        if let strongest, silent.contains(strongest) { lead = strongest }
         // A drum coming in after bars without it is what the ear follows: it leads.
-        if let entered = silent.first(where: sounding) { lead = entered }
+        if let entered = Self.drums.first(where: { silent.contains($0) && sounding($0) }) {
+            lead = entered
+        }
         if let leads, lever > 0 { (lead, since[leads.rawValue]) = (leads, 0) }
         if returns, lever > 0 { shares[Answer.kick.rawValue] = 1 }
         let seconds = max(beat, Self.leastEaseSeconds)
@@ -115,12 +133,28 @@ struct AnswerBudget {
         restraint += (lever * (1 - open) - restraint) * restraintShare
         self.drumsLead += (drumsLead - self.drumsLead) * restraintShare
         for answer in Answer.allCases {
-            let floor = answer == .light ? Self.lightFloor : Self.floor
+            let floor = answer == .light || answer == .hats ? Self.lightFloor : Self.floor
             let target = answer == lead ? 1 : 1 - restraint * (1 - floor)
             let share = shares[answer.rawValue]
             let ease = SongCues.share(dt, target > share ? seconds / Self.riseShare : seconds)
             shares[answer.rawValue] += (target - share) * ease
         }
+    }
+
+    /// The answer that stands highest by `courses`, by `Answer`'s order, of those `sounding`,
+    /// of the drums alone with `drumsFirst` where one sounds; nil where none that sounds has
+    /// one.
+    static func strongest(
+        _ courses: [Float?], sounding: (Answer) -> Bool, drumsFirst: Bool
+    ) -> Answer? {
+        let heard = CourseLeads.answers.filter { courses[$0.rawValue] != nil && sounding($0) }
+        let drums = drumsFirst ? heard.filter(drums.contains) : []
+        var best: (answer: Answer, strength: Float)?
+        for answer in drums.isEmpty ? heard : drums {
+            let strength = courses[answer.rawValue]!
+            if strength > best?.strength ?? -1 { best = (answer, strength) }
+        }
+        return best?.answer
     }
 
     /// The shares on `direction`'s answers that are already decided this frame: the kick's
@@ -136,7 +170,7 @@ struct AnswerBudget {
         let light = share(.light)
         direction.orchestrated[.hitLight] = MomentAnswer.scaled(
             direction.orchestrated[.hitLight], light, in: .hitLight)
-        direction.hatSparkle *= light
+        direction.hatSparkle *= share(.hats)
         // The lead drum's own flash keeps its light as far as the drums lead the part.
         let flashLeads = lead == (direction.flash.fromSnare ? .snare : .kick)
         let flash = flashLeads ? light + (1 - light) * drumsLead : light
@@ -168,6 +202,8 @@ extension Director {
         want(.moment, direction.moment)
         want(.turn, direction.sectionTurn)
         want(.entrance, direction.instrumentEntrance)
+        want(.hats, direction.hatSparkle)
+        want(.voice, base.float(.voiceFigure) > 0 ? voice.weight : 0)
         // The map knows the kick's return, so its first hit is already whole (ADR 0504).
         let kickReturns =
             position.map { at in
@@ -180,7 +216,8 @@ extension Director {
             loudness: part.drums
                 * PartReading.loudness(plan: plan, position: position, live: intensity.loudness),
             drumsLead: PartReading.drumsLead(plan: plan, position: position),
-            leads: heardSnare.barrage.isRunning ? .snare : kickReturns ? .kick : nil)
+            leads: heardSnare.barrage.isRunning ? .snare : kickReturns ? .kick : nil,
+            courses: section.flatMap { plan?.courseLeads?[$0] })
         let hits = heardSnare.verbs.hits
         answerBudget.apply(to: &direction, tomClapped: hits.tom > 0 || hits.clap > 0)
         direction.budget = answerBudget.restraint
