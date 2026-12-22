@@ -17,26 +17,26 @@ struct CourseCollector {
     static let ungriddedBeat = 0.5
     static let barBeats = 4
 
-    /// Means over each second of the track.
-    private struct Means {
+    /// Means over each second of the track, each value by its weight.
+    struct Means {
         private var sums: [Float] = []
-        private var counts: [Int] = []
+        private var weights: [Float] = []
 
-        mutating func add(_ value: Float, at seconds: Double) {
+        mutating func add(_ value: Float, at seconds: Double, weight: Float = 1) {
             let second = max(0, Int(seconds))
-            while counts.count <= second {
+            while weights.count <= second {
                 sums.append(0)
-                counts.append(0)
+                weights.append(0)
             }
-            sums[second] += value
-            counts[second] += 1
+            sums[second] += weight * value
+            weights[second] += weight
         }
 
         /// The first `count` seconds' means, 0 where nothing fell.
         func means(_ count: Int) -> [Float] {
             (0..<count).map { second in
-                second < counts.count && counts[second] > 0
-                    ? sums[second] / Float(counts[second]) : 0
+                second < weights.count && weights[second] > 0
+                    ? sums[second] / weights[second] : 0
             }
         }
     }

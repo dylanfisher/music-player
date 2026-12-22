@@ -430,8 +430,8 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
     #expect(grid.ending(by: 0.4) == nil)
 }
 
-/// The map reads the drums' trackers for its courses of the drums alone (ADR 0504), so leaving
-/// them out changes nothing else in it.
+/// The map reads the trackers for its courses of the drums and the notes alone (ADR 0504, ADR
+/// 0507), so leaving them out changes nothing else in it.
 @Test func theTrackersChangeNothingInTheMap() {
     var audio = SongAudio(seconds: bar(16))
     audio.groove(bars: 0..<8, bpm: bpm, kick: 0, hat: 0.05)
@@ -451,6 +451,9 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
     with.deep?.snare = nil
     with.deep?.tomClap = nil
     with.deep?.breaks = nil
+    with.deep?.register = nil
+    with.deep?.bassPitch = nil
+    with.deep?.sweep = nil
     #expect(without == with)
 }
 

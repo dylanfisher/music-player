@@ -75,10 +75,17 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// The reverb's course over the track (ADR 0506), on `reverbScale`; nil where too few hits
     /// ring alone to read a part.
     var reverb: Course?
+    /// The melody's register, the bass's pitch and how far the filter sweeps, each on the
+    /// scale `NoteCourses` gives it (ADR 0507); nil where the tracker is never sure for long.
+    var register: Course?
+    var bassPitch: Course?
+    var sweep: Course?
 
     /// Every course the map has.
     private var courses: [Course] {
-        [acid, hats, kick, snare, tomClap, breaks, reverb].compactMap { $0 }
+        [acid, hats, kick, snare, tomClap, breaks, reverb, register, bassPitch, sweep].compactMap {
+            $0
+        }
     }
 
     package enum Arc: String, Sendable, Codable, CaseIterable {
@@ -105,6 +112,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         case grain, grainConfidence, moments, loudnessRangeDB, arc, arcConfidence, peakSeconds
         case units, surprise, head, tail
         case drops, acid, hats, kick, snare, tomClap, breaks, mids, highs, reverb
+        case register, bassPitch, sweep
     }
 
     init(
@@ -182,6 +190,9 @@ package struct DeepMap: Sendable, Equatable, Codable {
         mids = try container.decodeIfPresent(LevelRange.self, forKey: .mids)
         highs = try container.decodeIfPresent(LevelRange.self, forKey: .highs)
         reverb = try container.decodeIfPresent(Course.self, forKey: .reverb)
+        register = try container.decodeIfPresent(Course.self, forKey: .register)
+        bassPitch = try container.decodeIfPresent(Course.self, forKey: .bassPitch)
+        sweep = try container.decodeIfPresent(Course.self, forKey: .sweep)
         let unit: ClosedRange<Float> = 0...1
         guard chordChangesPerBar.isFinite, chordChangesPerBar >= 0,
             [

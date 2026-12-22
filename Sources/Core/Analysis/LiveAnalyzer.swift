@@ -124,7 +124,7 @@ package final class LiveAnalyzer {
     static let silencePowerRatio: Float = 1e-7
 
     private let fft = PowerSpectrum(points: points)
-    let struckNotes = StruckNotes()
+    let struckNotes: StruckNotes
     let vocalDetector = VocalDetector()
     private let centreMask = CentreMask(bins: points / 2)
     let accentTracker = AccentTracker()
@@ -186,12 +186,15 @@ package final class LiveAnalyzer {
     /// Each group's spectral flux in the last hop, which says how hard an onset hit.
     private(set) var flux = SIMD3<Float>.zero
 
-    /// Whether the melody, sweep and drum trackers run (ADR 0261): the live path reads them,
-    /// the song's map the drums' alone.
+    /// Whether the melody, sweep and drum trackers run (ADR 0261): the live path and the
+    /// song's map read them.
     private let runsTrackers: Bool
     /// Whether what only the live path reads is read: the echoes, the struck notes, the pitch
     /// classes and the voice, none of which the map's pass keeps.
     private let isLive: Bool
+    /// How many times the melody and the sweep have been read, so the map's pass takes each
+    /// reading once.
+    private(set) var noteReadings = 0
     /// Whether the hats and the drums read the percussive part of the spectrum (ADR 0463),
     /// `SpectrumSplit.delayFrames` hops late, as the map's pass may ask; live, never.
     private let splitsDrums: Bool
@@ -207,21 +210,23 @@ package final class LiveAnalyzer {
     private var harmonicMid = [Float](repeating: 0, count: points / 2)
     private var harmonicSide = [Float](repeating: 0, count: points / 2)
 
-    /// With `trackers` and not `live`, the drums' run without the melody's and the sweep's,
-    /// as the map's pass asks (ADR 0504), which skips what only the live path reads.
+    /// Without `live`, as the map's pass asks, what only the live path reads is skipped, and
+    /// the melody and the sweep are read at every second spectrum (ADR 0507).
     package init(
         trackers: Bool = true, live: Bool = true, splitsDrums: Bool = false,
         splitsVoice: Bool = VoiceHold.onTheMix
     ) {
         runsTrackers = trackers
         isLive = live
+        struckNotes = StruckNotes(findsNotes: live)
         self.splitsDrums = splitsDrums
         self.splitsVoice = splitsVoice
-        guard trackers, live else { return }
+        guard trackers else { return }
         struckNotes.afterHop = { [unowned self] power, fullScalePower in
             features.melody = melodyTracker.advance(
                 spectrum: power, fullScalePower: fullScalePower)
             features.sweep = sweepTracker.advance(spectrum: power, fullScalePower: fullScalePower)
+            noteReadings += 1
         }
     }
 
@@ -239,7 +244,7 @@ package final class LiveAnalyzer {
         push(samples.count) { target, offset, count in
             target.update(from: samples.baseAddress! + offset, count: count)
         }
-        guard isLive else { return }
+        guard isLive || runsTrackers else { return }
         struckNotes.add(samples.baseAddress!, count: samples.count)
         features.notes = struckNotes.lanes
         features.piano = struckNotes.confidence
@@ -385,8 +390,9 @@ package final class LiveAnalyzer {
         }
         self.binHz = binHz
         struckNotes.configure(rate)
-        melodyTracker = MelodyTracker(rateHz: rate)
-        sweepTracker = SweepTracker(rateHz: rate)
+        let noteHop = struckNotes.spectrumHopSamples
+        melodyTracker = MelodyTracker(rateHz: rate, hopSamples: noteHop)
+        sweepTracker = SweepTracker(rateHz: rate, hopSamples: noteHop)
         drumTracker = DrumTracker(rateHz: rate)
         tomClapTracker = TomClapTracker(rateHz: rate)
         echoTracker = EchoTracker(hopSeconds: Double(Self.hopSamples) / rate)

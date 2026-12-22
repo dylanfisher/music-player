@@ -42,8 +42,10 @@ final class SongMapBuilder {
     private var chromaCounts: [Int] = []
     /// What the readings' courses are made of (ADR 0504).
     private var courses: CourseCollector
+    private var notes = NoteCourses()
+    private var noteReadings = 0
 
-    /// The map reads the drums' trackers for its courses alone (ADR 0504): without `trackers`
+    /// The map reads the trackers for its courses alone (ADR 0504, ADR 0507): without `trackers`
     /// they don't run, as a test that they change nothing else in the map asks. With `splits` the chroma is
     /// read from the harmonic part of the spectrum (ADR 0463).
     init(
@@ -102,6 +104,12 @@ final class SongMapBuilder {
         courses.add(
             features, center: center,
             struck: windowEnd(hop: hops) - Double(LiveAnalyzer.points / 4) / rateHz)
+        if analyzer.noteReadings != noteReadings {
+            noteReadings = analyzer.noteReadings
+            notes.add(
+                features.melody, features.sweep,
+                at: windowEnd(hop: hops) - Double(StruckNotes.points / 2) / rateHz)
+        }
         deep.lowFlux.append(analyzer.flux[0])
         deep.midFlux.append(analyzer.flux[1])
         deep.highFlux.append(analyzer.flux[2])
@@ -270,6 +278,7 @@ final class SongMapBuilder {
                 bands: bandMeans, frameSeconds: SongMap.frameSeconds),
             durationSeconds: durationSeconds, sectionsFrom: sectionsFrom)
         courses.store(in: &deepMap, felt: found.felt, durationSeconds: durationSeconds)
+        notes.store(in: &deepMap, durationSeconds: durationSeconds)
         (deepMap.mids, deepMap.highs) = (
             Self.range(of: LiveAnalyzer.groups[1], bandMeans, level: level),
             Self.range(of: LiveAnalyzer.groups[2], bandMeans, level: level)

@@ -93,8 +93,15 @@ final class StruckNotes {
     /// Hears each hop's power spectrum after the notes have, for the trackers that read the
     /// same spectrum (ADR 0261).
     var afterHop: ((_ power: UnsafeBufferPointer<Float>, _ fullScalePower: Float) -> Void)?
+    /// Whether the notes are looked for; without them only the spectrum is made, every
+    /// `spectrumHopSamples`.
+    private let findsNotes: Bool
+    /// The samples between two spectra: every second hop without the notes, which the map's
+    /// means a second don't need closer (ADR 0507).
+    var spectrumHopSamples: Int { findsNotes ? Self.hopSamples : 2 * Self.hopSamples }
 
-    init() {
+    init(findsNotes: Bool = true) {
+        self.findsNotes = findsNotes
         candidates.reserveCapacity(64)
         notes.reserveCapacity(Self.slots)
     }
@@ -133,7 +140,7 @@ final class StruckNotes {
     func add(_ samples: UnsafePointer<Float>?, count total: Int) {
         var offset = 0
         while offset < total {
-            let count = min(total - offset, Self.hopSamples - sinceHop)
+            let count = min(total - offset, spectrumHopSamples - sinceHop)
             window.withUnsafeMutableBufferPointer { window in
                 let base = window.baseAddress!
                 base.update(from: base + count, count: Self.points - count)
@@ -146,7 +153,7 @@ final class StruckNotes {
             }
             offset += count
             sinceHop += count
-            if sinceHop == Self.hopSamples {
+            if sinceHop == spectrumHopSamples {
                 sinceHop = 0
                 hop()
             }
@@ -170,6 +177,13 @@ final class StruckNotes {
                 fft.power(of: window.baseAddress!, into: power.baseAddress!)
             }
         }
+        if findsNotes { findNotes() }
+        if let afterHop {
+            power.withUnsafeBufferPointer { afterHop($0, fft.fullScalePower) }
+        }
+    }
+
+    private func findNotes() {
         newest = (newest + 1) % history.count
         let length = vDSP_Length(power.count)
         var scale = 1 / fft.fullScalePower
@@ -253,9 +267,6 @@ final class StruckNotes {
         let pace = Self.smooth(rate, Self.rate.rise) * (1 - Self.smooth(rate, Self.rate.fall))
         let target = pace * Self.smooth(decaying, Self.decaying) * Self.smooth(tuning, Self.tuning)
         confidence += (target - confidence) * (1 - keep)
-        if let afterHop {
-            power.withUnsafeBufferPointer { afterHop($0, fft.fullScalePower) }
-        }
     }
 
     /// A note struck an octave or a twelfth over a key still ringing barely rises at its

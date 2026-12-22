@@ -2,7 +2,9 @@ import Foundation
 
 /// One hop's acid sweep (ADR 0261).
 package struct SweepReading: Sendable, Equatable {
-    /// The resonance's frequency, and the bass's pitch under it, in Hz; 0 with none.
+    /// The resonance's frequency, and the bass's pitch, in Hz; 0 with none. The bass's needs no
+    /// resonance, only its own first harmonic among the loudest: a lead alone, over the bass's
+    /// range, reads as the bass an octave or more under it, which isn't there.
     package var resonanceHz: Float
     package var bassHz: Float
     /// How far the resonance stands over the harmonics' trend, in dB, eased.
@@ -53,6 +55,9 @@ struct SweepTracker {
     static let harmonicRangeDB: Float = 60
     /// The first or second harmonic is within this of the loudest.
     static let fundamentalRangeDB: Float = 30
+    /// How far under the level at a pitch those of an octave below it stand at most, for that
+    /// one to be the bass's.
+    static let octaveRangeDB: Float = 15
     /// A resonance this far over the trend counts, and the confidence rises over
     /// `prominence` and the extent over `extent`.
     static let leastProminenceDB: Float = 3
@@ -118,8 +123,8 @@ struct SweepTracker {
         salience.compute(power: spectrum, fullScalePower: fullScalePower)
         newest = (newest + 1) % history.count
         history[newest] = .nan
+        reading.bassHz = 0
         let found = resonance()
-        let bass = found?.bassHz ?? 0
         prominence =
             prominence * prominenceKeep + (found?.prominenceDB ?? 0) * (1 - prominenceKeep)
         if let found {
@@ -128,7 +133,6 @@ struct SweepTracker {
             recentCount = 0
         }
         reading.resonanceHz = found?.resonanceHz ?? 0
-        reading.bassHz = bass
         reading.prominenceDB = prominence
         measureMotion()
         reading.confidence =
@@ -158,9 +162,9 @@ struct SweepTracker {
         return sorted[recentCount / 2]
     }
 
-    /// The bass's pitch and the resonance over its harmonics this hop, nil with too few
-    /// harmonics or a resonance that doesn't stand out.
-    private mutating func resonance() -> (bassHz: Float, resonanceHz: Float, prominenceDB: Float)? {
+    /// The resonance over the bass's harmonics this hop, nil with too few harmonics or a
+    /// resonance that doesn't stand out; the bass's pitch goes to `reading`.
+    private mutating func resonance() -> (resonanceHz: Float, prominenceDB: Float)? {
         let values = salience.values
         let low = Int(salience.bin(ofHz: Self.bassHz.lowerBound).rounded(.up))
         let high = Int(salience.bin(ofHz: Self.bassHz.upperBound))
@@ -193,6 +197,9 @@ struct SweepTracker {
         guard n >= Float(Self.fewestHarmonics), n * sxx - sx * sx > 0,
             max(harmonicLevels[0], harmonicLevels[1]) >= loudest - Self.fundamentalRangeDB
         else { return nil }
+        if harmonicLevels[0] >= loudest - Self.fundamentalRangeDB {
+            reading.bassHz = Float(isAnOctaveUp(bass) ? bass / 2 : bass)
+        }
         let slope = (n * sxy - sx * sy) / (n * sxx - sx * sx)
         let start = (sy - slope * sx) / n
         var peak = -1
@@ -208,7 +215,16 @@ struct SweepTracker {
             let (a, b, c) = (residual[peak - 1], residual[peak], residual[peak + 1])
             place += parabolicOffset(a, b, c)
         }
-        return (Float(bass), Float(bass) * (place + 1), residual[peak])
+        return (Float(bass) * (place + 1), residual[peak])
+    }
+
+    /// Whether `bass` is the second harmonic of the pitch sounding: the salience sums no peak
+    /// under about 65 Hz, so a bass lower than that can read an octave up. Its own first and
+    /// third harmonics then stand near the level at `bass`, where a kick has the first alone.
+    private func isAnOctaveUp(_ bass: Double) -> Bool {
+        bass / 2 >= Self.bassHz.lowerBound
+            && min(salience.level(atHz: bass / 2), salience.level(atHz: 1.5 * bass))
+                >= harmonicLevels[0] - Self.octaveRangeDB
     }
 
     /// From the lowest to the highest of the medians of the counted hops in each of the
