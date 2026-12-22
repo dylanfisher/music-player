@@ -41,7 +41,9 @@ extension Tune {
         case .pulseAnswer:
             "While the map hears a sure sidechain, gate or tremolo, the body swells at its rate "
                 + "in place of the beat's breath; under a wobble or a Reese bass's beating the "
-                + "flow's strength swings with it. Deeper pulses answer more. 0 leaves them alone."
+                + "flow's strength swings with it, deeper pulses more. A bass line at the track's "
+                + "lowest notes makes the flow stronger and slower, at its highest weaker and "
+                + "quicker. 0 leaves them alone."
         case .acidRise:
             "As an acid line's filter opens, the flock's turbulence grows finer and faster and "
                 + "its hue turns from cool to hot, brightening a little and burning white near the "

@@ -77,9 +77,9 @@ package struct DeepMap: Sendable, Equatable, Codable {
     var reverb: Course?
     /// The melody's register, the bass's pitch and how far the filter sweeps, each on the
     /// scale `NoteCourses` gives it (ADR 0507); nil where the tracker is never sure for long.
-    var register: Course?
-    var bassPitch: Course?
-    var sweep: Course?
+    package var register: Course?
+    package var bassPitch: Course?
+    package var sweep: Course?
 
     /// Every course the map has.
     private var courses: [Course] {

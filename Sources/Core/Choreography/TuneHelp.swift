@@ -577,7 +577,8 @@ extension Tune {
                 + "form sits in the frame (the piano, the synth's motif or the melody: a "
                 + "higher note leans and sits higher and to the right), and the orbs' paths "
                 + "(the layers playing). While one leads, what it moves stops drifting and "
-                + "jumping. Needs the director; 0 adds the key's and the timbre's pulls one "
+                + "jumping, and the melody's highest notes in the track take the hue and the "
+                + "height furthest, the camera's slow moves leaning with them. Needs the director; 0 adds the key's and the timbre's pulls one "
                 + "after the other and keeps every drift, as before."
         case .chainLightning:
             "How often and how bright particle lightning spreads through dense cells on a big "

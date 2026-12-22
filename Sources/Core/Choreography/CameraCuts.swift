@@ -246,6 +246,10 @@ package struct CameraCuts {
     private var firedEarly = false
     /// The last moment's clock and ceiling, for a return tween started between steps.
     var timing = Moment()
+    /// How high the melody's register is over the next bars, -1 to 1, which the next eased
+    /// move's height leans to by `registerShare` (`LeadRegister.camera`); 0 for no lean.
+    var registerLean: Float = 0
+    static let registerShare: Float = 0.4
     /// The tier the camera moves in (ADR 0317), nil until a track's first step; the seconds
     /// since the track started; whether a section of the map has started on it.
     var tier: CameraTier?
@@ -755,6 +759,12 @@ package struct CameraCuts {
         return (atan2(way.x, way.z), asin(min(max(way.y, -1), 1)))
     }
 
+    /// A move's drawn height, -1 to 1, leaned by `lean` toward the melody's register, within
+    /// the same reach; the drawn one with no lean.
+    static func leaned(_ drawn: Float, to lean: Float) -> Float {
+        drawn * (1 - registerShare * abs(lean)) + registerShare * lean
+    }
+
     mutating func startGentleTween(_ moment: Moment) {
         let calm = moment.calm
         let gate = TrackCharacter.smooth(calm, Ambience.calmRange)
@@ -765,7 +775,8 @@ package struct CameraCuts {
         let turn =
             (0.35 + 0.5 * random.next()) * .pi * (random.next() < 0.5 ? 1 : -1)
             * (1 - (1 - Self.calmTurn) * gate)
-        let targetElevation = (random.next() * 2 - 1) * Self.gentleElevation
+        let targetElevation =
+            Self.leaned(random.next() * 2 - 1, to: registerLean) * Self.gentleElevation
         let targetDistance: Float = 0.85 + 0.3 * random.next()
         startTween(
             turn: turn, toElevation: targetElevation, toDistance: targetDistance,

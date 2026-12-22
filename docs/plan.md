@@ -901,6 +901,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
    runs the drum trackers for them, with no split: 0.07 s more a
    minute of audio (release, generated 10-minute track). Revision 9. Left: the sweep, the
    bass's pitch and the melody's register (survey rank 4); no real track measured.
+   **Built, the register, the bass and the sweep (2026-12-22, ADR 0507), on generated audio
+   only:** courses of the melody's register, the bass's pitch and the sweep's extent, a mean a
+   second over the sure readings, absent where unsure. The trackers weren't in the pass and
+   are now, at every second spectrum. The pass skips what only the live path reads: a generated
+   10-minute track maps in 2.0 s against 3.6 (release; a tonal one 1.9, 1.3 without the
+   three). Revision 11. Left: a sine sub gives no bass pitch; no real track measured.
 4h. **The director uses the whole track.** For each answer, in the order 4g lands courses:
    - **Scaled to the track's own range**: the answer is whole at the course's high, not at a
      fixed value, so the peak is the largest thing and the early teasing stays small.
@@ -928,6 +934,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
    parts; the page's moment-or-track column on every row. Left: unjudged live; the snare's
    course sizes nothing but the budget's lead; stereo, swells and piano notes read the moment
    alone, for the reasons the page gives.
+   **Built, the register, the bass and the sweep (2026-12-22, ADR 0507), on unit tests only:**
+   under Lead voice the melody's top register over the track takes the hue and the form's
+   height furthest, and the camera's next eased move leans with the next 8 bars' register;
+   under Pulse Answer the bass's lowest notes make the flow stronger and slower; where the map
+   says the filter sweeps, its range sizes Acid Rise's texture and lifts the acid line in the
+   budget, by the sweep's 0.4. Left: unjudged live; a camera move to a shape's own view, and a
+   hard jump, don't lean.
 4i. **The cannon: a shaft through stacked hoops** (round 8, Wormhole 5:35, an idea for
    later). A formation of hoops on one axis round a hollow core, as the rings look made
    there, with a flow down the axis that particles, or swimmers once 4e lands, enter at one

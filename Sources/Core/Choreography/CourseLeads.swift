@@ -6,7 +6,8 @@ import Analysis
 /// it is present in, from 0 at the track's low to 1 at its high, times the share of the part it
 /// is present for; one whose range is too narrow to tell (`CourseScale.wide`) stands at
 /// `steady`, so a kick that never changes gives way to a line at its top and holds over one
-/// that teases. The voice's is its layer's strength. Read when a plan is laid. Values in,
+/// that teases. The voice's is its layer's strength. A filter that sweeps in the part adds to
+/// the acid line's, by the little its reading is trusted (`SweepReading.trust`, ADR 0507). Read when a plan is laid. Values in,
 /// values out.
 enum CourseLeads {
     /// The answers with a course, the first leading where two stand as strong.
@@ -27,6 +28,11 @@ enum CourseLeads {
             var strengths = [Float?](repeating: nil, count: AnswerBudget.Answer.allCases.count)
             for (answer, course) in courses {
                 strengths[answer.rawValue] = course.flatMap { strength(of: $0, in: section) }
+            }
+            if let swept = deep.sweep.flatMap({ strength(of: $0, in: section) }) {
+                let acid = strengths[AnswerBudget.Answer.acid.rawValue] ?? 0
+                strengths[AnswerBudget.Answer.acid.rawValue] =
+                    acid + SweepReading.trust * swept * (1 - acid)
             }
             return strengths
         }

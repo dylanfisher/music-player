@@ -21,6 +21,8 @@ struct CalmPath: Equatable {
         var turnCeiling: Float
         var rollCeiling: Float
         var whole: Bool
+        /// How a waypoint's height leans to the melody's register (`CameraCuts.registerLean`).
+        var lean: Float = 0
     }
 
     /// The legs' lengths in seconds: about `shortLeg` at the calm tier's edge, `longLeg` at full
@@ -123,7 +125,9 @@ struct CalmPath: Equatable {
         let speed =
             (Self.fastTurn + (Self.slowTurn - Self.fastTurn) * calm) * (0.8 + 0.4 * random.next())
         var turn = SIMD2(
-            sign * speed * length, (random.next() * 2 - 1) * Self.elevationReach - point.y)
+            sign * speed * length,
+            CameraCuts.leaned(random.next() * 2 - 1, to: drawing.lean) * Self.elevationReach
+                - point.y)
         let most = drawing.turnCeiling * length / Self.peak
         if simd_length(turn) > most { turn *= most / simd_length(turn) }
         let range = Self.distances

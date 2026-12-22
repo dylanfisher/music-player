@@ -13,7 +13,8 @@ import Foundation
 /// - The place follows its lead's key: the form's aim on the frame goes to the key's place
 ///   on `PitchMap`'s diagonal, a higher note higher and to the right, in place of its drift,
 ///   across the notes the place's lead has played lately (`notes`), so their lowest and
-///   highest are `placeReach` either side of the middle.
+///   highest are `placeReach` either side of the middle; while the melody leads it, against
+///   the track's own range of it where the map has one (`LeadRegister`).
 ///
 /// One channel follows its lead's events one by one where they come fast, two where they come
 /// slowly (`capacity`); the rest glide to the region of the notes over
@@ -97,6 +98,8 @@ struct LeadChannels: Equatable, Sendable {
     /// toward the notes played over `registerSeconds`; nil before the first.
     private(set) var notes: ClosedRange<Float>?
     private var reached: ClosedRange<Float>?
+    /// Where the melody stands in the track's own range of it.
+    var register = LeadRegister()
 
     /// A new track or a seek: its notes say nothing of the last one's. The notes shown ease
     /// from the old ones to the new track's first over `LeadVoice.easeSeconds`, while the
@@ -166,10 +169,10 @@ struct LeadChannels: Equatable, Sendable {
     /// Where `key` sits between the place's notes, -1 to 1, on `PitchMap`'s side: the middle
     /// of the notes 0, their ends, at least `leastSpan` apart, -1 and 1.
     func side(of key: Float) -> Float {
-        guard let notes else { return PitchMap.side(of: key) }
+        guard let notes else { return register.side(PitchMap.side(of: key), key: key) }
         let middle = (notes.lowerBound + notes.upperBound) / 2
         let half = max(notes.upperBound - notes.lowerBound, Self.leastSpan) / 2
-        return min(max((key - middle) / half, -1), 1)
+        return register.side(min(max((key - middle) / half, -1), 1), key: key)
     }
 
     /// The form's cover's lean along its axis the shape's lead gives, -1 to 1.

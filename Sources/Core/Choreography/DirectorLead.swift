@@ -39,12 +39,14 @@ extension Director {
 
     /// Steps the lead voice a frame of `dt` after the drivers heard `features`, logs who
     /// leads what when it changes, and steps the shape's, the orbs' and the place's follows
-    /// of their leads, which the next step reads (`LeadChannels`), by `direction`'s events.
+    /// of their leads, which the next step reads (`LeadChannels`), by `direction`'s events, and
+    /// the melody's register at the map's `position`, nil with none (`LeadRegister`).
     mutating func stepLeads(
-        _ features: LiveFeatures, _ direction: Direction, entered: Bool, began: Bool, dt: Float
+        _ features: LiveFeatures, _ direction: Direction, _ planned: SongPlan.Step,
+        _ began: Bool, _ position: Double?, _ dt: Float
     ) {
         let reports = leadReports(features)
-        let starts = sectionStarts(entered: entered, began: began)
+        let starts = sectionStarts(entered: planned.entered != nil, began: began)
         if let line = leadVoice.step(reports, sectionStart: starts, picks: leadPicks, dt: dt) {
             note(line)
         }
@@ -58,6 +60,10 @@ extension Director {
         leadChannels.step(
             voice: leadVoice, targets: targets, strength: hueLead.strength,
             busy: leadsStandDown(direction), onsetRate: intensity.onsetRate, dt: dt)
+        leadChannels.register.step(
+            position == nil ? nil : plan?.map.deep?.register, at: position ?? 0, key: melody.key,
+            voice: leadVoice, barSeconds: Float(Self.barBeats) * clock.beatSeconds, dt: dt)
+        cuts.registerLean = hueLead.strength * leadChannels.register.camera
     }
 
     /// The orbs' value `driver` gives now, 0 to 1, which their paths' radius goes toward:
@@ -134,6 +140,6 @@ extension Director {
                 case .timbre: Colorist.hue(warmth: color.warmth)
                 case .layers, .motif, .sweep, .accents, .surge: nil
                 }
-            }, strength: base.float(.leadVoice), dt: dt)
+            }, strength: base.float(.leadVoice), reach: leadChannels.register.hueReach, dt: dt)
     }
 }

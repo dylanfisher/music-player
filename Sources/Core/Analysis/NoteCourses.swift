@@ -4,11 +4,11 @@ import Foundation
 /// 0507): the melody's register, the bass's pitch and how far the filter sweeps, each a mean a
 /// second over the readings that are sure. A second with too few is absent, since a wrong pitch
 /// is worse than none.
-struct NoteCourses {
+package struct NoteCourses {
     /// The keys the register's 0 and 1 stand for: the five octaves the melody is read over.
     static let keys = MelodyTracker.lowestKey...(MelodyTracker.lowestKey + 60)
     /// The octaves of a sweep's extent its course's 1 stands for.
-    static let fullSweepOctaves: Float = 3
+    package static let fullSweepOctaves: Float = 3
     /// The confidence from which a hop's melody is sure, as a voice must have to lead.
     static let sureMelody: Float = TrackerRun.leading
     /// The confidence from which a hop sweeps: half the most the tracker gives.
@@ -52,7 +52,7 @@ struct NoteCourses {
     private var lastBassHz: Float = 0
 
     /// Where `key`, a MIDI number, is on the register's scale, 0 to 1.
-    static func register(ofKey key: Float) -> Float {
+    package static func register(ofKey key: Float) -> Float {
         DeepMath.clamp((key - keys.lowerBound) / (keys.upperBound - keys.lowerBound))
     }
 

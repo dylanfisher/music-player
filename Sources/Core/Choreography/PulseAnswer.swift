@@ -65,8 +65,9 @@ struct PulseAnswer {
     }
 
     /// Answers on `direction`: the breath, given way by `open` as the beat's is, or the flow's
-    /// strength; and the share for the panel's marker.
-    func apply(to direction: inout Direction, open: Float) {
+    /// strength, whose swing a low bass's `weight` deepens (`BassWeight`); and the share for the
+    /// panel's marker.
+    func apply(to direction: inout Direction, open: Float, weight: Float = 0) {
         direction.answers.x = share
         guard share > 0, let lead, lead.rateHz > 0 else { return }
         let depth = Self.depth(lead)
@@ -81,7 +82,9 @@ struct PulseAnswer {
                     (2 * share - 1) * open, Float(phase), Float(1 / lead.rateHz), depth)
             }
         case .wobble, .beating:
-            let swing = Self.flowSwing * share * depth * Float(sin(2 * Double.pi * phase))
+            let swing =
+                Self.flowSwing * share * depth * (1 + BassWeight.swing * weight)
+                * Float(sin(2 * Double.pi * phase))
             direction.flowStrength = min(
                 max(
                     direction.flowStrength * (1 + swing), Float(Tune.flowStrength.range.lowerBound)),
@@ -114,9 +117,11 @@ extension Director {
             lever: answerBudget.lever(.pulse, .pulseAnswer, base),
             clock: clock, dt: dt)
         let open = pulseAnswer.share > 0 ? 1 - min(max(heldShare(direction), 0), 1) : 1
-        pulseAnswer.apply(to: &direction, open: open)
+        pulseAnswer.apply(to: &direction, open: open, weight: bassWeight.value)
+        stepBassWeight(&direction, at: position, base, dt)
         acidRise.step(
             features.synth, sweep: features.sweep,
+            swept: position == nil ? nil : plan?.map.deep?.sweep,
             course: position == nil ? nil : plan?.map.deep?.acid, at: position ?? 0,
             barSeconds: Float(Director.barBeats) * clock.beatSeconds,
             lever: answerBudget.lever(.acid, .acidRise, base), dt: dt)

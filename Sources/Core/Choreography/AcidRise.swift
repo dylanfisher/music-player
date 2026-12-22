@@ -11,7 +11,9 @@ import Foundation
 /// range, adds up to `longReach` while the line is heard, the sum capped at the lever; both
 /// ease in and out over a bar. As it rises:
 /// - the flow's turbulence grows finer and faster (`flowScale`, `flowSpeed`), by more when the
-///   sweep covers more octaves (`SweepReading.extentOctaves`), eased over `textureSeconds`;
+///   sweep covers more octaves (`SweepReading.extentOctaves`), eased over `textureSeconds`; where
+///   the map says the filter really sweeps there, against the track's own range of extents,
+///   only as far as the sweep's reading is trusted (`SweepReading.trust`, ADR 0507);
 /// - the base hue is pulled from cool toward hot by where the filter is, on the timbre's
 ///   wheel (`Colorist.hue(warmth:)`);
 /// - the light gains a little, and the white-hot threshold falls in the top third only.
@@ -69,6 +71,8 @@ struct AcidRise {
     /// 0 to 1, eased.
     private(set) var scale = CourseScale()
     private(set) var long: Float = 0
+    /// How far the sweep's extent is taken against the course of it, eased.
+    private(set) var sweptScale = CourseScale()
 
     /// What `synth` says the rise is heading for under Acid Rise `lever`, read live alone.
     static func target(_ synth: SynthFeatures, lever: Float) -> Float {
@@ -99,9 +103,10 @@ struct AcidRise {
     }
 
     /// Steps `dt` under Acid Rise `lever`, with the map's `course` of the line, nil with none,
-    /// read `seconds` into the track, bars of `barSeconds`.
+    /// and `swept`, of the filter's sweep, read `seconds` into the track, bars of `barSeconds`.
     mutating func step(
-        _ synth: SynthFeatures, sweep: SweepReading = .none, course: Course? = nil,
+        _ synth: SynthFeatures, sweep: SweepReading = .none, swept: Course? = nil,
+        course: Course? = nil,
         at seconds: Double = 0, barSeconds: Float = 2, lever: Float, dt: Float
     ) {
         self.lever = lever
@@ -115,9 +120,13 @@ struct AcidRise {
         }
         rise += (target - rise) * SongCues.share(dt, Self.easeSeconds)
         open += (synth.acidOpening - open) * SongCues.share(dt, Self.easeSeconds)
-        let swing =
-            Self.narrowSwing + (1 - Self.narrowSwing)
-            * TrackCharacter.smooth(sweep.extentOctaves, Self.extent)
+        sweptScale.step(
+            swept.flatMap { $0.isPresent(at: seconds) ? $0.range : nil },
+            weight: SweepReading.trust, ease: SongCues.share(dt, Self.courseBars * barSeconds))
+        let wide = sweptScale.mixed(
+            TrackCharacter.smooth(sweep.extentOctaves, Self.extent),
+            sweptScale.against(sweep.extentOctaves / NoteCourses.fullSweepOctaves))
+        let swing = Self.narrowSwing + (1 - Self.narrowSwing) * wide
         texture += (rise * swing - texture) * SongCues.share(dt, Self.textureSeconds)
         let held: Float = lever > 0 ? synth.acidHeardShare : 0
         strand += (held - strand) * SongCues.share(dt, Self.strandSeconds)

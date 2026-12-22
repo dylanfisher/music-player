@@ -152,7 +152,7 @@ package struct Director {
     var spreadShift = Eased(0)
     /// The intensity's push on the spread, eased over two beats.
     private var spreadPush = Eased(0)
-    var stereo = StereoVisuals()
+    var stereo = StereoVisuals(), bassWeight = BassWeight()
     var voice = VoiceFigure()
     private var loosen = Eased(0)
     private var loosenFor: Float = 0
@@ -971,7 +971,7 @@ package struct Director {
             features, dt: dt, calm: shown.calm, keyColor: base.float(.keyColor),
             timbreColor: base.float(.timbreColor), elementColor: base.float(.elementColor))
         stepPiano(&direction, features: features, dt: dt, base: base)
-        stepLeads(features, direction, entered: planned.entered != nil, began: began, dt: dt)
+        stepLeads(features, direction, planned, began, planning ? mappedPosition : nil, dt)
         direction.baseHue = leadHue(direction, base: base, dt: dt)
         direction.hueFree = hueLead.free
         direction.spin = spin.value

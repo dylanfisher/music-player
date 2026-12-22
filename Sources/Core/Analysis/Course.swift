@@ -131,6 +131,20 @@ package struct Course: Sendable, Equatable, Codable {
         return sum / Float(past - first)
     }
 
+    /// The mean value of the present seconds from `start` up to `end`; nil with none.
+    package func presentMean(from start: Double, to end: Double) -> Float? {
+        // A loop, not a filter: this is read on the draw path, where a copy would allocate.
+        let first = max(Int(min(max(start, 0), Double(values.count))), 0)
+        let past = Int(min(max(end, 0), Double(values.count)).rounded(.up))
+        guard first < past else { return nil }
+        var (sum, count): (Float, Float) = (0, 0)
+        for second in first..<past where isPresent(at: Double(second)) {
+            sum += value(second: second)
+            count += 1
+        }
+        return count > 0 ? sum / count : nil
+    }
+
     /// Whether `seconds` into the track falls in a stretch the reading is present.
     package func isPresent(at seconds: Double) -> Bool {
         present.contains { $0.startSeconds <= seconds && seconds < $0.endSeconds }

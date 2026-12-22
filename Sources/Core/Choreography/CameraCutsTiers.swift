@@ -101,7 +101,9 @@ extension CameraCuts {
         if views.isEmpty {
             let turn = (0.35 + 0.5 * random.next()) * .pi * (random.next() < 0.5 ? 1 : -1)
             startTween(
-                turn: turn, toElevation: (random.next() * 2 - 1) * Self.gentleElevation,
+                turn: turn,
+                toElevation: Self.leaned(random.next() * 2 - 1, to: registerLean)
+                    * Self.gentleElevation,
                 toDistance: 0.85 + 0.3 * random.next(), seconds: seconds, least: least)
             return
         }
@@ -122,7 +124,7 @@ extension CameraCuts {
         }
         let drawing = CalmPath.Drawing(
             calm: moment.calm, turnCeiling: moment.turnCeiling, rollCeiling: moment.rollCeiling,
-            whole: moment.formation.shapeKind.organicWhole)
+            whole: moment.formation.shapeKind.organicWhole, lean: registerLean)
         if path == nil {
             let speeds = tween?.velocity ?? .zero
             paths += 1

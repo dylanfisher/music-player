@@ -26,15 +26,17 @@ struct HueLead: Equatable, Sendable {
 
     /// The base hue for a frame of `dt`: `wandered` as the director gives it, `color` the
     /// colorist's frame, `voice` who leads, `target` a driver's hue, nil for one without its
-    /// own, and `panel` the panel's Lead voice.
+    /// own, `panel` the panel's Lead voice, and `reach` the share of its pull the lead takes
+    /// (`LeadRegister.hueReach`).
     mutating func step(
         wandered: Float, color: Colorist.Frame, voice: LeadVoice,
-        target: (LeadVoice.Driver) -> Float?, strength panel: Float, dt: Float
+        target: (LeadVoice.Driver) -> Float?, strength panel: Float,
+        reach: Float = 1, dt: Float
     ) -> Float {
         self.wandered = wandered
         let ease = SongCues.share(dt, LeadVoice.easeSeconds)
         strength = started ? strength + (panel - strength) * ease : panel
-        let owned = strength * voice.owned(.hue)
+        let owned = strength * voice.owned(.hue) * reach
         free = 1 - owned
         // The colorist's pulls are the director's own, so while a lead owns the hue only the
         // lead pulls it, and with none the old pulls are whole.
