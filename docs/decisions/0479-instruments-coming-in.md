@@ -55,3 +55,14 @@ left out). Built on generated maps only: how often real maps' labels pass 0.3 pe
 whether the 0.1 standing is right, are unchecked. Guitars, horns and synths have no live note
 reading of their own, so their "on their notes" answer is the melody's path. Cymbal crashes
 and swells stay with `CrashAnswer` (ADR 0471).
+
+## Amendment, 2026-12-22: an entrance changes the motion, not the light (plan entry 4a)
+
+- **Strings and a synth** strengthen the flow up to 1.35 times, eased in over their 2 bars;
+  their light falls from 1.1 to 1.04 times.
+- **The hats** open the grain, the separation up to 1.4 times, beside their sparkle.
+- **A crowd** opens the grain too, the larger of the two leading (rule 12); its light falls
+  from 1.12 to 1.04 times.
+
+The broad and the hats' shares each ease on their own, so one lead taking over from another
+hands its forces over; the spread and light stepped there before. The constants are guesses.

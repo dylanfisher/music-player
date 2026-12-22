@@ -56,3 +56,11 @@ raises the hats' sparkle's light up to 2.5 times. No camera move.
 - A swell under 16th hats may not read: the floor follows the troughs between them.
 - Toms and the clap are left for later. The constants are set on generated maps and
   features only; unchecked on real tracks.
+
+## Amendment, 2026-12-22: a cymbal swell winds the body up (plan entry 4a)
+
+The swell answered by light alone. It now raises the orbs' spin up to 1.8 times, a force that
+falls off with a particle's distance from an orb, so the body winds up unevenly, and the
+streaks up to 1.6 times, which give way to a build's own. The sparkle's gain falls from 2.5 to
+1.75 times and the whiteness from 0.15 to 0.05. The crash is as it was: its release throws the
+body out, and Drum Verbs decides whether it keeps its light. The constants are guesses.

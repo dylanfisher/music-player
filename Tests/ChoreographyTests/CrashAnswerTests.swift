@@ -100,8 +100,8 @@ struct CrashAnswerTests {
         #expect(read.reading.crashes == 0)
     }
 
-    /// The answer lights the flock and lets it out as the crash rings, and lifts the hats'
-    /// sparkle on a swell; at Crash Answer 0 nothing changes.
+    /// The answer lights the flock and lets it out as the crash rings, and winds the body up
+    /// on a swell with its light and white little changed, unwound once the climb has stopped; at Crash Answer 0 nothing changes.
     @Test func theAnswerFollowsTheCrash() {
         let still = Direction(base: TuningValues())
         func answered(_ source: (Double) -> LiveFeatures, at seconds: Double, lever: Float)
@@ -125,6 +125,11 @@ struct CrashAnswerTests {
         #expect(off == still)
         let swelling = answered(Self.swell, at: 3.9, lever: 1)
         #expect(swelling.hatSparkleLight > still.hatSparkleLight && swelling.crash > 0.5)
+        #expect(swelling.orbSpin > still.orbSpin * 1.3)
+        #expect(swelling.streakFrames > still.streakFrames * 1.2)
+        #expect(swelling.light == still.light && swelling.whiteness <= still.whiteness + 0.05)
+        let gone = answered(Self.swell, at: 12, lever: 1)
+        #expect(gone.orbSpin == still.orbSpin && gone.streakFrames == still.streakFrames)
     }
 
     /// Through the director, the panel's marker follows the crash at Crash Answer's default, 1.

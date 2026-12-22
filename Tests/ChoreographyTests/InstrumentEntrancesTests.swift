@@ -115,8 +115,43 @@ import Testing
         #expect(off.aims.allSatisfy { $0 == 0 })
     }
 
-    /// Applause loosens and lightens the body for its length, with no hue lean.
-    @Test func applauseLightensTheBodyForItsLength() throws {
+    /// Strings strengthen the flow and hats open the grain, with the light nearly as it was; one
+    /// taking over from the other steps nothing, and both leave the flock at rest after.
+    @Test func stringsCarryTheFlowAndHatsOpenTheGrain() {
+        func entrance(_ family: InstrumentEntrances.Family, from: Double, to: Double)
+            -> InstrumentEntrances.Entrance
+        {
+            InstrumentEntrances.Entrance(
+                seconds: from, family: family, exit: to, confidence: 1, standing: 1)
+        }
+        let entrances = [
+            entrance(.strings, from: 2, to: 30), entrance(.hats, from: 12, to: 20),
+        ]
+        let still = Direction(base: TuningValues())
+        var answer = EntranceAnswer()
+        var frames: [Direction] = []
+        for index in 0..<(60 * 60) {
+            _ = answer.step(
+                entrances, at: Double(index) / 60, lever: 1, seed: 3, barSeconds: 2, dt: 1 / 60)
+            var direction = still
+            answer.apply(to: &direction)
+            frames.append(direction)
+        }
+        func grain(_ direction: Direction) -> Float { direction.orchestrated[.separation] }
+        let (strings, hats) = (frames[Int(11.9 * 60)], frames[Int(17.9 * 60)])
+        #expect(strings.flowStrength > still.flowStrength * 1.25 && grain(strings) == grain(still))
+        #expect(grain(hats) > grain(still) * 1.3 && hats.flowStrength < strings.flowStrength)
+        #expect(frames.allSatisfy { $0.light <= still.light * 1.05 })
+        #expect(frames.last!.flowStrength == still.flowStrength)
+        #expect(grain(frames.last!) == grain(still))
+        for value in [{ $0.flowStrength }, grain, { $0.spread }] as [(Direction) -> Float] {
+            let steps = zip(frames, frames.dropFirst()).map { abs(value($1) - value($0)) }
+            #expect(steps.max()! < 0.03, "\(steps.max()!)")
+        }
+    }
+
+    /// Applause loosens the body and opens its grain for its length, with no hue lean.
+    @Test func applauseLoosensTheBodyForItsLength() throws {
         let map = try ScoreLeadsTests.named(
             SongPlanTests.map(
                 duration: 60, [SongPlanTests.Part(start: 0, kind: .main, intensity: 0.8)])
@@ -131,7 +166,10 @@ import Testing
         let (raised, off) = (frames(1), frames(0))
         let inside = Int(45 * DirectorTests.fps)
         #expect(raised[inside].direction.instrumentEntrance > 0.9)
-        #expect(raised[inside].direction.light > off[inside].direction.light)
+        #expect(raised[inside].direction.spread > off[inside].direction.spread)
+        #expect(
+            raised[inside].direction.orchestrated[.separation]
+                > off[inside].direction.orchestrated[.separation])
         #expect(raised[inside].direction.baseHue == off[inside].direction.baseHue)
     }
 }

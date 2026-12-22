@@ -58,8 +58,8 @@ extension Tune {
                 + "0 leaves the trails alone."
         case .crashAnswer:
             "A crash washes the flock with light and lets the body out a little, fading as the "
-                + "cymbal rings out; a cymbal swell brightens the hats' sparkle into the next "
-                + "part. 0 leaves cymbals unanswered."
+                + "cymbal rings out. A cymbal swell winds the body up round the orbs into the "
+                + "next part, its streaks growing longer. 0 leaves cymbals unanswered."
         case .momentAnswer:
             "The track's hardest hit throws and lights hardest, its quietest point stills and "
                 + "dims the body, a fill stutters pieces of it out, and a fake drop holds the "
@@ -82,8 +82,9 @@ extension Tune {
         case .entranceAnswer:
             "When the map hears an instrument come in, a piano, strings, horns, a guitar or a "
                 + "synth, it leads for a few bars: the color leans to a hue of its own, its "
-                + "notes stand out and the flock swells a little. Applause lightens the body; "
-                + "0 leaves them unanswered."
+                + "notes stand out and the flock swells a little. Strings and pads strengthen the "
+                + "flow, and hats or applause set the particles further apart; 0 leaves them "
+                + "unanswered."
         case .answerBudget:
             "How much a quiet part or a buildup holds its answers back: one lead, the kick "
                 + "where a kick plays, keeps its whole strength and the rest ease back, the "

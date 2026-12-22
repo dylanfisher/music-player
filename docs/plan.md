@@ -677,6 +677,27 @@ every landing, then leftovers by how much picture they buy, and the landing last
    the body as the swell rises (ordered, a broader flow, a harder edge, the hue cool to hot)
    and loosens it past rest as it falls, light 1.2 at most. Left: unjudged on Gravitational
    Arch 3:14, every constant a guess.
+   **Built (2026-12-22), the other answers that are mostly light or white**, on generated
+   input only. What each changes, and whether it needs a verb:
+   - Crash Answer's cymbal swell: sparkle and white. Built: it winds the body up round the
+     orbs, the streaks longer (ADR 0471's amendment).
+   - Entrance Answer: a pad's or a crowd's light, the hats' sparkle. Built: a pad strengthens
+     the flow, hats and a crowd open the grain (ADR 0479's amendment).
+   - Crash Answer's crash: light and white, with a throw. No: Drum Verbs gives it one.
+   - Bar accent: light up to 1.3 times on every downbeat. Needs one most of those left; it is
+     in the pinned hash at its default, so it wants the owner's word.
+   - Intensity to light and to whiteness: a loud part's light, white and heat. No: the
+     spread, speed and streaks follow the same intensity.
+   - The hats' sparkle: light on a share of the flock, with a small jolt. A finer grain on
+     busy hats would suit it; no lever of its own holds the hash.
+   - Bass Return: light up to 1.18 times. No: the kick's throw and wave lead it.
+   - The arrival's swell: light up to 0.8 stops. No: speed and spread move with it.
+   - The voice's figure: no light at all, a force that gathers particles round it. No.
+   - The piano's glints and the note chain: light on the form at a note. No: the note's own
+     kind already presses, punches or swells the form.
+   - Stereo Lights Its Side: light alone. Left to the stereo builder.
+   - Space Answer: trails, not light. Left to the echo builder.
+   - Moment and Turn Answer: they dim, and still or loosen the body with it. No.
 4b. **A hard edge held, then decaying** (round 8, Shackleton 1:12 and Wormhole 5:15; notes
    below the list). Each showing draws its softness evenly, blind to the music
    (`FormBody.draw`), and eases to it over 4 s, so a hard edge in a drop gives way to a soft

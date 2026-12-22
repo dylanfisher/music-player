@@ -167,17 +167,22 @@ struct CymbalReading {
 /// Crash Answer (ADR 0471): a crash's bright release washes through the body's light, and the
 /// body is let out, each particle its own way and strength through the build's release throw
 /// (`BuildRise.release`, rule 17), never as one sheet; both follow the crash's own decay
-/// (`CymbalReading.crash`). A cymbal swell brightens the hats' sparkle and whitens the body a
-/// little as it climbs into the boundary. No camera move. At Crash Answer 0 nothing changes.
+/// (`CymbalReading.crash`). A cymbal swell winds the body up as it climbs into the boundary:
+/// the orbs turn it faster, each particle by its distance from them, and its streaks grow, with
+/// a little of the hats' sparkle and of white; it unwinds as the climb stops. No camera move.
+/// At Crash Answer 0 nothing changes.
 struct CrashAnswer {
     /// At a whole crash: the light's gain, the whiteness added and the release's throw, a
     /// share of a drop's whole.
     static let light: Float = 0.6
     static let whiteness: Float = 0.25
     static let release: Float = 0.25
-    /// At a whole swell: the hats' sparkle's light's gain and the whiteness added.
-    static let sparkle: Float = 1.5
-    static let swellWhiteness: Float = 0.15
+    /// At a whole swell: the orbs' spin's gain and the streaks', and the hats' sparkle's
+    /// light's gain and the whiteness added.
+    static let winding: Float = 0.8
+    static let trailing: Float = 0.6
+    static let sparkle: Float = 0.75
+    static let swellWhiteness: Float = 0.05
 
     private(set) var reading = CymbalReading()
     /// The crash's and the swell's answers now, Crash Answer times each.
@@ -194,8 +199,9 @@ struct CrashAnswer {
     }
 
     /// Answers on `direction`, the crash's light and whiteness by `light`, the share a crash
-    /// on another verb keeps (`DrumVerbs`); sets the marker, the larger of the two.
-    func apply(to direction: inout Direction, light: Float = 1) {
+    /// on another verb keeps (`DrumVerbs`), and the swell's streaks given way by `build`, which
+    /// lengthens them itself (`DropLeadIn`); sets the marker, the larger of the two.
+    func apply(to direction: inout Direction, light: Float = 1, build: Float = 0) {
         direction.crash = max(crash, swell)
         guard crash > 0 || swell > 0 else { return }
         direction.light *= 1 + Self.light * crash * light
@@ -203,5 +209,10 @@ struct CrashAnswer {
             direction.whiteness + Self.whiteness * crash * light + Self.swellWhiteness * swell, 1)
         direction.release = max(direction.release, Self.release * crash)
         direction.hatSparkleLight *= 1 + Self.sparkle * swell
+        direction.orbSpin = MomentAnswer.scaled(
+            direction.orbSpin, 1 + Self.winding * swell, in: .orbSpin)
+        direction.streakFrames = MomentAnswer.scaled(
+            direction.streakFrames, 1 + Self.trailing * swell * (1 - min(max(build, 0), 1)),
+            in: .streakFrames)
     }
 }

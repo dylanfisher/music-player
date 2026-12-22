@@ -4,11 +4,11 @@ import Foundation
 /// For `leadBars`, or to its exit if sooner, the new instrument takes the lead: the base hue
 /// leans toward a hue of its family's, drawn from the track's seed, and the answer the
 /// director gives a lead's notes (the piano's glints, the melody's path) is lifted, or for the
-/// hats their sparkle and for the kick its wave (ADR 0504); strings
-/// and pads ease in over `broadEaseBars` and loosen and light the body a little instead. Its
+/// hats their sparkle and for the kick its wave (ADR 0504). Hats also open the flock's grain,
+/// each particle standing further from its neighbors, and strings and pads ease in over
+/// `broadEaseBars` on a stronger flow that carries the body, loosened a little. Its
 /// bar raises the director's swell, the one an arrival takes, by `SongPlan.lesserSize` times
-/// its size. A crowd or applause loosens and lightens the whole body a little for its
-/// length. Each eases out over `outBars`. Forces and light only, no camera move, never the
+/// its size. A crowd or applause loosens the body and opens its grain for its length. Each eases out over `outBars`. Forces and light only, no camera move, never the
 /// flock moved as one (rule 17). A position that jumped fires nothing. At Entrance Answer 0
 /// nothing changes. Values in, values out.
 struct EntranceAnswer {
@@ -24,15 +24,23 @@ struct EntranceAnswer {
     /// the melody's path are lifted.
     static let hueLean: Float = 0.6
     static let noteLift: Float = 0.5
-    /// At a whole broad lead, and a whole crowd: the spread added and the light lifted.
+    /// At a whole broad lead, and a whole crowd: the spread added and the light lifted; and the
+    /// broad lead's gain of the flow's strength.
     static let broadLoosen: Float = 0.06
-    static let broadLight: Float = 0.1
+    static let broadLight: Float = 0.04
+    static let broadFlow: Float = 0.35
     static let crowdLoosen: Float = 0.1
-    static let crowdLight: Float = 0.12
+    static let crowdLight: Float = 0.04
+    /// The separation's gain at a whole hats' lead or crowd.
+    static let grainOpens: Float = 0.4
 
     /// The lead's share now, Entrance Answer's, eased; and the crowd's.
     private(set) var share: Float = 0
     private(set) var crowd: Float = 0
+    /// The shares of a broad lead and of the hats', each eased, so one lead taking over from
+    /// another hands their forces over with no step.
+    private(set) var broad: Float = 0
+    private(set) var hats: Float = 0
     /// The family leading, the last to come in, nil before the first.
     private(set) var family: Family?
     /// The lead's hue as shown, gliding to a new family's at the share's ease.
@@ -54,7 +62,7 @@ struct EntranceAnswer {
         seed: UInt32, barSeconds: Float, dt: Float
     ) -> InstrumentEntrances.Entrance? {
         defer { last = position }
-        guard lever > 0 || share > 0 || crowd > 0 else { return nil }
+        guard lever > 0 || max(share, crowd, broad, hats) > 0 else { return nil }
         let bar = Double(barSeconds)
         func inside(_ entrance: InstrumentEntrances.Entrance, _ at: Double, lead: Bool) -> Bool {
             let led = lead ? entrance.seconds + Self.leadBars * bar : .infinity
@@ -78,6 +86,15 @@ struct EntranceAnswer {
         let ease = SongCues.share(dt, bars * barSeconds)
         share += (target - share) * ease
         if share < 1e-4 && target == 0 { share = 0 }
+        func follow(_ level: inout Float, _ leads: Bool, in bars: Float) {
+            let target = leads ? lever : 0
+            level +=
+                (target - level)
+                * SongCues.share(dt, (target > level ? bars : Self.outBars) * barSeconds)
+            if level < 1e-4 && target == 0 { level = 0 }
+        }
+        follow(&broad, lead?.family.isBroad == true, in: Self.broadEaseBars)
+        follow(&hats, lead?.family == .hats, in: Self.noteEaseBars)
         if let family {
             hue = KeyHue.glide(hue, toward: Self.hue(of: family, seed: seed), share: ease)
         }
@@ -92,8 +109,9 @@ struct EntranceAnswer {
         }
     }
 
-    /// Leans `direction`'s hue, lifts its notes or loosens and lights it by the share, and
-    /// the crowd's; sets the marker.
+    /// Leans `direction`'s hue and lifts its notes by the share, strengthens its flow by a broad
+    /// lead, opens its grain by the hats' or the crowd, the larger, and loosens it; sets the
+    /// marker.
     func apply(to direction: inout Direction) {
         direction.instrumentEntrance = max(share, crowd)
         if share > 0, let family {
@@ -104,18 +122,27 @@ struct EntranceAnswer {
                     (1 - lean) * sin(from) + lean * sin(to),
                     (1 - lean) * cos(from) + lean * cos(to)) / (2 * .pi)
             direction.baseHue = mixed - mixed.rounded(.down)
-            if family.isBroad {
-                direction.spread = min(direction.spread + Self.broadLoosen * share, 1)
-                direction.light *= 1 + Self.broadLight * share
-            } else if family == .hats {
+            if family == .hats {
                 direction.hatSparkle = min(direction.hatSparkle * (1 + Self.noteLift * share), 1)
             } else if family == .kick {
                 direction.kickWave = min(direction.kickWave * (1 + Self.noteLift * share), 1)
-            } else {
+            } else if !family.isBroad {
                 let lift = 1 + Self.noteLift * share
                 for lane in 0..<4 { direction.glints[4 * lane + 2] *= lift }
                 direction.melodyPath.w *= lift
             }
+        }
+        if broad > 0 {
+            direction.spread = min(direction.spread + Self.broadLoosen * broad, 1)
+            direction.light *= 1 + Self.broadLight * broad
+            direction.flowStrength = MomentAnswer.scaled(
+                direction.flowStrength, 1 + Self.broadFlow * broad, in: .flowStrength)
+        }
+        let grain = max(hats, crowd)
+        if grain > 0 {
+            direction.orchestrated[.separation] = MomentAnswer.scaled(
+                direction.orchestrated[.separation], 1 + Self.grainOpens * grain,
+                in: .separation)
         }
         guard crowd > 0 else { return }
         direction.spread = min(direction.spread + Self.crowdLoosen * crowd, 1)
