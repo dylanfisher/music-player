@@ -1674,6 +1674,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
      any deeper breath must keep `theLitShareHoldsOnACalmSignal`;
    - Breathe's beat clock locks late (its map has no steady beat; a vote needs 10 low onsets
      in 6 s);
+   - the drop lead-in's order, Moment Answer's stillness and the layers' drums-out noise change
+     only `swarmJitter`, and at Flock Order 1 `FlockOrder.lifted` sizes the noise by
+     `swarm.noise`, so the three don't reach the picture outside foam and cells looks (found
+     2026-12-22 by reading; fix it after the steer kernel work, which edits the same file);
    - Billie Jean's false kicks within 30 ms of a snare pass the low-led rule (ADR 0296);
    - a strip held on a panned snare, to decide whether Hits start on their side stays at 1
      (ADR 0444: the hat's and snare's lean shows in no strip yet).

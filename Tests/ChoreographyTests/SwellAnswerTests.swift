@@ -101,6 +101,10 @@ import Testing
         let peak = directed(at: 6, lever: 1)
         #expect(peak.swell > 0.5)
         #expect(peak.light > still.light * 1.1 && peak.light <= still.light * 1.2)
+        // The white edge falls in the swell's top third alone: the pad's peak just reaches it.
+        #expect(peak.whiteHot < still.whiteHot)
+        let half = directed(at: 6, lever: 0.5)
+        #expect(half.light > still.light && half.whiteHot == still.whiteHot)
         #expect(peak.saturation > still.saturation && peak.orbAttraction > still.orbAttraction)
         #expect(peak.focal.strength > 0.5 && peak.focal.width < FocalShell.softWidth)
         let after = directed(at: 14, lever: 1)
