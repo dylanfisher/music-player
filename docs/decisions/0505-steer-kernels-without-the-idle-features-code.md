@@ -28,8 +28,9 @@ older formations'. A group is idle only while its uniforms switch off every feat
   what can be left out: the hat and a macro-event stay in every kernel, and the sheets, the
   lattice and the fountain keep the whole kernel, or they moved by a unit in the last place.
 - **The whole kernel** spills less too: the notes', travelling kick's, shock's, order's and
-  comets' loops are not unrolled, and the snare's throw is read beside its light. The kick's wave
-  loops stay unrolled, since rolling them changes the rounding.
+  comets' loops are not unrolled, and the snare's throw is read beside its light. Nor are the
+  kick's wave loops, which does change the rounding: at 32,768 particles one step moves the worst
+  particle by 6e-8, and after 60 the median is under 1e-7 and a few in dense cells are 0.13 away.
 
 ## Alternatives considered
 

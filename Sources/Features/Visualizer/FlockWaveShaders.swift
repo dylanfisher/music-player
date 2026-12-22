@@ -33,6 +33,7 @@ enum FlockWaveShaders {
         // so it moves D in all; the acceleration is that speed's change as the front passes.
         static float4 wavePush(float3 p, constant FlockUniforms &u) {
             float4 push = 0.0;
+            #pragma clang loop unroll(disable)
             for (uint index = 0; index < \(drawn); index++) {
                 float4 center = u.kickWaves[2 * index];
                 float4 shape = u.kickWaves[2 * index + 1];
@@ -54,6 +55,7 @@ enum FlockWaveShaders {
         // the move's slope across the front, where it is positive.
         static float waveGlow(float3 p, constant FlockUniforms &u) {
             float glow = 0.0;
+            #pragma clang loop unroll(disable)
             for (uint index = 0; index < \(drawn); index++) {
                 float4 center = u.kickWaves[2 * index];
                 float4 shape = u.kickWaves[2 * index + 1];
