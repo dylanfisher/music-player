@@ -155,6 +155,7 @@ extension TuningValues {
             .replacing(", drumVerbs: 0.0,", with: ",")
             .replacing(", swimmerShowing: 0.0,", with: ",")
             .replacing(", wider: 0.0,", with: ",")
+            .replacing(", cellSplit: no split,", with: ",")
             .replacing(", breakIntensity: 0.0,", with: ",")
             .replacing(", escapeStrands: no strands,", with: ",")
             .replacing(", edgePatches: 0.0, edgePatchSeed: 0,", with: ",")
@@ -187,6 +188,7 @@ extension TuningValues {
         base[.edgeHold] = 0
         base[.drumVerbs] = 0
         base[.swimmerShowings] = 0
+        base[.cellSplit] = 0
         base[.breakIntensity] = 0
         base[.escapeStrands] = 0
         base[.edgePatches] = 0

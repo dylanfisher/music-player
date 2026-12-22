@@ -63,7 +63,7 @@ package struct Director {
     var focalShell = FocalShell(), entranceAnswer = EntranceAnswer(), breaks = BreakIntensity()
     var rise = Eased(0), swimmerShowing = SwimmerShowing(), escapeStrands = EscapeStrands()
     /// The build's rise given way to all but a field takeover (ADR 0358).
-    var wound = Eased(0), tracerShowing = TracerShowing()
+    var wound = Eased(0), tracerShowing = TracerShowing(), cellSplit = CellSplit()
     var release = BuildRelease()
     var pulsePeriod = PulsePeriod()
     /// The key, timbre and layers' color (ADR 0258).

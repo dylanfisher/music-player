@@ -150,6 +150,7 @@ extension Director {
         stepBreaks(&direction, features, at: position, base, dt)
         stepEdgeHold(&direction, at: position, base, dt)
         stepEdgePatches(&direction, features, at: position, base, dt)
+        stepCellSplit(&direction, at: position, base, dt)
         stepSwimmerShowing(&direction, at: position, base, dt)
         stepEscapeStrands(&direction, at: position, base, dt)
         stepRiftPunches(&direction, base, dt)

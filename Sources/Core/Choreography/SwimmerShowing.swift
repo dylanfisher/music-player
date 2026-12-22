@@ -96,11 +96,14 @@ struct SwimmerShowing {
 
     /// `swimmers` and `body` taken toward a swimmer showing by the share: the swimmers' share
     /// toward the whole flock, the floor's nearer framing let go and its fill toward
-    /// `wideFill`.
+    /// `wideFill`. `released` is the share of the cloud a split body hands over
+    /// (`CellSplit`, ADR 0509), on top of the showing's.
     func apply(
-        to swimmers: inout Swimmers.Frame, _ body: inout FormBody.Frame, awake: Float = 1
+        to swimmers: inout Swimmers.Frame, _ body: inout FormBody.Frame, awake: Float = 1,
+        released: Float = 0
     ) {
-        let share = self.share(awake: awake)
+        var share = self.share(awake: awake)
+        if released > 0 { share += (1 - share) * min(released, 1) }
         guard share > 0 else { return }
         swimmers.share += (1 - min(swimmers.share, 1)) * share
         body.nearer *= 1 - share
@@ -126,7 +129,9 @@ extension Director {
                 partHardness: part.hardness(of: shown.hardness)),
             lever: lever, beat: clock.beatSeconds, dt: dt)
         let awake = 1 - sleep.depth
-        swimmerShowing.apply(to: &direction.swimmers, &direction.body, awake: awake)
+        swimmerShowing.apply(
+            to: &direction.swimmers, &direction.body, awake: awake,
+            released: direction.cellSplit.released * base.float(.swimmers))
         direction.swimmerShowing = swimmerShowing.share(awake: awake)
     }
 }

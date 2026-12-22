@@ -279,8 +279,9 @@ import Testing
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both. The new levers'
         // default of 1 (ADR 0483) adds no row: the director moves its rows at any default.
-        // Snare Barrage's marker adds one (ADR 0501), and Echo Answer's (ADR 0506).
-        #expect(moved.count == 62 + ParameterOrchestrator.specs.count)
+        // Snare Barrage's marker adds one (ADR 0501), and Echo Answer's (ADR 0506),
+        // and Cell Split's (ADR 0509).
+        #expect(moved.count == 63 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -321,7 +322,8 @@ import Testing
             // edge but in a hard part at 125 BPM and up, which these maps may lack (ADR 0491).
             // A tracer showing comes on a tenth to a quarter of looks, so a run may have none
             // (ADR 0500). The snare's barrage needs a heard snare (ADR 0501), and an echo a
-            // delay, which the pattern hasn't (ADR 0506).
+            // delay, which the pattern hasn't (ADR 0506). A body splits on some of the looks that
+            // have one, so a run may have none (ADR 0509).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
                 && tune != .boundOutline && tune != .pulseAnswer && tune != .acidRise
@@ -332,7 +334,7 @@ import Testing
                 && !(!mapped && tune == .edgeHold)
                 && tune != .drumVerbs
                 && tune != .breakIntensity && tune != .edgePatches && tune != .tracerShowings
-                && tune != .snareBarrage && tune != .echoAnswer
+                && tune != .snareBarrage && tune != .echoAnswer && tune != .cellSplit
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

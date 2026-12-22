@@ -107,6 +107,11 @@ extension Tune {
                 + "soft parts: they take most or all of the flock from the cloud, and the camera "
                 + "stands back so their flocking reads. It eases in and out with the look; 0 "
                 + "leaves each look's swimmers as drawn."
+        case .cellSplit:
+            "How often, and how hard, a look of cells or another compact body pulls itself into "
+                + "two and then a few uneven pieces over 8 to 32 bars, likelier on soft, "
+                + "repeating parts and long mingles. The smallest pieces swim off as swimmers, "
+                + "and about half the time the pieces gather back; 0 leaves the body whole."
         case .breakIntensity:
             "How far a dense stretch of drums (snares, rolls and fills, with or without a "
                 + "steady kick) is answered as a drop: over a threshold each track draws, the "

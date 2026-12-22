@@ -195,6 +195,8 @@ package struct Direction: Equatable {
     var drumVerbs: Float = 0
     /// How far the showing is a swimmer showing now (ADR 0488), 0 for none.
     var swimmerShowing: Float = 0
+    /// The body dividing now (ADR 0509), none at Cell Split 0.
+    package var cellSplit = CellSplit.Frame()
     /// The break's density now (ADR 0489), times Break Intensity.
     var breakIntensity: Float = 0
     /// The strands escaping far out now (ADR 0490), each weight 0 for none.
@@ -352,6 +354,7 @@ package struct Direction: Equatable {
         case .edgeHold: edgeHold
         case .drumVerbs: drumVerbs
         case .swimmerShowings: swimmerShowing
+        case .cellSplit: cellSplit.amount
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight
         case .edgePatches: edgePatches
