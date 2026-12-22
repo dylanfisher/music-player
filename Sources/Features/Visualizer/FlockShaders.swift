@@ -377,9 +377,9 @@ enum FlockShaders {
             return radial * outward + around * cross(orb.axis.xyz, outward);
         }
 
-        // `orbAcceleration` in a mingle (ADR 0281), its attraction scaled by `own.x` and its
-        // spin by `own.y`, for the particle's side. A kernel without the mingle's code keeps
-        // `orbAcceleration` itself, so its sums stay as they were.
+        // What a mingle (ADR 0281) adds to `orbAcceleration` with its attraction scaled by
+        // `own.x` and its spin by `own.y`, for the particle's side: 0 where both are 1, so the
+        // pull read from the cells doesn't jump as a mingle starts or ends (ADR 0510).
         static float3 orbMingled(float3 p, Orb orb, constant FlockUniforms &u, float2 own) {
             float3 offset = p - orb.center.xyz;
             float distance = length(offset);
@@ -388,13 +388,9 @@ enum FlockShaders {
             float x = distance / orb.center.w;
             float shell = u.orbShape.x;
             float spread = x / u.orbShape.y;
-            float falloff = exp(-spread * spread);
-            float strength = orb.axis.w;
-            float kickSpread = x / (2.0 * shell * (1.0 + 0.5 * u.order.z));
-            float radial = strength * (u.orbForce.y * max(shell - x, 0.0)
-                                       - own.x * u.orbForce.x * max(x - shell, 0.0)) * falloff
-                + u.orbForce.w * kickAt(distance, orb, u) * exp(-kickSpread * kickSpread);
-            float around = strength * own.y * u.orbForce.z * min(x / shell, 1.0) * falloff;
+            float strength = orb.axis.w * exp(-spread * spread);
+            float radial = strength * (1.0 - own.x) * u.orbForce.x * max(x - shell, 0.0);
+            float around = strength * (own.y - 1.0) * u.orbForce.z * min(x / shell, 1.0);
             return radial * outward + around * cross(orb.axis.xyz, outward);
         }
 
@@ -785,7 +781,7 @@ enum FlockShaders {
             // The planets' pull gives way where a cell is already past its settling density, so
             // it gathers a sparse haze into rings without crushing it onto the orbs.
             float orbitRoom = u.orbit.x > 0.0 ? 1.0 - smoothstep(settle, 2.0 * settle, density) : 0.0;
-            if (!mingling(u)) steered += slowAt(cellAt, cellPull, u);
+            steered += slowAt(cellAt, cellPull, u);
             for (uint orb = 0; (mingling(u) || u.orbit.x > 0.0) && orb < uint(u.orbShape.z);
                  orb++) {
                 if (mingling(u)) steered += orbMingled(q, orbs[orb], u, own.forces.wy);

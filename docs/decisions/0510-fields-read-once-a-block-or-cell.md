@@ -31,8 +31,8 @@ is a function of the place alone and there are eight particles a grid cell.
 the same code as the last pass, so the count reads the light as before.
 
 **The flow, the orbs' pull and their hue are worked out once a grid cell** (`CellForces`), before
-the steer, which reads each with one sample. A mingle, the planets' gravity and the swimmers, whose
-pull depends on the particle, keep their loops.
+the steer, which reads each with one sample. A mingle adds only what it changes for a particle, so
+the pull doesn't jump as it starts; the planets' gravity and the swimmers keep their loops.
 
 **Edge Patches and Bound Outline run as one kernel where both run**, no rift or split between, to
 the bit; where one lever is at 0 the other's own kernel runs.
