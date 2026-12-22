@@ -213,6 +213,8 @@ package struct Direction: Equatable {
     /// Whether the break is building (to 1) or falling away (to -1) now, eased (ADR 0501),
     /// times Break Intensity.
     var fillSlope: Float = 0
+    /// Echo Answer's share now (ADR 0506), its last repeat's size, fading.
+    var echo: Float = 0
     /// The pulse's period in beats (ADR 0429), which the breath, the director's low pulse on
     /// the grid and the light pump on a heard kick follow; for the snapshots and the tests.
     var pulsePeriod = 1
@@ -355,6 +357,7 @@ package struct Direction: Equatable {
         case .edgePatches: edgePatches
         case .tracerShowings: tracerShowing.share
         case .snareBarrage: snareBarrage.share
+        case .echoAnswer: echo
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

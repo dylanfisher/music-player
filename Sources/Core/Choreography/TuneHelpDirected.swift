@@ -222,6 +222,10 @@ extension Tune {
         case .calmLightCeiling:
             "The most a calm track's light is raised, in stops, its own lift and that of a "
                 + "frame pushed wide or short of its lit share together."
+        case .echoAnswer:
+            "When a delay repeats a snare, a tom, a clap or a hat, each repeat gives its hit's "
+                + "push or sparkle again, smaller as it fades and on another part of the body. "
+                + "0 answers a repeat as a hit of its own, where it is heard as one."
         default: preconditionFailure("\(self) has its help in `help`")
         }
     }

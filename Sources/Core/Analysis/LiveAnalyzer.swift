@@ -52,6 +52,9 @@ public struct LiveFeatures: Sendable, Equatable {
     /// The drums' hits in the hops of the last call to add samples, each the strongest of its
     /// kind with its confidence (ADR 0261).
     package var drums: DrumReading = .none
+    /// A delay on the mids and highs, with a repeat struck in the hops of the last call to add
+    /// samples (ADR 0506).
+    package var echo: EchoReading = .none
 
     public init(
         bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool,
@@ -125,6 +128,7 @@ package final class LiveAnalyzer {
     private var sweepTracker = SweepTracker(rateHz: 44_100)
     private var drumTracker = DrumTracker(rateHz: 44_100)
     private var tomClapTracker = TomClapTracker(rateHz: 44_100)
+    private var echoTracker = EchoTracker(hopSeconds: Double(hopSamples) / 44_100)
     private var window = [Float](repeating: 0, count: points)
     private var leftWindow = [Float](repeating: 0, count: points)
     private var rightWindow = [Float](repeating: 0, count: points)
@@ -177,6 +181,9 @@ package final class LiveAnalyzer {
     /// Whether the melody, sweep and drum trackers run (ADR 0261): the live path reads them,
     /// the song's map the drums' alone.
     private let runsTrackers: Bool
+    /// Whether the echoes are read: live, where the director answers them, and not by the
+    /// map's pass, which stores none.
+    private let readsEchoes: Bool
     /// Whether the hats and the drums read the percussive part of the spectrum (ADR 0463),
     /// `SpectrumSplit.delayFrames` hops late, as the map's pass may ask; live, never.
     private let splitsDrums: Bool
@@ -199,6 +206,7 @@ package final class LiveAnalyzer {
         splitsVoice: Bool = VoiceHold.onTheMix
     ) {
         runsTrackers = trackers
+        readsEchoes = trackers && tracksNotes
         self.splitsDrums = splitsDrums
         self.splitsVoice = splitsVoice
         guard trackers, tracksNotes else { return }
@@ -219,6 +227,7 @@ package final class LiveAnalyzer {
         }
         isStereoInput = false
         features.drums = .none
+        features.echo.heard = nil
         push(samples.count) { target, offset, count in
             target.update(from: samples.baseAddress! + offset, count: count)
         }
@@ -235,6 +244,7 @@ package final class LiveAnalyzer {
         if sampleRateHz != rateHz { configure(sampleRateHz) }
         isStereoInput = true
         features.drums = .none
+        features.echo.heard = nil
         var offset = 0
         let total = left.count
         var half: Float = 0.5
@@ -370,6 +380,7 @@ package final class LiveAnalyzer {
         sweepTracker = SweepTracker(rateHz: rate)
         drumTracker = DrumTracker(rateHz: rate)
         tomClapTracker = TomClapTracker(rateHz: rate)
+        echoTracker = EchoTracker(hopSeconds: Double(Self.hopSamples) / rate)
         drumSplit =
             splitsDrums
             ? SpectrumSplit(
@@ -423,8 +434,17 @@ package final class LiveAnalyzer {
             }
         }
         previousRaw = raw
+        var upper = SIMD16<Float>.zero
         for band in 0..<Self.bandCount {
-            raw[band] = Self.scaled(bandPower(band, in: power, window: window) / fft.fullScalePower)
+            let share = bandPower(band, in: power, window: window) / fft.fullScalePower
+            raw[band] = Self.scaled(share)
+            if band >= Self.groups[1].lowerBound { upper[band] = share }
+        }
+        if readsEchoes {
+            // A repeat is held until the caller reads, as the drums' hits are.
+            let held = features.echo.heard
+            features.echo = echoTracker.advance(power: upper)
+            if features.echo.heard == nil { features.echo.heard = held }
         }
         var meanSquare: Float = 0
         vDSP_measqv(window, 1, &meanSquare, vDSP_Length(Self.points))

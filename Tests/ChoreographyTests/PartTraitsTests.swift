@@ -131,8 +131,8 @@ extension TuningValues {
     /// (ADR 0484) and the drums' verbs (ADR 0487), the swimmer showing and its wider floor
     /// (ADR 0488), the break's density (ADR 0489), the escaping strands (ADR 0490), the
     /// edge's patches (ADR 0491), the mingle's patches (ADR 0495), the swimmers in music
-    /// (ADR 0497), the rift punches (ADR 0499), the tracer showing (ADR 0500) and a note's chain
-    /// (ADR 0460) left out while they are 0, so a run with them off spells what it did before
+    /// (ADR 0497), the rift punches (ADR 0499), the tracer showing (ADR 0500), a note's chain
+    /// (ADR 0460) and the echoes (ADR 0506) left out while they are 0, so a run with them off spells what it did before
     /// they were added.
     static func text(of direction: Direction) -> String {
         String(describing: direction).replacing(/Set\(\[([^\]]*)\]\)/) { match in
@@ -163,6 +163,7 @@ extension TuningValues {
             .replacing(", tracerShowing: no tracer showing,", with: ",")
             .replacing(", snareBarrage: no barrage,", with: ",")
             .replacing(", fillSlope: 0.0,", with: ",")
+            .replacing(", echo: 0.0,", with: ",")
             // Local Order as the mood sets it reaches nothing under Flock Order at 0 (ADR 0469).
             .replacing(/, localOrder: [-0-9.e]+/, with: "")
             // The swimmers' shapes' seed reaches nothing under Swimmers Join at 0 (ADR 0478).
@@ -197,6 +198,7 @@ extension TuningValues {
         base[.tracerShowings] = 0
         base[.snareBarrage] = 0
         base[.praisedLeanings] = 0
+        base[.echoAnswer] = 0
         for map in [Self.hard.map, nil] {
             let frames = DirectorTests.run(
                 seconds: 90, base: base, director: Director(seed: 5), map: map,

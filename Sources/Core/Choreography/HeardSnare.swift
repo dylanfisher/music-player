@@ -34,6 +34,8 @@ struct HeardSnare {
     var verbs = DrumVerbs()
     /// The barrage of comets at a peak (ADR 0501), kept here for the same reason.
     var barrage = SnareBarrage()
+    /// The repeats of a delay (ADR 0506), kept here for the same reason.
+    var echo = EchoAnswer()
 
     /// The sense of the sweep a snare in `drums` starts, 1 or -1, nil for no snare heard.
     mutating func step(drums: DrumReading, dt: Float) -> Float? {
@@ -76,7 +78,10 @@ extension Director {
         stepHitTravel(&direction, beat: beat, base: base)
         stepSelfHold(&direction, base: base)
         stepPopulations(&direction, base: base)
-        let drums = features.isTapped ? features.drums : .none
+        let drums = heardSnare.echo.hear(
+            features.isTapped ? features.echo : .none,
+            drums: features.isTapped ? features.drums : .none, lever: base.float(.echoAnswer),
+            dt: dt)
         heardSnare.spray.follow(seed: trackSeed, changes: looks.changes)
         direction.snareSpray = heardSnare.spray.draw
         heardSnare.target.follow(seed: trackSeed, changes: looks.changes)

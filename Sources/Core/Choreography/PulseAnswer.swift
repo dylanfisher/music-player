@@ -100,7 +100,8 @@ extension Director {
     /// eases them, since a crash is judged on its onset, and the map's moments
     /// (`MomentAnswer`), the turns inside a section (`TurnAnswer`) and the instruments coming
     /// in (`EntranceAnswer`), and the snare's barrage (`SnareBarrage`) before the budget, which
-    /// lets the snare lead it.
+    /// lets the snare lead it, and a delay's repeats (`EchoAnswer`) after it and the drums'
+    /// verbs, since a repeat is its hit's own answer.
     @inline(never) mutating func stepAnswers(
         _ direction: inout Direction, _ features: LiveFeatures, _ live: LiveFeatures,
         at position: Double?,
@@ -144,6 +145,7 @@ extension Director {
         stepSnareBarrage(&direction, features, at: position, base, dt)
         stepBudget(&direction, at: position, base, dt)
         stepDrumVerbs(&direction, dt)
+        stepEchoes(&direction)
         stepTracerShowing(&direction, base, dt)
     }
 }
