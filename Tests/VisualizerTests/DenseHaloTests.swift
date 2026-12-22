@@ -61,7 +61,8 @@ struct DenseHaloTests {
                                 uint2 at [[thread_position_in_grid]]) {
             float4 lights;
             for (uint near = 0; near < 4u; near++) {
-                float3 light = scene.read(at * blockSide + blockPoints[near]).rgb;
+                float3 light = scene.read(
+                    blockPoint(at, near, uint2(scene.get_width(), scene.get_height()) - 1u)).rgb;
                 lights[near] = max(light.r, max(light.g, light.b));
             }
             blocks.write(half4(blockFigures(lights, 0.0), 0.0h, 0.0h), at);

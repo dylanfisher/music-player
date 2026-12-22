@@ -554,6 +554,113 @@ import Testing
         }
     }
 
+    /// As above in the lines' tiles, where the light around is taken once a block of pixels
+    /// (`LookAround`): on a frame whose last blocks lie part over its edge, a hit over the whole
+    /// frame is held whole at every edge and corner, and a struck pixel alone in the dark is not
+    /// held. Fails with a block's points off the frame counted (`blockPoint` without its `min`),
+    /// or with the ring's points off it (`ringOf` without its `continue`).
+    @Test func aWholeFrameHitIsHeldToItsEdgesInTheTiles() throws {
+        let (width, height) = (398, 302)
+        let pixels: [SIMD2<Float>] = [
+            SIMD2(200.5, 150.5), SIMD2(0.5, 150.5), SIMD2(397.5, 150.5), SIMD2(200.5, 0.5),
+            SIMD2(200.5, 301.5), SIMD2(0.5, 0.5), SIMD2(397.5, 301.5), SIMD2(2.5, 299.5),
+        ]
+        for accent in [Float(2), .infinity] {
+            let held = try Self.heldInTiles(
+                (width, height), at: pixels, accent: { _, _ in accent })
+            #expect(held.allSatisfy { $0.held == 1 }, "\(held) with \(accent)")
+            #expect(
+                held.allSatisfy { abs($0.around / min(accent, 60000) - 1) < 1e-3 },
+                "\(held) with \(accent)")
+        }
+        let spark = try Self.heldInTiles(
+            (width, height), at: pixels, accent: { x, y in x == 200 && y == 150 ? 2 : 0 })
+        #expect(spark[0].held == 0, "\(spark)")
+    }
+
+    /// The accent light `lookAround` finds round each of `pixels` and how far `accentHeld` holds
+    /// them by it, over a frame of `size` drawn in the tiles with `accent` in its alpha.
+    static func heldInTiles(
+        _ size: (width: Int, height: Int), at pixels: [SIMD2<Float>],
+        accent: (Int, Int) -> Float
+    ) throws -> [(held: Float, around: Float)] {
+        let device = try FlockRenderer.systemDevice()
+        let probe = """
+            kernel void probeAccentBlocks(texture2d<float, access::read> scene [[texture(0)]],
+                                          texture2d<half, access::write> blocks [[texture(1)]],
+                                          uint2 at [[thread_position_in_grid]]) {
+                uint2 last = uint2(scene.get_width(), scene.get_height()) - 1u;
+                float4 accents;
+                for (uint near = 0; near < 4u; near++)
+                    accents[near] = scene.read(blockPoint(at, near, last)).a;
+                blocks.write(half4(blockFigures(float4(0.0), accents), 0.0h, 0.0h), at);
+            }
+            kernel void probeTiledHeld(texture2d<float, access::sample> scene [[texture(0)]],
+                                       texture2d<float, access::sample> looked [[texture(2)]],
+                                       constant float2 *pixels [[buffer(0)]],
+                                       device float2 *out [[buffer(1)]],
+                                       constant FlockUniforms &u [[buffer(2)]],
+                                       uint2 at [[thread_position_in_grid]]) {
+                float2 pixel = pixels[at.x];
+                float around = lookedAt(looked, pixel).y;
+                float own = scene.read(uint2(pixel)).a;
+                out[at.x] = float2(accentHeld(own, around, pixel, scene, u), around);
+            }
+            """
+        let library = try device.makeLibrary(
+            source: FlockShaders.tileSource + probe,
+            options: FlockPipelines.compileOptions(accents: true))
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba32Float, width: size.width, height: size.height, mipmapped: false)
+        descriptor.storageMode = .shared
+        descriptor.usage = .shaderRead
+        let scene = try #require(device.makeTexture(descriptor: descriptor))
+        let texels = (0..<size.width * size.height).map {
+            SIMD4<Float>(1, 1, 1, accent($0 % size.width, $0 / size.width))
+        }
+        scene.replace(
+            region: MTLRegionMake2D(0, 0, size.width, size.height), mipmapLevel: 0,
+            withBytes: texels, bytesPerRow: size.width * MemoryLayout<SIMD4<Float>>.stride)
+        descriptor.pixelFormat = .rg16Float
+        descriptor.width = (size.width + LookAround.side - 1) / LookAround.side
+        descriptor.height = (size.height + LookAround.side - 1) / LookAround.side
+        descriptor.usage = [.shaderRead, .shaderWrite]
+        let blocks = try #require(device.makeTexture(descriptor: descriptor))
+        let looked = try #require(device.makeTexture(descriptor: descriptor))
+        var uniforms = try FlockRenderer(device: device, particleCount: 64).makeUniforms(
+            FlockRendererTests.quiet, dt: 0, headroom: 8, width: size.width, height: size.height)
+        uniforms.raster = SIMD4(1, 0, 0.1, 0)
+        uniforms.tone.z = 1
+        let output = try #require(
+            device.makeBuffer(length: pixels.count * 8, options: .storageModeShared))
+        let queue = try #require(device.makeCommandQueue())
+        let commands = try #require(queue.makeCommandBuffer())
+        let grid = MTLSize(width: blocks.width, height: blocks.height, depth: 1)
+        for (name, threads) in [
+            ("probeAccentBlocks", grid), ("lookAround", grid),
+            ("probeTiledHeld", MTLSize(width: pixels.count, height: 1, depth: 1)),
+        ] {
+            let encoder = try #require(commands.makeComputeCommandEncoder())
+            encoder.setComputePipelineState(
+                try device.makeComputePipelineState(
+                    function: FlockRenderer.function(name, in: library)))
+            encoder.setTexture(scene, index: 0)
+            encoder.setTexture(blocks, index: 1)
+            encoder.setTexture(looked, index: 2)
+            encoder.setBytes(
+                pixels, length: pixels.count * MemoryLayout<SIMD2<Float>>.stride, index: 0)
+            encoder.setBuffer(output, offset: 0, index: 1)
+            encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+            encoder.dispatchThreadgroups(
+                threads, threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
+            encoder.endEncoding()
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        let read = output.contents().bindMemory(to: SIMD2<Float>.self, capacity: pixels.count)
+        return (0..<pixels.count).map { (read[$0].x, read[$0].y) }
+    }
+
     /// Drawn at headroom 1, a frame with struck particles is the same to the bit whether the
     /// accents were drawn into the scene's alpha, for a second tone at 8, or not: the
     /// accents' draw pipelines leave the color as it was and the SDR tone reads no alpha. In

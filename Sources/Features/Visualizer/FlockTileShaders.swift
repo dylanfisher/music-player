@@ -575,7 +575,7 @@ extension FlockShaders {
                 float4 lights;
                 float4 accents = 0.0;
                 for (uint near = 0; near < 4u; near++) {
-                    uint2 at = block * blockSide + blockPoints[near];
+                    uint2 at = blockPoint(block, near, size - 1u - tile * tileSide);
                     uint pixel = at.y * tileSide + at.x;
                     uint brightest = 0u;
                     for (uint plane = 0; plane < 3u; plane++) {

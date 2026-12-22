@@ -16,6 +16,12 @@ enum LookAround {
         // sixteen cost the raster twice as much, and the rings average many blocks.
         constant uint2 blockPoints[4] = {uint2(2, 0), uint2(0, 1), uint2(3, 2), uint2(1, 3)};
 
+        // The pixel of point `near` of `block`, no further than `last`, the frame's last pixel:
+        // a block over the frame's edge would count pixels nothing is drawn in.
+        static uint2 blockPoint(uint2 block, uint near, uint2 last) {
+            return min(block * blockSide + blockPoints[near], last);
+        }
+
         // A block's figures from the brightest channels `lights` of its points and their
         // accent light: the mean accent light, and the mean light less a share of the mean
         // distance from it, so a few bright pixels of noise count for less than an area's

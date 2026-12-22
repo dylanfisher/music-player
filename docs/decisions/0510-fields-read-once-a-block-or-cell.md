@@ -18,8 +18,8 @@ is a function of the place alone and there are eight particles a grid cell.
 **The rings are taken once a block of 4 by 4 pixels, and read smoothly between blocks**
 (`LookAround`), where the lines are drawn in tiles.
 
-- The tiles' raster leaves each block's light and accent light, from four of its pixels, one in
-  each row and column. All sixteen cost the raster twice as much and changed little.
+- The tiles' raster leaves each block's light and accent light, from four of its pixels (all
+  sixteen cost it twice as much), none past the frame's edge, where nothing is drawn.
 - A block's light is its mean less half the mean distance from it. The old ring's dimmer four of
   eight single pixels fell under the area's mean where the flock is noisy; with this share the
   densest pixels of `denseLightReachesTheTonePass` come down by 7.2 in all, and were 6.8.
@@ -31,30 +31,30 @@ is a function of the place alone and there are eight particles a grid cell.
 the same code as the last pass, so the count reads the light as before.
 
 **The flow, the orbs' pull and their hue are worked out once a grid cell** (`CellForces`), before
-the steer, which reads each with one sample. A mingle, which changes the pull by the particle,
-and the planets' gravity, which reads its velocity, keep their loops, as do the swimmers.
+the steer, which reads each with one sample. A mingle, the planets' gravity and the swimmers, whose
+pull depends on the particle, keep their loops.
 
-**Edge Patches and Bound Outline run as one kernel where both run**, no rift or split between: each
-loads and stores the whole flock. The result is the two passes', to the bit, and where one lever
-is at 0 the other's own kernel runs.
+**Edge Patches and Bound Outline run as one kernel where both run**, no rift or split between, to
+the bit; where one lever is at 0 the other's own kernel runs.
 
-Tried and dropped: four points instead of eight, for each pixel (0.25 to 0.5 ms, less than this
-saves, and a coarser measure); one looped copy of the tone for the count (0.05 ms slower); the
-counted pixels written to a texture of their own by the raster (the count 0.05 ms faster, the
-raster 0.2 slower); the density gradient's two slices read as one 3D sample (within the noise).
+Tried and dropped: four points instead of eight for each pixel (saves less, and is coarser); one
+looped copy of the tone for the count (slower); the counted pixels written by the raster (slower).
 
 ## Consequences
 
-- The last pass takes 0.6 ms; the new passes, `whites` and the tiles' `around`, 0.4. The frame's
-  mean and 95th percentile fall by 0.4 and 0.55 ms on the sphere, 0.75 and 0.85 in the cells, and
-  0.2 and 0.25 on calm music.
-- On the sphere, 1.5% of the pixels move by more than 0.01; in the cells 0.8%. The particles
-  don't change. With Dense Light at 0 a screen at headroom 1 draws what it did, to the bit; past
-  that the accents' hold still reads its ring from the blocks.
-- Two textures a sixteenth of the frame's size, 4 bytes a pixel: 4 MB at 3456 by 2234.
-- The cells' pass takes 0.05 ms. With the two passes run as one, the frame's mean and 95th
-  percentile fall by a further 0.6 and 0.4 ms on the sphere, 0.55 and 0.4 in the cells, and 0.35
-  and 0.35 on calm music. The sphere's steer kernel no longer spills.
+- GPU mean / p95 ms, both sides in one job, and the mean over two baselines: the plan's recorded
+  one, which stands, and its commit 69f676f9 measured again (6.98, 6.69 and 6.06).
+
+  | Row | Before | After | Over recorded | Over re-measured |
+  |---|---|---|---|---|
+  | sphere | 11.00 / 12.38 | 10.26 / 11.81 | 1.64 | 1.47 |
+  | cells | 9.82 / 10.48 | 8.43 / 9.32 | 1.48 | 1.26 |
+  | calm | 7.95 / 8.25 | 7.40 / 7.71 | 1.25 | 1.22 |
+
+- **Rule 2 has one exception**: at headroom above 1, Dense Light at 0 is no longer the old picture
+  to the bit, as the accents' hold reads the blocks: the owner accepted small differences for a
+  cheaper version on 2026-12-22. At its default 1.5% of the sphere's pixels move by over 0.01.
+- Two textures a sixteenth of the frame's pixels, 4 bytes each: 4 MB at 3456 by 2234.
 - Read from the cells, the flow and the hue are within 0.3% of the particle's own, the pull
   within 5%, most of it by an orb's core (`CellForcesTests`). From one start, places differ by
   2e-6 of the flock's radius (rms) after a step and 3e-4 after 60.

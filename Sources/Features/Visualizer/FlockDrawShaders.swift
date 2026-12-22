@@ -523,6 +523,13 @@ extension FlockShaders {
             return accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held);
         }
 
+        // What `lookAround` wrote around `pixel` of the frame.
+        static float2 lookedAt(texture2d<float, access::sample> looked, float2 pixel) {
+            constexpr sampler smoothly(coord::normalized, filter::linear, address::clamp_to_edge);
+            float2 blocks = float2(looked.get_width(), looked.get_height());
+            return looked.sample(smoothly, pixel / (blocks * \(LookAround.side).0), level(0.0)).rg;
+        }
+
         // The scene, the orbs' cores, halos and onset bursts added, and
         // the light mapped to the display: unchanged up to the knee, then a curve with slope 1
         // at the knee that nears the headroom and never passes it. It scales by the brightest
@@ -626,10 +633,7 @@ extension FlockShaders {
             // What lies around the pixel in the tiles (`lookAround`).
             float2 tiledAround = float2(0.0);
             if (u.raster.x > 0.5) {
-                constexpr sampler smoothly(coord::normalized, filter::linear, address::clamp_to_edge);
-                tiledAround = looked.sample(
-                    smoothly, pixel / (float2(looked.get_width(), looked.get_height())
-                                     * \(LookAround.side).0), level(0.0)).rg;
+                tiledAround = lookedAt(looked, pixel);
             }
             // The light around a pixel over the knee, for Dense Light (ADR 0285).
             float around = 0.0;
