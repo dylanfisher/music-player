@@ -9,12 +9,12 @@ import Foundation
 /// Each change is on the bar nearest it. One that stands under `leastStanding` over the
 /// track's own level of its family, as an instrument heard all through dips and comes back,
 /// is none. The acid line comes in where the map's course of it is first present (ADR 0496),
-/// a whole entrance. Read when a plan is laid, from the stored map. Values in, values out.
+/// a whole entrance, and the hats where theirs is (ADR 0504), a half one. Read when a plan is laid, from the stored map. Values in, values out.
 enum InstrumentEntrances {
     enum Family: String, CaseIterable, Equatable {
-        case keys, strings, horns, guitars, synth, crowd, acid
+        case keys, strings, horns, guitars, synth, crowd, acid, hats
 
-        /// The labels it is the most of; none for the acid line, read from its course.
+        /// The labels it is the most of; none for one read from the map's course of it.
         var labels: [String] {
             switch self {
             case .keys: SoundLabels.keys
@@ -23,7 +23,7 @@ enum InstrumentEntrances {
             case .guitars: SoundLabels.guitars
             case .synth: SoundLabels.synthesizer
             case .crowd: SoundLabels.crowd
-            case .acid: []
+            case .acid, .hats: []
             }
         }
 
@@ -63,6 +63,8 @@ enum InstrumentEntrances {
     /// The least, and a whole, standing over the track's level.
     static let leastStanding: Float = 0.1
     static let wholeStanding: Float = 0.4
+    /// The standing of the hats coming in: half an entrance.
+    static let hatStanding: Float = 0.2
 
     /// The entrances of `map`, in order; none with no bars, and none named with no names.
     static func entrances(in map: SongMap) -> [Entrance] {
@@ -83,16 +85,20 @@ enum InstrumentEntrances {
                     }
                 }
             } ?? []
-        let line = map.deep?.acid.flatMap { course in
-            course.present.first.map { stretch in
-                Entrance(
-                    seconds: nearest(stretch.startSeconds), family: .acid,
-                    exit: stretch.endSeconds < map.durationSeconds
-                        ? nearest(stretch.endSeconds) : nil,
-                    confidence: course.middle, standing: wholeStanding)
+        let coursed = [
+            (map.deep?.acid, Family.acid, wholeStanding), (map.deep?.hats, .hats, hatStanding),
+        ].compactMap { course, family, standing in
+            course.flatMap { course in
+                course.present.first.map { stretch in
+                    Entrance(
+                        seconds: nearest(stretch.startSeconds), family: family,
+                        exit: stretch.endSeconds < map.durationSeconds
+                            ? nearest(stretch.endSeconds) : nil,
+                        confidence: course.middle, standing: standing)
+                }
             }
         }
-        return (named + (line.map { [$0] } ?? []))
+        return (named + coursed)
             .filter { $0.standing >= leastStanding }
             .sorted { $0.seconds < $1.seconds }
     }

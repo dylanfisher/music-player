@@ -20,10 +20,6 @@ package struct ElementLayers {
     /// low pulse, with a bass under it, never falls far between kicks.
     static let kickWindow: Float = 2.5
     static let kicksNeeded = 3
-    /// The hi-hat rate, in hits a second, from which the hats are a layer: under the 2 a
-    /// second of offbeat hats at 120 BPM, which measured 2.0 on the tenth of PCB's "Delay
-    /// Offset" with hats, so offbeat hats count down to 105 BPM.
-    static let hatRate: Float = 1.75
     /// The low bands' mean, and the floor it keeps between kicks, from which a bass sounds.
     static let bassLevel: Float = 0.5
     static let bassFloor: Float = 0.4
@@ -74,7 +70,7 @@ package struct ElementLayers {
         // A mask, not an array, so a frame allocates nothing.
         let active = SIMD4<Float>(
             kickTimes.count >= Self.kicksNeeded ? 1 : 0,
-            features.accents.hiHatRate >= Self.hatRate ? 1 : 0,
+            features.accents.hiHatRate >= AccentFeatures.layerHatRate ? 1 : 0,
             low >= Self.bassLevel && lowFloor >= Self.bassFloor ? 1 : 0,
             max(
                 features.synth.motifConfidence, features.synth.acidResonance,

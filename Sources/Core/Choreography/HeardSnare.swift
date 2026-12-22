@@ -52,7 +52,8 @@ extension Director {
     /// flock: none within `CameraCuts.afterBurstBeats` of a burst or comet (rule 8), the kick's
     /// wave none within `AfterDrop.waveBeats` of a drop's burst (ADR 0413), and given way to a
     /// takeover, a macro-event, a field or a drop's move as the lead-in is. The sweep's way,
-    /// size and spread follow the look's spray (ADR 0430). The kick's forces are lifted after
+    /// size and spread follow the look's spray (ADR 0430). The sparkle is sized by how busy
+    /// the hats are against the track's own busiest (`HeardHat.size`). The kick's forces are lifted after
     /// a drop. Out of line, so `step`'s frame stays small.
     @inline(never)
     mutating func stepDrumWaves(
@@ -95,10 +96,14 @@ extension Director {
             (direction.snareTwist, direction.snareWay) = (thrown.sign * snareSize, thrown.way)
         }
         let hat = heardHat.step(drums: drums, dt: dt)
+        let hatSize = heardHat.size(
+            features.accents, course: wasPlanning ? plan?.map.deep?.hats : nil,
+            bar: Float(Self.barBeats) * beat, dt: dt)
         direction.hatSparkle =
             hat && !calmed
-            ? KickWave.size(
-                strength: base.float(.hatSparkle), kick: direction.kick, giveWay: giveWay)
+            ? hatSize
+                * KickWave.size(
+                    strength: base.float(.hatSparkle), kick: direction.kick, giveWay: giveWay)
             : 0
         direction.hatSparkleLight = HeardHat.share(
             hardCut: TrackCharacter.smooth(shown.hardness, LookDirector.hardCuts))

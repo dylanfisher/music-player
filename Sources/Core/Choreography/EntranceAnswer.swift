@@ -3,7 +3,8 @@ import Foundation
 /// Entrance Answer (ADR 0479): the flock answers an instrument coming in (`InstrumentEntrances`).
 /// For `leadBars`, or to its exit if sooner, the new instrument takes the lead: the base hue
 /// leans toward a hue of its family's, drawn from the track's seed, and the answer the
-/// director gives a lead's notes (the piano's glints, the melody's path) is lifted; strings
+/// director gives a lead's notes (the piano's glints, the melody's path) is lifted, or for the
+/// hats their sparkle (ADR 0504); strings
 /// and pads ease in over `broadEaseBars` and loosen and light the body a little instead. Its
 /// bar raises the director's swell, the one an arrival takes, by `SongPlan.lesserSize` times
 /// its size. A crowd or applause loosens and lightens the whole body a little for its
@@ -106,6 +107,8 @@ struct EntranceAnswer {
             if family.isBroad {
                 direction.spread = min(direction.spread + Self.broadLoosen * share, 1)
                 direction.light *= 1 + Self.broadLight * share
+            } else if family == .hats {
+                direction.hatSparkle = min(direction.hatSparkle * (1 + Self.noteLift * share), 1)
             } else {
                 let lift = 1 + Self.noteLift * share
                 for lane in 0..<4 { direction.glints[4 * lane + 2] *= lift }

@@ -12,6 +12,8 @@ import Foundation
 /// - Chord changes a bar set how often the color steps: moving harmony takes the contrast
 ///   palette more often and bends the hue further to the chord; static harmony holds it.
 /// - The loudness range scales how far the dynamic rows reach, within their ranges.
+/// - The mids' and the highs' own ranges (ADR 0504) are what their levels are taken against
+///   where they make the stirring finer and the streaks longer.
 /// Each is weighed by its confidence and the lever, eased over a bar (rule 4), and with no map
 /// eases back to none. At Arc Answer 0 nothing changes. Values in, values out.
 struct ArcAnswer {
@@ -59,6 +61,9 @@ struct ArcAnswer {
     private(set) var rough: Float = 0
     private(set) var harmony: Float = 0
     private(set) var range: Float = 0
+    /// The mid and the high bands' levels against the track's own ranges of them.
+    private(set) var mids = CourseScale()
+    private(set) var highs = CourseScale()
 
     /// Whether the arc holds the takeovers back now.
     var holdsBack: Bool { top < Self.takeoverTop }
@@ -117,6 +122,7 @@ struct ArcAnswer {
         lever = base.float(.arcAnswer)
         var aims = (top: Float(1), dwell: Float(1), rate: Float(1), rough: Float(0))
         var (harmonyAim, rangeAim) = (Float(0), Float(0))
+        var bands: (mids: LevelRange?, highs: LevelRange?) = (nil, nil)
         if lever > 0, base.isOn(.planFromMap), let map = plan?.map, let deep = map.deep,
             let reported
         {
@@ -130,6 +136,7 @@ struct ArcAnswer {
             aims.rough = lever * Self.roughness(deep)
             harmonyAim = lever * Self.motion(deep)
             rangeAim = lever * Self.width(deep)
+            bands = (deep.mids, deep.highs)
         }
         let share = SongCues.share(dt, Self.easeSeconds)
         func ease(_ value: inout Float, _ aim: Float) {
@@ -142,6 +149,8 @@ struct ArcAnswer {
         ease(&rough, aims.rough)
         ease(&harmony, harmonyAim)
         ease(&range, rangeAim)
+        mids.step(bands.mids, weight: lever, ease: share)
+        highs.step(bands.highs, weight: lever, ease: share)
         return leant(base)
     }
 
@@ -176,6 +185,19 @@ struct ArcAnswer {
             1)
         guard harmony != 0 else { return }
         direction.color.chordBend *= exp2(Self.bendReach * harmony)
+    }
+
+    /// The mean level of the mid and the high bands in `features`, 0 with nothing tapped, each
+    /// against the track's own range of it, its usual at a half, where the map has one.
+    func levels(_ features: LiveFeatures) -> (mids: Float, highs: Float) {
+        guard features.isTapped else { return (0, 0) }
+        func mean(_ bands: Range<Int>) -> Float {
+            var sum: Float = 0
+            for band in bands { sum += features.bands[band] }
+            return sum / Float(bands.count)
+        }
+        let (mid, high) = (mean(Orbs.groups[1]), mean(Orbs.groups[2]))
+        return (mids.mixed(mid, mids.centered(mid)), highs.mixed(high, highs.centered(high)))
     }
 
     // MARK: The cast

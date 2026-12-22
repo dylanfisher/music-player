@@ -583,8 +583,8 @@ struct FlockTrackTests {
                 "hats rate (hits a second) p10 %.2f p50 %.2f p90 %.2f; at %.1f or more %.0f%%\n",
             rates.dropFirst(rates.count / 10).first ?? 0,
             rates.dropFirst(rates.count / 2).first ?? 0,
-            rates.dropFirst(rates.count * 9 / 10).first ?? 0, ElementLayers.hatRate,
-            Float(settled.filter { $0.hatRate >= ElementLayers.hatRate }.count)
+            rates.dropFirst(rates.count * 9 / 10).first ?? 0, AccentFeatures.layerHatRate,
+            Float(settled.filter { $0.hatRate >= AccentFeatures.layerHatRate }.count)
                 / Float(max(settled.count, 1)) * 100)
         func spread(_ name: String, _ value: (Sample) -> Float) {
             let values = settled.map(value).sorted()

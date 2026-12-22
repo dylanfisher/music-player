@@ -12,8 +12,23 @@ struct HeardHat {
     /// The share of a sparkle's light a track that is not hard keeps; a hard one keeps it whole
     /// (ADR 0403), so a loud track that is not hard sparkles little. The jolt keeps its size.
     static let softShare: Float = 0.25
+    /// The share of its size a sparkle keeps where the hats are at the track's sparsest, whole
+    /// where they are at its busiest (ADR 0504); and the bars the course's scale eases over.
+    static let sparseShare: Float = 0.35
+    static let courseBars: Float = 1
 
     private var sinceHat = Float.infinity
+    /// The hats' rate against the map's course of it.
+    private(set) var scale = CourseScale()
+
+    /// Eases the scale toward the map's `course` of the hats, none without one, and returns
+    /// the share of its size a sparkle keeps at the rate `accents` hears: whole at the track's
+    /// busiest, `sparseShare` at its sparsest, and whole with no course.
+    mutating func size(_ accents: AccentFeatures, course: Course?, bar: Float, dt: Float) -> Float {
+        scale.step(course?.range, ease: SongCues.share(dt, Self.courseBars * bar))
+        let busy = scale.against(accents.hatShare)
+        return scale.mixed(1, Self.sparseShare + (1 - Self.sparseShare) * busy)
+    }
 
     /// The share of a sparkle's light at `hardCut`, 0 for a track not hard to 1 for a hard one
     /// (`LookDirector.hardCuts`).

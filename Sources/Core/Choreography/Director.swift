@@ -758,12 +758,7 @@ package struct Director {
         shown.calm += (traits.calm - shown.calm) * shownShare
         let shownCut = TrackCharacter.smooth(shown.hardness, LookDirector.hardCuts)
         afterDrop.step(dt: dt, beat: beat)
-        var mid: Float = 0
-        for band in Orbs.groups[1] { mid += features.bands[band] }
-        var high: Float = 0
-        for band in Orbs.groups[2] { high += features.bands[band] }
-        mids.target = tapped ? mid / Float(Orbs.groups[1].count) : 0
-        highs.target = tapped ? high / Float(Orbs.groups[2].count) : 0
+        (mids.target, highs.target) = arcAnswer.levels(features)
         mids.step(SongCues.share(dt, 1))
         highs.step(SongCues.share(dt, 1))
 
