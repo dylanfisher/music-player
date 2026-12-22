@@ -19,7 +19,7 @@ constants, one for each group of `SteerIdle`: the melody's, the drums', the rare
 older formations'. A group is idle only while its uniforms switch off every feature in it.
 
 - **Bound.** A rare feature on means the whole kernel, so each `SteerKernel` has eight lean
-  ones at most, and nine over the packed flock (ADR 0508). Each is compiled the first time a frame asks for it.
+  ones at most, nine over the packed flock (ADR 0508), each compiled when a frame first asks.
 - **Waiting.** In the app they compile through Metal's asynchronous calls, after every kernel of
   ADR 0284. The frame steps with the whole kernel until the lean one is ready, or for good if it
   fails, which is logged once. The director isn't told: a lean kernel draws what the whole one does.
@@ -53,3 +53,8 @@ older formations'. A group is idle only while its uniforms switch off every feat
   includes the compile. The app's doesn't.
 - The rebuilt forms' library is compiled a second time, in the background, at the first lean
   kernel from it.
+
+**Amended 2026-12-22**: the columns and the rings keep the rarer looks' code. Without it their
+particles parted from the whole kernel's by up to 0.98 after 240 frames. Without the other two
+groups' they are exact. It costs 0.25 ms a frame at 2M; the whole kernel would cost 2.6. A
+`SteerKernel` has seven lean ones now, and eight packed.

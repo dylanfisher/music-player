@@ -32,10 +32,11 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
 
     init(rawValue: UInt8) { self.rawValue = rawValue }
 
-    /// The groups idle in `u`; none while one of the rare group's features is on, so a kernel
-    /// has eight lean ones at most, and nine more over `packed`, and none under the sheets, the
-    /// lattice and the fountain, whose own code the compiler rounds otherwise, by a unit in the
-    /// last place, with the groups' code out.
+    /// The groups idle in `u`; none while one of the rare group's features is on, and none under
+    /// the sheets, the lattice and the fountain, whose own code the compiler rounds otherwise,
+    /// by a unit in the last place, with the groups' code out. The columns' and the rings' it
+    /// rounds otherwise only without the rare group's, so they keep that. So a kernel has seven
+    /// lean ones at most, and eight more over `packed`.
     init(_ u: FlockUniforms) {
         self = []
         guard
@@ -48,7 +49,6 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
         {
             return
         }
-        insert(.rare)
         let notes = [u.notes.0, u.notes.1, u.notes.2, u.notes.3]
         if notes.allSatisfy({ $0.w <= 0 }), u.voice.w <= 0, u.melodyPath.w <= 0,
             u.stereoSides.w <= 0, u.stereoSide.w == 0, u.stereoLight.x <= 0, u.stereoLight.y <= 0
@@ -56,7 +56,7 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
             insert(.notes)
         }
         if u.snare.x == 0, u.snare.y == 0, u.snare.z <= 0, u.kickTravel.x <= 0 { insert(.drums) }
-        if u.form == .zero { insert(.forms) }
+        if u.form == .zero { formUnion([.rare, .forms]) }
     }
 }
 

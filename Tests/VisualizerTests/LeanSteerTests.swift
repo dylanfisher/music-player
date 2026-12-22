@@ -19,9 +19,13 @@ import Testing
             made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
             return made
         }
+        var lean = 0
+        made[0].steerKernel = { pipelines, u in
+            if Self.leanIsReady(pipelines, u) { lean += 1 }
+            return nil
+        }
         made[1].steerKernel = { pipelines, u in pipelines.steerOrPlain(for: u) }
         var shaping = [AudioShaping(), AudioShaping()]
-        var lean = 0
         for frame in 0..<300 {
             for (index, renderer) in made.enumerated() {
                 let features = shaping[index].features(
@@ -32,14 +36,50 @@ import Testing
                 commands.commit()
                 commands.waitUntilCompleted()
             }
-            let step = try #require(made[0].lastStep)
-            if !SteerIdle(step).isEmpty { lean += 1 }
         }
         // The three that keep the whole kernel while they are up.
-        if ![.sheets, .lattice, .fountain].contains(formation) { #expect(lean > 0) }
+        if ![.sheets, .lattice, .fountain].contains(formation) { #expect(lean > 100) }
         #expect(try made[0].readPositions() == made[1].readPositions())
         #expect(try made[0].readVelocities() == made[1].readVelocities())
         #expect(try made[0].readLights() == made[1].readLights())
+    }
+
+    /// The columns and the rings, up under the director through hard music, step the same on the
+    /// lean kernels as on the whole ones, to the bit. Fails if they run without the rare group's
+    /// code, which moves the compiler's rounding under them alone; the flocks above don't show
+    /// it, nor does a run that ends before a lean kernel is compiled, so each frame waits for
+    /// its own.
+    @Test(arguments: [Formation.columns, .rings])
+    func theOlderFormsStepLeanAsWhole(_ formation: Formation) throws {
+        var lean = 0
+        let ours = try OrganicShapeTests.heard(formation, music: "hard", frames: 240) {
+            $0.steerKernel = { pipelines, u in
+                if u.form != .zero, Self.leanIsReady(pipelines, u) { lean += 1 }
+                return nil
+            }
+        }
+        let whole = try OrganicShapeTests.heard(formation, music: "hard", frames: 240) {
+            $0.steerKernel = { pipelines, u in pipelines.steerOrPlain(for: u) }
+        }
+        #expect(lean > 100, "\(lean) lean frames of 240")
+        #expect(try ours.readPositions() == whole.readPositions())
+        #expect(try ours.readVelocities() == whole.readVelocities())
+        #expect(try ours.readLights() == whole.readLights())
+    }
+
+    /// Whether a frame with `u` steps with a lean kernel, once it is compiled, which this waits
+    /// for; false for one whose features keep the whole kernel.
+    static func leanIsReady(_ pipelines: FlockPipelines, _ u: FlockUniforms) -> Bool {
+        guard !SteerIdle(u).isEmpty || u.swim.x > 0 else { return false }
+        let deadline = Date() + 60
+        while Date() < deadline {
+            if pipelines.leanSteer(for: u).kernel !== pipelines.steerOrPlain(for: u) {
+                return true
+            }
+            Thread.sleep(forTimeInterval: 0.005)
+        }
+        Issue.record("no lean kernel for \(SteerIdle(u)) in 60 s")
+        return false
     }
 
     /// With a share of the flock swimming, the body's kernel and the swimmers' run over the
@@ -88,7 +128,8 @@ import Testing
         return [counts[0], counts[1]]
     }
 
-    /// Any one feature on keeps its group's code in, and one of the rare group's all of it.
+    /// Any one feature on keeps its group's code in, and one of the rare group's all of it; an
+    /// older formation keeps the rare group's too.
     /// Fails with a feature missing from `SteerIdle.init`.
     @Test func aFeatureThatIsOnKeepsItsCode() throws {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1024)
@@ -112,7 +153,13 @@ import Testing
             turnOn(&u)
             let left = SteerIdle(u)
             #expect(!left.contains(group), "feature \(index)")
-            #expect(left == (group == .rare ? [] : SteerIdle(still).subtracting(group)))
+            let kept: SteerIdle =
+                switch group {
+                case .rare: SteerIdle(SteerIdle.groups)
+                case .forms: [.forms, .rare]
+                default: group
+                }
+            #expect(left == SteerIdle(still).subtracting(kept), "feature \(index)")
         }
     }
     /// A lean kernel is nil, so its frames step with the whole one, while it compiles, which

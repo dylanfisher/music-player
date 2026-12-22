@@ -1092,10 +1092,21 @@ every landing, then leftovers by how much picture they buy, and the landing last
      and Edge Patches and Bound Outline as one kernel where both run. Before and after in one
      job: sphere 10.71 / 11.97 to 10.11 / 11.57, cells 8.95 / 9.63 to 8.42 / 9.25, calm 7.76 /
      8.11 to 7.40 / 7.76.
+     Both together, d4a0b0a2 against them in one job, mean / p95 / worst (frames of 240 over
+     8.33 ms): sphere 11.00 / 12.38 / 16.84 (240) to 10.26 / 11.81 / 12.17 (240), cells 9.82 /
+     10.48 / 15.81 (240) to 8.43 / 9.32 / 9.59 (126), calm 7.95 / 8.25 / 8.35 (2) to 7.40 /
+     7.71 / 7.83 (0), sphere+busy 13.49 / 14.45 / 20.94 (240) to 13.29 / 14.47 / 20.53 (240),
+     calm+busy 9.57 / 9.89 / 10.07 (240) to 9.09 / 9.42 / 9.49 (240). The sphere hardly gains
+     with a snare, notes and a kick playing. Over the recorded baseline: 1.64, 1.48 and 1.25
+     times; over its commit measured again (6.98, 6.69, 6.06), 1.47, 1.26 and 1.22.
+     **The columns and the rings on a lean kernel (ADR 0505, amended)** weren't exact without
+     the rarer looks' code, so they keep it: columns 10.01 / 10.93 to 10.27 / 11.18, rings 9.79
+     / 10.69 to 10.04 / 11.09. The whole kernel would be 12.63 / 13.40 and 12.35 / 13.19.
      `Director.step` in release never passed 0.49 ms in 12,000 steps (mean 0.06), so the 4 to
      5.6 ms once read on 3 frames of 400 was not found again: its long frames are the beats', 4 ms
      against 1.3 in a debug build. `encodeFrame` stalled once or twice for 70 to 300 ms in the
-     first run of a changed build and not in the next: the driver filling its shader cache.
+     first run of a changed build and not in the next, likely the driver filling its shader
+     cache.
 4k. **The section map is too coarse to see drops** (round 9: Windowlicker 0:53 and 2:40
    "drop missed", 2 Towers 0:59 "missed this breakdown and drop", 2 Towers 5:32 "the climax",
    Squarepusher 2:58 "a series of big breakdowns, mashups, quick build ups"). Windowlicker
