@@ -17,7 +17,8 @@ import Foundation
 /// "when a drum fill and breakdown is building up or going down" (ADR 0501). The density's
 /// change a bar reads as the fill's slope, building or falling away, eased over a bar, which
 /// also smooths out the ripple of single hits; the hardness the camera reads leans with it, so
-/// a building break takes the hard tier sooner and one falling away gives it up sooner. Break
+/// a building break takes the hard tier sooner and one falling away gives it up sooner, and the
+/// changes come closer together as it builds (`BreakPace`). Break
 /// Intensity scales it; at 0 the director is as before, bit for bit. Values in, values out.
 struct BreakIntensity {
     /// The band each track's threshold is drawn from, so tracks differ a little.
@@ -65,6 +66,10 @@ struct BreakIntensity {
     private(set) var scale = CourseScale()
     /// The slope, eased, before the lever.
     private(set) var slope: Float = 0
+    /// How close together the changes come while the break builds, and its step under the
+    /// lever, nil with none.
+    private var pace = BreakPace()
+    var paceStep: Int? { pace.step(lever: lever) }
     /// The track's threshold, eased to a new track's over a bar.
     private(set) var threshold: Float = 0
     /// The position last stepped at, nil before the first or with no map.
@@ -108,7 +113,7 @@ struct BreakIntensity {
         self.lever = lever
         guard lever > 0 else {
             meter.clear()
-            (self.seed, slope, scale) = (nil, 0, CourseScale())
+            (self.seed, slope, scale, pace) = (nil, 0, CourseScale(), BreakPace())
             return
         }
         if seed != self.seed {
@@ -128,6 +133,7 @@ struct BreakIntensity {
         let bar = Float(Director.barBeats) * beat
         let steep = min(max((density - before) / dt * bar / Self.slopeSpan, -1), 1)
         slope += (steep - slope) * SongCues.share(dt, Self.slopeBeats * beat)
+        pace.advance(slope: slope, density: measured, threshold: threshold, beat: beat, dt: dt)
     }
 }
 

@@ -57,4 +57,16 @@ At Snare Barrage 0 and Break Intensity 0 the director is as before, bit for bit
 
 Unjudged on 2 Towers 5:17 and 5:32 and Squarepusher 2:58: the top quarter, the chance, bars,
 ease-in, the slope's span and lean are guesses. With two comet slots, a snare faster than a
-comet's crossing (1 s) replaces the oldest. A more jarring camera on a building break is open.
+comet's crossing (1 s) replaces the oldest.
+
+Amended 2026-12-22 (plan entry 4d): the slope now paces the changes too (`BreakPace`). A share
+rises over a beat with the density, while the slope is over 0.15 (whole at 0.4), and falls
+over 8 beats once it isn't. At 0.15, 0.35, 0.6 and 0.85 of it the camera takes the next bar of
+one more row (`CameraPattern`, `.breaks`): an arrival a bar, a jump a bar, two, one a beat,
+which is as fast as nudge and flip already is. The look changes one axis every 16, 8, 4 and 4
+beats, eased over a quarter of that, and the formation's showing goes on, or each change would
+hold the camera for 9 beats. All of it lands on the clock's beats, never on a hit. It holds
+only on the hard tier, waits for rule 8 (but for the gathering to its own top) and an
+opening, gives way to a build that counts to a planned drop, and ends a stay. A mingle or
+takeover still holds the look, so only the camera answers there. At Break Intensity 0 it is
+off. Unjudged; all guesses.

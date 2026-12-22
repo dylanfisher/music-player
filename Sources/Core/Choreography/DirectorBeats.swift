@@ -109,6 +109,12 @@ extension Director {
             // On sharp music a soft look's visit ends on the bar's downbeat nearest its cap
             // (ADR 0426).
             event = event ?? .look(looks.look.formation)
+        } else if breakStep != nil {
+            // While a dense break builds, its own changes of one axis stand for the phrase's:
+            // a new look would hold the camera still through the break.
+            if changeForBreak(began: moment.began, beat: beat, base: base) {
+                event = event ?? .look(looks.look.formation)
+            }
         } else if planning {
             // A long section changes look within it on a phrase's downbeat, at the pace's
             // rate, held longer by a slow body (plan item 29): hard music one axis, the rest its

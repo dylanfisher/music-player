@@ -518,6 +518,10 @@ package struct LookDirector {
         return look
     }
 
+    /// Counts the change that starts now as part of the showing `shown` had, so what is drawn
+    /// for each showing stays as it was drawn.
+    mutating func keepShowing(of shown: LookDirector) { changes = shown.changes }
+
     /// Aims the change easing now at `picked`'s look instead (ADR 0300): `picked` is this
     /// director as it was before the change, which made the change again. It stays one
     /// change, its count and reason the same: the shape eases from where it is now to the new

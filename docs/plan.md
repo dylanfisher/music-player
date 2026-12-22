@@ -753,6 +753,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
    (eased in over two) on its own drawn path, past rule 8's cadence; the snare leads the
    budget. The fill's slope (Break Intensity) leans the tier's hardness by up to 0.15, so a
    building break goes hard sooner and a falling one relaxes sooner. Map only; unjudged.
+   Built: the break's pace, under Break Intensity (ADR 0501 amended, 2026-12-22). While a
+   dense break builds on the hard tier, the camera's moves tighten on the bar from an eased
+   one a bar to a jump a beat, and the look's one-axis changes from every 16 beats to every
+   bar; after the top they spread out over about 4 bars. Never on a hit; a calm build is
+   unchanged. Left: unjudged on Squarepusher 2:58; a long mingle holds the look through it.
 4e. **Swimmers as the subject** (round 8, Tree Hopping 0:30; round 2 asked for swimmers as a
    look). Some showings make the swimmers the field: the cloud thinned or away, more
    swimmers, framed wide enough that their flocking reads. Search `Swimmers.swift` and

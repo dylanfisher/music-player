@@ -106,8 +106,9 @@ extension Tune {
         case .breakIntensity:
             "How far a dense stretch of drums (snares, rolls and fills, with or without a "
                 + "steady kick) is answered as a drop: over a threshold each track draws, the "
-                + "camera moves in its hard manner and the edge is held hard. The burst and the "
-                + "look change stay the drop's; 0 leaves the part's own reading."
+                + "camera moves in its hard manner and the edge is held hard. As it builds, the "
+                + "cuts and small look changes come closer together, and apart as it falls. The "
+                + "burst and the new look stay the drop's; 0 leaves the part's own reading."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "

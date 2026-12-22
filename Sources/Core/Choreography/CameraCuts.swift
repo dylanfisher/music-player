@@ -103,6 +103,10 @@ package struct CameraCuts {
         /// The seconds left of the track's opening, before its map's first planned drop
         /// (`OpeningMoves`); nil out of one.
         var opening: Float?
+        /// How far a dense break has built, a bar of the break's row (`BreakPace`); nil with none.
+        var breakStep: Int?
+        /// Whether the flock gathers for the densest break's top, which the break's moves lead to.
+        var nearBreakTop = false
         /// Whether the look shown has a hard edge (`CameraStay.hasEdge`); nil while it is new
         /// or mingling and can't change yet.
         var edge: Bool? = false
@@ -128,6 +132,8 @@ package struct CameraCuts {
         case riff
         /// Jumps whose gaps halve toward the planned drop, then a hold.
         case build
+        /// Moves closer together the further a dense break builds.
+        case breaks = "break"
     }
 
     /// An active beat-locked jump sequence.
@@ -394,13 +400,17 @@ package struct CameraCuts {
         // The build's sequence is the one exception to rule 8's hold while the flock gathers
         // for a planned event: it counts back to that drop.
         let building = isHard && moment.leads.toDrop != nil && !offRows.contains(.build)
+        let breaking = isHard && !building && followsBreak(moment)
+        if !breaking, activeSequence?.pattern == .breaks { finishSequence(returning: !building) }
         // A build ends a stay as it is the exception to rule 8's hold: it counts back to a
-        // planned drop (ADR 0428).
-        if building { stay.end() }
+        // planned drop (ADR 0428). So does a dense break that builds.
+        if building || breaking { stay.end() }
         // A stay after a run of cuts (ADR 0428) is waited out as rule 8's moments are.
         let cadence =
             moment.burst || moment.beatsSinceBurst < Self.afterBurstBeats
-            || (moment.preparation >= Self.preparing && !building) || stay.isOn
+            || (moment.preparation >= Self.preparing && !building
+                && !(breaking && moment.nearBreakTop))
+            || stay.isOn
         let blocked = cadence || moment.holding
         if !building, activeSequence?.pattern == .build { finishSequence(returning: false) }
 
@@ -438,6 +448,9 @@ package struct CameraCuts {
             }
         } else if building, !blocked {
             stepBuild(moment, due: due)
+        } else if breaking, !blocked {
+            waiting = false
+            stepBreak(moment, due: due, firing: firing)
         } else if !blocked {
             if waiting {
                 if barDue, foldedBar {

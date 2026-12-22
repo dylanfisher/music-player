@@ -10,12 +10,13 @@ extension Director {
     /// from `recalling` (`LookDirector.change`). It draws from `stream` where given, a
     /// section's own, and leaves the director's draws as they were. A change the director
     /// doesn't cut on purpose, nor N's, lasts at least Look Ease's floor (`LookEase`). While
-    /// the audition is on (ADR 0449) or holds a middle (ADR 0448) nothing changes.
+    /// the audition is on (ADR 0449) or holds a middle (ADR 0448) nothing changes. A `quick`
+    /// one keeps the length given.
     @discardableResult mutating func changeLook(
         _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
         takeover: Bool? = nil, hidden: Bool = false, among: [Formation]? = nil,
         outside: Bool = false, massed: Bool = false, mingle: Bool = false,
-        recalling: Look? = nil, stream: SeededRandom? = nil
+        recalling: Look? = nil, stream: SeededRandom? = nil, quick: Bool = false
     ) -> Bool {
         if looks.middle != nil || looks.auditioned { return false }
         var next = picker(looks, measured: character.isMeasured, base: base)
@@ -23,9 +24,11 @@ extension Director {
         let relay =
             hidden ? nil : shapeRelay(reason, among: among, takeover: takeover, base: base)
         let steps = hidden ? nil : cameraOrbsRelay(reason, takeover: takeover, base: base)
-        let floored = !LookEase.keepsLength(reason, among: among)
+        let floored = !quick && !LookEase.keepsLength(reason, among: among)
         let seconds = LookEase.comebackLength(
-            changeSeconds(seconds, reason, among: among, mingle: mingle, base: base),
+            quick
+                ? seconds
+                : changeSeconds(seconds, reason, among: among, mingle: mingle, base: base),
             floored: floored, comeback: comebackAim > 0.5, beat: clock.beatSeconds,
             lever: base.float(.lookEase))
         next.change(

@@ -52,7 +52,7 @@ extension CameraCuts {
             sequence.count.barStart = (moment.leads.barBeat ?? 0) % Director.barBeats
         case .riff:
             sequence.pattern = .riff
-        case .kick, .drop:
+        case .kick, .drop, .breaks:
             break
         }
     }

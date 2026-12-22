@@ -3,9 +3,10 @@
 /// sequence counts, and the share of sequences that draw each. A pattern makes no claim about
 /// which beat is the bar's first: it counts from the bar line the sequence started on. Its
 /// form follows the clock's phrase, and a clock that counts fast is folded (`Count.stride`).
-/// Three rows lock to a lead other than the kick and are never drawn by their odds (ADR 0365):
+/// Four rows lock to a lead other than the kick and are never drawn by their odds (ADR 0365):
 /// the backbeat counts from the deep map's sure bar, the riff moves on its figure's changes,
-/// and the build counts back from the planned drop it prepares for.
+/// the build counts back from the planned drop it prepares for, and the break takes the bar its
+/// pace gives (`BreakPace`).
 struct CameraPattern: Equatable {
     /// What a beat of the bar does, while a shape shows and without one: `lead` jumps to a
     /// view, or takes a small step; `nudge` is a jump cut from there, or a small step; `flip`
@@ -31,6 +32,8 @@ struct CameraPattern: Equatable {
         case riff
         /// The planned drop: the form's last bar ends on the beat before it (`step(fromDrop:)`).
         case drop
+        /// The clock's bar line, the form's bar by how far a dense break has built.
+        case breaks
     }
 
     var pattern: CameraCuts.Pattern
@@ -82,7 +85,18 @@ struct CameraPattern: Equatable {
                 [.jump, .rest, .rest, .rest], [.jump, .rest, .jump, .rest],
                 [.jump, .jump, .jump, .jump], [.eighths, .eighths, .eighths, .rest],
             ], odds: 0, lock: .drop),
+        // Closer together as a dense break builds, and apart again as it falls: an arrival a
+        // bar, a jump a bar, two, and one on each beat.
+        CameraPattern(
+            pattern: .breaks,
+            bars: [
+                [.ease, .rest, .rest, .rest], [.jump, .rest, .rest, .rest],
+                [.jump, .rest, .jump, .rest], [.jump, .jump, .jump, .jump],
+            ], odds: 0, lock: .breaks),
     ]
+
+    /// The moves in a bar of steps.
+    static func moves(_ bar: [Step]) -> Int { bar.count { $0 != .rest } }
 
     /// The shortest beat a pattern steps on, in seconds: a clock that counts faster (150
     /// beats a minute and up, as one that hears open hats' 8ths at 76 to 90 does) is folded
