@@ -189,9 +189,9 @@ package final class LiveAnalyzer {
     /// Whether the melody, sweep and drum trackers run (ADR 0261): the live path reads them,
     /// the song's map the drums' alone.
     private let runsTrackers: Bool
-    /// Whether the echoes are read: live, where the director answers them, and not by the
-    /// map's pass, which stores none.
-    private let readsEchoes: Bool
+    /// Whether what only the live path reads is read: the echoes, the struck notes, the pitch
+    /// classes and the voice, none of which the map's pass keeps.
+    private let isLive: Bool
     /// Whether the hats and the drums read the percussive part of the spectrum (ADR 0463),
     /// `SpectrumSplit.delayFrames` hops late, as the map's pass may ask; live, never.
     private let splitsDrums: Bool
@@ -207,17 +207,17 @@ package final class LiveAnalyzer {
     private var harmonicMid = [Float](repeating: 0, count: points / 2)
     private var harmonicSide = [Float](repeating: 0, count: points / 2)
 
-    /// With `trackers` and not `tracksNotes`, the drums' run without the melody's and the
-    /// sweep's, as the map's pass asks (ADR 0504).
+    /// With `trackers` and not `live`, the drums' run without the melody's and the sweep's,
+    /// as the map's pass asks (ADR 0504), which skips what only the live path reads.
     package init(
-        trackers: Bool = true, tracksNotes: Bool = true, splitsDrums: Bool = false,
+        trackers: Bool = true, live: Bool = true, splitsDrums: Bool = false,
         splitsVoice: Bool = VoiceHold.onTheMix
     ) {
         runsTrackers = trackers
-        readsEchoes = trackers && tracksNotes
+        isLive = live
         self.splitsDrums = splitsDrums
         self.splitsVoice = splitsVoice
-        guard trackers, tracksNotes else { return }
+        guard trackers, live else { return }
         struckNotes.afterHop = { [unowned self] power, fullScalePower in
             features.melody = melodyTracker.advance(
                 spectrum: power, fullScalePower: fullScalePower)
@@ -239,6 +239,7 @@ package final class LiveAnalyzer {
         push(samples.count) { target, offset, count in
             target.update(from: samples.baseAddress! + offset, count: count)
         }
+        guard isLive else { return }
         struckNotes.add(samples.baseAddress!, count: samples.count)
         features.notes = struckNotes.lanes
         features.piano = struckNotes.confidence
@@ -451,7 +452,7 @@ package final class LiveAnalyzer {
             raw[band] = Self.scaled(share)
             if band >= Self.groups[1].lowerBound { upper[band] = share }
         }
-        if readsEchoes {
+        if runsTrackers && isLive {
             // A repeat is held until the caller reads, as the drums' hits are.
             let held = features.echo.heard
             features.echo = echoTracker.advance(power: upper)
@@ -462,8 +463,10 @@ package final class LiveAnalyzer {
         // A full-scale sine's mean square is a half, which the scale puts at 0 dB.
         let level = Self.scaled(meanSquare * 2)
         features.bands = smoothed(features.bands, toward: raw)
-        foldPitches()
-        features.pitchClasses = smoothed(features.pitchClasses, toward: pitch)
+        if isLive {
+            foldPitches()
+            features.pitchClasses = smoothed(features.pitchClasses, toward: pitch)
+        }
         features.level =
             level + (features.level - level) * (level > features.level ? attack : release)
         let rise = (raw - previousRaw).replacing(with: 0, where: raw .< previousRaw)
@@ -486,7 +489,7 @@ package final class LiveAnalyzer {
         } else {
             features.stereo = .zero
         }
-        updateVocal()
+        if isLive { updateVocal() }
         if let drumSplit { splitForTheDrums(drumSplit) }
         let drumPower = drumSplit == nil ? power : percussivePower
         drumPower.withUnsafeBufferPointer { drums in
