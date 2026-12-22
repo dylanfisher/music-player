@@ -61,6 +61,12 @@ import Testing
         #expect(try made[0].readPositions() == made[1].readPositions())
         #expect(try made[0].readVelocities() == made[1].readVelocities())
         #expect(try made[0].readLights() == made[1].readLights())
+        // Every streak starts where its particle was a step ago, a swimmer's too.
+        let before = try made[0].readPositions()
+        try SwimmersWiringTests.steps(
+            made[0], SwimmersWiringTests.settled..<(SwimmersWiringTests.settled + 1)
+        ) { _ in }
+        #expect(try made[0].readPreviousPositions() == before)
         let count = made[0].particleCount
         let swimmers = (0..<UInt32(count)).filter { Swimmers.released($0, share: share) }.count
         #expect(try Self.packed(made[0]) == [UInt32(swimmers), UInt32(count - swimmers)])

@@ -146,6 +146,7 @@ enum SwimmerShaders {
                                   device float4 *velocities [[buffer(1)]],
                                   constant FlockUniforms &u [[buffer(2)]],
                                   constant Orb *orbs [[buffer(3)]],
+                                  device float4 *previous [[buffer(4)]],
                                   device half4 *lights [[buffer(5)]],
                                   constant Shock *shocks [[buffer(6)]],
                                   texture3d<float, access::sample> atlas [[texture(0)]],
@@ -156,6 +157,8 @@ enum SwimmerShaders {
             if (at >= packed[0]) return;
             uint id = packed[\(PackedFlock.header) + at];
             uint identity = identities[id];
+            // The packed steer never sees a swimmer, so its streak's start is written here.
+            if (u.motion.x > 0.0) previous[id] = positions[id];
             swimStep(id, identity, positions[id], velocities[id].xyz, u, orbs, shocks,
                      positions, velocities, lights, atlas, field);
         }
