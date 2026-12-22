@@ -93,7 +93,9 @@ Round 9, peakgabber 4:01: "when the cells light up i still wish there was more u
 and branching of color/light, so it really felt organic and less rounded/circular. if there was
 unique emergent behavior within just the particles chain-lighting that would be cool". The
 chain above passed each lit cell's flash to about three others, so it filled in behind its
-front. Whether the flash lit that frame wasn't checked: the snapshot's copy was gone.
+front. In that frame the flash was nearly out
+(level 0.0016) and two piano glints were lit, round by their own shape, so this change alone
+may not answer the note.
 
 Now **a cell that touches two or more cells of a chain lit in the last 0.25 s doesn't catch**.
 A chain can't fill in beside itself, so its arms keep apart; where they fork, how far they run

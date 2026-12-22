@@ -598,9 +598,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      **Built (2026-12-22, ADR 0460 amended):** a cell touching two lit cells of a chain doesn't
      catch, so arms keep apart, fork and die by chance; few set out from a smaller seed; white
      at the seed, the particles' own hues along the arms. An even body's lit ball fill 0.36 to
-     0.08, open faces a cell 1.1 to 4.7. Left: what lit the owner's frame is unchecked (the
-     snapshot's copy was gone when this was built); judged on the kernel over an even ball
-     only, unseen live.
+     0.08, open faces a cell 1.1 to 4.7. Judged on the kernel over an even
+     ball only, unseen live. The owner's frame, read after: the flash was nearly out (level
+     0.0016) and two piano glints were lit near the middle (0.43 and 0.51), each a round pool
+     by its shape (`PianoFormShaders`), so the glints' light is the likelier round one. Next:
+     a glint's light runs as a chain too.
    - **Each drum its own verb** (Shackleton 0:43: "it would be nice if they could be reflected
      in different ways (not just flashes of light), it could be particles (or swimmers)
      shooting off, exploding (fast or slow), color, etc"). The analysis tells kick, snare,
