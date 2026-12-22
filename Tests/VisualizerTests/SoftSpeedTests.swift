@@ -44,6 +44,45 @@ import simd
         }
     }
 
+    /// A fast particle a few steps of a float under its ceiling, or pushed past it however
+    /// hard, moves on at the ceiling. The first three are places where fast math rounded the
+    /// speed over the room to 1 or past it, where `atanh` has no number; the hard pushes are
+    /// past what its `tanh` takes, about 44. Fails without either clamp in `softSpeed`: the
+    /// speed is then 0 for the first three, or for the pushes.
+    @Test func neitherTheCeilingNorAHardPushStopsAFastParticle() throws {
+        var u = uniforms()
+        u.softSpeed = SIMD4(0.3337077, 0.22458185, 0.45, 1)
+        // The velocity, the push along it, the top, the ceiling over it and the hit's light.
+        var cases: [(v: SIMD3<Float>, push: Float, top: Float, ceiling: Float, struck: Float)] = [
+            (SIMD3(-0.1716209, -2.976316, -2.5957859), 0, 2.4567199, 1.6090462, 0.46896347),
+            (SIMD3(-1.6756704, -0.86071336, 0.33426064), 0, 1.5814276, 1.2098087, 0.45124596),
+            (SIMD3(1.3931968, 0.41495964, 1.3708892), 0, 1.1726444, 1.7039529, 0.040631235),
+        ]
+        for top: Float in [0.05, 0.45, 3] {
+            for ceiling: Float in [0.25, 0.5, 2] {
+                for push: Float in [1e3, 1e4, 1e6] {
+                    cases.append((SIMD3(0.1 * top, 0, 0), push, top, ceiling, 0))
+                }
+            }
+        }
+        let starts = try harness.buffer(cases.map { SIMD4($0.v, 1.0 / 60) })
+        let pushes = try harness.buffer(
+            cases.map { SIMD4($0.push * simd_normalize($0.v), 1) })
+        let bounds = try harness.buffer(
+            cases.map { SIMD4<Float>($0.top, 0, $0.ceiling, $0.struck) })
+        let stepped = try harness.vectors(cases.count, kernel: "probeSoftSpeed") { encoder, out in
+            encoder.setBytes(&u, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            encoder.setBuffer(starts, offset: 0, index: 1)
+            encoder.setBuffer(pushes, offset: 0, index: 2)
+            encoder.setBuffer(bounds, offset: 0, index: 3)
+            encoder.setBuffer(out, offset: 0, index: 4)
+        }
+        for (one, moved) in zip(cases, stepped) {
+            let share = moved.w / (one.ceiling * one.top)
+            #expect(share > 0.7 && share < 1.001, "\(one): \(share) of the ceiling")
+        }
+    }
+
     /// A steady push settles at one speed whatever the frame rate, under the ceiling, faster
     /// for a harder push; below the knee a push passes unchanged. Fails with the decay's
     /// share of the push taken as 1, the plain step.

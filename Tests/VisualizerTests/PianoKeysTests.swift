@@ -37,14 +37,14 @@ import simd
     /// Once the track reads as piano-like, a struck note lights the flock where it landed on
     /// the frame (its key's place, moved by its drawn place, ADR 0450), many times what the
     /// same frame holds there with Piano Notes at 0, and leaves the rest of the frame as it
-    /// was.
+    /// was. Four keys' light summed: one key's place holds a few particles, whose light at a
+    /// single key ran from 1.7 to 2.5 times with where they happened to fly.
     @Test func aStruckNoteLightsTheFlockAtItsPlace() throws {
         let (width, height) = (320, 180)
-        let key: Float = 81
         // Where the note landed on the frame: its key's place, moved by its drawn place at the
         // default Piano Answers (ADR 0450), as the renderer places it.
         var landed: SIMD2<Float>?
-        func frame(amount: Double) throws -> [Float] {
+        func frame(key: Float, amount: Double) throws -> [Float] {
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: 300_000)
             renderer.tuning.silenceSwarm()
@@ -85,12 +85,6 @@ import simd
             commands.waitUntilCompleted()
             return try renderer.pixels(of: target)
         }
-        let on = try frame(amount: 1)
-        let off = try frame(amount: 0)
-        let place = try #require(landed)
-        let at = (
-            x: Int((place.x + 1) / 2 * Float(width)), y: Int((1 - place.y) / 2 * Float(height))
-        )
         func light(_ pixels: [Float], x: Int, y: Int) -> Float {
             var sum: Float = 0
             for row in (y - 6)...(y + 6) {
@@ -101,17 +95,29 @@ import simd
             }
             return sum
         }
-        let there = light(on, x: at.x, y: at.y) / max(light(off, x: at.x, y: at.y), 1e-6)
-        // A place across the frame from it: a drawn place may sit near the middle, where the
-        // mirrored place would be beside it.
-        let away = (
-            x: Int(((place.x > 0 ? -0.6 : 0.6) + 1) / 2 * Float(width)),
-            y: Int((1 - (place.y > 0 ? -0.6 : 0.6)) / 2 * Float(height))
-        )
-        let far =
-            light(on, x: away.x, y: away.y) / max(light(off, x: away.x, y: away.y), 1e-6)
-        #expect(there > 2, "the note's place is \(there) times as bright")
-        #expect(abs(far - 1) < 0.2, "the opposite place is \(far) times as bright")
+        var (lit, unlit): (Float, Float) = (0, 0)
+        for key: Float in [60, 70, 81, 90] {
+            let on = try frame(key: key, amount: 1)
+            let off = try frame(key: key, amount: 0)
+            let place = try #require(landed)
+            let at = (
+                x: Int((place.x + 1) / 2 * Float(width)),
+                y: Int((1 - place.y) / 2 * Float(height))
+            )
+            lit += light(on, x: at.x, y: at.y)
+            unlit += light(off, x: at.x, y: at.y)
+            // A place across the frame from it: a drawn place may sit near the middle, where
+            // the mirrored place would be beside it.
+            let away = (
+                x: Int(((place.x > 0 ? -0.6 : 0.6) + 1) / 2 * Float(width)),
+                y: Int((1 - (place.y > 0 ? -0.6 : 0.6)) / 2 * Float(height))
+            )
+            let far =
+                light(on, x: away.x, y: away.y) / max(light(off, x: away.x, y: away.y), 1e-6)
+            #expect(abs(far - 1) < 0.2, "key \(key): the opposite place is \(far) times as bright")
+        }
+        let there = lit / max(unlit, 1e-6)
+        #expect(there > 2, "the notes' places are \(there) times as bright")
     }
 
     @Test func loudAndSoloPianoPassagesLiftGlintsAndEaseBack() {

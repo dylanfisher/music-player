@@ -70,6 +70,8 @@ enum FlockSpeedShaders {
         constant float softCoastCalm = \(coastCalm);
         constant float softCeilingRate = \(ceilingRate);
         constant float softPaceRate = \(paceRate);
+        constant float softDriveMost = 20.0;
+        constant float softBelowOne = 0x1.fffffcp-1;
         constant float gridEdge = \(gridEdge);
         constant float edgeBrakeStart = \(edgeBrakeStart);
 
@@ -228,8 +230,14 @@ enum FlockSpeedShaders {
                     next = knee + room + (before - room) * exp(-softCeilingRate * dt)
                         + min(pushed, 0.0);
                 } else {
+                    // Fast math can round the first ratio to 1 or past it a few steps of a
+                    // float under the ceiling, where `atanh` has no number; `tanh` is 1 to the
+                    // bit well before `softDriveMost`, and fast math's own overflows past about
+                    // 44. Either stopped the particle dead. Every value short of them is as it
+                    // was.
+                    before = min(before, softBelowOne * room);
                     float drive = atanh(before / room) * keep + pushed / room * share;
-                    next = knee + room * (drive > 0.0 ? tanh(drive) : drive);
+                    next = knee + room * (drive > 0.0 ? tanh(min(drive, softDriveMost)) : drive);
                 }
             }
             return way * max(next, 0.0);
