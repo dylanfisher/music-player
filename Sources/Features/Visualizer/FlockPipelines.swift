@@ -189,6 +189,8 @@ final class FlockPipelines: @unchecked Sendable {
     /// Compiles the pipelines for `device`, the steer kernels as `stage` says; `forDevice`
     /// keeps one set a device.
     init(device: MTLDevice, steers stage: SteerStage = .now) throws {
+        // Worked out here: the first frame to read it, a strand's or a snare's, took 27 ms more.
+        _ = SnarePartMask.pieceLevels
         let options = Self.compileOptions(accents: false)
         let library: MTLLibrary
         var compiledTiles = false
