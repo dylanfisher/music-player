@@ -684,7 +684,8 @@ final class FlockRenderer {
         tonePass.colorAttachments[0].texture = nil
         if let (second, headroom) = secondTone {
             // It counts no white.
-            uniforms.tone = Self.secondTone(uniforms.tone, headroom: headroom)
+            let share = tuning.float(.knee)
+            uniforms.tone = Self.secondTone(uniforms.tone, headroom: headroom, share: share)
             uniforms.ceiling.z = 0
             tonePass.colorAttachments[0].texture = second
             if let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) {

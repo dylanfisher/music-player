@@ -24,9 +24,13 @@ down (the note's bright-area ceiling) dims everything to save a blob of 3%.
 A Dense Light tune, 0 to 1, default 1, in the panel's scene section, read through the director's
 values into the `dense` uniform. In both tone passes, for a pixel whose light is over the knee:
 
-- `denseAround` measures the light around it, the mean brightest channel at the eight points of the
-  accents' ring, `denseReach` (1.5% of the frame's height) away: one pixel each in the lines' tiles,
-  the mean of four in the scene. It is a measure that sets a gain, not a blur: the pixel's own light
+- `denseAround` measures the light around it, the mean brightest channel of the dimmer half of the
+  eight points of the accents' ring, `denseReach` (1.5% of the frame's height) away: one pixel each
+  in the lines' tiles, the mean of four in the scene. The mean of all eight cut a dark halo,
+  scalloped by the points, into a sparse body round a dense knot; a convex knot holds at most four
+  of the eight from a pixel outside it. Each pixel turns the ring and sets its radius (0.75 to 1.25
+  of the reach) by a hash of its place, the same every frame: one ring for all drew an eight-pointed
+  star inside a knot. It is a measure that sets a gain, not a blur: the pixel's own light
   is scaled, never mixed with its neighbors'.
 - `denser`: where that light passes the knee by more than the flock's room, `x` rooms, the pixel's
   light over the knee is brought to its share of that excess times `1 + denseRise·ln x` rooms

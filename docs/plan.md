@@ -929,6 +929,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - **Aliasing in dense cells** (peakgabber 4:51: "weird color/shadows/aliasing ... in the
      dense cells in upper right"): the same mingle at 0.06, shadows palette. Likely one
      cause with the black frame; read them together.
+     Found: Dense Light's mean of eight points 1.5% of the height away (`denseAround`), which
+     brought body pixels beside a knot down to 0.7 of the body's, in a ring scalloped by the
+     points. It now takes the dimmer four, the ring turned and resized by each pixel's hash, or
+     a knot held an eight-pointed star (`DenseHaloTests`). The snapshot's still made it near
+     black: its SDR second tone, from an HDR screen, had its knee at 0.06, not 0.69, now fixed.
+     Not the black frame's cause: this only brings light down toward the knee, and reads no grid.
    - **A jumpy camera** (peakgabber 2:47): cells to fountain, mingle at 0.05, orbit camera,
      1 frame dropped, so not the pacing. Read the camera's course over the mingle's start.
      Found: `ShapeOrganic.advance` took the treatment's share (`amount`) on a straight ramp

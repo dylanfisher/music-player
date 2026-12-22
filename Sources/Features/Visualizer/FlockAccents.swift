@@ -25,10 +25,12 @@ extension FlockRenderer {
         accentRoom(knee: u.tone.y, headroom: u.tone.x, margin: u.raster.z) > 0
     }
 
-    /// `tone` for the second tone at `headroom`: the knee keeps its share of the headroom.
-    static func secondTone(_ tone: SIMD4<Float>, headroom: Float) -> SIMD4<Float> {
+    /// `tone` for the second tone at `headroom`, its knee the one a screen at that headroom
+    /// draws with at the knee `share`. Not from `tone`'s own knee, which stops at SDR white:
+    /// its share of an HDR screen's headroom put the SDR picture's knee near black.
+    static func secondTone(_ tone: SIMD4<Float>, headroom: Float, share: Float) -> SIMD4<Float> {
         let room = max(headroom, 1)
-        return SIMD4(room, knee(headroom: room, share: tone.y / tone.x), tone.z, tone.w)
+        return SIMD4(room, knee(headroom: room, share: share), tone.z, tone.w)
     }
 
     /// Whether the frame with the uniforms `u` draws the accents into the scene's alpha: the
@@ -36,7 +38,8 @@ extension FlockRenderer {
     func drawsAccents(_ u: FlockUniforms) -> Bool {
         guard let secondTone else { return Self.hasAccentRoom(u) }
         var second = u
-        second.tone = Self.secondTone(u.tone, headroom: secondTone.headroom)
+        second.tone = Self.secondTone(
+            u.tone, headroom: secondTone.headroom, share: tuning.float(.knee))
         return Self.hasAccentRoom(u) || Self.hasAccentRoom(second)
     }
 
