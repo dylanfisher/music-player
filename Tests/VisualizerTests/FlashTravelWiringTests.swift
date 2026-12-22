@@ -8,9 +8,9 @@ import simd
 /// The flash that travels (ADR 0460) from the panel's lever through the director to the GPU.
 @Suite(.largeStack) struct FlashTravelWiringTests {
     /// 16,384 particles with the director on over `HitTravelTests.features`'s beat, Flash Travel
-    /// at `lever`, stepped to 12 frames past the director's first kick wave after frame 300:
-    /// the lights, the positions, the lanes of each step and that kick's frame.
-    static func run(_ lever: Double, until stop: Int? = nil) throws -> (
+    /// at `lever` and its flash seeds counted from `seed`, stepped to 12 frames past the
+    /// director's first kick wave after frame 300: the lights, the positions, the lanes of each step and that kick's frame.
+    static func run(_ lever: Double, seed: UInt32 = 0, until stop: Int? = nil) throws -> (
         lights: [SIMD4<Float>], positions: [SIMD4<Float>], lanes: [SIMD4<Float>], kick: Int?
     ) {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 16384)
@@ -29,6 +29,7 @@ import simd
         // thin it, so the flash reaches fewer particles than the lever alone gives.
         made.tuning[.edgePatches] = 0
         made.tuning[.escapeStrands] = 0
+        made.swarmGrid.flash.flashes = seed
         var kick: Int?
         var lanes: [SIMD4<Float>] = []
         let commands = try #require(made.makeCommandBuffer())
@@ -46,10 +47,16 @@ import simd
         return (try made.readLights(), try made.readPositions(), lanes, kick)
     }
 
+    /// The flash seeds the lit count is judged over: one seed's chain lights anywhere from
+    /// about 115 to 435 particles, so one draw doesn't say how big a kick's flash is.
+    static let seeds: UInt32 = 32
+
     /// At 1 a kick seeds the flash and, 12 frames on, far more particles are lit brighter than
     /// at 0, every particle where it is at 0; at 0 every lane is 0, so neither the field nor
-    /// the light pass runs. Fails if the lever doesn't reach the director's frame, the seed
-    /// isn't found, the front doesn't spread or the light pass moves a particle.
+    /// the light pass runs. Over `seeds` flashes the mean is over 200 and none fizzles under
+    /// 80. Fails if the lever doesn't reach the director's frame, the seed isn't found, the
+    /// front doesn't spread, the light pass moves a particle or an arm loses its least reach
+    /// (mutation: `flashReachGain` 1).
     @Test func aKicksFlashLightsTheBodyAndMovesNothing() throws {
         let on = try Self.run(1)
         let kick = try #require(on.kick, "no kick wave after frame 300")
@@ -58,9 +65,15 @@ import simd
         #expect(on.lanes[kick].x > 0 && on.lanes[kick].z > 0, "\(on.lanes[kick])")
         #expect(on.positions == off.positions)
         func brightest(_ light: SIMD4<Float>) -> Float { max(light.x, light.y, light.z) }
-        let lit = zip(on.lights, off.lights).filter {
-            brightest($0.0) > 1.2 * brightest($0.1) + 0.01
-        }.count
-        #expect(lit > 200, "\(lit) particles lit")
+        func lit(_ lights: [SIMD4<Float>]) -> Int {
+            zip(lights, off.lights).filter { brightest($0.0) > 1.2 * brightest($0.1) + 0.01 }.count
+        }
+        var counts = [lit(on.lights)]
+        for seed in 1..<Self.seeds {
+            counts.append(lit(try Self.run(1, seed: seed).lights))
+        }
+        let mean = counts.reduce(0, +) / counts.count
+        #expect(mean > 200, "\(mean) particles lit on average, \(counts)")
+        #expect(counts.allSatisfy { $0 > 80 }, "a flash fizzled, \(counts)")
     }
 }

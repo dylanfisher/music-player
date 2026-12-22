@@ -166,5 +166,6 @@ them. That test passed on its one seed's luck, and a small change to the flock f
 the first 7 steps from the seed an arm's chance is now twice as high** (`flashReachSteps`,
 `flashReachGain`). Over the same seeds it lights 135 to 371, mean 218 against 120, and adds
 242 of light against 128, about the 239 above. The rule on touching cells still holds, so the
-arms stay apart (`FlashChainTests`). A note's chain is as it was. The test's one seed still
-decides it: 12 of the 24 light fewer than its 200. Unjudged live.
+arms stay apart (`FlashChainTests`). A note's chain is as it was. The test now judges 32
+seeds, their mean over 200 and each over 80: over 96 they light 115 to 435, mean 236, standard
+deviation 71. Unjudged live.
