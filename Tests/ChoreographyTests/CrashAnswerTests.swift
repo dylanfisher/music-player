@@ -184,7 +184,6 @@ struct CrashAnswerTests {
     @Test(.largeStack) func theDirectorAnswersTheCrash() {
         let frames = DirectorTests.run(seconds: 3, base: TuningValues(), source: Self.crash)
         let marks = frames.map { $0.direction.value(of: .crashAnswer)! }
-        print("DBG marks", marks.max()!, frames.count, frames.prefix(3).map(\.time))
         #expect(marks.max()! > 0.5 && marks.first! == 0)
     }
 }

@@ -1733,6 +1733,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
       live from the bands, the map's cymbal score a prior; light, white and a gentle build
       release follow the crash's decay, and a swell brightens the hats' sparkle. Built,
       2026-12-22: a crash on a section's first beat releases twice as far, with no more light.
+      Left: a crash that strikes while an earlier one still rings (up to 8 s) isn't read, so
+      one in the bar before can hide the section's own; the outer particles thrown more than
+      the core needs a line in `releaseThrow` and the spare lane `release.z`.
       Left: the release throws the whole body, not only its outer shell (no directed value
       says so; `release.z` is free for it in the shaders); unchecked on real tracks.
       Built: Tom and Clap Answer (ADR 0475), default 1: `TomClapTracker` reads toms with
