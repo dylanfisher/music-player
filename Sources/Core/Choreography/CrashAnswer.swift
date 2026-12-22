@@ -169,7 +169,9 @@ struct CymbalReading {
 /// (`BuildRise.release`, rule 17), never as one sheet; both follow the crash's own decay
 /// (`CymbalReading.crash`). A cymbal swell winds the body up as it climbs into the boundary:
 /// the orbs turn it faster, each particle by its distance from them, and its streaks grow, with
-/// a little of the hats' sparkle and of white; it unwinds as the climb stops. No camera move.
+/// a little of the hats' sparkle and of white; it unwinds as the climb stops. A crash on a
+/// section's first beat marks an arrival, so its release is fuller, `arrivalRelease`, with no
+/// more light or white. No camera move.
 /// At Crash Answer 0 nothing changes.
 struct CrashAnswer {
     /// At a whole crash: the light's gain, the whiteness added and the release's throw, a
@@ -177,6 +179,10 @@ struct CrashAnswer {
     static let light: Float = 0.6
     static let whiteness: Float = 0.25
     static let release: Float = 0.25
+    /// The release's throw on a section's first beat, and the seconds it comes in over from the
+    /// usual one, so the body isn't let out in one frame.
+    static let arrivalRelease: Float = 0.5
+    static let arrivalSeconds: Float = 0.1
     /// At a whole swell: the orbs' spin's gain and the streaks', and the hats' sparkle's
     /// light's gain and the whiteness added.
     static let winding: Float = 0.8
@@ -188,13 +194,23 @@ struct CrashAnswer {
     /// The crash's and the swell's answers now, Crash Answer times each.
     private(set) var crash: Float = 0
     private(set) var swell: Float = 0
+    /// Whether the crash ringing struck on a section's first beat, and that eased.
+    private var arrives = false
+    private(set) var arrival: Float = 0
 
-    mutating func step(_ features: LiveFeatures, prior: Float?, lever: Float, dt: Float) {
+    /// Steps `dt` on `features`; `opens`, whether a crash judged this step struck on a
+    /// section's first beat.
+    mutating func step(
+        _ features: LiveFeatures, prior: Float?, opens: Bool = false, lever: Float, dt: Float
+    ) {
         guard lever > 0 || reading.crash > 0 || reading.swell > 0 else {
             (crash, swell) = (0, 0)
             return
         }
+        let judged = reading.crashes
         reading.step(features, prior: prior, dt: dt)
+        if reading.crashes > judged { (arrives, arrival) = (opens, 0) }
+        if arrives { arrival += (1 - arrival) * SongCues.share(dt, Self.arrivalSeconds) }
         (crash, swell) = (lever * reading.crash, lever * reading.swell)
     }
 
@@ -207,7 +223,8 @@ struct CrashAnswer {
         direction.light *= 1 + Self.light * crash * light
         direction.whiteness = min(
             direction.whiteness + Self.whiteness * crash * light + Self.swellWhiteness * swell, 1)
-        direction.release = max(direction.release, Self.release * crash)
+        let thrown = Self.release + (Self.arrivalRelease - Self.release) * arrival
+        direction.release = max(direction.release, thrown * crash)
         direction.hatSparkleLight *= 1 + Self.sparkle * swell
         direction.orbSpin = MomentAnswer.scaled(
             direction.orbSpin, 1 + Self.winding * swell, in: .orbSpin)

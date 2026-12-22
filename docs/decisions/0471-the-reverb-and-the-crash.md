@@ -64,3 +64,16 @@ falls off with a particle's distance from an orb, so the body winds up unevenly,
 streaks up to 1.6 times, which give way to a build's own. The sparkle's gain falls from 2.5 to
 1.75 times and the whiteness from 0.15 to 0.05. The crash is as it was: its release throws the
 body out, and Drum Verbs decides whether it keeps its light. The constants are guesses.
+
+## Amendment, 2026-12-22: a crash on a section's first beat (plan entry 18)
+
+A crash within half a beat of a section's first beat in the map marks an arrival: its release is
+half a drop's instead of a quarter, coming in from the quarter over 0.1 s and following the
+crash's ring down. Its light and white are the same, as the owner wants fewer flashes. A crash
+anywhere else, and every crash with no map, is as it was. The half and the 0.1 s are guesses.
+
+**Not done: the outer particles thrown more than the core.** The shaders take the release as one
+number, and the throw gives each particle its strength by its own number and place, not by how
+far out it is. The build's rise pulls the outer ones in the harder, the opposite; the escaping
+strands take the outer ones alone but are a look's slow showing, not an answer. It needs the
+throw's free lane (`FlockUniforms.release.z`) and a line in `releaseThrow`.

@@ -137,8 +137,11 @@ extension Director {
         spaceAnswer.apply(to: &direction)
         arcAnswer.apply(to: &direction)
         let cymbal = position.flatMap { at in plan?.map.sounds?.score(SoundLabels.cymbal, at: at) }
+        // A crash is judged `judgeSeconds` after it strikes.
+        let struck = position.map { $0 - Double(CymbalReading.judgeSeconds) }
         crashAnswer.step(
-            live, prior: cymbal, lever: answerBudget.lever(.crash, .crashAnswer, base), dt: dt)
+            live, prior: cymbal, opens: struck.map { plan?.isFirstBeat(at: $0) == true } ?? false,
+            lever: answerBudget.lever(.crash, .crashAnswer, base), dt: dt)
         crashAnswer.apply(
             to: &direction, light: heardSnare.verbs.crashLight, build: leadIn.build.value)
         stepMoments(&direction, at: position, base: base, beat: clock.beatSeconds)

@@ -429,6 +429,11 @@ package struct SongPlan {
         return seconds - start < phrases?.seconds ?? self.seconds(ofBeats: Double(phraseBeats))
     }
 
+    /// Whether `seconds` is on a section's first beat, within half a beat of it.
+    func isFirstBeat(at seconds: Double) -> Bool {
+        sectionStarts.contains { abs($0 - seconds) <= self.seconds(ofBeats: 0.5) }
+    }
+
     /// Whether a section starts after `seconds` and within `span` seconds of it.
     func sectionStarts(after seconds: Double, within span: Double) -> Bool {
         sectionStarts.contains { $0 > seconds && $0 - seconds <= span }

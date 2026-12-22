@@ -1731,9 +1731,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
       toms (pitched low hits, often in a fill), and the clap apart from the snare.
       Built: Crash Answer (ADR 0471), default 1: `CymbalReading` reads a crash and a swell
       live from the bands, the map's cymbal score a prior; light, white and a gentle build
-      release follow the crash's decay, and a swell brightens the hats' sparkle. Left: a
-      crash on a section's first beat isn't weighed; the release throws the whole body, not
-      only its outer shell; unchecked on real tracks.
+      release follow the crash's decay, and a swell brightens the hats' sparkle. Built,
+      2026-12-22: a crash on a section's first beat releases twice as far, with no more light.
+      Left: the release throws the whole body, not only its outer shell (no directed value
+      says so; `release.z` is free for it in the shaders); unchecked on real tracks.
       Built: Tom and Clap Answer (ADR 0475), default 1: `TomClapTracker` reads toms with
       their pitch step and claps by their flams, live; a tom throws pieces round with its
       pitch, a fill's beats giving way, and a clap lights the edges in place of the snare's

@@ -132,6 +132,54 @@ struct CrashAnswerTests {
         #expect(gone.orbSpin == still.orbSpin && gone.streakFrames == still.streakFrames)
     }
 
+    /// A crash on the first beat of a section lets the body out further than one two beats on,
+    /// through the director, with no more light or white; the fuller release eases in.
+    /// Mutation: `isFirstBeat` always false fails.
+    @Test(.largeStack) func aCrashOpeningASectionIsLetOutFurther() {
+        let at = 32 * SongPlanTests.beat
+        let map = SongPlanTests.map(
+            duration: 60,
+            [
+                SongPlanTests.Part(start: 0, kind: .main, intensity: 0.8),
+                SongPlanTests.Part(start: at, kind: .main, intensity: 0.8),
+            ])
+        func answer(after beats: Double) -> CrashAnswer {
+            var director = Director(seed: 3)
+            director.useMap(map)
+            let strikes = at + beats * SongPlanTests.beat
+            for index in 0..<Int((strikes + 0.8) * 60) {
+                let seconds = Double(index) / 60
+                _ = director.step(
+                    features: Self.crash(seconds - strikes + 1), occupancy: nil, dt: Self.dt,
+                    base: TuningValues(), position: seconds)
+            }
+            return director.crashAnswer
+        }
+        let (opening, inside) = (answer(after: 0), answer(after: 2))
+        #expect(opening.arrival > 0.95 && inside.arrival == 0)
+        var (first, later, light) = (
+            Direction(base: TuningValues()), Direction(base: TuningValues()), CrashAnswer()
+        )
+        opening.apply(to: &first)
+        inside.apply(to: &later)
+        #expect(first.release / opening.crash > 1.9 * later.release / inside.crash)
+        // Stepped alone with and without the section: only the release differs.
+        var plain = light
+        var (steps, last) = ([Float](), Float(0))
+        for index in 0..<120 {
+            let features = Self.crash(Double(index) / 60)
+            light.step(features, prior: nil, opens: true, lever: 1, dt: Self.dt)
+            plain.step(features, prior: nil, lever: 1, dt: Self.dt)
+            var (a, b) = (Direction(base: TuningValues()), Direction(base: TuningValues()))
+            light.apply(to: &a)
+            plain.apply(to: &b)
+            #expect(a.light == b.light && a.whiteness == b.whiteness && a.release >= b.release)
+            steps.append(a.release - b.release - last)
+            last = a.release - b.release
+        }
+        #expect(steps.max()! < 0.05, "\(steps.max()!)")
+    }
+
     /// Through the director, the panel's marker follows the crash at Crash Answer's default, 1.
     @Test(.largeStack) func theDirectorAnswersTheCrash() {
         let frames = DirectorTests.run(seconds: 3, base: TuningValues(), source: Self.crash)
