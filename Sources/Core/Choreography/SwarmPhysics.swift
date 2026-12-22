@@ -139,6 +139,8 @@ package struct SwarmPhysics {
     package static func foamShare(species: Float) -> Float { min(max(species, 0), 1) }
 
     package private(set) var frame = Frame.neutral
+    /// The build's order a hard look holds outside a build, stepped by the director first.
+    var order = LookOrder()
     private var seconds: Float = 0
 
     /// Starts over for a new track: the values ease from where they were.
@@ -209,6 +211,13 @@ package struct SwarmPhysics {
         aim.localOrder = FlockOrder.localOrder(
             unit: FlockOrder.localOrder(moment.isIdle ? .main : mood), hardness: moment.hardness,
             calm: moment.calm)
+        if mood == .main || mood == .drop, !moment.isIdle {
+            aim = aim.ordered(
+                order.share,
+                localOrder: FlockOrder.localOrder(
+                    unit: FlockOrder.localOrder(.build), hardness: moment.hardness,
+                    calm: moment.calm))
+        }
         let share = SongCues.share(
             moment.dt, max(Self.easeBeats * moment.beatSeconds, Self.easeLeast))
         frame.noise += (aim.noise - frame.noise) * share

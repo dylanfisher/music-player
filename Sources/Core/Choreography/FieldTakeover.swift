@@ -2,7 +2,8 @@ import Foundation
 
 /// A field takeover (ADR 0257): for medium and fast music, a phrase's downbeat sometimes brings
 /// in the calm's pixel field, a sand, a cloud, a fog or a haze, for one to three phrases, or up to
-/// six round a hard form (Praised Leanings, ADR 0502's amendment), using the haze forces `Ambience` gives calm music. Inside it the beat excites the field: each beat
+/// six round a hard form (Praised Leanings, ADR 0502's amendment), using the haze forces
+/// `Ambience` gives calm music. Inside it the beat excites the field: each beat
 /// pulses the orbs' cores, each kick, or bar's downbeat, parts the particles with a shock at a random place, each
 /// bar's downbeat shakes them with a burst (none on or just after a director's burst), and the takeover's first beat opens with a larger
 /// one. The events go through `FlockEvents`. Values in, values out: the director gives it each

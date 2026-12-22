@@ -60,3 +60,8 @@ evenly in place of 1 to 3, and rests 1 phrase after it in place of 2. One draw s
 the run's other draws stay. A form that gives way to a softer one leaves the field its usual
 3. The owner, at Lover's Acid 3:05: "how much time the hard edged rods/columns/pillars have to
 mingle with the rest of the flock". A long takeover also holds the section's look for as long.
+
+Amended 2026-12-22 (plan entry 4q, leaning 6): `LookOrder` draws each change of look from a
+stream of the track's seed; at 0.15, a hard form in music that isn't calm holds the build mood's
+noise (0.15), alignment (6), dense cells (0) and Local Order for the look, in a main part or a
+drop. It eases over 2 bars; the build's slime, waves and gravity stay out. All guesses.

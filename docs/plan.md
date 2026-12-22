@@ -1236,6 +1236,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
    **Built (2026-12-22, leaning 4, ADR 0502 amended):** a field takeover round a hard form
    (`Formation.hard`), in music that isn't calm, lasts up to 6 phrases and rests 1, under
    Praised Leanings. Unjudged; a long one also holds a section's look back.
+   **Built (2026-12-22, leaning 6, ADR 0502 amended):** `LookOrder`: 15% of looks with a hard
+   form, by seed, hold the build's noise, alignment, cells and Local Order in a main part or
+   a drop, eased over 2 bars, under Praised Leanings. Unjudged. Left of 4q: leaning 7.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
