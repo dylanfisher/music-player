@@ -7,21 +7,24 @@ import Testing
 /// The passes after the steer cost nothing with their levers at 0, which default to 1 since
 /// 2026-12-20 (ADR 0483): with the director on over hard music, no step encodes the flash's
 /// field, the bound's outline or the forms' variety, the swimmers' step reads no join and no
-/// music (ADR 0497), the steer reads no current and no edge patches (ADR 0491), and no rift
-/// runs and the piano's pushes stay in the steer (ADR 0499). Fails if one of them runs at its
+/// music (ADR 0497), the steer reads no current and no edge patches (ADR 0491), no body splits
+/// (ADR 0509), and no rift runs and the piano's pushes stay in the steer (ADR 0499). Fails if one of them runs at its
 /// lever's 0, as a pass, a texture or a branch taken.
 @Suite(.largeStack) struct LeverZeroPassesTests {
     @Test func noPassRunsForALeverAtZero() throws {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
         for lever in [
             Tune.flashTravel, .boundOutline, .formVariety, .swimmersJoin, .flockOrder, .edgePatches,
-            .swimmerMusic, .riftPunch,
+            .swimmerMusic, .riftPunch, .cellSplit,
         ] {
             made.tuning[lever] = 0
         }
+        // A look that may split, and a split drawn wherever one may be (ADR 0509).
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .cells)!)
         var shaping = AudioShaping()
         var steps = 0
         for frame in 0..<480 {
+            if frame == 1 { made.director.cellSplit.always = true }
             let features = shaping.features(
                 live: DirectorTests.hard(Double(frame) / 60), mode: .live, smoothingSeconds: 0,
                 dt: 1.0 / 60)
@@ -36,6 +39,7 @@ import Testing
             #expect(step.localOrder.y == 0, "frame \(frame)")
             #expect(step.edgePatch == .zero, "frame \(frame)")
             #expect(step.swimMusic == .zero, "frame \(frame)")
+            #expect(!made.splitsBody && made.direction?.cellSplit == .init(), "frame \(frame)")
             #expect(step.riftPunch == .zero && !RiftPunchShaders.runs(step), "frame \(frame)")
             steps += 1
             commands.waitUntilCompleted()

@@ -811,6 +811,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
    1, and every drum push the body gets, each swimmer by its own number, the kick's throw as a
    burst along its heading; swimmers on an escape strand's way swim off with it. Left: the
    strengths unjudged live; the cell that splits into swimmers.
+   Built: Cell split (ADR 0509), default 1: 20 to 70% of the looks with a compact body, by how
+   soft, repeating and long-mingled the part is, divide it over 8 to 32 bars into three to five
+   uneven pieces; the smallest go as swimmers through `SwimmerShowing`, and half the splits
+   gather back. Judged on stills over generated calm music only.
 4f. **Survey: what to read of the whole track up front** (the owner, 2026-12-20: "does the
    director analyze the whole track and how the acid line changes across the whole song?").
    It doesn't: Acid Rise reads three live values eased over 0.25 s, so a half-open filter is
@@ -1095,6 +1099,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Built, Held between (ADR 0495, Hold Between Looks at 1): 15 to 40% of mingles by
      softness, none on a track that cuts on phrases, stop at 0.3 to 0.7 for 8 to 32 bars, a
      third going back part way for 4 to 16 bars more (`MingleHold`). Unjudged.
+   - Built, a body that divides in patches and turns into swimmers (ADR 0509, Cell split at 1),
+     likelier in a long mingle: see 4e.
 4m. **Holes that aren't the middle** (round 9: peakgabber 2:05, "the driving synth sound just
    punches holes through the middle of the frame ... breaking up various parts of the
    structure, creating big holes in areas that drift apart ... unique rifts, not just

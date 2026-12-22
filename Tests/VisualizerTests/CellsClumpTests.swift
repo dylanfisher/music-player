@@ -46,6 +46,8 @@ import simd
         tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         // The whole track's calm, which the clumping was measured on (ADR 0461).
         tuning[.partShare] = 0
+        // The look as one whole body: a split parts it (ADR 0509).
+        tuning[.cellSplit] = 0
         renderer.tuning = tuning
         var clumping: [Float] = []
         var contrast: [Float] = []

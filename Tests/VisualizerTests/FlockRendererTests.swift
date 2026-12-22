@@ -764,6 +764,8 @@ import simd
     func hardTechnoStaysTightWithoutCollapsing(_ formation: Formation) throws {
         let run = try HardTechnoRun.play {
             $0.tuning[.formation] = Formation.allCases.firstIndex(of: formation).map(Double.init)!
+            // Each formation as one whole body: a split parts the cells (ADR 0509).
+            $0.tuning[.cellSplit] = 0
         }
         let made = run.made
         let samples = run.samples

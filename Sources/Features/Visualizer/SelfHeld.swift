@@ -100,10 +100,11 @@ final class SelfHeldField {
 
 extension FlockRenderer {
     /// The grids made from the density's after its gradient: the travelling kick's fronts and
-    /// the field the flock holds itself by.
+    /// the field the flock, and the pieces of a split body (`CellSplitShaders`), hold
+    /// themselves by.
     func encodeGridFields(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
         encodeHitFronts(&uniforms, on: commands)
-        guard uniforms.selfHold.x > 0 else { return }
+        guard uniforms.selfHold.x > 0 || splitsBody else { return }
         pass("self held", commands) { commands in
             if !swarmGrid.hold.encode(from: field, on: commands) {
                 logger.error("the GPU couldn't hold the flock's hold field")
