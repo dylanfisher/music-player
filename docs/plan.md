@@ -1675,6 +1675,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
     glide at 0; over frames 61 to 99 the mirror and the tunnel spike for single frames, to 15
     units (36 at the default glide). Find the term that compiles differently; the test's
     bound stays. A harness is uncommitted in worktree `agent-a9e1d80d614d25514`.
+    Found 2026-12-22, beside it: `HitTravelTests.aKicksThrowCrossesTheBodyFromItsEntry` judges
+    one kick of a noisy figure (0.0004 to 0.32 over kicks), fails on the primary Mac since
+    df0349f6 by rounding and passes on `mbp2021`. Its floor is 5% of the single largest move;
+    over 7 kicks the median near share is 0.164 with it and 0.349 with 5% of the 99th
+    percentile (needs over 0.2). On two of eight kicks the travelling throw barely moves
+    anything, unexplained. Hits Travel is 0 by default. Left failing until that is read.
 14. **Item 29's eight tests.** At Slow Body 0.75 eight GPU wiring tests of other features fail
     because their generated music isn't calm (`FlockEventsTests`' build rise and breath,
     `PianoFormWiringTests`' run and swell, `SwimmersFeelTests`' two, `OrganicShapeTests`'
