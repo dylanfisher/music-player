@@ -19,7 +19,7 @@ constants, one for each group of `SteerIdle`: the melody's, the drums', the rare
 older formations'. A group is idle only while its uniforms switch off every feature in it.
 
 - **Bound.** A rare feature on means the whole kernel, so each `SteerKernel` has eight lean
-  ones at most. Each is compiled the first time a frame asks for it.
+  ones at most, and nine over the packed flock (ADR 0508). Each is compiled the first time a frame asks for it.
 - **Waiting.** In the app they compile through Metal's asynchronous calls, after every kernel of
   ADR 0284. The frame steps with the whole kernel until the lean one is ready, or for good if it
   fails, which is logged once. The director isn't told: a lean kernel draws what the whole one does.

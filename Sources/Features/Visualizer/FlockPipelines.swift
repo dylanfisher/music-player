@@ -35,6 +35,9 @@ final class FlockPipelines: @unchecked Sendable {
     let formationLightPipeline: MTLComputePipelineState
     /// The swimmers' step, after the steer (ADR 0433).
     let swimPipeline: MTLComputePipelineState
+    /// `PackedFlock`'s passes before them.
+    let clearPackedPipeline: MTLComputePipelineState
+    let packPipeline: MTLComputePipelineState
     /// The rings' stack opened (`RingSpread`), after the steer.
     let ringSpreadPipeline: MTLComputePipelineState
     /// The rings' and the lattice's variety (`FormVariety`), after the steer.
@@ -252,6 +255,9 @@ final class FlockPipelines: @unchecked Sendable {
         formationLightPipeline = try device.makeComputePipelineState(
             function: try function("lightFormations"))
         swimPipeline = try device.makeComputePipelineState(function: try function("swimParticles"))
+        clearPackedPipeline = try device.makeComputePipelineState(
+            function: try function("clearPacked"))
+        packPipeline = try device.makeComputePipelineState(function: try function("packFlock"))
         ringSpreadPipeline = try device.makeComputePipelineState(
             function: try function("ringSpreadParticles"))
         formVarietyPipeline = try device.makeComputePipelineState(
@@ -371,6 +377,7 @@ final class FlockPipelines: @unchecked Sendable {
     static let steerMingleIndex = 5
     /// The first of `SteerIdle.groups`' constants, `steerNotes`, and the rest after it.
     static let steerIdleIndex = 6
+    static let steerPackedIndex = 10
 
     /// The shaders' compile options, with the HDR accents' code in (99t6) or without it.
     static func compileOptions(accents: Bool) -> MTLCompileOptions {
@@ -402,6 +409,8 @@ final class FlockPipelines: @unchecked Sendable {
             var compiled = !idle.contains(group)
             values.setConstantValue(&compiled, type: .bool, index: steerIdleIndex + index)
         }
+        var packed = idle.contains(.packed)
+        values.setConstantValue(&packed, type: .bool, index: steerPackedIndex)
         values.setConstantValue(&shapes, type: .bool, index: steerShapesIndex)
         values.setConstantValue(&music, type: .bool, index: steerMusicIndex)
         values.setConstantValue(&field, type: .bool, index: steerFieldIndex)
@@ -465,11 +474,19 @@ final class FlockPipelines: @unchecked Sendable {
     /// The kernel a frame steps with: `steerOrPlain(for:)`'s without the code of the features
     /// idle in `u` (ADR 0505) once that one is ready, and with it until then or if it failed.
     /// It is compiled the first time a frame asks, and only once every kernel of `steers` is
-    /// done, so it holds none of those up.
-    func leanSteer(for u: FlockUniforms) -> MTLComputePipelineState {
-        guard steers.isSettled, let whole = steer(for: u) else { return steerOrPlain(for: u) }
-        let idle = SteerIdle(u)
-        return idle.isEmpty ? whole : leanSteers.pipeline(Self.kernel(for: u), idle) ?? whole
+    /// done, so it holds none of those up. `isPacked` is whether it steps `PackedFlock`'s list
+    /// of the body, which it does while any swim, or the whole flock.
+    func leanSteer(for u: FlockUniforms) -> (kernel: MTLComputePipelineState, isPacked: Bool) {
+        guard steers.isSettled, let whole = steer(for: u) else {
+            return (steerOrPlain(for: u), false)
+        }
+        var idle = SteerIdle(u)
+        let isPacked = u.swim.x > 0
+        if isPacked { idle.insert(.packed) }
+        guard !idle.isEmpty, let lean = leanSteers.pipeline(Self.kernel(for: u), idle) else {
+            return (whole, false)
+        }
+        return (lean, isPacked)
     }
 
     /// `steer(for:)`'s kernel, or while it compiles the plain one, with which the frame steps

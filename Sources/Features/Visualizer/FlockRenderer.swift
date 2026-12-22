@@ -145,6 +145,7 @@ final class FlockRenderer {
     let atlas: MTLTexture
     /// The swarm's waves, slime and species (ADR 0259), made when first wanted.
     let swarmGrid: SwarmGrid
+    let packed: MTLBuffer  // `PackedFlock`'s list
     /// `atlas` as a 3D texture, which the steer pass reads with a cell's slices close in
     /// memory, where the atlas lays them a tile apart.
     private let grid: MTLTexture
@@ -329,6 +330,7 @@ final class FlockRenderer {
         occupancyCount = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         whiteCount = try WhiteCount(device: device)
         swarmGrid = try SwarmGrid(device: device, pipelines: pipelines.swarm)
+        packed = try PackedFlock.buffer(device, capacity: particleCount)
         let side = Self.gridCells * Self.atlasColumns
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.pixelFormat, width: side, height: side, mipmapped: false)
@@ -841,8 +843,6 @@ final class FlockRenderer {
             guard let encoder = commands.makeComputeCommandEncoder() else { return }
             var steering = uniforms
             steerUniforms?(&steering)
-            let kernel = steerKernel?(pipelines, steering) ?? pipelines.leanSteer(for: steering)
-            encoder.setComputePipelineState(kernel)
             encoder.setBuffer(positions, offset: 0, index: 0)
             encoder.setBuffer(velocities, offset: 0, index: 1)
             encoder.setBytes(&steering, length: MemoryLayout<FlockUniforms>.stride, index: 2)
@@ -856,7 +856,7 @@ final class FlockRenderer {
             swarmGrid.bind(to: encoder, fallback: grid)
             shocks.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 6) }
             comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
-            dispatch(encoder, kernel)
+            encodeBodyStep(encoder, steering)
             encodeSwimmerStep(encoder, steering)
             encodeAfterSteer(encoder, steering)
             encoder.endEncoding()

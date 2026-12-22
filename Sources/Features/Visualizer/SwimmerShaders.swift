@@ -151,10 +151,11 @@ enum SwimmerShaders {
                                   texture3d<float, access::sample> atlas [[texture(0)]],
                                   texture3d<float, access::sample> field [[texture(1)]],
                                   const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-                                  uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
+                                  const device uint *packed [[buffer(\(PackedFlock.index))]],
+                                  uint at [[thread_position_in_grid]]) {
+            if (at >= packed[0]) return;
+            uint id = packed[\(PackedFlock.header) + at];
             uint identity = identities[id];
-            if (!swims(identity, u)) return;
             swimStep(id, identity, positions[id], velocities[id].xyz, u, orbs, shocks,
                      positions, velocities, lights, atlas, field);
         }
@@ -167,5 +168,5 @@ extension FreeFilaments {
     /// one more piece there is past what the compiler type-checks in time.
     static let withSwimmers =
         source + SwimmerFeel.source + SwimmerJoin.source + SwimmerShape.source
-        + SwimmerMusicShaders.source + SwimmerShaders.source
+        + SwimmerMusicShaders.source + SwimmerShaders.source + PackedFlock.source
 }

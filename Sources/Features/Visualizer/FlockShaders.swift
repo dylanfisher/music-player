@@ -661,7 +661,10 @@ enum FlockShaders {
                                    texture3d<float, access::sample> hitFront [[texture(7)]],
                                    texture3d<float, access::sample> holdField [[texture(8)]],
                                    const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-                                   uint id [[thread_position_in_grid]]) {
+                                   const device uint *packed [[buffer(\(PackedFlock.index)), function_constant(steerPacked)]],
+                                   uint at [[thread_position_in_grid]]) {
+            if (steerPacked && at >= packed[1]) return;
+            uint id = steerPacked ? packed[\(PackedFlock.header) + uint(u.grid.w) - 1u - at] : at;
             if (id >= uint(u.grid.w)) return;
             float4 stored = positions[id];
             uint identity = identities[id];
@@ -671,8 +674,8 @@ enum FlockShaders {
             // A step of zero redraws a still flock, which must keep its last streaks.
             if (dt > 0.0) previous[id] = stored;
             // A swimmer steps under the paused flock's balance alone, in `swimParticles` after
-            // this (ADR 0433).
-            if (u.swim.x > 0.0 && swims(identity, u)) return;
+            // this (ADR 0433); the packed list holds none.
+            if (!steerPacked && u.swim.x > 0.0 && swims(identity, u)) return;
 
             // Under the mirror, a share of the particles that grows with its weight steer as
             // their image in the folded part would, so the halves become each other's image.

@@ -1,4 +1,5 @@
 import Foundation
+import Metal
 import Testing
 
 @testable import Analysis
@@ -39,6 +40,46 @@ import Testing
         #expect(try made[0].readPositions() == made[1].readPositions())
         #expect(try made[0].readVelocities() == made[1].readVelocities())
         #expect(try made[0].readLights() == made[1].readLights())
+    }
+
+    /// With a share of the flock swimming, the body's kernel and the swimmers' run over the
+    /// packed list alone (ADR 0508), and every particle steps as it does with the body's run
+    /// over the whole flock, to the bit; at a share of 1 none is left for the body. Fails if the
+    /// list drops a particle, or holds one twice or on the wrong side.
+    @Test(arguments: [Float(0.05), 0.3, 1])
+    func aPackedFlockStepsAsTheWholeOne(_ share: Float) throws {
+        let made = try (0..<2).map { _ in try SwimmersWiringTests.renderer() }
+        made[1].steerKernel = { pipelines, u in pipelines.steerOrPlain(for: u) }
+        for renderer in made {
+            try SwimmersWiringTests.steps(renderer, 0..<SwimmersWiringTests.settled) { frame in
+                if frame == 1 {
+                    renderer.director.heardSnare.swimmers.pinned = Swimmers.Draw(share: share)
+                }
+            }
+        }
+        #expect(try #require(made[0].lastStep).swim.x == share)
+        #expect(try made[0].readPositions() == made[1].readPositions())
+        #expect(try made[0].readVelocities() == made[1].readVelocities())
+        #expect(try made[0].readLights() == made[1].readLights())
+        let count = made[0].particleCount
+        let swimmers = (0..<UInt32(count)).filter { Swimmers.released($0, share: share) }.count
+        #expect(try Self.packed(made[0]) == [UInt32(swimmers), UInt32(count - swimmers)])
+        #expect(swimmers <= PackedFlock.threads(share: share, of: count))
+        #expect(count - swimmers <= PackedFlock.threads(share: 1 - share, of: count))
+    }
+
+    /// How many swimmers and how many of the body the last step's list held.
+    static func packed(_ renderer: FlockRenderer) throws -> [UInt32] {
+        let shared = try #require(
+            renderer.device.makeBuffer(length: 8, options: .storageModeShared))
+        let commands = try #require(renderer.makeCommandBuffer())
+        let blit = try #require(commands.makeBlitCommandEncoder())
+        blit.copy(from: renderer.packed, sourceOffset: 0, to: shared, destinationOffset: 0, size: 8)
+        blit.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        let counts = shared.contents().bindMemory(to: UInt32.self, capacity: 2)
+        return [counts[0], counts[1]]
     }
 
     /// Any one feature on keeps its group's code in, and one of the rare group's all of it.

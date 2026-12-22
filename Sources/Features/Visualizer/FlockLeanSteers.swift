@@ -24,15 +24,18 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     /// The older formations (ADR 0248).
     static let forms = SteerIdle(rawValue: 8)
 
+    /// Not a group: the kernel runs over the body's particles alone, by `PackedFlock`'s list.
+    static let packed = SteerIdle(rawValue: 16)
+
     /// Every group, in the order of the kernel's constants from `steerNotes`.
     static let groups: [SteerIdle] = [.notes, .drums, .rare, .forms]
 
     init(rawValue: UInt8) { self.rawValue = rawValue }
 
     /// The groups idle in `u`; none while one of the rare group's features is on, so a kernel
-    /// has eight lean ones at most, and none under the sheets, the lattice and the fountain,
-    /// whose own code the compiler rounds otherwise, by a unit in the last place, with the
-    /// groups' code out.
+    /// has eight lean ones at most, and nine more over `packed`, and none under the sheets, the
+    /// lattice and the fountain, whose own code the compiler rounds otherwise, by a unit in the
+    /// last place, with the groups' code out.
     init(_ u: FlockUniforms) {
         self = []
         guard
