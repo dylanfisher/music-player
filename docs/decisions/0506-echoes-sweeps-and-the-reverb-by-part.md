@@ -24,6 +24,14 @@ after the budget (ADR 0482) gave them their shares, and re-fired after it, so a 
 hit's share and wants nothing itself. The repeat is read before the drums tracker reports the
 same strike as a new hit, which is then hushed.
 
+**Auto-pan, live.** `PanSweep` reads the mid and the high group's pan each: five evenly spaced
+crossings of its slow mean, 0.1 to 1.5 a second, that glide. Hats on one side and a snare in the
+middle cross as evenly but jump, so a slope over 2.2 times a sine's steepest is no sweep. The
+stereo answers follow a sure sweep at its period, where their own eases keep a third of its
+swing: the orbs' lean, the sides' force and the hits' side, and a third of a hit's light goes
+with it. **Widening** is the last second's width over the last 8 s's; it adds up to 0.2 to the
+spread through Stereo Width Spreads. No new lever.
+
 ## Alternatives considered
 
 - **Repeats predicted from the gap and the fall** — rejected: a delay thrown on one hit in

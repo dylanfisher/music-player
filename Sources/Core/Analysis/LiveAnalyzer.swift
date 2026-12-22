@@ -8,6 +8,11 @@ package struct StereoFeatures: Sendable, Equatable {
     package var width: Float
     /// Which side recent onsets landed on, from -1 (left) to +1 (right); decays toward 0.
     var onsetBias: Float
+    /// How the mid and the high group's pan sweeps from side to side, and how far the mix is
+    /// opening wide, 0 to 1 (ADR 0506).
+    package var midSweep = PanMotion.none
+    package var highSweep = PanMotion.none
+    package var widening: Float = 0
 
     static let zero = StereoFeatures(pan: .zero, width: 0, onsetBias: 0)
 }
@@ -129,6 +134,9 @@ package final class LiveAnalyzer {
     private var drumTracker = DrumTracker(rateHz: 44_100)
     private var tomClapTracker = TomClapTracker(rateHz: 44_100)
     private var echoTracker = EchoTracker(hopSeconds: Double(hopSamples) / 44_100)
+    private var midSweep = PanSweep(hopSeconds: Double(hopSamples) / 44_100)
+    private var highSweep = PanSweep(hopSeconds: Double(hopSamples) / 44_100)
+    private var widening = Widening(hopSeconds: Double(hopSamples) / 44_100)
     private var window = [Float](repeating: 0, count: points)
     private var leftWindow = [Float](repeating: 0, count: points)
     private var rightWindow = [Float](repeating: 0, count: points)
@@ -381,6 +389,9 @@ package final class LiveAnalyzer {
         drumTracker = DrumTracker(rateHz: rate)
         tomClapTracker = TomClapTracker(rateHz: rate)
         echoTracker = EchoTracker(hopSeconds: Double(Self.hopSamples) / rate)
+        midSweep = PanSweep(hopSeconds: Double(Self.hopSamples) / rate)
+        highSweep = PanSweep(hopSeconds: Double(Self.hopSamples) / rate)
+        widening = Widening(hopSeconds: Double(Self.hopSamples) / rate)
         drumSplit =
             splitsDrums
             ? SpectrumSplit(
@@ -679,6 +690,10 @@ package final class LiveAnalyzer {
         } else {
             features.stereo.onsetBias *= pulseDecay
         }
+        let heard = features.level >= IntensityMix.silentLevel
+        features.stereo.midSweep = midSweep.advance(pan: features.stereo.pan.y, heard: heard)
+        features.stereo.highSweep = highSweep.advance(pan: features.stereo.pan.z, heard: heard)
+        features.stereo.widening = widening.advance(width: features.stereo.width, heard: heard)
     }
 
     /// Folds the spectrum's peaks over the pitch range into `pitch`, each class its share of

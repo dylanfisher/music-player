@@ -91,6 +91,42 @@ import simd
         #expect(centred.shifted(glints) == glints)
     }
 
+    /// A sweep of one a second is followed at its own period: the orbs' lean and the hits' side
+    /// keep most of its swing, where the pan's own ease keeps a third, and its light goes from
+    /// side to side with it, never on both. A mix opening wide spreads the body over seconds.
+    /// At the levers' 0 neither moves anything (ADR 0506).
+    @Test func aSweepIsFollowedAndAWideningSpreads() {
+        func ran(sweep: Bool, widening: Float = 0, lever: Float = 1) -> [StereoVisuals] {
+            var visuals = StereoVisuals()
+            return (0..<360).map { frame in
+                let pan = 0.6 * sin(2 * .pi * Float(frame) / 60)
+                var heard = Self.heard(pan: SIMD3(0, pan, 0))
+                heard.stereo.widening = widening
+                if sweep {
+                    heard.stereo.midSweep = PanMotion(
+                        rateHz: 1, depth: 0.6, confidence: 1, offset: pan)
+                }
+                visuals.step(
+                    heard, fade: 1, spreadLever: lever, orbLever: lever, sidesLever: lever,
+                    dt: Self.dt)
+                visuals.show.step(
+                    heard, fade: 1, lightLever: lever, toneLever: lever, hitsLever: lever,
+                    dt: Self.dt)
+                return visuals
+            }
+        }
+        let swept = ran(sweep: true)[180...]
+        let eased = ran(sweep: false)[180...]
+        #expect(swept.map(\.pan.y).max()! > 0.5 && eased.map(\.pan.y).max()! < 0.25)
+        #expect(swept.map(\.show.hitPan.y).max()! > 1.3 * eased.map(\.show.hitPan.y).max()!)
+        #expect(swept.map(\.show.light.x).max()! > 0.6 && swept.map(\.show.light.y).max()! > 0.6)
+        #expect(swept.allSatisfy { min($0.show.light.x, $0.show.light.y) < 0.4 })
+        #expect(eased.allSatisfy { $0.show.light == .zero })
+        let wide = ran(sweep: false, widening: 1)
+        #expect(wide[10].spread < 0.05 && wide[359].spread > 0.15, "\(wide[359].spread)")
+        #expect(ran(sweep: true, widening: 1, lever: 0).allSatisfy { $0 == StereoVisuals() })
+    }
+
     /// A director over 20 s of piano notes on a wide mix panned hard left, with hits in the mid
     /// and high groups: at the three levers' 0 (and the older stereo levers at 0) every frame's direction
     /// is the one a mono mix gives; at 1 the light, the hue turn and the hits' lean come on and

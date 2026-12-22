@@ -15,6 +15,12 @@ struct StereoVisuals: Equatable, Sendable {
     static let lean: Float = 0.35
     static let spreadSeconds: Float = 2
     static let panSeconds: Float = 0.5
+    /// What a mix opening wide adds to the spread, at the lever's 1, over what its width does,
+    /// and gives back as the new width becomes the usual one (ADR 0506).
+    static let wideningSpread: Float = 0.2
+    /// How many times faster than a sweep turns a lean follows it: at the pan's own ease a
+    /// sweep of one a second would keep a third of its swing.
+    static let sweepFollow: Float = 4
 
     /// The spread the width adds, and each band group's lean, low first.
     private(set) var spread: Float = 0
@@ -33,17 +39,30 @@ struct StereoVisuals: Equatable, Sendable {
         sidesLever: Float, dt: Float
     ) {
         let heard = features.isTapped ? fade : 0
-        let wide = max(features.stereo.width - Self.quietWidth, 0) * Self.spreadPerWidth
+        let wide =
+            max(features.stereo.width - Self.quietWidth, 0) * Self.spreadPerWidth
+            + features.stereo.widening * Self.wideningSpread
         spread += (wide * heard * spreadLever - spread) * SongCues.share(dt, Self.spreadSeconds)
-        pan += (features.stereo.pan * heard * orbLever - pan) * SongCues.share(dt, Self.panSeconds)
+        let follow = Self.follow(features.stereo, seconds: Self.panSeconds, dt: dt)
+        pan += (features.stereo.pan * heard * orbLever - pan) * follow
         let image =
             SIMD4(features.stereo.pan, max(features.stereo.width - Self.quietWidth, 0)) * heard
             * sidesLever
         sides +=
             (image - sides)
-            * SIMD4(
-                SIMD3(repeating: SongCues.share(dt, Self.panSeconds)),
-                SongCues.share(dt, Self.spreadSeconds))
+            * SIMD4(follow, SongCues.share(dt, Self.spreadSeconds))
+    }
+
+    /// The share of the way each band group's pan is followed in `dt`, over `seconds`, or as
+    /// far as the group sweeps (`PanSweep`) fast enough to keep the sweep's swing.
+    static func follow(_ stereo: StereoFeatures, seconds: Float, dt: Float) -> SIMD3<Float> {
+        func share(_ sweep: PanMotion) -> Float {
+            guard sweep.confidence > 0 else { return SongCues.share(dt, seconds) }
+            let swept = min(seconds, 1 / (2 * .pi * sweep.rateHz * sweepFollow))
+            return SongCues.share(dt, seconds + (swept - seconds) * sweep.confidence)
+        }
+        return SIMD3(
+            SongCues.share(dt, seconds), share(stereo.midSweep), share(stereo.highSweep))
     }
 }
 

@@ -18,6 +18,9 @@ struct StereoShow: Equatable, Sendable {
     /// 0.15 s, and a light that jumps in a frame is a strobe (rule 4).
     static let lightRise: Float = 0.03
     static let lightFall: Float = 0.12
+    /// The light a sound sweeping from side to side carries with it, at the end of its swing
+    /// (ADR 0506): a third of a hit's, as it lasts.
+    static let sweepLight: Float = 1
     /// The width under which the sides keep one hue, and over which they are turned the most:
     /// a usual master reads 0.1 to 0.15 (ADR 0322).
     static let toneWidths: ClosedRange<Float> = 0.15...0.45
@@ -59,8 +62,9 @@ struct StereoShow: Equatable, Sendable {
         let heard = features.isTapped ? fade : 0
         let pan = Self.panned(features.stereo.pan)
         let onsets = features.onsets * heard * lightLever * Self.light
-        let target = SIMD2(
-            (onsets * simd_max(-pan, .zero)).sum(), (onsets * simd_max(pan, .zero)).sum())
+        let target =
+            SIMD2((onsets * simd_max(-pan, .zero)).sum(), (onsets * simd_max(pan, .zero)).sum())
+            + Self.swept(features.stereo) * heard * lightLever * Self.sweepLight
         for side in 0..<2 {
             let rise = target[side] > light[side]
             light[side] +=
@@ -71,7 +75,20 @@ struct StereoShow: Equatable, Sendable {
         tone +=
             (wide * heard * toneLever * Self.toneTurn - tone)
             * SongCues.share(dt, Self.toneSeconds)
-        hitPan += (pan * heard * hitsLever - hitPan) * SongCues.share(dt, Self.hitSeconds)
+        hitPan +=
+            (pan * heard * hitsLever - hitPan)
+            * StereoVisuals.follow(features.stereo, seconds: Self.hitSeconds, dt: dt)
+    }
+
+    /// How far the sweep surest in `stereo` is to the left and to the right now, 0 to 1 of its
+    /// swing.
+    static func swept(_ stereo: StereoFeatures) -> SIMD2<Float> {
+        let sweep =
+            stereo.midSweep.confidence >= stereo.highSweep.confidence
+            ? stereo.midSweep : stereo.highSweep
+        guard sweep.confidence > 0 else { return .zero }
+        let place = min(max(sweep.offset / sweep.depth, -1), 1) * sweep.confidence
+        return SIMD2(max(-place, 0), max(place, 0))
     }
 
     /// What a hat's share and a snare's throw lean to their band's side by, -`hitMost` to
