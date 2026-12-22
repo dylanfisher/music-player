@@ -923,6 +923,18 @@ every landing, then leftovers by how much picture they buy, and the landing last
      after them. So from now a builder's GPU suites go to mbp2021 (`./scripts/remote`), and
      this Mac runs only format, typecheck and `ChoreographyTests`. Still to rule out: edge
      patches' extra pass (c2e0e0c2), measured at 2M on mbp2021 with the lever at 0 and 1.
+     The ratchet on mbp2021 at 3745d34e then failed on all 26 rows, 12.4 to 18.5 ms against
+     5.1 to 7.5 recorded, so the default-on features are the likelier cause. Being attributed.
+     **The owner's decisions, 2026-12-22:**
+     - Frame time: keep every feature on. First cut what changes no picture; if that isn't
+       enough, rewrite the costliest features to be cheaper, small differences in look accepted.
+       Not fewer particles, and no feature switched off by default.
+     - Calm music's lit share (about 65 % at today's defaults, the target 80 %) looks fine.
+       `theLitShareHoldsOnACalmSignal` keeps holding the newer levers at 0.
+     - Mingle in Patches at 0 may differ from the old picture by rounding during a look change
+       (ADR 0495). An exception for this lever, not a change to rule 2.
+     - `coupledSwimmersAreDrawnIn` (0.956 to 0.97 here, the limit 0.95): strengthen how much the
+       swimmers feel the body until it passes. The limit stays.
 4k. **The section map is too coarse to see drops** (round 9: Windowlicker 0:53 and 2:40
    "drop missed", 2 Towers 0:59 "missed this breakdown and drop", 2 Towers 5:32 "the climax",
    Squarepusher 2:58 "a series of big breakdowns, mashups, quick build ups"). Windowlicker
