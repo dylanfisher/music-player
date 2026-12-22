@@ -318,7 +318,7 @@ package struct Director {
         if jumped {
             gridNudge = 0
             restartMelody()
-            cuts.endSequence()
+            cuts.sought()
             field.sought()
             dropMoves.sought()
         }

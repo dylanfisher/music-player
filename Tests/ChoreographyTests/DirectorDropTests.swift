@@ -819,3 +819,76 @@ import Testing
         }
     }
 }
+
+extension DirectorDropTests {
+    /// The camera's frames round a drop at 10 s whose move is a cut, played from 5 s to 12 s
+    /// with `seed` at Camera Cuts `cuts`, 30 a second, and the drop's index among them.
+    static func cutDrop(seed: UInt32, cuts: Double = 0.5) throws -> (
+        frames: [CameraCuts.Frame], at: Int
+    ) {
+        let fps = 30.0
+        var base = TuningValues()
+        base[.cameraCuts] = cuts
+        var director = DirectorPhraseTests.director(map(before: .breakdown), seed: seed, at: 5)
+        director.dropMoves.forced = .cut
+        var (frames, at) = ([CameraCuts.Frame](), Int?.none)
+        for index in 1...Int(7 * fps) {
+            let time = 5 + Double(index) / fps
+            let direction = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
+                base: base, position: time)
+            if at == nil, direction.burst > 0 { at = frames.count }
+            frames.append(direction.camera)
+        }
+        return (frames, try #require(at))
+    }
+
+    /// Some of a hard track's drops that cut jump the camera out to far on the drop's frame and
+    /// some don't, by the seed; the push before it closes in by over half as much again in the
+    /// last bar as in the one before, without a step, and has let go two beats after. At Camera
+    /// Cuts 0 the camera does neither. Mutations: `opensFar` always false, or `quickened` 0,
+    /// fails.
+    @Test func theCameraQuickensIntoADropAndMayOpenOutAtIt() throws {
+        let bar = Int(4 * Self.beat * 30)
+        var (far, pushed) = ([Bool](), 0)
+        for seed in UInt32(1)...8 {
+            let (frames, at) = try Self.cutDrop(seed: seed)
+            far.append(frames[at].cut && frames[at].distance > 1.5)
+            let push = frames[..<at].map(\.push)
+            // A figure read whole keeps its distance.
+            guard push[at - 1] < 1 else { continue }
+            pushed += 1
+            let last = push[at - 1 - bar] - push[at - 1]
+            let early = push[at - 1 - 2 * bar] - push[at - 1 - bar]
+            #expect(early > 0 && last > 1.5 * early, "seed \(seed): \(early), then \(last)")
+            let steps = zip(push, push.dropFirst()).map { $0 - $1 }
+            #expect(steps.allSatisfy { (0..<0.006) ~= $0 }, "seed \(seed)")
+            #expect(frames.last!.push > 0.95, "seed \(seed)")
+        }
+        #expect(far.contains(true) && far.contains(false) && pushed >= 3, "\(far), \(pushed)")
+        let off = try Self.cutDrop(seed: 3, cuts: 0)
+        #expect(off.frames.allSatisfy { $0 == CameraCuts.Frame() })
+    }
+
+    /// The camera stands far through rule 8's hold after the drop, then glides back once.
+    @Test func theFarJumpGlidesBackAfterTheHold() {
+        var cuts = CameraCuts(seed: 1)
+        cuts.dropJumps = true
+        var (tweens, started) = (0, Float?.none)
+        for index in 0..<(30 * 12) {
+            let beats = Float(index) / 15
+            let running = cuts.isTweening
+            let frame = cuts.step(
+                dt: 1 / 30,
+                moment: CameraCuts.Moment(
+                    burst: index == 0, beatsSinceBurst: beats, hardness: 0.9, calm: 0.1,
+                    formation: .shells, pace: 3),
+                rate: 1)
+            #expect(frame.cut == (index == 0))
+            if cuts.isTweening, !running { (tweens, started) = (tweens + 1, started ?? beats) }
+            if beats < 8 { #expect(cuts.cutDistance == CameraShot.Size.far.distance) }
+        }
+        #expect(tweens == 1 && abs((started ?? 0) - 8) < 0.1, "\(tweens), \((started ?? 0))")
+        #expect(abs(cuts.cutDistance - 1) < 1e-4, "\(cuts.cutDistance)")
+    }
+}

@@ -8,8 +8,9 @@ import simd
 /// music, and returning to baseline—ease smoothly over 0.35–0.75 s without clearing trails;
 /// on a calm track a section change eases over up to ten times as long and turns less.
 /// A jump never lands with a burst or comet, within `afterBurstBeats` of a burst, or while
-/// the flock gathers for a planned event; while a look's showing is younger than it needs to
-/// count, a sequence ends and one due to start waits for it. A sequence starts only on the
+/// the flock gathers for a planned event, but for a drop's own (`jumpFar`); while a look's
+/// showing is younger than it needs to count, a sequence ends and one due to start waits for
+/// it. A sequence starts only on the
 /// clock's bar line, so a section that starts off the bar starts its sequence on the next one.
 /// After a sequence the camera rests for the cuts it made before it draws another, longer as
 /// the track has cut more, so a track whose sequences cut on every beat rests longer than one
@@ -85,6 +86,9 @@ package struct CameraCuts {
         /// The least an ordinary eased move lasts, in seconds (a directed value,
         /// `Tune.cameraPace`, `CameraPace`); 0 leaves each its own length.
         var pace: Float = 0
+        /// The seconds to where the preparation for the next planned drop starts, 0 in it, by
+        /// which a paced move ends (`CameraPace.fitted`); nil with no drop next.
+        var toPreparation: Float?
         /// The clock's count of beats begun, and its phrase's length in beats, which a
         /// pattern's form is laid over (`CameraPattern.Count`).
         var beats = 0
@@ -186,6 +190,11 @@ package struct CameraCuts {
     /// How far the camera closes in across a build, as a share of the distance, at its full
     /// preparation (ADR 0318).
     static let buildPush: Float = 0.2
+    /// How much more of the distance the push closes over a build's last `quickenBeats`, at its
+    /// full preparation, rising as their square so it quickens into the drop; none on calm
+    /// music.
+    static let quickenPush: Float = 0.1
+    static let quickenBeats: Float = 8
     /// The share of the distance a build's jump cuts in to (ADR 0365).
     static let buildIn: Float = 0.8
     /// The distances a jump picks between, as shares of the directed distance.
@@ -267,6 +276,12 @@ package struct CameraCuts {
     /// Whether the build pushes the camera in (ADR 0318); off only for a still that shows the
     /// push by its absence.
     var pushesOnBuilds = true
+    /// The push's quickening toward a drop, 0 to 1, eased over a beat as the preparation is.
+    private var quickening: Float = 0
+    /// A drop this step jumps the camera out to far (`DropMoves.opensFar`), and whether it still
+    /// stands there.
+    var dropJumps = false
+    private var standsFar = false
     /// The track's seed, which the calm path's legs are drawn from.
     var seed: UInt32
     /// The look round from inside, stepped by the director before the cuts.
@@ -319,7 +334,8 @@ package struct CameraCuts {
         explore = CameraExplore(seed: seed)
         (tier, tierSeconds, sawSection, paths, sectionJump) = (nil, 0, false, 0, false)
         waiting = false
-        endSequence()
+        standsFar = false
+        sought()
         stay = CameraStay()
         restBeats = 0
         density = 0
@@ -331,6 +347,13 @@ package struct CameraCuts {
     mutating func endSequence() {
         guard activeSequence != nil else { return }
         finishSequence()
+    }
+
+    /// A new track or a seek: the drop the last step led to is no longer ahead, so the ease back
+    /// isn't held to it.
+    mutating func sought() {
+        timing.toPreparation = nil
+        endSequence()
     }
 
     /// Ends the running sequence, easing back, and starts the rest its cuts earned, and after
@@ -367,6 +390,8 @@ package struct CameraCuts {
         seconds += dt
         (started, riffTurned) = (nil, false)
         if moment.leads.riffChanged { riffChanged = true }
+        let jumping = dropJumps
+        dropJumps = false
         // While the plan holds, the push between cuts lets go as it came in: the camera stands
         // back at its shot.
         sinceCut =
@@ -384,6 +409,7 @@ package struct CameraCuts {
             eighth = nil
             (path, pathing) = (nil, 0)
             stay = CameraStay()
+            (quickening, standsFar) = (0, false)
             return frame
         }
         let tier = decideTier(moment, dt: dt)
@@ -493,6 +519,9 @@ package struct CameraCuts {
             }
         }
 
+        if jumping { jumpFar(moment) }
+        if standsFar, !blocked { returnFromFar() }
+
         if due { riffChanged = false }
         if frame.cut {
             sequenceCuts += 1
@@ -511,8 +540,41 @@ package struct CameraCuts {
         frame.distance =
             cutDistance * (factor + (1 - factor) * pathing)
             * (1 + (CameraShot.Size.far.distance - 1) * moment.pull)
-        frame.push = pushesOnBuilds ? Self.built(moment) : 1
+        quickening +=
+            (Self.quickened(moment) - quickening) * SongCues.share(dt, moment.beatSeconds)
+        frame.push = pushesOnBuilds ? Self.built(moment) - Self.quickenPush * quickening : 1
         return frame
+    }
+
+    /// A drop's jump: out to far along the line of sight, on the drop's frame, so the space
+    /// opens where the build closed in. The one jump that lands with a burst: the drop's move
+    /// is a cut itself, so they are one event. A figure read whole keeps its one distance.
+    private mutating func jumpFar(_ moment: Moment) {
+        guard !moment.formation.shapeKind.organicWhole else { return }
+        frame.cut = true
+        sinceCut = 0
+        // A calm breakdown's path still running starts again from far.
+        (tween, path) = (nil, nil)
+        cutDistance = CameraShot.Size.far.distance
+        shot.size = .far
+        standsFar = true
+    }
+
+    /// Once rule 8's hold after the drop is over, the camera glides back from far, unless a
+    /// sequence, a turn or the calm path has taken it.
+    private mutating func returnFromFar() {
+        standsFar = false
+        if activeSequence == nil, tween == nil, path == nil { startReturnTween() }
+    }
+
+    /// How far the push has quickened toward the planned drop `moment` prepares for, 0 to 1:
+    /// 0 with none, on a figure read whole and on calm music.
+    static func quickened(_ moment: Moment) -> Float {
+        guard let toDrop = moment.leads.toDrop, !moment.formation.shapeKind.organicWhole
+        else { return 0 }
+        let into = min(max(1 - toDrop / quickenBeats, 0), 1)
+        return into * into * min(max(moment.preparation, 0), 1)
+            * (1 - TrackCharacter.smooth(moment.calm, Ambience.calmRange))
     }
 
     /// The build's sequence (ADR 0365), counted back from the planned drop: started at once,
@@ -781,7 +843,8 @@ package struct CameraCuts {
         startTween(
             turn: turn, toElevation: targetElevation, toDistance: targetDistance,
             seconds: duration,
-            least: Self.tweenSeconds.lowerBound * (1 + (Self.calmTweenStretch - 1) * gate))
+            least: Self.tweenSeconds.lowerBound * (1 + (Self.calmTweenStretch - 1) * gate),
+            paced: true)
     }
 
     private mutating func startReturnTween() {
@@ -790,17 +853,19 @@ package struct CameraCuts {
             pace: timing.pace)
         startTween(
             turn: 0, toElevation: 0, toDistance: 1, seconds: duration,
-            least: Self.tweenSeconds.lowerBound)
+            least: Self.tweenSeconds.lowerBound, paced: true)
     }
 
     /// Starts an eased view change from the frame shown, at the speed the running one has
     /// (rule 4), near `seconds` long and no shorter than `least` or than the ceilings let it
     /// turn: its fastest point under the rig's, its busiest bar under the comfort ceiling.
-    /// With the clock's beat expected, it arrives on one.
+    /// With the clock's beat expected, it arrives on one. A `paced` move (`CameraPace`) ends
+    /// before the next drop's preparation, or doesn't start: whether it did.
+    @discardableResult
     mutating func startTween(
         turn: Float, toElevation: Float, toDistance: Float, seconds: Float, least: Float,
-        speeds: SIMD3<Float>? = nil
-    ) {
+        speeds: SIMD3<Float>? = nil, paced: Bool = false
+    ) -> Bool {
         let bar = Float(Director.barBeats) * timing.beatSeconds
         let turning = (turn * turn + pow(toElevation - frame.elevation, 2)).squareRoot()
         let shortest = max(
@@ -813,10 +878,16 @@ package struct CameraCuts {
             duration = ShotMove.arriving(
                 duration, least: shortest, timeToBeat: timeToBeat, beat: timing.beatSeconds)
         }
+        if paced {
+            guard let fitted = CameraPace.fitted(duration, least: shortest, timing)
+            else { return false }
+            duration = fitted
+        }
         tween = Tween(
             fromAngle: frame.angle, deltaAngle: turn, fromElevation: frame.elevation,
             toElevation: toElevation, fromDistance: cutDistance, toDistance: toDistance,
             duration: duration, speeds: speeds ?? tween?.velocity ?? .zero)
+        return true
     }
 
     private mutating func advanceTween(dt: Float) {

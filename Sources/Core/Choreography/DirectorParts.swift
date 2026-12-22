@@ -258,7 +258,9 @@ extension Director {
             rollCeiling: direction.orchestrated.cameraRollCeiling,
             pace: direction.orchestrated.cameraPace
                 * BodyPace(base, shown, bodyWhen.share).lengthens,
-            beats: clock.beats,
+            toPreparation: position.flatMap {
+                plan?.secondsToPreparation(at: $0, leadBeats: base.float(.planLead))
+            }, beats: clock.beats,
             phraseBeats: phraseBeats,
             planned: position.flatMap { position in
                 camera?.pick(at: position, phraseSeconds: Double(phraseBeats) * Double(beat))

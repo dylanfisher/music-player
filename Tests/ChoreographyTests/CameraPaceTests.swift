@@ -11,10 +11,10 @@ import Testing
     /// The cuts over `seconds` of music this hard and calm at 139.5 BPM, a section every 32
     /// beats and a phrase every 16, `formation` shown, at Camera Pace `pace`: each step's
     /// frame and whether a tween ran, and the length of each tween started, with whether a
-    /// sequence ran then.
+    /// sequence ran then. With `drops`, a drop every 64 beats is prepared for over its last 16.
     static func run(
         seed: UInt32, hardness: Float, calm: Float, formation: Formation, pace: Float,
-        seconds: Float = 120
+        seconds: Float = 120, drops: Bool = false
     ) -> (frames: [CameraCuts.Frame], tweens: [(seconds: Float, inSequence: Bool)]) {
         var cuts = CameraCuts(seed: seed)
         var (frames, tweens) = ([CameraCuts.Frame](), [(seconds: Float, inSequence: Bool)]())
@@ -26,12 +26,17 @@ import Testing
             let began = Int((time / beat).rounded(.down)) > beats
             if began { beats += 1 }
             let due = ShotMove.fires(timeToBeat: (1 - phase) * beat, dt: dt)
-            let moment = CameraCuts.Moment(
+            var moment = CameraCuts.Moment(
                 beatBegan: began, barLine: began && beats % 4 == 0,
                 downbeat: began && beats % 16 == 0, sectionStart: began && beats % 32 == 0,
                 hardness: hardness, calm: calm, formation: formation, beatDue: due,
                 barDue: due && (beats + 1) % 4 == 0, timeToBeat: (1 - phase) * beat,
                 beatSeconds: beat, turnCeiling: 2.5, rollCeiling: 0.06, pace: pace, beats: beats)
+            if drops {
+                let into = (time / beat).truncatingRemainder(dividingBy: 64) - 48
+                moment.toPreparation = max(-into, 0) * beat
+                moment.preparation = max(into, 0) / 16
+            }
             frames.append(cuts.step(dt: dt, moment: moment, rate: 1))
             if let tween = cuts.tween, tween.elapsed <= dt, tween != last {
                 tweens.append((tween.duration, cuts.activeSequence != nil))
@@ -60,6 +65,38 @@ import Testing
                     seed: seed, hardness: 0.45, calm: 0.1, formation: formation, pace: 0)
                 #expect(own.tweens.contains { $0.seconds < 4 }, "\(formation) seed \(seed)")
             }
+        }
+    }
+
+    /// A paced move is at rest by the start of a drop's preparation, or doesn't start: over
+    /// medium music with a drop every 64 beats none runs in the 16 beats before one, though a
+    /// phrase's downbeat falls on their first, and none is cut under the pace, where at a pace
+    /// of 0 the rotations run into them. Mutation: `fitted` returning the length given fails.
+    @Test func aPacedMoveEndsBeforeADropsPreparation() {
+        for formation in [Formation.torus, .director] {
+            var ran = 0
+            for seed in UInt32(1)...4 {
+                func prepared(_ frames: [CameraCuts.Frame]) -> Int {
+                    zip(frames, frames.dropFirst()).enumerated().filter { index, pair in
+                        let beats = (Float(index) * Self.dt / Self.beat)
+                            .truncatingRemainder(dividingBy: 64)
+                        return beats > 48.1 && beats < 63.9 && !pair.1.cut
+                            && abs(pair.1.angle - pair.0.angle) > 1e-5
+                    }.count
+                }
+                let paced = Self.run(
+                    seed: seed, hardness: 0.45, calm: 0.1, formation: formation, pace: 6,
+                    drops: true)
+                #expect(prepared(paced.frames) == 0, "\(formation) seed \(seed)")
+                #expect(!paced.tweens.isEmpty, "\(formation) seed \(seed) made no move")
+                #expect(paced.tweens.allSatisfy { $0.seconds >= 6 - 0.51 * Self.beat })
+                ran += prepared(
+                    Self.run(
+                        seed: seed, hardness: 0.45, calm: 0.1, formation: formation, pace: 0,
+                        drops: true
+                    ).frames)
+            }
+            #expect(ran > 0, "\(formation): the case is not here")
         }
     }
 

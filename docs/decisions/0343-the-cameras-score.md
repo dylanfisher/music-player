@@ -71,7 +71,7 @@ and then takes the plan's, so every other draw is the same as without a plan.
   on a move to count.
 - **A paced move started just before a drop's preparation** can run into the bars before the
   drop: the cuts learn the drop's time only once the preparation starts (`Leads.toDrop`). Not
-  seen on the corpus tracks measured below.
+  seen on the corpus tracks measured below. Fixed 2026-12-22 (ADR 0446's "Done after").
 - **The jumps start when the kick enters, the 16ths when the hats do**: the deep map has no layers
   (99v0c).
 - **The size of a jump follows the deep map's surprise**: not read, and which size it sets (the

@@ -104,15 +104,16 @@ extension CameraCuts {
                 turn: turn,
                 toElevation: Self.leaned(random.next() * 2 - 1, to: registerLean)
                     * Self.gentleElevation,
-                toDistance: 0.85 + 0.3 * random.next(), seconds: seconds, least: least)
+                toDistance: 0.85 + 0.3 * random.next(), seconds: seconds, least: least,
+                paced: paced)
             return
         }
         let drawn = drawShot(views, moment: moment, jumpCut: false, turning: 0)
         let (angle, elevation) = Self.angles(drawn, axis: moment.axis)
-        startTween(
+        let started = startTween(
             turn: Self.wrapAngle(angle - frame.angle), toElevation: elevation,
-            toDistance: drawn.distance, seconds: seconds, least: least)
-        shot = drawn
+            toDistance: drawn.distance, seconds: seconds, least: least, paced: paced)
+        if started { shot = drawn }
     }
 
     /// Calm music's path: started from the frame shown and the speed it moves at, then

@@ -294,6 +294,14 @@ package struct SongPlan {
             event.cue.map { event.seconds - $0 } ?? 0)
     }
 
+    /// The seconds from `seconds` to where the preparation for the next event starts, 0 in it,
+    /// where that event is a drop; nil where it isn't.
+    func secondsToPreparation(at seconds: Double, leadBeats: Float) -> Float? {
+        guard let next = events.first(where: { $0.seconds > seconds }), next.isDrop
+        else { return nil }
+        return Float(max(next.seconds - lead(next, leadBeats: leadBeats) - seconds, 0))
+    }
+
     /// Whether the section `index` opens with a drop, a fake one too, whose look it keeps.
     func opensWithDrop(_ index: Int) -> Bool {
         (events + fakes).contains { $0.section == index && $0.isDrop }

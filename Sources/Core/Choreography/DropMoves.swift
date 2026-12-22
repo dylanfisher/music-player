@@ -87,6 +87,10 @@ struct DropMoves {
             fieldOfView: fieldOfView, fill: compressFill)
     }
 
+    /// How often a drop whose move is a cut jumps the camera out to far on a hard track, a
+    /// leaning drawn for each drop.
+    static let farShare: Float = 0.5
+
     /// What the weights read of the moment a drop fires.
     struct Moment {
         /// The drop's size, 1 for the largest.
@@ -140,6 +144,14 @@ struct DropMoves {
         var random = SeededRandom(
             seed: seed ^ 0x0249_D209 ^ (UInt32(truncatingIfNeeded: section) &* 0x85EB_CA6B))
         return random.next()
+    }
+
+    /// Whether the cut of the drop opening `section` jumps the camera out to far, from a stream
+    /// of its own, so no other draw changes with it.
+    func opensFar(_ section: Int) -> Bool {
+        var random = SeededRandom(
+            seed: seed ^ 0x0365_FA12 ^ (UInt32(truncatingIfNeeded: section) &* 0x85EB_CA6B))
+        return random.next() < Self.farShare
     }
 
     /// A new track: no move picked yet, and a `seed` starts the stream over. A compression's
@@ -281,6 +293,12 @@ extension Director {
             changeLook(
                 .burst, over: 0, base: base, takeover: false, among: DropMoves.dense,
                 outside: true)
+            // By the track's own hardness: out of a breakdown the camera's tier and the shown
+            // traits are still easing back to it.
+            let traits = character.traits
+            cuts.dropJumps =
+                dropMoves.opensFar(drop.section)
+                && CameraCuts.cuts(hardness: traits.hardness, calm: traits.calm)
         case .morph:
             changeLook(
                 .burst, over: clock.beatSeconds, base: base, takeover: false,

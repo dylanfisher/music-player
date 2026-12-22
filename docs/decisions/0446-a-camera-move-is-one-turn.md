@@ -170,3 +170,9 @@ longer crosses the band. Its other checks still hold.
   `LookEaseTests.aComebacksChangeKeepsTheFloor`.
 - **The glide with the director off**: the rig's inputs take Camera Glide 0 with no direction,
   so the panel's camera is the old one (rule 2). `CameraGlideTests.theDirectorOffHasNoGlide`.
+- **A paced move and a drop's preparation** (2026-12-22, plan entry 20): a gentle turn, a
+  return or a phrase's rotation that would run past where the next drop's preparation starts
+  ends on the last beat before it, or doesn't start where that leaves less than the pace
+  (`CameraPace.fitted`). A phrase's downbeat on the preparation's first beat, which the eased
+  preparation let through, starts none. At Camera Pace 0 as before.
+  `CameraPaceTests.aPacedMoveEndsBeforeADropsPreparation`.

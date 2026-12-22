@@ -98,3 +98,18 @@ waits on the riff tracker.
 - The audition keys and their marks file (ADR 0319): they wait on the owner.
 - A live backbeat from a snare-confirmed parity without a map.
 - The build without a map: the live build (the breakdown's length) has no drop to count back from.
+
+Amended 2026-12-22 (plan entry 20), two of the build row's parts left out above:
+
+- **The far jump at the drop**, for a drop whose move is a cut (`DropMove.cut`), the one move
+  that holds no mass for a far camera to fight. On half of them (`DropMoves.farShare`), drawn
+  from a stream of its own, on a track that is hard as a whole, the camera jumps out to far
+  along the line of sight on the drop's frame, holds there through rule 8's 8 beats, then
+  glides back at Camera Pace. The track's hardness, not the tier: out of a breakdown the tier
+  is still soft on the drop. The torus knot, read whole, never jumps.
+- **The push quickens**: over a build's last 8 beats it closes in by up to 0.1 more of the
+  distance (`CameraCuts.quickenPush`), as the square of the way through them times the
+  preparation, on top of the linear 0.2, so its first part is no weaker. On a generated
+  8-beat build the last bar closes 1.9 times what the bar before does. None on calm music.
+
+Both are off at Camera Cuts 0. The share, the 0.1 and the 8 beats are guesses.

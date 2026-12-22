@@ -13,4 +13,18 @@ enum CameraPace {
     static func lengthened(_ seconds: Float, pace: Float) -> Float {
         max(seconds, min(pace, most))
     }
+
+    /// `seconds`, a move's length from `moment`, cut to the last beat before the next drop's
+    /// preparation, so the camera is at rest while it gathers; nil where that is under `least`
+    /// or the pace, as a move cut shorter would be the quick one the pace is there against.
+    /// At a pace of 0 a move keeps its length.
+    static func fitted(_ seconds: Float, least: Float, _ moment: CameraCuts.Moment) -> Float? {
+        guard moment.pace > 0, let room = moment.toPreparation, seconds > room else {
+            return seconds
+        }
+        let beat = moment.beatSeconds
+        let end = moment.timeToBeat.map { $0 + ((room - $0) / beat).rounded(.down) * beat } ?? room
+        // A move that arrives on a beat may be half a beat under the pace.
+        return end >= max(least, min(moment.pace, most) - 0.5 * beat) ? end : nil
+    }
 }
