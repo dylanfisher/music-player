@@ -77,3 +77,20 @@ he tries it, so the director leaves it fixed.
 streams (ADR 0275), and the lever's transition noise is higher. The lever gives way by the cells
 look's weight, with the foam share (ADR 0470), so on the cells look it leaves the look's own
 noise and alignment.
+
+2026-12-22 (plan entry 17): a drop's lead-in, the quietest moment and the drums' dropout scaled
+only the directed noise, which the lever replaces, so none of the three reached the steer at
+Flock Order 1. `Direction.scaleNoise` now scales the mood's share with it. The cap holds after
+them, so what an answer adds depends on the mood it lands in. The noise against the
+transition's, each answer at its fullest over none (all were 1):
+
+| mood | build or stop | quietest | drums out |
+|---|---|---|---|
+| main (1) | 0.60 | 0.60 | 1.60 |
+| drop (0.6) | 1 | 1 | 2.00 |
+| breakdown (2.5) | 0.38 | 0.78 | 1 |
+| build (0.15) | 1 | 1 | 1 |
+| calm (1.6) | 0.38 | 0.50 | 1 |
+
+Asked for were 0.1, 0.5 and 2. The arc's roughness (`ArcAnswer`, up to 0.3 of the noise) still
+moves the directed value alone.

@@ -257,7 +257,7 @@ struct LayerAnswers {
             max(
                 direction.spread + Self.drumsSpread * out - Self.backSpread * tight
                     + Self.bassSpread * light - Self.voiceSpread * sung, 0), 1)
-        scale(&direction.swarmJitter, .swarmJitter, 1 + Self.drumsNoise * out)
+        direction.scaleNoise(1 + Self.drumsNoise * out)
         scale(
             &direction.orbAttraction, .orbAttraction,
             (1 + Self.backPull * tight) * (1 - Self.bassPull * light) * (1 + Self.voicePull * sung))

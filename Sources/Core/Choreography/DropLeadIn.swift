@@ -85,9 +85,7 @@ struct DropLeadIn {
             value = min(
                 max(value * by, Float(tune.range.lowerBound)), Float(tune.range.upperBound))
         }
-        scale(
-            &direction.swarmJitter, .swarmJitter,
-            (1 - Self.buildOrder * built) * (1 - Self.stopStill * held))
+        direction.scaleNoise((1 - Self.buildOrder * built) * (1 - Self.stopStill * held))
         direction.swarm.alignment *= 1 + Self.buildAlignment * built
         scale(
             &direction.streakFrames, .streakFrames,

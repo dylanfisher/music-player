@@ -381,6 +381,14 @@ package struct Direction: Equatable {
             lever: base.float(.flockOrder))
     }
 
+    /// Scales the swarm's noise by `factor`, after `setSwarmValues`: its share of the
+    /// transition's, which sizes the steer pass's noise under Flock Order (`FlockOrder.lifted`,
+    /// held to `FlockOrder.shares`), and the directed value, which does without it.
+    mutating func scaleNoise(_ factor: Float) {
+        swarm.noise *= factor
+        swarmJitter = kept(swarmJitter * factor, in: .swarmJitter)
+    }
+
     /// The trail values are the panel's times the track's gradation, which can pass the row's
     /// range, so the marker stays on its slider.
     private func kept(_ value: Float, in tune: Tune) -> Float {

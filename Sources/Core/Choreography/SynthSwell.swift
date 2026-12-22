@@ -189,11 +189,7 @@ struct SwellAnswer {
             in: .orbAttraction)
         direction.spread = min(direction.spread + Self.widen * freed, 1)
         direction.swarm.alignment *= 1 + Self.alignment * drawn - Self.unaligned * freed
-        // Under Flock Order the steer pass reads the swarm's noise, else the directed value.
-        let noise = 1 - Self.calming * drawn + Self.stirring * freed
-        direction.swarm.noise *= noise
-        direction.swarmJitter = MomentAnswer.scaled(
-            direction.swarmJitter, noise, in: .swarmJitter)
+        direction.scaleNoise(1 - Self.calming * drawn + Self.stirring * freed)
     }
 
     /// `frame`, the focal band's, stronger and narrower as the body gathers and wider as it

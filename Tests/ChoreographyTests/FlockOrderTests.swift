@@ -1,10 +1,11 @@
+import TestSupport
 import Testing
 
 @testable import Analysis
 @testable import Choreography
 
 /// The flock's transition, Flock Order and the director's Local Order (ADR 0469).
-@Suite struct FlockOrderTests {
+@Suite(.largeStack) struct FlockOrderTests {
     /// The table gives its measured points, and between them rises with the alignment, the
     /// count and the flow, held at its ends and falling to 0 under the least alignment.
     @Test func theTableGivesItsPointsAndRisesBetweenThem() {
@@ -84,5 +85,55 @@ import Testing
         base[.flockOrder] = 1
         direction.setSwarmValues(base: base, speciesAllowed: true)
         #expect(direction.value(of: .localOrder) == -1.5)
+    }
+}
+
+extension FlockOrderTests {
+    /// How much of the noise the steer pass gets under Flock Order, against the transition's at
+    /// its alignment, a part of `mood` keeps with `answer` on its direction.
+    static func kept(
+        _ mood: SwarmPhysics.Mood, _ answer: (inout Direction, TuningValues) -> Void
+    ) -> Float {
+        var base = TuningValues()
+        base[.answerBudget] = 0
+        var plain = Direction(base: base)
+        plain.swarm = mood.target
+        plain.setSwarmValues(base: base, speciesAllowed: true)
+        var answered = plain
+        answer(&answered, base)
+        func share(_ direction: Direction) -> Float {
+            let (count, flow) = (2_000_000, base.float(.flowStrength))
+            let multiplier = direction.swarm.alignment
+            let lifted = FlockOrder.lifted(
+                alignment: base.float(.alignment), multiplier: multiplier,
+                noise: direction.swarmJitter, share: direction.swarm.noise,
+                lever: base.float(.flockOrder), particles: count, flow: flow)
+            return lifted.noise
+                / FlockTransition.noise(
+                    alignment: lifted.alignment * multiplier, particles: count, flow: flow)
+        }
+        return share(answered) / share(plain)
+    }
+
+    /// In a main part a build's order, a stop's stillness and the quietest moment lower the
+    /// noise the steer pass gets, and the drums' dropout raises it, as far as the answer asks or
+    /// the cap on the mood's share lets it. Mutation: any of them scaling `swarmJitter` alone
+    /// keeps the noise at 1 and fails.
+    @Test func theAnswersNoiseReachesTheSteerPass() {
+        var (stop, build, layers) = (DropLeadIn(), DropLeadIn(), LayerAnswers())
+        (stop.stop, build.build, layers.drums) = (.init(1), .init(1), .init(1))
+        let stopped = Self.kept(.main) { direction, _ in stop.apply(to: &direction, giveWay: 0) }
+        let built = Self.kept(.main) { direction, _ in build.apply(to: &direction, giveWay: 0) }
+        let out = Self.kept(.main) { direction, _ in layers.apply(to: &direction, giveWay: 0) }
+        let quiet = Self.kept(.main) { direction, base in
+            var director = DirectorPhraseTests.director(MomentAnswerTests.map, at: 4, base: base)
+            director.stepMoments(
+                &direction, at: MomentAnswerTests.quiet, base: base,
+                beat: Float(MomentAnswerTests.beat))
+        }
+        let (least, most) = (FlockOrder.shares.lowerBound, FlockOrder.shares.upperBound)
+        #expect(abs(built - least) < 1e-4 && abs(stopped - least) < 1e-4, "\(built) \(stopped)")
+        #expect(abs(quiet - least) < 1e-4, "\(quiet)")
+        #expect(abs(out - most) < 1e-4, "\(out)")
     }
 }

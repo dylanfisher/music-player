@@ -1701,6 +1701,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      only `swarmJitter`, and at Flock Order 1 `FlockOrder.lifted` sizes the noise by
      `swarm.noise`, so the three don't reach the picture outside foam and cells looks (found
      2026-12-22 by reading; fix it after the steer kernel work, which edits the same file);
+     Built: `Direction.scaleNoise` scales both, held to the cap of 0.6 to 1.6 (ADR 0469's
+     amendment has each answer by mood). Open: the arc's roughness (`ArcAnswer.roughNoise`)
+     has the same fault, for a whole track at a time;
    - Billie Jean's false kicks within 30 ms of a snare pass the low-led rule (ADR 0296);
    - a strip held on a panned snare, to decide whether Hits start on their side stays at 1
      (ADR 0444: the hat's and snare's lean shows in no strip yet).

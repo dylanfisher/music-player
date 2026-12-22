@@ -178,8 +178,7 @@ extension Director {
             let still = answer.quiet
             direction.topSpeed = MomentAnswer.scaled(
                 direction.topSpeed, 1 - MomentAnswer.quietSpeed * still, in: .topSpeed)
-            direction.swarmJitter = MomentAnswer.scaled(
-                direction.swarmJitter, 1 - MomentAnswer.quietNoise * still, in: .swarmJitter)
+            direction.scaleNoise(1 - MomentAnswer.quietNoise * still)
             direction.kick *= 1 - MomentAnswer.quietKick * still
             direction.light *= 1 - MomentAnswer.quietLight * still
         }
