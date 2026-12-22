@@ -2,12 +2,12 @@ import Choreography
 import Metal
 import simd
 
-/// The flash that travels (`FlashTravel`, ADR 0460) on the GPU: a grid channel of its own
-/// that a hit seeds at the densest cell near it and that passes from cell to dense cell,
+/// The flash that travels (`FlashTravel`, ADR 0460) on the GPU: a grid channel of its own that a
+/// hit seeds at the densest cell near it and that passes from cell to dense cell in branches,
 /// losing a share at each, and a pass after the steer that lights the particles in the cells it
-/// holds, toward white and brighter. Both run only while a flash may be lit, so at Flash Travel
-/// 0 nothing runs and the steer kernel is the one it was: any change to it, even a branch that
-/// never ran, moved the compiler's rounding (ADR 0378).
+/// holds, toward white and brighter. Both run only while a flash may be lit, so at Flash Travel 0
+/// nothing runs and the steer kernel is the one it was: any change to it, even a branch that never
+/// ran, moved the compiler's rounding (ADR 0378).
 final class FlashField {
     /// The field's step and the particles' light, compiled with the swarm's off the main
     /// actor. Metal compute pipeline states are immutable once created.
@@ -149,11 +149,15 @@ final class FlashField {
         constant float flashRest = 0.6;
         constant float flashCarry = 0.97;
         constant float flashLeast = 0.03;
-        constant float flashChance = 0.2;
-        constant float flashChanceFall = 0.97;
+        constant float flashChance = 0.55;
         constant float flashWhite = 0.8;
         constant float flashGain = 4.0;
         constant float flashFloor = 0.05;
+        constant int flashTouches = 1;
+        constant float flashLaunch = 0.3;
+        constant float flashSeed = 1.5;
+        constant float flashNarrow = 4.0;
+        constant float flashHueSteps = 6.0;
 
         static float4 flashIn(int3 cell, texture2d<float, access::read> states, int cells,
                               int columns, bool clear) {
@@ -164,13 +168,16 @@ final class FlashField {
 
         // One thread a cell. x is the flash a cell was reached by, y the seconds since, z its
         // flash's seed and w the steps from the seed; its light is x fading over
-        // `flashSeconds`. A lit neighbor passes its flash, times what this cell carries, by a
-        // chance: lower the farther the chain has come and in a thinner cell, none in an all but
-        // empty one, and over the distance squared, so the 26 ways have no axis or diagonal
-        // bias. The roll hashes the seed, this cell, the way and the step, integers only, so a
-        // way that failed stays failed and each flash's chain is its own. It arrives the
-        // distance's crossings after the neighbor was reached, unless the cell holds a
-        // stronger flash, which rests over `flashRest`, so a flash never runs back.
+        // `flashSeconds`. A lit neighbor passes its flash, times `flashCarry`, by a chance:
+        // lower in a thinner cell, none in an all but empty one, over the distance, and from
+        // the seed `flashLaunch` of it, so few arms set out. The roll hashes the seed, this
+        // cell, the way and the step, integers only, so each flash's chain is its own. It
+        // arrives the distance's crossings after the neighbor was reached, and only then,
+        // unless the cell holds a stronger flash, which rests over `flashRest`, so a flash
+        // never runs back. A cell that touches more than `flashTouches` cells of a chain lit
+        // within `flashSeconds` doesn't catch, so a chain can't fill in beside itself: its
+        // arms keep apart, and fork, run on or die by the chance alone. The seed's own cells
+        // don't count, or few beside them would catch.
         kernel void flashField(texture2d<float, access::read> atlas [[texture(3)]],
                                texture2d<float, access::read> before [[texture(9)]],
                                texture2d<float, access::write> after [[texture(10)]],
@@ -193,29 +200,40 @@ final class FlashField {
             float seed = here.z;
             float steps = here.w;
             float crowd = density / occupied;
-            float carry = crowd >= 0.1 ? flashCarry * pow(saturate(crowd), 0.25) : 0.0;
-            float catches = crowd >= 0.1 ? flashChance * sqrt(saturate(crowd)) : 0.0;
+            float carry = crowd >= 0.1 ? flashCarry : 0.0;
+            float catches = crowd >= 0.1 ? flashChance * pow(saturate(crowd), 0.25) : 0.0;
             float crossing = 1.0 / max(u.flash.y, 1e-3);
             float held = flash * exp(-age / flashRest);
             uint index = uint(cell.x) + uint(cells) * (uint(cell.y) + uint(cells) * uint(cell.z));
-            for (uint way = 0; way < 27u && carry > 0.0; way++) {
+            int touched = 0;
+            for (uint way = 0; way < 27u && carry > 0.0 && touched <= flashTouches; way++) {
                 int3 step = int3(int(way % 3u), int(way / 3u % 3u), int(way / 9u)) - 1;
                 int far = abs(step.x) + abs(step.y) + abs(step.z);
                 if (far == 0) continue;
                 float4 there = flashIn(cell + step, before, cells, columns, clear);
+                if (there.x <= 0.0) continue;
+                touched += there.w > 0.0 && there.y < flashSeconds ? 1 : 0;
                 float reached = there.y + dt - crossing * sqrt(float(far));
                 float carried = there.x * carry;
                 if (there.x < flashLeast || reached < 0.0 || carried <= held) continue;
-                if (carried * exp(-reached / flashSeconds) < flashLeast) continue;
+                // Past the step it arrives on; the tenth is for the ages' half-float rounding.
+                if (reached > 1.1 * dt) continue;
                 uint roll = hash((index * 32u + way)
                                  ^ hash(uint(there.z) * 4096u + uint(there.w)));
-                float chance = catches * pow(flashChanceFall, there.w) / float(far);
+                float chance = catches / sqrt(float(far)) * (there.w > 0.0 ? 1.0 : flashLaunch);
                 if (float(roll >> 8) * (1.0 / 16777216.0) >= chance) continue;
                 flash = carried;
-                age = reached;
+                // Under a crossing, so a long step doesn't take it past its own arrivals.
+                age = min(reached, 0.9 * crossing);
                 held = carried;
                 seed = there.z;
                 steps = there.w + 1.0;
+            }
+            if (touched > flashTouches) {
+                flash = here.x;
+                age = here.y + dt;
+                seed = here.z;
+                steps = here.w;
             }
             if (u.flash.z > 0.0 && crowd >= 1.0) {
                 // The seed's first step finds the densest cell near the hit.
@@ -227,11 +245,11 @@ final class FlashField {
                                               memory_order_relaxed);
                 }
             } else if (u.flash.z < 0.0 && crowd >= 0.2) {
-                // The next lights it and the dense cells within two and a half cells of it.
+                // The next lights it and the dense cells within `flashSeed` cells of it.
                 uint found = atomic_load_explicit(densest, memory_order_relaxed);
                 int place = int(found & 0x3FFFFu);
                 int3 start = int3(place % cells, place / cells % cells, place / (cells * cells));
-                if (found != 0u && length(float3(cell - start)) <= 2.5) {
+                if (found != 0u && length(float3(cell - start)) <= flashSeed) {
                     flash = u.flash.w;
                     age = 0.0;
                     seed = -1.0 - u.flash.z;
@@ -240,26 +258,32 @@ final class FlashField {
             }
             if (age > 4.0 * flashRest) flash = 0.0;
             after.write(flash > 0.0 ? float4(flash, age, seed, steps) : float4(0.0), pixel);
-            lit.write(float4(flash * exp(-age / flashSeconds), 0.0, 0.0, 0.0), uint3(cell));
+            float glow = flash * exp(-age / flashSeconds);
+            lit.write(float4(glow, glow * steps / (steps + flashHueSteps), 0.0, 0.0),
+                      uint3(cell));
         }
 
-        // Each particle in a lit cell, after the steer: its light toward white, at least a
-        // dim level so a dark particle the flash reaches shows, and brighter, by the cell's
-        // light times the directed level. Its place and its hit's alpha stay as they were.
+        // Each particle in a lit cell, after the steer: its light toward white near the seed and
+        // toward its own hue, more saturated, along the chain (the grid's y over its x), at
+        // least a dim level so a dark particle the flash reaches shows, and brighter, by the
+        // cell's light times the directed level. Its place and its hit's alpha stay as they were.
         kernel void flashParticles(const device float4 *positions [[buffer(0)]],
                                    constant FlockUniforms &u [[buffer(2)]],
                                    device half4 *lights [[buffer(5)]],
                                    texture3d<float, access::sample> lit [[texture(11)]],
                                    uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
-            float glow = saturate(gridAt(positions[id].xyz, lit, u).x * u.flash.x);
+            float4 cell = gridAt(positions[id].xyz, lit, u);
+            // An arm is a cell wide, which the sample averages with the dark cells beside it.
+            float glow = saturate(flashNarrow * cell.x) * u.flash.x;
             if (glow < 0.005) return;
             half4 stored = lights[id];
             float3 light = float3(stored.rgb);
             float brightest = max(light.r, max(light.g, light.b));
             float level = max(brightest, flashFloor);
             float3 base = brightest > 1e-4 ? light * (level / brightest) : float3(level);
-            float3 hot = washed(base, flashWhite * glow, u.tint.x, float3(level), false)
+            float3 hot = washed(base, flashWhite * glow, max(u.tint.x, cell.y / cell.x),
+                                float3(level), false)
                 * (1.0 + flashGain * glow);
             lights[id] = half4(half3(mix(light, hot, glow)), stored.a);
         }

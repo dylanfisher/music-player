@@ -87,3 +87,37 @@ end and fills the ball again. Open: in an even body the chain reads as a ragged 
 strands (a lower chance, 0.15, failed `FlashTravelWiringTests`' 200 lit particles); in a
 flock it follows the dense strands, unjudged live.
 
+## Amended 2026-12-22: branches, not a blob
+
+Round 9, peakgabber 4:01: "when the cells light up i still wish there was more unique chaining
+and branching of color/light, so it really felt organic and less rounded/circular. if there was
+unique emergent behavior within just the particles chain-lighting that would be cool". The
+chain above passed each lit cell's flash to about three others, so it filled in behind its
+front. Whether the flash lit that frame wasn't checked: the snapshot's copy was gone.
+
+Now **a cell that touches two or more cells of a chain lit in the last 0.25 s doesn't catch**.
+A chain can't fill in beside itself, so its arms keep apart; where they fork, how far they run
+and where they die is the chance's alone, and no path or count of arms is set. With it:
+
+- The chance is 0.55 at every step, times the fourth root of the density, over the distance
+  (distance squared drew straight lines along the grid's axes), and 0.3 of that from the seed,
+  so few arms set out. The seed is 1.5 cells in radius, not 2.5, which stayed a round core.
+- A cell gets one roll from each neighbor, on the step the flash arrives.
+- An arm keeps its light in thin matter (97% a cell at any density), so it ends by chance, not
+  by dimming. This replaces the density's fourth root in the carry.
+- The particles' sample is scaled by 4 and capped at 1: an arm is a cell wide and the sample
+  averages it with the dark cells beside it. The brightest a particle gets is as before.
+- **Color along the chain**: the wash is toward white at the seed and turns to the particle's
+  own hue, more saturated, along the arm (half by 6 steps), through `washed`'s color share.
+
+Measured on four seeds in an even body, 22 frames in (`FlashChainTests`): the light fills 0.07
+to 0.09 of its ball against 0.35 to 0.39, with about 4.7 of a cell's 6 faces open against 1.1.
+In `FlashTravelWiringTests`' thin flock, over six flash seeds, it lights 160 to 520 particles
+against 158 to 240, so flashes differ more in size; the test's own seed gives 520 against 240,
+and the light added there is 2.4 times the old. No pass, texture or sample is added; the field's
+step over an all-dense grid takes 0.13 ms against 0.33, as a cell stops reading at its second
+lit neighbor and rolls once a way.
+
+Rejected: a lower chance alone, which dies at the seed before it looks branched; lighting the
+cells beside an arm too, which closed the gaps (1.1 to 0.6 open); hops of two cells, which
+looked speckled. All the constants are guesses from the kernel's stills; none was judged live.

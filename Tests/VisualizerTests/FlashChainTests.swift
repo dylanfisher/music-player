@@ -18,11 +18,14 @@ import simd
 
     /// The cells' states after `steps` frames at 60 a second over `density`, a flash of size 1
     /// and seed `seed` started at the grid's centre, and the seed's cell; x is the flash a
-    /// cell was reached by, 0 for none.
+    /// cell was reached by, 0 for none. `light` is what the particles' pass samples.
     static func chain(
         _ harness: SwarmHarness, seed: Float, steps: Int = midTravel,
         density: (Int, Int, Int) -> Float, timed: ((Double) -> Void)? = nil
-    ) throws -> (state: (Int, Int, Int) -> SIMD4<Float>, seed: SIMD3<Int>) {
+    ) throws -> (
+        state: (Int, Int, Int) -> SIMD4<Float>, light: (Int, Int, Int) -> SIMD4<Float>,
+        seed: SIMD3<Int>
+    ) {
         let atlas = try harness.atlas()
         harness.fill(atlas) { SIMD4(0, 0, 0, density($0, $1, $2)) }
         var states = [try harness.atlas(), try harness.atlas()]
@@ -58,7 +61,7 @@ import simd
         }
         let found = Int(densest.contents().load(as: UInt32.self) & 0x3FFFF)
         let place = SIMD3(found % cells, found / cells % cells, found / (cells * cells))
-        return (try harness.read(states[0]), place)
+        return (try harness.read(states[0]), try harness.readGrid(lit), place)
     }
 
     /// The cells the flash reached, as offsets from the seed's cell.
@@ -145,6 +148,40 @@ import simd
         #expect(empty.isEmpty, "\(empty.count) empty cells lit")
     }
 
+    /// The share of the ball around the lit cells' middle, out to the farthest, that they fill,
+    /// and the open faces a lit cell has on average, of 6: a solid blob has few.
+    static func shape(_ lit: [SIMD3<Int>]) -> (fill: Double, open: Double) {
+        let places = lit.map { SIMD3<Double>($0) }
+        let middle = places.reduce(.zero, +) / Double(max(lit.count, 1))
+        let radius = places.map { simd_length($0 - middle) }.max() ?? 0
+        let cells = Set(lit)
+        let ways = [SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)]
+        let open = lit.reduce(0) { sum, cell in
+            sum + ways.filter { !cells.contains(cell &+ $0) }.count
+                + ways.filter { !cells.contains(cell &- $0) }.count
+        }
+        let ball = 4 / 3 * Double.pi * pow(radius + 0.5, 3)
+        return (Double(lit.count) / ball, Double(open) / Double(max(lit.count, 1)))
+    }
+
+    /// In an even body the light the particles sample runs as branches: it fills about a tenth
+    /// of its ball, with over 4 of a cell's 6 faces open, where a chain that could fill in
+    /// beside itself filled 0.35 to 0.39 with 1.1 open. Fails if a cell between two lit ones
+    /// catches again, or the light spreads past the chain's own cells and closes the gaps.
+    @Test func aChainRunsAsBranchesNotAFilledBall() throws {
+        let harness = try SwarmHarness()
+        for seed in [Float(7), 113, 400, 911] {
+            let run = try Self.chain(harness, seed: seed, density: Self.even)
+            let lit = Self.reached(
+                { run.light($0, $1, $2).x > 0.2 ? SIMD4(repeating: 1) : .zero }, from: run.seed)
+            let shape = Self.shape(lit)
+            let far = lit.map { simd_length(SIMD3<Float>($0)) }.max() ?? 0
+            #expect(shape.fill < 0.2, "seed \(seed): fill \(shape.fill)")
+            #expect(shape.open > 3, "seed \(seed): \(shape.open) faces open")
+            #expect(far > 8, "seed \(seed): \(far) cells out")
+        }
+    }
+
     /// Opt-in, `VISUALIZER_FLASH_STILLS=<folder>`: the flash's light mid-travel over a ball
     /// of uneven density, summed along z, in `<folder>/flash-<VISUALIZER_FLASH_NAME>.png`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_FLASH_STILLS"] != nil))
@@ -164,15 +201,18 @@ import simd
         var pixels = [Float](repeating: 0, count: side * side * 4)
         for y in 0..<Self.cells {
             for x in 0..<Self.cells {
-                var light: Float = 0
+                var light = SIMD2<Float>.zero
                 var body: Float = 0
                 for z in 0..<Self.cells {
-                    let here = run.state(x, y, z)
-                    if here.x > 0 { light += here.x * exp(-here.y / 0.25) }
+                    let here = run.light(x, y, z)
+                    light += SIMD2(here.x, here.y)
                     body += density(x, y, z)
                 }
-                let level = min(light / 6, 1)
-                let rgb = SIMD3<Float>(repeating: 0.004 * body) + level * SIMD3(1, 0.9, 0.7)
+                // White at the seed, toward one hue along the chain.
+                let level = min(light.x / 4, 1)
+                let hue = light.y / max(light.x, 1e-4)
+                let color = simd_mix(SIMD3(1, 1, 1), SIMD3(0.1, 0.3, 1), SIMD3(repeating: hue))
+                let rgb = SIMD3<Float>(repeating: 0.002 * body) + level * color
                 for dy in 0..<scale {
                     for dx in 0..<scale {
                         let at = ((y * scale + dy) * side + x * scale + dx) * 4

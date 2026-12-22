@@ -507,9 +507,10 @@ extension Tune {
                 + "every particle at once."
         case .flashTravel:
             "On each kick and snare, a light starts at the densest part near the hit and "
-                + "passes to neighboring particles by chance, likelier where they are dense, so "
-                + "each flash wanders, branches and dies out its own way. The director weakens it "
-                + "on calm music. 0 lights none."
+                + "passes to neighboring particles by chance, likelier where they are dense, in "
+                + "arms that keep apart, fork and die out their own way, white at the start and "
+                + "in the particles' own hues further along. The director weakens it on calm "
+                + "music. 0 lights none."
         case .hitTravelSpeed:
             "How fast the kick's front crosses the body, in the body's widths a beat; each "
                 + "look crosses a little faster or slower than another."

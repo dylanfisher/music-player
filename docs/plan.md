@@ -595,6 +595,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
      rounded/circular ... emergent behavior within just the particles chain-lighting". Still
      reads round: check the frame was lit by Flash Travel, then thin the chance so a chain
      runs as branches a few cells wide, not a filled blob.
+     **Built (2026-12-22, ADR 0460 amended):** a cell touching two lit cells of a chain doesn't
+     catch, so arms keep apart, fork and die by chance; few set out from a smaller seed; white
+     at the seed, the particles' own hues along the arms. An even body's lit ball fill 0.36 to
+     0.08, open faces a cell 1.1 to 4.7. Left: what lit the owner's frame is unchecked (the
+     snapshot's copy was gone when this was built); judged on the kernel over an even ball
+     only, unseen live.
    - **Each drum its own verb** (Shackleton 0:43: "it would be nice if they could be reflected
      in different ways (not just flashes of light), it could be particles (or swimmers)
      shooting off, exploding (fast or slow), color, etc"). The analysis tells kick, snare,
