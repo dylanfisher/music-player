@@ -430,8 +430,8 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
     #expect(grid.ending(by: 0.4) == nil)
 }
 
-/// The map reads none of the live analyzer's trackers, so leaving them out, as the map does
-/// to keep its budget (ADR 0261), changes nothing in it.
+/// The map reads the drums' trackers for its courses of the drums alone (ADR 0504), so leaving
+/// them out changes nothing else in it.
 @Test func theTrackersChangeNothingInTheMap() {
     var audio = SongAudio(seconds: bar(16))
     audio.groove(bars: 0..<8, bpm: bpm, kick: 0, hat: 0.05)
@@ -445,7 +445,13 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
     }
     let without = map(trackers: false)
     #expect(!without.sections.isEmpty)
-    #expect(without == map(trackers: true))
+    var with = map(trackers: true)
+    #expect(with.deep?.kick != nil && without.deep?.kick == nil)
+    with.deep?.kick = nil
+    with.deep?.snare = nil
+    with.deep?.tomClap = nil
+    with.deep?.breaks = nil
+    #expect(without == with)
 }
 
 extension SongAudio {

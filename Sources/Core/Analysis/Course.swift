@@ -5,13 +5,9 @@ import StrictKeys
 /// byte as `SoundLayers.Layer` keeps a strength, and the stretches it is present. From those,
 /// on decode as when made, the track's own low, middle and high of it over the present seconds
 /// and the time of its peak, so an answer can be scaled to the track and see what comes. The
-/// acid line's is the first (`DeepMap.acid`); the next readings use the same shape.
+/// acid line's is the first (`DeepMap.acid`); the hats', the drums' and the breaks' are the
+/// same shape (ADR 0504).
 package struct Course: Sendable, Equatable, Codable {
-    /// The shares of the present seconds' values, from the lowest, that are the course's low,
-    /// middle and high.
-    static let lowShare = 0.1
-    static let middleShare = 0.5
-    static let highShare = 0.9
     /// The seconds each side of a second its value is averaged over when finding the peak, so
     /// one bright second doesn't make it.
     static let peakRadius = 4
@@ -21,9 +17,10 @@ package struct Course: Sendable, Equatable, Codable {
     /// Where the reading is present, in order, apart.
     package let present: [SoundLayers.Stretch]
     /// The track's own low, middle and high of the value over the present seconds.
-    package private(set) var low: Float = 0
-    package private(set) var middle: Float = 0
-    package private(set) var high: Float = 0
+    package private(set) var range = LevelRange(low: 0, middle: 0, high: 0)
+    package var low: Float { range.low }
+    package var middle: Float { range.middle }
+    package var high: Float { range.high }
     /// The middle of the present second around which the value is highest.
     package private(set) var peakSeconds: Double = 0
 
@@ -102,12 +99,8 @@ package struct Course: Sendable, Equatable, Codable {
 
     private mutating func findRange() {
         let seconds = presentSeconds
-        let sorted = seconds.map { value(second: $0) }.sorted()
-        guard !sorted.isEmpty else { return }
-        func share(_ share: Double) -> Float {
-            sorted[Int((share * Double(sorted.count - 1)).rounded())]
-        }
-        (low, middle, high) = (share(Self.lowShare), share(Self.middleShare), share(Self.highShare))
+        guard let range = LevelRange(of: seconds.map { value(second: $0) }) else { return }
+        self.range = range
         let around = seconds.map { second in
             mean(from: Double(second - Self.peakRadius), to: Double(second + Self.peakRadius + 1))
         }
@@ -146,5 +139,46 @@ package struct Course: Sendable, Equatable, Codable {
     func fits(durationSeconds: Double) -> Bool {
         values.count == SoundLayers.secondCount(durationSeconds: durationSeconds)
             && (present.last?.endSeconds ?? 0) <= durationSeconds
+    }
+}
+
+/// A track's own low, middle and high of a value, 0 to 1 (ADR 0496): what an answer takes the
+/// value now against.
+package struct LevelRange: Sendable, Equatable, Codable {
+    /// The shares of the values, from the lowest, that are the low, the middle and the high.
+    static let lowShare = 0.1
+    static let middleShare = 0.5
+    static let highShare = 0.9
+
+    package var low: Float
+    package var middle: Float
+    package var high: Float
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case low, middle, high }
+
+    package init(low: Float, middle: Float, high: Float) {
+        (self.low, self.middle, self.high) = (low, middle, high)
+    }
+
+    /// The range of `values`; nil with none.
+    init?(of values: [Float]) {
+        let sorted = values.sorted()
+        guard !sorted.isEmpty else { return nil }
+        func share(_ share: Double) -> Float {
+            sorted[Int((share * Double(sorted.count - 1)).rounded())]
+        }
+        self.init(
+            low: share(Self.lowShare), middle: share(Self.middleShare),
+            high: share(Self.highShare))
+    }
+
+    package init(from decoder: any Decoder) throws {
+        let container = try strictContainer(decoder, CodingKeys.self)
+        low = try container.decode(Float.self, forKey: .low)
+        middle = try container.decode(Float.self, forKey: .middle)
+        high = try container.decode(Float.self, forKey: .high)
+        guard low >= 0, low <= middle, middle <= high, high <= 1 else {
+            throw invalidMap(decoder, "a level's range out of order")
+        }
     }
 }

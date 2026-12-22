@@ -175,7 +175,7 @@ package final class LiveAnalyzer {
     private(set) var flux = SIMD3<Float>.zero
 
     /// Whether the melody, sweep and drum trackers run (ADR 0261): the live path reads them,
-    /// the song's map reads none of them and skips their cost.
+    /// the song's map the drums' alone.
     private let runsTrackers: Bool
     /// Whether the hats and the drums read the percussive part of the spectrum (ADR 0463),
     /// `SpectrumSplit.delayFrames` hops late, as the map's pass may ask; live, never.
@@ -192,13 +192,16 @@ package final class LiveAnalyzer {
     private var harmonicMid = [Float](repeating: 0, count: points / 2)
     private var harmonicSide = [Float](repeating: 0, count: points / 2)
 
+    /// With `trackers` and not `tracksNotes`, the drums' run without the melody's and the
+    /// sweep's, as the map's pass asks (ADR 0504).
     package init(
-        trackers: Bool = true, splitsDrums: Bool = false, splitsVoice: Bool = VoiceHold.onTheMix
+        trackers: Bool = true, tracksNotes: Bool = true, splitsDrums: Bool = false,
+        splitsVoice: Bool = VoiceHold.onTheMix
     ) {
         runsTrackers = trackers
         self.splitsDrums = splitsDrums
         self.splitsVoice = splitsVoice
-        guard trackers else { return }
+        guard trackers, tracksNotes else { return }
         struckNotes.afterHop = { [unowned self] power, fullScalePower in
             features.melody = melodyTracker.advance(
                 spectrum: power, fullScalePower: fullScalePower)

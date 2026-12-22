@@ -60,6 +60,23 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// The acid line's course (ADR 0496): its openness a second, where it is heard, the
     /// track's own range of it and its peak; nil where no line is heard.
     package var acid: Course?
+    /// The hats' rate (`AccentFeatures.hatShare`), the kicks', the snares' and the toms' and
+    /// claps' hits a bar (over `DrumReading.fullHits`), and the breaks' density
+    /// (`BreakDensity`), each a course over the track (ADR 0504); nil where not heard.
+    package var hats: Course?
+    package var kick: Course?
+    package var snare: Course?
+    package var tomClap: Course?
+    package var breaks: Course?
+    /// The mid and the high bands' mean level's own range over the frames that aren't silent
+    /// (ADR 0504); nil with none. The low bands' is in the map's frames.
+    package var mids: LevelRange?
+    package var highs: LevelRange?
+
+    /// Every course the map has.
+    private var courses: [Course] {
+        [acid, hats, kick, snare, tomClap, breaks].compactMap { $0 }
+    }
 
     package enum Arc: String, Sendable, Codable, CaseIterable {
         /// Rising to its peak in the last third.
@@ -84,7 +101,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         case reverbConfidence
         case grain, grainConfidence, moments, loudnessRangeDB, arc, arcConfidence, peakSeconds
         case units, surprise, head, tail
-        case drops, acid
+        case drops, acid, hats, kick, snare, tomClap, breaks, mids, highs
     }
 
     init(
@@ -94,8 +111,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         reverbSeconds: Float,
         reverbConfidence: Float, grain: Float, grainConfidence: Float, moments: [Moment],
         loudnessRangeDB: Float, arc: Arc, arcConfidence: Float, peakSeconds: Double,
-        units: [Double], surprise: Data, head: Edge, tail: Edge, drops: [DropReading] = [],
-        acid: Course? = nil
+        units: [Double], surprise: Data, head: Edge, tail: Edge, drops: [DropReading] = []
     ) {
         precondition(units.count == surprise.count, "a surprise for each unit")
         self.bars = bars
@@ -124,7 +140,6 @@ package struct DeepMap: Sendable, Equatable, Codable {
         self.head = head
         self.tail = tail
         self.drops = drops
-        self.acid = acid
     }
 
     package init(from decoder: any Decoder) throws {
@@ -156,6 +171,13 @@ package struct DeepMap: Sendable, Equatable, Codable {
         tail = try container.decode(Edge.self, forKey: .tail)
         drops = try container.decode([DropReading].self, forKey: .drops)
         acid = try container.decodeIfPresent(Course.self, forKey: .acid)
+        hats = try container.decodeIfPresent(Course.self, forKey: .hats)
+        kick = try container.decodeIfPresent(Course.self, forKey: .kick)
+        snare = try container.decodeIfPresent(Course.self, forKey: .snare)
+        tomClap = try container.decodeIfPresent(Course.self, forKey: .tomClap)
+        breaks = try container.decodeIfPresent(Course.self, forKey: .breaks)
+        mids = try container.decodeIfPresent(LevelRange.self, forKey: .mids)
+        highs = try container.decodeIfPresent(LevelRange.self, forKey: .highs)
         let unit: ClosedRange<Float> = 0...1
         guard chordChangesPerBar.isFinite, chordChangesPerBar >= 0,
             [
@@ -184,7 +206,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
             && moments.allSatisfy { $0.seconds <= durationSeconds }
             && pulses.allSatisfy { $0.endSeconds <= durationSeconds + 1 }
             && drops.allSatisfy { $0.seconds <= durationSeconds }
-            && (acid?.fits(durationSeconds: durationSeconds) ?? true)
+            && courses.allSatisfy { $0.fits(durationSeconds: durationSeconds) }
             && bars.map { $0.firstDownbeat < min($0.beatsPerBar, $0.grid.count) } ?? true
     }
 }

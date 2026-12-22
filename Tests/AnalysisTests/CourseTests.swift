@@ -81,7 +81,7 @@ struct CourseTests {
         var audio = SongAudio(seconds: 20)
         audio.groove(bars: 0..<10, bpm: 128, kick: 0.5, hat: 0.1)
         let groove = audio.map
-        #expect(SongMapStore.analysisRevision == 8)
+        #expect(SongMapStore.analysisRevision == 9)
         SongMapStore(
             directory: directory, capacityBytes: SongMapStore.capacityBytes,
             revision: SongMapStore.analysisRevision - 1
@@ -97,5 +97,88 @@ struct CourseTests {
         let course = try #require(store.map(path: "/music/a.flac", stamp: stamp)?.deep?.acid)
         #expect(course == withCourse.deep?.acid)
         #expect(course.high > course.low && course.peakSeconds > 14)
+    }
+
+    /// 128 BPM, a bar of 1.875 s, 40 bars: a kick on every beat but bars 12 to 16, where it
+    /// stops, and 20 to 24, where it plays every second beat; hats from bar 8, on the offbeats
+    /// and from bar 24 on the sixteenths; and a snare break over bars 28 to 36, rolls between
+    /// its backbeats.
+    static let drumsBar = 4 * 60.0 / 128
+    static let drums: SongMap = {
+        var audio = SongAudio(seconds: 40 * drumsBar)
+        func kicks(_ bars: Range<Int>, _ steps: [Int]) {
+            audio.drums(bars: bars, bpm: 128, kick: steps, snare: [])
+        }
+        kicks(0..<12, [0, 4, 8, 12])
+        kicks(16..<20, [0, 4, 8, 12])
+        kicks(20..<24, [0, 8])
+        kicks(24..<40, [0, 4, 8, 12])
+        audio.drums(bars: 8..<24, bpm: 128, kick: [], snare: [], hat: [2, 6, 10, 14])
+        audio.drums(bars: 24..<28, bpm: 128, kick: [], snare: [], hat: Array(0..<16))
+        audio.drums(
+            bars: 28..<36, bpm: 128, kick: [], snare: [2, 4, 6, 7, 10, 12, 13, 14, 15])
+        return audio.map
+    }()
+
+    /// The middle of bar `bar` of `drums`, in seconds.
+    static func middle(ofBar bar: Int) -> Double { (Double(bar) + 0.5) * drumsBar }
+
+    /// The hats' course is present from the bar they come in, not before, and highest where
+    /// they play sixteenths. Fails if the pass drops the accent tracker's rate.
+    @Test func theMapStoresTheHatsCourse() throws {
+        let hats = try #require(Self.drums.deep?.hats)
+        let start = try #require(hats.present.first?.startSeconds)
+        #expect(abs(start - 8 * Self.drumsBar) <= 1.5, "\(start)")
+        #expect(!hats.isPresent(at: Self.middle(ofBar: 4)))
+        #expect(
+            hats.value(at: Self.middle(ofBar: 26)) > 2 * hats.value(at: Self.middle(ofBar: 10)))
+        #expect(hats.high > hats.low + 0.1, "\(hats.range)")
+    }
+
+    /// The kick's course counts four hits a bar while it plays, none where it stops and two at
+    /// half time; the snare's is present in the break alone, with the break's density, whose
+    /// peak is in it. Without the trackers there is none. Fails if a hit is placed by the
+    /// hop that reported it, or the hits aren't counted on the grid's bar.
+    @Test func theMapStoresTheDrumsPattern() throws {
+        let deep = try #require(Self.drums.deep)
+        let kick = try #require(deep.kick)
+        func hits(_ course: Course, _ bar: Int) -> Float {
+            course.value(at: Self.middle(ofBar: bar)) * DrumReading.fullHits
+        }
+        #expect(abs(hits(kick, 6) - 4) < 0.3 && abs(hits(kick, 18) - 4) < 0.3)
+        #expect(hits(kick, 14) < 0.2 && abs(hits(kick, 22) - 2) < 0.3, "\(hits(kick, 22))")
+        #expect(abs(kick.middle * DrumReading.fullHits - 4) < 0.3)
+        let snare = try #require(deep.snare)
+        #expect(snare.isPresent(at: Self.middle(ofBar: 32)))
+        #expect(!snare.isPresent(at: Self.middle(ofBar: 20)))
+        let breaks = try #require(deep.breaks)
+        #expect(
+            breaks.peakSeconds > 28 * Self.drumsBar && breaks.peakSeconds < 37 * Self.drumsBar,
+            "\(breaks.peakSeconds)")
+        #expect(
+            breaks.high > 0.6 && !breaks.isPresent(at: Self.middle(ofBar: 6)), "\(breaks.range)")
+        var pad = SongAudio(seconds: 24)
+        pad.pad(from: 0, to: 24, gain: 0.3)
+        let still = try #require(pad.map.deep)
+        #expect(still.hats == nil && still.kick == nil && still.snare == nil)
+        #expect(still.tomClap == nil && still.breaks == nil)
+    }
+
+    /// The mids' range is wide where a pad swells over the track and narrow where it holds,
+    /// and none where nothing sounds; every new reading comes back from the store's coding.
+    @Test func theMapStoresTheBandsOwnRange() throws {
+        var audio = SongAudio(seconds: 40)
+        audio.swell(from: 0, to: 40, startGain: 0.01, endGain: 0.6)
+        let swell = try #require(audio.map.deep?.mids)
+        #expect(swell.low < swell.middle && swell.middle < swell.high)
+        var held = SongAudio(seconds: 40)
+        held.pad(from: 0, to: 40, gain: 0.3)
+        let flat = try #require(held.map.deep?.mids)
+        #expect(swell.high - swell.low > 4 * (flat.high - flat.low), "\(swell) \(flat)")
+        #expect(SongAudio(seconds: 20).map.deep?.mids == nil)
+        let deep = try #require(Self.drums.deep)
+        let coded = try PropertyListDecoder().decode(
+            DeepMap.self, from: PropertyListEncoder().encode(deep))
+        #expect(coded == deep && coded.breaks != nil && coded.highs != nil)
     }
 }

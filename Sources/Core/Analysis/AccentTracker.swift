@@ -11,6 +11,16 @@ public struct AccentFeatures: Sendable, Equatable {
     public var accentStrength: Float
 
     public static let zero = AccentFeatures(hiHatPulse: 0, hiHatRate: 0, accentStrength: 0)
+
+    /// The rate, in hits a second, from which the hats are a layer of their own: under the 2 a
+    /// second of offbeat hats at 120 BPM, which measured 2.0 on the tenth of PCB's "Delay
+    /// Offset" with hats, so offbeat hats count down to 105 BPM.
+    package static let layerHatRate: Float = 1.75
+    /// The rate the hats' course reads as 1 (ADR 0504): sixteenths at 180 BPM.
+    static let fullHatRate: Float = 12
+
+    /// The rate, 0 to 1, as the map stores its course and the director reads it live.
+    package var hatShare: Float { min(hiHatRate / Self.fullHatRate, 1) }
 }
 
 /// Tracks sharp high-frequency percussive transients (5–14 kHz) and periodic accent strength
@@ -27,7 +37,7 @@ final class AccentTracker {
     /// Refractory period between hits (~22 hits/sec ceiling, covering 16th hats at 174 BPM+).
     private static let refractorySeconds = 0.045
     /// Window over which `hiHatRate` counts recent hits.
-    private static let rateWindowSeconds = 1.5
+    static let rateWindowSeconds = 1.5
     private static let maxHitHistory = 64
     private static let strengthHistoryCount = 12
 

@@ -48,6 +48,8 @@ package struct TomClapTracker {
     static let fullTom: Float = 0.4
     /// A tom within this of the last is the next of a run, its pitch stepping from the last.
     package static let runSeconds: Float = 1
+    /// A tom or a clap within this of the last is the same one read again.
+    static let againSeconds: Float = 0.05
 
     /// The samples a clap's envelope block takes.
     static let blockSamples = 64
