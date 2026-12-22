@@ -60,3 +60,6 @@ slows particles in the dense walls). Both now give way by the species share the 
 already uses (`SwarmPhysics.foamShare`): Flock Order's lever, and Density Drag's, are scaled
 by one less that share, so at full species life neither acts, and the foam reads under 0.08
 again. At either lever 0 the steer's uniforms are unchanged.
+
+2026-12-22: the order against the flow (ADR 0480) still took Flock Order's whole lever, and the
+foam read 0.080. It now gives way by the same share, and the foam reads 0.056.

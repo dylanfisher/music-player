@@ -17,7 +17,7 @@ extension FlockRenderer {
             noise: uniforms.order.x, share: swarm.noise, lever: lever,
             particles: particleCount, flow: uniforms.steer.w,
             foam: 1 - (1 - foam) * (1 - cells))
-        uniforms.localOrder.y = lever
+        uniforms.localOrder.y = lever * (1 - foam)
     }
 }
 
