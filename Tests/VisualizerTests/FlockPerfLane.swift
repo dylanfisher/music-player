@@ -128,6 +128,42 @@ enum FlockPerfLane {
             orbs: renderer.orbs.orbs, accentsAllowed: true)
     }
 
+    /// What turns a state into its busy row: "sphere+busy" is the sphere's with a snare, four
+    /// piano notes, a hat and a kick in every frame, as hard music has them at once, which no
+    /// other row plays. Asked for by name in `VISUALIZER_PERF_STATES`; it isn't in `states`, so
+    /// the ratchet has no row for it.
+    static let busySuffix = "+busy"
+
+    /// The state a row is of, less its suffix, and whether it's the busy one.
+    static func parsed(_ state: String) -> (state: String, isBusy: Bool) {
+        state.hasSuffix(busySuffix)
+            ? (String(state.dropLast(busySuffix.count)), true) : (state, false)
+    }
+
+    /// The busy row's hits in the steer pass's uniforms, small enough that the flock keeps the
+    /// state's own shape: what is timed is the code they run. A flash is up, as a hit or a note
+    /// starts one (`FlashField`).
+    static func busy(_ u: inout FlockUniforms) {
+        let radius = FlockSpace.sphereRadius
+        (u.snare, u.snareWay, u.snareAxis) = (
+            SIMD4(0.1, 0.05, 0.3, 0.5), SIMD4(1, 0, 0, 1), SIMD4(0, 1, 0, 0.5)
+        )
+        u.notes = (
+            SIMD4(0.3 * radius, 0, 0, 0.3), SIMD4(0, 0.3 * radius, 0, 0.3),
+            SIMD4(-0.3 * radius, 0, 0, 0.3), SIMD4(0, 0, 0.3 * radius, 0.3)
+        )
+        u.noteShape = SIMD4(0, 0, 1, 0.1 * radius)
+        u.hat = SIMD4(0.1, 1, 0.3, 0.05)
+        u.flash = SIMD4(1, FlashField.cellsPerSecond, 0, 1)
+        u.kickThrow = SIMD4(0.1, 0.05, 0, 1)
+        u.kick = SIMD4(0.1, 0.05, 0.05, 0.5)
+        // Two waves, a beat apart, mid-body and at its edge.
+        u.kickWaves.0 = SIMD4(0, 0, 0, 0.4 * radius)
+        u.kickWaves.1 = SIMD4(0.02, 0.15, 0.3, 1)
+        u.kickWaves.2 = SIMD4(0, 0, 0, 0.9 * radius)
+        u.kickWaves.3 = SIMD4(0.02, 0.15, 0.2, 1)
+    }
+
     /// For a compression, the drop's hold started again each frame from the weight it has, so
     /// it gathers once and then holds, where the director's lets go after two bars.
     static func hold(_ state: String, on renderer: FlockRenderer) {

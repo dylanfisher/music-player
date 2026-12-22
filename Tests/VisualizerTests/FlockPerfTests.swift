@@ -16,7 +16,9 @@ import Testing
 /// `VISUALIZER_PERF_MATRIX=lane` runs the performance lane's matrix (`FlockPerfLane`) in place
 /// of the default one. `VISUALIZER_PERF_COUNTS`, `VISUALIZER_PERF_SIZES` (as 1920x1080) and
 /// `VISUALIZER_PERF_STATES` (hard, calm, burst, takeover, lightning, macro, and in the lane
-/// shape and landscape) narrow either, comma-separated. `VISUALIZER_PERF_FORMATION=<raw value>` (such as `torusKnot`) fixes the
+/// shape and landscape) narrow either, comma-separated; a state with `+busy` on it, such as
+/// `sphere+busy`, plays a snare, notes, a hat and a kick in every frame too, in no matrix and no
+/// ratchet row. `VISUALIZER_PERF_FORMATION=<raw value>` (such as `torusKnot`) fixes the
 /// panel's formation, and `VISUALIZER_PERF_TUNE=<tune>=<value>,…` (such as `edgeBand=0`) sets
 /// panel values. `VISUALIZER_PERF_STEER_OFF` (`FlockPerfLane.steerFeatures`, `all`)
 /// times the steer pass at the first size with each named feature off in turn, and
@@ -106,7 +108,13 @@ struct FlockPerfTests {
         let warmOff = try list("VISUALIZER_PERF_WARM_OFF", []).map {
             try #require(FlockPerfLane.steerOff($0), "no steer feature \($0)")
         }
-        if !warmOff.isEmpty { renderer.steerUniforms = { u in for off in warmOff { off(&u) } } }
+        let (state, isBusy) = FlockPerfLane.parsed(state)
+        if !warmOff.isEmpty || isBusy {
+            renderer.steerUniforms = { u in
+                if isBusy { FlockPerfLane.busy(&u) }
+                for off in warmOff { off(&u) }
+            }
+        }
         let source: (Double) -> LiveFeatures
         if state == "calm" {
             // As `measureSlowTrails` sets the haze, the director off so it holds.
@@ -258,7 +266,7 @@ struct FlockPerfTests {
         }.joined(separator: " | ")
         return String(
             format: "%@ %-8d %@ | %@ | %@ | %4ld | %@",
-            state.padding(toLength: 9, withPad: " ", startingAt: 0), count,
+            state.padding(toLength: max(9, state.count), withPad: " ", startingAt: 0), count,
             "\(size.width)x\(size.height)".padding(toLength: 10, withPad: " ", startingAt: 0),
             spread(row.cpu), spread(row.gpu), over(row.gpu), passText)
     }
