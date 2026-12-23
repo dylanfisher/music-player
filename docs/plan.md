@@ -2295,6 +2295,9 @@ Tried 2026-12-23 and not landed (branch `flash-arms-trial`): catching only near 
 between cells. The arms came out narrow but as scattered dots, with a tenth to a third of the
 light, since a cell holds only tens of particles at 2M. Next: a thin line drawn
 from each lit particle to the next along the arm, so an arm is a thread whatever the density.
+Built the same day (ADR 0537), judged on stills only: that line, bent through the particles and
+moving with them. To look at live: Rays 1:14 and Windowlicker 4:32, close and far. From far off
+the threads are small and faint over a bright body.
 
 **The owner's snapshots, round 10** (2026-12-22 16:06 to 19:35, nine notes, all marked
 reviewed; the first at 872b871a, the rest at c203ec3c). 4M particles in the Breathe and

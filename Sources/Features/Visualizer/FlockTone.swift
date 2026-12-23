@@ -48,6 +48,7 @@ extension FlockRenderer {
         encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
         encoder.setFragmentBuffer(trailTiles?.bare ?? positions, offset: 0, index: 7)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        swarmGrid.flash.threads.draw(encoder, tone.uniforms, with: pipelines.threadPipeline)
         encoder.endEncoding()
     }
 }

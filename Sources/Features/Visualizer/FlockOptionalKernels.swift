@@ -9,14 +9,15 @@ private let logger = moduleLogger()
 /// the flock can't be stepped or drawn, and the visualizer doesn't start.
 enum FlockOptionalKernel: String, CaseIterable {
     case speciesField, populationField, swarmField, hitFrontEntry, hitFront
-    case flashField, flashParticles, swimParticles, clearPacked, packFlock
+    case flashField, flashParticles, settleThreads, swimParticles, clearPacked, packFlock
     case ringSpreadParticles, formVarietyParticles, outlineParticles, growParticles
     case edgePatchParticles
     case splitParticles, cannonParticles, hardFormParticles, riftParticles
     case releaseShellParticles, lightFormations, holdLevel
 
     /// The levers held at 0 without the kernel. None for a crash's shell, whose release throws the
-    /// whole body, and for a composition's growth, whose body keeps the bound's outline.
+    /// whole body, for a composition's growth, whose body keeps the bound's outline, and
+    /// for the flash's threads, without which its particles still light.
     var levers: [Tune] {
         switch self {
         case .speciesField: [.speciesLife]
@@ -29,7 +30,7 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .formVarietyParticles: [.formVariety]
         case .outlineParticles: [.boundOutline]
         case .edgePatchParticles: [.edgePatches]
-        case .releaseShellParticles, .growParticles: []
+        case .releaseShellParticles, .growParticles, .settleThreads: []
         case .splitParticles: [.cellSplit]
         case .holdLevel: [.selfHeld, .cellSplit]
         case .cannonParticles: [.cannon]

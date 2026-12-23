@@ -509,9 +509,9 @@ extension Tune {
                 + "reach each particle as the front does. At 1 it travels wholly; 0 throws "
                 + "every particle at once."
         case .flashTravel:
-            "On each kick and snare, particles fire at the densest part near the hit, bright "
-                + "and white, and pass it on by chance in dimmer arms that fork and die out, each "
-                + "particle at its own moment, mostly within half a second. A piano note's light "
+            "On each kick and snare, thin white threads run out from particle to particle "
+                + "from the densest part near the hit, fork, fade to the particles' colors and die "
+                + "out, mostly within half a second, moving as they do. A piano note's light "
                 + "runs as a smaller chain from its place, and the director weakens the drums' on "
                 + "calm music. 0 lights none, and a note lights a round pool."
         case .hitTravelSpeed:

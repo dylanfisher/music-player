@@ -9,13 +9,14 @@ import Testing
 
 /// One kick's flash (ADR 0460) as stills, opt-in: `VISUALIZER_CHAIN_STRIPS=<folder> ./scripts/test
 /// --filter '^VisualizerTests\.ChainStrips'`. Generated hard music with the director on and one
-/// formation held, two seeds, 2M particles, each seen from a medium and a close camera that looks
-/// at the cell the flash starts in: the first kick's frame after 10 s and 50, 100, 200, 400 and
+/// formation held, two seeds, 2M particles, each seen from a medium, a close and a far camera that
+/// looks at the cell the flash starts in: the first kick's frame after 10 s and 50, 100, 200, 400 and
 /// 800 ms on, every other flash held back so the one is seen alone, in
 /// `chain-<camera>-<seed>.png`, and what the flash adds to the same frames in
 /// `chain-<camera>-<seed>-alone.png`, whose light it prints. `VISUALIZER_CHAIN_FORMATION` holds
 /// another formation, `VISUALIZER_CHAIN_FRAMES` other frames, and `VISUALIZER_CHAIN_BOLT=1` draws
-/// Chain Lightning's bolt (ADR 0266) alone in place of the flash. Measures only.
+/// Chain Lightning's bolt (ADR 0266) alone in place of the flash. `VISUALIZER_CHAIN_NOTE=1` strikes
+/// a piano's note in place of the kick. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CHAIN_STRIPS"] != nil),
     .serialized, .largeStack)
@@ -28,12 +29,16 @@ struct ChainStrips {
         .split(separator: "x").compactMap { Int($0) }
     static let (width, height) = (size[0], size[1])
     /// The eye's distances from what it looks at; 0.45 is the owner's closest (round 10).
-    static let cameras: [(name: String, distance: Float)] = [("medium", 1.6), ("close", 0.45)]
+    static let cameras: [(name: String, distance: Float)] = [
+        ("medium", 1.6), ("close", 0.45), ("whole", 3.6),
+    ]
     static let after = (environment["VISUALIZER_CHAIN_FRAMES"] ?? "0,3,6,12,24,48")
         .split(separator: ",").compactMap { Int($0) }
     static let bolt = environment["VISUALIZER_CHAIN_BOLT"] == "1"
+    static let note = environment["VISUALIZER_CHAIN_NOTE"] == "1"
 
-    @Test(arguments: [7, 21] as [UInt32], [0, 1]) func drawAChain(seed: UInt32, camera: Int) throws
+    @Test(arguments: [7, 21] as [UInt32], [0, 1, 2]) func drawAChain(seed: UInt32, camera: Int)
+        throws
     {
         let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_CHAIN_STRIPS"]))
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -58,6 +63,16 @@ struct ChainStrips {
             alone, to: out.appendingPathComponent("chain-\(name)-\(seed)-alone.png"))
     }
 
+    /// The hard music, or with `note` a piano over it that strikes one note past 10 s.
+    static func heard(_ frame: Int) -> LiveFeatures {
+        var made = DirectorTests.hard(Double(frame) / fps)
+        guard note else { return made }
+        made.piano = 0.9
+        let since = Float(frame - 610) / Float(fps)
+        made.notes = since < 0 ? .zero : SIMD8(64, 0.9 * exp(-since / 2), 0, 0, 0, 0, 0, 0)
+        return made
+    }
+
     /// Each still after the first kick past 10 s: its milliseconds, its pixels and what the
     /// flash adds to them, from the same flock drawn again with a step of zero without it.
     static func stills(
@@ -80,7 +95,8 @@ struct ChainStrips {
         var (lit, stepped): (Int?, Int) = (nil, 0)
         made.directing = {
             stepped += 1
-            if lit != nil || stepped < 600 || bolt { $0.flash.size = 0 }
+            if lit != nil || stepped < 600 || bolt || note { $0.flash.size = 0 }
+            if lit != nil || stepped < 600 { $0.flash.note = false }
         }
         func isHeld(_ frame: Int) -> Bool { lit.map { after.contains(frame - $0) } ?? false }
         func again(_ flash: Bool) throws -> [Float] {
@@ -100,7 +116,7 @@ struct ChainStrips {
             return try render.pixels()
         }
         _ = try render.run(
-            features: (0..<960).map { DirectorTests.hard(Double($0) / fps) },
+            features: (0..<960).map(heard),
             framesPerSecond: fps, last: 900,
             // Drawn frames commit their steps, so the kick's cell can be read after it.
             draws: { $0 > 600 && lit == nil || isHeld($0) }, holds: isHeld,
@@ -125,9 +141,10 @@ struct ChainStrips {
                     made.pinnedPose = pose(at: distance, from: .zero)
                     return
                 }
-                guard let flash = made.direction?.flash, flash.size > 0, !flash.fromSnare
+                guard let flash = made.direction?.flash,
+                    note ? flash.note : flash.size > 0 && !flash.fromSnare
                 else { return }
-                // The kick's step finds the densest cell, and the next lights it.
+                // The hit's step finds the densest cell, and the next lights it.
                 lit = frame + 1
                 let commands = try #require(made.makeCommandBuffer())
                 commands.commit()
@@ -139,13 +156,8 @@ struct ChainStrips {
     /// The middle of the cell the last seed's step found, as `flashField` ranks them.
     static func foundPlace(_ renderer: FlockRenderer) -> SIMD3<Float> {
         let flash = renderer.swarmGrid.flash
-        var best: UInt32 = 0
-        for slot in 0..<FlashField.seedSlots {
-            best = max(
-                best,
-                flash.densest.contents().load(
-                    fromByteOffset: slot * FlashField.seedStride, as: UInt32.self))
-        }
+        let best = flash.densest.contents().load(
+            fromByteOffset: flash.seedSlot * FlashField.seedStride, as: UInt32.self)
         let cells = FlockRenderer.gridCells
         let index = Int(best & 0x3FFFF)
         let cell = SIMD3(index % cells, index / cells % cells, index / (cells * cells))

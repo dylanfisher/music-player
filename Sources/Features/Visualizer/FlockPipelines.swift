@@ -17,6 +17,8 @@ final class FlockPipelines: @unchecked Sendable {
     let fadePipeline: MTLRenderPipelineState
     let trailPipeline: MTLRenderPipelineState
     let tonePipeline: MTLRenderPipelineState
+    /// The flash's threads over the last pass (`FlashThreads`); nil if it couldn't be built.
+    let threadPipeline: MTLRenderPipelineState?
     /// The last pass's light counted (`WhiteCount`).
     let whitesPipeline: MTLComputePipelineState
     /// The draw, sprite, tone and tile pipelines with the HDR accents' code (99t6), compiled
@@ -227,6 +229,7 @@ final class FlockPipelines: @unchecked Sendable {
 
         (drawPipeline, spritePipeline, tonePipeline, whitesPipeline) = try Self.lit(
             in: library, device: device)
+        threadPipeline = FlashThreads.built(in: library, device: device)
         fadePipeline = try Self.fade(in: library, device: device)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
         let source = compiledTiles ? FlockShaders.tileSource : FlockShaders.source

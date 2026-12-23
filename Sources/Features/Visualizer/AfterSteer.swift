@@ -262,6 +262,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             constant float4 *forms
                 [[buffer(\(HardFormShaders.index)), function_constant(afterHardForms)]],
             device uint *held [[buffer(\(FlashField.heldIndex)), function_constant(afterFlash)]],
+            device FlashThreads &threads
+                [[buffer(\(FlashThreads.index)), function_constant(afterFlash)]],
             texture3d<float, access::sample> hitFront
                 [[texture(7), function_constant(afterEdges)]],
             texture3d<float, access::sample> holdField
@@ -300,7 +302,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterLight) light = formationRelit(light, at.place, moving.w, u);
             if (afterFlash) {
                 light = flashedLight(light, float4(at.place, stored.w), at.v, identity, u, held,
-                                     flashGrid);
+                                     threads, flashGrid);
             }
             if (afterHardForms && !swimmer && formSettles(identity)) {
                 at = hardFormStep(at, identity, u, forms);
@@ -340,6 +342,7 @@ extension FlockRenderer {
             if !stepped { passes.remove(.flash) }
             Self.bind(steering, encoder)
         }
+        swarmGrid.flash.threads.isLit = passes.contains(.flash)
         let ahead = passes.ahead
         encodePasses(ahead, encoder, steering, \.ahead)
         encodePasses(passes.subtracting(ahead), encoder, steering, \.rest)
