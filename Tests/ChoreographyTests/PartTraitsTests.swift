@@ -196,6 +196,7 @@ extension TuningValues {
         base[.cellSplit] = 0
         base[.cannon] = 0
         base[.hardForms] = 0
+        base[.formClarity] = 0
         base[.breakIntensity] = 0
         base[.escapeStrands] = 0
         base[.edgePatches] = 0

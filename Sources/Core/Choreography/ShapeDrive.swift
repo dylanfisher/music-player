@@ -59,6 +59,8 @@ package struct ShapeDrive {
         /// The cover's lean a lead voice gives and how far it takes it (`ShapeOrganic`).
         var lean: Float = 0
         var leanPull: Float = 0
+        /// How far a calm figure's stream is narrowed, Form Clarity (`ShapeOrganic.narrowed`).
+        var clarity: Float = 0
     }
 
     package struct Frame: Equatable {
@@ -258,7 +260,7 @@ package struct ShapeDrive {
                     hardness: moment.hardness, kicked: moment.kicked,
                     bass: Orbs.lowMean(moment.bands), build: moment.build,
                     lean: moment.lean,
-                    leanPull: moment.leanPull),
+                    leanPull: moment.leanPull, clarity: moment.clarity),
                 formation: moment.formation, mix: shown),
             body: body.advance(
                 dt: dt, intensity: moment.intensity, calm: max(moment.calm, moment.bodyCalm)))

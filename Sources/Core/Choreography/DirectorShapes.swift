@@ -80,9 +80,17 @@ extension Director {
             note: note.key, noteFast: note.fast,
             lean: leadChannels.lean, leanPull: leadChannels.shape.pull)
         (moment.bodyCalm, moment.bodyPace) = (body.calm, body.motion)
+        moment.clarity = base.float(.formClarity)
         let driven = shapes.advance(moment, look: look)
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
             (driven.params, driven.music, driven.organic, driven.mix)
+        if shapes.organic.narrowed > 0 {
+            // The calm haze's push would leave the figure a quarter of its pull (ADR 0513).
+            let firm = direction.ambience.formationPull(
+                firm: ShapeOrganic.narrowFirm * shapes.organic.narrowed)
+            direction.ambience.formationPull +=
+                (firm - direction.ambience.formationPull) * shapes.organic.narrowed
+        }
         direction.body = driven.body
         // Bound Outline is the outline's top; its 0 keeps the sphere (`BoundOutline`).
         direction.body.outline.amount *= base.float(.boundOutline)

@@ -144,6 +144,29 @@ package struct ShapeOrganic {
     /// stand, its flesh stays inside the flock's ball.
     static let wholeSize: Float = 1.5
 
+    /// The calm over which a knot's or a strip's stream narrows (ADR 0513), and how far each value
+    /// then goes toward its narrow end. Calm music holds little of the flock on the form, its
+    /// prominence and its pull both low, and leaves the rest as wide flesh the crossing or the
+    /// twist is lost in. Short of the ranges' ends and of the whole way, so showings still
+    /// differ and loose particles stay round the stream.
+    static let narrowCalm: ClosedRange<Float> = 0.1...0.35
+    static let narrowing: Float = 0.8
+    static let narrow: [Knob: Float] = [
+        .prominence: 0.9, .tightShare: 0.37, .looseness: 0.06, .tendril: 0.12, .thickness: 0.1,
+    ]
+    /// How long the narrowing takes to come in and go, and how firm it makes the pull a calm
+    /// haze's push takes most of (`Ambience.Frame.formationPull(firm:)`).
+    static let narrowSeconds: Float = 4
+    static let narrowFirm: Float = 0.25
+
+    /// `value` of `knob` moved toward its narrow end as far as the stream is `narrowed`.
+    func narrowed(_ value: Float, _ knob: Knob) -> Float {
+        guard narrowed > 0, let end = Self.narrow[knob] else { return value }
+        let leaned = value + (end - value) * Self.narrowing * narrowed
+        // A draw already past its narrow end keeps its place.
+        return knob == .prominence || knob == .tightShare ? max(value, leaned) : min(value, leaned)
+    }
+
     /// How long the calm share the camera's journey follows takes to ease to the music's.
     static let calmSeconds: Float = 8
     /// How fast the calm camera turns about the form's axis with its flow, in radians a
@@ -372,6 +395,8 @@ package struct ShapeOrganic {
         /// place of the draw and the wander, 0 to 1 (`LeadChannels`).
         var lean: Float = 0
         var leanPull: Float = 0
+        /// How far a calm figure's stream is narrowed, 0 to 1 (`narrowed`).
+        var clarity: Float = 0
     }
 
     /// Off, every frame is `Frame.legacy`: for tests of what the treatment would loosen, such as
@@ -418,6 +443,8 @@ package struct ShapeOrganic {
     /// change of look changes the kind in a frame, and the whole figure's cover and thickness
     /// moved a third of their range with it (ADR 0439).
     private var wholeShare: Float = 0
+    /// How far a calm knot's or strip's stream is narrowed now, 0 to 1, eased.
+    private(set) var narrowed: Float = 0
     /// The flow's way along the form, eased to `flowSign`, which each draw picks again: the
     /// flow turned round in a frame at a new showing (ADR 0439).
     private var flowWay: Float = 1
@@ -579,8 +606,12 @@ package struct ShapeOrganic {
         let hardHold =
             (mix ?? ShapeMix(formation.shapeKind)).shown(held).organicFieldWeight
             * Self.hardHold(hardness: moment.hardness, intensity: moment.intensity)
+        let narrowAim =
+            kind.organicFolds
+            ? moment.clarity * TrackCharacter.smooth(moment.calm, Self.narrowCalm) : 0
+        narrowed += (narrowAim - narrowed) * SongCues.share(dt, Self.narrowSeconds)
         for knob in Knob.allCases {
-            let target = aim(knob, moment)
+            let target = narrowed(aim(knob, moment), knob)
             guard started else {
                 shown[knob.rawValue] = target
                 continue
@@ -777,6 +808,10 @@ extension ShapeKind {
         default: false
         }
     }
+
+    /// Whether this figure is named by one place its band meets itself, the knot's crossing or
+    /// the strip's twist, which a wide stream hides (ADR 0513).
+    var organicFolds: Bool { self == .torusKnot || self == .mobius }
 
     /// Whether this field form reaches past the view along it (`View.along.radii`, 1.1 of its
     /// radii), so a camera there on music that isn't calm stands inside it and sees a stretch

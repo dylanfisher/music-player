@@ -1,0 +1,47 @@
+# 0513. A figure kept readable
+
+- **Date:** 2026-12-22
+- **Status:** accepted
+- **Amends:** [0302](0302-the-torus-knot-as-a-field-form.md),
+  [0359](0359-hard-music-holds-a-field-form-present.md)
+
+## Context
+
+Plan entry 15, proposals 1 and 2. On calm music the torus knot and the strip were small folds in
+fur. On a hard track's quiet intro the lens's wander and the camera's push between cuts magnified
+a figure about 1.45 times, thinning its light and taking it past the frame.
+
+## Decision
+
+One lever, Form Clarity, default 1, for both; at 0 the old picture, to the bit.
+
+**A narrower stream on calm music** (`ShapeOrganic.narrowed`), the knot and the strip alone. Over
+a calm of 0.1 to 0.35 their drawn looseness, tendril and thickness lean 80% of the way to a
+narrow end, and their tight share and prominence to a high one, all short of the ranges' ends.
+The formation's pull, of which a calm haze's push leaves a quarter, is firmed by the same amount.
+It eases over 4 s.
+
+**The camera rests on a hard track's quiet stretch** (`CameraCuts.still`): the push between cuts
+goes back out and the lens to its own field of view, eased over 8 s each way, so it is one slow
+move and the drop that ends the stretch gets no quick one. It takes the hard hold's two ranges
+(`ShapeOrganic.hardHold`), for the older formations too, since the lattice was magnified as much.
+
+It reads the whole track's hardness, not the part's: under Part Share (ADR 0461) a hard track's
+quiet part reads soft.
+
+## Alternatives considered
+
+- **Looseness, tendril, thickness and tight share alone**, as proposed: rejected, the strips were
+  nearly the same with them. Calm draws are already tight; what hid the fold was the flock the
+  form didn't hold, at a prominence of 0.13 to 0.5 and a pull of 0.2 to 0.6.
+- **A pull twice as firm:** rejected, it packed the figure into bright knots.
+- **Holding the lens and the push for every figure read whole:** changes stills the owner passed.
+
+## Consequences
+
+- No kernel, pass or uniform changes: directed values only.
+- `Frame.hardHold` still reads the part's hardness, so with a map ADR 0359's prominence hold comes
+  in less than it did before Part Share. Left as it is.
+- Judged on generated music, two seeds. The knot's crossings and the strip's hole and twist show
+  for the first 25 s or so; later the strip gathers to a part of its band and is small in the
+  frame. The mirror, larger than the frame, still runs past it. Every constant is a guess.

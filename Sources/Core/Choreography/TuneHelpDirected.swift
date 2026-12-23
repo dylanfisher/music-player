@@ -124,6 +124,11 @@ extension Tune {
                 + "flock for some bars, likelier on hard, sparse or dark parts. Some of the "
                 + "particles near one settle on it, slide to its edges and let go again, and a "
                 + "kick shakes a few loose; 0 for none."
+        case .formClarity:
+            "How far a figure is kept readable. On calm music the torus knot and the strip gather "
+                + "a narrower stream, so the crossing and the twist show; on a hard track's quiet "
+                + "stretch the lens and the slow push in ease to rest, so the figure stays in the "
+                + "frame. 0 leaves both as they were."
         case .breakIntensity:
             "How far a dense stretch of drums (snares, rolls and fills, with or without a "
                 + "steady kick) is answered as a drop: over a threshold each track draws, the "

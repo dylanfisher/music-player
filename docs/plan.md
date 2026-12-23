@@ -1748,6 +1748,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     the owner has praised; the sheets and the mirror were praised too. In order:
     1. The knot and the strip on calm music: looseness, tendril and thickness drawn low and the
        tight share high, so the fold shows with loose particles still round it. Directed values.
+       Built: Form Clarity, default 1 (ADR 0513): those, and more of the flock held, which did
+       the most. Left: from about 35 s the strip gathers to a part of its band.
     2. A hard track's quiet intro: while its hold is up, the lens's wander and the push between
        cuts, which magnify the figure 1.45 times, ease out. Directed values.
     3. The tunnel: the bound drawn out along its axis by Bound Outline's pass while its walls

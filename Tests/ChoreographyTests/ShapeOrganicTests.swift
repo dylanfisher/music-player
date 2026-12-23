@@ -101,6 +101,36 @@ import Testing
         #expect(soft.min()! < 0.5, "without the hold the prominence wanders to \(soft.min()!)")
     }
 
+    /// On calm music Form Clarity narrows the knot's and the strip's stream (ADR 0513): more of
+    /// the flock on the form, more of that tight and the rest closer round it, short of the
+    /// ranges' ends, and in slowly. On hard music, or for another form, it moves nothing.
+    @Test func calmMusicNarrowsTheKnotAndTheStrip() {
+        func frames(_ formation: Formation, calm: Float, clarity: Float) -> [ShapeOrganic.Frame] {
+            var organic = ShapeOrganic(seed: 7)
+            organic.draw(for: formation)
+            return (0..<Int(30 * Self.fps)).map { _ in
+                let moment = ShapeOrganic.Moment(
+                    dt: 1 / Self.fps, intensity: 0.2, calm: calm, clarity: clarity)
+                return organic.advance(moment, formation: formation)
+            }
+        }
+        for formation in [Formation.torusKnot, .mobius] {
+            let (wide, narrow) = (
+                frames(formation, calm: 0.8, clarity: 0), frames(formation, calm: 0.8, clarity: 1)
+            )
+            let (was, now) = (wide.last!.a, narrow.last!.a)
+            #expect(now.x > was.x + 0.2 && now.x < 0.95, "\(formation): \(was) to \(now)")
+            #expect(now.y >= was.y && now.y < 0.4)
+            #expect(
+                now.z <= was.z && now.w < was.w && now.w > 0.1, "\(formation): \(was) to \(now)")
+            #expect(abs(narrow[6].a.x - wide[6].a.x) < 0.05)
+            #expect(
+                frames(formation, calm: 0.05, clarity: 1)
+                    == frames(formation, calm: 0.05, clarity: 0))
+        }
+        #expect(frames(.helix, calm: 0.8, clarity: 1) == frames(.helix, calm: 0.8, clarity: 0))
+    }
+
     /// Only a field form grows and stands off center: a shape of places, here the columns,
     /// keeps its size and its center whatever its view.
     @Test func onlyAFieldFormGrowsOrStandsOffCenter() {
