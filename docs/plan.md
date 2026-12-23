@@ -2008,8 +2008,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
    ribbons and torus), and a takeover's haze after a burst's scatter (Archangel 2:29). Rule G
    (3d5b41c2) is in; see the owner's question on calm haze below before changing the floor.
    Built, 2026-12-23, on stills over generated music: the floor gave way whole to field forms'
-   views and takeovers; where the frame counts as fog it now comes back to them (ADR 0531).
-   Left: calm ribbons still count 0.5, under calm music's bound.
+   views; where the frame counts as fog it now comes back to them (ADR 0531). Left: a
+   takeover's haze after a burst, which the floor only turned into a brighter slab, so its
+   field needs thinning, not the camera; calm ribbons still count 0.5, under calm's bound.
 17. **Small faults in what the music is heard as** (items 10, 16):
    - the breath doesn't read where the camera is inside a lit body (Incandescent, Breathe);
      any deeper breath must keep `theLitShareHoldsOnACalmSignal`;

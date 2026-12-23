@@ -52,8 +52,8 @@ package struct CameraRig {
         /// How loose the look's form is, which the floor keeps the camera out of
         /// (`CameraFloor.loose`).
         package var loose: Float = 0
-        /// Inside Needs Form, 0 to 1: how much of the floor the counted fog brings back to the
-        /// views that let it go (`CameraFloor.regained`).
+        /// Inside Needs Form, 0 to 1: how much of the floor the counted fog brings back to a
+        /// field form's view (`CameraFloor.regained`).
         var needsForm: Float = 0
         /// The floor as last fed with the flock's measured reach and fog.
         package var floor = CameraFloor()

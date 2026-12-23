@@ -71,15 +71,12 @@ package struct CameraFloor: Equatable {
     /// How much of the nearer framing the counted fog has taken back, 0 to 1.
     package private(set) var heldBack: Float = 0
 
-    /// The count's fog over which the floor comes back to a view that let it go, a field form's
-    /// or a takeover's, on music that isn't calm; calm music's is `fogAllowed` (ADR 0531). A
-    /// takeover is a field over the whole frame, so it takes more: at 0.25 it was a bright slab
-    /// on black, and at 0.6 the haze after a burst stayed. And how fast, a second, for each unit
-    /// over or under: slowly, since the view's own move is to stay the only one.
+    /// The count's fog over which the floor comes back to a field form's view, which let it go,
+    /// on music that isn't calm; calm music's is `fogAllowed` (ADR 0531). And how fast, a second,
+    /// for each unit over or under: slowly, since the view's own move is to stay the only one.
     static let formFog: Float = 0.25
-    static let fieldFog: Float = 0.45
     static let formFogRate: Float = 0.6
-    /// How much of the floor the counted fog has brought back to those views, 0 to 1, eased at
+    /// How much of the floor the counted fog has brought back to such a view, 0 to 1, eased at
     /// its ends as `engaged` is.
     package var regained: Float { fogged * fogged * (3 - 2 * fogged) }
     private var fogged: Float = 0
@@ -96,7 +93,8 @@ package struct CameraFloor: Equatable {
 
     /// Moves `engaged` and `heldBack` a step of `dt` by the last `fog` measured and how `calm`
     /// the music is, 0 to 1 (`Ambience.Frame.calm`); nil before the first count leaves them.
-    /// `takeover` is how far a takeover's field covers the frame, 0 to 1.
+    /// `takeover` is how far a takeover's field covers the frame, 0 to 1, whose fog isn't a
+    /// form's.
     package mutating func heed(fog: Float?, calm: Float, dt: Float, takeover: Float = 0) {
         guard let fog else { return }
         let calm = min(max(calm, 0), 1)
@@ -105,9 +103,9 @@ package struct CameraFloor: Equatable {
         drive = min(max(drive + over * Self.fogRate * max(dt, 0), 0), 1)
         let bound = Self.nearFog + (Self.fogAllowed - Self.nearFog) * calm
         heldBack = min(max(heldBack + (fog - bound) * Self.nearFogRate * max(dt, 0), 0), 1)
-        let formed = Self.formFog + (Self.fogAllowed - Self.formFog) * calm
-        let allowed = formed + (max(Self.fieldFog, formed) - formed) * takeover
-        fogged = min(max(fogged + (fog - allowed) * Self.formFogRate * max(dt, 0), 0), 1)
+        let allowed = Self.formFog + (Self.fogAllowed - Self.formFog) * calm
+        let rate = Self.formFogRate * (1 - min(max(takeover, 0), 1))
+        fogged = min(max(fogged + (fog - allowed) * rate * max(dt, 0), 0), 1)
     }
 
     /// The fill the floor frames the reach at for a showing framed `nearer`, 0 to 1, with an
@@ -174,13 +172,13 @@ package struct CameraFloor: Equatable {
     /// How much a look of `shape` and `organic`'s views keep the camera outside the flock, 0
     /// to 1: all but as far as the formation is seen from inside (`LookShape.within`, which a
     /// drop's compression raises as it closes in), a takeover zooms into its field or a field
-    /// form's view stands in its radii. A takeover and a form's view give `regained` of it back,
-    /// 0 to 1, where the frame counts as fog, except in the tunnel's mouth.
+    /// form's view stands in its radii. A form's view gives `regained` of it back, 0 to 1, where
+    /// the frame counts as fog, except in the tunnel's mouth.
     package static func outside(
         _ shape: LookShape, organic: ShapeOrganic.Frame, regained: Float = 0
     ) -> Float {
         let letGo = 1 - regained * (1 - organic.hard.mouth)
-        return (1 - shape.within) * (1 - shape.takeover * letGo) * (1 - organic.follow * letGo)
+        return (1 - shape.within) * (1 - shape.takeover) * (1 - organic.follow * letGo)
     }
 
     /// The camera's distance in a field form's radii under which a view of it is one from
