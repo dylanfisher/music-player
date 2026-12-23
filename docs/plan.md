@@ -1714,6 +1714,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      takeover held the flock whole as well: a takeover should carry the drums or not start where
      they lead.
      Size isn't all of it: at Wake Me 3:11 the kick was 0.56 and the snare still read weak.
+     Built (`DrumPresence`, Drum presence 1), not yet seen live: from the first drum heard the kick
+     and the snare are at least 0.65 of the hardest kick the track gets, and a takeover is rarer
+     where the drums lead.
    - **The bass seen as plainly as the drums** (Voodoo Curse 1:28). Where a part is mostly drums and
      bass, each has an answer of its own that stays the same through the part. The bass line now
      only bends the flow's strength and speed by up to a quarter (`BassWeight`), which is easy to
@@ -2644,9 +2647,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     left in 6, 11 and 21; the HDR room, a window per display and the LAN stream (entry 24),
     moved ahead of landing; the second pass; then 23. Added 2026-12-23, in this order (the
     owner left it to the build): 4w's drums, bass, returns and track start first, then its drops,
-    then the rest of 4u (its chain detonation was already being built), then the rest of 4w but
-    "One side empty", which waits for the owner's answer, then 4v, then 4y's slice 1 (local time,
-    asked for later the same day). 4x's slice 1 goes with 4w's drops; where its other slices fall is the build's to settle. The cursor orb and live
+    then the rest of 4u (its chain detonation was already being built), then the rest of 4w, its
+    bigger canvas and small forms together, then 4x's slices 2 to 4, which look at what that puts
+    round the body, then 4v, then 4y's slice 1 (local time, asked for later the same day), then
+    4x's 5 and 6. 4x's slice 1 goes with 4w's drops. The cursor orb and live
     keys are skipped for now, and the recorder, the bust, notes and stems wait until after landing. When all is
     done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
