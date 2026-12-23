@@ -170,6 +170,7 @@ extension TuningValues {
             .replacing(", snareBarrage: no barrage,", with: ",")
             .replacing(", fillSlope: 0.0,", with: ",")
             .replacing(", echo: 0.0,", with: ",")
+            .replacing(", releaseReach: 1.0,", with: ",")
             .replacing(", grit: 0.0,", with: ",")
             .replacing(", filamentTurn: 0.0,", with: ",")
             // Local Order as the mood sets it reaches nothing under Flock Order at 0 (ADR 0469).

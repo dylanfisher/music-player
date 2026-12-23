@@ -246,6 +246,40 @@ struct CrashAnswerTests {
         #expect(steps.max()! < 0.05, "\(steps.max()!)")
     }
 
+    /// A crash's release takes the outer shell alone, coming in over some frames. Beside a whole
+    /// body's release that grows past it the reach deepens without a jump, and once that one is
+    /// the larger it is as it is alone. Fails if the larger release takes the reach at once.
+    @Test func aCrashLetsOutTheShellAndGivesWayToAWholeRelease() {
+        var answer = CrashAnswer()
+        var most: (step: Float, release: Float) = (0, 0)
+        for index in 0..<120 {
+            let last = answer.thrown
+            answer.step(Self.crash(Double(index) / 60), prior: nil, lever: 1, dt: Self.dt)
+            most = (max(most.step, answer.thrown - last), max(most.release, answer.thrown))
+        }
+        #expect(most.release > 0.15 && most.step < 0.4 * most.release, "\(most)")
+        var alone = Direction(base: TuningValues())
+        answer.apply(to: &alone)
+        #expect(alone.release == answer.thrown && alone.releaseReach == CrashAnswer.reach)
+        var last = CrashAnswer.reach
+        for step in 0...400 {
+            let whole = Float(step) / 200 * answer.thrown
+            // Whichever comes first, as the director's own order has both.
+            var (before, after) = (
+                Direction(base: TuningValues()), Direction(base: TuningValues())
+            )
+            before.letOut(whole)
+            answer.apply(to: &before)
+            answer.apply(to: &after)
+            after.letOut(whole)
+            #expect(before.release == max(whole, answer.thrown))
+            #expect(abs(before.releaseReach - after.releaseReach) < 1e-5)
+            #expect(abs(before.releaseReach - last) < 0.01, "at \(whole)")
+            if whole >= answer.thrown { #expect(before.releaseReach == 1) }
+            last = before.releaseReach
+        }
+    }
+
     /// Through the director, the panel's marker follows the crash at Crash Answer's default, 1.
     @Test(.largeStack) func theDirectorAnswersTheCrash() {
         let frames = DirectorTests.run(seconds: 3, base: TuningValues(), source: Self.crash)

@@ -1996,9 +1996,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
       Built, 2026-12-22: a crash struck while an earlier one still rings is read, against the
       ringing level, with at least half the light, so a section's own opens it. Left: a strike
       in the first 0.35 s of another, and one little louder than a full ring, aren't read;
-      the release throws the whole body,
-      not only its outer shell (no directed value says so; `release.z` is free for it in the
-      shaders); unchecked on real tracks.
+      unchecked on real tracks.
+      Built: 2026-12-22, a crash's release throws the outer shell alone, by a directed reach.
       Built: Tom and Clap Answer (ADR 0475), default 1: `TomClapTracker` reads toms with
       their pitch step and claps by their flams, live; a tom throws pieces round with its
       pitch, a fill's beats giving way, and a clap lights the edges in place of the snare's

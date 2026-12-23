@@ -906,6 +906,41 @@ import simd
         #expect(affine < 0.25, "an affine map explains \(affine) of the moves")
     }
 
+    /// A crash's release (ADR 0471) throws the body's outer shell and leaves its core: 30 frames
+    /// of it, set on the steer pass, move the outer third of the stored flock over four times as
+    /// far as the inner third against the same run without it. A whole body's lane is the one a
+    /// drop's has always had. Fails if the pass throws the core too, or nothing.
+    @Test func aCrashThrowsTheOuterShellAndADropTheWholeBody() throws {
+        func run(reach: Float?) throws -> [SIMD3<Float>] {
+            let made = try renderer(particles: 16384)
+            try step(made, 300)
+            try step(made, 30) {
+                guard let reach else { return }
+                $0.steerUniforms = { u in
+                    u.release = ReleaseShell.lane(0.5, number: 3, reach: reach, radius: u.reach.x)
+                }
+            }
+            return try positions(made)
+        }
+        let still = try run(reach: nil)
+        let order = still.indices.sorted { simd_length(still[$0]) < simd_length(still[$1]) }
+        func moved(_ thrown: [SIMD3<Float>], _ part: ArraySlice<Int>) -> Float {
+            mean(part.map { simd_length(thrown[$0] - still[$0]) })
+        }
+        let third = order.count / 3
+        let (core, outer) = (order.prefix(third), order.suffix(third))
+        let shell = try run(reach: CrashAnswer.reach)
+        let whole = try run(reach: 1)
+        let report =
+            "shell \(moved(shell, outer)) out, \(moved(shell, core)) in; "
+            + "whole \(moved(whole, outer)) out, \(moved(whole, core)) in"
+        #expect(moved(shell, outer) > 4 * moved(shell, core), "\(report)")
+        #expect(moved(shell, outer) > 0.01 * FlockSpace.sphereRadius, "\(report)")
+        #expect(moved(whole, core) > 4 * moved(shell, core), "\(report)")
+        let drop = SIMD4(BuildRise.throwing * 0.8, BuildRise.throwSpeed * 0.8, 0, 3)
+        #expect(ReleaseShell.lane(0.8, number: 3, reach: 1, radius: 2) == drop)
+    }
+
     /// A build's gather (ADR 0392) draws each particle in by its own strength toward a point
     /// of its own: 50 frames of a rise's pull, set on the steer pass, move the stored flock in
     /// toward the center against the same run without it, but unevenly, so the best affine map

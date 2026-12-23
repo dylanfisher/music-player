@@ -91,3 +91,22 @@ So a run of crashes is no run of flashes, a crash over another takes half its li
 as much as the ringing one still had, and its release whole; Answer Budget still sizes both. A
 crash's level now only falls until another is judged: before, each hat or snare over it lifted
 the light again. The 0.12, the 0.7 and the half are guesses.
+
+## Amendment, 2026-12-22: a crash throws the outer shell (plan entry 18)
+
+The release went through the whole body, so a crash swelled it a little and read as a small
+drop. A release now has a reach, `Direction.releaseReach`: 1 for the whole body, which is every
+other release's and bit for bit the old one, and 0.2 of the radius for a crash's, on Drum Verbs'
+throw too. `release.z` holds the distance from the bound's centre the shell starts at, off the
+body's measured reach, and a pass of its own after the steer (`ReleaseShell`) throws the shell
+while such a release runs, the steer only letting it past the top speed. Scaling the throw in
+the steer was tried first and moved the rounding of a whole body's release. The shell eases in
+with depth, moved in and out by three low waves round the body and by each particle's own
+number, and is pushed 3.4 times as hard as a whole body at the same release, since the bound
+holds the skin where the core has room. The crash's release now comes in over 0.05 s.
+
+Where two releases meet, the larger decides the reach (`Direction.letOut`), and it deepens as
+the other comes near, so one passing the other never jumps it. The pass took 0.16 to 0.2 ms at
+2M on the primary Mac, only while a crash rings. On stills the spray shows from 0.3 s and hangs
+past 1.6 s, plainly on the cells, and faintly on a dim sphere, whose thrown particles are few
+and dark. The 0.2, the push, the waves and the 0.05 s are guesses.

@@ -45,7 +45,8 @@ enum BuildRise {
     static let aside: Float = 1
 
     /// The lane for `release` (`Direction.release`), the drop's `number`th: x the push, y the
-    /// speed past the top, w the number, which picks its strengths and ways; 0 for none.
+    /// speed past the top, w the number, which picks its strengths and ways; 0 for none. One
+    /// that takes the outer shell alone is `ReleaseShell.lane`'s.
     static func release(_ release: Float, number: UInt32) -> SIMD4<Float> {
         guard release > 0 else { return .zero }
         return SIMD4(throwing * release, throwSpeed * release, 0, Float(number % 4096))

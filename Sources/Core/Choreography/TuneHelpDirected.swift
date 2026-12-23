@@ -60,9 +60,10 @@ extension Tune {
                 + "dry one shortens them, eased over a bar. It needs the track's map. "
                 + "0 leaves the trails alone."
         case .crashAnswer:
-            "A crash washes the flock with light and lets the body out a little, fading as the "
-                + "cymbal rings out. A cymbal swell winds the body up round the orbs into the "
-                + "next part, its streaks growing longer. 0 leaves cymbals unanswered."
+            "A crash washes the flock with light and throws the body's outer skin off as a "
+                + "loose spray, which drifts back as it rings out. A cymbal swell winds "
+                + "the body up round the orbs into the next part, its streaks growing "
+                + "longer. 0 leaves cymbals unanswered."
         case .momentAnswer:
             "The track's hardest hit throws and lights hardest, its quietest point stills and "
                 + "dims the body, a fill stutters pieces of it out, and a fake drop holds the "

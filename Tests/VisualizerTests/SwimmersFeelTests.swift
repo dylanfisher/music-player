@@ -88,6 +88,9 @@ import simd
                 // Slow Body weakens the forces (plan item 29), the gather with them, so the
                 // swimmers are drawn in less by these frames.
                 made.tuning[.slowBody] = 0
+                // The music coming in at once reads as a crash that rings on through these
+                // frames, whose shell (ADR 0471) throws the outer swimmers back out.
+                made.tuning[.crashAnswer] = 0
                 try Wiring.steps(
                     made, 0..<(Wiring.settled + 120), change: Self.hold(made, target: nil))
                 let step = try #require(made.lastStep)

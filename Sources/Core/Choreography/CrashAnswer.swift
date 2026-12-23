@@ -231,7 +231,8 @@ struct CymbalReading {
 
 /// Crash Answer (ADR 0471): a crash's bright release washes through the body's light, and the
 /// body is let out, each particle its own way and strength through the build's release throw
-/// (`BuildRise.release`, rule 17), never as one sheet; both follow the crash's own decay
+/// (`BuildRise.release`, rule 17), never as one sheet: its outer shell alone, `reach` deep, so
+/// the skin comes off as a loose spray and the core stays whole; both follow the crash's own decay
 /// (`CymbalReading.crash`). A cymbal swell winds the body up as it climbs into the boundary:
 /// the orbs turn it faster, each particle by its distance from them, and its streaks grow, with
 /// a little of the hats' sparkle and of white; it unwinds as the climb stops. A crash on a
@@ -250,6 +251,10 @@ struct CrashAnswer {
     /// usual one, so the body isn't let out in one frame.
     static let arrivalRelease: Float = 0.5
     static let arrivalSeconds: Float = 0.1
+    /// How deep the release goes, a share of the body's radius from its edge in, and the
+    /// seconds it comes in over; it falls with the crash.
+    static let reach: Float = 0.2
+    static let throwSeconds: Float = 0.05
     /// The least share of its light and white a crash struck over a ringing one takes.
     static let overLight: Float = 0.5
     /// At a whole swell: the orbs' spin's gain and the streaks', and the hats' sparkle's
@@ -266,6 +271,8 @@ struct CrashAnswer {
     /// Whether the crash ringing struck on a section's first beat, and that eased.
     private var arrives = false
     private(set) var arrival: Float = 0
+    /// The release's throw now.
+    private(set) var thrown: Float = 0
     /// The share of its light and white the crash ringing takes.
     private(set) var lit: Float = 1
 
@@ -275,7 +282,7 @@ struct CrashAnswer {
         _ features: LiveFeatures, prior: Float?, opens: Bool = false, lever: Float, dt: Float
     ) {
         guard lever > 0 || reading.crash > 0 || reading.swell > 0 else {
-            (crash, swell) = (0, 0)
+            (crash, swell, thrown) = (0, 0, 0)
             return
         }
         let judged = reading.crashes
@@ -289,6 +296,8 @@ struct CrashAnswer {
         }
         arrival += ((arrives ? 1 : 0) - arrival) * SongCues.share(dt, Self.arrivalSeconds)
         (crash, swell) = (lever * reading.crash, lever * reading.swell)
+        let full = (Self.release + (Self.arrivalRelease - Self.release) * arrival) * crash
+        thrown = min(full, thrown + (full - thrown) * SongCues.share(dt, Self.throwSeconds))
     }
 
     /// Answers on `direction`, the crash's light and whiteness by `light`, the share a crash
@@ -301,8 +310,7 @@ struct CrashAnswer {
         direction.light *= 1 + Self.light * crash * light
         direction.whiteness = min(
             direction.whiteness + Self.whiteness * crash * light + Self.swellWhiteness * swell, 1)
-        let thrown = Self.release + (Self.arrivalRelease - Self.release) * arrival
-        direction.release = max(direction.release, thrown * crash)
+        if thrown > 0 { direction.letOut(thrown, reach: Self.reach) }
         direction.hatSparkleLight *= 1 + Self.sparkle * swell
         direction.orbSpin = MomentAnswer.scaled(
             direction.orbSpin, 1 + Self.winding * swell, in: .orbSpin)

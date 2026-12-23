@@ -1,5 +1,21 @@
 import Foundation
 
+extension Direction {
+    /// Lets the body out by `thrown`, 0 to 1, as deep as `reach`, beside the release there is:
+    /// the larger is the release and decides the reach. As the other comes near it the reach
+    /// deepens toward the deeper of the two, so one release passing another never jumps it. A
+    /// whole body's release that is the larger is as it is alone.
+    mutating func letOut(_ thrown: Float, reach: Float = 1) {
+        let (most, least) = (max(thrown, release), min(thrown, release))
+        guard most > 0 else { return }
+        let own = thrown > release ? reach : releaseReach
+        let near = max(least, 0) / most
+        let share = near * near * (3 - 2 * near)
+        releaseReach = own + (max(reach, releaseReach) - own) * share
+        release = most
+    }
+}
+
 extension Director {
     /// The build's rise on `direction` (ADR 0325): Build Rise times the square root of how far
     /// into a build the flock is, the director's own build or the lead-in's from a drop

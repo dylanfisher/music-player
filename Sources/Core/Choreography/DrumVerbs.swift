@@ -77,6 +77,9 @@ struct DrumVerbs {
     private(set) var shock: Float = 0
     private(set) var bloom = Swell()
     private(set) var throwing = Swell()
+    /// How deep the throw goes: a crash's its outer shell alone (`CrashAnswer.reach`), any
+    /// other drum's the whole body; a new track's waits until the last throw has eased out.
+    private(set) var throwReach: Float = 1
     private(set) var hue = Swell()
     private var crashBefore: Float = 0
     /// The panel's marker: the largest verb that lasts, eased.
@@ -116,6 +119,7 @@ struct DrumVerbs {
     mutating func step(crash: Float, kickShare: Float, snareShare: Float, beat: Float, dt: Float) {
         shock = 0
         if hue.level == 0 { hueWay = nextHueWay }
+        if throwing.level == 0 { throwReach = verb(.crash) == .thrown ? CrashAnswer.reach : 1 }
         let strengths: [Float] = [
             hits.kick * kickShare, hits.snare * snareShare, hits.tom, hits.clap, crash,
         ]
@@ -163,7 +167,7 @@ struct DrumVerbs {
                 Float(Tune.orbAttraction.range.upperBound))
         }
         if throwing.level > 0 {
-            direction.release = max(direction.release, Self.thrown * throwing.level)
+            direction.letOut(Self.thrown * throwing.level, reach: throwReach)
         }
         if hue.level > 0 {
             let turned =

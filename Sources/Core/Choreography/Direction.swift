@@ -234,6 +234,9 @@ package struct Direction: Equatable {
     /// The build's release at a drop, 0 to 1, times Build Release: the rise it had reached,
     /// eased out over two beats (ADR 0325).
     package var release: Float = 0
+    /// How deep into the body `release` goes: 1 the whole body, less only its outer shell, as
+    /// a crash's does (ADR 0471). `letOut` sets both.
+    package var releaseReach: Float = 1
     /// Whether `burst` starts its shock and scatter in the flock: not on a drop whose
     /// shockwave's front is its shock, nor on a morph's, whose form the scatter would throw
     /// apart (`DropMove`).

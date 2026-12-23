@@ -235,8 +235,7 @@ extension Director {
         }
         let thrown = entranceAnswer.kit.step(dt: dt, beat: beat)
         guard thrown > 0 else { return }
-        direction.release = max(
-            direction.release,
+        direction.letOut(
             lever * base.float(.buildRelease) * thrown
                 * (1 - min(max(direction.look.shape.takeover, 0), 1)))
     }

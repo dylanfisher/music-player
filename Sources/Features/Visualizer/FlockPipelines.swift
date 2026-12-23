@@ -60,6 +60,8 @@ final class FlockPipelines: @unchecked Sendable {
     let hardFormPipeline: MTLComputePipelineState
     /// The rifts a note opens, after the steer (`RiftPunchShaders`, ADR 0499).
     let riftPipeline: MTLComputePipelineState
+    /// A release of the outer shell alone, after the steer (`ReleaseShell`, ADR 0471).
+    let releaseShellPipeline: MTLComputePipelineState
     let sort: ParticleSort.Pipelines
     let splat: GridSplat.Pipelines
     let swarm: SwarmGrid.Pipelines
@@ -292,6 +294,8 @@ final class FlockPipelines: @unchecked Sendable {
         hardFormPipeline = try device.makeComputePipelineState(
             function: try function("hardFormParticles"))
         riftPipeline = try device.makeComputePipelineState(function: try function("riftParticles"))
+        releaseShellPipeline = try device.makeComputePipelineState(
+            function: try function("releaseShellParticles"))
         sort = try ParticleSort.Pipelines(device: device, library: library)
         splat = try GridSplat.Pipelines(device: device, library: library)
         swarm = try SwarmGrid.Pipelines(device: device, library: library)
