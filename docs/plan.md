@@ -1431,7 +1431,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      costs only, which hid it.
    - `analysisRevision` rose five times on 2026-12-22 (9 to 13), so every track was mapped again
      after each, where before most came from the store. Share one bump across slices.
-   - To build: `.unsafeFlags(["-O"], .when(configuration: .debug))` on the `Analysis` target alone.
+   - To build (the owner: "yes", 2026-12-22): `.unsafeFlags(["-O"], .when(configuration: .debug))` on the `Analysis` target alone.
      In a scratch copy the debug build then took 0.24 s, at utility priority too. Check that its
      tests still build (`@testable`) and pass, and what it adds to an incremental build. Cost: `Analysis`
      is harder to step through in the debugger, and its `assert`s don't run in debug.
@@ -1447,15 +1447,19 @@ every landing, then leftovers by how much picture they buy, and the landing last
      room it gets, and which way ADR 0493's escape field reaches. The field still decides how
      many strands there are and how long. A first guess: 15 to 30% of looks, likelier on calm
      or sparse music, breakdowns and slow builds, easing out before a drop.
-   - Set by the orchestrator, the owner may change any: these showings may leave most of a calm
-     frame black; growth may go any way, more often up; the other features pare back meanwhile.
+   - The owner's answers, 2026-12-22: "our main goal is unique and asymettrical compositions";
+     a mostly black frame is allowed, "not a requireiment". Growth "should be able to go in any
+     direction. 'more often up' should simply be one emergent result. we don't want to force it
+     to look like a flower composition, but instead the design and aesthetic philosphy". Other
+     features may pare back meanwhile, "potentially, but not necessarily": by look and music.
    - Slices, each judged on a few stills, the lever at 0 against 1:
-     1. **The composition alone**, no shader: the body held low and to one side, the camera
-        further back, the split off. Judge a calm and a medium track.
+     1. **The composition alone**, no shader: the body held off centre, its side, height and
+        room drawn per showing so no two are alike. Judge a calm and a medium track.
      2. **Uneven growth and a clear side**: the field's reach varies smoothly round a drawn way,
         and one side stays empty. Judge 3 or 4 seeds. Stop and revert if it reads as a fan, a
         sunburst, a triangle or the same shape each time.
-     3. **Growth that bends upward** with distance; dropped if it reads as hair or smoke.
+     3. **Growth that bends** with distance, any way, none favoured; dropped if it reads as
+        hair or smoke.
      4. **The music's course**: strands lengthen through a build and fall back unevenly in a
         breakdown.
      5. **More scenes.** Start with free, cell and other compact looks seen from outside. Then
@@ -1925,7 +1929,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
        Built: the camera farther out in a hard track's quiet intro (ADR 0513's amendment).
        The tight share and the shed hardly changed a still, so they were left out.
     The attractor needs nothing now: the director doesn't pick it (`awaitingOrganicPass`).
-    For the owner: whether to delete the pillars and the hoops, hidden since they were built.
+    The owner, 2026-12-22: delete the pillars and the hoops, hidden since they were built.
 16. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
    held and the camera near (Beethoven's torus, One More Time's tunnel and mirror, Breathe's
    ribbons and torus), and a takeover's haze after a burst's scatter (Archangel 2:29). Rule G
@@ -2100,12 +2104,24 @@ every landing, then leftovers by how much picture they buy, and the landing last
     and the organic field 1.2 each (the look itself), notes 0.35, noise 0.35, limits 0.22,
     breath 0.22, wave 0.20, orbs 0.19, onebody 0.17, species 0.16, slime 0.10. A snare, notes
     and a kick still add 1.1 to the sphere and 1.0 to calm.
+    **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;
+    the two one-seed soak tests judged over several seeds ("do the average, or whatever you
+    think is appoorpoiate"); the first comprehensive pass; 4t; entries 15 and 16; the readings
+    left in 6, 11 and 21; the HDR room, a window per display and the LAN stream (entry 24),
+    moved ahead of landing; the second pass; then 23. The cursor orb and live keys are skipped
+    for now, and the recorder, the bust, notes and stems wait until after landing.
 23. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
     version bump, `main`. The owner pushes.
 24. **Deferred until after the performance passes** (item 21), specs at the end of this
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
+
+**The owner's snapshot, round 12** (2026-12-22 23:31, one note, marked reviewed, at 940ee8dc, 4M
+particles). Ed Rush & Optical "Chubrub" 0:50: "missed the mini drop when drums come in". The
+drums' entrance (ADR 0479) had fired at 49.2 s: the release still read 0.18 and the edge hold
+0.89 a second later. But the look change on that bar eased over 17 s, and the picture is a big
+faint shell seen close, so nothing marked the moment. It has to be far larger, not heard better.
 
 **The owner's snapshot, round 11** (2026-12-22 21:21, one note, marked reviewed, at f4a5e193, 2M
 particles). Vapourspace "Rays" 1:14: "the flashes of chain light effect still show up like a
