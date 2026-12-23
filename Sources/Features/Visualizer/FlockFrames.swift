@@ -125,7 +125,10 @@ final class FlockFrames: RenderBody {
     /// The audition of looks (ADR 0447), and the play's seed its rolls are drawn from.
     private(set) var audition = LookAudition()
     private var seed: UInt32 = 0
+    /// The screen's headroom, and the one the frame is drawn for, which follows it (ADR 0532).
     private var headroom: Float = 1
+    private var follow = HeadroomFollow()
+    private var shownHeadroom: Float { follow.value ?? headroom }
     private var framesPerSecond = 60
     private var position = PlayPosition()
     private var panelShown = false
@@ -346,6 +349,7 @@ final class FlockFrames: RenderBody {
         features = shaping.features(
             live: live, mode: tuning.choice(.audio, as: AudioMode.self),
             smoothingSeconds: tuning[.audioSmoothing], dt: Double(dt))
+        _ = follow.step(toward: headroom, seconds: lastFrameAt.map { now - $0 } ?? 0)
         if let layer {
             draw(into: layer, dt: dt, now: now, nominal: nominal)
         } else {
@@ -388,7 +392,7 @@ final class FlockFrames: RenderBody {
         let height = first?.texture.height ?? Int(size.height)
         let capture = first == nil ? nil : startCapture(width: width, height: height)
         let tone = renderer.encodeScene(
-            width: width, height: height, features: features, dt: dt, headroom: headroom,
+            width: width, height: height, features: features, dt: dt, headroom: shownHeadroom,
             on: commands)
         cpu.director = renderer.directorSeconds
         let times = gpuTimes
@@ -397,7 +401,8 @@ final class FlockFrames: RenderBody {
             journalChanges(now: now)
             if let capture {
                 finishCapture(
-                    capture, headroom: headroom, pacing: model.pacing(now: now, nominal: nominal),
+                    capture, headroom: shownHeadroom,
+                    pacing: model.pacing(now: now, nominal: nominal),
                     conditions: conditions(now: now), on: commands)
             }
             present(first, on: commands)
@@ -500,7 +505,7 @@ final class FlockFrames: RenderBody {
             interval: 0, cpu: cpu, drawableWait: drawableWait ?? 0, gpu: gpuSample?.seconds,
             gpuOwn: gpuSample?.own, inFlight: inFlight, drawable: drawableID,
             thinning: renderer.splatThinning, particles: renderer.particleCount,
-            headroom: headroom, look: journaledLook)
+            headroom: shownHeadroom, look: journaledLook)
         lastFrameAt = now
     }
 

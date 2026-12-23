@@ -2839,6 +2839,8 @@ cover.
   to a tune (start at 6), a mostly bright frame gets `highlightRoom`; eased down fast, up slow,
   with a band that holds; the accents share the same bright-area budget. Headroom figures: an XDR
   screen at its 500-nit setting reads about 3.2, an ordinary Mac backlight up to 2.
+  Built, 2026-12-23 (ADR 0532), behind HDR Highlights: opens under 1% of the frame bright, shuts
+  past 2%. Unproven on an HDR screen; at the 500-nit setting it changes nothing.
 - **99v0b, the sketch:** for a track that arrives unmapped (a double-click, a skip), decode its
   first 30 s or so and short windows spread over the rest by seeking, giving the opening's
   character and tempo and a coarse outline before the full map is done; budget rows for a local

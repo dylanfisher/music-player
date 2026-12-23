@@ -221,6 +221,8 @@ import Testing
             renderer.ambience.trail = 10
             renderer.ambience.darkShare = 0
             renderer.tuning[.whiteCeiling] = 1
+            // The usual cap (ADR 0532): the room past it is `HighlightRoomWiringTests`'.
+            renderer.tuning[.hdrHighlights] = 0
             let target = try renderer.makeTarget(width: 320, height: 180)
             var commands = try #require(renderer.makeCommandBuffer())
             for _ in 0..<Int(4 * Self.fps) {
@@ -820,6 +822,8 @@ import Testing
             renderer.tuning[.director] = 0
             renderer.tuning.silenceSwarm()
             renderer.tuning[.trails] = 1
+            // The highlights' room opens at headroom 8 alone (ADR 0532).
+            renderer.tuning[.hdrHighlights] = 0
             let target = try renderer.makeTarget(width: 240, height: 160)
             for frame in 0..<20 {
                 let commands = try #require(renderer.makeCommandBuffer())

@@ -102,8 +102,9 @@ struct FlockUniforms {
     /// bare ones are known (`LineTiles.bare`), 0 when drawn as lines or not at all.
     var raster: SIMD4<Float> = .zero
     /// The ceiling on white (ADR 0252): x what the slow trails' light is multiplied by, y what
-    /// the picture's is, z unused, w the share of the
-    /// trailing particles that draw dark.
+    /// the picture's is, z how far the flock's cap rises over the knee plus `highlightRoom`
+    /// (ADR 0532), set for the last pass alone, w the share of the trailing particles that
+    /// draw dark.
     var ceiling = SIMD4<Float>(1, 1, 0, 0)
     /// Dense light (ADR 0285): x the Dense Light strength, 0 for the old tone exactly; y the
     /// Cymatics Bands value (ADR 0332), how far the bands weight its standing waves; zw

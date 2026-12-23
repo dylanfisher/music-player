@@ -230,6 +230,7 @@ extension TuningValues {
         base[.nearBreath] = 0
         base[.ikebana] = 0
         base[.filamentTear] = 0
+        base[.hdrHighlights] = 0
         for map in [Self.hard.map, nil] {
             let frames = DirectorTests.run(
                 seconds: 90, base: base, director: Director(seed: 5), map: map,

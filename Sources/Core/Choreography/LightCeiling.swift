@@ -42,6 +42,8 @@ package struct LightCeiling {
     /// The trails' lit share, eased.
     private var fill: Float = 0
     package private(set) var frame = Frame()
+    /// The highlights' room, from the same count at a brighter level (ADR 0532).
+    package var room = HighlightRoom()
 
     package init() {}
 

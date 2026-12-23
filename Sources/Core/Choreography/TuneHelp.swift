@@ -876,6 +876,11 @@ extension Tune {
                 + "light may reach: their peak is the headroom less this, never under the "
                 + "flock's own peak, two over the knee, and never past the headroom. Where a "
                 + "hit lights a wide area it keeps the flock's peak. No effect on an SDR screen."
+        case .hdrHighlights:
+            "On an HDR screen, how much brighter the flock's sparks and lines may get while "
+                + "little of the frame is bright: up to six over the knee, in place of two. It "
+                + "comes down fast as bright areas grow and back up slowly, and the director "
+                + "gives calm music less. 0 keeps two always."
         case .denseLight:
             "How far a dense core of the flock is brought down from the brightest white so "
                 + "its streaks, gradients and color show instead of a flat white patch. Sparks, "

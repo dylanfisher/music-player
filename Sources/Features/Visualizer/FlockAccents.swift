@@ -25,6 +25,17 @@ extension FlockRenderer {
         accentRoom(knee: u.tone.y, headroom: u.tone.x, margin: u.raster.z) > 0
     }
 
+    /// How far the flock's cap rises over its usual one in a tone pass with the uniforms `u`
+    /// (ADR 0532), under the accents' peak there: 0 on an SDR screen. The white count's pass
+    /// has none, so the room never moves the count it follows.
+    func extraRoom(_ u: FlockUniforms) -> Float {
+        let cap = min(u.tone.x, u.tone.y + Self.highlightRoom)
+        let peak = cap + Self.accentRoom(knee: u.tone.y, headroom: u.tone.x, margin: u.raster.z)
+        let reach = tuning.float(.hdrHighlights) * (direction == nil ? 1 : director.highlightReach)
+        return lightCeiling.room.extra(
+            reach: reach, usual: Self.highlightRoom, cap: cap, peak: peak)
+    }
+
     /// `tone` for the second tone at `headroom`, its knee the one a screen at that headroom
     /// draws with at the knee `share`. Not from `tone`'s own knee, which stops at SDR white:
     /// its share of an HDR screen's headroom put the SDR picture's knee near black.

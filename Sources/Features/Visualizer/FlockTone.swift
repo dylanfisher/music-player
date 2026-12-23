@@ -16,11 +16,14 @@ extension FlockRenderer {
     /// Encodes the last pass of the frame `tone` is of into `target`, of the size it was made
     /// for, and into `secondTone`'s.
     func encodeTone(_ tone: Tone, into target: MTLTexture, on commands: MTLCommandBuffer) {
+        var tone = tone
+        tone.uniforms.ceiling.z = extraRoom(tone.uniforms)
         pass("tone", commands) { encode(tone, into: target, on: $0) }
         guard let (second, headroom) = secondTone else { return }
         var again = tone
         again.uniforms.tone = Self.secondTone(
             tone.uniforms.tone, headroom: headroom, share: tuning.float(.knee))
+        again.uniforms.ceiling.z = extraRoom(again.uniforms)
         encode(again, into: second, on: commands)
     }
 

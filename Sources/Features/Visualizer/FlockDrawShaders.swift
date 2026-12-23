@@ -381,6 +381,8 @@ extension FlockShaders {
         // Display P3's relative luminance of linear red, green and blue, as `FrameGrid` reads it.
         constant float3 focusLuminance = float3(0.2289746, 0.6917385, 0.0792869);
         constant float nearWhite = \(LightCeiling.nearWhite);
+        constant float brightLight = \(HighlightRoom.bright);
+        constant uint whiteValues = \(WhiteCount.values);
         constant float trailLit = \(LightCeiling.trailLit);
         constant float sdrHeadroomEnd = \(FlockRenderer.sdrHeadroomEnd);
         constant float sdrExposureFloor = \(FlockRenderer.sdrExposureFloor);
@@ -391,10 +393,11 @@ extension FlockShaders {
 
         // The highlights' roll-off past `knee`: a curve with slope 1 at the knee, so a gradient
         // doesn't flatten or band there, that nears a cap two units over the knee and never
-        // passes the headroom, so an HDR screen shows no slabs of white at its full headroom.
-        static float rolledOff(float brightest, float knee, float headroom) {
+        // passes the headroom, so an HDR screen shows no slabs of white at its full headroom;
+        // `extra` raises the cap while little of the frame is bright.
+        static float rolledOff(float brightest, float knee, float headroom, float extra = 0.0) {
             if (brightest <= knee) return brightest;
-            float room = max(flockCap(knee, headroom) - knee, 1e-4);
+            float room = max(flockCap(knee, headroom, extra) - knee, 1e-4);
             return knee + room * (1.0 - exp(-(brightest - knee) / room));
         }
 
@@ -485,7 +488,9 @@ extension FlockShaders {
                     brightest = max(light.r, max(light.g, light.b));
                 }
             }
-            if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
+            if (brightest > knee) {
+                light *= rolledOff(brightest, knee, headroom, u.ceiling.z) / brightest;
+            }
             TonedParts parts = {light, accent, accents};
             return parts;
         }
@@ -496,7 +501,8 @@ extension FlockShaders {
                                 float around, constant FlockUniforms &u) {
             TonedParts parts = tonedParts(sampled, accentLight, orbLight, around, u);
             if (!parts.accents) return parts.light;
-            return accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held);
+            return accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held,
+                            u.ceiling.z);
         }
 
         // Whether `held` changes what the accents' curve makes of `parts`: `accented` returns
@@ -522,7 +528,8 @@ extension FlockShaders {
             if (accentLight > 0.0 && accentSplit(u) > 0.0 && heldMatters(parts, u)) {
                 held = accentHeld(accentLight, tiled, at, scene, u);
             }
-            return accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held);
+            return accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held,
+                            u.ceiling.z);
         }
 
         // What `lookAround` wrote around `pixel` of the frame.
@@ -695,7 +702,9 @@ extension FlockShaders {
                 light = denser(light, around, knee, headroom, u.dense.x);
                 brightest = max(light.r, max(light.g, light.b));
             }
-            if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
+            if (brightest > knee) {
+                light *= rolledOff(brightest, knee, headroom, u.ceiling.z) / brightest;
+            }
             return light;
         #endif
         }
@@ -743,6 +752,10 @@ extension FlockShaders {
             if (max(light.r, max(light.g, light.b)) >= nearWhite) {
                 atomic_fetch_add_explicit(&whites[whiteSlots + slot], 1u, memory_order_relaxed);
             }
+            if (max(light.r, max(light.g, light.b)) >= brightLight) {
+                atomic_fetch_add_explicit(&whites[3u * whiteSlots + slot], 1u,
+                                          memory_order_relaxed);
+            }
             if (max(trailed.r, max(trailed.g, trailed.b)) >= trailLit) {
                 atomic_fetch_add_explicit(&whites[2u * whiteSlots + slot], 1u,
                                           memory_order_relaxed);
@@ -753,7 +766,7 @@ extension FlockShaders {
             float luma = dot(clamp(light, 0.0, 1.0), focusLuminance);
             uint copy = (cell.y * focusCells.x + cell.x) * focusCopies
                 + (place.x / focusStride + place.y / focusStride) % focusCopies;
-            atomic_fetch_add_explicit(&whites[3u * whiteSlots + copy],
+            atomic_fetch_add_explicit(&whites[whiteValues * whiteSlots + copy],
                                       uint(luma * focusScale + 0.5), memory_order_relaxed);
         }
         """

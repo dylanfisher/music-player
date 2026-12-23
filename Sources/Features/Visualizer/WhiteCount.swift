@@ -13,9 +13,9 @@ final class WhiteCount: @unchecked Sendable {
     /// Every how many pixels a side one is counted, and the counters each value is spread over.
     static let stride = 4
     static let slots = 64
-    /// The values counted, each `slots` long: the pixels counted, those near white, and those
-    /// the slow trails light past `trailLit`.
-    static let values = 3
+    /// The values counted, each `slots` long: the pixels counted, those near white, those the
+    /// slow trails light past `trailLit`, and those past `HighlightRoom.bright`.
+    static let values = 4
     /// A counted pixel's luminance, 0 to 1, is added as a whole number of 1/`lightScale`: a
     /// cell of an 8K frame sums under 2,000 pixels, far inside a 32-bit counter.
     static let lightScale: Float = 4096
@@ -34,6 +34,7 @@ final class WhiteCount: @unchecked Sendable {
     private var generation = 0
     private var lastWhite: Float?
     private var lastTrails: Float?
+    private var lastBright: Float?
     /// The last count's frame cells, and their figure, worked out when first asked for.
     private var cells = [UInt32](repeating: 0, count: FocusFigure.cells)
     private var cellsFresh = false
@@ -77,6 +78,7 @@ final class WhiteCount: @unchecked Sendable {
         guard sums[0] > 0 else { return }
         lastWhite = Float(sums[1]) / Float(sums[0])
         lastTrails = Float(sums[2]) / Float(sums[0])
+        lastBright = Float(sums[3]) / Float(sums[0])
         for index in 0..<FocusFigure.cells {
             let first = Self.values * Self.slots + index * Self.cellCopies
             cells[index] = (first..<first + Self.cellCopies).reduce(0) { $0 + counts[$1] }
@@ -119,6 +121,9 @@ final class WhiteCount: @unchecked Sendable {
         defer { lock.unlock() }
         return lastWhite
     }
+
+    /// The share of the last frame counted past `HighlightRoom.bright`, nil before the first.
+    var bright: Float? { lock.withLock { lastBright } }
 
     /// The share of the last frame counted that the slow trails light, nil before the first.
     var trails: Float? {

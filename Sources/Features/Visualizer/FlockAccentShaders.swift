@@ -40,10 +40,10 @@ extension FlockShaders {
             return half(accentShare(struck, u) * (rgb.r + rgb.g + rgb.b) * (1.0 / 3.0));
         }
 
-        // The highest the flock's light rolls off toward: two units over the knee, never past
-        // the headroom.
-        static float flockCap(float knee, float headroom) {
-            return min(headroom, knee + highlightRoom);
+        // The highest the flock's light rolls off toward: two units over the knee, and `extra`
+        // more while little of the frame is bright (u.ceiling.z), never past the headroom.
+        static float flockCap(float knee, float headroom, float extra = 0.0) {
+            return min(headroom, knee + highlightRoom + extra);
         }
 
         // The highest an accent rolls off toward: the headroom less `margin`, never under the
@@ -57,7 +57,8 @@ extension FlockShaders {
         // `accentEase` past it, so the switch to the accents' pipelines at the cap changes
         // nothing.
         static float accentSplit(constant FlockUniforms &u) {
-            float room = accentPeak(u.tone.y, u.tone.x, u.raster.z) - flockCap(u.tone.y, u.tone.x);
+            float room = accentPeak(u.tone.y, u.tone.x, u.raster.z)
+                - flockCap(u.tone.y, u.tone.x, u.ceiling.z);
             return smoothstep(0.0, accentEase, room);
         }
 
@@ -66,14 +67,17 @@ extension FlockShaders {
         // already is, whichever is highest), then a curve with slope 1 there that nears the
         // peak. `held`, 0 to 1, brings the peak down to the flock's cap and the curve's start
         // to the knee, where a pixel's surroundings are lit by accents as much as it is, so a
-        // hit across the whole flock adds no area at the accents' peak.
+        // hit across the whole flock adds no area at the accents' peak. With the flock's cap
+        // raised by `extra` the held peak stays the usual cap, or the flock's own light there.
         static float3 accented(float3 light, float3 accent, float knee, float headroom,
-                               float margin, float held) {
-            float top = mix(accentPeak(knee, headroom, margin), flockCap(knee, headroom), held);
+                               float margin, float held, float extra = 0.0) {
+            float flock = max(light.r, max(light.g, light.b));
+            float cap = flockCap(knee, headroom);
+            if (extra > 0.0) cap = max(cap, flock);
+            float top = mix(accentPeak(knee, headroom, margin), cap, held);
             float3 sum = light + accent;
             float brightest = max(sum.r, max(sum.g, sum.b));
-            float from = max(max(light.r, max(light.g, light.b)),
-                             max(knee, mix(top - accentShoulder, knee, held)));
+            float from = max(flock, max(knee, mix(top - accentShoulder, knee, held)));
             if (brightest <= from) return sum;
             float room = top - from;
             float rolled = room > 1e-4 ? from + room * (1.0 - exp(-(brightest - from) / room))
