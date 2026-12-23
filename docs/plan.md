@@ -2121,7 +2121,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     1. The journal's lines put right, with the presented times, the CPU by part and the look.
     2. Per-pass times from a counter sample buffer, kept in the perf lane.
     3. The passes after the steer in one kernel, specialized: about 0.2 ms a pass merged.
-    4. Choreography and Visualizer optimized in debug: 1.1 ms of CPU a frame.
+    4. Choreography and Visualizer optimized in debug: 1.1 ms of CPU a frame. Built, 2026-12-23,
+       for Visualizer, about 0.7 of it. Choreography too would save the other 0.35 and run its
+       tests in 89 s in place of about 500, but moves its last bits: three pinned hashes
+       (`PartTraitsTests`, `DrumEntranceTests`, `CameraGlideTests`). Repinning is the owner's.
     5. The drawable taken last, the tone pass in a buffer of its own.
     6. Even pacing when over budget, in place of frames of 7 and 20 ms by turns.
     7. `tileLines` in the last particle pass (0.3, guess), then `TileLine` in 16 bytes (0.1).
