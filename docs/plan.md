@@ -2273,6 +2273,17 @@ faint shell seen close, so nothing marked the moment. It has to be far larger, n
 Built: 2026-12-23, a larger `DrumEntrance` with the look change its own (ADR 0479's amendment);
 unjudged on the owner's track.
 
+**The owner's snapshot, round 12** (2026-12-23 09:08, one note, at ae07b3dc). Dolphins Into The
+Future "On The High Seas" 4:22: "frames about 10 seconds before this were stuttering a lot". The
+frame log has 17 ms frames there with the visualizer's own GPU at 5 to 8 ms: a builder's GPU tests
+ran on this Mac at the time. Builders now use mbp2021's GPU alone while the owner watches here.
+
+**The owner on two displays** (2026-12-23). "the view across multiple displays doesn't line up
+properly"; wanted: "a huge canvas that the particles can move across", "we stretch particles
+horizontally in interesting ways, and one display isn't often blank". The seam and the empty
+display are fixed (ADR 0533's amendment). The seam's cause had also drawn every window at a pixel a
+point, a quarter of a Retina display's, in every snapshot kept (15 Dec on). The canvas: ADR 0537.
+
 **The owner's snapshot, round 11** (2026-12-22 21:21, one note, marked reviewed, at f4a5e193, 2M
 particles). Vapourspace "Rays" 1:14: "the flashes of chain light effect still show up like a
 checkerboard pattern of squares quite often. additionally, when the particles are moving (in this
