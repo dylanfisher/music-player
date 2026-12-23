@@ -52,8 +52,9 @@ import simd
         return (curl, simd_normalize(axis), ring)
     }
 
-    /// The tracks' seeds the turn is measured over: each lays its own places out.
-    static let tracks: [UInt32] = [11, 23, 37, 41]
+    /// The tracks' seeds the turn is measured over: each lays its own places out. One layout's
+    /// turn spreads by about 0.015 round a mean of 0.02, so four miss the bar one time in five.
+    static let tracks: [UInt32] = Array(11..<21)
 
     /// A renderer at Swimmers Join 1 for the track `track`, stepped to frame 600, then one step
     /// more with the lever at `last`: the velocities and positions before and after that step.
