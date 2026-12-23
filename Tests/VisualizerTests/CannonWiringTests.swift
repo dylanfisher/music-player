@@ -56,14 +56,20 @@ import simd
         #expect(stream.share > 4 * still.share)
         #expect(stream.along > 0.5 && stream.along > still.along + 0.4)
         #expect(plume > 1.3 * before)
+        // The hoops' particles keep running round, so none stand long enough to pack a grid cell
+        // into a bead.
+        let hoops = fired.particles.filter { shaft.contains($0.x) && $0.r > 2 * draw.shaft }
+        let standing = Float(hoops.filter { abs($0.round) < 0.1 }.count) / Float(hoops.count)
+        print("cannon: \(hoops.count) round the shaft, \(standing) of them standing")
+        #expect(hoops.count > 1000 && standing < 0.18)
     }
 }
 
 /// Where the flock is and how it moves in the cannon's own frame (`oneBodyFrameOf` in Metal).
 struct CannonMeasure {
     /// Each particle's place along the axis toward the mouth and out from it, in body radii, and
-    /// its speed along it, in radii a second.
-    var particles: [(x: Float, r: Float, along: Float)] = []
+    /// its speeds along it and round it, in radii a second.
+    var particles: [(x: Float, r: Float, along: Float, round: Float)] = []
 
     init(_ renderer: FlockRenderer, sense: Float) throws {
         let u = try #require(renderer.lastStep)
@@ -90,7 +96,9 @@ struct CannonMeasure {
             particles.append(
                 (
                     sense * simd_dot(p, a) / reach, simd_length(out) / reach,
-                    sense * simd_dot(v, a) / reach
+                    sense * simd_dot(v, a) / reach,
+                    (out.x * simd_dot(v, c) - out.y * simd_dot(v, b))
+                        / max(simd_length(out), 1e-4) / reach
                 ))
         }
     }

@@ -962,6 +962,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    Built: Cannon (ADR 0511), default 1: 10 to 60% of the rings' showings, by how hard the part
    is, open a shaft with a stream down it, a plume and a way back; a third send the swimmers
    round it. Judged on stills over generated hard music only.
+   Built, 2026-12-22: the hoops' beads broken up (ADR 0511's amendment).
 4j. **Round 9's faults first: the black frame, the frame drops, the jumpy camera** (round 9,
    notes below the list). Each a short read before the round's features, a fix where the
    cause is found:

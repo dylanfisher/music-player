@@ -40,7 +40,10 @@ enum CannonShaders {
     /// radii a second.
     static let hoopTurn: Float = 0.35
     static let swirl: Float = 0.2
-    /// How fast a particle goes round the axis on its own at the most, either way.
+    /// How fast a hoop's particles run off its turn at the most, either way, and at the least
+    /// half of it, in body radii a second.
+    static let hoopSpread: Float = 0.9
+    /// How fast the stream's particle goes round the axis on its own at the most, either way.
     static let spreading: Float = 0.6
     /// What a swimmer's pace is in the shaft and outside it, and its grip and its shaft's width,
     /// as shares of the stream's.
@@ -156,11 +159,13 @@ enum CannonShaders {
                 + 0.02 * organicWave(float3(1.7 * index, 2.0 * out), 0.3 * t, phase);
             float wall = cannon[1].y * (0.78 + 0.44 * random01(key + 3u)
                 + 0.07 * organicWave(float3(2.3 * index, 1.3 * out), 0.25 * t, phase + 11.0));
-            float thick = 0.012 + 0.11 * random01(key + 4u) * (0.3 + 0.7 * turns);
+            float thick = (0.03 + 0.1 * random01(key + 4u)) * (0.3 + 0.7 * turns);
             // Each hoop turns its own way, and each particle a little off it, so what comes to
-            // a hoop from one side spreads round it.
+            // a hoop from one side spreads round it. None stands still: the steer gathers the
+            // flock a grid cell at a time, and on a thin hoop the particles that stood by a
+            // cell packed into it, a bright bead in every cell.
             round = \(hoopTurn) * (2.0 * random01(key + 5u) - 1.0)
-                + \(spreading) * (2.0 * own - 1.0);
+                + \(hoopSpread) * (own < 0.5 ? own - 1.0 : own);
             float off = r - wall - thick * (2.0 * own - 1.0);
             float along = x - place - 0.5 * thick * (2.0 * turns - 1.0);
             float clear = 1.0 - smoothstep(1.2 * shaft, 2.0 * shaft, r);

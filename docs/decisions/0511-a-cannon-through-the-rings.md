@@ -51,4 +51,9 @@ At 0 nothing is drawn and no pass runs.
 - The flow's `exp` arguments are clamped, and the finite test asserts no particle was ever lost,
   since `FiniteFlock` would hide one.
 - Guessed, unjudged live: the chances, the sizes, the paces and grips, and the plume's reach.
-- Judged on stills over generated hard music, two seeds. Some hoops bead into bright knots.
+- Judged on stills over generated hard music, two seeds. Some hoops beaded into bright knots.
+- **Amendment, 2026-12-22: no beads.** The steer gathers the flock a grid cell at a time, and on
+  a thin hoop the particles that hardly moved round it packed into the cells, a bead in each.
+  Every hoop's particle now runs off the hoop's turn by 0.45 to 0.9 radii a second, one way or the
+  other, and the thinnest hoops are wider. A wave of paces along the hoop was tried and left out:
+  strong, it heaped the hoops into lumps; weak, it changed nothing.
