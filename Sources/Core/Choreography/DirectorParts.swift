@@ -208,7 +208,8 @@ extension Director {
                 phraseDownbeat: phrase, hardForm: leansHard(base)),
             chance: macro.isActive || looks.auditioned
                 ? 0
-                : orchestrator.current(base: base).fieldTakeovers * answerBudget.quiet.rare,
+                : orchestrator.current(base: base).fieldTakeovers * answerBudget.quiet.rare
+                    * (1 - base.float(.drumPresence) * answerBudget.drumsLead),
             excitement: base.float(.fieldExcitement))
         if let text = excited.note { note(text) }
         direction.field = excited.frame

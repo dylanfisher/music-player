@@ -24,6 +24,8 @@ struct HeardKick {
     private var waiting: Float?
     /// The floor a heavy kick over little else sets under the director's kick.
     var lone = LoneKick()
+    /// The floor the drums playing set under it.
+    var presence = DrumPresence()
 
     /// One step's hearing: the drums' hits and whether a low onset rose.
     struct Moment {

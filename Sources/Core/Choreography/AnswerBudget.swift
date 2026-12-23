@@ -197,6 +197,7 @@ extension Director {
         _ direction: inout Direction, at position: Double?, _ base: TuningValues, _ dt: Float
     ) {
         let part = PartReading(plan: plan, position: position, live: intensity.value)
+        heardKick.presence.part = part.drums
         var wants = [Float](repeating: 0, count: AnswerBudget.Answer.allCases.count)
         func want(_ answer: AnswerBudget.Answer, _ value: Float) { wants[answer.rawValue] = value }
         want(.kick, heardKick.hearing || direction.kickWave > 0 ? 1 : 0)

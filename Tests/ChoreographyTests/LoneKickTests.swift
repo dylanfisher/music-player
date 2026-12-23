@@ -64,6 +64,8 @@ import Testing
         func waves(_ lever: Double, _ span: ClosedRange<Double>) -> [Float] {
             var base = TuningValues()
             base[.loneKick] = lever
+            // Which sets a floor of its own under the same kick.
+            base[.drumPresence] = 0
             let run = SongPlanTests.run(
                 seconds: 67, map: SongPlanTests.dropMap, base: base, source: Self.breakdownKick)
             return run.frames.filter { span.contains($0.time) && $0.direction.kickWave > 0 }

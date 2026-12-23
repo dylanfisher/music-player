@@ -65,6 +65,7 @@ extension Director {
         startDrums(&direction, features, base, dt)
         stepLoneKick(
             &direction, kickFires: kickFires, features: features, beat: beat, dt: dt, base: base)
+        stepDrumPresence(&direction, features: features, beat: beat, dt: dt, base: base)
         let returned = answerBassReturn(&direction, base: base, beat: beat)
         liftAfterDrop(&direction)
         stepSwimmers(&direction, base: base, dt: dt)

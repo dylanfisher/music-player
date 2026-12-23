@@ -29,7 +29,7 @@ package enum Tune: String, CaseIterable {
     case kickWavePush, thumpPush, kickSpeedAllowance, kickThrow, hitsTravel, hitTravelSpeed
     case flashTravel
     case snareTwist, snareTwistPush, snareSpeedAllowance, snareParts, buildRise, buildRelease,
-        hatSparkle, pulseBreath, pulsePeriod, breathOnBeat, loneKick
+        hatSparkle, pulseBreath, pulsePeriod, breathOnBeat, loneKick, drumPresence
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
     case burstKick, burstSeconds, burstSpeed, eventAim
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
@@ -342,6 +342,9 @@ package enum Tune: String, CaseIterable {
         // first half, as before.
         case .breathOnBeat: Self.number("Breath on the beat", .events, 0...1, 1)
         case .loneKick: Self.number("Lone kick", .events, 0...2, 1.5, "×")
+        // Drums heard in a part hit at a size of their own however quiet the mix; 0 leaves them to
+        // the part's energy, as before.
+        case .drumPresence: Self.number("Drum presence", .events, 0...1, 1)
         // Each kick's wave throws the particles each their own way, a short push; 0 throws
         // none, as before.
         case .kickThrow: Self.number("Kick throw", .events, 0...2, 1.5, "×")

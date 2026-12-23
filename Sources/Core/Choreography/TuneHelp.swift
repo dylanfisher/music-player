@@ -522,6 +522,10 @@ extension Tune {
                 + "kick, throws the flock about as hard as a loud part's kick, where otherwise "
                 + "the quiet would leave it barely moving. 0 leaves the kick to the music's "
                 + "drive."
+        case .drumPresence:
+            "How hard the kick and the snare hit wherever drums are playing, however quiet the "
+                + "rest is, as in a drum break or a track's first bars. The director lowers it "
+                + "on calm music and in a slow build. 0 leaves them to how loud the part is."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:
