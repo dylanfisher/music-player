@@ -293,7 +293,10 @@ extension Director {
         let kick = direction.kick / max(heardSnare.swimmers.frame.drums, 1e-3)
         if hit { heardSnare.swimmers.hit(size: 0.5 + 0.5 * min(kick, 1).squareRoot()) }
         direction.swimmers = heardSnare.swimmers.frame
-        direction.swimmers.share *= answerBudget.quiet.swimmers
+        // A pinned draw is taken as it is given.
+        if heardSnare.swimmers.pinned == nil {
+            direction.swimmers.share *= answerBudget.quiet.swimmers
+        }
         direction.swimmers.snare = heardSnare.target.who(direction.swimmers)
     }
 }
