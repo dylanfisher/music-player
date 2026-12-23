@@ -48,6 +48,8 @@ final class FlockPipelines: @unchecked Sendable {
     let edgePatchPipeline: MTLComputePipelineState
     /// A body dividing, after the steer (`CellSplitShaders`, ADR 0509).
     let splitPipeline: MTLComputePipelineState
+    /// The stream through the rings, after the steer (`CannonShaders`, ADR 0511).
+    let cannonPipeline: MTLComputePipelineState
     /// The rifts a note opens, after the steer (`RiftPunchShaders`, ADR 0499).
     let riftPipeline: MTLComputePipelineState
     let sort: ParticleSort.Pipelines
@@ -272,6 +274,8 @@ final class FlockPipelines: @unchecked Sendable {
             function: try function("edgePatchParticles"))
         splitPipeline = try device.makeComputePipelineState(
             function: try function("splitParticles"))
+        cannonPipeline = try device.makeComputePipelineState(
+            function: try function("cannonParticles"))
         riftPipeline = try device.makeComputePipelineState(function: try function("riftParticles"))
         sort = try ParticleSort.Pipelines(device: device, library: library)
         splat = try GridSplat.Pipelines(device: device, library: library)

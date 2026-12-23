@@ -394,8 +394,8 @@ extension FlockRenderer {
 
     /// What runs on the steer's encoder after the steer: the hit's push in patches (ADR 0491),
     /// the bound's outline (ADR 0462), the rings' stack, the older formations' light (ADR 0298)
-    /// and the flash (ADR 0460), in that order, a split body's forces (ADR 0509) before the
-    /// outline.
+    /// and the flash (ADR 0460), in that order, a split body's forces (ADR 0509) and the
+    /// cannon's (ADR 0511) before the outline.
     func encodeAfterSteer(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         if EdgePatchShaders.runs(steering) {
             encoder.setComputePipelineState(pipelines.edgePatchPipeline)
@@ -406,6 +406,7 @@ extension FlockRenderer {
             dispatch(encoder, pipelines.riftPipeline)
         }
         encodeCellSplit(encoder, steering)
+        encodeCannon(encoder, steering)
         if BoundOutlineShaders.runs(steering) {
             encoder.setComputePipelineState(pipelines.outlinePipeline)
             dispatch(encoder, pipelines.outlinePipeline)

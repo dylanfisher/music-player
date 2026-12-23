@@ -471,7 +471,7 @@ extension FlockRenderer {
             lever: t.float(.formVariety), seed: measures.seed, kick: direction?.kickWave ?? 0,
             snare: direction?.snareTwist ?? 0, dt: dt)
         uniforms.form.w *= 1 - pillars
-        uniforms.form.z *= 1 - hoops
+        uniforms.form.z *= (1 - hoops) * CannonShaders.rings(under: direction?.cannon)
         // The melody's path (99v-c) as far as the panel lets it, none with the director off; an
         // acid line's hold of it (`AcidRise`) is as far as Acid Rise lets it.
         let path = direction?.melodyPath ?? .zero
