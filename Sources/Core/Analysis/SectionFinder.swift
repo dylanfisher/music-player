@@ -2,8 +2,9 @@ import Foundation
 
 /// Splits a song into its sections and names each one, from its map's frames (ADR 0249). A
 /// boundary is where the frames' profiles (the 16 bands and the onset density) averaged over
-/// the seconds before differ most from those after, snapped to the nearest beat; a kind comes
-/// from the intensity across the section and its neighbors.
+/// the seconds before differ most from those after, moved to the step of the music near it
+/// (`SectionPlace`) and snapped to the nearest beat; a kind comes from the intensity across the
+/// section and its neighbors.
 enum SectionFinder {
     /// The seconds averaged on each side of a boundary.
     static let sideSeconds = 6.0
@@ -103,17 +104,22 @@ enum SectionFinder {
         extra: [Double] = [], confirmed: [Double] = []
     ) -> [SongSection] {
         let count = intensity.count
+        let place = SectionPlace(
+            profiles: profiles, dimensions: dimensions,
+            level: level.count == count ? level : intensity, frameSeconds: frameSeconds,
+            beatSeconds: beats?.beatSeconds)
         let boundaries = boundaryFrames(
             profiles: profiles, dimensions: dimensions, count: count, frameSeconds: frameSeconds)
         // A boundary of the profile's near one of the deep map's keeps its place, which is the
         // change itself where the deep map's is the bar it falls in, and takes its confirmation.
-        let found = boundaries.map { Double($0) * frameSeconds }
+        let found = boundaries.map { place.step(near: Double($0) * frameSeconds) }
+        let extra = extra.map(place.step(near:))
         func nearest(_ extraSeconds: Double) -> Double? {
             found.filter { abs($0 - extraSeconds) < replacedWithin }
                 .min { abs($0 - extraSeconds) < abs($1 - extraSeconds) }
         }
         let added = extra.filter { nearest($0) == nil }
-        let confirmed = confirmed.map { nearest($0) ?? $0 }
+        let confirmed = confirmed.map(place.step(near:)).map { nearest($0) ?? $0 }
         let candidates = (found + added).sorted()
         var starts = [0.0]
         var confirmedStarts: [Double] = []
@@ -135,7 +141,7 @@ enum SectionFinder {
         starts = split(
             starts, profiles: profiles, dimensions: dimensions, intensity: intensity,
             frameSeconds: frameSeconds, durationSeconds: durationSeconds, beats: beats,
-            allowsDrops: allowsDrops, shortestSeconds: shortMerged)
+            allowsDrops: allowsDrops, shortestSeconds: shortMerged, place: place)
         if level.count == count {
             starts = advancePastLeadingRests(
                 starts, level: level, frameSeconds: frameSeconds,
@@ -301,7 +307,8 @@ enum SectionFinder {
 
     /// When a section boundary lands at the start of a short quiet rest (0.4–4 s) immediately
     /// before a sharp jump in level, advances the boundary to the end of the rest so the drop
-    /// starts when the audio hits rather than at the beginning of the silence.
+    /// starts when the audio hits rather than at the beginning of the silence. Not where the
+    /// music steps up into the boundary and goes on climbing.
     private static func advancePastLeadingRests(
         _ starts: [Double], level: [Float], frameSeconds: Double, durationSeconds: Double,
         beats: BeatGrid?
@@ -336,6 +343,14 @@ enum SectionFinder {
             else {
                 continue
             }
+            // A part that comes in and climbs is louder than the music before it; a rest isn't.
+            func mean(_ range: Range<Int>) -> Float {
+                range.reduce(0) { $0 + level[$1] } / Float(max(1, range.count))
+            }
+            guard
+                mean(startFrame..<cursor)
+                    < mean(max(0, startFrame - headFrames)..<startFrame) + preDropRestRebound
+            else { continue }
             let afterEnd = min(count, cursor + headFrames)
             let afterLevel =
                 (cursor..<afterEnd).reduce(Float(0)) { $0 + level[$1] }
@@ -419,7 +434,7 @@ enum SectionFinder {
     static func split(
         _ starts: [Double], profiles: [Float], dimensions: Int, intensity: [Float],
         frameSeconds: Double, durationSeconds: Double, beats: BeatGrid?, allowsDrops: Bool,
-        shortestSeconds: Double
+        shortestSeconds: Double, place: SectionPlace
     ) -> [Double] {
         let shortest =
             shortestSeconds > Self.shortestSeconds
@@ -433,34 +448,24 @@ enum SectionFinder {
             let span = frames(
                 start: start, end: end, frameSeconds: frameSeconds, count: intensity.count)
             let local = Array(intensity[span])
-            // A change of intensity, short (a drop's return) or slow (a swell), placed where
-            // the intensity first reaches the level after it, so a step is at its edge.
-            func arrivals(sideSeconds: Double) -> [Int] {
-                let side = Int(sideSeconds / frameSeconds)
-                return boundaryFrames(
+            // The changes of intensity, short (a drop's return) or slow (a swell).
+            func changes(sideSeconds: Double) -> [Int] {
+                boundaryFrames(
                     profiles: local, dimensions: 1, count: local.count,
                     frameSeconds: frameSeconds, sideSeconds: sideSeconds, least: leastSwell,
-                    reachSeconds: shortest
-                ).map { frame in
-                    let after = frame..<min(local.count, frame + side)
-                    let level = after.reduce(0) { $0 + local[$1] } / Float(after.count)
-                    let earlier = (frame - side)..<frame
-                    let rising = level > earlier.reduce(0) { $0 + local[$1] } / Float(side)
-                    return after.first { rising ? local[$0] >= level : local[$0] <= level }
-                        ?? frame
-                }
+                    reachSeconds: shortest)
             }
-            var changes =
-                arrivals(sideSeconds: sideSeconds)
-                + arrivals(sideSeconds: swellSideSeconds)
+            var found =
+                changes(sideSeconds: sideSeconds) + changes(sideSeconds: swellSideSeconds)
             if allowsDrops {
                 let flat = (span.lowerBound * dimensions)..<(span.upperBound * dimensions)
-                changes += boundaryFrames(
+                found += boundaryFrames(
                     profiles: Array(profiles[flat]), dimensions: dimensions, count: span.count,
                     frameSeconds: frameSeconds, reachSeconds: shortest)
             }
-            let inner = changes.map {
-                snapped(Double(span.lowerBound + $0) * frameSeconds, to: beats)
+            let inner = found.map {
+                snapped(
+                    place.step(near: Double(span.lowerBound + $0) * frameSeconds), to: beats)
             }
             .filter { $0 - start >= shortest && end - $0 >= shortest }
             let parts = merged(

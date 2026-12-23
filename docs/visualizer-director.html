@@ -198,7 +198,8 @@ shapes are to scale in beats where the text gives a number; the track is not a r
       <li><b>Beats, bars, phrases:</b> the clock. Looks change on phrase and bar lines.</li>
       <li><b>Sections:</b> intro, build, breakdown, drop, main, outro, each with an
         intensity and whether it returns to an earlier one. A section over 90 s is read
-        again on its own, so a long track's riff change, swell or short break is a part.</li>
+        again on its own, so a long track's riff change, swell or short break is a part. Each
+        starts on the beat the music steps on, where it steps (ADR 0527).</li>
       <li><b>Drops, ranked:</b> the largest gets the full burst, lesser ones 0.6 of it.
         A fake drop is noted and fires nothing.</li>
       <li><b>Moments:</b> stops, fills, risers, rolls, filter sweeps, the largest hit, a key
@@ -397,9 +398,8 @@ orbs. Each is picked separately.</p>
     <p>On a hard track half the drops whose move is a cut also jump the camera out to its far
     size on the drop, so the space opens (ADR 0365). It stands there 8 beats, then glides
     back. <span class="lever">Camera cuts 0.5</span></p>
-    <p>It fires where the music comes back after a stop, else on the beat where the
-    intensity steps up in the 4 s before the map's boundary (which sits at the end of a 3 s
-    averaged ramp, a beat or two late), else on the boundary's first beat.</p></div>
+    <p>It fires where the music comes back after a stop, else on its section's first beat,
+    which the map puts where the music steps (ADR 0527).</p></div>
   <div class="card"><h3>After: the lift</h3>
     <p>The drop's size is held whole for 8 beats and falls to nothing by beat 16. While it
     lasts, kicks land up to 1.5× harder. Snare and hat answers stay out for 8 beats, the

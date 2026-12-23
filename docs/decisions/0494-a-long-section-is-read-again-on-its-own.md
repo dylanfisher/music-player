@@ -54,3 +54,6 @@ A long track gets more, shorter parts, each with its own kind and energy, which 
 density and 4h's courses answer. The constants (90 s, 16 s, 0.1, four bars) are guesses from
 generated curves; none of the three round 9 tracks is in the corpus, so the owner judges them
 by ear.
+
+**Amended 2026-12-23:** the changes of intensity were placed 1.4 s late; every boundary now goes
+to the music's step ([ADR 0527](0527-a-section-starts-on-the-musics-step.md)).

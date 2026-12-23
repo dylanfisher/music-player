@@ -1140,6 +1140,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    own changes, parts kept if they differ in intensity or band shape, four bars at the shortest; analysis
    revision 7 rebuilds stored maps. None of the three tracks is in the corpus, so no before
    and after was measured; the owner listens for the five moments.
+   2026-12-23 (ADR 0527): the parts' boundaries, 1.4 s late where only the level changed, are
+   on the music's step; analysis revision 14.
 4l. **Slow changes, in patches, and looks that blend** (round 9, six notes: Lightning Bolt
    1:14 "across all our transitions i think we can lengthen them quite a bit to allow
    emergent changes", Eastman 2:29 "one form decaying and turning into another slowly and in
@@ -1613,6 +1615,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
      layers' strength or the bar's surprise (1 above) says the texture changed.
    - A boundary placed at the music's step, not at the end of its ramp (round 5's late drop on
      Alegria, `SectionFinder.boundaryFrames`).
+     **Built (2026-12-23, ADR 0527), on generated curves only:** `SectionPlace` moves every
+     boundary to the step of the bands and the level within 4 s, then to its beat, and leaves a
+     slow fade's; analysis revision 14. `SongPlan.stepSeconds` is gone. Left: Alegria 0:43
+     unheard.
    - A slow filter opening over bars. A riser must climb 0.2 bands a second over 4 s, so an acid
      line or a pad opening over 8 or 16 bars reads as nothing (round 4). With the brightness over
      a section queued on `spike/local-order`.
