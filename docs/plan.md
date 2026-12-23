@@ -1011,6 +1011,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      21:24:36 in steady frames with nothing journaled before. A fuzz of the director, swimmers
      forced out, random levers, sound, counts, thinning and rebuilds lost none in about 75,000
      steps of 16k to 64k. Built: the next loss names the lane (`LostSteps`, ADR 0423).
+     Named, 2026-12-23: a hit so faint that its shock's life rounded to 0 gave the steer pass a
+     nan for one frame (729,009 of 4M lost). Fixed in `FlockEvents.started`. The day's earlier
+     losses named no lane, so whether they were the same is unknown until none is journaled.
    - **Aliasing in dense cells** (peakgabber 4:51: "weird color/shadows/aliasing ... in the
      dense cells in upper right"): the same mingle at 0.06, shadows palette. Likely one
      cause with the black frame; read them together.
@@ -1431,10 +1434,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      costs only, which hid it.
    - `analysisRevision` rose five times on 2026-12-22 (9 to 13), so every track was mapped again
      after each, where before most came from the store. Share one bump across slices.
-   - To build (the owner: "yes", 2026-12-22): `.unsafeFlags(["-O"], .when(configuration: .debug))` on the `Analysis` target alone.
-     In a scratch copy the debug build then took 0.24 s, at utility priority too. Check that its
-     tests still build (`@testable`) and pass, and what it adds to an incremental build. Cost: `Analysis`
-     is harder to step through in the debugger, and its `assert`s don't run in debug.
+   - To build (the owner: "yes", 2026-12-22): `.unsafeFlags(["-O"],
+     .when(configuration: .debug))` on the `Analysis` target alone. In a scratch copy
+     the debug build then took 0.24 s, at utility priority too. Check that its tests still build
+     (`@testable`) and pass, and what it adds to an incremental build. Cost: `Analysis` is harder
+     to step through in the debugger, and its `assert`s don't run in debug.
 4t. **Ikebana: a composition any scene can take on** (the owner, 2026-12-22: "one more possible
    emergent behavior (e.g. a way for any given scene to portray ideas of ikebana)"). Researched,
    not built. Entry 4c took one idea from it, strands out to one side; its three fixed lengths
@@ -2110,7 +2114,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     think is appoorpoiate"); the first comprehensive pass; 4t; entries 15 and 16; the readings
     left in 6, 11 and 21; the HDR room, a window per display and the LAN stream (entry 24),
     moved ahead of landing; the second pass; then 23. The cursor orb and live keys are skipped
-    for now, and the recorder, the bust, notes and stems wait until after landing.
+    for now, and the recorder, the bust, notes and stems wait until after landing. When all is
+    done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
+    set of items, a new opus subagent for each. do this until i tell you otherwise".
 23. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
     version bump, `main`. The owner pushes.
 24. **Deferred until after the performance passes** (item 21), specs at the end of this

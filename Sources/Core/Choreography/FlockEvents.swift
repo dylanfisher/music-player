@@ -410,7 +410,8 @@ package struct FlockEvents {
         let reach =
             shock.isBurst
             ? 2 * FlockSpace.gridHalfWidth : tuning.float(.shockReach) * shock.size
-        shock.life = reach / shock.speed
+        // Never 0, which a faint enough hit's reach rounds to: a step reads `age / life`.
+        shock.life = max(reach / shock.speed, .leastNormalMagnitude)
         return shock
     }
 

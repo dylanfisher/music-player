@@ -30,6 +30,23 @@ import simd
         #expect(events.shapes.shocks.allSatisfy { $0 == .none })
     }
 
+    /// A hit so faint that its reach rounds to 0 is still a finite shock: its share of life
+    /// gone was 0 / 0, whose nan the steer pass gave to every particle it reached.
+    @Test func theFaintestShockIsFinite() {
+        var tuning = TuningValues()
+        tuning[.shockSpeed] = 6
+        var events = FlockEvents()
+        events.advance(dt: 0, tuning: tuning)
+        events.startShock(at: .zero, size: .leastNonzeroMagnitude)
+        for _ in 0..<2 {
+            for shock in events.shapes.shocks {
+                #expect(shock.shape.sum().isFinite && shock.center.sum().isFinite)
+            }
+            events.advance(dt: Self.step, tuning: tuning)
+        }
+        #expect(events.shapes.shocks.allSatisfy { $0 == .none })
+    }
+
     @Test func aFullArrayReplacesTheShockWithLeastLeft() {
         let tuning = TuningValues()
         var events = FlockEvents()
