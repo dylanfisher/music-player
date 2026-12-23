@@ -17,7 +17,7 @@ final class FlashField {
     static let reach: Float = 0.6
     /// How long after its seed a hit's flash may still be lit, and a note's, after which
     /// nothing runs.
-    static let life: Float = 1.4
+    static let life: Float = 2
     static let noteLife: Float = 2
     /// Where the snare's flash starts, out along its sweep's way, in the flock's radii.
     static let snareOut: Float = 0.5
@@ -220,21 +220,22 @@ final class FlashField {
         constant float flashCore = 3.1;
         constant float flashNoteCore = 1.9;
         constant float flashUneven = 0.3;
-        // The share of its light a step keeps: the first's, an arm's, one in `flashLongOf`
-        // flashes' and a note's; and the least light passed on.
+        // The share of its light a step keeps: the first's, an arm's where few
+        // run on and where they run far (`flashVigor`), and a note's; and the least light passed on.
         constant float flashLaunchCarry = 0.9;
-        constant float flashCarry = 0.93;
-        constant float flashLongCarry = 0.96;
-        constant uint flashLongOf = 8u;
+        constant float flashCarry = 0.9;
+        constant float flashLongCarry = 0.97;
         constant float flashNoteCarry = 0.93;
         constant float flashLeast = 0.05;
         // The chance a cell beside the seed's patch sets out as an arm, and that an arm goes on,
         // with its fall a step, a hit's and a note's.
-        constant float flashLaunch = 0.0035;
+        constant float flashLaunch = 0.0045;
         constant float flashNoteLaunch = 0.016;
-        constant float flashChance = 1.5;
-        constant float flashFall = 0.97;
+        constant float flashChance = 1.9;
+        constant float flashFall = 0.985;
         constant float flashNoteFall = 0.9;
+        // An arm's chance where few run on, against where they run far.
+        constant float flashStunted = 0.5;
         // An arm's way: how sharply the chance falls aside of it, and how much the noise and the
         // flock's flow turn it.
         constant float flashSharp = 10.0;
@@ -244,17 +245,17 @@ final class FlashField {
         constant float2 flashPace = float2(0.65, 1.25);
         constant int flashTouches = 1;
         // An arm's half width at its start and at its thinnest, and the steps between.
-        constant float2 flashWidth = float2(1.45, 0.9);
+        constant float2 flashWidth = float2(1.5, 0.85);
         constant float2 flashNoteWidth = float2(1.3, 0.9);
         constant float flashThins = 12.0;
         // The steps over which the light turns from the hit's hue to the particle's own.
-        constant float flashHueSteps = 10.0;
+        constant float flashHueSteps = 22.0;
         constant float flashNotes = \(noteSeeds);
         // A particle's light: the seconds it falls to 1/e in, at the hit and at an arm's end.
-        constant float2 flashLasts = float2(0.32, 0.18);
+        constant float2 flashLasts = float2(0.32, 0.22);
         // How much brighter it is at the hit and at an arm's end, and the light a dark particle
         // is lit from.
-        constant float2 flashGain = float2(14.0, 3.0);
+        constant float2 flashGain = float2(30.0, 9.0);
         constant float flashFloor = 0.05;
         // How far the place a particle reads the light at wanders, along its way too.
         constant float2 flashWarp = float2(0.55, 0.25);
@@ -295,12 +296,64 @@ final class FlashField {
                           + sin(p.zxy * float3(0.31, 0.33, 0.29) + a * float3(2.0, 1.7, 0.7)));
         }
 
-        // A flash's hue, against the palette's: a tenth to a fifth of the wheel from it.
-        // Farther round, green light on a pink body, it looks laid on.
+        // How far a flash turns the hue of the particles it hits, in turns of the wheel: far
+        // enough to be its own, near enough to stay in the palette.
         static float flashHue(uint seed) {
             uint r = hash(seed ^ 0x539u);
-            float away = mix(0.1, 0.2, float(r >> 8 & 255u) * (1.0 / 255.0));
+            float away = mix(0.02, 0.06, float(r >> 8 & 255u) * (1.0 / 255.0));
             return (r & 1u) != 0u ? away : -away;
+        }
+
+        // How far palette `index` (`paletteColor`) lights a hit in its one hue: where particles
+        // side by side are gray or of hues that add up to white, their own don't show.
+        static float flashShared(uint index) {
+            return index == 1u || index == 6u ? 0.45 : index == 7u || index == 8u ? 0.8 : 0.0;
+        }
+
+        // That hue's light, turned by `turn`: of a palette's two or three, the farthest from
+        // green, since a green light on a warm or a white body looks laid on. Two about as far
+        // mix, so the light eases from one to the other as the palette's hues drift.
+        static float3 flashLead(uint index, float turn, constant FlockUniforms &u) {
+            float base = index == 6u ? u.tracer.w : u.stir.z;
+            uint hues = index == 7u ? 2u : index == 8u ? 3u : 1u;
+            float3 light = float3(0.0);
+            float total = 0.0;
+            for (uint i = 0; i < hues; i++) {
+                float hue = base + float(i) / float(hues);
+                float share = exp(30.0 * abs(fract(hue + 1.0 / 6.0) - 0.5));
+                light += share * hueColor(hue + turn, 1.0);
+                total += share;
+            }
+            return light / total;
+        }
+
+        // `color` as a hit lights it: its own hue, or its palette's, turned by `hue`, as
+        // saturated as it goes, and lit more where that is dark for its brightest channel, as a
+        // blue is. A gray in any other palette stays gray.
+        static float3 flashStruck(float3 color, float hue, constant FlockUniforms &u) {
+            float high = max(color.r, max(color.g, color.b));
+            float low = min(color.r, min(color.g, color.b));
+            float vivid = smoothstep(0.01, 0.07, (high - low) / max(high, 1e-4));
+            float3 pure = (color - low) * (high / max(high - low, 1e-4));
+            float angle = 6.2831853 * hue;
+            float3 gray = float3(0.57735);
+            pure = max(pure * cos(angle) + cross(gray, pure) * sin(angle)
+                           + gray * dot(gray, pure) * (1.0 - cos(angle)), 0.0);
+            uint to = uint(u.palette.y);
+            float shared = mix(flashShared(uint(u.palette.x)), flashShared(to), u.palette.z);
+            float3 lead = flashLead(to, hue, u) * high;
+            pure = mix(mix(color, pure, vivid), lead, shared);
+            return pure * clamp(0.35 * high / max(dot(pure, float3(0.2126, 0.7152, 0.0722)),
+                                                  1e-4), 1.0, 2.0);
+        }
+
+        // How well a flash's arms run at a place, 0 to 1, over patches some ten cells wide: a few
+        // arms run far and the rest die near the hit.
+        static float flashVigor(float3 p, float seed) {
+            float a = seed * 1.31;
+            return smoothstep(-0.5, 0.9, sin(dot(p, float3(0.21, -0.16, 0.13)) + a)
+                                         * sin(dot(p, float3(-0.12, 0.19, 0.2)) + 2.7 * a)
+                                         + 0.4 * sin(dot(p, float3(0.27, 0.23, -0.25)) + 4.1 * a));
         }
 
         static uint flashBlock(int3 cell, int cells) {
@@ -403,9 +456,9 @@ final class FlashField {
                 int touch = walked > 0.0 && since < flashSeconds && since > 1.6 * crossing ? 1 : 0;
                 touched += note ? int2(0, touch) : int2(touch, 0);
                 bool first = walked < 1.0;
-                bool lasts = salt % flashLongOf == 0u;
+                float vigor = note ? 0.0 : flashVigor(float3(cell), there.z);
                 float carried = there.x * (first ? flashLaunchCarry : note ? flashNoteCarry
-                                                 : lasts ? flashLongCarry : flashCarry);
+                                                 : mix(flashCarry, flashLongCarry, vigor));
                 if (there.x < flashLeast || (note == noted && carried <= held)
                     || (note && !noted && flash > 0.0 && age < flashSeconds)) continue;
                 uint roll = hash((index * 32u + way)
@@ -422,9 +475,10 @@ final class FlashField {
                     float3 on = came + flashSwirl * flashTurn(float3(cell), there.z) + flow;
                     float ahead = dot(-float3(step), on) * lone / max(length(on), 1e-3);
                     chance = flashChance * pow(saturate(ahead), flashSharp)
-                        * pow(note ? flashNoteFall : flashFall, walked);
+                        * (note ? pow(flashNoteFall, walked)
+                                : pow(flashFall, walked) * mix(flashStunted, 1.0, vigor));
                 }
-                chance *= sqrt(min(crowd, 2.0));
+                chance *= sqrt(min(crowd, 3.0));
                 if (float(roll >> 8) * (1.0 / 16777216.0) >= chance) continue;
                 flash = carried;
                 // Under a crossing, so a long step doesn't take it past its own arrivals.
@@ -555,18 +609,17 @@ final class FlashField {
             float level = max(brightest, flashFloor);
             float3 base = brightest > 1e-4 ? color * (level / brightest) : float3(level);
             float fresh = 1.0 - turned;
-            // A blue or a violet is dark for its brightest channel, so it is lit more.
-            float3 struck = hueColor(u.stir.z + hue, 1.0);
-            struck *= clamp(0.35 / max(dot(struck, float3(0.2126, 0.7152, 0.0722)), 0.01), 1.0,
-                            2.5);
-            float3 hot = mix(mix(base, saturated(base), fresh), struck * level, fresh);
+            float3 hot = mix(base, flashStruck(base, hue, u), fresh);
+            // The middle of the hit is nearly white for the moment it is at its most.
+            float white = fresh * smoothstep(0.5, 0.75, light);
+            hot = mix(hot, float3(level), 0.8 * white);
             if (noted) {
                 // A note's light is a glint's (`noteLight`), by its size where it was caught.
                 color = mix(color, hot, saturate(3.0 * glow))
                     * (1.0 + glow * \(FlockRenderer.noteLight));
             } else {
-                color = mix(color, hot * (1.0 + mix(flashGain.y, flashGain.x, fresh * fresh)),
-                            glow);
+                float gain = mix(flashGain.y, flashGain.x, fresh * fresh) * (1.0 + white);
+                color = mix(color, hot * (1.0 + gain), glow);
             }
             return half4(half3(color), drawn.a);
         }

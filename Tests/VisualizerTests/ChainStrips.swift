@@ -16,7 +16,8 @@ import Testing
 /// `chain-<camera>-<seed>-alone.png`, whose light it prints. `VISUALIZER_CHAIN_FORMATION` holds
 /// another formation, `VISUALIZER_CHAIN_FRAMES` other frames, and `VISUALIZER_CHAIN_BOLT=1` draws
 /// Chain Lightning's bolt (ADR 0266) alone in place of the flash. `VISUALIZER_CHAIN_NOTE=1` strikes
-/// a piano's note in place of the kick. Measures only.
+/// a piano's note in place of the kick, `VISUALIZER_CHAIN_PALETTE` holds a palette, and
+/// `VISUALIZER_CHAIN_CAMERAS=medium` draws those cameras alone. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CHAIN_STRIPS"] != nil),
     .serialized, .largeStack)
@@ -37,7 +38,13 @@ struct ChainStrips {
     static let bolt = environment["VISUALIZER_CHAIN_BOLT"] == "1"
     static let note = environment["VISUALIZER_CHAIN_NOTE"] == "1"
 
-    @Test(arguments: [7, 21] as [UInt32], [0, 1, 2]) func drawAChain(seed: UInt32, camera: Int)
+    static let drawn = environment["VISUALIZER_CHAIN_CAMERAS"].map { list in
+        cameras.indices.filter { list.contains(cameras[$0].name) }
+    }
+
+    @Test(arguments: [7, 21] as [UInt32], drawn ?? [0, 1, 2]) func drawAChain(
+        seed: UInt32, camera: Int
+    )
         throws
     {
         let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_CHAIN_STRIPS"]))
@@ -87,6 +94,10 @@ struct ChainStrips {
         tuning[.chainLightning] = bolt ? 1 : 0
         tuning[.formation] = Double(
             try #require(Formation.allCases.firstIndex { $0.rawValue == formation }))
+        if let palette = environment["VISUALIZER_CHAIN_PALETTE"] {
+            tuning[.palette] = Double(
+                try #require(Palette.allCases.firstIndex { $0.rawValue == palette }))
+        }
         let render = try CorpusRender(
             particles: 2_000_000, track: OrganicStills.track("hard"), seed: seed, map: nil,
             width: width, height: height, tuning: tuning)

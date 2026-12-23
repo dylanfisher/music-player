@@ -511,7 +511,7 @@ extension Tune {
                 + "every particle at once."
         case .flashTravel:
             "On each kick and snare, a soft patch lights at the densest part near the hit, in a "
-                + "bright hue of its own, and trails off by chance in tendrils that fork, dim and "
+                + "bright vivid color, and trails off by chance in tendrils that fork, dim and "
                 + "fade to the particles' colors, mostly within half a second. A piano note's "
                 + "light runs as a smaller chain from its place, and the director weakens the "
                 + "drums' on calm music. 0 lights none, and a note lights a round pool."
