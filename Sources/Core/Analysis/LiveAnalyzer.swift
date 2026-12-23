@@ -196,12 +196,6 @@ package final class LiveAnalyzer {
     /// How many times the melody and the sweep have been read, so the map's pass takes each
     /// reading once.
     private(set) var noteReadings = 0
-    /// Whether the hats and the drums read the percussive part of the spectrum (ADR 0463),
-    /// `SpectrumSplit.delayFrames` hops late, as the map's pass may ask; live, never.
-    private let splitsDrums: Bool
-    private var drumSplit: SpectrumSplit?
-    private var magnitudes = [Float](repeating: 0, count: points / 2)
-    private var percussivePower = [Float](repeating: 0, count: points / 2)
     /// Whether the voice's cues read the harmonic part of each hop's mid spectrum, split with
     /// no delay (ADR 0481).
     private let splitsVoice: Bool
@@ -214,13 +208,11 @@ package final class LiveAnalyzer {
     /// Without `live`, as the map's pass asks, what only the live path reads is skipped, and
     /// the melody and the sweep are read at every second spectrum (ADR 0507).
     package init(
-        trackers: Bool = true, live: Bool = true, splitsDrums: Bool = false,
-        splitsVoice: Bool = VoiceHold.onTheMix
+        trackers: Bool = true, live: Bool = true, splitsVoice: Bool = VoiceHold.onTheMix
     ) {
         runsTrackers = trackers
         isLive = live
         struckNotes = StruckNotes(findsNotes: live)
-        self.splitsDrums = splitsDrums
         self.splitsVoice = splitsVoice
         guard trackers else { return }
         struckNotes.afterHop = { [unowned self] power, fullScalePower in
@@ -400,17 +392,11 @@ package final class LiveAnalyzer {
         midSweep = PanSweep(hopSeconds: Double(Self.hopSamples) / rate)
         highSweep = PanSweep(hopSeconds: Double(Self.hopSamples) / rate)
         widening = Widening(hopSeconds: Double(Self.hopSamples) / rate)
-        drumSplit =
-            splitsDrums
-            ? SpectrumSplit(
-                bins: Self.points / 2, binHz: binHz,
-                hopSeconds: Double(Self.hopSamples) / rate) : nil
         voiceSplit =
             splitsVoice
             ? SpectrumSplit(
                 bins: Self.points / 2, binHz: binHz,
-                hopSeconds: Double(Self.hopSamples) / rate, seconds: VoiceHold.splitSeconds,
-                newest: true) : nil
+                hopSeconds: Double(Self.hopSamples) / rate, seconds: VoiceHold.splitSeconds) : nil
         vocalDetector.configure(
             sampleRateHz: rate, fftPoints: Self.points, hopSamples: Self.hopSamples)
         accentTracker.configure(
@@ -497,23 +483,19 @@ package final class LiveAnalyzer {
             features.stereo = .zero
         }
         if isLive { updateVocal() }
-        if let drumSplit { splitForTheDrums(drumSplit) }
-        let drumPower = drumSplit == nil ? power : percussivePower
-        drumPower.withUnsafeBufferPointer { drums in
-            power.withUnsafeBufferPointer { mid in
-                accentTracker.update(power: drums, fullScalePower: fft.fullScalePower)
-                synthMotifTracker.update(power: mid, fullScalePower: fft.fullScalePower)
-            }
+        power.withUnsafeBufferPointer { power in
+            accentTracker.update(power: power, fullScalePower: fft.fullScalePower)
+            synthMotifTracker.update(power: power, fullScalePower: fft.fullScalePower)
             if runsTrackers {
                 // Each hit is held until the caller reads: one call's hops are read once.
                 var reading = drumTracker.advance(
-                    spectrum: drums, fullScalePower: fft.fullScalePower,
+                    spectrum: power, fullScalePower: fft.fullScalePower,
                     hat: accentTracker.features.hiHatPulse == 1)
                 window.withUnsafeBufferPointer { window in
                     tomClapTracker.advance(
                         samples: UnsafeBufferPointer(
                             rebasing: window[(Self.points - Self.hopSamples)...]),
-                        spectrum: drums, fullScalePower: fft.fullScalePower, into: &reading)
+                        spectrum: power, fullScalePower: fft.fullScalePower, into: &reading)
                 }
                 features.drums = features.drums.merged(with: reading)
             }
@@ -521,14 +503,6 @@ package final class LiveAnalyzer {
         features.vocal = vocalDetector.features
         features.accents = accentTracker.features
         features.synth = synthMotifTracker.features
-    }
-
-    /// The percussive part of this hop's split, as power, into `percussivePower`.
-    private func splitForTheDrums(_ split: SpectrumSplit) {
-        var count = Int32(power.count)
-        vvsqrtf(&magnitudes, power, &count)
-        magnitudes.withUnsafeBufferPointer { split.add($0) }
-        vDSP_vsq(split.percussive, 1, &percussivePower, 1, vDSP_Length(power.count))
     }
 
     /// The voice's cues read the centre of a stereo input, bin by bin (99w3, ADR 0320); a mono

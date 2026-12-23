@@ -47,17 +47,13 @@ final class SongMapBuilder {
     private var noteReadings = 0
 
     /// The map reads the trackers for its courses alone (ADR 0504, ADR 0507): without `trackers`
-    /// they don't run, as a test that they change nothing else in the map asks. With `splits` the chroma is
-    /// read from the harmonic part of the spectrum (ADR 0463).
-    init(
-        rateHz: Double, startSeconds: Double = 0, trackers: Bool = true,
-        splits: Bool = SpectrumSplit.inTheMap
-    ) {
+    /// they don't run, as a test that they change nothing else in the map asks.
+    init(rateHz: Double, startSeconds: Double = 0, trackers: Bool = true) {
         // The map reads no voice, so it never pays for the voice's split (ADR 0481).
         analyzer = LiveAnalyzer(trackers: trackers, live: false, splitsVoice: false)
         self.rateHz = rateHz
         self.startSeconds = startSeconds
-        chromaReader = ChromaReader(rateHz: rateHz, splits: splits)
+        chromaReader = ChromaReader(rateHz: rateHz)
         distortion = DistortionReader(rateHz: rateHz)
         courses = CourseCollector(hopSeconds: Double(LiveAnalyzer.hopSamples) / rateHz)
         // The flux of a click peaks in the hop where the click is a quarter of the window from
@@ -125,11 +121,8 @@ final class SongMapBuilder {
             deep.groupLevels.append(sum / Float(bands.count))
         }
         if hop.withUnsafeBufferPointer({ chromaReader.add($0) }) {
-            // The chroma window's middle, half of it before the hop's end, and a split's delay
-            // before that.
-            let middle =
-                windowEnd(hop: hops)
-                - Double(ChromaReader.points / 2 + chromaReader.delaySamples) / rateHz
+            // The chroma window's middle, half of it before the hop's end.
+            let middle = windowEnd(hop: hops) - Double(ChromaReader.points / 2) / rateHz
             let chromaFrame = min(frame, max(0, Int(middle * SongMap.framesPerSecond)))
             for pitch in 0..<12 {
                 chromaSums[chromaFrame * 12 + pitch] += chromaReader.chroma[pitch]

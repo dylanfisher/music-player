@@ -31,20 +31,15 @@ package final class TrackerRun {
     private let rateHz: Double
     /// Where the first sample sits in the track.
     private let startSeconds: Double
-    /// Whether the drums read the percussive part of the spectrum (ADR 0463).
-    private let splits: Bool
-    private lazy var analyzer = LiveAnalyzer(splitsDrums: splits, splitsVoice: false)
+    private lazy var analyzer = LiveAnalyzer(splitsVoice: false)
     private var hop = [Float](repeating: 0, count: LiveAnalyzer.hopSamples)
     private var hopFill = 0
     private var hops: [TrackerHop] = []
     private var chroma: [SIMD16<Float>] = []
 
-    package init(
-        rateHz: Double, startSeconds: Double = 0, splits: Bool = SpectrumSplit.inTheMap
-    ) {
+    package init(rateHz: Double, startSeconds: Double = 0) {
         self.rateHz = rateHz
         self.startSeconds = startSeconds
-        self.splits = splits
     }
 
     /// The seconds heard by the end of the `index`th hop, from 0.
@@ -53,12 +48,10 @@ package final class TrackerRun {
     }
 
     /// How far before a hop's `seconds` the middle of the melody's window is, and where the
-    /// drums' flux peaks for a hit, which a split delays by its time median's half.
+    /// drums' flux peaks for a hit.
     var melodyLagSeconds: Double { Double(StruckNotes.points / 2) / rateHz }
     package var drumLagSeconds: Double {
-        let hopSeconds = Double(LiveAnalyzer.hopSamples) / rateHz
-        let split = splits ? SpectrumSplit.frames(hopSeconds: hopSeconds) / 2 : 0
-        return Double(LiveAnalyzer.points / 4) / rateHz + Double(split) * hopSeconds
+        Double(LiveAnalyzer.points / 4) / rateHz
     }
 
     /// Keeps the features an analyzer gave after its next hop.
@@ -115,10 +108,9 @@ package final class TrackerRun {
 
     /// The trackers over `samples`, mono at `rateHz`, counted on `beats`.
     static func readings(
-        of samples: [Float], rateHz: Double, beats: BeatGrid? = nil,
-        splits: Bool = SpectrumSplit.inTheMap
+        of samples: [Float], rateHz: Double, beats: BeatGrid? = nil
     ) -> [TrackerHop] {
-        let run = TrackerRun(rateHz: rateHz, splits: splits)
+        let run = TrackerRun(rateHz: rateHz)
         samples.withUnsafeBufferPointer { run.add($0) }
         return run.finish(beats: beats)
     }
