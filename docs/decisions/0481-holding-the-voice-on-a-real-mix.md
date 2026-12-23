@@ -14,7 +14,7 @@ it calls present. The detector itself has no threshold; the figure's holds do (o
 
 ## Decision
 
-One switch, `VoiceHold.onTheMix`, off, named as `SpectrumSplit.inTheMap` is. On:
+One switch, `VoiceHold.onTheMix`, off. On:
 - `LiveAnalyzer` splits each hop's mid spectrum with a `SpectrumSplit` of the newest frame, its
   time median over that frame and the 0.1 s before it, and weighs the centre mask's mid and
   side by each bin's harmonic share, squared, before the detector reads them. Live and in the
@@ -33,13 +33,12 @@ are never held. In a debug build the split adds about 28 ms to each second of st
 
 ## Alternatives considered
 
-- **The map's split, centred, 0.4 s** — rejected: it lags 0.2 s, and the centre mask's inputs
+- **The map's split (ADR 0463, since deleted), centred, 0.4 s** — rejected: it lags 0.2 s, and the centre mask's inputs
   would need delaying with it. Split at the newest frame instead, a 0.4 s median heard each
   sung note's first 0.2 s as percussive and held the line less than no split (28% from 71%).
 - **Lowering a threshold in the detector** — it has none; its confidence goes to the figure,
   which steps where the map is.
-- **A `Tune` lever** — the corpus measurement decides whether it goes on, as for the split's
-  `inTheMap`; a lever the director moves would mean nothing here.
+- **A `Tune` lever** — the corpus measurement decides whether it goes on; a lever the director moves would mean nothing here.
 
 ## Consequences
 

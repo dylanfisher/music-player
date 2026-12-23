@@ -28,7 +28,7 @@ stepped them at a change of track, and they jumped from none on the director's f
 none at once.
 
 Staying off: Populations (on hold, the owner, 2026-12-19), Local Order (Flock Order moves it),
-`VoiceHold.onTheMix` and `SpectrumSplit.inTheMap`.
+`VoiceHold.onTheMix` and `SpectrumSplit.inTheMap` (deleted on 2026-12-23, ADR 0463).
 
 ## Alternatives considered
 

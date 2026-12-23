@@ -1,64 +1,59 @@
 # 0463. A percussive and harmonic split in the map's pass
 
 - **Date:** 2026-12-20
-- **Status:** accepted, built off by default (`SpectrumSplit.inTheMap`) until measured on the
-  corpus
+- **Status:** rejected on 2026-12-23 and deleted, after measuring it on five tracks (below).
+  `SpectrumSplit` keeps the harmonic part of the newest frame alone, for the voice (ADR 0481)
 
 ## Context
 
-Plan entry 10 (the owner, 2026-12-19): split each spectrum into its percussive and harmonic
-parts, so the drum trackers hear less of the held notes and the voice, melody, chroma and
-struck notes hear less of the drums. Billie Jean's false kicks within 30 ms of a snare
-(entry 16) are the fault it is meant to help. Nothing in `Analysis` did it; `DrumTracker`
-already takes each kick bin's 0.4 s median off its power, which is the harmonic half alone.
+Plan entry 11 (the owner, 2026-12-19): split each spectrum into its percussive and harmonic
+parts, so the drum trackers hear less of the held notes and the chroma less of the drums.
+Billie Jean's false kicks within 30 ms of a snare were the fault it was meant to help.
 
 ## Decision
 
-`SpectrumSplit` does FitzGerald's median filtering a frame at a time: each bin's median over
-0.4 s of frames is the harmonic estimate, each frame's median over 700 Hz of bins the
-percussive one, and Wiener masks (each estimate squared over the sum of both squared) share
-each bin's magnitude between the parts. Bins past either end reflect, so the lowest bins'
-median isn't pulled to 0. Each bin keeps its window sorted and swaps one value a frame, so a
-frame costs bins times window, with buffers made once. On a generated 4-minute track, in a
-release build, the song's map took 0.51 s off and 1.18 s on, the trackers' run 0.81 s off and
-2.44 s on (`measureTheMapsPassWithTheSplit`, with `ANALYSIS_PERF` set).
+Don't split the map's spectra. What was built and measured: FitzGerald's median filters a frame
+at a time, each bin's median over 0.4 s of frames for the harmonic estimate and each frame's
+over 700 Hz of bins for the percussive one, with Wiener masks. Behind a switch, off, `TrackerRun`'s
+kick, snare and hats read the percussive part and the map's chroma the harmonic part, 0.2 s late.
 
-- **0.4 s**, as `DrumTracker.medianSeconds`: longer than a drum's ring, so a hit stands in
-  under half the frames around it, and shorter than a held note. The parts lag by half of it,
-  0.2 s: 34 hops of the live 1024-point analysis at 44.1 kHz, 4 of the chroma's 2048-sample
-  steps. The map's times subtract it.
-- **700 Hz**, 17 bins of the live FFT and 65 of the chroma's: wider than a held chord's
-  partials with their Hann leakage. At 300 Hz a sawtooth A major chord kept 28% of its power
-  in the percussive part, at 700 Hz 9%.
+On generated drums a kick over a held chord stayed 97% percussive at its onset and the chord
+9.5%, but kicks over a held bass were heard 8 times of 14, from 13: their lows share bins with
+the bass, and the drum tracker's thresholds were tuned on the whole spectrum.
 
-One switch, `SpectrumSplit.inTheMap`, the default of `TrackerRun`'s and `SongMapBuilder`'s
-`splits`. On, the kick, snare and hats (`DrumTracker`, and `AccentTracker`, whose hat the
-drums read) read the percussive part, and the map's chroma (`ChromaReader`) the harmonic part.
-The stored map keeps its shape; only the chroma's values change. Off, every reading is what it
-was: the off path runs no split.
+## On real tracks
 
-## Why it is off
+Measured on mbp2021 on corpus copies 01, 07, 09, 14 and 24, the drums over each one's first 4
+minutes. Kicks, those within 30 ms of a snare, and snares, off then on:
 
-On generated drums it does what it should and still makes the drums worse. A kick over a held
-chord stays 97% percussive in its lows at its onset, and the chord 9.5% percussive. But the
-drum tracker's thresholds and its low-led shape check were tuned on the whole spectrum: with
-the split, kicks on 1 and 3 over a held A1 bass with the chord were heard 8 times of 14, from
-13, since the kick's lows share bins with the bass and go partly to the harmonic part, and
-the shape check no longer sees the bass's harmonics rise. Snares with an 80 Hz bleed at 0.6
-were heard as kicks 8 times of 14, from 11; at a bleed of 0.25, 4 times, from none. The
-chroma gained a little: the chord's share of the classes under snares, 0.76 from 0.74.
+| Track | Kicks | Near a snare | Snares |
+|---|---|---|---|
+| 14 Billie Jean | 378, 540 | 149, 198 | 320, 469 |
+| 09 Gangsta's Paradise | 255, 658 | 28, 87 | 80, 210 |
+| 01 Where 2D Meets 3D | 310, 697 | 98, 301 | 346, 448 |
+| 24 One More Time | 323, 350 | 28, 120 | 38, 225 |
+| 07 Beethoven Op. 74 | 0, 0 | 0, 0 | 14, 49 |
+
+- **The added hits are mostly false.** Off the beats, Gangsta's Paradise has 442 kicks from 123.
+- **Retuning didn't rescue it.** With the kick's least rise at 0.08, Billie Jean has 253 kicks,
+  186 near a snare; the same change without the split gives 200 and 130. The kick on the whole
+  spectrum and the snare on the percussive part is no better than no split.
+- **The chroma is cleaner, and little the director reads improves.** The three strongest classes
+  hold 0.77 of it from 0.69 on Billie Jean, and 0.03 to 0.08 more on the rest. The main key,
+  which sets the home hue, stays the same on four of five tracks. On the fifth, hard techno, it
+  goes from F♯ minor to D major, and nothing says which is right. Chord changes a bar rise on
+  three tracks and a few section boundaries move, none of them checkable.
+- **Cost.** The map's processor time doubles (Billie Jean 1.36 to 2.64 s). Splitting only the
+  bins the chroma reads gives the same keys and sections for about 11% more (1.51 s).
+- **The director never read the split's drums.** `TrackerRun` feeds only the corpus tools, and
+  the live path can't wait 0.2 s.
+
+The chroma alone would have stayed had it corrected a key or a section known to be wrong.
 
 ## Alternatives considered
 
 - **The whole file's spectrogram, then the medians** — rejected: the map's pass hears the
-  file a hop at a time, and the frame-at-a-time split is the one the live path could take.
-- **Narrower percussive window (300 Hz)** — rejected above: chords leak into the drums.
-- **Melody, sweep and struck notes on the harmonic part** — not built yet: they read
-  `StruckNotes`' 4096-point FFT every 512 samples, which needs a split of its own, at 2048
-  bins times 82 a hop.
-
-## Consequences
-
-Turning it on waits for the corpus: false kicks, snares and hats, before and after, and the
-kick's trust and shape check retuned to the percussive part. The live path can take it only if
-0.2 s of delay fits the picture.
+  file a hop at a time.
+- **Narrower percussive window (300 Hz)** — rejected: chords leak into the drums.
+- **Kept for the chroma alone, in the cheap form** — rejected: a new revision of every map for
+  values nobody can say are better.

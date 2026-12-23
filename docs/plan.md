@@ -847,9 +847,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
    **T**: the melody, sweep and drum trackers, off in the map (`SongMapBuilder` passes
    `trackers: false`, ADR 0261: "about double the analyzer's work"); `TrackerRun` already runs
    them over a file and is only used by the corpus tools. Measured for 4 min (ADR 0463, release):
-   map 0.51 s, `TrackerRun` 0.81 s, so about +0.08 s a minute. **S**: the drum split, map 0.51 to
-   1.18 s, trackers 0.81 to 2.44 s (about +0.17 and +0.4 s a minute). **N**: needs something the
-   pass doesn't do (stereo decode, voice split); cost unknown.
+   map 0.51 s, `TrackerRun` 0.81 s, so about +0.08 s a minute. **S**: the drum split, since
+   deleted (ADR 0463). **N**: needs something the pass doesn't do (stereo decode, voice split);
+   cost unknown.
 
    | Reading (type, file) | Answered by | Course in the map? | What the whole course changes | Cost |
    |---|---|---|---|---|
@@ -1852,17 +1852,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
     analysis only if the harmonic filter's delay (half its window) fits, with its buffers made
     once. Measure before and after on the corpus: false kicks (Billie Jean's within 30 ms of a
     snare, entry 17) and false snares and hats.
-    Built: `SpectrumSplit` (ADR 0463), 0.4 s across time and 700 Hz across frequency, Wiener
-    masks, behind `SpectrumSplit.inTheMap`, off. On, `TrackerRun`'s kick, snare and hats
-    read the percussive part and the map's chroma the harmonic part. On generated drums it
-    splits well (a kick's onset 97% percussive, a held chord 9.5%) but the drums get worse:
-    kicks over a held bass heard 8 of 14 from 13, snares heard as kicks 8 of 14 from 11 at a
-    loud bleed, 4 from none at a soft one. On 4 generated minutes (release) the map takes
-    1.18 s from 0.51 s, the trackers' run 2.44 s from 0.81 s. Left: the corpus measurement, with the kick's
-    shape check and thresholds retuned to the percussive part before it goes on; the melody,
-    sweep, struck notes and voice (`StruckNotes`' 4096-point FFT needs a split of its own);
-    the map's flux, which its beats and bars read; the live path, where the harmonic
-    filter's delay is half its window, 0.2 s (34 hops of 256 samples at 44.1 kHz).
+    Dropped, 2026-12-23 (ADR 0463): built off by default on 2026-12-20, measured on five
+    corpus tracks, and deleted with its switch. The drums got worse on every track with drums
+    (Billie Jean's kicks within 30 ms of a snare 198, from 149), retuned or not. The chroma was
+    cleaner (its three strongest classes 0.03 to 0.08 more of it) for about 11% more map time in
+    a cheap form, but no key or section known to be wrong came right. The harmonic part of the
+    newest frame stays, for the voice (entry 12).
 12. **Hold the voice on a real mix, the cheap way** (queued by the owner, 2026-12-19). The
     detector almost never holds a voice on a real mix (see the sung spans below). Feed it the
     harmonic part from entry 11 beside `CentreMask`, and let the map's voice layer
@@ -2029,12 +2024,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Billie Jean's false kicks within 30 ms of a snare pass the low-led rule (ADR 0296);
      Built, 2026-12-22, on generated snares only (ADR 0296's amendment): a snare whose loud
      body is near 170 to 200 Hz is no kick. Left: a body under about 160 Hz still reads as one,
-     its spectrum the same as a kick's with a snare on top; Billie Jean itself is unchecked;
+     its spectrum the same as a kick's with a snare on top. Billie Jean, measured 2026-12-23
+     over its first 4 minutes: 149 of 378 kicks fall within 30 ms of a snare. A least rise of
+     0.08 for the kick, from 0.04, leaves 130 of 200, but takes 309 of hard techno's 310;
    - a strip held on a panned snare, to decide whether Hits start on their side stays at 1
      (ADR 0444: the hat's and snare's lean shows in no strip yet).
 18. **New readings of the sound** (queued by the owner, 2026-12-19), in this order, each
-    behind a lever at 0. Each reads the percussive or harmonic part from entry 11 where that
-    helps.
+    behind a lever at 0.
     - Space over time: the deep map's `reverbSeconds` read per section, not once per track,
       so a dry verse opening into a wet chorus shows; echoes, a hit repeating at a fixed gap
       (often a dotted 8th or a quarter), each repeat able to re-fire an answer; and auto-pan
