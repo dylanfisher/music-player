@@ -132,9 +132,9 @@ extension TuningValues {
     /// (ADR 0488), the break's density (ADR 0489), the escaping strands (ADR 0490), the
     /// edge's patches (ADR 0491), the mingle's patches (ADR 0495), the swimmers in music
     /// (ADR 0497), the rift punches (ADR 0499), the tracer showing (ADR 0500), a note's chain
-    /// (ADR 0460), the echoes (ADR 0506), the grit (ADR 0512) and the cannon with its framing
-    /// (ADR 0511) left out while they are 0, so a run with them off spells what it did before
-    /// they were added.
+    /// (ADR 0460), the echoes (ADR 0506), the grit (ADR 0512), the bound along the tunnel's
+    /// walls (ADR 0513) and the cannon with its framing (ADR 0511) left out while they are 0,
+    /// so a run with them off spells what it did before they were added.
     static func text(of direction: Direction) -> String {
         String(describing: direction).replacing(/Set\(\[([^\]]*)\]\)/) { match in
             "Set([" + match.1.split(separator: ", ").sorted().joined(separator: ", ") + "])"
@@ -156,6 +156,7 @@ extension TuningValues {
             .replacing(", drumVerbs: 0.0,", with: ",")
             .replacing(", swimmerShowing: 0.0,", with: ",")
             .replacing(", wider: 0.0,", with: ",")
+            .replacing(", walls: 0.0)", with: ")")
             .replacing(", cellSplit: no split,", with: ",")
             .replacing(", cannon: no cannon,", with: ",")
             .replacing(", hardForms: no hard forms,", with: ",")

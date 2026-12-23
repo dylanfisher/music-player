@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
+import simd
 
 @testable import Analysis
 @testable import Choreography
@@ -10,9 +11,10 @@ import Testing
 /// Form Clarity (ADR 0513) as stills, opt-in: `VISUALIZER_FORMS=<folder> ./scripts/test
 /// --filter '^VisualizerTests\.FormClarityStrips'`. Generated music, the director on and the
 /// formation held, two seeds: the knot and the strip over calm music, and the nova, the knot,
-/// the mirror and the lattice over a quiet intro into hard music. Each `<name>-<seed>.png` has
-/// the lever at 0 on the left and at 1 on the right, a row a moment. `VISUALIZER_FORMS_SHOTS`
-/// narrows the shots by name, comma-separated. Measures only.
+/// the mirror and the lattice over a quiet intro into hard music, the tunnel over each, and three
+/// older formations over a loud, bright house part. Each `<name>-<seed>.png` has the lever at 0
+/// on the left and at 1 on the right, a row a moment. `VISUALIZER_FORMS_SHOTS` narrows the shots
+/// by name, comma-separated. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_FORMS"] != nil),
     .serialized, .largeStack)
@@ -22,20 +24,29 @@ struct FormClarityStrips {
     /// The second the intro's drums and bass come in.
     static let arrives = 44.0
 
+    enum Music { case calm, intro, hard, house }
+
     struct Shot {
         var name: String
         var formation: Formation
-        var isHard: Bool
+        var music: Music
         var seconds: [Double]
     }
 
     static let shots = [
-        Shot(name: "knot", formation: .torusKnot, isHard: false, seconds: [15, 25, 35, 45]),
-        Shot(name: "strip", formation: .mobius, isHard: false, seconds: [15, 25, 35, 45]),
-        Shot(name: "intro-nova", formation: .nova, isHard: true, seconds: [20, 30, 40, 54]),
-        Shot(name: "intro-knot", formation: .torusKnot, isHard: true, seconds: [20, 30, 40, 54]),
-        Shot(name: "intro-mirror", formation: .mirror, isHard: true, seconds: [20, 30, 40, 54]),
-        Shot(name: "intro-lattice", formation: .lattice, isHard: true, seconds: [20, 30, 40, 54]),
+        Shot(name: "knot", formation: .torusKnot, music: .calm, seconds: [15, 25, 35, 45]),
+        Shot(name: "strip", formation: .mobius, music: .calm, seconds: [15, 25, 35, 45]),
+        Shot(name: "intro-nova", formation: .nova, music: .intro, seconds: [20, 30, 40, 54]),
+        Shot(name: "intro-knot", formation: .torusKnot, music: .intro, seconds: [20, 30, 40, 54]),
+        Shot(name: "intro-mirror", formation: .mirror, music: .intro, seconds: [20, 30, 40, 54]),
+        Shot(name: "intro-lattice", formation: .lattice, music: .intro, seconds: [20, 30, 40, 54]),
+        Shot(name: "tunnel", formation: .tunnel, music: .calm, seconds: [15, 25, 35, 45]),
+        Shot(name: "hard-tunnel", formation: .tunnel, music: .hard, seconds: [15, 25, 35, 45]),
+        Shot(name: "intro-tunnel", formation: .tunnel, music: .intro, seconds: [20, 30, 40, 54]),
+        Shot(name: "hard-mirror", formation: .mirror, music: .hard, seconds: [15, 25, 35, 45]),
+        Shot(name: "house-rings", formation: .rings, music: .house, seconds: [20, 30, 45, 60]),
+        Shot(name: "house-columns", formation: .columns, music: .house, seconds: [20, 30, 45, 60]),
+        Shot(name: "house-vortex", formation: .vortex, music: .house, seconds: [20, 30, 45, 60]),
     ]
 
     /// Hard music's hats alone at a third of the level until the drums and the bass come in.
@@ -46,6 +57,41 @@ struct FormClarityStrips {
         heard.level *= 0.35
         heard.onsets = SIMD3(0, 0, heard.onsets.z)
         return heard
+    }
+
+    /// A loud, bright house part at 123 beats a minute: a kick a beat, a clap every other one,
+    /// open hats between them, and the high bands as full as the low.
+    static func house(_ seconds: Double) -> LiveFeatures {
+        let beat = 60.0 / 123
+        func pulse(every period: Double, offset: Double = 0) -> Float {
+            let since = (seconds - offset).truncatingRemainder(dividingBy: period)
+            return since < 0 ? 0 : Float(exp(-since / 0.12))
+        }
+        let kick = pulse(every: beat)
+        var bands = SIMD16<Float>(repeating: 0.85)
+        for band in Orbs.lowBands { bands[band] = 0.75 + 0.2 * kick }
+        return LiveFeatures(
+            bands: bands, level: 0.92 + 0.05 * kick,
+            onsets: SIMD3(
+                kick, pulse(every: 2 * beat, offset: beat), pulse(every: beat, offset: beat / 2)),
+            isTapped: true)
+    }
+
+    static func heard(_ music: Music, _ seconds: Double) -> LiveFeatures {
+        switch music {
+        case .calm: DirectorTests.ambient(seconds)
+        case .intro: intro(seconds)
+        case .hard: DirectorTests.hard(seconds)
+        case .house: house(seconds)
+        }
+    }
+
+    static func track(_ music: Music) -> VisualizedTrack {
+        switch music {
+        case .calm: OrganicStills.track("calm")
+        case .intro, .hard: OrganicStills.track("hard")
+        case .house: VisualizedTrack(title: "Bright", artist: "Test", genre: "House")
+        }
     }
 
     /// `intro`'s map, a hard track of two minutes: the quiet intro, then the main part.
@@ -88,6 +134,13 @@ struct FormClarityStrips {
         }
     }
 
+    /// How far along the formations' axis nine tenths of the flock lie, either way.
+    static func ends(_ made: FlockRenderer) throws -> Float {
+        let axis = FlockSpace.formationAxis(try #require(made.direction).look.geometry.axis)
+        let along = try made.readPositions().map { abs(simd_dot(SIMD3($0.x, $0.y, $0.z), axis)) }
+        return along.sorted()[along.count * 9 / 10]
+    }
+
     static func stills(_ shot: Shot, seed: UInt32, lever: Double) throws -> [(CGImage, String)] {
         var tuning = TuningValues()
         tuning[.formClarity] = lever
@@ -97,17 +150,15 @@ struct FormClarityStrips {
         tuning[.cannon] = 0
         tuning[.formation] = Double(Formation.allCases.firstIndex(of: shot.formation)!)
         let render = try CorpusRender(
-            particles: 400_000, track: OrganicStills.track(shot.isHard ? "hard" : "calm"),
-            seed: seed, map: shot.isHard ? map : nil, width: CannonStrips.width,
+            particles: 400_000, track: track(shot.music),
+            seed: seed, map: shot.music == .intro ? map : nil, width: CannonStrips.width,
             height: CannonStrips.height,
             tuning: tuning)
         let held = Set(shot.seconds.map { Int($0 * fps) })
         let last = held.max()! + 1
         var stills: [(CGImage, String)] = []
         _ = try render.run(
-            features: (0..<last).map {
-                shot.isHard ? intro(Double($0) / fps) : DirectorTests.ambient(Double($0) / fps)
-            },
+            features: (0..<last).map { heard(shot.music, Double($0) / fps) },
             framesPerSecond: fps, last: last, draws: held.contains, holds: held.contains,
             onHeld: { frame, _ in
                 let made = render.renderer
@@ -121,12 +172,14 @@ struct FormClarityStrips {
                         String(
                             format: "seed %d, %d s, lever %.0f: calm %.2f, still %.2f, lens %.2f,"
                                 + " camera %.2f, on %.2f, tight %.2f, loose %.2f, tendril %.2f,"
-                                + " pull %.2f",
+                                + " pull %.2f, bound %.2f of %.2f, reach %.2f, ends %.2f",
                             seed, frame / 60, lever, made.director.shown.calm,
                             made.director.cuts.still,
                             direction.fieldOfView, direction.camera.distance, organic.a.x,
                             organic.a.y, organic.a.z, organic.a.w,
-                            direction.ambience.formationPull)
+                            direction.ambience.formationPull,
+                            made.body.shown.outline.amount, made.body.shown.outline.stretch,
+                            made.flockReach ?? 0, try ends(made))
                     ))
             })
         return stills

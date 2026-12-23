@@ -52,6 +52,31 @@ import simd
         #expect(Set(stretches).count > 150, "showings draw their own stretch")
     }
 
+    /// While the tunnel's walls show, the outline is drawn out along them on hard music too (ADR
+    /// 0513): its axis comes round to theirs and nothing jumps, and it lets go once they do.
+    @Test func theTunnelsWallsDrawItOutAlongThem() {
+        var outline = BoundOutline(seed: 9)
+        outline.draw()
+        let dt: Float = 1.0 / 60
+        let axis = simd_normalize(SIMD3<Float>(1, 0.3, 0.2))
+        var last = outline.advance(dt: dt, calm: 0, band: 1)
+        let away = abs(simd_dot(last.axis, axis))
+        var frames: [BoundOutline.Frame] = []
+        for index in 0..<(60 * 60) {
+            let walls = BoundOutline.Walls(axis: axis, share: index < 1800 ? 1 : 0)
+            let frame = outline.advance(dt: dt, calm: 0, band: 1, walls: walls)
+            #expect(abs(frame.amount - last.amount) < 0.005)
+            #expect(simd_length(simd_cross(frame.axis, last.axis)) < 0.02)
+            last = frame
+            frames.append(frame)
+        }
+        let shown = frames[1799]
+        #expect(away < 0.9 && abs(simd_dot(shown.axis, axis)) > 0.99, "\(away)")
+        #expect(shown.amount > 0.99 && shown.walls > 0.99)
+        #expect(abs(shown.stretch - BoundOutline.wallStretch) < 0.01)
+        #expect(last.amount < 0.01 && last.walls < 0.01)
+    }
+
     /// The body hands the outline on: a showing that keeps the hard wall and hard music ease
     /// it to the sphere, and the renderer's copy eases out with the director off, its axis
     /// kept.

@@ -9,6 +9,9 @@ import simd
 /// On calm music the band's softening also holds for a slow flock (`calmBand`), so its wall is
 /// a falloff the particles thin out over, not a surface they pile on.
 ///
+/// While the tunnel's walls show it is drawn out along their axis on any music (`Walls`), since
+/// their guide runs past the sphere at both ends (ADR 0513).
+///
 /// Values in, values out; a track draws from a seed stream of its own.
 package struct BoundOutline {
     /// What the renderer reads.
@@ -24,9 +27,24 @@ package struct BoundOutline {
         package var lobes: Float = 0
         /// The three lobe waves' phases, in radians.
         package var phases = SIMD3<Float>.zero
+        /// How far the outline is drawn out along the tunnel's walls, 0 to 1: that far its short
+        /// axes keep the sphere's radius, so the walls aren't squeezed.
+        package var walls: Float = 0
 
         package static let neutral = Frame()
     }
+
+    /// The tunnel's walls: the formation's axis they run along and how far they show, 0 to 1.
+    struct Walls {
+        var axis = SIMD3<Float>(0, 1, 0)
+        var share: Float = 0
+    }
+
+    /// The stretch while the walls show: past their guide's 1.3 radii each way and where the
+    /// form stands, and short of the grid's guard.
+    static let wallStretch: Float = 0.42
+    /// How long the long axis takes to come round to the walls'.
+    static let wallTurnSeconds: Float = 2
 
     /// The long axis's stretch and the lobes' depth a showing draws from.
     static let stretches: ClosedRange<Float> = 0.2...0.5
@@ -87,14 +105,25 @@ package struct BoundOutline {
     }
 
     /// Steps the turn, the drift and the eases `dt` on music `calm` for a showing with the
-    /// band `band`, and returns the outline.
-    mutating func advance(dt: Float, calm: Float, band: Float) -> Frame {
+    /// band `band`, drawn out along `walls` as far as they show, and returns the outline.
+    mutating func advance(
+        dt: Float, calm: Float, band: Float, walls: Walls = Walls()
+    ) -> Frame {
         let dt = max(dt, 0)
         let showing = SongCues.share(dt, FormBody.showingSeconds)
-        shown.amount += (Self.amount(calm: calm, band: band) - shown.amount) * showing
-        shown.stretch += (drawn.stretch - shown.stretch) * showing
+        let amount = max(Self.amount(calm: calm, band: band), walls.share)
+        shown.amount += (amount - shown.amount) * showing
+        let stretch = drawn.stretch + (Self.wallStretch - drawn.stretch) * walls.share
+        shown.stretch += (stretch - shown.stretch) * showing
+        shown.walls += (walls.share - shown.walls) * showing
         shown.lobes += (drawn.lobes - shown.lobes) * showing
         shown.axis = Self.turned(shown.axis, about: pivot, by: turnRate * dt)
+        if walls.share > 0 {
+            // Either end of the axis is the same ellipsoid, so it turns to the nearer one.
+            let along = simd_dot(shown.axis, walls.axis) < 0 ? -walls.axis : walls.axis
+            let turn = SongCues.share(dt, Self.wallTurnSeconds) * walls.share
+            shown.axis = simd_normalize(shown.axis + (along - shown.axis) * turn)
+        }
         shown.phases += Self.phaseRate * dt * Self.phaseShares
         shown.phases = shown.phases - 2 * .pi * (shown.phases / (2 * .pi)).rounded(.down)
         return shown
@@ -108,6 +137,7 @@ package struct BoundOutline {
         followed.amount += (target.amount - shown.amount) * share
         followed.stretch += (target.stretch - shown.stretch) * share
         followed.lobes += (target.lobes - shown.lobes) * share
+        followed.walls += (target.walls - shown.walls) * share
         if target.amount > 0 {
             followed.axis = target.axis
             followed.phases = target.phases

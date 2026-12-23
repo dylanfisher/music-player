@@ -129,6 +129,12 @@ import Testing
                     == frames(formation, calm: 0.05, clarity: 0))
         }
         #expect(frames(.helix, calm: 0.8, clarity: 1) == frames(.helix, calm: 0.8, clarity: 0))
+        // The tunnel's walls hold more of the flock too, and less of it than the figures do.
+        let (loose, held) = (
+            frames(.tunnel, calm: 0.8, clarity: 0).last!.a.x,
+            frames(.tunnel, calm: 0.8, clarity: 1).last!.a.x
+        )
+        #expect(held > loose + 0.15 && held < frames(.torusKnot, calm: 0.8, clarity: 1).last!.a.x)
     }
 
     /// Only a field form grows and stands off center: a shape of places, here the columns,

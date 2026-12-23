@@ -59,8 +59,11 @@ package struct ShapeDrive {
         /// The cover's lean a lead voice gives and how far it takes it (`ShapeOrganic`).
         var lean: Float = 0
         var leanPull: Float = 0
-        /// How far a calm figure's stream is narrowed, Form Clarity (`ShapeOrganic.narrowed`).
+        /// Form Clarity: how far a calm figure's stream is narrowed (`ShapeOrganic.narrowed`)
+        /// and the bound is drawn out along the tunnel's walls (`BoundOutline.Walls`).
         var clarity: Float = 0
+        /// The formations' axis, which the tunnel's walls run along.
+        var axis = SIMD3<Float>(0, 1, 0)
     }
 
     package struct Frame: Equatable {
@@ -247,6 +250,17 @@ package struct ShapeDrive {
             }
         }
         shown = ShapeMix(strongestOf: entries)
+        let framed = organic.advance(
+            ShapeOrganic.Moment(
+                dt: dt, intensity: moment.intensity, calm: max(moment.calm, moment.bodyCalm),
+                hardness: moment.hardness, kicked: moment.kicked,
+                bass: Orbs.lowMean(moment.bands), build: moment.build,
+                lean: moment.lean,
+                leanPull: moment.leanPull, clarity: moment.clarity),
+            formation: moment.formation, mix: shown)
+        let walls = BoundOutline.Walls(
+            axis: FlockSpace.formationAxis(moment.axis),
+            share: moment.clarity * framed.follow * shown.weight(of: .tunnel))
         // The Möbius strip turns by half the spin, so the spin wraps at two turns, where every
         // shape is where it started.
         return Frame(
@@ -254,16 +268,10 @@ package struct ShapeDrive {
                 Float(phase.truncatingRemainder(dividingBy: 2 * .pi)), twist, pump,
                 Float(spin.truncatingRemainder(dividingBy: 4 * .pi))),
             mix: shown, music: music.advance(moment, mix: shown),
-            organic: organic.advance(
-                ShapeOrganic.Moment(
-                    dt: dt, intensity: moment.intensity, calm: max(moment.calm, moment.bodyCalm),
-                    hardness: moment.hardness, kicked: moment.kicked,
-                    bass: Orbs.lowMean(moment.bands), build: moment.build,
-                    lean: moment.lean,
-                    leanPull: moment.leanPull, clarity: moment.clarity),
-                formation: moment.formation, mix: shown),
+            organic: framed,
             body: body.advance(
-                dt: dt, intensity: moment.intensity, calm: max(moment.calm, moment.bodyCalm)))
+                dt: dt, intensity: moment.intensity, calm: max(moment.calm, moment.bodyCalm),
+                walls: walls))
     }
 
     /// The variants each shape draws from: a helix's two or three strands, the knots of the

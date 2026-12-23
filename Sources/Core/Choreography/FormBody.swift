@@ -297,7 +297,15 @@ package struct FormBody {
 
     /// Steps the drift and the eases `dt`, the music's push on the edge toward the director's
     /// `intensity` on music `calm`, and returns the frame.
+    /// While the tunnel's `walls` show, the flock stays one body, whose bound the outline draws
+    /// out along them (ADR 0513).
     package mutating func advance(dt: Float, intensity: Float = 0.5, calm: Float = 0) -> Frame {
+        advance(dt: dt, intensity: intensity, calm: calm, walls: BoundOutline.Walls())
+    }
+
+    mutating func advance(
+        dt: Float, intensity: Float, calm: Float, walls: BoundOutline.Walls
+    ) -> Frame {
         let dt = max(dt, 0)
         seconds += dt
         shown.swing +=
@@ -309,9 +317,11 @@ package struct FormBody {
         shown.softness += (drawn.softness - shown.softness) * showing
         shown.hardness += (drawn.hardness - shown.hardness) * showing
         shown.band += (drawn.band - shown.band) * showing
-        shown.outline = outline.advance(dt: dt, calm: calm, band: drawn.band)
+        shown.outline = outline.advance(dt: dt, calm: calm, band: drawn.band, walls: walls)
         split.seconds += dt
-        Self.ease(&shown, toward: parts(at: split.seconds), by: showing)
+        var parts = parts(at: split.seconds)
+        parts.apart *= 1 - walls.share
+        Self.ease(&shown, toward: parts, by: showing)
         return shown
     }
 }

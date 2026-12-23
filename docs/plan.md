@@ -1790,7 +1790,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
        still runs past the frame, and Part Share weakens ADR 0359's hold on a mapped intro.
     3. The tunnel: the bound drawn out along its axis by Bound Outline's pass while its walls
        show. Not a shorter guide: the pillars' particles piled at the clamped ends.
+       Built: Form Clarity too (ADR 0513's amendment), and more of the flock held on calm
+       music, which made the bore dark. Left: on hard music the walls gain less.
     4. The flat body at One More Time 295 s: render it first, it may have changed.
+       Rendered 2026-12-22, on a generated house part, not the track: the rings, the columns
+       and the vortex all shade from dense to thin, so nothing was changed.
     5. The mirror on hard music: more tight share, less shed. Low value.
     The attractor needs nothing now: the director doesn't pick it (`awaitingOrganicPass`).
     For the owner: whether to delete the pillars and the hoops, hidden since they were built.

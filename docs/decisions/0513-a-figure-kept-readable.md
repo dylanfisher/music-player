@@ -45,3 +45,14 @@ quiet part reads soft.
 - Judged on generated music, two seeds. The knot's crossings and the strip's hole and twist show
   for the first 25 s or so; later the strip gathers to a part of its band and is small in the
   frame. The mirror, larger than the frame, still runs past it. Every constant is a guess.
+
+**Amendment, 2026-12-22: the tunnel and the mirror**, under the same lever.
+
+- **The tunnel's walls run their length.** While they show, `BoundOutline` is drawn out along
+  their axis (`Walls`) to 1.42 of the sphere's radius, its short axes kept, on any music. Its band
+  takes the place of the steer's, which turns a fast flock back on a sphere, and starts farther
+  out along the axis; the flock stays one body. Bound Outline at 0 still keeps the sphere. The
+  steer kernel is unchanged, and at Form Clarity 0 the positions match bit for bit.
+- **They also narrow on calm music**, 60% as far as the knot. That did the most: the bore is dark.
+  The whole way left a camera among the walls an almost empty frame.
+- A step at 2M takes 0.1 to 0.2 ms more at the median, on a busy Mac.

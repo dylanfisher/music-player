@@ -177,7 +177,9 @@ struct AnswerBudget {
         direction.flash.level *= flash
         direction.flash.size *= flash
         if flash < 1, direction.flash.size < Self.leastFlash { direction.flash.size = 0 }
-        direction.body.outline.amount *= share(.outline)
+        // Drawn out along the tunnel's walls, the outline is the form's room, not an answer.
+        let outline = share(.outline)
+        direction.body.outline.amount *= outline + (1 - outline) * direction.body.outline.walls
     }
 }
 

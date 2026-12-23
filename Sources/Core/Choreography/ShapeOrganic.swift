@@ -144,10 +144,10 @@ package struct ShapeOrganic {
     /// stand, its flesh stays inside the flock's ball.
     static let wholeSize: Float = 1.5
 
-    /// The calm over which a knot's or a strip's stream narrows (ADR 0513), and how far each value
-    /// then goes toward its narrow end. Calm music holds little of the flock on the form, its
-    /// prominence and its pull both low, and leaves the rest as wide flesh the crossing or the
-    /// twist is lost in. Short of the ranges' ends and of the whole way, so showings still
+    /// The calm over which a knot's, a strip's or the tunnel's stream narrows (ADR 0513), and how
+    /// far each value then goes toward its narrow end. Calm music holds little of the flock on
+    /// the form, its prominence and its pull both low, and leaves the rest as wide flesh the
+    /// crossing or the twist is lost in. Short of the ranges' ends and of the whole way, so showings still
     /// differ and loose particles stay round the stream.
     static let narrowCalm: ClosedRange<Float> = 0.1...0.35
     static let narrowing: Float = 0.8
@@ -607,8 +607,8 @@ package struct ShapeOrganic {
             (mix ?? ShapeMix(formation.shapeKind)).shown(held).organicFieldWeight
             * Self.hardHold(hardness: moment.hardness, intensity: moment.intensity)
         let narrowAim =
-            kind.organicFolds
-            ? moment.clarity * TrackCharacter.smooth(moment.calm, Self.narrowCalm) : 0
+            kind.organicNarrowing * moment.clarity
+            * TrackCharacter.smooth(moment.calm, Self.narrowCalm)
         narrowed += (narrowAim - narrowed) * SongCues.share(dt, Self.narrowSeconds)
         for knob in Knob.allCases {
             let target = narrowed(aim(knob, moment), knob)
@@ -809,9 +809,16 @@ extension ShapeKind {
         }
     }
 
-    /// Whether this figure is named by one place its band meets itself, the knot's crossing or
-    /// the strip's twist, which a wide stream hides (ADR 0513).
-    var organicFolds: Bool { self == .torusKnot || self == .mobius }
+    /// How far calm music narrows this figure's stream (ADR 0513): the knot's crossing and the
+    /// strip's twist are lost in a wide one, and the tunnel's bore fills with flock its walls
+    /// don't hold. The walls less far: held whole they leave a camera among them an empty frame.
+    var organicNarrowing: Float {
+        switch self {
+        case .torusKnot, .mobius: 1
+        case .walls: 0.6
+        default: 0
+        }
+    }
 
     /// Whether this field form reaches past the view along it (`View.along.radii`, 1.1 of its
     /// radii), so a camera there on music that isn't calm stands inside it and sees a stretch

@@ -80,7 +80,7 @@ extension Director {
             note: note.key, noteFast: note.fast,
             lean: leadChannels.lean, leanPull: leadChannels.shape.pull)
         (moment.bodyCalm, moment.bodyPace) = (body.calm, body.motion)
-        moment.clarity = base.float(.formClarity)
+        (moment.clarity, moment.axis) = (base.float(.formClarity), looks.geometry.axis)
         let driven = shapes.advance(moment, look: look)
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
             (driven.params, driven.music, driven.organic, driven.mix)
@@ -94,6 +94,9 @@ extension Director {
         direction.body = driven.body
         // Bound Outline is the outline's top; its 0 keeps the sphere (`BoundOutline`).
         direction.body.outline.amount *= base.float(.boundOutline)
+        // Hard music's band turns the flock back on a sphere: drawn out along the tunnel, the
+        // outline's own band, which holds a fast flock too, takes its place (ADR 0513).
+        direction.body.band *= 1 - direction.body.outline.walls * base.float(.boundOutline)
         // The ambience's give keeps the drift off a sparse calm frame; the lead's aim is the
         // music's and stays.
         direction.body.aim *= direction.ambience.aim

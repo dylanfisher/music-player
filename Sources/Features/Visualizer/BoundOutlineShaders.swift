@@ -14,7 +14,8 @@ enum BoundOutlineShaders {
 
     /// The pass's lanes for the director's `frame`, whose amount Bound Outline already scales:
     /// the long axis and the amount; the stretch, the lobes' depth and the band a slow flock
-    /// gets; the lobes' phases. All 0 at an amount of 0.
+    /// gets and how far the short axes keep the sphere's radius; the lobes' phases. All 0 at an
+    /// amount of 0.
     static func uniforms(
         _ frame: BoundOutline.Frame
     ) -> (outline: SIMD4<Float>, shape: SIMD4<Float>, lobes: SIMD4<Float>) {
@@ -22,7 +23,7 @@ enum BoundOutlineShaders {
         guard amount > Self.least else { return (.zero, .zero, .zero) }
         return (
             SIMD4(frame.axis, amount),
-            SIMD4(frame.stretch, frame.lobes, BoundOutline.calmBand * amount, 0),
+            SIMD4(frame.stretch, frame.lobes, BoundOutline.calmBand * amount, frame.walls),
             SIMD4(frame.phases, 0)
         )
     }
@@ -32,7 +33,8 @@ enum BoundOutlineShaders {
 
     static let source = """
         // The bound's radius in the way of `from`, `r` from its centre, as a share of the
-        // sphere's: an ellipsoid of the same volume whose long axis is `u.outline.xyz`, moved
+        // sphere's: an ellipsoid of the same volume whose long axis is `u.outline.xyz`, or of the
+        // sphere's own radius across it as far as `u.outlineShape.w`, the tunnel's walls, moved
         // in and out by three low waves round it, each with a phase of its own, so the lobes
         // are uneven and change shape as the phases drift.
         static float boundOutline(float3 from, float r, constant FlockUniforms &u) {
@@ -41,7 +43,8 @@ enum BoundOutlineShaders {
             float along = dot(d, u.outline.xyz);
             float longer = 1.0 + amount * u.outlineShape.x;
             float across = 1.0 - along * along;
-            float ellipsoid = rsqrt(along * along / (longer * longer) + across * longer);
+            float ellipsoid = rsqrt(along * along / (longer * longer) 
+                                    + across * mix(longer, 1.0, u.outlineShape.w));
             float3 phase = u.outlineLobes.xyz;
             float lobes = (sin(2.3 * dot(d, float3(0.48, 0.80, -0.36)) + phase.x)
                            + sin(2.9 * dot(d, float3(-0.83, 0.21, 0.52)) + phase.y)
@@ -53,11 +56,16 @@ enum BoundOutlineShaders {
         // The band over the outline's wall for a calm flock, `u.outlineShape.z` of it: as the
         // steer's band (`boundBand`) does for a fast one, each particle's outward speed is bled
         // toward a turn-back radius of its own, by its number, inside the outline's `reach`, so
-        // the particles thin out over the band instead of piling on one rim.
+        // the particles thin out over the band instead of piling on one rim. Out along the
+        // tunnel's walls the radii start at `outlineWallTurn`, so the band thins the walls'
+        // ends and not the walls.
+        constant float outlineWallTurn = 0.8;
         static float3 outlineBand(float3 from, float r, float3 moving, float reach, float pull,
                                   float number, float dt, constant FlockUniforms &u) {
             float own = fract(number * 5303.0);
-            float turn = reach * (bandTurnLow + (1.0 - bandTurnLow) * own * own);
+            float along = dot(from, u.outline.xyz) / r;
+            float low = mix(bandTurnLow, outlineWallTurn, u.outlineShape.w * along * along);
+            float turn = reach * (low + (1.0 - low) * own * own);
             float back = bandPull * pull * max(r - turn, 0.0);
             float outward = dot(moving, from / r);
             float room = max(turn + bandStop * reach - r, 0.02 * reach);
