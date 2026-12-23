@@ -686,9 +686,11 @@ import simd
                     u.organicA.x = prominence
                     let field = prominence > 0 && (first.organicField || second.organicField)
                     // The mirror's planes and the tunnel's walls (ADR 0351, 0352) take no
-                    // audio-reactive kernel.
+                    // audio-reactive kernel, nor does an audio-reactive kind up as a field
+                    // (ADR 0526).
                     let music = [first, second].contains {
                         $0.rawValue >= ShapeKind.cymatics.rawValue && $0.hasPlaces
+                            && !(field && $0.organicField)
                     }
                     let places = !first.organicField || (second != .none && !second.organicField)
                     func alone(_ form: ShapeKind) -> Bool {
@@ -708,21 +710,22 @@ import simd
                     let rebuilt =
                         field && [first, second].contains { [.mirror, .walls].contains($0) }
                     // Alone, with no audio-reactive kind or shape of places beside it, on the
-                    // kernel pinned to it (ADR 0363).
-                    let pinned = [ShapeKind.mirror, .walls].first {
-                        rebuilt && !music && !places && alone($0)
+                    // kernel pinned to it (ADR 0363, 0526).
+                    let pinned = [ShapeKind.mirror, .walls, .cymatics, .nova, .subFlocks].first {
+                        field && !music && !places && alone($0)
                     }
                     let expected =
-                        rebuilt
-                        ? pinned.map { pipelines.pinnedSteerPipeline($0) }
-                            ?? pipelines.rebuiltSteerPipeline
-                        : music
-                            ? (field
-                                ? pipelines.musicFieldSteerPipeline
-                                : landscape
-                                    ? pipelines.landscapeSteerPipeline
-                                    : pipelines.musicSteerPipeline)
-                            : (field ? fields : pipelines.shapeSteerPipeline)
+                        pinned != nil
+                        ? pinned.flatMap { pipelines.pinnedSteerPipeline($0) }
+                        : rebuilt
+                            ? pipelines.rebuiltSteerPipeline
+                            : music
+                                ? (field
+                                    ? pipelines.musicFieldSteerPipeline
+                                    : landscape
+                                        ? pipelines.landscapeSteerPipeline
+                                        : pipelines.musicSteerPipeline)
+                                : (field ? fields : pipelines.shapeSteerPipeline)
                     #expect(
                         pipelines.steer(for: u) === expected,
                         "\(first), \(second), prominence \(prominence)")
@@ -885,8 +888,9 @@ import simd
     /// the places' compiled out the compiler orders their arithmetic otherwise, as it does the
     /// sphere's. Measured one step at 4,096 on an M5 Max: positions 6.1e-8 and 8.9e-8,
     /// velocities 3.7e-6 and 4.9e-6, lights 9.8e-4 and 3.1e-5, mirror and walls. Each pinned to
-    /// the other's guide fails it.
-    @Test(arguments: [Formation.mirror, .tunnel])
+    /// the other's guide fails it. Cymatics, the nova and the sub-flocks (ADR 0526) are held to
+    /// the kernel with every audio-reactive kind's code and every guide, their own before.
+    @Test(arguments: [Formation.mirror, .tunnel, .cymatics, .nova, .subFlocks])
     func aPinnedKernelStepsAsTheRebuiltOne(_ formation: Formation) throws {
         let form = Self.pinnedForm(formation)
         let made = try (0..<2).map { _ in
@@ -896,7 +900,7 @@ import simd
         let pipelines = try FlockPipelines.forDevice(made[0].device)
         #expect(pipelines.steer(for: u) === pipelines.pinnedSteerPipeline(form))
         made[0].steerKernel = { pipelines, _ in pipelines.pinnedSteerPipeline(form) }
-        made[1].steerKernel = { pipelines, _ in pipelines.rebuiltSteerPipeline }
+        made[1].steerKernel = { pipelines, _ in Self.unpinned(form, pipelines) }
         for renderer in made { try Self.step(renderer, frames: 1) }
         let (now, other) = (try made[0].readVelocities(), try made[1].readVelocities())
         let positions = Self.farthest(try made[0].readPositions(), try made[1].readPositions())
@@ -918,7 +922,7 @@ import simd
     /// snare's shear, the hat's jolt, the build's rise and the drop's throw set on, which the
     /// director's score would. The lights to one unit in their last place (`lightPlaces`). The
     /// breath compiled out of the pinned kernels alone fails it.
-    @Test(arguments: [Formation.mirror, .tunnel])
+    @Test(arguments: [Formation.mirror, .tunnel, .cymatics, .nova, .subFlocks])
     func aPinnedKernelStepsLoudMusicAsTheRebuiltOne(_ formation: Formation) throws {
         let form = Self.pinnedForm(formation)
         let source = OrganicStills.source("hard")
@@ -961,7 +965,7 @@ import simd
         let pipelines = try FlockPipelines.forDevice(made[0].device)
         #expect(try made[0].readVelocities() == made[1].readVelocities())
         made[0].steerKernel = { pipelines, _ in pipelines.pinnedSteerPipeline(form) }
-        made[1].steerKernel = { pipelines, _ in pipelines.rebuiltSteerPipeline }
+        made[1].steerKernel = { pipelines, _ in Self.unpinned(form, pipelines) }
         try step(60)
         let u = try #require(made[0].lastStep)
         #expect(u.shapeKinds.x == Float(form.rawValue) && u.organicA.x > 0)
@@ -977,14 +981,24 @@ import simd
         #expect(
             positions <= Self.sphereFadeStep.worst && worst <= Self.sphereFadeStep.worst, "\(apart)"
         )
-        #expect(mean <= Self.sphereFadeStep.mean, "\(apart)")
-        #expect(lights <= 1, "\(apart)")
+        // Cymatics finds its surface by Newton steps, which carry a rounding further. Measured on
+        // an M5 Max: mean 8.4e-8, worst 1.2e-4 as the others' bound allows, one light 15 units.
+        let steps = form == .cymatics
+        #expect(mean <= (steps ? 1.7e-7 : Self.sphereFadeStep.mean), "\(apart)")
+        #expect(lights <= (steps ? 30 : 1), "\(apart)")
     }
 
     /// The field form a formation shows alone under the treatment, on the kernel pinned to it
     /// (ADR 0363).
-    static func pinnedForm(_ formation: Formation) -> ShapeKind {
-        formation == .mirror ? .mirror : .walls
+    static func pinnedForm(_ formation: Formation) -> ShapeKind { formation.shapeKind.asField }
+
+    /// A kernel that steps `form` with every guide's code, and the audio-reactive kinds' and the
+    /// places'.
+    static func unpinned(_ form: ShapeKind, _ pipelines: FlockPipelines)
+        -> MTLComputePipelineState?
+    {
+        [.mirror, .walls].contains(form)
+            ? pipelines.rebuiltSteerPipeline : pipelines.musicFieldSteerPipeline
     }
 
     /// The largest difference between `a`'s and `b`'s lights, element by element, in units in
@@ -1046,8 +1060,11 @@ import simd
     /// fade in the same way against the rebuilt forms' kernel with every guide, alone on the
     /// kernel pinned to them (ADR 0363), held to the sphere's fade step up to its first step:
     /// 1.2e-5 and 7.7e-7 at worst on an M5 Max, the mean 1.1e-8 and 6.3e-9; before it, the
-    /// tunnel's places on the shapes' kernel and the mix on the rebuilt one, 0 apart.
-    @Test(arguments: [Formation.helix, .sphere, .torusKnot, .landscape, .mirror, .tunnel])
+    /// tunnel's places on the shapes' kernel and the mix on the rebuilt one, 0 apart. Cymatics
+    /// fades as the sphere does, alone on its pinned kernel (ADR 0526).
+    @Test(arguments: [
+        Formation.helix, .sphere, .torusKnot, .landscape, .mirror, .tunnel, .cymatics,
+    ])
     func theKernelSwitchIsInvisibleInAFade(_ formation: Formation) throws {
         let field: ShapeKind =
             switch formation {
@@ -1056,6 +1073,7 @@ import simd
             case .landscape: .landscape
             case .mirror: .mirror
             case .tunnel: .walls
+            case .cymatics: .cymatics
             default: .helix
             }
         let rebuilt = [ShapeKind.mirror, .walls].contains(field)
@@ -1104,7 +1122,7 @@ import simd
                     ? (rebuilt
                         ? pipelines.rebuiltSteerPipeline
                         : general ? pipelines.musicSteerPipeline : pipelines.fieldSteerPipeline)
-                    : rebuilt
+                    : rebuilt || field == .cymatics
                         ? pipelines.pinnedSteerPipeline(field)
                         : field == .landscape
                             ? pipelines.landscapeSteerPipeline
@@ -1116,7 +1134,7 @@ import simd
             clock.frame += 1
             let now = try made[0].readVelocities()
             let apart = Self.farthest(now, try made[1].readVelocities())
-            if field == .sphere || field == .torusKnot || rebuilt {
+            if [.sphere, .torusKnot, .cymatics].contains(field) || rebuilt {
                 // Up to the sphere's, the knot's or the pinned kernel's first step, from the
                 // same particles; past it the two flocks part as any rounding grows.
                 if frame <= alone {

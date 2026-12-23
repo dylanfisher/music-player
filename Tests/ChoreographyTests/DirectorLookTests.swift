@@ -324,17 +324,24 @@ extension DirectorTests {
     /// mingle its twin too, as the mirror's planes need theirs (ADR 0351); a change between the
     /// tunnel and the mirror, both up at once, needs the rebuilt forms' kernel with every
     /// guide. Mutations:
-    /// `needed` taking the raw kind; `kernel` pinning a mix to the first form.
+    /// `needed` taking the raw kind; `kernel` pinning a mix to the first form. Cymatics, the
+    /// nova and the sub-flocks need theirs the same way, and a mix of two of them the kernel of
+    /// the field forms alone (ADR 0526).
     @Test func aLoneTunnelOrMirrorNeedsItsPinnedKernel() {
-        let lone: [(ShapeKind, ShapeKind)] = [(.tunnel, .walls), (.mirror, .mirror)]
-        for (kind, form) in lone {
-            let pinned = SteerKernel(.rebuilt, pinned: form)
+        let lone: [(ShapeKind, ShapeKind, SteerKernel.Variant)] = [
+            (.tunnel, .walls, .rebuilt), (.mirror, .mirror, .rebuilt),
+            (.cymatics, .cymatics, .fieldOnly), (.nova, .nova, .fieldOnly),
+            (.subFlocks, .subFlocks, .fieldOnly),
+        ]
+        for (kind, form, variant) in lone {
+            let pinned = SteerKernel(variant, pinned: form)
             let alone = SteerKernel.needed([kind, .none], mingle: false)
-            #expect(alone.contains(pinned) && !alone.contains(SteerKernel(.rebuilt)), "\(alone)")
+            #expect(alone.contains(pinned) && !alone.contains(SteerKernel(variant)), "\(alone)")
             let twins = SteerKernel.needed([kind, .none], mingle: true)
             #expect(
-                twins.isSuperset(of: [pinned, SteerKernel(.rebuilt, mingle: true, pinned: form)]))
+                twins.isSuperset(of: [pinned, SteerKernel(variant, mingle: true, pinned: form)]))
         }
+        #expect(SteerKernel.needed([.cymatics, .nova], mingle: false).contains(.init(.fieldOnly)))
         let mix = SteerKernel.needed([.tunnel, .mirror], mingle: true)
         #expect(
             mix.isSuperset(of: [SteerKernel(.rebuilt), SteerKernel(.rebuilt, mingle: true)]),

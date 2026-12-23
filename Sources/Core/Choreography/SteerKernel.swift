@@ -20,9 +20,9 @@ package struct SteerKernel: Hashable, Sendable {
     package var variant: Variant
     /// With a mingle's code (ADR 0281), the variant's twin.
     package var mingle = false
-    /// For the rebuilt forms' kernel, the one form of `pinnedForms` it is compiled for, with
-    /// that form's guide alone and without the audio-reactive kinds' and the places' code
-    /// (ADR 0363); nil for the kernel with all of them.
+    /// The one form of `pinnedForms` it is compiled for, with that form's guide alone and
+    /// without the audio-reactive kinds' and the places' code (ADR 0363, 0526); nil for the
+    /// variant's kernel with all it has.
     package var pinned: ShapeKind?
 
     package init(_ variant: Variant, mingle: Bool = false, pinned: ShapeKind? = nil) {
@@ -31,16 +31,26 @@ package struct SteerKernel: Hashable, Sendable {
         self.pinned = pinned
     }
 
-    /// The forms rebuilt as fields with a rebuilt forms' kernel of their own, pinned to their
-    /// guide (ADR 0363). A form shown alone steps on its own; beside another form, or a
-    /// rebuilt form not here, on the rebuilt forms' kernel with every guide.
-    static let pinnedForms: [ShapeKind] = [.mirror, .walls]
+    /// The field forms with a kernel of their own, pinned to their guide, and the variant with
+    /// every guide it is pinned from: the forms rebuilt as fields (ADR 0363) and the
+    /// audio-reactive ones (ADR 0526). A form shown alone steps on its own; beside another
+    /// form, or one not here, on its variant's.
+    static let pinnedForms: [(variant: Variant, form: ShapeKind)] = [
+        (.rebuilt, .mirror), (.rebuilt, .walls), (.fieldOnly, .cymatics), (.fieldOnly, .nova),
+        (.fieldOnly, .subFlocks),
+    ]
+
+    /// The kernel pinned to `form`, or nil for a form without one.
+    package static func pinned(to form: ShapeKind, mingle: Bool = false) -> SteerKernel? {
+        pinnedForms.first { $0.form == form }
+            .map { SteerKernel($0.variant, mingle: mingle, pinned: form) }
+    }
 
     /// Every kernel, in the order the renderer compiles them: the plain one, then the twin
     /// of the plain one, which a mingle between two free looks needs, then each class of
     /// formation's kernels from a free look's, with its twin: wave 1's shapes of places, the
     /// field forms alone, a field form beside a shape of places, the audio-reactive shapes,
-    /// those beside a field form, the rebuilt forms, and each pinned to one of them.
+    /// those beside a field form, the rebuilt forms, and each form pinned to its guide.
     package static let ordered: [SteerKernel] =
         [SteerKernel(.plain), SteerKernel(.plain, mingle: true)]
         + [
@@ -49,15 +59,18 @@ package struct SteerKernel: Hashable, Sendable {
         ]
         .flatMap { [SteerKernel($0), SteerKernel($0, mingle: true)] }
         + pinnedForms.flatMap {
-            [SteerKernel(.rebuilt, pinned: $0), SteerKernel(.rebuilt, mingle: true, pinned: $0)]
+            [
+                SteerKernel($0.variant, pinned: $0.form),
+                SteerKernel($0.variant, mingle: true, pinned: $0.form),
+            ]
         }
     package static let all = Set(ordered)
 
     /// The variant for the shader's shape kinds and weights, as the uniforms carry them, with
     /// the field forms' prominence over 0 or not: with no shape up, the plain one, whose lack
     /// of the shape library's registers spares every particle; with an audio-reactive kind in
-    /// either slot, the one with theirs, or with the landscape's alone where no other kind is
-    /// in either slot; with a field form in either slot and the prominence
+    /// either slot that isn't up as a field, the one with theirs, or with the landscape's alone
+    /// where no other kind is in either slot; with a field form in either slot and the prominence
     /// over 0, as `shapeHold` reads them, the one with the fields'; and with fields and no
     /// shape of places up, the one with the fields' code alone, or with no field form but the
     /// helix up, the helix's, or but the sphere, the sphere's, or but the torus knot, the
@@ -69,7 +82,7 @@ package struct SteerKernel: Hashable, Sendable {
         guard weights.x > 0 || weights.y > 0 else { return .plain }
         let field = prominent && (isField(kinds.x) || isField(kinds.z))
         if field && (isRebuilt(kinds.x) || isRebuilt(kinds.z)) { return .rebuilt }
-        if isMusic(kinds.x) || isMusic(kinds.z) {
+        if runsMusic(kinds.x, field: field) || runsMusic(kinds.z, field: field) {
             if field { return .musicField }
             return isLandscapeOrNone(kinds.x) && isLandscapeOrNone(kinds.z) ? .landscape : .music
         }
@@ -86,20 +99,22 @@ package struct SteerKernel: Hashable, Sendable {
     }
 
     /// The kernel for the uniforms' shapes, as `variant` reads them, with a mingle's code or
-    /// not: the rebuilt forms' kernel pinned to a form of `pinnedForms` where that form is the
-    /// only field form in either slot, no audio-reactive kind is in either and no shape of
-    /// places is up, so the code it leaves out never runs (ADR 0363).
+    /// not: the one pinned to a form of `pinnedForms` where that form is the only field form in
+    /// either slot, no audio-reactive kind but it is in either and no shape of places is up, so
+    /// the code it leaves out never runs (ADR 0363).
     package static func kernel(
         kinds: SIMD4<Float>, weights: SIMD2<Float>, field: Bool, mingle: Bool
     ) -> SteerKernel {
         let variant = variant(kinds: kinds, weights: weights, field: field)
-        guard variant == .rebuilt, !isMusic(kinds.x), !isMusic(kinds.z),
+        guard variant == .rebuilt || variant == .fieldOnly,
+            !runsMusic(kinds.x, field: field), !runsMusic(kinds.z, field: field),
             !holdsPlaces(kinds.x, weight: weights.x), !holdsPlaces(kinds.z, weight: weights.y)
         else { return SteerKernel(variant, mingle: mingle) }
-        let form = pinnedForms.first {
-            !isField(kinds.x, other: $0) && !isField(kinds.z, other: $0)
+        let pinned = pinnedForms.first {
+            $0.variant == variant && !isField(kinds.x, other: $0.form)
+                && !isField(kinds.z, other: $0.form)
         }
-        return SteerKernel(variant, mingle: mingle, pinned: form)
+        return SteerKernel(variant, mingle: mingle, pinned: pinned?.form)
     }
 
     /// Every kernel a flock may step with while its shapes are among `kinds`, in either slot
@@ -141,6 +156,13 @@ package struct SteerKernel: Hashable, Sendable {
     private static func isMusic(_ kind: Float) -> Bool {
         kind > Float(ShapeKind.cymatics.rawValue) - 0.5
             && kind < Float(ShapeKind.mirror.rawValue) - 0.5
+    }
+
+    /// Whether the uniforms' `kind` runs the audio-reactive kinds' code: one of them, but for
+    /// one drawn as a field, with the field forms' prominence over 0 (`field`), which runs its
+    /// guide's alone (ADR 0526).
+    private static func runsMusic(_ kind: Float, field: Bool) -> Bool {
+        isMusic(kind) && !(field && isField(kind))
     }
 
     /// Whether the uniforms' `kind` is a form rebuilt as a field whose guide only the rebuilt

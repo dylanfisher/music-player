@@ -152,7 +152,7 @@ final class FlockPipelines: @unchecked Sendable {
 
     /// The compiled pipelines for `device`, compiled on a queue if no one has, so the main
     /// actor never waits on the compiles (the 2015 MacBook Pro took 33 s for 58). They come
-    /// with the plain steer kernel, and the other nineteen compile alongside (ADR 0284).
+    /// with the plain steer kernel, and the others compile alongside (ADR 0284).
     static func built(for device: MTLDevice) async throws -> FlockPipelines {
         try await cache.built(device)
     }
@@ -459,7 +459,7 @@ final class FlockPipelines: @unchecked Sendable {
     /// field forms' prominence, or nil while it compiles or if it didn't (ADR 0284). While a
     /// mingle runs, that one's twin with the mingle's code: the director starts a mingle at its
     /// share 0 and ends it at 1, where it changes nothing, so the switch is invisible. A pinned
-    /// kernel not ready gives way to the rebuilt forms' kernel with every guide (ADR 0363).
+    /// kernel not ready gives way to its variant's with every guide (ADR 0363).
     func steer(for u: FlockUniforms) -> MTLComputePipelineState? {
         let kernel = Self.kernel(for: u)
         guard kernel.pinned != nil else { return steers.pipeline(kernel) }
@@ -516,8 +516,8 @@ final class FlockPipelines: @unchecked Sendable {
         steers.pipeline(SteerKernel(.landscape))
     }
     var rebuiltSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.rebuilt)) }
-    /// The rebuilt forms' kernel pinned to `form` (ADR 0363).
+    /// The kernel pinned to `form` (ADR 0363), nil too for a form without one.
     func pinnedSteerPipeline(_ form: ShapeKind) -> MTLComputePipelineState? {
-        steers.pipeline(SteerKernel(.rebuilt, pinned: form))
+        SteerKernel.pinned(to: form).flatMap(steers.pipeline)
     }
 }
