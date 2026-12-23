@@ -1766,6 +1766,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      amendment has each answer by mood). Built, 2026-12-22: the arc's roughness
      (`ArcAnswer.roughNoise`), which had the same fault for a whole track at a time;
    - Billie Jean's false kicks within 30 ms of a snare pass the low-led rule (ADR 0296);
+     Built, 2026-12-22, on generated snares only (ADR 0296's amendment): a snare whose loud
+     body is near 170 to 200 Hz is no kick. Left: a body under about 160 Hz still reads as one,
+     its spectrum the same as a kick's with a snare on top; Billie Jean itself is unchecked;
    - a strip held on a panned snare, to decide whether Hits start on their side stays at 1
      (ADR 0444: the hat's and snare's lean shows in no strip yet).
 18. **New readings of the sound** (queued by the owner, 2026-12-19), in this order, each

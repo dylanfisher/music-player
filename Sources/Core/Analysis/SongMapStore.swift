@@ -23,7 +23,7 @@ public final class SongMapStore: Sendable {
     /// analysis changes a map's values: it is part of every key, so a map made by an older
     /// revision is never a hit. One up to `keptRevisions` older is handed on while the new one
     /// is made, if it still decodes (`olderMap`, ADR 0436); the rest age out under the trim.
-    static let analysisRevision = 12
+    static let analysisRevision = 13
     /// How many revisions back an older map is looked for.
     static let keptRevisions = 3
     /// Bytes written between trims.

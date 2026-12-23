@@ -98,3 +98,26 @@ corpus run's figures are unchanged. The generated bar moves into `Fixtures` (`Hi
   may move.
 - The steer kernel changed: the soak runs on `mbp2021` before landing.
 - Measured figures are in plan item 10's Result for slice 2.
+
+## Amendment, 2026-12-22: a snare with a loud low body (plan entry 17)
+
+A snare whose body is loud and has few harmonics passed by the first half of the rule, that the
+harmonics gain under a tenth of what the lows do, which never asked about the body. Now, while a
+snare's burst has risen within `ringHops`, the lows must gain more than the body there too. Stored
+maps' drums change, so `SongMapStore.analysisRevision` is 13.
+
+Share of hits read as kicks, on generated drums, eight snares a row and no bass:
+
+| body | before | after |
+|---|---|---|
+| 170 Hz | 0.85 | 0.19 |
+| 190 Hz | 0.60 | 0.00 |
+| 150 Hz falling from 210 | 0.29 | 0.01 |
+| 90 to 150 Hz, steady | 0.87 to 0.98 | the same |
+
+Six of seven generated kicks with a snare on top or up to 30 ms after are heard as before (0.99 or
+more of what they were, on average); a quiet one under a loud snare falls from 0.97 to 0.93.
+
+Not done, a body under about 160 Hz: the shares of the lows' gain in their lowest two bins (0.5 to
+0.7) and of the body's to the lows' (0.3 to 0.7) are those of a kick falling from 150 Hz with a
+snare on top, so no threshold on either parts them.

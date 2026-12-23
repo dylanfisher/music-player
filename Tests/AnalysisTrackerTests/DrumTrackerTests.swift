@@ -82,6 +82,34 @@ import Testing
         #expect(heard(.snare) { $0.snareConfidence } >= snares - 1)
     }
 
+    /// A snare whose loud body is near 180 Hz, few harmonics over it, reaches far into the
+    /// kick's band: struck alone it is no kick, and a kick struck with it, or just before it, is
+    /// still heard. Mutation: `shapeOfAKick` without its `sinceBurst` line fails.
+    @Test func aSnareWithAStrongLowBodyIsNoKick() {
+        let period = 0.503
+        func kicks(_ kick: Double, snareAfter: Double) -> Int {
+            var audio = SongAudio(seconds: 6)
+            for beat in 1..<12 {
+                let at = Double(beat) * period
+                if kick > 0 { audio.kick(at: at, gain: kick) }
+                audio.snare(at: at + snareAfter, gain: 0.3)
+                audio.add(at: at + snareAfter, length: 0.4) { t in
+                    0.5 * exp(-t / 0.05) * sin(2 * .pi * 185 * t)
+                }
+            }
+            let heard = Self.readings(audio.samples).filter {
+                $0.1.kickConfidence >= DrumReading.heard
+            }
+            return Set(heard.map { Int($0.seconds / period) }).subtracting([0]).count
+        }
+        let alone = kicks(0, snareAfter: 0)
+        #expect(alone <= 1, "\(alone) of 11 snares heard as kicks")
+        for after in [0, 0.015] {
+            let struck = kicks(0.6, snareAfter: after)
+            #expect(struck >= 10, "\(struck) of 11 kicks heard, the snare \(after) s after")
+        }
+    }
+
     /// The groove's first 16 s, read once a display frame as the live tap delivers them, at
     /// 60 and 30 frames a second: every hit the hop-by-hop run finds is still there when read.
     @Test(arguments: [735, 1470]) func eachHitIsHeldUntilItIsRead(chunk: Int) {

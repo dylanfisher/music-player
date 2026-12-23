@@ -74,6 +74,8 @@ package struct DrumTracker {
     /// power gained in the lows (−10 dB), or if a snare's noise gains at least `snareShare`
     /// of it, so the rise there is the snare's, and the lows gain more than the snare's body
     /// above them: a snare struck alone reaches into the lows too, but its body outgains them.
+    /// While a snare's burst has risen within `ringHops`, the lows must outgain the body however
+    /// little the harmonics gain: a loud body near 180 Hz leaks into the lows and has few.
     static let harmonicsHz = 300.0...1000.0
     static let harmonicShare: Float = 0.1
     static let snareShare: Float = 2
@@ -170,14 +172,6 @@ package struct DrumTracker {
         let kick = kickRise(spectrum, fullScalePower)
         let body = rise(spectrum, fullScalePower, bins: bodyBins, band: 0)
         let burst = rise(spectrum, fullScalePower, bins: burstBins, band: 1)
-        let kickThreshold = max(Self.kickMinimum, means[0] * Self.thresholdRatio)
-        let lowLed = shapeOfAKick(spectrum)
-        if kick > kickThreshold, lowLed, kickQuiet == 0 {
-            reading.kick = min(kick / Self.fullKick, 1)
-            reading.kickConfidence = Self.kickTrust * smoothstep(1, 2, kick / kickThreshold)
-            kickQuiet = refractoryHops
-        }
-        kickQuiet = max(0, kickQuiet - 1)
         let bodyThreshold = max(Self.bodyMinimum, means[1] * Self.thresholdRatio)
         let burstThreshold = max(Self.burstMinimum, means[2] * Self.thresholdRatio)
         sinceBody += 1
@@ -192,6 +186,14 @@ package struct DrumTracker {
         }
         if sinceBody > Self.togetherHops { bodyRise = 0 }
         if sinceBurst > Self.togetherHops { burstRise = 0 }
+        let kickThreshold = max(Self.kickMinimum, means[0] * Self.thresholdRatio)
+        let lowLed = shapeOfAKick(spectrum)
+        if kick > kickThreshold, lowLed, kickQuiet == 0 {
+            reading.kick = min(kick / Self.fullKick, 1)
+            reading.kickConfidence = Self.kickTrust * smoothstep(1, 2, kick / kickThreshold)
+            kickQuiet = refractoryHops
+        }
+        kickQuiet = max(0, kickQuiet - 1)
         // A snare's noise rings on where a kick's click and a hat are already gone: one whose
         // body and burst rose together is a snare only if the burst still stands
         // `ringHops` later, and a hat found at its onset is the snare's.
@@ -266,9 +268,9 @@ package struct DrumTracker {
     }
 
     /// Whether the power gained over the last `riseHops` is a kick's: nearly all in the lows,
-    /// or with a snare's noise gaining as much as the harmonics and the lows more than the
-    /// body over them. Each bin's gain counts on its own, so a new note's partials count while
-    /// the last note's fade.
+    /// or with a snare's noise gaining as much as the harmonics; and, by that noise or with a
+    /// snare's burst just risen, the lows gaining more than the body over them. Each bin's gain
+    /// counts on its own, so a new note's partials count while the last note's fade.
     private mutating func shapeOfAKick(_ spectrum: UnsafeBufferPointer<Float>) -> Bool {
         let width = burstBins.upperBound
         let newest = powerNewest
@@ -287,6 +289,7 @@ package struct DrumTracker {
         let noise = gain(burstBins)
         let body = gain(kickBins.upperBound..<bodyBins.upperBound)
         for bin in 0..<width { powers[newest * width + bin] = spectrum[bin] }
+        if sinceBurst <= Self.ringHops, body > low { return false }
         return harmonics <= low * Self.harmonicShare
             || (noise >= harmonics * Self.snareShare && body <= low)
     }
