@@ -526,6 +526,7 @@ extension FlockRenderer {
         let together =
             EdgePatchShaders.runs(steering) && BoundOutlineShaders.runs(steering)
             && !RiftPunchShaders.runs(steering) && !splitsBody
+            && !BodyGrowthShaders.runs(steering)
             && !CannonShaders.runs(direction?.cannon, steering)
             && pipelines.optional[.edgeOutlineParticles] != nil
         if EdgePatchShaders.runs(steering) {
@@ -536,7 +537,9 @@ extension FlockRenderer {
         }
         encodeCellSplit(encoder, steering)
         encodeCannon(encoder, steering)
-        if BoundOutlineShaders.runs(steering) && !together {
+        if BodyGrowthShaders.runs(steering), pipelines.optional[.growParticles] != nil {
+            encodePass(.growParticles, encoder)
+        } else if BoundOutlineShaders.runs(steering) && !together {
             encodePass(.outlineParticles, encoder)
         }
         encodeRingSpread(encoder, steering)

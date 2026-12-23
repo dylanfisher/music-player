@@ -432,8 +432,8 @@ struct FlockUniforms {
     var densityDrag = SIMD4<Float>.zero
     /// The escape field (ADR 0493, `EscapeStrandShaders`): the weight, the noise's threshold,
     /// the headroom over it and the noise's scale; the side's way and the reach past the edge
-    /// in body radii; the drift and the noise's seed; three unused. All 0 for none, which the
-    /// steer pass skips.
+    /// in body radii; the drift and the noise's seed. All 0 for none, which the steer pass
+    /// skips. The last three are a composition's growth (ADR 0525, `BodyGrowthShaders.encode`).
     var strands = (
         SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero,
         SIMD4<Float>.zero, SIMD4<Float>.zero

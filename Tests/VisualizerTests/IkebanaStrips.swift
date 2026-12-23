@@ -8,17 +8,17 @@ import Testing
 @testable import VisualizerCorpus
 
 /// The compositions (ADR 0523) as stills, opt-in: `VISUALIZER_IKEBANA=<folder> ./scripts/test
-/// --filter '^VisualizerTests\.IkebanaStrips'`. Generated calm and medium music, the director
-/// on, a look held and every showing a composition, four seeds. Each
-/// `<formation>-<music>-<lever>.png` has a row a seed, at 20, 40 and 60 s.
-/// `VISUALIZER_IKEBANA_FORMS`, `_MUSIC`, `_LEVERS`, `_SEEDS` and `_PARTICLES` narrow it.
-/// Measures only.
+/// --filter '^VisualizerTests\.IkebanaStrips'`. Generated calm and medium music, or `course`,
+/// a build and a breakdown, the director on, a look held and every showing a composition, four
+/// seeds. Each `<formation>-<music>-<lever>.png` has a row a seed, at 14, 20 and 26 s.
+/// `VISUALIZER_IKEBANA_FORMS`, `_MUSIC`, `_LEVERS`, `_SEEDS`, `_SECONDS` and `_PARTICLES`
+/// narrow it. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_IKEBANA"] != nil),
     .serialized, .largeStack)
 struct IkebanaStrips {
     static let fps = 60.0
-    static let held = [20, 40, 60].map { $0 * Int(fps) }
+    static let held = list("SECONDS", "14,20,26").map { Int($0)! * Int(fps) }
     static let cell = 640
 
     static func list(_ key: String, _ others: String) -> [String] {
@@ -63,7 +63,11 @@ struct IkebanaStrips {
             seed: seed, map: nil, width: CannonStrips.width, height: CannonStrips.height,
             tuning: tuning)
         let source: (Double) -> LiveFeatures =
-            music == "medium" ? { CellFoamTests.busy($0) } : { DirectorTests.ambient($0) }
+            switch music {
+            case "medium": { CellFoamTests.busy($0) }
+            case "course": { Self.course($0) }
+            default: { DirectorTests.ambient($0) }
+            }
         var stills: [(CGImage, String)] = []
         _ = try render.run(
             features: (0...held.max()!).map { source(Double($0) / fps) }, framesPerSecond: fps,
@@ -74,12 +78,12 @@ struct IkebanaStrips {
                 let image = try StillImage.image(
                     try render.pixels(), width: CannonStrips.width, height: CannonStrips.height)
                 let label = String(
-                    format: "%d %ds %.2f way %.1f,%.1f fill %.2f off %.2f pare %.2f str %.2f"
-                        + " lit %.2f calm %.2f",
+                    format: "%d %ds %.2f way %.1f,%.1f fill %.2f off %.2f pare %.2f"
+                        + " long %.2f droop %.2f lit %.2f calm %.2f",
                     seed, frame / 60, showing.share, showing.active.place.way.x,
                     showing.active.place.way.y, showing.active.place.fill,
                     showing.active.place.off, showing.active.pare,
-                    made.direction?.escapeStrands.weight ?? 0, made.litShare ?? 0,
+                    showing.course.shown.x, showing.course.shown.y, made.litShare ?? 0,
                     made.direction?.ambience.calm ?? 0)
                 print("ikebana \(formation.rawValue) \(music) \(lever) \(label)")
                 stills.append((try StillImage.scaled(image, longEdge: cell), label))
@@ -89,6 +93,19 @@ struct IkebanaStrips {
                 if frame == 1 { render.renderer.director.ikebana.always = true }
             })
         return stills
+    }
+
+    /// Calm music that builds slowly for 34 s, then loses its low end and its beat for the rest:
+    /// a build and a breakdown the cues hear.
+    static func course(_ seconds: Double) -> LiveFeatures {
+        let along = Float(min(seconds / 34, 1))
+        var features = DirectorTests.ambient(seconds)
+        let fallen = seconds >= 34
+        features.bands = SIMD16(repeating: fallen ? 0.3 : 0.35 + 0.3 * along)
+        for band in Orbs.lowBands { features.bands[band] = fallen ? 0.1 : 0.4 + 0.4 * along }
+        features.level = fallen ? 0.6 : 0.65 + 0.27 * along
+        if fallen { features.onsets = .zero }
+        return features
     }
 
     static func write(_ rows: [[(CGImage, String)]], to url: URL) throws {
@@ -105,5 +122,51 @@ struct IkebanaStrips {
             }
         }
         try StillImage.writePNG(try #require(context.makeImage()), to: url)
+    }
+}
+
+/// What the growth costs, opt-in: `VISUALIZER_GROWTH_COST=1 ./scripts/test --filter
+/// '^VisualizerTests\.BodyGrowthCost'`. The whole step's GPU time at 2M on calm music with the
+/// growth's pass, the outline's in its place, and neither, taken in turn on one flock, so
+/// another load on the GPU falls on all three. Measures only.
+@Suite(
+    .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_GROWTH_COST"] != nil),
+    .serialized, .largeStack)
+struct BodyGrowthCost {
+    @Test func timeTheStep() throws {
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 2_000_000)
+        made.tuning[.macroEvents] = 0
+        made.tuning[.fieldTakeovers] = 0
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .field)!)
+        var times: [[Double]] = [[], [], []]
+        for frame in 0..<1800 {
+            if frame == 1 { made.director.ikebana.always = true }
+            try autoreleasepool {
+                let live = DirectorTests.ambient(Double(frame) / 60)
+                var u = made.makeUniforms(live, dt: 1 / 60, headroom: 1, width: 960, height: 540)
+                let turn = frame / 10 % 3
+                if frame >= 900 {
+                    #expect(BodyGrowthShaders.runs(u) && BoundOutlineShaders.runs(u))
+                    if turn > 0 { u.strands.3 = .zero }
+                    if turn > 1 { u.outline = .zero }
+                }
+                let commands = try #require(made.makeCommandBuffer())
+                made.encodeStep(&u, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+                if frame >= 900 {
+                    times[turn].append(1000 * (commands.gpuEndTime - commands.gpuStartTime))
+                }
+            }
+        }
+        for (name, all) in zip(["growth", "outline", "neither"], times) {
+            let sorted = all.sorted()
+            print(
+                String(
+                    format: "growth cost %@: mean %.3f median %.3f p95 %.3f worst %.3f ms", name,
+                    all.reduce(0, +) / Double(all.count), sorted[all.count / 2],
+                    sorted[all.count * 95 / 100], sorted.last!))
+        }
     }
 }

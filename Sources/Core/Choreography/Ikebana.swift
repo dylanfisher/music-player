@@ -12,7 +12,8 @@ import simd
 /// out in a dark field to one larger than the frame, cut by its edge (`Placement`). Each also
 /// draws how uneven the body's bound is, how its parts share it, and how much of the rest pares
 /// back, often none of it.
-/// The place is held, not drifted through, until the look changes.
+/// The place is held, not drifted through, until the look changes, and the body grows unevenly
+/// out of its own edge meanwhile, with the music's course (`BodyGrowth`, ADR 0525).
 ///
 /// One owner a value while a showing is in: the place stands in for the body's drift and the
 /// lead's aim (`CameraRig`), its size for the fill the camera floor frames
@@ -33,6 +34,8 @@ package struct Ikebana {
         package var fill: Float = CameraFloor.fill
         /// How far out the body stands between the nearest and the farthest its size allows.
         package var off: Float = 0
+        /// How the body grows out of its own edge while the place holds.
+        package var growth = BodyGrowth()
 
         package init() {}
 
@@ -41,7 +44,7 @@ package struct Ikebana {
         }
 
         package var description: String {
-            share == 0 ? "no place" : "\(share) way \(way) fill \(fill) off \(off)"
+            share == 0 ? "no place" : "\(share) way \(way) fill \(fill) off \(off) grown \(growth)"
         }
 
         /// The body's center on a frame of `aspect`, in frame halves, with its reach framed at
@@ -71,6 +74,7 @@ package struct Ikebana {
             followed.way = simd_length(way) > 1e-3 ? simd_normalize(way) : target.way
             followed.fill += (target.fill - shown.fill) * by
             followed.off += (target.off - shown.off) * by
+            followed.growth = target.growth
             return followed
         }
     }
@@ -147,6 +151,8 @@ package struct Ikebana {
         var toDrop: Float = .infinity
         var drops = false
         var beat: Float
+        /// The body's length and droop the music asks for (`GrowthCourse.target`).
+        var growth = SIMD2<Float>(GrowthCourse.part.lowerBound, 0)
     }
 
     private(set) var stage = Stage.idle
@@ -159,6 +165,11 @@ package struct Ikebana {
     private var seconds: Float = 1
     private var changes = 0
     private var random = SeededRandom(seed: 1)
+    /// The growths' draws, in a stream of their own, the shown one, and its field's drift.
+    private var growing = SeededRandom(seed: 1)
+    private var growth = BodyGrowth()
+    private var drift = SIMD3<Float>.zero
+    private(set) var course = GrowthCourse()
     private var seed: UInt32?
     private var lever: Float = 0
     /// Set by a test or a measure to make every showing one, from its next step.
@@ -213,12 +224,16 @@ package struct Ikebana {
     /// showing that is in goes before the next one comes.
     mutating func step(_ moment: Moment, lever: Float, dt: Float) {
         self.lever = min(max(lever, 0), 1)
+        course.step(toward: moment.growth, beat: moment.beat, dt: dt)
         guard lever > 0 else {
             (stage, next, shown) = (.idle, nil, 0)
             return
         }
         if moment.seed != seed || moment.changes != changes {
-            if moment.seed != seed { random = SeededRandom(seed: moment.seed ^ Self.salt) }
+            if moment.seed != seed {
+                random = SeededRandom(seed: moment.seed ^ Self.salt)
+                growing = SeededRandom(seed: moment.seed ^ BodyGrowth.salt)
+            }
             (seed, changes) = (moment.seed, moment.changes)
             next = draw(chance: Self.chance(suit: moment.suit, lever: lever))
             leave()
@@ -230,7 +245,11 @@ package struct Ikebana {
             if stage != .waiting { leave() }
         }
         clock += max(dt, 0)
-        if stage == .idle, let next { (active, self.next, stage, clock) = (next, nil, .waiting, 0) }
+        if stage == .idle, let next {
+            (active, self.next, stage, clock) = (next, nil, .waiting, 0)
+            (growth, drift) = BodyGrowth.drawn(&growing)
+        }
+        growth.place += drift * max(dt, 0)
         switch stage {
         case .idle: shown = 0
         case .waiting:
@@ -271,6 +290,12 @@ package struct Ikebana {
         guard share > 0 else { return }
         direction.body.place = active.place
         direction.body.place.share = share
+        direction.body.place.growth = growth
+        direction.body.place.growth.length *= course.shown.x
+        // The camera frames the body's reach, so its size on the frame goes with the length:
+        // the camera holds, and the body is seen to grow and fall back.
+        direction.body.place.fill *= course.shown.x.squareRoot()
+        direction.body.place.growth.droop = course.shown.y
         direction.look.shape.within *= 1 - min(direction.look.shape.cells, 1) * share
         let uneven = active.uneven * share
         direction.body.outline.amount += max(uneven - direction.body.outline.amount, 0)
@@ -318,7 +343,10 @@ extension Director {
                 outside: outside, toDrop: toDrop ?? .infinity,
                 drops: sinceBurst < clock.beatSeconds
                     || (position == nil && build.value > 0.5),
-                beat: clock.beatSeconds),
+                beat: clock.beatSeconds,
+                growth: GrowthCourse.target(
+                    plan: plan, position: position, live: intensity.value,
+                    isBreakdown: cues.isBreakdown)),
             lever: base.float(.ikebana), dt: dt)
         ikebana.apply(to: &direction)
         ambience.emptied = ikebana.share

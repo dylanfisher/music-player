@@ -1471,6 +1471,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
         drawn way in the escape field. Gently, three seeds of four showed nothing; with more
         ways let go, most read as a ball with two to four limbs, though one seed branched well.
         Uneven growth needs the body's own edge drawn out, not more of the field's few peaks.
+        Built: 2026-12-23, with 3 and 4 (ADR 0525): the bound gives way to a noise field through
+        the space round the body, so it is long, bitten into or broken off anywhere, its
+        extensions bending with the noise; it lengthens over a part and a build and falls back
+        and hangs down in a breakdown. Judged on stills of generated music: calm free forms are
+        no longer a ball. Left: medium free forms stay soft and a few are a lump; a build shows
+        less than a breakdown; unjudged in motion and live.
      3. **Growth that bends** with distance, any way, none favoured; dropped if it reads as
         hair or smoke.
      4. **The music's course**: strands lengthen through a build and fall back unevenly in a

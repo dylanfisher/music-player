@@ -1,7 +1,7 @@
 # 0523. Ikebana as a composition any look can take on
 
 - **Date:** 2026-12-23
-- **Status:** accepted
+- **Status:** accepted; the body's growth amended by [ADR 0525](0525-a-compositions-body-grows.md)
 
 ## Context
 

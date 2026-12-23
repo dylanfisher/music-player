@@ -155,4 +155,53 @@ import simd
         let first = try #require(on.firstIndex { $0.ikebana > 0 })
         #expect(first > 0 && zip(on[..<first], off[..<first]).allSatisfy { $0 == $1 })
     }
+
+    /// A composition's body lengthens through a part and more through a build, and falls back
+    /// and hangs down in the breakdown after, slowly, by the map's sections and live by the
+    /// intensity and the cues; through the director the growth's length is the course's.
+    @Test func theBodyLengthensInABuildAndFallsBackInABreakdown() {
+        let plan = SongPlan(
+            map: SongPlanTests.map(
+                duration: 120,
+                [
+                    SongPlanTests.Part(start: 0, kind: .main, intensity: 0.4),
+                    SongPlanTests.Part(start: 40, kind: .build, intensity: 0.6),
+                    SongPlanTests.Part(start: 80, kind: .breakdown, intensity: 0.2),
+                ]), families: [], phraseBeats: 16)
+        for mapped in [true, false] {
+            var course = GrowthCourse()
+            var (lengths, droops, fastest): ([Float], [Float], Float) = ([], [], 0)
+            for index in 0..<Int(120 / Self.dt) {
+                let seconds = Double(Float(index) * Self.dt)
+                let was = course.shown
+                course.step(
+                    toward: GrowthCourse.target(
+                        plan: mapped ? plan : nil, position: mapped ? seconds : nil,
+                        live: Float(min(seconds / 80, 1)), isBreakdown: seconds >= 80),
+                    beat: Self.beat, dt: Self.dt)
+                fastest = max(fastest, simd_length(course.shown - was) / Self.dt)
+                if index % Int(10 / Self.dt) == 0 {
+                    lengths.append(course.shown.x)
+                    droops.append(course.shown.y)
+                }
+            }
+            #expect(lengths[7] > lengths[3] && lengths[8] > 1.4 * lengths[1], "\(lengths)")
+            #expect(lengths[11] < 0.6 * lengths[8], "\(lengths)")
+            #expect(droops[8] < 0.05 && droops[11] > 0.3, "\(droops)")
+            // From one end to the other in no less than 3 s: a hit moves nothing.
+            #expect(fastest < 0.35, "\(fastest) a second")
+        }
+        var showing = Ikebana()
+        showing.always = true
+        var lengths: [Float] = []
+        for index in 0..<Int(60 / Self.dt) {
+            var moment = Self.moment(1)
+            moment.growth = index < Int(30 / Self.dt) ? SIMD2(1.4, 0) : SIMD2(0.55, 0.4)
+            showing.step(moment, lever: 1, dt: Self.dt)
+            var direction = Direction(base: TuningValues())
+            showing.apply(to: &direction)
+            lengths.append(direction.body.place.growth.length)
+        }
+        #expect(lengths.last! < 0.5 * lengths[Int(29 / Self.dt)])
+    }
 }
