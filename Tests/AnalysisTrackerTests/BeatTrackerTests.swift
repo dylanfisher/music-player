@@ -162,6 +162,16 @@ import Testing
         #expect(!map.beat.isKnown && map.deep?.bars == nil)
     }
 
+    /// The beats go from the first to the last whatever the duration is over a whole number of
+    /// the tempogram's steps. Fails if the last tempo stops half a step past its window.
+    @Test(arguments: [60, 60.6, 61, 61.02, 61.3, 61.853, 61.99])
+    func everyDurationIsTrackedToItsEnd(_ duration: Double) {
+        let onsets = stride(from: 0.25, to: duration, by: 0.5).map { (time: $0, weight: 1.0) }
+        let path = BeatTracker.tempoPath(onsets, durationSeconds: duration)
+        let beats = BeatTracker.track(onsets, path: path, durationSeconds: duration)
+        #expect(abs(beats.count - onsets.count) <= 1, "\(beats.count) of \(onsets.count)")
+    }
+
     /// A song at 100 BPM whose tempo swings 5% either way, too far for one grid: 24 bars, 8
     /// without drums, and 32 with a bass, the chord changing each bar.
     static let song: (map: SongMap, beats: [Double], drop: Double) = {

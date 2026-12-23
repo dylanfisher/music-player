@@ -201,7 +201,11 @@ extension BeatTracker {
         for step in path.indices {
             let (from, cost) = costs[path[step]]!
             let start = max(0, Int((Double(step) - 0.5) * tempoStepSeconds / frameSeconds))
-            let end = min(count, Int((Double(step) + 0.5) * tempoStepSeconds / frameSeconds))
+            // The last tempo holds to the end, up to half a step past its reach.
+            let end =
+                step == path.count - 1
+                ? count
+                : min(count, Int((Double(step) + 0.5) * tempoStepSeconds / frameSeconds))
             guard start < end else { continue }
             for frame in start..<end {
                 var best = 0.0
