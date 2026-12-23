@@ -32,9 +32,10 @@ extension Director {
     /// Whether a look's showing, a shape's or an older formation's, is younger than
     /// `shapeFloorBeats`: live bursts, comets, macro-events, takeovers, camera cuts and changes
     /// of look wait for it or pick another moment. A planned drop, a hand's pick and a new
-    /// track still come at once (rule 3).
+    /// track still come at once (rule 3). Nor does one start in the beats before the drums come
+    /// in with a look of their own (`DrumEntrance`), which would then be too young to follow.
     @inline(never) var holdsLook: Bool {
-        sinceLook < Self.shapeFloorBeats * clock.beatSeconds
+        sinceLook < Self.shapeFloorBeats * clock.beatSeconds || entranceAnswer.kit.holdsLook
     }
 
     /// The weight past which a macro-event or a field takeover hides the picture, and so

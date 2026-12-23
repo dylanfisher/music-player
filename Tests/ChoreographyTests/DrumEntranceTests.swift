@@ -125,4 +125,51 @@ import Testing
         #expect(
             Self.direct(mapped: mapped, lever: 0).allSatisfy { $0.direction.release < 0.2 })
     }
+
+    /// On a section's start, as on Chubrub at 0:50, the look changes once, on the drums' beat
+    /// and over two beats, not over the section's own long mingle; the throw is larger than a
+    /// lesser drop's on hard music with drops, and under a whole one; and the light on the
+    /// drums' hits is whole through the first bar. Half the tempo hides none of it: 4 bars at
+    /// 87.5 BPM last as long as 6 at 128.
+    @Test(arguments: [87.5, 128]) func theDrumsOnASectionsStartAreUnmistakable(bpm: Double) {
+        let music = DrumEntranceMusic(bpm: bpm, away: 4, onSection: true)
+        let frames = music.direct(lever: 1)
+        let near = frames.filter { $0.beats >= -9 && $0.beats < 8 }
+        let changes = zip(near, near.dropFirst()).filter { $0.changes != $1.changes }.map(\.1)
+        #expect(changes.count == 1)
+        #expect(changes.allSatisfy { $0.beats >= -0.01 && $0.beats < 0.1 }, "\(changes)")
+        #expect(changes.allSatisfy { abs(Double($0.lookSeconds) - 2 * music.beat) < 0.01 })
+        let most = near.map(\.direction.release).max()!
+        #expect(most > SongPlan.lesserSize && most < 0.95, "\(most)")
+        let bar = near.filter { $0.beats >= 0.1 && $0.beats < 4 }
+        #expect(bar.allSatisfy { $0.direction.flash.level > 0.5 && $0.kickShare == 1 })
+        #expect(near.first { $0.beats >= -0.1 }!.direction.rise > 0)
+    }
+
+    /// Three bars away are none at 128 BPM, but at 87.5, perhaps 175 read at half time, they
+    /// last 8 s and are an entrance; and the same bars away are a larger one the longer they
+    /// last.
+    @Test func anAbsenceIsJudgedInSecondsToo() throws {
+        func planned(_ bpm: Double, _ away: Int) throws -> [DrumEntrance.Entrance] {
+            let music = DrumEntranceMusic(bpm: bpm, away: away, onSection: false)
+            return try #require(DrumEntrance.entrances(in: music.map, events: []))
+        }
+        #expect(try planned(128, 3).isEmpty)
+        #expect(try planned(87.5, 3).map { Int($0.away) } == [3])
+        #expect(try planned(87.5, 8)[0].size > planned(128, 8)[0].size)
+    }
+
+    /// At Entrance Answer 0 the director over an entrance on a section's start is as it was
+    /// before the drums' answer had a look change of its own, value for value. FNV-1a over every
+    /// tenth frame's direction as text.
+    @Test func atZeroTheDirectorIsAsBefore() {
+        var print: UInt64 = 0xcbf2_9ce4_8422_2325
+        let music = DrumEntranceMusic(bpm: 87.5, away: 8, onSection: true)
+        for frame in music.direct(lever: 0).enumerated().filter({ $0.offset % 10 == 0 }) {
+            for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {
+                print = (print ^ UInt64(byte)) &* 0x100_0000_01b3
+            }
+        }
+        #expect(String(print, radix: 16) == "8680c84d6ffd27a9")
+    }
 }

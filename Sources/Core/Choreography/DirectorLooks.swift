@@ -11,7 +11,7 @@ extension Director {
     /// section's own, and leaves the director's draws as they were. A change the director
     /// doesn't cut on purpose, nor N's, lasts at least Look Ease's floor (`LookEase`). While
     /// the audition is on (ADR 0449) or holds a middle (ADR 0448) nothing changes. A `quick`
-    /// one keeps the length given.
+    /// one keeps the length given, so the style's relay, a long mingle, doesn't take it.
     @discardableResult mutating func changeLook(
         _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
         takeover: Bool? = nil, hidden: Bool = false, among: [Formation]? = nil,
@@ -22,7 +22,7 @@ extension Director {
         var next = picker(looks, measured: character.isMeasured, base: base)
         var draws = stream ?? random
         let relay =
-            hidden ? nil : shapeRelay(reason, among: among, takeover: takeover, base: base)
+            hidden || quick ? nil : shapeRelay(reason, among: among, takeover: takeover, base: base)
         let steps = hidden ? nil : cameraOrbsRelay(reason, takeover: takeover, base: base)
         let floored = !quick && !LookEase.keepsLength(reason, among: among)
         let seconds = LookEase.comebackLength(

@@ -148,13 +148,13 @@ extension Director {
 
     /// Steps the break's density (`BreakIntensity`) on the drums `features` hears, against the
     /// map's course of it at `position`, nil with no map, and gives `direction` its reading; the
-    /// densest break's top swells. The drums coming in (`DrumEntrance`) hear the same drums, so
-    /// they step here. Out of line, so `step`'s frame stays small.
+    /// densest break's top swells. The drums coming in throw here (`DrumEntrance`), after the
+    /// build's rise and release. Out of line, so `step`'s frame stays small.
     @inline(never) mutating func stepBreaks(
         _ direction: inout Direction, _ features: LiveFeatures, at position: Double?,
         _ base: TuningValues, _ dt: Float
     ) {
-        stepDrumEntrance(&direction, features, at: position, base, dt)
+        stepDrumEntrance(&direction, base, dt)
         let lever = base.float(.breakIntensity)
         if let peak = plan?.breakPeak, let last = breaks.last, let position, last < peak,
             position >= peak, position - last <= SongPlan.jumpSeconds, lever > 0

@@ -32,20 +32,22 @@ extension Director {
     /// stream, and returns whether it did: to its root's look with one axis moved, where it
     /// returns to a section whose look `recall` kept, the free flock's band still allows that
     /// formation and the track's cast holds it (a cast drawn again since may not); else a
-    /// section's new look. A drop's section never comes here: its drop changes the look.
+    /// section's new look; a `quick` one keeps the length given. A drop's
+    /// section never comes here: its drop changes the look.
     mutating func changeSectionLook(
-        _ index: Int, over seconds: Float, base: TuningValues, hidden: Bool
+        _ index: Int, over seconds: Float, base: TuningValues, hidden: Bool, quick: Bool = false
     ) -> Bool {
         let stream = sectionStream(index)
         guard let root = plan?.roots[index], let recalled = recall.looks[root],
             looks.band.weight(recalled.formation) > 0, castInUse(base)?.holds(recalled) != false
         else {
-            return changeLook(.section, over: seconds, base: base, hidden: hidden, stream: stream)
+            return changeLook(
+                .section, over: seconds, base: base, hidden: hidden, stream: stream, quick: quick)
         }
         guard
             changeLook(
                 .recall, over: seconds, base: base, hidden: hidden, recalling: recalled,
-                stream: stream)
+                stream: stream, quick: quick)
         else { return false }
         note("recall: section \(index + 1) returns to section \(root + 1)")
         return true
@@ -53,10 +55,15 @@ extension Director {
 
     /// Keeps the look on screen as the opening look of the section whose look time came due,
     /// `due`, or of the first where the plan's step, `sought`, put the position at the track's
-    /// start; never of a drop's section, whose look is its drop's.
+    /// start; never of a drop's section, whose look is its drop's. One the drums coming in will
+    /// change instead (`DrumEntrance`) is owed to them, and kept when they do.
     mutating func recordLook(due: Int?, sought: Bool, position: Double?) {
         let opened = sought ? ((position ?? .infinity) < LookRecall.startSeconds ? 0 : nil) : due
         guard let opened, plan?.opensWithDrop(opened) != true else { return }
-        recall.record(looks.look, of: opened)
+        if entranceAnswer.kit.holdsLook, !sought {
+            entranceAnswer.kit.owed = opened
+        } else {
+            recall.record(looks.look, of: opened)
+        }
     }
 }

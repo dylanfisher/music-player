@@ -87,11 +87,13 @@ struct AnswerBudget {
     /// `drumsLead` how far they are its most present thing (`PartReading.drumsLead`). An answer
     /// that `leads` (the snare through its barrage, ADR 0501, or the kick over the beat before
     /// the map brings it back, ADR 0504) takes the lead while it does. `courses`, each answer's
-    /// strength in the part (`CourseLeads`), nil with none, picks a part's lead.
+    /// strength in the part (`CourseLeads`), nil with none, picks a part's lead. The drums and
+    /// the light on their hits are held back no further than one less `entered`, how whole the
+    /// drums that just came in are kept (`DrumEntrance.full`), at once.
     mutating func step(
         energy: Float, wants: [Float], section: Int?, lever: Float, beat: Float, dt: Float,
         returns: Bool = false, loudness: Float = 0, drumsLead: Float = 0, leads: Answer? = nil,
-        courses: [Float?]? = nil
+        courses: [Float?]? = nil, entered: Float = 0
     ) {
         guard lever > 0 || restraint > 0 || shares.contains(where: { $0 != 1 }) else { return }
         let held = Self.heldBars * Float(Director.barBeats) * beat
@@ -136,8 +138,10 @@ struct AnswerBudget {
         self.drumsLead += (drumsLead - self.drumsLead) * restraintShare
         for answer in Answer.allCases {
             let floor = answer == .light || answer == .hats ? Self.lightFloor : Self.floor
-            let target = answer == lead ? 1 : 1 - restraint * (1 - floor)
-            let share = shares[answer.rawValue]
+            let opened = Self.drums.contains(answer) || answer == .light ? entered : 0
+            let target = answer == lead ? 1 : 1 - restraint * (1 - opened) * (1 - floor)
+            let share = max(shares[answer.rawValue], lever > 0 ? opened : 0)
+            shares[answer.rawValue] = share
             let ease = SongCues.share(dt, target > share ? seconds / Self.riseShare : seconds)
             shares[answer.rawValue] += (target - share) * ease
         }
@@ -224,7 +228,8 @@ extension Director {
                 * PartReading.loudness(plan: plan, position: position, live: intensity.loudness),
             drumsLead: PartReading.drumsLead(plan: plan, position: position),
             leads: heardSnare.barrage.isRunning ? .snare : kickReturns ? .kick : nil,
-            courses: section.flatMap { plan?.courseLeads?[$0] })
+            courses: section.flatMap { plan?.courseLeads?[$0] },
+            entered: base.float(.entranceAnswer) * entranceAnswer.kit.full)
         let hits = heardSnare.verbs.hits
         answerBudget.apply(to: &direction, tomClapped: hits.tom > 0 || hits.clap > 0)
         direction.budget = answerBudget.restraint

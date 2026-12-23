@@ -62,6 +62,7 @@ extension Director {
         _ direction: inout Direction, kickFires: Bool, features: LiveFeatures, beat: Float,
         dt: Float, base: TuningValues
     ) {
+        startDrums(&direction, features, base, dt)
         stepLoneKick(
             &direction, kickFires: kickFires, features: features, beat: beat, dt: dt, base: base)
         let returned = answerBassReturn(&direction, base: base, beat: beat)

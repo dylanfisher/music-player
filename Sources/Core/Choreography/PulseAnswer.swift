@@ -163,6 +163,7 @@ extension Director {
         stepSnareBarrage(&direction, features, at: position, base, dt)
         stepBudget(&direction, at: position, base, dt)
         stepDrumVerbs(&direction, dt)
+        flashDrums(&direction, base)
         stepEchoes(&direction)
         stepTracerShowing(&direction, base, dt)
     }

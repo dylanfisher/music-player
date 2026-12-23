@@ -8,30 +8,51 @@ import Analysis
 /// is a kick wave at most.
 ///
 /// Where the kit comes in after `awayBars` without it, it is answered as a small drop on its
-/// beat: the build's release thrown (`BuildRelease`), each particle outward by its own
-/// strength; the edge hard for a bar; and after long enough away a change of look, where the
-/// rules allow one. It is larger the longer the kit was away, at most `SongPlan.lesserSize` of
-/// a drop's throw, and never within `apartBars` of the last. With the map it is read from the
-/// drums' courses when the plan is laid; with none, or a map without them, it is heard, some
-/// beats late. No burst and no camera move of its own. Under Entrance Answer; at 0 nothing
-/// changes. Values in, values out.
+/// beat. Known ahead from the map, the body draws in and dims a little over the last
+/// `leadBeats`; on the beat it is let go and thrown (`BuildRelease`), each particle outward by
+/// its own strength, a flash runs from the kick's place, the body swells, the edge is hard for a
+/// bar and the drums' own answers are whole for `fullBars`; and the look changes over
+/// `lookBeats`, on a section's start in place of the section's own slow change, or after long
+/// enough away. It is larger the longer the kit was away, in bars or in seconds, since a tempo
+/// read at half time halves the bars, and on hard music with drops; always under a whole drop's,
+/// and never within `apartBars` of the last. With the map it is read from the drums' courses
+/// when the plan is laid; with none, or a map without them, it is heard, some beats late. No
+/// burst and no camera move of its own. Under Entrance Answer; at 0 nothing changes. Values in,
+/// values out.
 struct DrumEntrance {
-    /// The kit coming in: its beat, and the bars it was away.
+    /// The kit coming in: its beat, and the bars and seconds it was away.
     struct Entrance: Equatable {
         var seconds: Double
         var away: Float
+        var awaySeconds: Float
+
+        /// 0 to 1 from the shortest absence to a whole one's, by the bars or the seconds,
+        /// whichever says it was longer.
+        var long: Float {
+            func share(_ value: Float, _ range: ClosedRange<Float>) -> Float {
+                min(max((value - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+            }
+            return max(share(away, longBars), share(awaySeconds, longSeconds))
+        }
 
         /// 0 to 1, larger the longer it was away.
-        var size: Float {
-            let long = (away - DrumEntrance.awayBars) / (DrumEntrance.wholeBars - awayBars)
-            return leastSize + (1 - leastSize) * min(max(long, 0), 1)
-        }
+        var size: Float { leastSize + (1 - leastSize) * long }
     }
 
-    /// The bars the kit must have been away, and the bars away that make a whole entrance.
+    /// The bars the kit must have been away; or, for a tempo read at half time, so many fewer
+    /// where they last `awaySeconds`.
     static let awayBars: Float = 4
-    static let wholeBars: Float = 16
-    static let leastSize: Float = 0.4
+    static let slowBars: Float = 2
+    static let awaySeconds: Float = 7
+    /// The bars and the seconds away from the least entrance to a whole one.
+    static let longBars: ClosedRange<Float> = 4...16
+    static let longSeconds: ClosedRange<Float> = 7...24
+    static let leastSize: Float = 0.7
+    /// A whole entrance's throw, a share of a drop's, on hard music with drops; other music's is
+    /// `SongPlan.lesserSize`. And the hardness times the drops over which it goes from one to
+    /// the other.
+    static let mostThrow: Float = 0.9
+    static let punches: ClosedRange<Float> = 0.2...0.6
     /// The bars from one entrance to the next.
     static let apartBars: Float = 16
     /// The bars the kit must hold, and the gap in it that is only a missed bar or a fill's.
@@ -39,8 +60,26 @@ struct DrumEntrance {
     static let gapBars = 2
     /// The share of their usual hits the kick and another drum must both reach.
     static let inShare: Float = 0.4
-    /// The size from which the look changes too: 8 bars away.
-    static let lookSize: Float = 0.6
+    /// How long away (`Entrance.long`) the look changes from where no section starts, about 7
+    /// bars or 10 s; the beats it changes over; and the beats before it no other change starts
+    /// in, which would be too young to follow.
+    static let lookLong: Float = 0.2
+    static let lookBeats: Float = 2
+    static let clearBeats = Director.shapeFloorBeats
+    /// The beats the body draws in and dims over before an entrance the map gives, how far into
+    /// a build a whole one draws it, the light it takes away, and the beats it follows over; it
+    /// lets go over the build's own release (`DropLeadIn.releaseBeats`).
+    static let leadBeats: Float = 4
+    static let leadBuild: Float = 0.12
+    static let leadDim: Float = 0.35
+    static let leadEaseBeats: Float = 0.5
+    /// The bars the drums' own answers stay whole, and let go over; the least the director's
+    /// kick is meanwhile, a share of the throw; and the beats after the entrance's flash in
+    /// which the first kick starts none of its own.
+    static let fullBars: Float = 2
+    static let fullOutBars: Float = 2
+    static let kickFloor: Float = 0.9
+    static let flashBeats: Float = 0.5
     /// The edge's hold: the beats it comes in over, and the bars it holds and lets go over.
     static let edgeInBeats: Float = 0.5
     static let edgeBars: Float = 1
@@ -56,6 +95,18 @@ struct DrumEntrance {
     /// Bars since the last entrance.
     private var since = Float.infinity
     private var last: Double?
+    /// The entrance the map's position crossed this step; whether its plan has the drums'
+    /// courses; and whether the look waits for an entrance that will change it.
+    private(set) var crossing: Entrance?
+    private(set) var isPlanned = false
+    private(set) var holdsLook = false
+    /// The section whose look came due while the look waited, which the entrance changes to.
+    var owed: Int?
+    /// The throw the last entrance let go, 0 to 1, and whether it did this step.
+    private(set) var thrownSize: Float = 0
+    private(set) var struck = false
+    /// How far the body is drawn in before an entrance, 0 to 1, eased.
+    private(set) var lead = Director.Eased(0)
 
     // Heard, in bars: since the last kick and other drum, without the kit, and without it when
     // it seemed to start, with the bars since.
@@ -75,6 +126,25 @@ struct DrumEntrance {
             * (1
                 - TrackCharacter.smooth(
                     since, Self.edgeBars...(Self.edgeBars + Self.edgeOutBars)))
+    }
+
+    /// How whole the drums' own answers are kept, 0 to 1.
+    var full: Float {
+        1 - TrackCharacter.smooth(since, Self.fullBars...(Self.fullBars + Self.fullOutBars))
+    }
+
+    /// Whether the entrance's flash is still the first kick's.
+    var flashes: Bool { since * Float(Director.barBeats) < Self.flashBeats }
+
+    /// A whole entrance's throw on a track of `traits`.
+    static func most(_ traits: TrackCharacter.Traits) -> Float {
+        SongPlan.lesserSize + (mostThrow - SongPlan.lesserSize)
+            * TrackCharacter.smooth(traits.hardness * traits.drops, punches)
+    }
+
+    /// Whether `bars` without the kit, `seconds` long, are enough for its return to be one.
+    static func isAway(bars: Float, seconds: Float) -> Bool {
+        bars >= awayBars || bars >= slowBars && seconds >= awaySeconds
     }
 
     /// The entrances of `map`'s kit, each on the bar nearest it, none within a bar of a planned
@@ -120,12 +190,14 @@ struct DrumEntrance {
         for (index, run) in runs.enumerated() where run.start < bars.count {
             let gone = run.start - (index == 0 ? 0 : runs[index - 1].end)
             let seconds = bars[run.start]
-            guard Float(gone) >= awayBars,
+            let goneSeconds = Float(Double(gone) * barSeconds)
+            guard isAway(bars: Float(gone), seconds: goneSeconds),
                 !events.contains(where: { abs($0.seconds - seconds) <= barSeconds }),
                 entrances.last.map({ seconds - $0.seconds >= Double(apartBars) * barSeconds })
                     ?? true
             else { continue }
-            entrances.append(Entrance(seconds: seconds, away: Float(gone)))
+            entrances.append(
+                Entrance(seconds: seconds, away: Float(gone), awaySeconds: goneSeconds))
         }
         return entrances
     }
@@ -137,6 +209,33 @@ struct DrumEntrance {
             position - last <= SongPlan.jumpSeconds
         else { return nil }
         return entrances.first { $0.seconds > last && $0.seconds <= position }
+    }
+
+    /// Follows the map's `position`, nil with none, among `entrances`, nil with no courses of
+    /// the drums, at beats `beat` seconds long: which it crossed, how far the body draws in for
+    /// the next, whole at `most`, and whether the look waits for the next, which `changes`
+    /// says of one. With no lever, `isOn` false, nothing is drawn in and nothing waits.
+    mutating func follow(
+        _ entrances: [Entrance]?, at position: Double?, isOn: Bool, most: Float, beat: Float,
+        dt: Float, changes: (Entrance) -> Bool
+    ) {
+        if let last, position.map({ abs($0 - last) > SongPlan.jumpSeconds }) ?? true { owed = nil }
+        isPlanned = position != nil && entrances != nil
+        crossing = crossed(entrances ?? [], at: position)
+        struck = false
+        (holdsLook, lead.target) = (false, 0)
+        let next = position.flatMap { at in entrances?.first { $0.seconds > at } }
+        if isOn, isFree, let position, let coming = crossing ?? next {
+            let beats = Float(coming.seconds - position) / beat
+            holdsLook = beats <= Self.clearBeats && changes(coming)
+            if crossing == nil, beats < Self.leadBeats {
+                let into = TrackCharacter.smooth(Self.leadBeats - beats, 0...Self.leadBeats)
+                lead.target = most * coming.size * into
+            }
+        }
+        let beats = lead.target > lead.value ? Self.leadEaseBeats : DropLeadIn.releaseBeats
+        lead.step(SongCues.share(dt, beats * beat))
+        if lead.target == 0, lead.value < 1e-4 { lead.value = 0 }
     }
 
     /// Hears `drums` for `dt` at beats `beat` seconds long, `trackSeconds` into the track, and
@@ -184,20 +283,22 @@ struct DrumEntrance {
         starting = start.bars > Float(Self.gapBars) ? nil : (start.away, start.bars + bars)
         guard kicked, kicks >= Self.liveKicks, hits >= Self.liveHits else { return nil }
         starting = nil
-        return start.away >= Self.awayBars
-            ? Entrance(seconds: Double(trackSeconds), away: start.away) : nil
+        let seconds = start.away * bar * beat
+        return Self.isAway(bars: start.away, seconds: seconds)
+            ? Entrance(
+                seconds: Double(trackSeconds), away: start.away, awaySeconds: seconds) : nil
     }
 
     /// Whether an entrance may start: `apartBars` after the last.
     var isFree: Bool { since >= Self.apartBars }
 
-    /// Lets go an entrance of `size`.
-    mutating func start(size: Float) {
-        thrown.start(gathered: SongPlan.lesserSize * size)
-        since = 0
+    /// Lets go an entrance that throws `size`.
+    mutating func start(throwing size: Float) {
+        thrown.start(gathered: size)
+        (since, thrownSize, struck) = (0, size, true)
     }
 
-    /// Moves on `dt` and returns the throw now, 0 to `SongPlan.lesserSize`.
+    /// Moves on `dt` and returns the throw now, 0 to the last's size.
     mutating func step(dt: Float, beat: Float) -> Float {
         since += dt / (beat * Float(Director.barBeats))
         return thrown.step(dt: dt, beat: beat)
@@ -205,39 +306,122 @@ struct DrumEntrance {
 }
 
 extension Director {
-    /// Answers the drums coming in (`DrumEntrance`) at the map's `position`, nil with none, on
-    /// `direction`'s release, the edge (`stepEdgeHold`) and the look. Not beside a burst nor
-    /// while a build prepares one (rule 8). Its lever is Entrance Answer whole: the budget
-    /// holds back answers in the quiet before the drums, which this ends.
-    @inline(never) mutating func stepDrumEntrance(
-        _ direction: inout Direction, _ features: LiveFeatures, at position: Double?,
-        _ base: TuningValues, _ dt: Float
+    /// Follows the plan's drums at the map's `position` (`DrumEntrance.follow`), first of the
+    /// frame, so a section's change of look on the entrance's beat already waits for it.
+    @inline(never) mutating func followDrums(
+        at position: Double?, base: TuningValues, beat: Float, dt: Float
     ) {
-        let lever = base.float(.entranceAnswer)
+        let span = Double(DrumEntrance.clearBeats * beat)
+        let bar = Double(Float(Self.barBeats) * beat)
+        entranceAnswer.kit.follow(
+            plan?.kits, at: position, isOn: base.float(.entranceAnswer) > 0,
+            most: DrumEntrance.most(character.traits), beat: beat, dt: dt
+        ) { [plan] entrance in
+            entrance.long >= DrumEntrance.lookLong
+                || plan?.sectionLook(from: entrance.seconds - span, to: entrance.seconds + bar)
+                    != nil
+        }
+    }
+
+    /// Starts the answer to the drums coming in (`DrumEntrance`), crossed on the map or heard
+    /// in `features`, before the drums' own answers, so the first kick is already whole. Not
+    /// beside a burst nor while a build prepares one (rule 8). Its lever is Entrance Answer
+    /// whole: the budget holds back answers in the quiet before the drums, which this ends.
+    @inline(never) mutating func startDrums(
+        _ direction: inout Direction, _ features: LiveFeatures, _ base: TuningValues, _ dt: Float
+    ) {
         let beat = clock.beatSeconds
-        let planned = position == nil ? nil : plan?.kits
         let heard = entranceAnswer.kit.hear(
             features.isTapped ? features.drums : .none, trackSeconds: trackSeconds, beat: beat,
             dt: isIdle ? 0 : dt)
-        let crossed = entranceAnswer.kit.crossed(planned ?? [], at: position)
-        guard lever > 0 else { return }
-        if let entered = planned == nil ? heard : crossed, entranceAnswer.kit.isFree, !isIdle,
+        let lever = base.float(.entranceAnswer)
+        let kit = entranceAnswer.kit
+        if lever > 0, let entered = kit.isPlanned ? kit.crossing : heard, kit.isFree, !isIdle,
             !holdsCadence(direction)
         {
-            entranceAnswer.kit.start(size: entered.size)
-            let changes =
-                entered.size >= DrumEntrance.lookSize && !holdsLook && !takenOver
-                && changeLook(.section, over: 2 * beat, base: base)
+            let size = DrumEntrance.most(character.traits) * entered.size
+            entranceAnswer.kit.start(throwing: size)
+            swellAim = max(swellAim, lever * size * base.float(.arrivalSwell))
+            let changes = changeForDrums(entered, base: base)
             note(
                 String(
-                    format: "drums in after %.0f bars, size %.2f%@", entered.away, entered.size,
-                    changes ? ", a new look" : ""))
+                    format: "drums in after %.0f bars, %.0f s, throw %.2f%@", entered.away,
+                    entered.awaySeconds, size, changes ? ", a new look" : ""))
+        } else if let owed = kit.owed, kit.crossing != nil || !kit.holdsLook {
+            // The entrance the section's look waited for didn't answer.
+            changeOwed(owed, over: 2 * Float(Self.barBeats) * beat, base: base, quick: false)
         }
-        let thrown = entranceAnswer.kit.step(dt: dt, beat: beat)
+        let whole = lever * entranceAnswer.kit.full * (1 - shown.calm)
+        guard whole > 0 else { return }
+        direction.kick = max(
+            direction.kick, whole * DrumEntrance.kickFloor * entranceAnswer.kit.thrownSize)
+    }
+
+    /// The change of look on the drums' beat: the look of the section whose change waited for
+    /// it or comes within the bar, else after long enough away a new one. False where the look
+    /// showing is too young or hidden.
+    private mutating func changeForDrums(
+        _ entered: DrumEntrance.Entrance, base: TuningValues
+    ) -> Bool {
+        let beat = clock.beatSeconds
+        let seconds = DrumEntrance.lookBeats * beat
+        let coming =
+            entranceAnswer.kit.isPlanned
+            ? plan?.sectionLook(
+                from: entered.seconds, to: entered.seconds + Double(Float(Self.barBeats) * beat))
+            : nil
+        if let index = entranceAnswer.kit.owed ?? coming {
+            return changeOwed(index, over: seconds, base: base, quick: true)
+        }
+        guard entered.long >= DrumEntrance.lookLong, sinceLook >= Self.shapeFloorBeats * beat,
+            !takenOver
+        else { return false }
+        return changeLook(.section, over: seconds, base: base, quick: true)
+    }
+
+    /// Changes to section `index`'s look over `seconds` and keeps it as the section's, where the
+    /// look showing is old enough and nothing hides it.
+    @discardableResult private mutating func changeOwed(
+        _ index: Int, over seconds: Float, base: TuningValues, quick: Bool
+    ) -> Bool {
+        entranceAnswer.kit.owed = nil
+        let changed =
+            sinceLook >= Self.shapeFloorBeats * clock.beatSeconds
+            && changeSectionLook(
+                index, over: seconds, base: base, hidden: takenOver, quick: quick)
+        recall.record(looks.look, of: index)
+        return changed
+    }
+
+    /// The drums' entrance on `direction`: its throw on the release, and before it the body
+    /// dimmed as it draws in (`stepRise`), both given way to a takeover.
+    @inline(never) mutating func stepDrumEntrance(
+        _ direction: inout Direction, _ base: TuningValues, _ dt: Float
+    ) {
+        let kit = entranceAnswer.kit
+        let thrown = entranceAnswer.kit.step(dt: dt, beat: clock.beatSeconds)
+        guard thrown > 0 || kit.lead.value > 0 else { return }
+        let lever = base.float(.entranceAnswer)
+        let open = 1 - min(max(direction.look.shape.takeover, 0), 1)
+        direction.light *= 1 - lever * open * DrumEntrance.leadDim * kit.lead.value
         guard thrown > 0 else { return }
-        direction.letOut(
-            lever * base.float(.buildRelease) * thrown
-                * (1 - min(max(direction.look.shape.takeover, 0), 1)))
+        direction.letOut(lever * base.float(.buildRelease) * thrown * open)
+    }
+
+    /// The entrance's flash on `direction`, after the drums' verbs and the budget: one chain
+    /// from the kick's place, which stands for the first kick's own. None with Flash Travel at
+    /// 0 or on calm music, whose level is 0.
+    @inline(never) mutating func flashDrums(_ direction: inout Direction, _ base: TuningValues) {
+        let lever = base.float(.entranceAnswer)
+        guard lever > 0, entranceAnswer.kit.flashes, direction.flash.level > 0 else { return }
+        if entranceAnswer.kit.struck {
+            direction.flash.fromSnare = false
+            direction.flash.size = max(
+                direction.flash.size,
+                lever * entranceAnswer.kit.thrownSize * (1 - min(max(heldShare(direction), 0), 1)))
+        } else if !direction.flash.fromSnare {
+            direction.flash.size = 0
+        }
     }
 
     /// Whether the plan's drums come in within a bar of `seconds`, whose release then answers

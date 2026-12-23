@@ -103,3 +103,26 @@ away changes the look, where the one showing is old enough. A layer return's lig
 the bar gives way to it, so one answer owns the beat. It waits out a burst's 8 beats and a build.
 No burst and no camera move. Its lever is Entrance Answer whole, not the budget's share, which is
 low in the quiet it ends. The numbers are guesses.
+
+## Amendment, 2026-12-23: the drums coming in are unmistakable (round 12)
+
+The owner, on Chubrub at 0:50: "missed the mini drop when drums come in". The entrance had fired.
+On generated music, 87.5 and 128 BPM, 4, 8 and 16 bars away, it threw 0.24, 0.36 and 0.6; the
+look took 10 to 14.5 s, on a section's start from the section's change, elsewhere from the
+entrance's own, which Look Ease's floor and the style's relay lengthened; and the budget held the
+flash's light at a tenth.
+
+- **One look change.** No other change starts in the 9 beats before an entrance that will change
+  the look; a section's that comes due is owed to it, and is made on the drums' beat over 2
+  beats, from the section's own stream. An entrance that gives way to a burst leaves the section
+  its slow change. `changeLook`'s `quick` now keeps the relay out.
+- **The throw** is 0.7 to 1 of its most, 0.6 of a drop's, or 0.9 where hardness times drops is
+  high. How long the drums were away counts by the bars (4 to 16) or the seconds (7 to 24),
+  whichever is more, and 2 or 3 bars are enough where they last 7 s.
+- **Before it**, with the map, the body draws in through the build's rise and dims by up to a
+  third over 4 beats, and lets go on the beat.
+- **On it** one flash runs from the kick's place, standing for the first kick's; the arrival's
+  swell rises; and the drums and the light on them are whole in the budget for 2 bars, then ease
+  back over 2. A slow build's hold on the swimmers, rifts and hue stays as it is.
+
+It is still no burst and no camera move. The numbers are guesses.

@@ -18,8 +18,9 @@ extension Direction {
 
 extension Director {
     /// The build's rise on `direction` (ADR 0325): Build Rise times the square root of how far
-    /// into a build the flock is, the director's own build or the lead-in's from a drop
-    /// reading, whichever is more, so it grows bar by bar toward the drop and is over half its
+    /// into a build the flock is, the director's own build, the lead-in's from a drop
+    /// reading or the drums' about to come in (`DrumEntrance`), whichever is more, so it
+    /// grows bar by bar toward the drop and is over half its
     /// end a third of the way in, where the build itself was under a fifth. Times one less the
     /// calm, so a long "build" on a calm track does next to nothing (rule 6), and given way to
     /// what holds the flock, so a drop's move lets it go at the hit. It eases in over a beat,
@@ -31,7 +32,9 @@ extension Director {
     /// release, `BuildRelease`.
     mutating func stepRise(_ direction: inout Direction, base: TuningValues, dt: Float, beat: Float)
     {
-        let built = max(build.value, leadIn.build.value)
+        let gathered = entranceAnswer.kit.lead.value * DrumEntrance.leadBuild
+        let built = max(
+            build.value, leadIn.build.value, gathered * base.float(.entranceAnswer))
         let rising = base.float(.buildRise) * built.squareRoot() * (1 - shown.calm)
         let held = heldShare(direction, field: 1 - Self.underField)
         rise.target = rising * (1 - min(max(held, 0), 1))

@@ -2130,6 +2130,8 @@ particles). Ed Rush & Optical "Chubrub" 0:50: "missed the mini drop when drums c
 drums' entrance (ADR 0479) had fired at 49.2 s: the release still read 0.18 and the edge hold
 0.89 a second later. But the look change on that bar eased over 17 s, and the picture is a big
 faint shell seen close, so nothing marked the moment. It has to be far larger, not heard better.
+Built: 2026-12-23, a larger `DrumEntrance` with the look change its own (ADR 0479's amendment);
+unjudged on the owner's track.
 
 **The owner's snapshot, round 11** (2026-12-22 21:21, one note, marked reviewed, at f4a5e193, 2M
 particles). Vapourspace "Rays" 1:14: "the flashes of chain light effect still show up like a

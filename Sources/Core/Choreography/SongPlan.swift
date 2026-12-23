@@ -441,6 +441,15 @@ package struct SongPlan {
         sectionStarts.contains { abs($0 - seconds) <= self.seconds(ofBeats: 0.5) }
     }
 
+    /// The section whose look changes from `from` up to `to`, the last such, nil with none; not
+    /// the track's first, nor one a drop opens, whose look is the drop's.
+    func sectionLook(from: Double, to: Double) -> Int? {
+        let times = sectionLooks ?? sectionStarts
+        return times.indices.last {
+            $0 > 0 && times[$0] >= from && times[$0] < to && !opensWithDrop($0)
+        }
+    }
+
     /// Whether a section starts after `seconds` and within `span` seconds of it.
     func sectionStarts(after seconds: Double, within span: Double) -> Bool {
         sectionStarts.contains { $0 > seconds && $0 - seconds <= span }
