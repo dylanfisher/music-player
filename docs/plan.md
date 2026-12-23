@@ -1649,11 +1649,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
      intensity over 0.6, so loud music with no beat at all is 29% of what was played. One steady
      tempo over the whole track is what `BeatGrid.find` asks for; most have about 3 low peaks a
      second, so there are beats to find.
-     **Built (2026-12-23, ADR 0529), on generated music only:** `BeatTracker` finds the beat a
-     stretch at a time, with bars and phrases where the accents are sure, and every reader asks
-     `SongMap.beat`, so such a track has drops, phrases and bar-line cuts as one with a grid.
-     Left: a count of the maps that gain spans, a listen on real ones, and grids kept over a
-     drifting drummer, whose beats end up half a beat off (a grid still goes first).
+     **Built (2026-12-23, ADR 0529):** `BeatTracker` finds the beat a stretch at a time, with
+     bars and phrases where the accents are sure, and every reader asks `SongMap.beat`, so such
+     a track has drops, phrases and bar-line cuts as one with a grid. Checked on five real
+     tracks by their onsets, not by ear: beats and bars over all of Billie Jean, 96% of Another
+     Brick in the Wall and 18% of Black Dog (its 8ths; the rest is too loose to tell from
+     chance), none on Emahoy's rubato piano, One More Time's grid as it was. Left: a count of
+     the maps that gain spans, a listen on real ones, and felt grids kept over a drifting
+     drummer, whose beats end up half a beat off (a felt grid still goes first).
 7. **A flock at its transition: Local Order, the test scenes and the alignment** (asked for by
    the owner, 2026-12-19: what is the cheapest way to more emergent behaviour, then "go ahead and
    add this to plan"). Almost every lever is one number for the whole flock, so the flock is in

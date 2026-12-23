@@ -5,12 +5,15 @@ package struct TrackBeat {
     package let grid: BeatGrid?
     /// Nil where there is a grid, which goes first.
     package let spans: BeatSpans?
-    /// The bars on the grid at the track's tempo, which go before the spans' own.
+    /// The bars on the grid at the track's tempo; nil where there are spans that don't keep
+    /// that grid, whose own bars are the ones on the beat.
     package let bars: DeepMap.Bars?
 
     init(grid: BeatGrid?, spans: BeatSpans?, bars: DeepMap.Bars? = nil) {
-        (self.grid, self.bars) = (grid, bars)
-        self.spans = grid == nil ? spans : nil
+        self.grid = grid
+        let spans = grid == nil ? spans : nil
+        self.spans = spans
+        self.bars = bars.flatMap { bars in spans?.keep(bars.grid) ?? true ? bars : nil }
     }
 
     package var isKnown: Bool { grid != nil || spans != nil }

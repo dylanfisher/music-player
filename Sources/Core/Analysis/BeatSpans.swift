@@ -188,6 +188,11 @@ package struct BeatSpans: Sendable, Equatable, Codable {
             && abs(spans[index].beatSeconds / last.beatSeconds - 1) < BeatTracker.tempoStep
     }
 
+    /// Whether every span's beats are on `grid`'s.
+    func keep(_ grid: BeatGrid) -> Bool {
+        spans.allSatisfy { grid.isOnBeat($0.firstSeconds) && grid.isOnBeat($0.lastSeconds) }
+    }
+
     /// Span `index` as a grid.
     package func grid(_ index: Int) -> BeatGrid {
         let span = spans[index]

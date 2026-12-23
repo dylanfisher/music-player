@@ -18,7 +18,7 @@ extension SongAudio {
     var stretches: [BeatTracker.Stretch] {
         let builder = SongMapBuilder(rateHz: Self.rateHz)
         samples.withUnsafeBufferPointer { builder.add($0) }
-        return builder.stretches(on: nil, durationSeconds: seconds)
+        return builder.stretches(on: nil, durationSeconds: seconds).stretches
     }
 
     /// The beat of the samples, as the mapper finds it: the felt grid, the tempo's grid and

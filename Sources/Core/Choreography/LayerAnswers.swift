@@ -86,7 +86,7 @@ struct LayerAnswers {
 
         init(events: LayerEvents, plan: SongPlan) {
             let map = plan.map
-            beat = map.deep?.bars?.grid.beatSeconds ?? map.beat.beatSeconds ?? 0.5
+            beat = map.beat.bars?.grid.beatSeconds ?? map.beat.beatSeconds ?? 0.5
             bar = beat * Double(map.beat.beatsPerBar)
             var dropouts: [Span] = []
             var returns: [Return] = []

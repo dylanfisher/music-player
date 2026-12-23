@@ -446,27 +446,46 @@ extension BeatTracker {
 }
 
 extension BeatTracker {
+    /// The stretches found in a track, and whether they lie on its tempo's grid.
+    struct Reading {
+        var stretches: [Stretch] = []
+        var isOnGrid = false
+    }
+
     /// The stretches of beats in a track's low and mid flux, one value a hop from
-    /// `firstSeconds`, inside its `durationSeconds`. Where one tempo's `grid` already fits the
-    /// two together, the parts of it the onsets bear out.
+    /// `firstSeconds`, inside its `durationSeconds`. One tempo's `grid` can fit the two bands
+    /// together and still drift off a drummer, so its beats are taken only where they stay on
+    /// the ones the onsets bear out, over as much of the track as the beats found without it.
     static func stretches(
         lowFlux: [Float], midFlux: [Float], firstSeconds: Double, hopSeconds: Double,
         durationSeconds: Double, grid: BeatGrid?
-    ) -> [Stretch] {
+    ) -> Reading {
         let onsets = onsets(
             low: BeatGrid.peaks(lowFlux, firstSeconds: firstSeconds, hopSeconds: hopSeconds),
             mid: BeatGrid.peaks(midFlux, firstSeconds: firstSeconds, hopSeconds: hopSeconds))
-        guard onsets.count >= leastBeats / 2 else { return [] }
-        let beats =
-            grid.map { grid in (0..<grid.count).map(grid.seconds(ofBeat:)) }
-            ?? track(
-                onsets, path: tempoPath(onsets, durationSeconds: durationSeconds),
-                durationSeconds: durationSeconds)
-        return stretches(beats, onsets).compactMap { stretch in
-            var stretch = stretch
-            stretch.beats.removeAll { $0 < 0 || $0 > durationSeconds }
-            return stretch.beats.count >= windowBeats ? stretch : nil
+        guard onsets.count >= leastBeats / 2 else { return Reading() }
+        func borneOut(_ beats: [Double]) -> [Stretch] {
+            stretches(beats, onsets).compactMap { stretch in
+                var stretch = stretch
+                stretch.beats.removeAll { $0 < 0 || $0 > durationSeconds }
+                return stretch.beats.count >= windowBeats ? stretch : nil
+            }
         }
+        let free = borneOut(
+            track(
+                onsets, path: tempoPath(onsets, durationSeconds: durationSeconds),
+                durationSeconds: durationSeconds))
+        guard let grid else { return Reading(stretches: free) }
+        let gridded = borneOut((0..<grid.count).map(grid.seconds(ofBeat:)))
+        func covered(_ stretches: [Stretch]) -> Double {
+            stretches.reduce(0) { $0 + $1.beats.last! - $1.beats[0] }
+        }
+        // A stretch's ends move by a few beats with the lines that reach them.
+        let slack = Double(windowBeats) * grid.beatSeconds
+        let isOnGrid =
+            !gridded.isEmpty && covered(gridded) + slack >= covered(free)
+            && gridded.allSatisfy { $0.beats.allSatisfy(grid.isOnBeat) }
+        return Reading(stretches: isOnGrid ? gridded : free, isOnGrid: isOnGrid)
     }
 
     /// `stretches` as spans, with `bars`, each stretch's, counted from its first beat.

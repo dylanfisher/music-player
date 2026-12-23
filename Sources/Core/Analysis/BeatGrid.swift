@@ -63,6 +63,12 @@ package struct BeatGrid: Sendable, Equatable, Codable {
         return grid.count > 0 ? grid : nil
     }
 
+    /// Whether `seconds` is on a beat of the grid's, before its first and past its last too.
+    func isOnBeat(_ seconds: Double) -> Bool {
+        let place = (seconds - firstSeconds) / beatSeconds
+        return abs(place - place.rounded()) < Self.matchShare
+    }
+
     /// The beat nearest `seconds`, within the grid.
     package func nearestBeat(to seconds: Double) -> Int {
         min(max(Int(((seconds - firstSeconds) / beatSeconds).rounded()), 0), count - 1)

@@ -251,6 +251,59 @@ import Testing
         }
     }
 
+    /// A 2-step beat, its kick too sparse for a felt grid, whose drummer wanders: one tempo fits
+    /// its low and mid peaks together yet drifts off them. The beats are the ones played, all
+    /// through, and the bars are on those beats, not on that tempo's.
+    @Test func aDriftingGridGivesWayToTheBeatsPlayed() throws {
+        let truth = Self.beats(from: 0.2, to: 150) { 118 * (1 + 0.004 * sin($0 / 20)) }
+        var audio = SongAudio(seconds: 150)
+        let roots = [220.0, 174.6, 261.6, 196]
+        for (index, beat) in truth.dropLast().enumerated() {
+            let length = truth[index + 1] - beat
+            switch index % 4 {
+            case 0: audio.kick(at: beat, gain: 0.6)
+            case 2: audio.kick(at: beat + length / 2, gain: 0.45)
+            default: audio.snare(at: beat, gain: 0.35)
+            }
+            audio.hat(at: beat + length / 2, gain: 0.08)
+            if index % 4 == 0, index + 4 < truth.count {
+                for ratio in [1, 1.26, 1.5] {
+                    audio.tone(
+                        roots[index / 4 % 4] * ratio, from: beat, to: truth[index + 4], gain: 0.06)
+                }
+            }
+        }
+        let found = audio.beats
+        try #require(found.felt == nil)
+        let tempo = try #require(found.tempo)
+        let map = audio.map
+        let errors = Self.errors(map.beatSpans, truth)
+        #expect(errors.count >= truth.count * 95 / 100 && errors.last! <= 25, "\(errors.last!)")
+        #expect(!map.beatSpans!.keep(tempo))
+        #expect(!map.beat.everyBars.isEmpty)
+        for bars in map.beat.everyBars {
+            let downbeat = bars.grid.seconds(ofBeat: bars.firstDownbeat)
+            let played = truth.indices.min { abs(truth[$0] - downbeat) < abs(truth[$1] - downbeat) }
+            #expect(played! % 4 == 0 && abs(truth[played!] - downbeat) < 0.025, "\(downbeat)")
+        }
+    }
+
+    /// The bars on the tempo's grid are the track's only where its spans are on that grid.
+    @Test func barsOffTheSpansBeatsArentTheTracks() {
+        let grid = BeatGrid(firstSeconds: 0, beatSeconds: 0.5, count: 200, confidence: 0.4)
+        let bars = DeepMap.Bars(
+            grid: grid, beatsPerBar: 4, firstDownbeat: 0, meterConfidence: 1,
+            downbeatConfidence: 0.9, phraseBars: 8, phraseFirstBar: 0, phraseConfidence: 0.5,
+            doubledByMids: 0, halfTimeFeel: 0)
+        func beat(_ beatSeconds: Double) -> TrackBeat {
+            let span = BeatSpans.Span(firstSeconds: 0, beatSeconds: beatSeconds, count: 180)
+            return TrackBeat(
+                grid: nil, spans: BeatSpans(spans: [span], confidence: 0.8), bars: bars)
+        }
+        #expect(beat(0.5).bars == bars && beat(0.5005).bars == nil)
+        #expect(TrackBeat(grid: grid, spans: nil, bars: bars).bars == bars)
+    }
+
     /// A song at 100 BPM whose tempo swings 5% either way, too far for one grid: 24 bars, 8
     /// without drums, and 32 with a bass, the chord changing each bar.
     static let song: (map: SongMap, beats: [Double], drop: Double) = {

@@ -170,8 +170,8 @@ final class SongMapBuilder {
     }
 
     /// The beats of the samples added where no one grid fits their low band, a stretch at a
-    /// time; on `grid`, the low and mid bands' together, where they have one.
-    func stretches(on grid: BeatGrid?, durationSeconds: Double) -> [BeatTracker.Stretch] {
+    /// time; on `grid`, the low and mid bands' together, where the onsets bear it out.
+    func stretches(on grid: BeatGrid?, durationSeconds: Double) -> BeatTracker.Reading {
         BeatTracker.stretches(
             lowFlux: deep.lowFlux, midFlux: deep.midFlux, firstSeconds: deep.firstHopSeconds,
             hopSeconds: deep.hopSeconds, durationSeconds: durationSeconds, grid: grid)
@@ -249,9 +249,11 @@ final class SongMapBuilder {
         let beats = found.felt?.ending(by: durationSeconds)
         let calm = SongCharacter.calm(level: level, low: low, onsetRate: onsetRate)
         // A grid goes first, and calm music has no pulse on purpose (ADR 0301).
-        let stretches =
+        let reading =
             beats == nil && calm < BeatSpans.mostCalm
-            ? stretches(on: found.tempo, durationSeconds: durationSeconds) : []
+            ? self.stretches(on: found.tempo, durationSeconds: durationSeconds)
+            : BeatTracker.Reading()
+        let stretches = reading.stretches
         let spans = BeatTracker.spans(stretches, bars: stretches.map { _ in nil })
         let beat = TrackBeat(grid: beats, spans: spans)
         let sectionsFrom = { (extra: [Double], confirmed: [Double]) in
@@ -290,7 +292,11 @@ final class SongMapBuilder {
         first(firstPart)
         deep.chroma = chroma
         deep.bands = bandMeans
-        let tempoGrid = found.tempo?.ending(by: durationSeconds)
+        // The bars are read on the beats the map keeps, the stretches' own where they leave the
+        // tempo's grid.
+        let tempoGrid =
+            stretches.isEmpty || reading.isOnGrid
+            ? found.tempo?.ending(by: durationSeconds) : nil
         let barred = BeatTracker.spans(
             stretches,
             bars: tempoGrid == nil
