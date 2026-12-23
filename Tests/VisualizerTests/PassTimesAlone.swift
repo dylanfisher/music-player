@@ -7,7 +7,7 @@ import Testing
 @testable import Visualizer
 
 /// The passes' times from the counters (`PassCounters`): a small frame's add up to it.
-@Suite(.serialized, .largeStack) struct PassTimesTests {
+@Suite(.serialized, .largeStack) struct PassTimesAlone {
     /// Draws `frames` frames of `state` into `target`, one counted after each plain one, and
     /// hands `each` the plain frame's GPU seconds, the counted one's, and its passes.
     static func alternate(
@@ -108,7 +108,7 @@ struct PassTablePerfTests {
                 var passes: [String: [Double]] = [:]
                 var order: [String] = []
                 var index = 0
-                try PassTimesTests.alternate(
+                try PassTimesAlone.alternate(
                     renderer, state: state, source: source, into: target, headroom: headroom,
                     frames: FlockPerfTests.frames / 2 + 10, counters: counters
                 ) { a, b, read in
