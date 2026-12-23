@@ -406,12 +406,13 @@ extension BeatTracker {
     }
 
     /// `beats` as straight pieces, each ending where the next starts: from each one's first
-    /// beat, as far as every beat between lies within `spanFitSeconds` of the line.
+    /// beat, as far as every beat between lies within `spanFitSeconds` of the line, and at
+    /// least two beats, which a beat on its own out of place can bend further.
     static func spans(_ beats: [Double]) -> [BeatSpans.Span] {
         var spans: [BeatSpans.Span] = []
         var from = 0
         while from < beats.count - 1 {
-            var to = from + 1
+            var to = min(from + 2, beats.count - 1)
             while to + 1 < beats.count {
                 let step = (beats[to + 1] - beats[from]) / Double(to + 1 - from)
                 let fits = (from...to).allSatisfy {
@@ -421,7 +422,7 @@ extension BeatTracker {
                 to += 1
             }
             // A last piece of one beat would be no span.
-            if to == beats.count - 2 { to -= 1 }
+            if to == beats.count - 2 { to += to - from > 2 ? -1 : 1 }
             let isLast = to == beats.count - 1
             spans.append(
                 BeatSpans.Span(

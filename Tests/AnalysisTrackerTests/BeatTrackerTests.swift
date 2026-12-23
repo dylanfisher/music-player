@@ -172,6 +172,20 @@ import Testing
         #expect(abs(beats.count - onsets.count) <= 1, "\(beats.count) of \(onsets.count)")
     }
 
+    /// Beats that bend at each place in turn are all in spans of two or more, as a map holds
+    /// them. Fails if a span may be the one beat before a bend.
+    @Test(arguments: 3...12) func aBentBeatIsNoSpanOfItsOwn(count: Int) {
+        for bend in 1..<count {
+            for off in [-0.05, 0.05] {
+                let beats = (0..<count).map { Double($0) * 0.5 + ($0 >= bend ? off : 0) }
+                let spans = BeatTracker.spans(beats)
+                #expect(spans.allSatisfy { $0.count >= 2 }, "\(bend): \(spans)")
+                #expect(spans.reduce(0) { $0 + $1.count } == count)
+                #expect(BeatSpans(spans: spans, confidence: 1).fits(durationSeconds: 10))
+            }
+        }
+    }
+
     /// A song at 100 BPM whose tempo swings 5% either way, too far for one grid: 24 bars, 8
     /// without drums, and 32 with a bass, the chord changing each bar.
     static let song: (map: SongMap, beats: [Double], drop: Double) = {
