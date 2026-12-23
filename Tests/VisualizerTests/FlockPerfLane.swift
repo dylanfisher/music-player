@@ -106,6 +106,13 @@ enum FlockPerfLane {
             // A drop's compression, framed off center, the flock's reach counted every frame.
             renderer.director.dropMoves.drawAim(
                 for: SongPlan.Event(kind: .drop(rank: 1), seconds: 0, section: 0, size: 1))
+        case "cannon", "hardforms":
+            // A cannon through the rings (ADR 0511) and hard forms on the sphere (ADR 0514),
+            // kept up by `hold`; nothing that takes the whole flock, which lets either go.
+            let formation: Formation = state == "cannon" ? .rings : .sphere
+            renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+            renderer.tuning[.macroEvents] = 0
+            renderer.tuning[.fieldTakeovers] = 0
         default:
             break
         }
@@ -165,10 +172,15 @@ enum FlockPerfLane {
     }
 
     /// For a compression, the drop's hold started again each frame from the weight it has, so
-    /// it gathers once and then holds, where the director's lets go after two bars.
+    /// it gathers once and then holds, where the director's lets go after two bars. For a cannon
+    /// and hard forms, a showing drawn whenever none is up.
     static func hold(_ state: String, on renderer: FlockRenderer) {
-        guard state == "compress" else { return }
-        _ = renderer.director.macro.compress()
+        switch state {
+        case "compress": _ = renderer.director.macro.compress()
+        case "cannon": renderer.director.cannon.always = true
+        case "hardforms": renderer.director.hardForms.always = true
+        default: break
+        }
     }
 
     // MARK: The steer pass's features
@@ -200,6 +212,8 @@ enum FlockPerfLane {
         ("kickwaves", { $0.kickWaves = FlockWaveShaders.uniform([]) }),
         ("thump", { ($0.kick.y, $0.kick.z) = (0, 0) }),
         ("snare", { $0.snare = .zero }),
+        ("kickthrow", { $0.kickThrow = .zero }),
+        ("hits", { ($0.notes, $0.snare) = ((.zero, .zero, .zero, .zero), .zero) }),
         ("rise", { $0.pulse = .zero }),
         ("release", { $0.release = .zero }),
         ("hat", { $0.hat = .zero }),

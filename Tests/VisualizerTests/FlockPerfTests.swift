@@ -16,8 +16,8 @@ import Testing
 /// `VISUALIZER_PERF_MATRIX=lane` runs the performance lane's matrix (`FlockPerfLane`) in place
 /// of the default one. `VISUALIZER_PERF_COUNTS`, `VISUALIZER_PERF_SIZES` (as 1920x1080) and
 /// `VISUALIZER_PERF_STATES` (hard, calm, burst, takeover, lightning, macro, and in the lane
-/// shape and landscape) narrow either, comma-separated; a state with `+busy` on it, such as
-/// `sphere+busy`, plays a snare, notes, a hat and a kick in every frame too, in no matrix and no
+/// shape and landscape; by name only, cannon and hardforms) narrow either, comma-separated; a
+/// state with `+busy` on it, such as `sphere+busy`, plays a snare, notes, a hat and a kick in every frame too, in no matrix and no
 /// ratchet row. `VISUALIZER_PERF_FORMATION=<raw value>` (such as `torusKnot`) fixes the
 /// panel's formation, and `VISUALIZER_PERF_TUNE=<tune>=<value>,…` (such as `edgeBand=0`) sets
 /// panel values. `VISUALIZER_PERF_STEER_OFF` (`FlockPerfLane.steerFeatures`, `all`)
