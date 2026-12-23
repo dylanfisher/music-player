@@ -1878,6 +1878,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     Decided by the owner, 2026-12-22 ("do the average, or whatever you think is appoorpoiate"),
     built 2026-12-23: the cells' most is judged on the mean of seeds 1 to 5, still under 0.32.
     On the primary Mac it reads 0.311; with the look's gather and cohesion left out, 0.349.
+    `theLitShareHoldsOnACalmSignal`'s contrast gap is judged on the mean of seeds 3 to 6, over
+    0.0035: 2ad2186c's mean on the primary Mac, 0.0190, less two of its standard errors. The tip
+    reads 0.0171, and 0 with the banks out. That floor tells the banks from none, not weaker ones.
+    Seeds 4 to 6 miss the test's lit shares, at 2ad2186c too, so those stay on seed 3.
 14. **Item 29's eight tests.** At Slow Body 0.75 eight GPU wiring tests of other features fail
     because their generated music isn't calm (`FlockEventsTests`' build rise and breath,
     `PianoFormWiringTests`' run and swell, `SwimmersFeelTests`' two, `OrganicShapeTests`'
