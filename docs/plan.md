@@ -2276,6 +2276,10 @@ case spinning around in the circular shape), the light doesn't travel with the p
 effect is lost". A torus coming in from the cells, spinning, intensity 0.99, Flash Travel 1 with
 its level at 1, chain lightning at 0.71. The frame has cell-sized pink and green patches on the
 left, over the torus's outer side; a still can't show the second half. Entry 4r's chain builds it.
+Tried 2026-12-23 and not landed (branch `flash-arms-trial`): catching only near a kinked line
+between cells. The arms came out narrow but as scattered dots, with a tenth to a third of the
+light, since a cell holds only tens of particles at 2M. Next: a thin line drawn
+from each lit particle to the next along the arm, so an arm is a thread whatever the density.
 
 **The owner's snapshots, round 10** (2026-12-22 16:06 to 19:35, nine notes, all marked
 reviewed; the first at 872b871a, the rest at c203ec3c). 4M particles in the Breathe and
