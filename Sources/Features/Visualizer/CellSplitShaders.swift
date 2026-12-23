@@ -180,7 +180,6 @@ extension FlockRenderer {
         lanes.withUnsafeBytes {
             encoder.setBytes($0.baseAddress!, length: $0.count, index: CellSplitShaders.index)
         }
-        encoder.setComputePipelineState(pipelines.splitPipeline)
-        dispatch(encoder, pipelines.splitPipeline)
+        encodePass(.splitParticles, encoder)
     }
 }

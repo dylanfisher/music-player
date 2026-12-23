@@ -21,20 +21,6 @@ private let logger = moduleLogger()
 /// at `KickTravel.reach`. The field is made only while a travelling kick runs, and costs
 /// nothing otherwise.
 final class HitFronts {
-    /// The fronts' two compute pipelines, compiled with the rest in `FlockPipelines`, off the
-    /// main actor. Metal compute pipeline states are immutable once created.
-    struct Pipelines: @unchecked Sendable {
-        let entry: MTLComputePipelineState
-        let relax: MTLComputePipelineState
-
-        init(device: MTLDevice, library: MTLLibrary) throws {
-            entry = try device.makeComputePipelineState(
-                function: try FlockRenderer.function("hitFrontEntry", in: library))
-            relax = try device.makeComputePipelineState(
-                function: try FlockRenderer.function("hitFront", in: library))
-        }
-    }
-
     /// How many times its length a step into an empty cell costs the front: a gap a few cells
     /// wide is crossed, a hole as wide as the form is gone round.
     static let emptyCost: Float = 4
@@ -50,7 +36,7 @@ final class HitFronts {
     static let mostPasses = 10
 
     private let device: MTLDevice
-    private let pipelines: Pipelines
+    private let pipelines: FlockOptionalPipelines
     /// The field, two of them so a pass reads the last one's.
     private var fields: [MTLTexture] = []
     private var latest = 0
@@ -59,7 +45,7 @@ final class HitFronts {
     /// Whether the field holds nothing yet: its first pass starts both slots from nothing.
     private var isClear = true
 
-    init(device: MTLDevice, pipelines: Pipelines) throws {
+    init(device: MTLDevice, pipelines: FlockOptionalPipelines) throws {
         self.device = device
         self.pipelines = pipelines
         guard
@@ -120,7 +106,9 @@ final class HitFronts {
             let lane = SIMD4(aim, 1)
             if slot == 0 { step.ways.0 = lane } else { step.ways.1 = lane }
         }
-        guard let encoder = commands.makeComputeCommandEncoder() else { return false }
+        guard let entry = pipelines[.hitFrontEntry], let relax = pipelines[.hitFront],
+            let encoder = commands.makeComputeCommandEncoder()
+        else { return false }
         defer { encoder.endEncoding() }
         let cells = FlockRenderer.gridCells
         let group = MTLSize(width: 8, height: 8, depth: 4)
@@ -131,7 +119,7 @@ final class HitFronts {
         encoder.setTexture(atlas, index: 2)
         let starts = step.ways.0.w > 0 || step.ways.1.w > 0 || isClear
         if step.ways.0.w > 0 || step.ways.1.w > 0 {
-            encoder.setComputePipelineState(pipelines.entry)
+            encoder.setComputePipelineState(entry)
             encoder.setBytes(&step, length: MemoryLayout<Step>.stride, index: 1)
             encoder.dispatchThreadgroups(groups, threadsPerThreadgroup: group)
         }
@@ -140,7 +128,7 @@ final class HitFronts {
             if step.ways.1.w == 0 { step.ways.1.w = 2 }
             isClear = false
         }
-        encoder.setComputePipelineState(pipelines.relax)
+        encoder.setComputePipelineState(relax)
         for pass in 0..<max(passes, starts ? 1 : 0) {
             if pass == 1 {
                 step.ways.0.w = 0

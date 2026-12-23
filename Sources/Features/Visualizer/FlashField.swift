@@ -10,20 +10,6 @@ import simd
 /// one it was: any change to it, even a branch that never ran, moved the compiler's rounding
 /// (ADR 0378).
 final class FlashField {
-    /// The field's step and the particles' light, compiled with the swarm's off the main
-    /// actor. Metal compute pipeline states are immutable once created.
-    struct Pipelines: @unchecked Sendable {
-        let field: MTLComputePipelineState
-        let light: MTLComputePipelineState
-
-        init(device: MTLDevice, library: MTLLibrary) throws {
-            field = try device.makeComputePipelineState(
-                function: try FlockRenderer.function("flashField", in: library))
-            light = try device.makeComputePipelineState(
-                function: try FlockRenderer.function("flashParticles", in: library))
-        }
-    }
-
     /// How fast the flash crosses the grid, in cells a second: a body of about 40 cells across
     /// in under half a second from its core. At most a cell a step, as the waves (ADR 0259).
     static let cellsPerSecond: Float = 48
@@ -48,7 +34,7 @@ final class FlashField {
     static let stateIndices = (before: 9, after: 10, grid: 11, atlas: 3)
 
     private let device: MTLDevice
-    private let pipelines: Pipelines
+    private let pipelines: FlockOptionalPipelines
     /// Each cell's flash and its age, two of them so a step reads the last one's.
     private var states: [MTLTexture] = []
     private var latest = 0
@@ -86,7 +72,7 @@ final class FlashField {
     /// The flashes started, which draws each one's seed.
     var flashes: UInt32 = 0
 
-    init(device: MTLDevice, pipelines: Pipelines) throws {
+    init(device: MTLDevice, pipelines: FlockOptionalPipelines) throws {
         self.device = device
         self.pipelines = pipelines
         guard
@@ -153,13 +139,15 @@ final class FlashField {
         overAtlas: (MTLComputeCommandEncoder) -> Void,
         overParticles: (MTLComputeCommandEncoder, MTLComputePipelineState) -> Void
     ) {
-        guard steering.flash.y > 0, make(side: atlas.width), hold(flock) else { return }
+        guard steering.flash.y > 0, let field = pipelines[.flashField],
+            let light = pipelines[.flashParticles], make(side: atlas.width), hold(flock)
+        else { return }
         let seedOffset = seedSlot * Self.seedStride
         if steering.flash.z > 0 {
             densest.contents().storeBytes(of: 0, toByteOffset: seedOffset, as: UInt32.self)
         }
         let slots = Self.stateIndices
-        encoder.setComputePipelineState(pipelines.field)
+        encoder.setComputePipelineState(field)
         encoder.setTexture(atlas, index: slots.atlas)
         encoder.setTexture(states[latest], index: slots.before)
         encoder.setTexture(states[1 - latest], index: slots.after)
@@ -168,9 +156,9 @@ final class FlashField {
         overAtlas(encoder)
         latest = 1 - latest
         isClear = false
-        encoder.setComputePipelineState(pipelines.light)
+        encoder.setComputePipelineState(light)
         encoder.setBuffer(held, offset: 0, index: Self.heldIndex)
-        overParticles(encoder, pipelines.light)
+        overParticles(encoder, light)
     }
 
     /// Makes the particles' flashes for the flock with these `slots`, an identity each, if they
@@ -539,27 +527,22 @@ extension FlockRenderer {
             EdgePatchShaders.runs(steering) && BoundOutlineShaders.runs(steering)
             && !RiftPunchShaders.runs(steering) && !splitsBody
             && !CannonShaders.runs(direction?.cannon, steering)
+            && pipelines.optional[.edgeOutlineParticles] != nil
         if EdgePatchShaders.runs(steering) {
-            let edges =
-                together ? pipelines.edgeOutlinePipeline : pipelines.edgePatchPipeline
-            encoder.setComputePipelineState(edges)
-            dispatch(encoder, edges)
+            encodePass(together ? .edgeOutlineParticles : .edgePatchParticles, encoder)
         }
         if RiftPunchShaders.runs(steering) {
-            encoder.setComputePipelineState(pipelines.riftPipeline)
-            dispatch(encoder, pipelines.riftPipeline)
+            encodePass(.riftParticles, encoder)
         }
         encodeCellSplit(encoder, steering)
         encodeCannon(encoder, steering)
         if BoundOutlineShaders.runs(steering) && !together {
-            encoder.setComputePipelineState(pipelines.outlinePipeline)
-            dispatch(encoder, pipelines.outlinePipeline)
+            encodePass(.outlineParticles, encoder)
         }
         encodeRingSpread(encoder, steering)
         encodeFormVariety(encoder, steering)
         if FlockOneBodyShaders.relights(steering) {
-            encoder.setComputePipelineState(pipelines.formationLightPipeline)
-            dispatch(encoder, pipelines.formationLightPipeline)
+            encodePass(.lightFormations, encoder)
         }
         swarmGrid.flash.encode(
             encoder, steering, atlas: atlas, slots: slots, overAtlas: { dispatchOverAtlas($0) },

@@ -597,7 +597,9 @@ extension FlockRenderer {
         let edge = min((cameraFloor.reach ?? .infinity) * ReleaseShell.edge, uniforms.reach.x)
         uniforms.release = ReleaseShell.lane(
             direction?.release ?? 0, number: releases.count,
-            reach: direction?.releaseReach ?? 1, radius: edge)
+            reach: pipelines.optional[.releaseShellParticles] == nil
+                ? 1 : direction?.releaseReach ?? 1,
+            radius: edge)
         uniforms.lift = BuildRise.center(
             rise: direction?.rise ?? 0, release: direction?.release ?? 0, up: up,
             // The releases before this build's, so its gather keeps its strengths while the

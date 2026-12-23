@@ -297,7 +297,7 @@ final class FlockFrames: RenderBody {
                 .thinning(from: renderer.splatThinning, to: model.scale.splatThinning), at: now)
         }
         renderer.splatThinning = model.scale.splatThinning
-        model.drawNote = renderer.tileNote
+        model.drawNote = renderer.drawNote
         features = shaping.features(
             live: live, mode: tuning.choice(.audio, as: AudioMode.self),
             smoothingSeconds: tuning[.audioSmoothing], dt: Double(dt))

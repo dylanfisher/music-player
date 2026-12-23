@@ -89,9 +89,8 @@ extension FlockRenderer {
     /// are out.
     func encodeSwimmerStep(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         guard steering.swim.x > 0 else { return }
-        encoder.setComputePipelineState(pipelines.swimPipeline)
-        dispatch(
-            encoder, pipelines.swimPipeline,
+        encodePass(
+            .swimParticles, encoder,
             threads: PackedFlock.threads(share: steering.swim.x, of: Int(steering.grid.w)))
     }
 
@@ -99,8 +98,7 @@ extension FlockRenderer {
     /// the pass runs.
     func encodeRingSpread(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         guard RingSpread.runs(steering) else { return }
-        encoder.setComputePipelineState(pipelines.ringSpreadPipeline)
-        dispatch(encoder, pipelines.ringSpreadPipeline)
+        encodePass(.ringSpreadParticles, encoder)
     }
 
     /// The rings' and the lattice's variety (`FormVariety`) on the steer's encoder, its
@@ -112,7 +110,6 @@ extension FlockRenderer {
             encoder.setBytes(
                 $0.baseAddress!, length: $0.count, index: FormVariety.uniformsIndex)
         }
-        encoder.setComputePipelineState(pipelines.formVarietyPipeline)
-        dispatch(encoder, pipelines.formVarietyPipeline)
+        encodePass(.formVarietyParticles, encoder)
     }
 }

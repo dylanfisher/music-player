@@ -11,31 +11,8 @@ private let logger = moduleLogger()
 /// slime are per-cell kernels over the density the splat already made, and the species cost
 /// four more sums a cell in the splat, an atlas of their own, and a per-cell kernel over it.
 final class SwarmGrid {
-    /// The grid's two compute pipelines, compiled with the rest in `FlockPipelines`, off the
-    /// main actor. Metal compute pipeline states are immutable once created.
-    struct Pipelines: @unchecked Sendable {
-        let wave: MTLComputePipelineState
-        let speciesField: MTLComputePipelineState
-        let populationField: MTLComputePipelineState
-        let fronts: HitFronts.Pipelines
-        let flash: FlashField.Pipelines
-
-        init(device: MTLDevice, library: MTLLibrary) throws {
-            wave = try device.makeComputePipelineState(
-                function: try FlockRenderer.function("swarmField", in: library))
-            speciesField = try device.makeComputePipelineState(
-                function: try FlockRenderer.function("speciesField", in: library))
-            populationField = try device.makeComputePipelineState(
-                function: try FlockRenderer.function("populationField", in: library))
-            fronts = try HitFronts.Pipelines(device: device, library: library)
-            flash = try FlashField.Pipelines(device: device, library: library)
-        }
-    }
-
     private let device: MTLDevice
-    private let wavePipeline: MTLComputePipelineState
-    private let speciesFieldPipeline: MTLComputePipelineState
-    private let populationFieldPipeline: MTLComputePipelineState
+    private let pipelines: FlockOptionalPipelines
     /// Each cell's excitation, rest and slime, two of them so a step reads the last one's.
     private var states: [MTLTexture] = []
     private var latest = 0
@@ -55,19 +32,17 @@ final class SwarmGrid {
     /// The flash that travels (ADR 0460), a grid channel of its own.
     let flash: FlashField
 
-    init(device: MTLDevice, pipelines: Pipelines) throws {
+    init(device: MTLDevice, pipelines: FlockOptionalPipelines) throws {
         self.device = device
-        wavePipeline = pipelines.wave
-        speciesFieldPipeline = pipelines.speciesField
-        populationFieldPipeline = pipelines.populationField
+        self.pipelines = pipelines
         guard
             let densest = device.makeBuffer(
                 length: MemoryLayout<UInt32>.size, options: .storageModeShared)
         else { throw VisualizerError(description: "The GPU couldn't hold the strike's seed.") }
         self.densest = densest
-        fronts = try HitFronts(device: device, pipelines: pipelines.fronts)
+        fronts = try HitFronts(device: device, pipelines: pipelines)
         hold = SelfHeldField(device: device)
-        flash = try FlashField(device: device, pipelines: pipelines.flash)
+        flash = try FlashField(device: device, pipelines: pipelines)
     }
 
     /// Whether the waves' and slime's textures are made, the textures the species need if
@@ -123,11 +98,12 @@ final class SwarmGrid {
         setOrbs: (_ set: (UnsafeRawPointer, Int, Int) -> Void, _ index: Int) -> Void,
         dispatch: (MTLComputeCommandEncoder) -> Void
     ) {
+        guard let kernel = pipelines[.swarmField] else { return }
         uniforms.waveGrid.y = isClear ? 1 : 0
         // A strike's first step finds its densest cell from nothing; nothing reads it until
         // then, the step after the last strike's.
         if uniforms.lightning.w > 0 { densest.contents().storeBytes(of: 0, as: UInt32.self) }
-        encoder.setComputePipelineState(wavePipeline)
+        encoder.setComputePipelineState(kernel)
         encoder.setTexture(atlas, index: 0)
         encoder.setTexture(states[latest], index: 1)
         encoder.setTexture(states[1 - latest], index: 2)
@@ -146,8 +122,10 @@ final class SwarmGrid {
         _ encoder: MTLComputeCommandEncoder, uniforms: inout FlockUniforms,
         dispatch: (MTLComputeCommandEncoder) -> Void
     ) {
-        encoder.setComputePipelineState(
-            uniforms.population.x > 0 ? populationFieldPipeline : speciesFieldPipeline)
+        guard
+            let kernel = pipelines[uniforms.population.x > 0 ? .populationField : .speciesField]
+        else { return }
+        encoder.setComputePipelineState(kernel)
         encoder.setTexture(speciesAtlas, index: 0)
         encoder.setTexture(speciesForces, index: 1)
         encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
@@ -248,6 +226,7 @@ extension FlockRenderer {
     /// the effects whose weight is above 0; a failure to make a texture is logged and the
     /// effect is off for the step.
     func encodeSwarmGrids(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
+        if !pipelines.optional.failed.isEmpty { dropUnbuiltGrids(&uniforms) }
         let side = Self.gridCells * Self.atlasColumns
         if uniforms.wave.x > 0 || uniforms.wave.z > 0 || uniforms.lightning.x > 0 {
             if swarmGrid.makeWaves(side: side) {

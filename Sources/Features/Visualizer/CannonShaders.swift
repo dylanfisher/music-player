@@ -260,7 +260,6 @@ extension FlockRenderer {
         lanes.withUnsafeBytes {
             encoder.setBytes($0.baseAddress!, length: $0.count, index: CannonShaders.index)
         }
-        encoder.setComputePipelineState(pipelines.cannonPipeline)
-        dispatch(encoder, pipelines.cannonPipeline)
+        encodePass(.cannonParticles, encoder)
     }
 }

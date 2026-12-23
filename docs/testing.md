@@ -21,12 +21,13 @@ old picture exactly). The owner approved this on 2026-12-12.
 ## Shaders on an Intel Mac
 
 A shader that builds on Apple GPUs can fail on Intel graphics, or hang the compiler, on some tries
-and not others, and one kernel that doesn't build can keep the visualizer from starting. After a
-change to a shader, `./scripts/shader-check mbp2015` builds every pipeline the app makes on such a
-Mac three times over, the lean steer kernels (ADR 0505) once, and names each that fails, hangs or
-takes over 10 s. It takes over an hour and isn't part of `./scripts/check`. A new vertex or
-fragment function, or a library of its own, needs its line in `ShaderList`; kernels in
-`FlockShaders.source` are found by themselves.
+and not others, and one kernel the flock can't go without that doesn't build keeps the visualizer
+from starting; one that a single effect needs (`FlockOptionalKernel`) turns that effect off,
+logged and named in the stats line. After a change to a shader, `./scripts/shader-check mbp2015`
+builds every pipeline the app makes on such a Mac three times over, the lean steer kernels (ADR
+0505) once, and names each that fails, hangs or takes over 10 s. It takes over an hour and isn't
+part of `./scripts/check`. A new vertex or fragment function, or a library of its own, needs its
+line in `ShaderList`; kernels in `FlockShaders.source` are found by themselves.
 
 ## Tests on a busy Mac
 

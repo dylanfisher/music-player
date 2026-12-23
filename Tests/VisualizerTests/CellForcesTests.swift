@@ -154,8 +154,11 @@ struct CellForcesTests {
             }
         }
         let none = try stepped([])
-        let apart = try stepped([made.edgePatchPipeline, made.outlinePipeline])
-        let together = try stepped([made.edgeOutlinePipeline])
+        func kernel(_ kernel: FlockOptionalKernel) throws -> MTLComputePipelineState {
+            try #require(made.optional[kernel])
+        }
+        let apart = try stepped([kernel(.edgePatchParticles), kernel(.outlineParticles)])
+        let together = try stepped([kernel(.edgeOutlineParticles)])
         func furthest(_ one: [SIMD4<Float>], _ other: [SIMD4<Float>]) -> Float {
             zip(one, other).map { simd_distance($0, $1) }.max() ?? 0
         }

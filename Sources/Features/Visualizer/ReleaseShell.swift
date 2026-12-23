@@ -89,7 +89,6 @@ extension FlockRenderer {
     /// The shell's pass (`ReleaseShell`) on the steer's encoder, its buffers bound, when it runs.
     func encodeReleaseShell(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         guard ReleaseShell.runs(steering) else { return }
-        encoder.setComputePipelineState(pipelines.releaseShellPipeline)
-        dispatch(encoder, pipelines.releaseShellPipeline)
+        encodePass(.releaseShellParticles, encoder)
     }
 }

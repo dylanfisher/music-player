@@ -79,9 +79,7 @@ extension FlockRenderer {
     private func encodePacked(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         guard steering.swim.x > 0 else { return }
         encoder.setBuffer(packed, offset: 0, index: PackedFlock.index)
-        encoder.setComputePipelineState(pipelines.clearPackedPipeline)
-        dispatch(encoder, pipelines.clearPackedPipeline, threads: PackedFlock.header)
-        encoder.setComputePipelineState(pipelines.packPipeline)
-        dispatch(encoder, pipelines.packPipeline)
+        encodePass(.clearPacked, encoder, threads: PackedFlock.header)
+        encodePass(.packFlock, encoder)
     }
 }

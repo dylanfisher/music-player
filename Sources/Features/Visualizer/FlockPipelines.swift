@@ -35,36 +35,10 @@ final class FlockPipelines: @unchecked Sendable {
     let cellForcesPipeline: MTLComputePipelineState
     let countPipeline: MTLComputePipelineState
     let seedPipeline: MTLComputePipelineState
-    /// The older formations' light, after the steer (ADR 0298).
-    let formationLightPipeline: MTLComputePipelineState
-    /// The swimmers' step, after the steer (ADR 0433).
-    let swimPipeline: MTLComputePipelineState
-    /// `PackedFlock`'s passes before them.
-    let clearPackedPipeline: MTLComputePipelineState
-    let packPipeline: MTLComputePipelineState
-    /// The rings' stack opened (`RingSpread`), after the steer.
-    let ringSpreadPipeline: MTLComputePipelineState
-    /// The rings' and the lattice's variety (`FormVariety`), after the steer.
-    let formVarietyPipeline: MTLComputePipelineState
-    /// The bound's outline after the steer (`BoundOutlineShaders`, ADR 0462).
-    let outlinePipeline: MTLComputePipelineState
-    /// A hit's push in patches after the steer (`EdgePatchShaders`, ADR 0491).
-    let edgePatchPipeline: MTLComputePipelineState
-    /// The two in one, where both run and no rift or split between them.
-    let edgeOutlinePipeline: MTLComputePipelineState
-    /// A body dividing, after the steer (`CellSplitShaders`, ADR 0509).
-    let splitPipeline: MTLComputePipelineState
-    /// The stream through the rings, after the steer (`CannonShaders`, ADR 0511).
-    let cannonPipeline: MTLComputePipelineState
-    /// The faces the particles settle on, after the steer (`HardFormShaders`, ADR 0514).
-    let hardFormPipeline: MTLComputePipelineState
-    /// The rifts a note opens, after the steer (`RiftPunchShaders`, ADR 0499).
-    let riftPipeline: MTLComputePipelineState
-    /// A release of the outer shell alone, after the steer (`ReleaseShell`, ADR 0471).
-    let releaseShellPipeline: MTLComputePipelineState
+    /// The kernels one effect alone needs, and which of them failed.
+    let optional: FlockOptionalPipelines
     let sort: ParticleSort.Pipelines
     let splat: GridSplat.Pipelines
-    let swarm: SwarmGrid.Pipelines
     let particleTiles: LineTiles.Pipelines?
     let trailTiles: LineTiles.Pipelines?
 
@@ -201,8 +175,12 @@ final class FlockPipelines: @unchecked Sendable {
     }
 
     /// Compiles the pipelines for `device`, the steer kernels as `stage` says; `forDevice`
-    /// keeps one set a device.
-    init(device: MTLDevice, steers stage: SteerStage = .now) throws {
+    /// keeps one set a device. `optionalKernel` is asked for each optional kernel's pipeline first,
+    /// so a test can fail one; nil from it builds the kernel.
+    init(
+        device: MTLDevice, steers stage: SteerStage = .now,
+        optionalKernel: ((String) throws -> MTLComputePipelineState?)? = nil
+    ) throws {
         // Worked out here: the first frame to read it, a strand's or a snare's, took 27 ms more.
         _ = SnarePartMask.pieceLevels
         let options = Self.compileOptions(accents: false)
@@ -271,34 +249,12 @@ final class FlockPipelines: @unchecked Sendable {
             function: try function("countOccupied"))
         seedPipeline = try device.makeComputePipelineState(
             function: try function("seedParticles"))
-        formationLightPipeline = try device.makeComputePipelineState(
-            function: try function("lightFormations"))
-        swimPipeline = try device.makeComputePipelineState(function: try function("swimParticles"))
-        clearPackedPipeline = try device.makeComputePipelineState(
-            function: try function("clearPacked"))
-        packPipeline = try device.makeComputePipelineState(function: try function("packFlock"))
-        ringSpreadPipeline = try device.makeComputePipelineState(
-            function: try function("ringSpreadParticles"))
-        formVarietyPipeline = try device.makeComputePipelineState(
-            function: try function("formVarietyParticles"))
-        outlinePipeline = try device.makeComputePipelineState(
-            function: try function("outlineParticles"))
-        edgePatchPipeline = try device.makeComputePipelineState(
-            function: try function(EdgePatchShaders.name(outlines: false)))
-        edgeOutlinePipeline = try device.makeComputePipelineState(
-            function: try function(EdgePatchShaders.name(outlines: true)))
-        splitPipeline = try device.makeComputePipelineState(
-            function: try function("splitParticles"))
-        cannonPipeline = try device.makeComputePipelineState(
-            function: try function("cannonParticles"))
-        hardFormPipeline = try device.makeComputePipelineState(
-            function: try function("hardFormParticles"))
-        riftPipeline = try device.makeComputePipelineState(function: try function("riftParticles"))
-        releaseShellPipeline = try device.makeComputePipelineState(
-            function: try function("releaseShellParticles"))
+        optional = FlockOptionalPipelines { name in
+            try optionalKernel?(name)
+                ?? device.makeComputePipelineState(function: function(name))
+        }
         sort = try ParticleSort.Pipelines(device: device, library: library)
         splat = try GridSplat.Pipelines(device: device, library: library)
-        swarm = try SwarmGrid.Pipelines(device: device, library: library)
 
         var particleTiles: LineTiles.Pipelines?
         var trailTiles: LineTiles.Pipelines?

@@ -180,7 +180,6 @@ extension FlockRenderer {
         lanes.withUnsafeBytes {
             encoder.setBytes($0.baseAddress!, length: $0.count, index: HardFormShaders.index)
         }
-        encoder.setComputePipelineState(pipelines.hardFormPipeline)
-        dispatch(encoder, pipelines.hardFormPipeline)
+        encodePass(.hardFormParticles, encoder)
     }
 }

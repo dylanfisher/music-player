@@ -271,7 +271,7 @@ final class FlockRenderer {
     /// The form's body as drawn, eased to the director's (`FormBody.Follow`).
     var body = FormBody.Follow()
     /// The values the next frame uses (ADR 0245), and the director's base.
-    var tuning = TuningValues()
+    var tuning = TuningValues() { didSet { pipelines.optional.holdOff(&tuning) } }
     /// The occupancy of the ribbons at the defaults, over which the light rises.
     static let ribbonOccupancy: Float = 0.2
     /// The most the occupancy raises the light, and how long the light takes to follow it.
@@ -330,7 +330,7 @@ final class FlockRenderer {
         }
         occupancyCount = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         whiteCount = try WhiteCount(device: device)
-        swarmGrid = try SwarmGrid(device: device, pipelines: pipelines.swarm)
+        swarmGrid = try SwarmGrid(device: device, pipelines: pipelines.optional)
         packed = try PackedFlock.buffer(device, capacity: particleCount)
         let side = Self.gridCells * Self.atlasColumns
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
@@ -357,6 +357,7 @@ final class FlockRenderer {
         tonePass.colorAttachments[0].loadAction = .dontCare
         tonePass.colorAttachments[0].storeAction = .store
         seedPipeline = pipelines.seedPipeline
+        pipelines.optional.holdOff(&tuning)
         try seed()
     }
 
@@ -474,10 +475,8 @@ final class FlockRenderer {
     var tileListEntries: Int { lineTiles?.capacity ?? 0 }
     var tileListListed: Int { lineTiles?.lastListed ?? 0 }
 
-    /// Draws only the first `count` particles from now on, at most `capacity`; the rest stay
-    /// where they are.
-    /// Draws `count` of the particles made: fewer while frames run late, all of them again
-    /// once halving is off.
+    /// Draws only the first `count` particles from now on, at most `capacity`: fewer while frames
+    /// run late, all of them again once halving is off. The rest stay where they are.
     func draw(count: Int) {
         precondition(count > 0 && count <= capacity, "\(count) particles of \(capacity)")
         let cut = count < particleCount
