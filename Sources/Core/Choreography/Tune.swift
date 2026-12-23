@@ -43,7 +43,8 @@ package enum Tune: String, CaseIterable {
         crashAnswer, momentAnswer, rhythmAnswer, turnAnswer, tomClapAnswer, arcAnswer,
         entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
-        cellSplit, gritAnswer, cannon, hardForms, formClarity, nearBreath
+        cellSplit, gritAnswer, cannon, hardForms, formClarity, nearBreath,
+        ikebana
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -496,6 +497,9 @@ package enum Tune: String, CaseIterable {
         // How far calm music's particles ease apart and together over some bars where the camera
         // is close to the body or inside it (ADR 0517); 0 leaves the breath to the outline.
         case .nearBreath: Self.number("Near breath", .director, 0...1, 1)
+        // How often a look holds the body off centre in an uneven composition with much of the
+        // frame dark (ADR 0523), and how far; 0 leaves the body to its drift.
+        case .ikebana: Self.number("Ikebana", .director, 0...1, 1)
         // How far a dense break of snares, rolls and fills reads as hard, as a drop's part does
         // (ADR 0489); 0 leaves the part's own hardness.
         case .breakIntensity: Self.number("Break intensity", .director, 0...1, 1)

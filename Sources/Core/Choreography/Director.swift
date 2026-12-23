@@ -28,7 +28,7 @@ package struct Director {
     package internal(set) var log: DirectorLog
     var looks = LookDirector()
     /// What it adds over minutes: the calm haze, slow trails, tracers and the calm hold.
-    package private(set) var ambience = Ambience(seed: 1)
+    package internal(set) var ambience = Ambience(seed: 1)
     /// The sand, cloud, fog or haze a medium or fast track sometimes takes over with (ADR 0257).
     package var field = FieldTakeover(seed: 1)
     /// The rare macro-events, where the flock gathers into one shape and lets go, and the
@@ -65,7 +65,7 @@ package struct Director {
     /// The build's rise given way to all but a field takeover (ADR 0358).
     var wound = Eased(0), tracerShowing = TracerShowing(), cellSplit = CellSplit()
     var release = BuildRelease(), cannon = Cannon(), hardForms = HardForms()
-    var pulsePeriod = PulsePeriod()
+    var pulsePeriod = PulsePeriod(), ikebana = Ikebana()
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).

@@ -165,7 +165,11 @@ import Testing
     @Test func atZeroTheDirectorIsAsBefore() {
         var print: UInt64 = 0xcbf2_9ce4_8422_2325
         let music = DrumEntranceMusic(bpm: 87.5, away: 8, onSection: true)
-        for frame in music.direct(lever: 0).enumerated().filter({ $0.offset % 10 == 0 }) {
+        var base = TuningValues()
+        // Compositions came after the hash (ADR 0523).
+        base[.ikebana] = 0
+        for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
+        {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {
                 print = (print ^ UInt64(byte)) &* 0x100_0000_01b3
             }

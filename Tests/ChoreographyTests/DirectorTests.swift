@@ -281,8 +281,8 @@ import Testing
         // default of 1 (ADR 0483) adds no row: the director moves its rows at any default.
         // Snare Barrage's marker adds one (ADR 0501), and Echo Answer's (ADR 0506),
         // and Cell Split's (ADR 0509), Grit Answer's (ADR 0512) and Cannon's (ADR 0511),
-        // and Hard Forms' (ADR 0514).
-        #expect(moved.count == 66 + ParameterOrchestrator.specs.count)
+        // and Hard Forms' (ADR 0514), and Ikebana's (ADR 0523).
+        #expect(moved.count == 67 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -325,7 +325,8 @@ import Testing
             // (ADR 0500). The snare's barrage needs a heard snare (ADR 0501), and an echo a
             // delay, which the pattern hasn't (ADR 0506). A body splits on some of the looks that
             // have one, so a run may have none (ADR 0509); so are some rings a cannon (ADR 0511),
-            // and hard forms start now and then (ADR 0514).
+            // and hard forms start now and then (ADR 0514). A composition is at most three looks
+            // in ten (ADR 0523).
             // These maps have no course of the distortion (ADR 0512).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
@@ -339,6 +340,7 @@ import Testing
                 && tune != .breakIntensity && tune != .edgePatches && tune != .tracerShowings
                 && tune != .snareBarrage && tune != .echoAnswer && tune != .cellSplit
                 && tune != .gritAnswer && tune != .cannon && tune != .hardForms
+                && tune != .ikebana
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

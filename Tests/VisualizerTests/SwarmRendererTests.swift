@@ -31,7 +31,7 @@ extension TuningValues {
             .densityDrag, .pulseAnswer, .acidRise, .swellAnswer, .spaceAnswer, .crashAnswer,
             .momentAnswer, .rhythmAnswer, .turnAnswer, .tomClapAnswer, .arcAnswer,
             .entranceAnswer, .riftPunch, .cellSplit, .cannon, .hardForms, .nearBreath,
-            .filamentTear,
+            .filamentTear, .ikebana,
         ] {
             self[lever] = 0
         }

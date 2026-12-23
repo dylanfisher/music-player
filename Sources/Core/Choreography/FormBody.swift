@@ -63,6 +63,9 @@ package struct FormBody {
         package var way = SIMD3<Float>(1, 0, 0)
         var across = SIMD3<Float>(0, 1, 0)
 
+        /// Where a composition holds the body in place of the aim (`Ikebana`, ADR 0523).
+        package var place = Ikebana.Placement()
+
         package static let neutral = Frame()
     }
 
@@ -103,6 +106,8 @@ package struct FormBody {
             shown.band += (target.band - shown.band) * showing
             shown.outline = BoundOutline.follow(shown.outline, toward: target.outline, by: showing)
             shown.held += (target.held - shown.held) * SongCues.share(dt, 1 / Self.rate)
+            shown.place = Ikebana.Placement.follow(
+                shown.place, toward: target.place, by: SongCues.share(dt, 1 / Self.rate))
             FormBody.ease(&shown, toward: target, by: showing)
             return shown
         }

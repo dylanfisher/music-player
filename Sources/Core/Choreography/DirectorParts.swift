@@ -283,7 +283,8 @@ extension Director {
                     hardness: trackHardness(at: position), intensity: intensity.value)
         ).expecting(clock, dt: dt)
         cuts.explore.step(
-            dt: dt, moment: moment, tier: cuts.tier, depth: base.float(.cameraExplore),
+            dt: dt, moment: moment, tier: ikebana.holds ? nil : cuts.tier,
+            depth: base.float(.cameraExplore),
             lean: CameraExplore.lean(
                 pace: shown.pace, calm: shown.calm,
                 partEnergy: PartReading(plan: plan, position: position, live: intensity.value)

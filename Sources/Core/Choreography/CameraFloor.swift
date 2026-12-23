@@ -108,6 +108,14 @@ package struct CameraFloor: Equatable {
         return fill + (SwimmerShowing.wideFill - fill) * min(wider, 1)
     }
 
+    /// The fill a composition frames the reach at (`Ikebana.Placement`), of its drawn `fill`: a
+    /// body larger than the whole ball's `fill` gives back what the counted fog has taken, and a
+    /// swimmer showing's `wider` holds it no nearer than that showing asks (ADR 0488).
+    package func placed(_ fill: Float, wider: Float) -> Float {
+        let held = fill > Self.fill ? fill + (Self.fill - fill) * heldBack : fill
+        return held + (min(held, SwimmerShowing.wideFill) - held) * min(max(wider, 0), 1)
+    }
+
     /// The radius inside which `reachShare` of the light lies, of `bins` each `width` wide from
     /// the center out; nil for bins holding nothing.
     package static func reach(of bins: [UInt32], width: Float) -> Float? {
@@ -152,6 +160,18 @@ package struct CameraFloor: Equatable {
     /// form's view stands in its radii.
     package static func outside(_ shape: LookShape, organic: ShapeOrganic.Frame) -> Float {
         (1 - shape.within) * (1 - shape.takeover) * (1 - organic.follow)
+    }
+
+    /// The camera's distance in a field form's radii under which a view of it is one from
+    /// inside, for a composition: the view along it is the nearest from outside.
+    static let insideRadii: ClosedRange<Float> = 0.7...1.05
+
+    /// How much a composition may place a look of `shape` and `organic`'s views on the frame, 0
+    /// to 1: all but as far as it is seen from inside. A field form seen from outside may be,
+    /// where the floor (`outside`) gives way to every one of its views.
+    static func placeable(_ shape: LookShape, organic: ShapeOrganic.Frame) -> Float {
+        let within = 1 - TrackCharacter.smooth(organic.formRadii, insideRadii)
+        return (1 - shape.within) * (1 - shape.takeover) * (1 - organic.follow * within)
     }
 
     /// The formation pull under which a shape stops holding its particles, from its top, where
@@ -213,14 +233,21 @@ package struct CameraFloor: Equatable {
     /// The camera's distance as the renderer frames it: `distance` floored
     /// (`distance(_:fieldOfView:outside:fill:)`), drawn by `compression`, 0 to 1, toward where
     /// the flock's reach, eased over `massSeconds`, takes `DropMoves.compressFill` of the
-    /// frame's half height: a drop's compression framed on the gathered mass as it is.
+    /// frame's half height: a drop's compression framed on the gathered mass as it is. A
+    /// composition's `placed`, 0 to 1, frames the reach at `placedFill` first, wherever the
+    /// look or the floor had the eye.
     func framed(
         _ distance: Float, fieldOfView: Float, outside: Float, fill: Float? = nil,
-        loose: Float = 0, calm: Float = 0, explored: Float = 0, compression: Float
+        loose: Float = 0, calm: Float = 0, explored: Float = 0, placed: Float = 0,
+        placedFill: Float = Self.fill, compression: Float
     ) -> Float {
-        let floored = self.distance(
+        var floored = self.distance(
             distance, fieldOfView: fieldOfView, outside: outside, fill: fill, loose: loose,
             calm: calm, explored: explored)
+        if placed > 0, let reach {
+            let placement = Self.least(reach: reach, fieldOfView: fieldOfView, fill: placedFill)
+            floored += (placement - floored) * min(placed, 1)
+        }
         guard let massReach, compression > 0 else { return floored }
         let mass = Self.least(
             reach: massReach, fieldOfView: fieldOfView, fill: DropMoves.compressFill)

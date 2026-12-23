@@ -133,8 +133,9 @@ extension TuningValues {
     /// edge's patches (ADR 0491), the mingle's patches (ADR 0495), the swimmers in music
     /// (ADR 0497), the rift punches (ADR 0499), the tracer showing (ADR 0500), a note's chain
     /// (ADR 0460), the echoes (ADR 0506), the grit (ADR 0512), the bound along the tunnel's
-    /// walls (ADR 0513) and the cannon with its framing (ADR 0511) left out while they are 0,
-    /// so a run with them off spells what it did before they were added. The columns' pillars
+    /// walls (ADR 0513), the composition (ADR 0523) and the cannon with its framing (ADR 0511)
+    /// left out while they are 0, so a run with them off spells what it did before they were
+    /// added. The columns' pillars
     /// and the rings' hoops, deleted (ADR 0353, 0354), are spelled as before too: the names
     /// their slots in the mix had, and the set that held them back while the treatment is in.
     static func text(of direction: Direction) -> String {
@@ -168,6 +169,8 @@ extension TuningValues {
             .replacing(", cannon: no cannon,", with: ",")
             .replacing(", hardForms: no hard forms,", with: ",")
             .replacing(", end: 0.0)", with: ")")
+            .replacing(", ikebana: 0.0,", with: ",")
+            .replacing(", place: no place)", with: ")")
             .replacing(", breakIntensity: 0.0,", with: ",")
             .replacing(", escapeStrands: no strands,", with: ",")
             .replacing(", edgePatches: 0.0, edgePatchSeed: 0,", with: ",")
@@ -222,6 +225,7 @@ extension TuningValues {
         base[.echoAnswer] = 0
         base[.gritAnswer] = 0
         base[.nearBreath] = 0
+        base[.ikebana] = 0
         base[.filamentTear] = 0
         for map in [Self.hard.map, nil] {
             let frames = DirectorTests.run(

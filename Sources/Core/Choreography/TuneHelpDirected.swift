@@ -147,6 +147,11 @@ extension Tune {
                 + "camera moves in its hard manner and the edge is held hard. As it builds, the "
                 + "cuts and small look changes come closer together, and apart as it falls. The "
                 + "burst and the new look stay the drop's; 0 leaves the part's own reading."
+        case .ikebana:
+            "How often a look, likelier in calm or sparse parts, holds the flock off centre: small "
+                + "in a wide dark field, or large and cut by the frame's edge, anywhere round it. "
+                + "It eases in and out slowly, stays through the look and is gone before a drop. "
+                + "0 leaves the flock to drift near the centre."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "

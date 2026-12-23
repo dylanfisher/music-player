@@ -184,6 +184,9 @@ package struct Ambience {
     static let elevationDriftShare: Float = 0.35
 
     package private(set) var frame = Frame()
+    /// How far a composition holds dark round the body (`Ikebana`), 0 to 1: the lit share asked
+    /// of the frame gives way by it, so the push that keeps it lets go.
+    var emptied: Float = 0
     private var rates: [Float] = []
     private var rates2: [Float] = []
     private var phases: [Float] = []
@@ -288,7 +291,8 @@ package struct Ambience {
         // The track's push and pull apply only as the haze does, the calm's gate or a takeover.
         let temper = AmbientVariety.Values().mixed(with: variety.shown, hazed)
         let calmTemper = variety.shown
-        let target = FocusHold.litShare(base.float(.litShare), shown: focus)
+        let target =
+            FocusHold.litShare(base.float(.litShare), shown: focus) * (1 - emptied)
 
         frame.calm = gate
         // The push that keeps the frame lit, slowly, and only for calm music.

@@ -167,6 +167,10 @@ package struct CameraRig {
         let explored = outside * move.explore
         if move.explore > 0 { outside *= 1 - move.explore }
         let body = inputs.body
+        // A composition's place holds as far as the camera is outside the flock.
+        let placed =
+            body.place.share * CameraFloor.placeable(shape, organic: organic) * (1 - move.explore)
+        let placedFill = inputs.floor.placed(body.place.fill, wider: body.wider)
         // A build's push (ADR 0318, ADR 0344) acts after the floor, which on hard music
         // otherwise holds the eye where the push would close in.
         var floored =
@@ -176,6 +180,7 @@ package struct CameraRig {
                     nearer: body.nearer, calm: inputs.calm, hardness: body.hardness,
                     wider: body.wider),
                 loose: inputs.loose, calm: inputs.calm, explored: explored,
+                placed: placed, placedFill: placedFill,
                 compression: inputs.compression) * move.push
         var way = framed.orientation
         var looked = SIMD2<Float>.zero
@@ -203,9 +208,13 @@ package struct CameraRig {
         // view from inside isn't pushed sideways by the drift; a lead voice's aim turns a view
         // from inside by part of it (`FormBody.insideLook`).
         let aimed = outside + (1 - outside) * body.held * FormBody.insideLook
+        var aim = body.aim * aimed
+        if placed > 0 {
+            aim += (body.place.aim(aspect: inputs.aspect, fill: placedFill) - aim) * placed
+        }
         return Pose(
             camera: camera, fieldOfView: fieldOfView,
-            aim: body.aim * aimed + inputs.compressionAim, outside: outside,
+            aim: aim + inputs.compressionAim, outside: outside,
             framedDistance: framed.distance,
             floored: floored, depth: depth, cut: move.cut,
             viewProjection: camera.viewProjection(fieldOfView: fieldOfView, aspect: inputs.aspect))

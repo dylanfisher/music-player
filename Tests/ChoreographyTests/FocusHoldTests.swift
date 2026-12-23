@@ -28,6 +28,8 @@ import Testing
         director.startTrack(nil, seed: 3)
         var base = base
         base[.focusHold] = strength
+        // A composition holds dark round the body, so it lets the calm push go (ADR 0523).
+        base[.ikebana] = 0
         let focus = gini.map { FocusFigure(gini: $0, dark: 0.5, compact: 0.5) }
         var frames: [Frame] = []
         for index in 0..<Int(seconds * fps) {
