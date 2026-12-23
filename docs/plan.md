@@ -1729,6 +1729,20 @@ every landing, then leftovers by how much picture they buy, and the landing last
       kick or a snare pushes one to three rings. Rings of squares, rectangles or short lines,
       and rings that answer a push mirrored, later (ADR 0478). Left: a ring's turn answered,
       the lattice's cells as other shapes, the pass's GPU cost at 2M, and the owner's look.
+    **Proposal (2026-12-22, one agent, by reading alone; the measurements above are of
+    2026-12-19 or before).** The pillars and the hoops are held out of the director's draw
+    (`awaitingStills`, ADRs 0353, 0354), so the screen shows the older columns and rings, which
+    the owner has praised; the sheets and the mirror were praised too. In order:
+    1. The knot and the strip on calm music: looseness, tendril and thickness drawn low and the
+       tight share high, so the fold shows with loose particles still round it. Directed values.
+    2. A hard track's quiet intro: while its hold is up, the lens's wander and the push between
+       cuts, which magnify the figure 1.45 times, ease out. Directed values.
+    3. The tunnel: the bound drawn out along its axis by Bound Outline's pass while its walls
+       show. Not a shorter guide: the pillars' particles piled at the clamped ends.
+    4. The flat body at One More Time 295 s: render it first, it may have changed.
+    5. The mirror on hard music: more tight share, less shed. Low value.
+    For the owner: whether to delete the pillars and the hoops, hidden since they were built,
+    and whether the director stops drawing the attractor, which has no field form's light.
 16. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
    held and the camera near (Beethoven's torus, One More Time's tunnel and mirror, Breathe's
    ribbons and torus), and a takeover's haze after a burst's scatter (Archangel 2:29). Rule G
