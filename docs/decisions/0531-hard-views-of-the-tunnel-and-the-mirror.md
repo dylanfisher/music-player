@@ -22,6 +22,11 @@ rest stay outside. A new showing's end waits until the camera has left the last 
 kept the camera off the axis because calm music's sparse walls drew rings round a hole; held and
 torn as these are, they read as a tube.
 
+**The mirror is seen whole for about half of every 42 to 60 s**, on a clock of the showing's own
+that no hit moves. The visit is the rest ADR 0513 gives a hard track's quiet intro
+(`CameraCuts.still`): 8 s each way, and the lens and the push in ease out with it. Its stream
+narrows 0.7 as far as the torus knot's on calm music.
+
 At Hard Views 0 the picture is the old one.
 
 ## Alternatives considered

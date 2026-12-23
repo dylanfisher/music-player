@@ -1,19 +1,23 @@
 import simd
 
-/// The tunnel on music that isn't calm (ADR 0531), as far as
+/// The tunnel and the mirror on music that isn't calm (ADR 0531), as far as
 /// Hard Views lets them.
 ///
 /// The tunnel's flock drew a few pieces of its walls and the camera stood across them, so it
 /// never read as a tunnel. Its walls hold more of the flock, more evenly, and stream less, and in
 /// most showings the camera stands in the tube's mouth and looks down it, a little off its axis.
+///
+/// The mirror, larger than the frame, is seen whole for about half of each `period`: a slow visit
+/// on a clock of the showing's own, which the camera's rest (`CameraCuts.still`) takes over 8 s.
 package struct HardFormView {
-    /// The calm over which it gives way to calm music's own treatment and its journey.
+    /// The calm over which both give way to calm music's own treatment and its journey.
     static let calmRange: ClosedRange<Float> = 0.3...0.5
     /// How long the walls and the view take to come in and go.
     static let seconds: Float = 4
 
-    /// How far a hard tunnel's stream narrows (`ShapeOrganic.narrowed`).
+    /// How far a hard tunnel's and mirror's streams narrow (`ShapeOrganic.narrowed`).
     static let wallNarrowing: Float = 0.9
+    static let mirrorNarrowing: Float = 0.7
     /// Where the walls' values lean, by `evening` of the way: covered whole, pulled alike all
     /// round and along, and as thick everywhere.
     static let even: [ShapeOrganic.Knob: Float] = [
@@ -35,6 +39,9 @@ package struct HardFormView {
     /// showing's bend (`organicTunnelAxis`, whose second wave starts at 1.9 radians).
     static let middle = SIMD3<Float>(0, 0, 0.7 * 0.9463)
 
+    /// How long the mirror's visits take to come round.
+    static let periods: ClosedRange<Float> = 42...60
+
     /// The tunnel's view and stream as the frame shows them.
     package struct Shown: Equatable, CustomStringConvertible {
         /// How far the camera stands in the tube's mouth, 0 to 1, which end of the axis it looks
@@ -55,7 +62,7 @@ package struct HardFormView {
     private var random: SeededRandom
     /// How far the lever and the music ask for these views now, 0 to 1.
     private var hard: Float = 0
-    private var drawn = (radii: Float(1.4), angle: Float(0.3), end: Float(1))
+    private var drawn = (radii: Float(1.4), angle: Float(0.3), end: Float(1), period: Float(48))
     /// Whether the showing's view of the tunnel is from its mouth; else from outside.
     private var entered = true
     /// How far the walls hold as a hard tunnel's, and how far the camera stands in their mouth,
@@ -68,6 +75,8 @@ package struct HardFormView {
     /// A new showing's end waits until the camera has left the last one's mouth: taken at once it
     /// would swing the camera right round.
     private(set) var end: Float = 1
+    /// How far the mirror is to be seen whole now, 0 to 1.
+    private(set) var whole: Float = 0
 
     init(seed: UInt32) {
         random = SeededRandom(seed: seed ^ 0x0531_B03E)
@@ -84,14 +93,16 @@ package struct HardFormView {
             range.lowerBound + random.next() * (range.upperBound - range.lowerBound)
         }
         drawn = (
-            within(Self.radii), within(Self.angles), random.next() < 0.5 ? -1 : 1
+            within(Self.radii), within(Self.angles), random.next() < 0.5 ? -1 : 1,
+            within(Self.periods)
         )
         entered = view != .oblique
     }
 
-    /// Steps the eases for `kind` at the lever's `share` on music `calm`.
+    /// Steps the eases for `kind` at the lever's `share` on music `calm`, `seconds` into its
+    /// showing.
     mutating func advance(
-        dt: Float, kind: ShapeKind, share lever: Float, calm: Float
+        dt: Float, kind: ShapeKind, share lever: Float, calm: Float, seconds: Float
     ) {
         hard = lever * (1 - TrackCharacter.smooth(calm, Self.calmRange))
         let ease = SongCues.share(dt, Self.seconds)
@@ -101,6 +112,9 @@ package struct HardFormView {
         if share < 0.05 { end = drawn.end }
         stand += (drawn.radii - stand) * ease
         angle += (drawn.angle - angle) * ease
+        whole =
+            kind == .mirror
+            ? hard * TrackCharacter.smooth(cos(2 * .pi * seconds / drawn.period), -0.3...0.3) : 0
     }
 
     /// The view and the stream while the walls are `walls` of the picture and the treatment
@@ -116,6 +130,7 @@ package struct HardFormView {
     func narrowing(_ kind: ShapeKind) -> Float {
         switch kind {
         case .walls: Self.wallNarrowing * walls
+        case .mirror: Self.mirrorNarrowing * hard
         default: 0
         }
     }

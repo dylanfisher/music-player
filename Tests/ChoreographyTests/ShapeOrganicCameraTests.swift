@@ -412,7 +412,7 @@ import simd
     /// `formation`'s frames over 60 s at `calm` and Hard Views `views`, a frame a second.
     static func frames(
         _ formation: Formation, calm: Float, views: Float
-    ) -> [ShapeOrganic.Frame] {
+    ) -> [(frame: ShapeOrganic.Frame, whole: Float)] {
         var organic = ShapeOrganic(seed: 5)
         organic.draw(for: formation)
         return (0..<60).map { _ in
@@ -421,18 +421,22 @@ import simd
                 let moment = ShapeOrganic.Moment(dt: 1 / 15, calm: calm, hardViews: views)
                 frame = organic.advance(moment, formation: formation)
             }
-            return frame
+            return (frame, organic.hardView.whole)
         }
     }
 
-    /// Music that isn't calm slows the tunnel's stream; calm music and Hard Views at 0 don't
-    /// (ADR 0531).
-    @Test func hardMusicHoldsTheTunnelsWalls() throws {
+    /// Music that isn't calm slows the tunnel's stream and shows the mirror whole for part of a
+    /// minute, not all of it; calm music and Hard Views at 0 do neither (ADR 0531).
+    @Test func hardMusicHoldsTheTunnelsWallsAndShowsTheMirrorWhole() throws {
         let tunnel = try #require(Self.frames(.tunnel, calm: 0.1, views: 1).last)
-        #expect(abs(tunnel.hard.stream - HardFormView.stream) < 0.01)
+        #expect(abs(tunnel.frame.hard.stream - HardFormView.stream) < 0.01)
+        let whole = Self.frames(.mirror, calm: 0.1, views: 1).filter { $0.whole > 0.5 }.count
+        #expect((20...45).contains(whole), "whole for \(whole) s of 60")
         for (calm, views) in [(Float(0.9), Float(1)), (0.1, 0)] {
-            for frame in Self.frames(.tunnel, calm: calm, views: views) {
-                #expect(frame.hard == .none)
+            for formation in [Formation.tunnel, .mirror] {
+                for (frame, whole) in Self.frames(formation, calm: calm, views: views) {
+                    #expect(frame.hard == .none && whole == 0)
+                }
             }
         }
     }

@@ -1978,8 +1978,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
        amendment). Left: at times the camera stands too near to read it.
     2. A hard track's quiet intro: while its hold is up, the lens's wander and the push between
        cuts, which magnify the figure 1.45 times, ease out. Directed values.
-       Built: Form Clarity too (ADR 0513), for the older formations as well. Left: the mirror
-       still runs past the frame, and Part Share weakens ADR 0359's hold on a mapped intro.
+       Built: Form Clarity too (ADR 0513), for the older formations as well. Left: Part
+       Share weakens ADR 0359's hold on a mapped intro.
+       Built, 2026-12-23, on stills over generated music: on hard music the mirror is seen whole
+       for about half of every 42 to 60 s, and its planes hold more of the flock (ADR 0531).
     3. The tunnel: the bound drawn out along its axis by Bound Outline's pass while its walls
        show. Not a shorter guide: the pillars' particles piled at the clamped ends.
        Built: Form Clarity too (ADR 0513's amendment), and more of the flock held on calm

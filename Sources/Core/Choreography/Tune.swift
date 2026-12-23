@@ -494,8 +494,8 @@ package enum Tune: String, CaseIterable {
         // music, and the lens and the push between cuts let go on a hard track's quiet stretch
         // (ADR 0513); 0 leaves both.
         case .formClarity: Self.number("Form clarity", .director, 0...1, 1)
-        // How far music that isn't calm shows the tunnel from its mouth, its walls held evenly
-        // (ADR 0531); 0 leaves the view as drawn.
+        // How far music that isn't calm shows the tunnel from its mouth, its walls held evenly,
+        // and the mirror whole now and then (ADR 0531); 0 leaves both views as drawn.
         case .hardViews: Self.number("Hard views", .director, 0...1, 1)
         // How far calm music's particles ease apart and together over some bars where the camera
         // is close to the body or inside it (ADR 0517); 0 leaves the breath to the outline.

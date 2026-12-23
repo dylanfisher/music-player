@@ -424,7 +424,7 @@ package struct ShapeOrganic {
         var leanPull: Float = 0
         /// How far a calm figure's stream is narrowed, 0 to 1 (`narrowed`).
         var clarity: Float = 0
-        /// Hard Views: how far the tunnel takes `HardFormView`, 0 to 1.
+        /// Hard Views: how far the tunnel and the mirror take `HardFormView`, 0 to 1.
         var hardViews: Float = 0
         /// How far the camera rests on a hard track's quiet stretch, 0 to 1, eased
         /// (`CameraCuts.still`).
@@ -465,7 +465,7 @@ package struct ShapeOrganic {
     private var flowWay: Float = 1
     private var framedSize: Float = 1
     private var calmness: Float = 0
-    /// The tunnel on music that isn't calm.
+    /// The tunnel and the mirror on music that isn't calm.
     private(set) var hardView = HardFormView(seed: 1)
     /// The calm camera's journey for the track and how far into it the showing is: the
     /// clock starts at each showing of a field form and runs by the calm share, so the
@@ -627,7 +627,7 @@ package struct ShapeOrganic {
             (mix ?? ShapeMix(formation.shapeKind)).shown().organicFieldWeight
             * Self.hardHold(hardness: moment.hardness, intensity: moment.intensity)
         hardView.advance(
-            dt: dt, kind: kind, share: moment.hardViews, calm: moment.calm)
+            dt: dt, kind: kind, share: moment.hardViews, calm: moment.calm, seconds: seconds)
         let narrowAim = max(
             kind.organicNarrowing * moment.clarity
                 * TrackCharacter.smooth(moment.calm, Self.narrowCalm), hardView.narrowing(kind))

@@ -278,9 +278,12 @@ extension Director {
             opening: OpeningMoves.left(at: position, plan: plan), breakStep: breakStep,
             nearBreakTop: nearBreakTop(at: position, lead: base.float(.planLead)),
             edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look),
-            hold: base.float(.formClarity) * direction.look.shape.formed
-                * ShapeOrganic.hardHold(
-                    hardness: trackHardness(at: position), intensity: intensity.value)
+            hold: direction.look.shape.formed
+                * max(
+                    base.float(.formClarity)
+                        * ShapeOrganic.hardHold(
+                            hardness: trackHardness(at: position), intensity: intensity.value),
+                    shapes.organic.hardView.whole)
         ).expecting(clock, dt: dt)
         cuts.explore.step(
             dt: dt, moment: moment, tier: ikebana.holds ? nil : cuts.tier,
