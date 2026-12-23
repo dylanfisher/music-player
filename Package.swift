@@ -189,10 +189,7 @@ let package = Package(
                 "Settings", "StrictKeys",
             ],
             path: "Sources/Core/Analysis",
-            // Optimized in a debug build too, where a song's map took a minute (plan entry 4s).
-            swiftSettings: strictSwift + [
-                .unsafeFlags(["-O"], .when(configuration: .debug))
-            ]
+            swiftSettings: strictSwift
         ),
         // The visualizer's director and everything it decides, with no Metal and no AppKit, so
         // its tests take no GPU lock (ADR 0272).
@@ -774,6 +771,13 @@ let package = Package(
     ],
     swiftLanguageModes: [.v6]
 )
+
+// Optimized in a debug build too, which is what the owner watches (`scripts/dev`): a song's map
+// took a minute, and a frame's encoding about 0.7 ms more (plan entries 4s and 22). Not
+// `Choreography`: optimized, its last bits move, and tests pin the director's to a hash.
+for target in package.targets where ["Analysis", "Visualizer"].contains(target.name) {
+    target.swiftSettings! += [.unsafeFlags(["-O"], .when(configuration: .debug))]
+}
 
 // Cross-module optimization of the Core and Primitives modules in release builds, so code in
 // other modules can inline and specialize their functions (ADR 0236).
