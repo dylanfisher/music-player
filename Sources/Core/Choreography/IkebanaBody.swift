@@ -28,4 +28,15 @@ extension Ikebana {
             (Self.separation - direction.ambience.separation) * share
         direction.spread += max(Self.spread - direction.spread, 0) * share
     }
+
+    /// The shapes that are figures of thin curves or surfaces, which a whole growth would pull
+    /// apart until every one of them was the same body.
+    static let figures: [ShapeKind] = [.helix, .torusKnot, .mobius, .cymatics, .subFlocks]
+
+    /// The share of the growth the body of a look of `shape` takes, `drawn` for a figure and
+    /// all of it for the rest, by the figures' weight in the look.
+    static func figured(_ drawn: Float, _ shape: LookShape) -> Float {
+        let weight = figures.reduce(0) { $0 + shape.shapes.weight(of: $1) }
+        return 1 + (drawn - 1) * min(weight, 1)
+    }
 }

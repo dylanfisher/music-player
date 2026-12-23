@@ -21,6 +21,31 @@ import simd
         #expect(offsets.max()! - offsets.min()! > 0.05, "\(offsets)")
     }
 
+    /// A composition's rings are few and unequal, one of them open, and its lattice loses its
+    /// bars toward one side, no two showings alike; with none showing the pass's lanes are the
+    /// showing's even draw, as they are at a share of 0.
+    @Test func aCompositionsDrawIsLopsided() throws {
+        let lopsided = (1...40).map { FormVariety.Lopsided.drawn(seed: Float($0) / 41) }
+        for draw in lopsided {
+            let kept = draw.rings.filter { $0.y > FormVariety.ringGone }
+            #expect(!kept.isEmpty)
+            #expect(kept.contains { $0.w >= FormVariety.Lopsided.breaks.lowerBound })
+            #expect(abs(simd_length(draw.way) - 1) < 1e-4)
+        }
+        #expect(Set(lopsided.map(\.opens)).count == lopsided.count)
+        let strengths = lopsided.map { $0.rings.map(\.y).max()! - $0.rings.map(\.y).min()! }
+        #expect(strengths.min()! > 0.3, "\(strengths)")
+        func packed(_ composed: Float) -> [SIMD4<Float>] {
+            var variety = FormVariety()
+            variety.step(lever: 1, seed: 0.3, kick: 0, snare: 0, composed: composed, dt: 1 / 60)
+            return variety.packed()
+        }
+        #expect(packed(1)[2..<10] != packed(0)[2..<10])
+        let none = packed(0)
+        #expect(Array(none[2..<10]) == FormVariety.drawn(seed: 0.3).rings)
+        #expect(none.suffix(2).allSatisfy { $0 == .zero })
+    }
+
     /// How far, on average, the rings' particles sit off the even rings out from the axis,
     /// in spacings, after 240 frames of 4,096 particles at Form Variety `lever`.
     static func offEven(_ lever: Double) throws -> (renderer: FlockRenderer, off: Float) {

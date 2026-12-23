@@ -19,11 +19,15 @@ package struct BodyGrowth: Equatable, Sendable, CustomStringConvertible {
     /// How far the extensions hang down the frame, in reaches at one reach out.
     package var droop: Float = 0
 
+    /// How much of the growth the body takes, 1 for all of it: less where a figure of its own
+    /// should still show (`Ikebana.figured`).
+    package var share: Float = 1
+
     package init() {}
 
     package var description: String {
         "way \(way) lean \(lean) scale \(scale) place \(place) length \(length) "
-            + "droop \(droop)"
+            + "droop \(droop) share \(share)"
     }
 
     static let leans: ClosedRange<Float> = 0.1...0.35
@@ -31,6 +35,8 @@ package struct BodyGrowth: Equatable, Sendable, CustomStringConvertible {
     static let lengths: ClosedRange<Float> = 0.9...1.5
     /// How fast the field moves through the body, in the noise's cells a second.
     static let drifts: ClosedRange<Float> = 0.01...0.03
+    /// The share of the growth a figure takes.
+    static let shares: ClosedRange<Float> = 0.1...0.6
     /// The stream's salt, apart from the composition's own draws.
     static let salt: UInt32 = 0x0525_6B0D
 
@@ -43,6 +49,7 @@ package struct BodyGrowth: Equatable, Sendable, CustomStringConvertible {
         // Far enough apart that no two showings' fields are alike.
         growth.place = SIMD3(random.next(), random.next(), random.next()) * 200
         growth.length = BoundOutline.within(lengths, random.next())
+        growth.share = BoundOutline.within(shares, random.next())
         let drift =
             FormBody.unit(random.next(), random.next())
             * BoundOutline.within(drifts, random.next())

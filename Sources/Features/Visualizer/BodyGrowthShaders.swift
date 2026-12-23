@@ -24,7 +24,7 @@ enum BodyGrowthShaders {
     ) {
         let growth = place.growth
         guard place.share > least, growth.length > 0 else { return }
-        uniforms.strands.3 = SIMD4(growth.way * growth.lean, place.share)
+        uniforms.strands.3 = SIMD4(growth.way * growth.lean, place.share * growth.share)
         uniforms.strands.4 = SIMD4(growth.place, growth.scale)
         uniforms.strands.5 = SIMD4(up * growth.droop, growth.length)
     }

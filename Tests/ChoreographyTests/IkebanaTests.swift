@@ -182,6 +182,13 @@ import simd
         #expect(medium.ambience.settle == Ikebana.settle && medium.spread >= Ikebana.spread)
     }
 
+    /// A figure takes a part of the growth, drawn a showing, and any other look all of it.
+    @Test func aFigureTakesAShareOfTheGrowth() {
+        var figure = LookShape()
+        figure.shapes = ShapeMix(.torusKnot)
+        #expect(Ikebana.figured(0.3, figure) == 0.3 && Ikebana.figured(0.3, LookShape()) == 1)
+    }
+
     /// A composition's body lengthens through a part and more through a build, and falls back
     /// and hangs down in the breakdown after, slowly, by the map's sections and live by the
     /// intensity and the cues; through the director the growth's length is the course's.

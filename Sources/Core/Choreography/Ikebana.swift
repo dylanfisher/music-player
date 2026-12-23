@@ -298,6 +298,7 @@ package struct Ikebana {
         direction.body.place.share = share
         direction.body.place.growth = growth
         direction.body.place.growth.length *= course.shown.x
+        direction.body.place.growth.share = Self.figured(growth.share, direction.look.shape)
         // The camera frames the body's reach, so its size on the frame goes with the length:
         // the camera holds, and the body is seen to grow and fall back.
         direction.body.place.fill *= course.shown.x.squareRoot()

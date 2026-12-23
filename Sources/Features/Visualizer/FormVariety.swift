@@ -33,6 +33,8 @@ struct FormVariety {
         /// side over its long; z the turn about the axis, in radians; w the short lines a ring
         /// of lines breaks into.
         var shape = SIMD4<Float>(0, 1, 0, 0)
+        /// What a composition does to the rings and the lattice (`FormVariety.lopsided`).
+        var lopsided = Lopsided()
         /// How long after a ring's push its answer comes, in seconds; 0 for rings that don't
         /// answer each other.
         var answer: Float = 0
@@ -110,11 +112,14 @@ struct FormVariety {
             kind, within(aspects), random.next() * Float.pi / 2, within(lineCounts).rounded())
         let delay = within(answerDelays)
         draw.answer = random.next() < answerChance ? delay : 0
+        draw.lopsided = Lopsided.drawn(seed: seed)
         return draw
     }
 
     /// Form Variety as the panel and the director set it, 0 to 1.
     private(set) var lever: Float = 0
+    /// How far a composition takes the rings and the lattice to its lopsided draw, 0 to 1.
+    private(set) var composed: Float = 0
     /// The showing the draw is of, nil before the first step.
     private var seed: Float?
     private(set) var draw = Draw()
@@ -127,11 +132,15 @@ struct FormVariety {
     var pinnedShape: Shape?
 
     /// Steps the pushes by `dt` and starts one for a `kick` wave's size or a `snare` sweep's,
-    /// signed, times the lever, on the rings it chooses; draws a new showing's rings and lattice when `seed`
-    /// changes. The hits' choices are drawn from the showing's own stream, so the same track
+    /// signed, times the lever, on the rings it chooses; draws a new showing's rings and lattice
+    /// when `seed` changes, and takes them to its lopsided draw as far as a composition shows,
+    /// `composed`. The hits' choices are drawn from the showing's own stream, so the same track
     /// gives the same picture.
-    mutating func step(lever: Float, seed: Float, kick: Float, snare: Float, dt: Float) {
+    mutating func step(
+        lever: Float, seed: Float, kick: Float, snare: Float, composed: Float = 0, dt: Float
+    ) {
         self.lever = min(max(lever, 0), 1)
+        self.composed = min(max(composed, 0), 1)
         if seed != self.seed {
             self.seed = seed
             draw = Self.drawn(seed: seed)
@@ -182,10 +191,12 @@ struct FormVariety {
     }
 
     /// The pass's uniforms, as `FormVarietyUniforms` in Metal: the lever, the rings' scale, the
-    /// cell and the showing's number; the bars; the rings; the hits; the rings' shape.
+    /// cell and the showing's number; the bars; the rings; the hits; the rings' shape; the lopsided
+    /// lanes.
     func packed() -> [SIMD4<Float>] {
-        [SIMD4(lever, draw.ringScale, draw.cell, seed ?? 0), draw.bars] + draw.rings + hits
-            + [draw.shape]
+        [SIMD4(lever, draw.ringScale, draw.cell, seed ?? 0), draw.bars]
+            + draw.lopsided.rings(draw.rings, by: composed) + hits
+            + [draw.shape] + draw.lopsided.lanes(composed)
     }
 
     /// The buffer the pass reads its uniforms at.
@@ -203,6 +214,7 @@ struct FormVariety {
             float4 rings[\(ringCount)];
             float4 hits[\(ringCount)];
             float4 shape;
+            float4 lopsided[2];
         };
 
         // The older formations' frame under the Form and Field lever (`oneBodyFormation`), for
@@ -273,6 +285,7 @@ struct FormVariety {
             return mix(\(ringGone), 1.0, onLine);
         }
 
+        \(FormVariety.Lopsided.source)
         // What the rings' spring changes by toward the showing's drawn rings, and the rings'
         // own hits, in the formations' frame, at `local`.
         static float3 formVarietyRings(float3 local, float f, float4 M, float uneven, float t,
@@ -283,7 +296,16 @@ struct FormVariety {
             float r = length(local.yz);
             float2 out = local.yz / max(r, 1e-4);
             // The drawn shape's distance out and its way out, eased from the circle's.
-            float3 shaped = formVarietyShape(local.yz, r, out, v.shape);
+            float3 shaped;
+            float kept = 1.0;
+            if (v.lopsided[0].x > 0.0) {
+                float2 off = local.yz;
+                kept = formVarietyLopsided(off, cellX, spacing, v);
+                float away = length(off);
+                shaped = formVarietyShape(off, away, off / max(away, 1e-4), v.shape);
+            } else {
+                shaped = formVarietyShape(local.yz, r, out, v.shape);
+            }
             float rho = mix(r, shaped.x, L);
             float2 way = normalize(mix(out, shaped.yz, L) + 1e-6);
             float index = max(rint(r / spacing), 1.0);
@@ -299,6 +321,8 @@ struct FormVariety {
             float held = off - clamp(off, -band, band);
             float strength = mix(1.0, ring.y * formVarietyLines(local.yz, v.shape), L);
             float k = f * M.z * element.x;
+            if (ring.w > 0.0) kept *= formVarietyOpen(shaped.yz, ring.w, drawnIndex, v);
+            strength *= mix(1.0, kept, L);
             float along = local.x - spacing * cellX;
             float3 change = -k * float3((strength - 1.0) * along, strength * held * way - even * out);
             change += formVarietyHitPace * spacing * float3(hit.y, hit.x * way);
@@ -329,9 +353,17 @@ struct FormVariety {
             float s = fract(dot(local, along) / (size * period) + random01(key + 2u)) * period;
             float inBar = smoothstep(0.0, 0.5, min(s, run - s));
             float strength = mix(1.0, mix(\(ringGone), 1.0, inBar), L);
+            float slide = 0.0;
+            if (v.lopsided[1].w > 0.0) {
+                float2 missing = formVarietyMissing(local, along, size, key, v);
+                strength *= missing.x;
+                slide = L * missing.y;
+            }
             float3 off = (local - size * rint(local / size)) * keep;
             float3 held = off - clamp(off, -width, width);
-            return -f * M.z * (strength * held - even);
+            float3 change = -f * M.z * (strength * held - even);
+            if (v.lopsided[1].w > 0.0) change += slide * along;
+            return change;
         }
 
         // The pass's force at `stored`, with the formations' pulls `form`.

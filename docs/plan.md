@@ -1488,6 +1488,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      5. **More scenes.** Start with free, cell and other compact looks seen from outside. Then
         find what each larger shape can take without losing itself: the uneven strands alone,
         or the framing alone.
+        Built: 2026-12-23 (ADR 0528), judged on stills of 21 scenes, two seeds, calm and medium.
+        The rings and the lattice draw uneven shapes of their own; the helix, torus knot, Möbius
+        strip, cymatics and sub-flocks take part of the growth; the rest take all of it. The
+        tunnel gets none. Left: rings seen down their axis on medium music are still a tube;
+        calm free forms look alike; unjudged in motion and live.
    - What works against it: `Ambience`'s push to keep a calm frame lit, which draws the aim back
      to the centre; `CameraFloor`'s fill, which leaves no room round the body; `FormBody`'s small
      aim range, which drifts through the centre; and the lead's place, which takes the aim.
