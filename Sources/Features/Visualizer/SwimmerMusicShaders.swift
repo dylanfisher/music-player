@@ -99,13 +99,14 @@ enum SwimmerMusicShaders {
                     pushed += rest * released.xyz;
                     lift += rest * released.w;
                 }
+                float2 place = hitPlaceOf(p, u);
                 if (u.swimFeel.w == 0.0) {
                     float snared = 1.0 - \(SwimmerFeel.snare) * u.swimFeel.x;
-                    float4 swept = snareThrow(p, identity, u);
+                    float4 swept = snareThrow(p, identity, place, u);
                     pushed += snared * swept.xyz;
                     lift += snared * u.snare.w * swept.w;
                 }
-                if (hatShare(p, identity, u) > 0.0) {
+                if (hatShare(identity, place.y, u) > 0.0) {
                     pushed += hatJolt(identity, u);
                     lift += u.hat.w;
                 }

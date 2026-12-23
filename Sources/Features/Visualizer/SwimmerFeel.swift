@@ -52,10 +52,11 @@ enum SwimmerFeel {
             // The snare passes through as through the body, unless it throws the swimmers
             // their own ways (`swimThrown`).
             if (u.swimFeel.w == 0.0) {
-                float4 swept = snareThrow(p, identity, u);
+                float2 place = hitPlaceOf(p, u);
+                float4 swept = snareThrow(p, identity, place, u);
                 felt.a += c * \(snare) * swept.xyz;
                 felt.top += c * \(snare) * u.snare.w * swept.w;
-                felt.hit = max(felt.hit, c * \(snare) * snareGlow(p, identity, u));
+                felt.hit = max(felt.hit, c * \(snare) * snareGlow(p, identity, place, u));
             }
             for (uint index = 0; index < 4; index++) {
                 float4 note = u.notes[index];

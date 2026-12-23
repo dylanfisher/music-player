@@ -129,9 +129,11 @@ enum EdgePatchShaders {
                     float trait = sin(phase) * 0.65 + sin(phase * 1.73 + was.w * 37.0) * 0.35;
                     factor *= exp2(u.macroAt.y * trait);
                 }
+                float2 place = hitPlaceOf(p, u);
                 float top = u.motion.y * factor * (1.0 + lift * kept) + added * kept
-                    + u.snare.w * snareThrow(p, identity, u).w
-                    + (hatShare(p, identity, u) > 0.0 ? u.hat.w : 0.0) + length(p * u.breath.y);
+                    + u.snare.w * snareThrow(p, identity, place, u).w
+                    + (hatShare(identity, place.y, u) > 0.0 ? u.hat.w : 0.0)
+                    + length(p * u.breath.y);
                 // Under the soft limits a fast share runs past it, as in the steer.
                 float lifted = (1.0 + lift * kept) * u.softSpeed.w;
                 if (u.limits.y > 0.5) top *= softCeiling(was.w, lifted, u);

@@ -27,11 +27,23 @@ enum StereoSideShaders {
             return tanh(\(sharpness) * (dot(q, u.stereoSide.xyz) + bent));
         }
 
-        // The light a panned hit gives particle `identity` at `p`: the left side's or the
+        static float snarePlace(float3 p, constant FlockUniforms &u);
+
+        // Whether a hit or the stereo image reads where a particle lies: `hitPlaceOf`.
+        static bool hitPlaced(constant FlockUniforms &u) {
+            return u.snarePart.x > 0.0 || u.stereoSide.w != 0.0 || any(u.stereoLight != 0.0);
+        }
+
+        // Where `p` lies for the hits: x against the snare's part, y its stereo side. The steer
+        // reads it from the cells (`CellForces`); the passes with few of the hits work it out.
+        static float2 hitPlaceOf(float3 p, constant FlockUniforms &u) {
+            return hitPlaced(u) ? float2(snarePlace(p, u), stereoSideOf(p, u)) : 0.0;
+        }
+
+        // The light a panned hit gives particle `identity` on side `side`: the left side's or the
         // right's by its side, most on the particles a hash of its number picks, 0 for none.
-        static float stereoGlow(float3 p, uint identity, constant FlockUniforms &u) {
+        static float stereoGlow(float side, uint identity, constant FlockUniforms &u) {
             if (u.stereoLight.x <= 0.0 && u.stereoLight.y <= 0.0) return 0.0;
-            float side = stereoSideOf(p, u);
             float toward = u.stereoLight.x * saturate(0.5 - 0.5 * side)
                 + u.stereoLight.y * saturate(0.5 + 0.5 * side);
             float picked = random01(identity * 53u + 4409u);
@@ -39,17 +51,15 @@ enum StereoSideShaders {
                 * (1.0 - 0.25 * \(spark) + \(spark) * picked * picked * picked);
         }
 
-        // A hit's weight at `p` leaning `lean` toward its side, -1 to 1 along the camera's
+        // A hit's weight on side `side` leaning `lean` toward its own, -1 to 1 along the camera's
         // right: more on the side it leans to, less on the other, 1 at the middle.
-        static float stereoHitSide(float3 p, float lean, constant FlockUniforms &u) {
-            return 1.0 + lean * stereoSideOf(p, u);
-        }
+        static float stereoHitSide(float side, float lean) { return 1.0 + lean * side; }
 
-        // `light` with its hue turned about the gray by the sides' turn times the side: the
+        // `light` with its hue turned about the gray by the sides' turn times `side`: the
         // right one way, the left the other, the gray and the brightness kept.
-        static float3 stereoTone(float3 light, float3 p, constant FlockUniforms &u) {
+        static float3 stereoTone(float3 light, float side, constant FlockUniforms &u) {
             if (u.stereoSide.w == 0.0) return light;
-            float turn = u.stereoSide.w * stereoSideOf(p, u);
+            float turn = u.stereoSide.w * side;
             float c = cos(turn);
             float3 k = float3(0.57735027);
             float3 turned = light * c + cross(k, light) * sin(turn) + k * dot(k, light) * (1.0 - c);

@@ -862,18 +862,21 @@ enum FlockShaders {
             // compresses (ADR 0286).
             // The snare's throw casts particles across the frame, each its own way (ADR 0370): read
             // here, beside its light, so what the two share isn't held to the end (ADR 0505).
-            float4 swept = steerDrums ? snareThrow(p, identity, u) : 0.0;
-            float glow = max(max(waveGlow(p, u), steerDrums ? snareGlow(p, identity, u) : 0.0),
-                             steerNotes ? stereoGlow(p, identity, u) : 0.0); // a panned hit's side
+            float2 place = hitPlaced(u) // for the snare's part and the stereo sides (ADR 0510)
+                ? slowAt(clamp(densityCellOf(p, u), 0.0, u.grid.x - 1.0), cellHit, u).xy : 0.0;
+            float4 swept = steerDrums ? snareThrow(p, identity, place, u) : 0.0;
+            float glow = max(max(waveGlow(p, u),
+                                 steerDrums ? snareGlow(p, identity, place, u) : 0.0),
+                             steerNotes ? stereoGlow(place.y, identity, u) : 0.0); // a panned hit's side
             // A travelling kick's waves push and light their band as its front passes
             // (`KickTravel`), in place of the spheres'.
             float4 travelledWave = 0.0;
             if (steerRare && u.kickTravel.x > 0.0) {
-                glow = max(snareGlow(p, identity, u), stereoGlow(p, identity, u));
+                glow = max(snareGlow(p, identity, place, u), stereoGlow(place.y, identity, u));
                 travelledWave = travelledWaves(p, hitFront, u, glow);
             }
             // A hat jolts a scattered share and lights it (ADR 0326).
-            float sparkled = hatShare(p, identity, u);
+            float sparkled = hatShare(identity, place.y, u);
             acceleration += shockPush(p, identity, shocks, hit);
             #pragma clang loop unroll(disable)
             for (uint index = 0; index < cometCount; index++) {
@@ -982,7 +985,7 @@ enum FlockShaders {
                 * (1.0 + u.hits.z * struck + glow);
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
             if (steerRare && u.population.x > 0.0) light *= ownLight(stored.w, glow, u);
-            lights[id] = half4(half3(steerNotes ? stereoTone(light, p, u) : light), half(struck));
+            lights[id] = half4(half3(steerNotes ? stereoTone(light, place.y, u) : light), half(struck));
         }
         """ + accents + denseLight + drawing + ParticleSort.source + GridSplat.source
 

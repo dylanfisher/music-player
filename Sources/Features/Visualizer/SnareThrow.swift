@@ -133,7 +133,9 @@ struct SnareThrow {
         // it has given, which the snare's allowance lets past the top speed: along the throw's
         // way, each particle turned aside its own way and fanned out from the middle; with a
         // spread (ADR 0430), less along the way and more each its own way, every way at 1.
-        static float4 snareThrow(float3 p, uint identity, constant FlockUniforms &u) {
+        // `place` is `hitPlaceOf`'s.
+        static float4 snareThrow(float3 p, uint identity, float2 place,
+                                 constant FlockUniforms &u) {
             if (u.snare.x == 0.0 && u.snare.y == 0.0) return 0.0;
             uint seed = identity * 41u + uint(u.snareWay.w) * 6007u;
             float3 aside = inBall(random01(seed), random01(seed + 1u), random01(seed + 2u));
@@ -148,17 +150,19 @@ struct SnareThrow {
             // not its strength: a scaled strength fused differently in the compiler and moved
             // the whole body's throw by an ulp.
             // Panned, more on the snare's side and less on the other (ADR 0444).
-            if (u.stereoLight.w != 0.0) thrown *= stereoHitSide(p, u.stereoLight.w, u);
-            return u.snarePart.x > 0.0 ? thrown * snarePart(p, identity, u) : thrown;
+            if (u.stereoLight.w != 0.0) thrown *= stereoHitSide(place.y, u.stereoLight.w);
+            return u.snarePart.x > 0.0 ? thrown * snarePart(p, place.x, identity, u).x : thrown;
         }
 
         // The light of the snare's throw on particle `identity` at `p`: whole on one thrown a
         // quarter as hard as the most, less on one thrown less, none outside the part.
-        static float snareGlow(float3 p, uint identity, constant FlockUniforms &u) {
+        static float snareGlow(float3 p, uint identity, float2 place,
+                               constant FlockUniforms &u) {
             if (u.snare.z <= 0.0) return 0.0;
+            if (u.snarePart.x > 3.5) return u.snare.z * snarePart(p, place.x, identity, u).y;
             float glow = u.snare.z * min(\(lit) * snareStrength(p, identity, u), 1.0);
-            if (u.stereoLight.w != 0.0) glow *= stereoHitSide(p, u.stereoLight.w, u);
-            return u.snarePart.x > 0.0 ? snarePartGlow(glow, p, identity, u) : glow;
+            if (u.stereoLight.w != 0.0) glow *= stereoHitSide(place.y, u.stereoLight.w);
+            return u.snarePart.x > 0.0 ? glow * snarePart(p, place.x, identity, u).y : glow;
         }
 
         """

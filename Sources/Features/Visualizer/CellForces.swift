@@ -1,15 +1,17 @@
 import Choreography
 import Metal
 
-/// What the steer reads of the flow and the orbs, worked out once a grid cell instead of once
-/// a particle (ADR 0510): the flow, the orbs' pull and the hue they give, each a function of
-/// the place alone that turns over many cells. At 2M particles there are eight a cell.
+/// What the steer reads of the flow, the orbs and a hit's place, worked out once a grid cell
+/// instead of once a particle (ADR 0510): the flow, the orbs' pull and the hue they give, and
+/// where the snare's part and the stereo sides lie, each a function of the place alone that
+/// turns over many cells. At 2M particles there are eight a cell.
 final class CellForces {
-    /// The flow, the orbs' pull and their hue, 3D textures on the density grid's cells.
+    /// The flow, the orbs' pull, their hue and the hits' place, 3D textures on the
+    /// density grid's cells.
     private let fields: [MTLTexture]
 
     init(_ device: MTLDevice) throws {
-        fields = try (0..<3).map { _ in
+        fields = try (0..<4).map { _ in
             guard let made = FlockRenderer.gridTexture(device) else {
                 throw VisualizerError(description: "The GPU couldn't hold the cells' forces.")
             }
@@ -25,6 +27,7 @@ final class CellForces {
         texture3d<float, access::sample> cellFlow [[texture(\(index))]],
         texture3d<float, access::sample> cellPull [[texture(\(index + 1))]],
         texture3d<float, access::sample> cellHue [[texture(\(index + 2))]],
+        texture3d<float, access::sample> cellHit [[texture(\(index + 3))]],
         """
 
     func bind(to encoder: MTLComputeCommandEncoder) {
@@ -34,11 +37,12 @@ final class CellForces {
     }
 
     static let source = """
-        // The flow, the orbs' pull and their hue at the middle of each cell of the density
-        // grid, as it lies this step.
+        // The flow, the orbs' pull, their hue and the hits' place at the middle of
+        // each cell of the density grid, as it lies this step.
         kernel void fillCellForces(texture3d<float, access::write> flow [[texture(\(index))]],
                                    texture3d<float, access::write> pull [[texture(\(index + 1))]],
                                    texture3d<float, access::write> hue [[texture(\(index + 2))]],
+                                   texture3d<float, access::write> hit [[texture(\(index + 3))]],
                                    constant FlockUniforms &u [[buffer(2)]],
                                    constant Orb *orbs [[buffer(3)]],
                                    uint3 cell [[thread_position_in_grid]]) {
@@ -50,6 +54,7 @@ final class CellForces {
                 pulled += orbAcceleration(center, orbs[orb], u);
             pull.write(float4(pulled, 0.0), cell);
             if (orbsHued(u) > 0u) hue.write(float4(orbHue(center, u, orbs), 0.0), cell);
+            if (hitPlaced(u)) hit.write(float4(hitPlaceOf(center, u), 0.0, 0.0), cell);
         }
 
         """

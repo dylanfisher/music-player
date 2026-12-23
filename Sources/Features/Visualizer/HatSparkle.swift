@@ -79,12 +79,13 @@ struct HatSparkle {
     }
 
     static let source = """
-        // Whether the particle `identity` at `p` is among this hat's share, 1 or 0; 0 with no
-        // hat. Panned, the share is larger on the hat's side and smaller on the other (ADR 0444).
-        static float hatShare(float3 p, uint identity, constant FlockUniforms &u) {
+        // Whether the particle `identity` on stereo side `side` is among this hat's
+        // share, 1 or 0; 0 with no hat. Panned, the share is larger on the hat's side and
+        // smaller on the other (ADR 0444).
+        static float hatShare(uint identity, float side, constant FlockUniforms &u) {
             if (u.hat.z <= 0.0) return 0.0;
             float share = u.stereoLight.z != 0.0
-                ? \(share) * stereoHitSide(p, u.stereoLight.z, u) : \(share);
+                ? \(share) * stereoHitSide(side, u.stereoLight.z) : \(share);
             return random01(identity * 29u + uint(u.hat.y) * 7919u) < share ? 1.0 : 0.0;
         }
 

@@ -109,41 +109,24 @@ enum SnarePartMask {
             return (2.0 * partOctave(x, seed) + partOctave(2.03 * x + 17.0, seed + 1u)) / 3.0;
         }
 
-        // How far particle `p` is in the form's lit edges (ADR 0442), 0 to 1: the particles
-        // whose way from the bound's centre lies across the camera's line, so they sit at the
-        // form's outline as the camera sees it, in uneven stretches moved by a noise new to
-        // each throw; only in the body's outer shell.
-        static float snareEdge(float3 p, constant FlockUniforms &u) {
+        // Where `p` lies against the snare's part (ADR 0442), before the part's own edge: for a
+        // side the cosine from an axis from the bound's centre, mostly in the camera's plane and
+        // new to each throw; for pieces a noise; for the form's lit edges the cosine from the
+        // camera's line, so the particles whose way lies across it, at the form's outline, are
+        // low; the side's and the edges' made uneven by a noise new to each throw. 0 for dust,
+        // which is by the particle's number, and with no part.
+        static float snarePlace(float3 p, constant FlockUniforms &u) {
+            float kind = u.snarePart.x;
+            if (kind <= 0.0 || (kind > 2.5 && kind < 3.5)) return 0.0;
             float3 q = (p - u.thrown.xyz) / \(FlockSpace.sphereRadius);
-            float r = length(q);
-            float3 line = normalize(cross(u.snareWay.xyz, u.snareAxis.xyz) + 1e-6);
-            uint seed = uint(u.snareWay.w) * 9173u + 31u;
-            float c = abs(dot(q, line)) / max(r, 0.05)
-                + \(edgeWobble) * (partNoise(q / \(edgeCells), seed) - 0.5);
-            return (1.0 - smoothstep(u.snarePart.z - \(edgeSoftness),
-                                     u.snarePart.z + \(edgeSoftness), c))
-                * smoothstep(\(edgeInside.lowerBound), \(edgeInside.upperBound), r);
-        }
-
-        // How much of the snare's throw particle `identity` at `p` takes, 0 to 1, by the
-        // look's part in `u.snarePart` (ADR 0442): x the kind, 1 a side, 2 pieces, 3 dust, 4
-        // the edges, which take a little of it; y the share; z the threshold the share sets. A
-        // new place with each throw's number.
-        static float snarePart(float3 p, uint identity, constant FlockUniforms &u) {
-            if (u.snarePart.x > 3.5) return \(edgeMove) * snareEdge(p, u);
-            uint number = uint(u.snareWay.w);
-            if (u.snarePart.x > 2.5) {
-                return random01(identity * 0x2C1B3C6Du + number * 7477u) < u.snarePart.z
-                    ? 1.0 : 0.0;
+            uint number = uint(u.snareWay.w) * 9173u;
+            if (kind > 3.5) {
+                float3 line = normalize(cross(u.snareWay.xyz, u.snareAxis.xyz) + 1e-6);
+                return abs(dot(q, line)) / max(length(q), 0.05)
+                    + \(edgeWobble) * (partNoise(q / \(edgeCells), number + 31u) - 0.5);
             }
-            float3 q = (p - u.thrown.xyz) / \(FlockSpace.sphereRadius);
-            uint seed = number * 9173u + 29u;
-            if (u.snarePart.x > 1.5) {
-                float n = partNoise(q / \(pieceCells), seed);
-                return smoothstep(u.snarePart.z - \(pieceEdge), u.snarePart.z + \(pieceEdge), n);
-            }
-            // A side: the particles that lie toward an axis from the bound's centre, the axis
-            // mostly in the camera's plane and new to each throw.
+            uint seed = number + 29u;
+            if (kind > 1.5) return partNoise(q / \(pieceCells), seed);
             float3 way = normalize(u.snareWay.xyz + 1e-6);
             float3 across = normalize(u.snareAxis.xyz + 1e-6);
             float3 axis = normalize((2.0 * random01(seed) - 1.0) * way
@@ -154,17 +137,28 @@ enum SnarePartMask {
             if (u.stereoLight.w != 0.0) {
                 axis = normalize(axis + \(panLean) * u.stereoLight.w * u.stereoSide.xyz);
             }
-            float c = dot(q, axis) / max(length(q), 0.15)
+            return dot(q, axis) / max(length(q), 0.15)
                 + \(sideWobble) * (partNoise(q / \(sideCells), seed + 5u) - 0.5);
-            return smoothstep(u.snarePart.z - \(sideEdge), u.snarePart.z + \(sideEdge), c);
         }
 
-        // The light of the snare's throw on a particle of the part (`snareGlow`'s `glow`):
-        // the edges whole at the throw's light, the other parts by their share.
-        static float snarePartGlow(float glow, float3 p, uint identity,
-                                   constant FlockUniforms &u) {
-            if (u.snarePart.x > 3.5) return \(edgeLight) * u.snare.z * snareEdge(p, u);
-            return glow * snarePart(p, identity, u);
+        // How much of the snare's throw, in x, and of its light, in y, particle `identity` at
+        // `p` takes by the look's part in `u.snarePart` (ADR 0442): x the kind, 1 a side, 2
+        // pieces, 3 dust, 4 the edges, which take a little of the throw, in the body's outer
+        // shell alone; y the share; z the threshold the share sets. `place` is `snarePlace`'s.
+        static float2 snarePart(float3 p, float place, uint identity,
+                                constant FlockUniforms &u) {
+            float kind = u.snarePart.x;
+            if (kind > 2.5 && kind < 3.5) {
+                return random01(identity * 0x2C1B3C6Du + uint(u.snareWay.w) * 7477u)
+                    < u.snarePart.z ? 1.0 : 0.0;
+            }
+            bool edges = kind > 3.5;
+            float soft = edges ? \(edgeSoftness) : (kind > 1.5 ? \(pieceEdge) : \(sideEdge));
+            float inside = smoothstep(u.snarePart.z - soft, u.snarePart.z + soft, place);
+            if (!edges) return inside;
+            float r = length(p - u.thrown.xyz) / \(FlockSpace.sphereRadius);
+            return (1.0 - inside) * smoothstep(\(edgeInside.lowerBound), \(edgeInside.upperBound), r)
+                * float2(\(edgeMove), \(edgeLight));
         }
 
         """
