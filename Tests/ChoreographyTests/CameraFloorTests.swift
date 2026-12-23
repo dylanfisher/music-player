@@ -198,4 +198,28 @@ import Testing
             0.6, fieldOfView: fov, outside: 0, loose: 1, calm: 1, explored: 0.5)
         #expect(abs(half - (close + whole) / 2) < 1e-5)
     }
+
+    /// A field form's view or a takeover that fogs the frame gets the floor back, slowly, and
+    /// lets it go again once the frame clears; a takeover's texture under its own bound doesn't
+    /// (ADR 0531).
+    @Test func aFoggedViewGetsTheFloorBack() {
+        let dt: Float = 1 / 60
+        var floor = CameraFloor()
+        var last: Float = 0
+        for _ in 0..<600 {
+            floor.heed(fog: 0.6, calm: 0, dt: dt)
+            #expect(floor.regained >= last && floor.regained - last < 0.01)
+            last = floor.regained
+        }
+        #expect(last == 1)
+        var organic = ShapeOrganic.Frame.legacy
+        organic.follow = 1
+        let shape = LookShape()
+        #expect(CameraFloor.outside(shape, organic: organic) == 0)
+        #expect(CameraFloor.outside(shape, organic: organic, regained: last) > 0.99)
+        for _ in 0..<900 { floor.heed(fog: 0, calm: 0, dt: dt) }
+        #expect(floor.regained == 0)
+        for _ in 0..<600 { floor.heed(fog: 0.4, calm: 0, dt: dt, takeover: 1) }
+        #expect(floor.regained == 0)
+    }
 }

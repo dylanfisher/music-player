@@ -27,7 +27,11 @@ that no hit moves. The visit is the rest ADR 0513 gives a hard track's quiet int
 (`CameraCuts.still`): 8 s each way, and the lens and the push in ease out with it. Its stream
 narrows 0.7 as far as the torus knot's on calm music.
 
-At Hard Views 0 the picture is the old one.
+**A view that fogs gets the floor back** (`CameraFloor.regained`, inside Needs Form): over a count
+of 0.25 on hard music and 0.55 on calm for a field form, and over 0.45 for a takeover, the floor
+returns over seconds and goes again as the frame clears. The tunnel's mouth is left out.
+
+At Hard Views, Form Clarity and Needs Form 0 the picture is the old one.
 
 ## Alternatives considered
 
@@ -35,6 +39,10 @@ At Hard Views 0 the picture is the old one.
   and the frame was black or held one strand.
 - **The camera down the axis with the walls as they were** rejected: the ring stood open on one
   side.
+- **One bound for takeovers and forms (0.25)** rejected: the field became a bright slab on black.
+  At 0.6 the haze stayed.
+- **Calm music's bound lowered** rejected: the owner likes its share of light. Calm ribbons still
+  count 0.5.
 - **The views under Form Clarity** rejected: the drum entrance's hash holds with it on, so a lever of
   their own lets that test leave them out.
 

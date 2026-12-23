@@ -221,7 +221,7 @@ extension FlockRenderer {
         // push closes in on it (ADR 0248).
         let takeover = shape.takeover
         cameraFloor.follow(flockReach, dt: dt)
-        cameraFloor.heed(fog: measuredFog, calm: ambience.calm, dt: dt)
+        cameraFloor.heed(fog: measuredFog, calm: ambience.calm, dt: dt, takeover: takeover)
         var camera = CameraRig.Inputs(
             dt: dt, t, orbits: base.isOn(.cameraOrbit), look: look, organic: organic,
             ambience: ambience, direction: direction, move: direction?.camera ?? self.cut)

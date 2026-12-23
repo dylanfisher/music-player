@@ -52,6 +52,9 @@ package struct CameraRig {
         /// How loose the look's form is, which the floor keeps the camera out of
         /// (`CameraFloor.loose`).
         package var loose: Float = 0
+        /// Inside Needs Form, 0 to 1: how much of the floor the counted fog brings back to the
+        /// views that let it go (`CameraFloor.regained`).
+        var needsForm: Float = 0
         /// The floor as last fed with the flock's measured reach and fog.
         package var floor = CameraFloor()
         /// The form's body as drawn, and a drop's compression and its aim.
@@ -97,9 +100,9 @@ package struct CameraRig {
             lookDistance = CameraFraming.lookDistance(t, shape: look.shape, organic: organic)
             self.move = move
             (formationPull, calm) = (ambience.formationPull, ambience.calm)
+            needsForm = min(max(t.float(.insideNeedsForm), 0), 1)
             loose = CameraFloor.loose(
-                shape: look.shape, formationPull: ambience.formationPull,
-                depth: t.float(.insideNeedsForm))
+                shape: look.shape, formationPull: ambience.formationPull, depth: needsForm)
             compression = direction?.compression ?? 0
             compressionAim = direction?.compressionAim ?? .zero
             fieldOfView = t.float(.fieldOfView)
@@ -166,7 +169,8 @@ package struct CameraRig {
         // formation is seen from inside, a takeover zooms into its field or a field form's
         // view stands in its radii; a drop's compression is framed on the gathered mass.
         // The look round from inside (`CameraExplore`) lets the floor go as it glides in.
-        var outside = CameraFloor.outside(shape, organic: organic)
+        var outside = CameraFloor.outside(
+            shape, organic: organic, regained: inputs.needsForm * inputs.floor.regained)
         let explored = outside * move.explore
         if move.explore > 0 { outside *= 1 - move.explore }
         let body = inputs.body
