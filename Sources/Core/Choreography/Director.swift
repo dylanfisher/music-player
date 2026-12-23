@@ -413,14 +413,14 @@ package struct Director {
             beatSeconds: beat, dt: dt)
         intensity.advance(
             level: features.level, low: low, onsets: rises, isTapped: tapped, beatSeconds: beat,
-            mapped: planning ? mappedPosition.flatMap { plan?.intensity(at: $0) } : nil, dt: dt)
+            mapped: knownIntensity(mappedPosition, planning, base), dt: dt)
         character.advance(
             TrackCharacter.Heard(
                 onsetRate: intensity.onsetRate, isLocked: clock.isLocked, bpm: clock.bpm,
                 level: tapped ? features.level : 0, low: tapped ? low : 0,
                 span: intensity.span, drops: drops),
             fast: intensity.fast, slowing: base.float(.calmSlowing), beatSeconds: beat,
-            isIdle: isIdle, mapped: planning ? plan?.traits : nil, dt: dt)
+            isIdle: isIdle, mapped: knownTraits(mappedPosition, planning, base), dt: dt)
         if dt > 0 {
             seconds += dt
             trackSeconds += dt

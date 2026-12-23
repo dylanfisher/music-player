@@ -668,14 +668,14 @@ private final class MappingGate: @unchecked Sendable {
                 return map
             }, { _ in })
     }
-    at(0, decoded: 29)
-    at(1, decoded: 30, taking: 0.01)
-    at(2, decoded: 39)
+    at(0, decoded: 15)
+    at(1, decoded: 16, taking: 0.01)
+    at(2, decoded: 25)
     at(3, decoded: 45)
     at(6, decoded: 46, taking: 1)
     at(12, decoded: 70)
     at(27, decoded: 80)
-    #expect(made == [30, 46, 80])
+    #expect(made == [16, 46, 80])
 }
 
 /// A short map, made once, for what only needs a map to hand on.

@@ -118,4 +118,31 @@ import Testing
         let burst = try #require(run.frames.first { $0.direction.burst > 0 })
         #expect(burst.beats % 16 == 0, "\(burst.beats)")
     }
+
+    /// Past a partial map's cover the music's character is the map's for `sketchSeconds`, then
+    /// measured live; the count goes on with no beat missed. Fails without the sketch: the
+    /// traits leave the map's at the cover.
+    @Test func aPartialMapsCharacterStandsPastItsCover() {
+        // Calmer than the live measure of the hard music, so the two part.
+        var map = SongPlanTests.map(
+            duration: 40, [.init(start: 0, kind: .main, intensity: 0.5)], calm: 0.5)
+        map.partial = true
+        var director = Director()
+        director.startTrack(nil, seed: 1)
+        director.useMap(map)
+        var calm: [Float] = []
+        var beats: [Int] = []
+        for index in 0..<(80 * 60) {
+            let at = Double(index) / 60
+            _ = director.step(
+                features: DirectorTests.hard(at), occupancy: nil, dt: 1 / 60,
+                base: TuningValues(), position: at)
+            calm.append(director.character.calm)
+            beats.append(director.clock.beats)
+        }
+        #expect(!director.wasPlanning)
+        #expect(abs(calm[59 * 60] - calm[29 * 60]) < 0.01, "\(calm[29 * 60]), \(calm[59 * 60])")
+        #expect(calm[79 * 60] < calm[59 * 60] - 0.02, "\(calm[59 * 60]), \(calm[79 * 60])")
+        #expect(zip(beats, beats.dropFirst()).allSatisfy { $1 - $0 == 0 || $1 - $0 == 1 })
+    }
 }

@@ -499,13 +499,14 @@ package func mapFile(
 }
 
 /// When the decode of a copy being fetched hands on a partial map (ADR 0427): the first once
-/// `firstSeconds` of audio are decoded, enough for a beat grid and a section or two, then each
+/// `firstSeconds` of audio are decoded, enough for a beat and the kind of music, an early sketch
+/// (ADR 0529) the director plans a few seconds from, then each
 /// `stepSeconds` of audio more, but never sooner than `gapSeconds` after the last, nor than
 /// `costShare` times what the last took to make, so the partial maps take at most a
 /// twentieth of the decode's thread however long the track, and the director plans again at
 /// most every few seconds.
 struct PartialMaps {
-    static let firstSeconds = 30.0
+    static let firstSeconds = 16.0
     static let stepSeconds = 10.0
     static let gapSeconds = 5.0
     static let costShare = 20.0
