@@ -37,8 +37,9 @@ still pass on 97% and it still runs up to 2 s.
 
 - **The field carried along the flock's mean velocity** rejected: no memory, but the light spreads
   as it is carried and keeps the grid's shape.
-- **`held` in the particles' order** rejected: twice the memory, and part of every sort. It would
-  save 0.04 ms of the 0.14 below.
+- **`held` in the particles' order** rejected: twice the memory, and part of every sort.
+- **The bolt's light kept so too** tried and dropped: the picture read the same. It fades in 0.14 s,
+  in which a torus's median particle goes 0.9 of a cell. It cost 0.12 ms a step at 2M.
 - **Narrower arms** rejected: `FlashTravelWiringTests` asks that a kick light over 200 of 16,384
   particles 200 ms on.
 

@@ -29,6 +29,8 @@ extension FlockRenderer {
             dt: dt, weight: t.float(.chainLightning), burst: direction?.burst ?? 0,
             accent: features.accents.accentStrength, pulse: features.accents.hiHatPulse,
             orbs: orbs.orbs, accentsAllowed: direction.map { director.lightsAccents($0) } ?? true)
+        // A raise in count empties the grid, and a running strike's front with it.
+        if swarmGrid.isClear { lightning.seedAgain() }
         uniforms.lightning = SIMD4(
             lightning.strength, ChainLightning.frontCellsPerSecond, lightning.branchSeed,
             lightning.seedStage)

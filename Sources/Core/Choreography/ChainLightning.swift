@@ -130,6 +130,11 @@ package struct ChainLightning {
         return (dist > 1e-4 ? pos - (pos / dist) * shell : pos, nearReach)
     }
 
+    /// Finds and lights a running strike's first cell again, for a grid that lost its front.
+    package mutating func seedAgain() {
+        if isActive { seedPulse = 1 }
+    }
+
     package mutating func reset() {
         wait = nil
         age = nil

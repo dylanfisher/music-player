@@ -107,33 +107,49 @@ import simd
     }
 
     /// A flock raised in count has a flash of its own for each particle: past the count it had,
-    /// particles light on the next hit. Fails if the flashes keep the first flock's size.
-    @Test func aRaisedFlockCatchesTheFlash() throws {
+    /// particles light on the next hit, and under a strike of Chain Lightning that was running.
+    /// Fails if the flashes keep the first flock's size, or the strike's front is lost with the
+    /// grid a raise empties.
+    @Test(arguments: [false, true]) func aRaisedFlockCatchesTheFlash(bolt: Bool) throws {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
         made.tuning.silenceSwarm()
         made.tuning[.director] = 1
-        made.tuning[.flashTravel] = 1
+        made.tuning[.flashTravel] = bolt ? 0 : 1
+        made.tuning[.chainLightning] = bolt ? 1 : 0
         func step(_ frames: Int, dt: Float = 1 / 60) throws {
             let commands = try #require(made.makeCommandBuffer())
             for frame in 0..<frames {
                 made.directing = {
-                    $0.flash.level = 1
-                    $0.flash.size = frame == 0 && dt > 0 ? 1 : 0
+                    $0.flash.level = bolt ? 0 : 1
+                    $0.flash.size = frame == 0 && dt > 0 && !bolt ? 1 : 0
                 }
                 made.encodeStep(features: HitTravelTests.features(frame), dt: dt, on: commands)
             }
             commands.commit()
             commands.waitUntilCompleted()
         }
+        if bolt {
+            made.lightning.step(
+                dt: 0, weight: 1, burst: 2, accent: 0, pulse: 0, orbs: [], accentsAllowed: true)
+        }
         try step(10)
+        #expect(made.lightning.isActive == bolt)
         try made.rebuild(capacity: 16_384)
         try step(10)
+        #expect(made.lightning.isActive == bolt)
         try step(1, dt: 0)
         let lit = try made.readLights()
-        made.steerUniforms = { $0.flash = .zero }
+        made.steerUniforms = {
+            $0.flash = .zero
+            $0.lightning.x = 0
+        }
         try step(1, dt: 0)
         let dark = try made.readLights()
-        let raised = (4096..<16_384).filter { lit[$0].max() > 1.2 * dark[$0].max() + 0.01 }
+        // The bolt turns a particle violet, which may be dimmer than its hit's light.
+        let raised = (4096..<16_384).filter {
+            bolt ? lit[$0] != dark[$0] : lit[$0].max() > 1.2 * dark[$0].max() + 0.01
+        }
+        print("a raised flock, bolt \(bolt): \(raised.count) lit")
         #expect(raised.count > 20, "\(raised.count) of the particles added are lit")
     }
 
