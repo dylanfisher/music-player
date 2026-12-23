@@ -1634,6 +1634,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Maps with no beat grid. "Vacuum Boogie" has beat spans and no `beats`, so its bars, phrases
      and the snapping to them fall back. First count how many of the library's maps have no grid,
      and on what music.
+     Counted, 2026-12-23, over the 492 maps the app had stored: 254 have no `beats`, 47 of them
+     with Music Understanding's `beatSpans`. Of the 207 with neither, 143 have a section of
+     intensity over 0.6, so loud music with no beat at all is 29% of what was played. One steady
+     tempo over the whole track is what `BeatGrid.find` asks for; most have about 3 low peaks a
+     second, so there are beats to find.
 7. **A flock at its transition: Local Order, the test scenes and the alignment** (asked for by
    the owner, 2026-12-19: what is the cheapest way to more emergent behaviour, then "go ahead and
    add this to plan"). Almost every lever is one number for the whole flock, so the flock is in
