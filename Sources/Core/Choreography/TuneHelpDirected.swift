@@ -112,6 +112,12 @@ extension Tune {
                 + "two and then a few uneven pieces over 8 to 32 bars, likelier on soft, "
                 + "repeating parts and long mingles. The smallest pieces swim off as swimmers, "
                 + "and about half the time the pieces gather back; 0 leaves the body whole."
+        case .cannon:
+            "How often, and how hard, the rings open a shaft down their hoops and send part of "
+                + "the flock through it, likelier on hard parts: drawn in at one end, out at the "
+                + "other as a plume, back round the outside, or swimmers instead. The stream "
+                + "follows the bass or the lead, a kick sends a denser slug and a drop throws the "
+                + "plume further; 0 leaves the rings alone."
         case .breakIntensity:
             "How far a dense stretch of drums (snares, rolls and fills, with or without a "
                 + "steady kick) is answered as a drop: over a threshold each track draws, the "

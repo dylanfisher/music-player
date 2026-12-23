@@ -43,7 +43,7 @@ package enum Tune: String, CaseIterable {
         crashAnswer, momentAnswer, rhythmAnswer, turnAnswer, tomClapAnswer, arcAnswer,
         entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
-        cellSplit, gritAnswer
+        cellSplit, gritAnswer, cannon
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -483,6 +483,9 @@ package enum Tune: String, CaseIterable {
         // How often a showing of the cells or another compact body divides it over bars, the
         // smallest pieces going as swimmers (ADR 0509), and how hard; 0 leaves it whole.
         case .cellSplit: Self.number("Cell split", .director, 0...1, 1)
+        // How often a showing of the rings is a cannon, a stream running down the hoops' axis
+        // and back round them (ADR 0511), and how hard; 0 leaves the rings.
+        case .cannon: Self.number("Cannon", .director, 0...1, 1)
         // How far a dense break of snares, rolls and fills reads as hard, as a drop's part does
         // (ADR 0489); 0 leaves the part's own hardness.
         case .breakIntensity: Self.number("Break intensity", .director, 0...1, 1)

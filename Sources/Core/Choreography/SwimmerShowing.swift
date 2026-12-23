@@ -97,7 +97,8 @@ struct SwimmerShowing {
     /// `swimmers` and `body` taken toward a swimmer showing by the share: the swimmers' share
     /// toward the whole flock, the floor's nearer framing let go and its fill toward
     /// `wideFill`. `released` is the share of the cloud a split body hands over
-    /// (`CellSplit`, ADR 0509), on top of the showing's.
+    /// (`CellSplit`, ADR 0509) or a cannon calls for (`Cannon`, ADR 0511), on top of the
+    /// showing's.
     func apply(
         to swimmers: inout Swimmers.Frame, _ body: inout FormBody.Frame, awake: Float = 1,
         released: Float = 0
@@ -131,7 +132,8 @@ extension Director {
         let awake = 1 - sleep.depth
         swimmerShowing.apply(
             to: &direction.swimmers, &direction.body, awake: awake,
-            released: direction.cellSplit.released * base.float(.swimmers))
+            released: max(direction.cellSplit.released, direction.cannon.released)
+                * base.float(.swimmers))
         direction.swimmerShowing = swimmerShowing.share(awake: awake)
     }
 }

@@ -21,6 +21,11 @@ package struct CameraFraming: Equatable {
     var elevationWeight: Float = 0
     /// Multiplier on camera distance (1 is neutral, < 1 closer/immersive, > 1 wider).
     var distanceScale: Float = 1
+    /// How strongly the camera is biased toward `endAngle` off one end of the axis, signed by
+    /// the end, 0 for none: a cannon's mouth (ADR 0511). `axisAlignment` picks the nearer end,
+    /// so side-on, between the two, it lets go; this keeps one, so it holds there too.
+    var end: Float = 0
+    static let endAngle: Float = 0.9
 
     package static let neutral = CameraFraming()
     /// Looking down the formation's axis, for the organic treatment's views along and among
@@ -175,7 +180,7 @@ package struct CameraFraming: Equatable {
             axisAngle: mix(axisAngle, other.axisAngle),
             elevation: mix(elevation, other.elevation),
             elevationWeight: mix(elevationWeight, other.elevationWeight),
-            distanceScale: mix(distanceScale, other.distanceScale))
+            distanceScale: mix(distanceScale, other.distanceScale), end: mix(end, other.end))
     }
 
     /// `turn` turned a further `angle` in radians about `axis`: the calm camera's turn with a
@@ -247,6 +252,22 @@ package struct CameraFraming: Equatable {
             if let targetBack, weight > 1e-5 {
                 let delta = simd_quatf(from: back, to: targetBack)
                 let step = simd_slerp(simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), delta, weight)
+                orientation = simd_normalize(step * orientation)
+            }
+        }
+        if end != 0 {
+            let pole = FlockSpace.formationAxis(axis) * (end < 0 ? -1 : 1)
+            let back = orientation.act(SIMD3(0, 0, 1))
+            let across = back - simd_dot(back, pole) * pole
+            let length = simd_length(across)
+            // Down either end the way off it is undefined, so the bias lets go there.
+            let x = min(length / Self.singularityBand, 1)
+            let weight = min(abs(end), 1) * x * x * (3 - 2 * x) * hold
+            if weight > 1e-5, length > 1e-4 {
+                let target = cos(Self.endAngle) * pole + sin(Self.endAngle) * across / length
+                let step = simd_slerp(
+                    simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), simd_quatf(from: back, to: target),
+                    weight)
                 orientation = simd_normalize(step * orientation)
             }
         }
