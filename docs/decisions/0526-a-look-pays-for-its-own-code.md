@@ -33,7 +33,7 @@ kernel with its own guide alone (`SteerKernel.pinnedForms`), as the mirror and t
 The passes after the steer run as one kernel (`AfterSteer`), specialized for the set that runs, in
 their old order, compiled off the frame's thread on first ask. A pass alone is the same kernel
 specialized for it, so there is one source; they run one by one until the set's is ready or if it
-fails. The flash stays apart, and the hard forms after it.
+fails. The flash stays apart, and the hard forms after it, until ADR 0534.
 
 Apple asks for it: "use function constants to disable unused features and eliminate branching"
 (https://developer.apple.com/videos/play/wwdc2023/10127).

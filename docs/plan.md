@@ -2216,6 +2216,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
        9.5 / 10.1 / 10.9 to 6.0 / 6.8 / 7.1, nova 9.4 / 9.9 / 10.3 to 5.9 / 6.7 / 7.0, sub-flocks
        9.3 / 10.0 / 10.5 to 5.8 / 6.5 / 6.8, hard 6.8 / 8.4 / 9.0 to 5.9 / 7.7 / 7.9; calm as it
        was. Left: 0.27 if the rings and the variety share their frame, at the last bit's cost.
+       Built, 2026-12-23 (ADR 0534): a hit's passes in two kernels, and the flash's light among
+       them. Hard music at 4M, mean / p95 / worst, two runs each: 6.6 / 8.6 / 9.0 to
+       6.2 / 7.7 / 8.1, under 8.33 in both; the other looks as they were.
     4. Choreography and Visualizer optimized in debug: 1.1 ms of CPU a frame. Built, 2026-12-23,
        for Visualizer, about 0.7 of it. Choreography too would save the other 0.35 and run its
        tests in 89 s in place of about 500, but moves its last bits: three pinned hashes
@@ -2237,6 +2240,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
        passes add over 1. Hard music's p95, 8.6 at 4M, is now those passes'.
     10. Maps and layers taken off the frame's thread.
     11. Velocity in half precision (0.5 to 1, guess), last: every kernel.
+       Built and dropped, 2026-12-23 (ADR 0534): 0.01 ms off hard music at 4M, none elsewhere.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;
