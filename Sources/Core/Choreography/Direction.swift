@@ -199,6 +199,8 @@ package struct Direction: Equatable {
     package var cellSplit = CellSplit.Frame()
     /// The stream down the rings' axis now (ADR 0511), none at Cannon 0.
     package var cannon = Cannon.Frame()
+    /// The unseen faces particles settle on now (ADR 0514), none at Hard Forms 0.
+    package var hardForms = HardForms.Frame()
     /// The break's density now (ADR 0489), times Break Intensity.
     var breakIntensity: Float = 0
     /// The strands escaping far out now (ADR 0490), each weight 0 for none.
@@ -360,6 +362,7 @@ package struct Direction: Equatable {
         case .swimmerShowings: swimmerShowing
         case .cellSplit: cellSplit.amount
         case .cannon: cannon.amount
+        case .hardForms: hardForms.amount
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight
         case .edgePatches: edgePatches

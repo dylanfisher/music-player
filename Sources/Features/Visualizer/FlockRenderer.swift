@@ -859,6 +859,7 @@ final class FlockRenderer {
             encodeBodyStep(encoder, steering)
             encodeSwimmerStep(encoder, steering)
             encodeAfterSteer(encoder, steering)
+            encodeHardForms(encoder)
             encoder.endEncoding()
         }
         seconds += uniforms.motion.x

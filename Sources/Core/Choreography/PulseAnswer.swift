@@ -155,6 +155,7 @@ extension Director {
         stepCellSplit(&direction, at: position, base, dt)
         stepCannon(&direction, features, at: position, base, dt)
         stepSwimmerShowing(&direction, at: position, base, dt)
+        stepHardForms(&direction, at: position, base, dt)
         stepEscapeStrands(&direction, at: position, base, dt)
         stepRiftPunches(&direction, base, dt)
         stepNoteChain(&direction, base, dt)

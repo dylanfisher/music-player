@@ -30,7 +30,7 @@ extension TuningValues {
             Tune.flashTravel, .boundOutline, .swimmersJoin, .formVariety, .flockOrder,
             .densityDrag, .pulseAnswer, .acidRise, .swellAnswer, .spaceAnswer, .crashAnswer,
             .momentAnswer, .rhythmAnswer, .turnAnswer, .tomClapAnswer, .arcAnswer,
-            .entranceAnswer, .riftPunch, .cellSplit, .cannon,
+            .entranceAnswer, .riftPunch, .cellSplit, .cannon, .hardForms,
         ] {
             self[lever] = 0
         }

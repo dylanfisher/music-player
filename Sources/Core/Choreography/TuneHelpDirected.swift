@@ -119,6 +119,11 @@ extension Tune {
                 + "other as a plume, back round the outside, or swimmers instead. The stream "
                 + "follows the bass or the lead, a kick sends a denser slug and a drop throws the "
                 + "plume further; 0 leaves the rings alone."
+        case .hardForms:
+            "How often, and how hard, a few flat faces and a box's corner stand unseen in the "
+                + "flock for some bars, likelier on hard, sparse or dark parts. Some of the "
+                + "particles near one settle on it, slide to its edges and let go again, and a "
+                + "kick shakes a few loose; 0 for none."
         case .breakIntensity:
             "How far a dense stretch of drums (snares, rolls and fills, with or without a "
                 + "steady kick) is answered as a drop: over a threshold each track draws, the "

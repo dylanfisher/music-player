@@ -64,7 +64,7 @@ package struct Director {
     var rise = Eased(0), swimmerShowing = SwimmerShowing(), escapeStrands = EscapeStrands()
     /// The build's rise given way to all but a field takeover (ADR 0358).
     var wound = Eased(0), tracerShowing = TracerShowing(), cellSplit = CellSplit()
-    var release = BuildRelease(), cannon = Cannon()
+    var release = BuildRelease(), cannon = Cannon(), hardForms = HardForms()
     var pulsePeriod = PulsePeriod()
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
@@ -126,7 +126,7 @@ package struct Director {
     var style = EvolvingStyle(), synthSwell = SwellAnswer(), spaceAnswer = SpaceAnswer()
     /// The mids and highs, eased.
     private(set) var mids = Eased(0)
-    private var highs = Eased(0)
+    private(set) var highs = Eased(0)
     /// The character mixed with the part's (`part`, ADR 0461) as it shapes the kick, the shocks
     /// and the strobe, eased, so it doesn't jump; and a build, eased back after its drop.
     package private(set) var shown = TrackCharacter.Traits.neutral

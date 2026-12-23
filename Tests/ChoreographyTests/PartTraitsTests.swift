@@ -158,6 +158,7 @@ extension TuningValues {
             .replacing(", wider: 0.0,", with: ",")
             .replacing(", cellSplit: no split,", with: ",")
             .replacing(", cannon: no cannon,", with: ",")
+            .replacing(", hardForms: no hard forms,", with: ",")
             .replacing(", end: 0.0)", with: ")")
             .replacing(", breakIntensity: 0.0,", with: ",")
             .replacing(", escapeStrands: no strands,", with: ",")
@@ -194,6 +195,7 @@ extension TuningValues {
         base[.swimmerShowings] = 0
         base[.cellSplit] = 0
         base[.cannon] = 0
+        base[.hardForms] = 0
         base[.breakIntensity] = 0
         base[.escapeStrands] = 0
         base[.edgePatches] = 0
