@@ -73,14 +73,18 @@ extension FlockRenderer {
             let encoder = commands.makeComputeCommandEncoder()
         else { return }
         commands.addCompletedHandler { [whiteCount] _ in whiteCount.finish(number) }
-        let accents = Self.hasAccentRoom(uniforms) ? accented?.whites : nil
+        var toned = uniforms
+        if let most = views.mostHeadroom {
+            toned.tone = Self.secondTone(
+                uniforms.tone, headroom: most, share: tuning.float(.knee))
+        }
+        let accents = Self.hasAccentRoom(toned) ? accented?.whites : nil
         encoder.setComputePipelineState(accents ?? pipelines.whitesPipeline)
         encoder.setTexture(scene, index: 0)
         encoder.setTexture(slowTrails ?? scene, index: 1)
         // Unread unless the lines were drawn in tiles.
         encoder.setTexture(tiled ?? scene, index: 2)
         encoder.setTexture(lineTiles?.around ?? scene, index: 3)
-        var toned = uniforms
         setOrbReaches(encoder.setBytes, &toned, index: 5)
         encoder.setBytes(&toned, length: MemoryLayout<FlockUniforms>.stride, index: 0)
         setOrbs(encoder.setBytes, index: 1)

@@ -4,6 +4,7 @@ import Metal
 import QuartzCore
 import Testing
 
+@testable import Choreography
 @testable import Visualizer
 
 /// The flock's frames into a layer of their own, on no screen (ADR 0423, ADR 0524).
@@ -28,6 +29,28 @@ import Testing
         frames.take([.framesPerSecond(1)])
         frames.window(open: true, visible: true, miniaturized: false)
         return (frames, layer, lock)
+    }
+
+    /// The frames draw to another display's layer too while its window can be seen, and only then
+    /// (ADR 0533). Fails if the frame's other views are left out, or a covered one is drawn.
+    @Test func theFramesDrawToTheOtherDisplaysThatAreSeen() throws {
+        let (frames, first, _) = try Self.frames()
+        let layer = CAMetalLayer()
+        layer.device = first.device
+        layer.pixelFormat = FlockRenderer.pixelFormat
+        layer.drawableSize = CGSize(width: 200, height: 100)
+        let other = OtherDisplay(
+            id: 7, layer: layer, part: ViewPart(width: 200, height: 100), refresh: 0.001,
+            headroom: 1)
+        frames.show(part: nil, on: [other])
+        _ = frames.frame()
+        #expect(other.framesDrawn == 1)
+        frames.take([.others([OtherDisplay.State(id: 7, headroom: 1, isSeen: false)])])
+        _ = frames.frame()
+        #expect(other.framesDrawn == 1)
+        frames.take([.others([OtherDisplay.State(id: 7, headroom: 1, isSeen: true)])])
+        _ = frames.frame()
+        #expect(other.framesDrawn == 2)
     }
 
     /// The frame that waits 60 ms for its drawable is itself the long line, with the wait on it.

@@ -7,6 +7,9 @@ extension FlockRenderer {
     /// and the orbs are the renderer's own still, so the pass goes before its next step.
     struct Tone {
         var uniforms: FlockUniforms
+        /// The uniforms the flock was stepped with, which another display's view is made from
+        /// (ADR 0533).
+        var stepped: FlockUniforms
         var scene: MTLTexture
         /// The particles' scene, nil when they weren't drawn in tiles.
         var tiled: MTLTexture?

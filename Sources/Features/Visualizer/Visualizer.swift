@@ -30,6 +30,8 @@ public final class Visualizer {
     var pipelines: FlockPipelineSource = FlockPipelines.built(for:)
     /// Where each window takes its display link from; tests replace it.
     var displayLinks: DisplayLinkMaker = CoreVideoLink.make
+    /// The displays there are, and how windows are shown on them; tests replace it.
+    var screens = DisplayScreens.live
     /// Asks for a snapshot's note, and shows why one wasn't saved; tests replace them.
     var askNote: @MainActor (NSWindow?, Data, @escaping (String?) -> Void) -> Void =
         SnapshotNote.ask
@@ -66,8 +68,8 @@ public final class Visualizer {
             ?? TuningPanelModel(saved: savedTuning, write: saveTuning)
     }
 
-    /// The open window, if there is one.
-    var window: NSWindow? { controller?.window }
+    /// The open window, if there is one; on every display, the one that takes the keys.
+    var window: NSWindow? { controller?.front }
 
     /// The tuning panel, while it's shown.
     var tuningWindow: NSWindow? { panel?.window }
@@ -129,7 +131,7 @@ public final class Visualizer {
         }
         let made = VisualizerWindow(
             playedAudio: playedAudio, track: track, song: song, marks: marks, tuning: tuning,
-            displayLinks: displayLinks, pipelines: pipelines)
+            displayLinks: displayLinks, screens: screens, pipelines: pipelines)
         made.closed = { [weak self, weak made] in
             self?.tuning.save()
             if self?.controller === made { self?.controller = nil }
@@ -148,6 +150,17 @@ public final class Visualizer {
         controller = made
         tuning.changed()
         made.showWindow(nil)
+    }
+
+    /// Shows the same picture on every display, or goes back to the window (ADR 0533).
+    public func toggleEveryDisplay() { toggle(.same) }
+
+    /// Shows one picture across all the displays, or goes back to the window (ADR 0533).
+    public func toggleAcrossDisplays() { toggle(.spanning) }
+
+    private func toggle(_ arrangement: DisplayArrangement) {
+        if controller == nil { show() }
+        controller?.toggleDisplays(arrangement)
     }
 
     /// The window with a still of the flock in it after `snapshotSteps` frames, and the stats

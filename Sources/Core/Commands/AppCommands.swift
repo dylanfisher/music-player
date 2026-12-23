@@ -45,6 +45,10 @@ extension CommandID {
     public static let toggleSignalPath = CommandID("view.toggleSignalPath")
     /// Opens the visualizer, a flock the music playing moves (ADR 0244).
     public static let showVisualizer = CommandID("view.showVisualizer")
+    /// Shows the visualizer full screen on each display, or one picture across them all, and
+    /// chosen again goes back to its window (ADR 0533).
+    public static let visualizerEveryDisplay = CommandID("view.visualizerEveryDisplay")
+    public static let visualizerAcrossDisplays = CommandID("view.visualizerAcrossDisplays")
     /// Shows or hides the visualizer's tuning panel, a development tool (ADR 0245).
     public static let visualizerTuning = CommandID("view.visualizerTuning")
     public static let showCurrentTrack = CommandID("view.showCurrentTrack")
@@ -303,6 +307,8 @@ public enum AppCommands {
             Command(
                 .toggleSignalPath, state.signalPathVisible.title, [.init("s", [opt, cmd])]),
             Command(.showVisualizer, "Show Visualizer"),
+            Command(.visualizerEveryDisplay, "Visualizer on Every Display"),
+            Command(.visualizerAcrossDisplays, "Visualizer Across All Displays"),
             Command(.visualizerTuning, "Visualizer Tuning"),
             Command(.showCurrentTrack, "Show Current Track", [.init("l", cmd)], links: true),
             Command(.showSelectedTrack, "Show Selected Track", [.init("l", [cmd, shift])]),

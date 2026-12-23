@@ -97,6 +97,7 @@ final class VisualizerView: MTKView {
     private var sentFramesPerSecond: Int?
     private var sentPanelShown: Bool?
     private var sentFullScreen: Bool?
+    private var sentOthers: [OtherDisplay.State] = []
     /// Called after each frame main hears of, for the panel's readouts.
     var frameDrawn: (Double) -> Void = { _ in }
     /// The T key.
@@ -112,6 +113,8 @@ final class VisualizerView: MTKView {
     var auditions = false
     /// Whether the tuning panel is open, so the frames report what it shows.
     var panelShown: () -> Bool = { false }
+    /// What the other displays that show the flock are like now (ADR 0533).
+    var otherDisplays: () -> [OtherDisplay.State] = { [] }
     /// What the window shows and whether the stats line does; the frames keep their own.
     private(set) var model: VisualizerModel
     private let stats = NSTextField(labelWithString: "")
@@ -485,6 +488,15 @@ final class VisualizerView: MTKView {
         }
     }
 
+    /// Draws `part` of the picture here, or all of it for nil, and the flock on `displays`
+    /// besides (ADR 0533). Waits for the frames' queue, so no frame draws to a display dropped
+    /// here once it returns.
+    func show(part: ViewPart?, on displays: [OtherDisplay]) {
+        // What the new ones were made with is what they hold.
+        sentOthers = []
+        loop.sync { $0.show(part: part, on: displays) }
+    }
+
     /// Reads the screen's frame rate and headroom again, after the window moved to another
     /// screen, a screen's settings changed or a display, having slept, `woke`, and ticks at its
     /// refresh, making the display link if no display was active before. The link restarts
@@ -493,9 +505,7 @@ final class VisualizerView: MTKView {
         screenChanges.record(CACurrentMediaTime())
         var refreshed = false
         if let screen = window?.screen {
-            if let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
-                as? CGDirectDisplayID
-            {
+            if let display = screen.displayID {
                 ticks.follow(display: display)
             } else {
                 // The frames keep the pace of the display the link last followed.
@@ -549,12 +559,17 @@ final class VisualizerView: MTKView {
             sentHeadroom = headroom
             loop.post(.headroom(Float(headroom)))
         }
+        let others = otherDisplays()
+        if others != sentOthers {
+            sentOthers = others
+            loop.post(.others(others))
+        }
         if preferredFramesPerSecond != sentFramesPerSecond {
             sentFramesPerSecond = preferredFramesPerSecond
             loop.post(.framesPerSecond(preferredFramesPerSecond))
         }
         if let window, let screen = window.screen {
-            let filled = window.styleMask.contains(.fullScreen)
+            let filled = window.styleMask.contains(.fullScreen) || window is DisplayWindow
             if filled != sentFullScreen {
                 sentFullScreen = filled
                 loop.post(

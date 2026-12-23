@@ -155,9 +155,10 @@ final class FlockRenderer {
     /// The curl of the flock's mean velocity, a 3D texture as `grid` is, for its self-stir.
     private let curl: MTLTexture
     let cellForces: CellForces
-    private(set) var scene: MTLTexture?
+    var scene: MTLTexture?
     /// The last target drawn into, whose shape a step that draws nothing keeps.
-    private var drawnSize = (width: 1920, height: 1080)
+    var drawnSize = (width: 1920, height: 1080)
+    var views = Views()
     private let scenePass = MTLRenderPassDescriptor()
     let tonePass = MTLRenderPassDescriptor()
     var orbs = Orbs()
@@ -199,7 +200,7 @@ final class FlockRenderer {
     /// The weight of the frames the scene's running average holds; 0 for a scene with none.
     var trailWeight: Float = 0
     /// Whether the last frame drew the HDR accents (`FlockAccentPipelines.Built.fade`).
-    private(set) var drewAccents = false
+    var drewAccents = false
     /// The slow trails' own picture (ADR 0248, 99i3), the size of the scene; whether it must
     /// start clear; and the seconds since a particle last left a trail in it, after which
     /// it's dark and is neither drawn nor added.
@@ -554,31 +555,13 @@ final class FlockRenderer {
         director.nextLook(base: tuning)
     }
 
-    /// Steps the flock by `dt` seconds, already clamped by the caller, and draws it into
-    /// `target`, an `rgba16Float` texture, mapped to `headroom`, the brightest value the
-    /// screen shows now (1 on an SDR screen).
-    func encodeFrame(
-        into target: MTLTexture, features: LiveFeatures, dt: Float, headroom: Float,
-        on commands: MTLCommandBuffer
-    ) {
-        if let tone = encodeScene(
-            width: target.width, height: target.height, features: features, dt: dt,
-            headroom: headroom, on: commands)
-        {
-            encodeTone(tone, into: target, on: commands)
-        }
-    }
-
-    /// All of a frame but its last pass, for a `width` by `height` target, and what that pass,
-    /// `encodeTone`, reads; nil when the GPU couldn't hold the scene.
-    func encodeScene(
-        width: Int, height: Int, features: LiveFeatures, dt: Float, headroom: Float,
-        on commands: MTLCommandBuffer
+    /// Draws the flock as it stands with `uniforms`, for a `width` by `height` target, all but the
+    /// last pass, from the `stepped` ones; `counts` whether its light is counted (`WhiteCount`).
+    func encodePicture(
+        _ uniforms: FlockUniforms, stepped: FlockUniforms, width: Int, height: Int, dt: Float,
+        counts: Bool, on commands: MTLCommandBuffer
     ) -> Tone? {
-        drawnSize = (width, height)
-        var uniforms = makeUniforms(
-            features, dt: dt, headroom: headroom, width: width, height: height)
-        encodeStep(&uniforms, on: commands)
+        var uniforms = uniforms
         let scale = sceneScale(width: width, height: height)
         guard
             let scene = sceneTexture(
@@ -590,7 +573,6 @@ final class FlockRenderer {
         // the weight that keeps the average's light the same, all of it for the first frame.
         // A step of zero draws the same flock again, and adding it to the average would only
         // grow the average's weight, so it starts the average over with this one frame.
-        encodeCeiling(&uniforms, dt: dt)
         encodeSlowTrails(&uniforms, dt: dt, on: commands)
         let keep =
             tuning.isOn(.trails) && dt > 0
@@ -676,11 +658,13 @@ final class FlockRenderer {
             }
         }
         pass("whites", commands) { commands in
+            guard counts else { return }
             encodeWhites(
                 uniforms, scene: scene, tiled: tiled, accented: accented,
                 size: (width, height), on: commands)
         }
-        return Tone(uniforms: uniforms, scene: scene, tiled: tiled, accented: accented)
+        return Tone(
+            uniforms: uniforms, stepped: stepped, scene: scene, tiled: tiled, accented: accented)
     }
 
     /// Steps the flock without drawing it. The scene's trail no longer matches the flock, so

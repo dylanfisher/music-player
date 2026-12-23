@@ -29,6 +29,8 @@ final class GPUTimes: @unchecked Sendable {
     private var lastEnd: Double?
     /// The scene's span and own time of a frame whose last pass hasn't completed.
     private var scene = (seconds: 0.0, own: 0.0)
+    /// The other displays' own time since the last frame's (ADR 0533), which the next adds.
+    private var others = 0.0
     private var inFlight = 0
     private var failure: String?
 
@@ -45,7 +47,7 @@ final class GPUTimes: @unchecked Sendable {
     /// clock the view's frames use.
     func record(start: Double, end: Double, at: Double, error: Error? = nil) {
         lock.withLock {
-            let own = ran(from: start, to: end, error)
+            let own = ran(from: start, to: end, error) + takeOthers()
             inFlight -= 1
             last = Sample(seconds: end - start, own: own, at: at)
         }
@@ -62,10 +64,22 @@ final class GPUTimes: @unchecked Sendable {
     /// frame, both added up: between them the GPU may wait for a drawable.
     func recordTone(start: Double, end: Double, at: Double, error: Error? = nil) {
         lock.withLock {
-            let own = ran(from: start, to: end, error)
+            let own = ran(from: start, to: end, error) + takeOthers()
             inFlight -= 1
             last = Sample(seconds: scene.seconds + end - start, own: scene.own + own, at: at)
         }
+    }
+
+    /// Records what another display's view of a frame took, so the frames are paced by all the
+    /// GPU does for them.
+    func recordOther(start: Double, end: Double, error: Error? = nil) {
+        lock.withLock { others += ran(from: start, to: end, error) }
+    }
+
+    /// The other displays' time, counted once. Called under `lock`.
+    private func takeOthers() -> Double {
+        defer { others = 0 }
+        return others
     }
 
     /// Counts off a frame whose scene was committed and whose last pass won't be.

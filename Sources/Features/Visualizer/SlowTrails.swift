@@ -58,7 +58,8 @@ extension FlockRenderer {
             dt: dt, white: whiteCount.white, trails: whiteCount.trails,
             ceiling: tuning.float(.whiteCeiling),
             tailFade: tuning.float(.tailFade) * ambience.tailFadeScale)
-        lightCeiling.room.step(dt: dt, share: whiteCount.bright, headroom: uniforms.tone.x)
+        lightCeiling.room.step(
+            dt: dt, share: whiteCount.bright, headroom: views.mostHeadroom ?? uniforms.tone.x)
         uniforms.ceiling.x = ceilingFrame.trails
         uniforms.ceiling.y = ceilingFrame.picture
         uniforms.ceiling.w = ambience.darkShare * ceilingFrame.fullness

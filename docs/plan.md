@@ -2870,7 +2870,9 @@ cover.
   frames when the input isn't ready; H.264 SDR on every Mac, HEVC HLG on Apple silicon behind a
   check; needs an AGENTS.md Boundaries amendment naming the deliverable). **99y2:** a borderless
   window per `NSScreen`, one simulation, each view with its own headroom and refresh rate;
-  spanning gives each view its sub-rectangle of the union of the screens. **99y3:** AirPlay has
+  spanning gives each view its sub-rectangle of the union of the screens. Built, 2026-12-23
+  (ADR 0533): two commands, the same picture or one across; the fastest display drives. Unproven
+  with two displays. **99y3:** AirPlay has
   no public API; mirroring needs no code. The owner's 2026-12-10 plan is a LAN stream from the
   Mac: **99y3-0** the owner's look first (Sunshine to Moonlight on an Apple TV 4K, 4K60 10-bit
   HEVC, 120 to 150 Mbps; whether 1-pixel luma detail survives 4:2:0; if it falls short, 99y3

@@ -10,12 +10,18 @@ private let logger = moduleLogger()
 
 /// Show Visualizer (ADR 0244): its window reads what the output in use plays. Visualizer
 /// Tuning (ADR 0245) shows its panel, its values and presets kept in the config file
-/// (ADR 0248). While it's open
+/// (ADR 0248). Two more put it on every display (ADR 0533). While it's open
 /// it maps each track it plays and asks where playback is, for the director's plan
 /// (ADR 0249).
 extension AppDelegate {
     func registerVisualizerCommands(_ dispatcher: CommandDispatcher) {
         dispatcher.handle(.showVisualizer) { [weak self] in self?.visualizer.show() }
+        dispatcher.handle(.visualizerEveryDisplay) { [weak self] in
+            self?.visualizer.toggleEveryDisplay()
+        }
+        dispatcher.handle(.visualizerAcrossDisplays) { [weak self] in
+            self?.visualizer.toggleAcrossDisplays()
+        }
         dispatcher.handle(.visualizerTuning) { [weak self] in self?.visualizer.toggleTuning() }
     }
 

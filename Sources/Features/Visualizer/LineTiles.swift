@@ -53,7 +53,7 @@ final class LineTiles {
     private var wanted = 0
     /// The lines wanted in the lists at the last frame the GPU finished, which the list is
     /// grown to hold.
-    private let total: MTLBuffer
+    private var total: MTLBuffer
     /// The trails' list's threadgroups, which the scan writes for the lines the bin packed.
     private let packed: MTLBuffer
     /// Set while the list couldn't be grown or the tiles couldn't be made, so the caller draws
@@ -366,6 +366,33 @@ final class LineTiles {
             }
         }
         return encoded
+    }
+
+    /// What is made for one size of scene, for a display besides the one the tiles were made for
+    /// (ADR 0533): the lines and the list hold a view's only until the next is drawn.
+    struct Sized {
+        fileprivate var size = (width: 0, height: 0)
+        fileprivate var counts: MTLBuffer?
+        fileprivate var starts: MTLBuffer?
+        fileprivate var scene: MTLTexture?
+        fileprivate var blocks: MTLTexture?
+        fileprivate var around: MTLTexture?
+        fileprivate var total: MTLBuffer?
+    }
+
+    /// Puts `sized` in the place of what the tiles hold, and that in `sized`.
+    func exchange(_ sized: inout Sized) {
+        let total = sized.total ?? device.makeBuffer(length: 4, options: .storageModeShared)
+        guard let total else { return }
+        if sized.total == nil { total.contents().storeBytes(of: 0, as: UInt32.self) }
+        sized.total = self.total
+        self.total = total
+        swap(&size, &sized.size)
+        swap(&counts, &sized.counts)
+        swap(&starts, &sized.starts)
+        swap(&scene, &sized.scene)
+        swap(&blocks, &sized.blocks)
+        swap(&around, &sized.around)
     }
 
     /// The tiles' counts for a `width` by `height` scene, and the particles' lines' scene,

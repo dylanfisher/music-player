@@ -41,6 +41,8 @@ enum FrameInput: Sendable {
     case frameLog(FrameLog)
     /// The display the window is on, and whether the window fills it.
     case display(FrameDisplay)
+    /// What changed of the other displays that show the flock (ADR 0533).
+    case others([OtherDisplay.State])
 }
 
 /// What a frame tells main: for the stats line, the tuning panel's readouts and chart.
@@ -92,6 +94,8 @@ final class FlockFrames: RenderBody {
     private let output = OutputSlot()
     private let audio: FlockAudio
     private var layer: CAMetalLayer?
+    /// The other displays that show the flock (ADR 0533), none but while it's on every display.
+    private let others = OtherDisplays()
     /// Held while a drawable is taken from `layer` and while main resizes it.
     private var drawableLock = NSLock()
     /// Whether a frame takes its drawable last, unless `VISUALIZER_DRAWABLE_LAST=0`, read once,
@@ -197,6 +201,12 @@ final class FlockFrames: RenderBody {
         drawableLock = lock
     }
 
+    /// Draws `part` of the picture, or all of it for nil, and on `displays` besides, from now on.
+    func show(part: ViewPart?, on displays: [OtherDisplay]) {
+        others.displays = displays
+        renderer.views.part = part
+    }
+
     /// The report before the first frame.
     var report: FrameReport {
         report(now: CACurrentMediaTime(), panel: false)
@@ -281,6 +291,7 @@ final class FlockFrames: RenderBody {
             case .display(let shown):
                 display = shown
                 pacer.reset()
+            case .others(let states): others.take(states)
             }
         }
     }
@@ -290,6 +301,7 @@ final class FlockFrames: RenderBody {
     func window(open: Bool, visible: Bool, miniaturized: Bool) {
         if !open {
             layer = nil
+            show(part: nil, on: [])
             failCaptures(
                 VisualizerError(description: "The window closed before a frame was drawn."))
         }
@@ -350,6 +362,7 @@ final class FlockFrames: RenderBody {
             live: live, mode: tuning.choice(.audio, as: AudioMode.self),
             smoothingSeconds: tuning[.audioSmoothing], dt: Double(dt))
         _ = follow.step(toward: headroom, seconds: lastFrameAt.map { now - $0 } ?? 0)
+        renderer.views.mostHeadroom = others.mostHeadroom(besides: shownHeadroom)
         if let layer {
             draw(into: layer, dt: dt, now: now, nominal: nominal)
         } else {
@@ -413,6 +426,7 @@ final class FlockFrames: RenderBody {
             }
             inFlight = times.committing()
             commands.commit()
+            drawOthers(tone, dt: dt, now: now, nominal: nominal)
             return
         }
         journalChanges(now: now)
@@ -423,6 +437,8 @@ final class FlockFrames: RenderBody {
         }
         inFlight = times.committing()
         commands.commit()
+        // After the last pass, which reads the orbs where they lie on the window's display.
+        defer { drawOthers(tone, dt: dt, now: now, nominal: nominal) }
         guard let drawable = takeDrawable(from: layer), let tone,
             (drawable.texture.width, drawable.texture.height) == (width, height),
             let last = renderer.makeCommandBuffer()
@@ -439,6 +455,16 @@ final class FlockFrames: RenderBody {
                 error: done.status == .error ? done.error : nil)
         }
         last.commit()
+    }
+
+    /// Draws the frame `tone` is of on the other displays that are due one.
+    private func drawOthers(
+        _ tone: FlockRenderer.Tone?, dt: Float, now: Double, nominal: Double
+    ) {
+        guard let tone, !others.displays.isEmpty else { return }
+        others.draw(
+            tone, with: renderer, dt: dt, now: now, tick: pacer.hold?.interval ?? nominal,
+            seconds: lastFrameAt.map { now - $0 } ?? 0, times: gpuTimes)
     }
 
     private func takeDrawable(from layer: CAMetalLayer) -> CAMetalDrawable? {

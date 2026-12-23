@@ -116,8 +116,9 @@ extension FlockRenderer {
             base = director.evolvedNumbers(over: kept)
             direction = director.step(
                 features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
-                focus: whiteCount.newFocus(), position: songPosition?.seconds,
-                seeks: songPosition?.seeks ?? 0)
+                // One display's part of a picture says nothing of how the whole is composed.
+                focus: views.part == nil ? whiteCount.newFocus() : nil,
+                position: songPosition?.seconds, seeks: songPosition?.seeks ?? 0)
             if let directing, var held = direction {
                 directing(&held)
                 direction = held
@@ -715,7 +716,7 @@ extension FlockRenderer {
     }
 
     /// Puts each orb's center and radius on the target, in pixels from the top left.
-    private func project(_ viewProjection: simd_float4x4, width: Float, height: Float) {
+    func project(_ viewProjection: simd_float4x4, width: Float, height: Float) {
         for index in orbs.orbs.indices {
             let place = Self.place(
                 of: orbs.orbs[index].center, viewProjection, width: width, height: height)
