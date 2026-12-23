@@ -1365,6 +1365,26 @@ every landing, then leftovers by how much picture they buy, and the landing last
    **Built (2026-12-22, leaning 7, ADR 0502 amended):** with no map, hard music's phrase cuts
    change the formation every third phrase, not every other, and three cuts in four between
    change the palette or the camera, under Praised Leanings. Unjudged.
+4r. **Round 10's faults and notes** (nine notes, below the list). The first is a fault with
+   its cause found; the rest in this order:
+   - **Particles stuck after Particles is raised** (Breathe 1:25 and 2:12, Aisatsana 0:24).
+     `FlockRenderer.rebuild(capacity:)` makes every buffer that holds a particle again but
+     `packed`, `PackedFlock`'s list (ADR 0508), a `let` sized at `init`. Raised from 2M to 4M,
+     the list holds half: the body's entries, written from its back, and the swimmers' past
+     2M fall outside it, so those particles are never stepped. A probe at the real counts, not
+     kept: at a swimmer share of 0.94, 95% of the flock still after the raise and 0% with the
+     list made at 4M; at 0.67, 74%; at 0.014, 13 to 21%. The frames' shares were 0.94, 0.67
+     and 0.95, and the journal has 4M from 19:17:18 to 19:23:46, over all three. To build:
+     `packed` made again, and kept on a failure, with the others; a test that raises the count
+     with swimmers out and finds every particle moving. It writes outside its buffer, so
+     whether it also made the 1.5M and 4M particles the journal has as not finite at 4M that
+     day is to be read after the fix. Not all of them: 0.3M to 1.1M were lost at 2M too
+     (16:05 to 16:07), cause open (entry 4j).
+   - **Quiet buildups held down** (Alphawave 0:46, Breathe 2:05).
+   - **The drums' entrance missed** (Around The World 0:34; entry 4k).
+   - **The flash's chain shorter, and finer than a cell** (Windowlicker 4:32; entry 4).
+   - **The web of walls again** (Around The World 0:14; entry 8, ADR 0470).
+   - **Close, dense knots that look enlarged** (Windowlicker 4:42).
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -1966,6 +1986,39 @@ every landing, then leftovers by how much picture they buy, and the landing last
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
+
+**The owner's snapshots, round 10** (2026-12-22 16:06 to 19:35, nine notes, all marked
+reviewed; the first at 872b871a, the rest at c203ec3c). 4M particles in the Breathe and
+Aisatsana frames, 2M in the others. Entry 4r builds them.
+- **Stuck** (Vapourspace "Breathe" 1:25, 2:12; Aphex Twin "Aisatsana" 0:24: "i do like when some
+  particles freeze, or get close to freezing, but there should still be movement overall. this
+  seems like a bug"). It is one: entry 4r. A few particles near still is liked, so keep that.
+- **Too much too early.** Plastikman "Alphawave" 0:46: "quite a slow buildup, but the visualizer
+  has so much going on. evertyhing should be paired down". No map yet, so the live reading
+  alone: calm mood, intensity 0.55, the answer budget down to 0.22, but swimmers at 0.21,
+  three rifts open, a cloud takeover at 0.50 and 57% of the frame lit, none of which the
+  budget eases. It predates that evening's quiet intro builds (ADR 0513's amendment). Breathe
+  2:05: the colour and movement liked, "a bit too much for what the scene calls for ... it
+  should start out slower as the track is building ... so the bigger climaxes look more
+  exciting". The map calls the part main at 0.74, the live reading is 0.27; the drops trait is
+  0.06. What drives the colour's movement there isn't read.
+- **The drums' entrance missed.** Daft Punk "Around The World" 0:34: "miss this little drop where
+  the drums kick in". The map has one main section from 19 s to 182 s, with no drop, and the
+  frame shows no instrument entrance, so nothing marked the moment.
+- **The chain.** Windowlicker 4:32: liked, but "equal-sized square patches, rather than individual
+  particles lit up and energized in a way that almost looks like brain synapses firing"; it
+  "continues on too long", so the trigger is lost. Wanted: a quick first firing, a smaller chain
+  after it. The patches are likely the grid's cells: the light is held a cell at a time
+  (ADR 0460), an arm keeps 97% a cell at any density, and a flash may live 2 s. To try: each
+  particle's own number deciding whether and when it fires in a lit cell, and a faster loss.
+- **A static drawing.** Around The World 0:14: "too much presence as a static drawing ... they need
+  to look more affected by some physical effects". A web of smooth bright walls round dark
+  cells: ribbons, no shape weighted, Species Life 0.5, so round 5's cell-wall foam, not cured by
+  ADR 0470. Windowlicker 4:42 has the same web with no shape weighted.
+- **Clumps that look enlarged.** Windowlicker 4:42: "it starts to look pixelated (like we enlarged
+  the image, rather than made the big particles out of smaller ones)". The closest camera of
+  the nine (0.45). The bright knots are short thick streaks run together, not fine points.
+  Cause not read; the streaks' width up close is the first thing to look at.
 
 **The owner's snapshots, round 9** (2026-12-20 19:02 to 20:28, at 40e881c3, 39 notes, all
 marked reviewed). Every new lever at 1, 2M particles. 20 of 39 dropped 35 to 43 % of their
