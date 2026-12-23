@@ -93,23 +93,4 @@ extension FlockRenderer {
             .swimParticles, encoder,
             threads: PackedFlock.threads(share: steering.swim.x, of: Int(steering.grid.w)))
     }
-
-    /// The rings' stack opened (`RingSpread`) on the steer's encoder, its buffers bound, when
-    /// the pass runs.
-    func encodeRingSpread(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
-        guard RingSpread.runs(steering) else { return }
-        encodePass(.ringSpreadParticles, encoder)
-    }
-
-    /// The rings' and the lattice's variety (`FormVariety`) on the steer's encoder, its
-    /// buffers bound, when the pass runs.
-    func encodeFormVariety(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
-        guard formVariety.runs(steering) else { return }
-        let packed = formVariety.packed()
-        packed.withUnsafeBytes {
-            encoder.setBytes(
-                $0.baseAddress!, length: $0.count, index: FormVariety.uniformsIndex)
-        }
-        encodePass(.formVarietyParticles, encoder)
-    }
 }

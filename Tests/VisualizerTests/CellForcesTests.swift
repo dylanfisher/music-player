@@ -103,7 +103,7 @@ struct CellForcesTests {
     }
 
     /// The edge patches and the outline in one kernel step the flock as the two one after the
-    /// other do. Fails with either left out of `edgeOutlineParticles`.
+    /// other do. Fails with either left out of `AfterSteer`'s kernel.
     @Test func theEdgesAndTheOutlineTogetherStepAsApart() throws {
         var (renderer, step) = try Self.stepped()
         (step.edgePatch, step.edgePatchWays) = EdgePatchShaders.uniforms(
@@ -158,7 +158,9 @@ struct CellForcesTests {
             try #require(made.optional[kernel])
         }
         let apart = try stepped([kernel(.edgePatchParticles), kernel(.outlineParticles)])
-        let together = try stepped([kernel(.edgeOutlineParticles)])
+        let together = try stepped([
+            AfterSteer.build([.edges, .outline], renderer.device, made.library)
+        ])
         func furthest(_ one: [SIMD4<Float>], _ other: [SIMD4<Float>]) -> Float {
             zip(one, other).map { simd_distance($0, $1) }.max() ?? 0
         }

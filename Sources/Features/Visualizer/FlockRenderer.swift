@@ -244,6 +244,7 @@ final class FlockRenderer {
     var rig = CameraRig()
     var formEased = FormationMeasures.Eased()
     var formVariety = FormVariety()
+    var afterSteer = AfterSteer.Pick()
     /// The slow forces and trails, and the camera's cut, with the director off: none, unless a
     /// test sets them.
     var ambience = Ambience.Frame()
@@ -833,7 +834,6 @@ final class FlockRenderer {
             encodeBodyStep(encoder, steering)
             encodeSwimmerStep(encoder, steering)
             encodeAfterSteer(encoder, steering)
-            encodeHardForms(encoder)
             encoder.endEncoding()
         }
         seconds += uniforms.motion.x

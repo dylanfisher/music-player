@@ -2183,6 +2183,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
        Built, 2026-12-23 (ADR 0526): that kernel held every audio-reactive form's code. Each of
        the three now has its own, 5.4 to 2.5 ms for the nova. The fountain still has all.
     3. The passes after the steer in one kernel, specialized: about 0.2 ms a pass merged.
+       Built, 2026-12-23 (ADR 0526), a composition's growth with them: at 4M the passes go from
+       2.2 to 1.5 ms in hard music and 1.15 to 0.86 in the three slow looks, to the bit what
+       they give one by one. The whole frame with the slow looks' own kernels, mean / p95 /
+       worst, two runs before at a load of 2 to 10 and one after at 7 to 3: cymatics
+       9.5 / 10.1 / 10.9 to 6.0 / 6.8 / 7.1, nova 9.4 / 9.9 / 10.3 to 5.9 / 6.7 / 7.0, sub-flocks
+       9.3 / 10.0 / 10.5 to 5.8 / 6.5 / 6.8, hard 6.8 / 8.4 / 9.0 to 5.9 / 7.7 / 7.9; calm as it
+       was. Left: 0.27 if the rings and the variety share their frame, at the last bit's cost.
     4. Choreography and Visualizer optimized in debug: 1.1 ms of CPU a frame. Built, 2026-12-23,
        for Visualizer, about 0.7 of it. Choreography too would save the other 0.35 and run its
        tests in 89 s in place of about 500, but moves its last bits: three pinned hashes

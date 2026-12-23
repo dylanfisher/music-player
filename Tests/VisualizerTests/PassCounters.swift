@@ -83,7 +83,7 @@ final class PassCounters {
     }
 
     fileprivate func name(of pipeline: any MTLComputePipelineState) -> String {
-        names[ObjectIdentifier(pipeline)] ?? "steer"
+        names[ObjectIdentifier(pipeline)] ?? pipeline.label ?? "steer"
     }
 
     /// A command buffer for one frame, which stands for `real`: the frame before is over and

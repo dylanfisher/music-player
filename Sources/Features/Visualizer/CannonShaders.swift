@@ -17,8 +17,8 @@ import simd
 enum CannonShaders {
     /// The amount under which the pass doesn't run.
     static let least: Float = 1e-3
-    /// The pass's buffer, the split's, which binds its own lanes at each of its dispatches.
-    static let index = CellSplitShaders.index
+    /// The pass's buffer.
+    static let index = 29
     /// The stream's pace in the shaft at the voice's least and most, and the way back's, in
     /// body radii a second.
     static let paces: ClosedRange<Float> = 0.7...1.5
@@ -173,26 +173,18 @@ enum CannonShaders {
                           mix(clamp(-9.0 * off, -1.2, 1.2), 0.8, clear), \(hoopGrip));
         }
 
-        // The pass: a step of the cannon's forces on each particle at the place the steer moved
-        // it to.
-        kernel void cannonParticles(
-            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
-            constant FlockUniforms &u [[buffer(2)]],
-            constant float4 *cannon [[buffer(\(index))]],
-            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
+        // A step of the cannon's forces on particle `identity` at the place the steer moved it
+        // to, a swimmer only in a showing of theirs.
+        __attribute__((noinline))
+        static void cannonMoved(thread float3 &place, thread float3 &v, uint identity,
+                                bool swimmer, constant FlockUniforms &u,
+                                constant float4 *cannon) {
             float dt = u.motion.x;
-            if (dt <= 0.0) return;
-            uint identity = identities[id];
-            bool swimmer = u.swim.x > 0.0 && swims(identity, u);
-            if (swimmer && cannon[0].w <= 0.0) return;
-            float4 stored = positions[id];
-            float3 v = velocities[id].xyz;
+            if (dt <= 0.0 || (swimmer && cannon[0].w <= 0.0)) return;
             float reach = max(u.reach.x, 1e-3);
-            OneBodyFrame frame = oneBodyFrameOf(stored.xyz, u);
+            OneBodyFrame frame = oneBodyFrameOf(place, u);
             float sense = cannon[2].y;
-            float x = sense * dot(stored.xyz, frame.a) / reach;
+            float x = sense * dot(place, frame.a) / reach;
             // The rings' axis runs up to two spacings off the flock's centre; the cannon's
             // keeps a part of that, so the way back has room on every side.
             float2 off = (u.oneBody.w > 0.0 ? u.oneBody.x : 0.0) * u.fold.w
@@ -221,7 +213,7 @@ enum CannonShaders {
                     float3(3.0 * x - 2.2 * clock, 2.0 * q), 0.4 * t, phase + 7.0);
                 flow = cannonStream(x, r, shaft, own, turns, surge, cannon);
                 // Outside the shaft it eddies, so the way back is a drift and not a drawn loop.
-                float3 eddy = organicWave3(4.0 * stored.xyz / reach + phase, 0.5 * t);
+                float3 eddy = organicWave3(4.0 * place / reach + phase, 0.5 * t);
                 eddies = \(eddying) * smoothstep(1.5 * shaft, 4.0 * shaft, r) * eddy;
                 if (swimmer) {
                     // Slow in the shaft and quick on the way back, so most are seen inside.
@@ -239,8 +231,8 @@ enum CannonShaders {
                                     + (reach * flow.y - dot(v, way)) * way
                                     + 0.7 * (reach * round - dot(v, turn)) * turn
                                     + reach * eddies);
-            velocities[id].xyz = v + change;
-            positions[id] = float4(stored.xyz + change * dt, stored.w);
+            v += change;
+            place += change * dt;
         }
 
         """
@@ -250,16 +242,4 @@ extension CellSplitShaders {
     /// The split's source and the cannon's, which the steer pass's source takes as one: one more
     /// piece there is past what the compiler type-checks in time.
     static let withCannon = source + CannonShaders.source
-}
-
-extension FlockRenderer {
-    /// The cannon's pass (`CannonShaders`), after the steer on its encoder.
-    func encodeCannon(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
-        guard let frame = direction?.cannon, CannonShaders.runs(frame, steering) else { return }
-        let lanes = CannonShaders.lanes(frame)
-        lanes.withUnsafeBytes {
-            encoder.setBytes($0.baseAddress!, length: $0.count, index: CannonShaders.index)
-        }
-        encodePass(.cannonParticles, encoder)
-    }
 }

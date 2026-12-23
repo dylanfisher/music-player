@@ -990,7 +990,7 @@ enum FlockShaders {
             lights[id] = half4(half3(steerSides ? stereoTone(light, place.y, u) : light),
                                half(struck));
         }
-        """ + accents + denseLight + drawing + ParticleSort.source + ReleaseShell.source
+        """ + accents + denseLight + drawing + ParticleSort.source + ReleaseShell.withAfterSteer
         + GridSplat.source
 
     /// `source` and the lines' tiles, compiled where the GPU draws them; if they fail to

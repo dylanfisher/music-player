@@ -136,18 +136,11 @@ enum BodyGrowthShaders {
             return reach * pulled + u.orbShape.w * p;
         }
 
-        // The pass, on every particle but a swimmer: the outline's change by what the
-        // composition leaves of it, and the growth's by its share. It writes the velocity
-        // alone, which moves the particle from the next step: half the memory of both.
-        kernel void growParticles(
-            const device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
-            constant FlockUniforms &u [[buffer(2)]],
-            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
-            if (u.swim.x > 0.0 && swims(identities[id], u)) return;
-            float4 stored = positions[id];
-            float3 v = velocities[id].xyz;
+        // A step of the growth on `v`, the velocity of the particle `stored`: the outline's
+        // change by what the composition leaves of it, and the growth's by its share. The
+        // velocity alone, which moves the particle from the next step.
+        __attribute__((noinline))
+        static void bodyGrown(float4 stored, thread float3 &v, constant FlockUniforms &u) {
             float3 from = stored.xyz - u.thrown.xyz;
             if (strandHolds(from, stored.w, u)) return;
             float dt = u.motion.x;
@@ -168,7 +161,7 @@ enum BodyGrowthShaders {
             float3 given = boundSpring(from, r, wall, u.body.x, u);
             float3 grown = dt * (given + growthPull(stored.xyz, v, stored.w, u))
                 * (1.0 - u.selfHold.x);
-            velocities[id].xyz = v + mix(outlinedV - v, grown, share);
+            v += mix(outlinedV - v, grown, share);
         }
 
         """

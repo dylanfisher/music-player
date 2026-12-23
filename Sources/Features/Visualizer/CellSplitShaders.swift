@@ -91,25 +91,16 @@ enum CellSplitShaders {
             return s / steep;
         }
 
-        // The pass: each particle but a swimmer, a step of the split's forces on it at the
+        // A step of the split's forces on particle `identity`, in a cell of `density`, at the
         // place the steer moved it to.
-        kernel void splitParticles(
-            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
-            constant FlockUniforms &u [[buffer(2)]],
-            constant float4 *split [[buffer(\(index))]],
-            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            texture3d<float, access::sample> holdField [[texture(8)]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
+        __attribute__((noinline))
+        static void splitApart(thread float3 &place, thread float3 &v, float density,
+                               uint identity, constant FlockUniforms &u, constant float4 *split,
+                               texture3d<float, access::sample> holdField) {
             float dt = u.motion.x;
             if (dt <= 0.0) return;
-            uint identity = identities[id];
-            if (u.swim.x > 0.0 && swims(identity, u)) return;
-            float4 stored = positions[id];
-            float4 moving = velocities[id];
-            float3 v = moving.xyz;
             float reach = max(u.reach.x, 1e-3);
-            float3 d = (stored.xyz - u.thrown.xyz) / reach;
+            float3 d = (place - u.thrown.xyz) / reach;
             float noise = saturate(0.5 + 2.0 * (partNoise(d * \(patch), uint(split[0].y)) - 0.5));
             float own = \(ownLeast) + \(ownSpan) * random01(identity * 31u + 5099u);
             bool leaves = random01((identity * 0x9E3779B9u) ^ \(Swimmers.salt)u) < split[0].w;
@@ -153,16 +144,16 @@ enum CellSplitShaders {
             }
             if (apart <= 0.0 && dot(force, force) <= 0.0) return;
             // Each piece's hold on itself, let go where a piece goes as swimmers.
-            float3 cell = clamp(densityCellOf(stored.xyz, u), 0.0, u.grid.x - 1.0);
+            float3 cell = clamp(densityCellOf(place, u), 0.0, u.grid.x - 1.0);
             float3 slope = holdField.sample(selfHeldSampler, (cell + 0.5) / u.grid.x,
                                             level(split[0].z)).rgb;
             float settle = u.steer.z;
-            float thin = 1.0 - smoothstep(0.0, settle, moving.w);
+            float thin = 1.0 - smoothstep(0.0, settle, density);
             force += apart * (1.0 - loose) * own * selfHeldPullScale * u.motion.y * thin * slope
                 / (length(slope) + selfHeldHalfSlope * settle / reach);
             float3 change = split[0].x * force * dt;
-            velocities[id].xyz = v + change;
-            positions[id] = float4(stored.xyz + change * dt, stored.w);
+            v += change;
+            place += change * dt;
         }
 
         """
@@ -171,15 +162,4 @@ enum CellSplitShaders {
 extension FlockRenderer {
     /// Whether the body splits on this step.
     var splitsBody: Bool { CellSplitShaders.runs(direction?.cellSplit) }
-
-    /// The split's pass (`CellSplitShaders`), after the steer on its encoder.
-    func encodeCellSplit(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
-        guard splitsBody, swarmGrid.hold.field != nil, let frame = direction?.cellSplit
-        else { return }
-        let lanes = CellSplitShaders.lanes(frame, reach: steering.reach.x)
-        lanes.withUnsafeBytes {
-            encoder.setBytes($0.baseAddress!, length: $0.count, index: CellSplitShaders.index)
-        }
-        encodePass(.splitParticles, encoder)
-    }
 }

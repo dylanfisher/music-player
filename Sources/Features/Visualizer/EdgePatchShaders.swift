@@ -86,6 +86,7 @@ enum EdgePatchShaders {
         // particle's speed, where the steer's speed limit cut the push. The top speed is the
         // steer's but for a shape's hold, a mingle and the build's rise. `struck` is the hit's
         // light on it.
+        __attribute__((noinline))
         static void edgePatched(thread float3 &stored, thread float3 &v, float density,
                                 float4 was, float struck, uint identity,
                                 constant FlockUniforms &u, constant Shock *shocks,
@@ -146,42 +147,5 @@ enum EdgePatchShaders {
             stored += change * dt;
         }
 
-        \(kernel(outlines: false))
-        \(kernel(outlines: true))
-
         """
-
-    /// The kernel's name, with the bound's outline after the patches or without.
-    static func name(outlines: Bool) -> String {
-        outlines ? "edgeOutlineParticles" : "edgePatchParticles"
-    }
-
-    /// The pass as a kernel, with `outlines` the bound's outline (`BoundOutlineShaders`) after
-    /// it: each loads and stores the whole flock, so where both run, one kernel for the two
-    /// saves one of them (ADR 0510). The steer's buffers and the hits' front are still bound on
-    /// its encoder.
-    private static func kernel(outlines: Bool) -> String {
-        """
-        kernel void \(name(outlines: outlines))(
-            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
-            constant FlockUniforms &u [[buffer(2)]], device float4 *previous [[buffer(4)]],
-            device half4 *lights [[buffer(5)]], constant Shock *shocks [[buffer(6)]],
-            texture3d<float, access::sample> hitFront [[texture(7)]],
-            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
-            uint identity = identities[id];
-            if (u.swim.x > 0.0 && swims(identity, u)) return;
-            float4 stored = positions[id];
-            float4 moving = velocities[id];
-            float3 place = stored.xyz;
-            float3 v = moving.xyz;
-            edgePatched(place, v, moving.w, previous[id], float(lights[id].a), identity, u,
-                        shocks, hitFront);
-            \(outlines ? "outlined(place, v, stored.w, u);" : "")
-            positions[id] = float4(place, stored.w);
-            velocities[id] = float4(v, moving.w);
-        }
-        """
-    }
 }

@@ -19,8 +19,10 @@ struct ShaderList {
             /// The language version's raw value; nil for the compiler's own.
             var language: UInt?
         }
+        /// A kernel built with function constants: the steer, and the passes after it.
         struct Steer: Encodable {
             var name: String
+            var function: String
             var library: String
             /// Without the code of idle features (ADR 0505).
             var lean: Bool
@@ -37,7 +39,6 @@ struct ShaderList {
         /// The first library's kernels are all built; another's only where `kernels` names them.
         var libraries: [Library]
         var kernels: [String: [String]]
-        var steerName: String
         var steerKindIndex: Int
         var steers: [Steer]
         var draws: [Draw]
@@ -90,23 +91,36 @@ struct ShaderList {
                 "accents": ["countWhites"], "grid": ["lightGrid", "reducedImage"],
                 "clip": ["clipSDR", "clipHLG"],
             ],
-            steerName: FlockPipelines.steerName, steerKindIndex: FlockPipelines.steerFieldKindIndex,
-            steers: SteerKernel.ordered.flatMap { kernel in
-                Self.idle.map { idle in
-                    List.Steer(
-                        name: "\(kernel.variant)\(kernel.pinned.map { " \($0)" } ?? "")"
-                            + "\(kernel.mingle ? " mingle" : "") without \(idle.rawValue)",
-                        library: kernel.variant == .rebuilt ? "rebuilt" : "flock",
-                        lean: !idle.isEmpty,
-                        constants: FlockPipelines.steerCode(kernel, idle: idle))
-                }
-            },
+            steerKindIndex: FlockPipelines.steerFieldKindIndex,
+            steers: Self.afterSteers
+                + SteerKernel.ordered.flatMap { kernel in
+                    Self.idle.map { idle in
+                        List.Steer(
+                            name: "\(kernel.variant)\(kernel.pinned.map { " \($0)" } ?? "")"
+                                + "\(kernel.mingle ? " mingle" : "") without \(idle.rawValue)",
+                            function: FlockPipelines.steerName,
+                            library: kernel.variant == .rebuilt ? "rebuilt" : "flock",
+                            lean: !idle.isEmpty,
+                            constants: FlockPipelines.steerCode(kernel, idle: idle))
+                    }
+                },
             draws: draws("flock", clearsAlpha: false) + [trail]
                 + draws("accents", clearsAlpha: true),
             pixelFormat: FlockRenderer.pixelFormat.rawValue)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         try encoder.encode(list).write(to: folder.appendingPathComponent("list.json"))
+    }
+
+    /// The passes after the steer as one kernel (ADR 0526): all of them, all
+    /// but each, and each alone.
+    static let afterSteers: [List.Steer] = {
+        let each = AfterSteer.passes.map(\.pass)
+        return [AfterSteer(each)] + each.map { AfterSteer(each).subtracting($0) } + each
+    }().map { passes in
+        List.Steer(
+            name: "after the steer \(passes.rawValue)", function: AfterSteer.name,
+            library: "flock", lean: true, constants: passes.code)
     }
 
     /// The idle features `SteerIdle.init` can find, on the whole flock and on the packed body:

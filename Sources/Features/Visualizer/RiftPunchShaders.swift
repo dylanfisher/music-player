@@ -75,20 +75,14 @@ enum RiftPunchShaders {
     static let source = """
         static float partNoise(float3 x, uint seed);
 
-        // The pass: each particle but a swimmer near a rift is pushed away from its spine,
-        // a step of it, at the place the steer moved it to.
-        kernel void riftParticles(
-            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
-            constant FlockUniforms &u [[buffer(2)]], device half4 *lights [[buffer(5)]],
-            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
+        // A step of the rifts' push away from their spines on particle `identity` at the place
+        // the steer moved it to, and the hit on its `light`.
+        __attribute__((noinline))
+        static void riftPushed(thread float3 &place, thread float3 &v, thread half4 &light,
+                               uint identity, constant FlockUniforms &u) {
             float dt = u.motion.x;
             if (dt <= 0.0) return;
-            uint identity = identities[id];
-            if (u.swim.x > 0.0 && swims(identity, u)) return;
-            float3 p = positions[id].xyz;
-            float3 v = velocities[id].xyz;
+            float3 p = place;
             float speed = length(v);
             float3 flow = speed > 1e-4 ? v / speed : float3(0.0);
             float own = \(ownLeast) + \(ownSpan) * random01(identity * 31u + 1901u);
@@ -116,9 +110,9 @@ enum RiftPunchShaders {
             }
             if (dot(push, push) <= 0.0) return;
             float3 change = push * dt;
-            velocities[id].xyz = v + change;
-            positions[id] = float4(p + change * dt, positions[id].w);
-            if (hit > float(lights[id].a)) lights[id].a = half(hit);
+            v += change;
+            place += change * dt;
+            if (hit > float(light.a)) light.a = half(hit);
         }
 
         """

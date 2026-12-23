@@ -30,6 +30,8 @@ final class FlockPipelines: @unchecked Sendable {
     let steers: FlockSteerPipelines
     /// Those kernels without the code of a frame's idle features (ADR 0505).
     let leanSteers: FlockLeanSteers
+    /// The passes after the steer that run in a frame as one kernel (ADR 0526).
+    let afterSteer: KernelsOnAsk<AfterSteer>
     let gradientPipeline: MTLComputePipelineState
     /// `CellForces`' fields, before the steer.
     let cellForcesPipeline: MTLComputePipelineState
@@ -176,10 +178,12 @@ final class FlockPipelines: @unchecked Sendable {
 
     /// Compiles the pipelines for `device`, the steer kernels as `stage` says; `forDevice`
     /// keeps one set a device. `optionalKernel` is asked for each optional kernel's pipeline first,
-    /// so a test can fail one; nil from it builds the kernel.
+    /// so a test can fail one; nil from it builds the kernel. `afterSteer` compiles the passes
+    /// after the steer in place of the stage's own way, for a test too.
     init(
         device: MTLDevice, steers stage: SteerStage = .now,
-        optionalKernel: ((String) throws -> MTLComputePipelineState?)? = nil
+        optionalKernel: ((String) throws -> MTLComputePipelineState?)? = nil,
+        afterSteer: KernelsOnAsk<AfterSteer>.Compile? = nil
     ) throws {
         // Worked out here: the first frame to read it, a strand's or a snare's, took 27 ms more.
         _ = SnarePartMask.pieceLevels
@@ -251,6 +255,8 @@ final class FlockPipelines: @unchecked Sendable {
             function: try function("seedParticles"))
         optional = FlockOptionalPipelines { name in
             try optionalKernel?(name)
+                ?? AfterSteer.passes.first { $0.kernel.rawValue == name }
+                .map { try AfterSteer.build($0.pass, device, library) }
                 ?? device.makeComputePipelineState(function: function(name))
         }
         sort = try ParticleSort.Pipelines(device: device, library: library)
@@ -275,6 +281,8 @@ final class FlockPipelines: @unchecked Sendable {
         self.tileProblem = tileProblem
         switch stage {
         case .now:
+            self.afterSteer = AfterSteer.kernels(
+                afterSteer ?? AfterSteer.compileNow(device, library))
             var made: [SteerKernel: MTLComputePipelineState] = [:]
             for kernel in SteerKernel.ordered where kernel != SteerKernel(.plain) {
                 made[kernel] = try steer(kernel)
@@ -295,6 +303,8 @@ final class FlockPipelines: @unchecked Sendable {
                     })
             }
         case .alongside(let compiler):
+            self.afterSteer = AfterSteer.kernels(
+                afterSteer ?? AfterSteer.compileAlongside(device, library))
             steers = FlockSteerPipelines(
                 plain: steerPipeline, compile: compiler(device, library, source))
             leanSteers = FlockLeanSteers(

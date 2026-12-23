@@ -231,7 +231,7 @@ final class FlockSteerPipelines: @unchecked Sendable {
     }
 
     /// A library, immutable once made, which Metal's header doesn't mark as sendable.
-    private struct UncheckedLibrary: @unchecked Sendable {
+    struct UncheckedLibrary: @unchecked Sendable {
         let library: MTLLibrary
     }
 }

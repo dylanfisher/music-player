@@ -515,40 +515,4 @@ extension FlockRenderer {
         (uniforms.flash, uniforms.flashOrigin) = swarmGrid.flash.uniform(
             frame: frame, at: at, struck: struck, dt: dt)
     }
-
-    /// What runs on the steer's encoder after the steer: a crash's shell (ADR 0471), the hit's push in
-    /// patches (ADR 0491), the bound's outline (ADR 0462), the rings' stack, the older
-    /// formations' light (ADR 0298)
-    /// and the flash (ADR 0460), in that order, a split body's forces (ADR 0509) and the
-    /// cannon's (ADR 0511) before the outline.
-    func encodeAfterSteer(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
-        encodeReleaseShell(encoder, steering)
-        let together =
-            EdgePatchShaders.runs(steering) && BoundOutlineShaders.runs(steering)
-            && !RiftPunchShaders.runs(steering) && !splitsBody
-            && !BodyGrowthShaders.runs(steering)
-            && !CannonShaders.runs(direction?.cannon, steering)
-            && pipelines.optional[.edgeOutlineParticles] != nil
-        if EdgePatchShaders.runs(steering) {
-            encodePass(together ? .edgeOutlineParticles : .edgePatchParticles, encoder)
-        }
-        if RiftPunchShaders.runs(steering) {
-            encodePass(.riftParticles, encoder)
-        }
-        encodeCellSplit(encoder, steering)
-        encodeCannon(encoder, steering)
-        if BodyGrowthShaders.runs(steering), pipelines.optional[.growParticles] != nil {
-            encodePass(.growParticles, encoder)
-        } else if BoundOutlineShaders.runs(steering) && !together {
-            encodePass(.outlineParticles, encoder)
-        }
-        encodeRingSpread(encoder, steering)
-        encodeFormVariety(encoder, steering)
-        if FlockOneBodyShaders.relights(steering) {
-            encodePass(.lightFormations, encoder)
-        }
-        swarmGrid.flash.encode(
-            encoder, steering, atlas: atlas, slots: slots, overAtlas: { dispatchOverAtlas($0) },
-            overParticles: { dispatch($0, $1) })
-    }
 }

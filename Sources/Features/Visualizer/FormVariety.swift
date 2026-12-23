@@ -214,6 +214,16 @@ struct FormVariety {
             float3 local;
         };
 
+        // The formations' pulls on particle `identity`, by its side's in a mingle, for them too.
+        static float4 sidedForm(uint identity, constant FlockUniforms &u) {
+            float4 form = u.form;
+            if (u.mingle.y > 0.0) {
+                form *= mix(u.formFrom, u.formTo, mingleSide(identity, u))
+                    * (1.0 - u.mingleShapes.z);
+            }
+            return form;
+        }
+
         static OneBodyFrame oneBodyFrameOf(float3 p, constant FlockUniforms &u) {
             float lever = u.oneBody.x;
             float drawn = u.oneBody.w;
@@ -344,27 +354,18 @@ struct FormVariety {
             return change.x * frame.a + change.y * frame.b + change.z * frame.c;
         }
 
-        // The pass: a step of the change, after the steer kernel's own step, on every particle
-        // but a swimmer, by its side's formations in a mingle.
-        kernel void formVarietyParticles(
-            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
-            constant FlockUniforms &u [[buffer(2)]],
-            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            constant FormVarietyUniforms &v [[buffer(\(uniformsIndex))]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
-            uint identity = identities[id];
-            if (u.swim.x > 0.0 && swims(identity, u)) return;
-            float4 form = u.form;
-            if (u.mingle.y > 0.0) {
-                form *= mix(u.formFrom, u.formTo, mingleSide(identity, u))
-                    * (1.0 - u.mingleShapes.z);
-            }
-            float4 stored = positions[id];
+        // A step of the change in the rings' and the lattice's springs on particle `identity`,
+        // whose number is `number`, by its side's formations in a mingle.
+        __attribute__((noinline))
+        static void formVaried(thread float3 &place, thread float3 &v,
+                                                         float number, uint identity,
+                                                         constant FlockUniforms &u,
+                                                         constant FormVarietyUniforms &variety) {
             float dt = u.motion.x;
-            float3 change = formVarietyPull(stored, form, u, v) * dt;
-            velocities[id].xyz += change;
-            positions[id] = float4(stored.xyz + change * dt, stored.w);
+            float3 change = formVarietyPull(float4(place, number), sidedForm(identity, u), u,
+                                            variety) * dt;
+            v += change;
+            place += change * dt;
         }
 
         """

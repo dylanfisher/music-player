@@ -61,34 +61,20 @@ enum ReleaseShell {
             return smoothstep(\(shell.none) * start, \(shell.whole) * start, r);
         }
 
-        // The pass, on every particle, a swimmer by the share of a burst it feels.
-        kernel void releaseShellParticles(
-            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
-            constant FlockUniforms &u [[buffer(2)]],
-            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
-            uint identity = identities[id];
-            float4 stored = positions[id];
-            float share = releaseShell(stored.xyz, identity, u);
-            if (u.swim.x > 0.0 && swims(identity, u)) {
-                share *= \(SwimmerFeel.burst) * u.swimFeel.x;
-            }
+        // A step of the shell's throw on particle `identity`, a swimmer by the share of a burst
+        // it feels.
+        __attribute__((noinline))
+        static void shellThrown(thread float3 &place, thread float3 &v, uint identity,
+                                bool swimmer, constant FlockUniforms &u) {
+            float share = releaseShell(place, identity, u);
+            if (swimmer) share *= \(SwimmerFeel.burst) * u.swimFeel.x;
             if (share <= 0.0) return;
             float dt = u.motion.x;
-            float3 thrown = releaseThrow(stored.xyz, identity, u).xyz;
+            float3 thrown = releaseThrow(place, identity, u).xyz;
             float3 change = share * \(1 / trace) * dt * thrown;
-            velocities[id].xyz += change;
-            positions[id] = float4(stored.xyz + change * dt, stored.w);
+            v += change;
+            place += change * dt;
         }
 
         """
-}
-
-extension FlockRenderer {
-    /// The shell's pass (`ReleaseShell`) on the steer's encoder, its buffers bound, when it runs.
-    func encodeReleaseShell(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
-        guard ReleaseShell.runs(steering) else { return }
-        encodePass(.releaseShellParticles, encoder)
-    }
 }

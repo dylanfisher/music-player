@@ -14,8 +14,8 @@ import simd
 enum HardFormShaders {
     /// The amount under which the pass doesn't run.
     static let least: Float = 1e-3
-    /// The pass's buffer, the split's, which binds its own lanes at each of its dispatches.
-    static let index = CellSplitShaders.index
+    /// The pass's buffer.
+    static let index = 28
     /// The share of the flock that settles on a face at all.
     static let share: Float = 0.9
     /// How far off a face a particle feels it, in body radii.
@@ -67,23 +67,15 @@ enum HardFormShaders {
     }
 
     static let source = """
-        // The pass: each particle but a swimmer, a step of the nearest face's forces on it at
-        // the place the steer moved it to.
-        kernel void hardFormParticles(
-            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
-            constant FlockUniforms &u [[buffer(2)]],
-            constant float4 *forms [[buffer(\(index))]],
-            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
+        // A step of the nearest face's forces on particle `identity` at the place the steer
+        // moved it to.
+        __attribute__((noinline))
+        static void formHeld(thread float3 &place, thread float3 &v, uint identity,
+                             constant FlockUniforms &u, constant float4 *forms) {
             float dt = u.motion.x;
             if (dt <= 0.0) return;
-            uint identity = identities[id];
-            if (random01(identity * 43u + 1301u) >= \(share)) return;
-            if (u.swim.x > 0.0 && swims(identity, u)) return;
-            float4 stored = positions[id];
             float reach = max(u.reach.x, 1e-3);
-            float3 d = (stored.xyz - u.thrown.xyz) / reach;
+            float3 d = (place - u.thrown.xyz) / reach;
             float own = random01(identity * 31u + 8101u);
             float feels = mix(\(reaches.lowerBound), \(reaches.upperBound), own);
             // The nearest face it is beside: how far off it, and how far in from the hard edge
@@ -98,14 +90,14 @@ enum HardFormShaders {
                 constant float4 *lane = forms + 2u + 4u * index;
                 if (lane[0].w <= 0.0) continue;
                 float3 o = d - lane[0].xyz;
-                float2 place = float2(dot(o, lane[1].xyz), dot(o, lane[2].xyz));
-                if (place.x < -0.04 || place.y < -0.04 || place.x > lane[1].w
-                    || place.y > lane[2].w) continue;
+                float2 spot = float2(dot(o, lane[1].xyz), dot(o, lane[2].xyz));
+                if (spot.x < -0.04 || spot.y < -0.04 || spot.x > lane[1].w
+                    || spot.y > lane[2].w) continue;
                 float s = dot(o, cross(lane[1].xyz, lane[2].xyz));
                 if (abs(s) >= best) continue;
                 best = abs(s);
                 off = s;
-                at = place;
+                at = spot;
                 face = index;
                 found = true;
             }
@@ -157,10 +149,14 @@ enum HardFormShaders {
             aim += slide.x * across + slide.y * along;
             float near = 1.0 - smoothstep(0.02, 0.12, best);
             float grip = held * mix(\(farGrip), \(grip), near);
-            float3 v = velocities[id].xyz;
             float3 change = (1.0 - exp(-grip * dt)) * (reach * aim - v);
-            velocities[id].xyz = v + change;
-            positions[id] = float4(stored.xyz + change * dt, stored.w);
+            v += change;
+            place += change * dt;
+        }
+
+        // Whether particle `identity` settles on a face at all.
+        static bool formSettles(uint identity) {
+            return random01(identity * 43u + 1301u) < \(share);
         }
 
         """
@@ -170,16 +166,4 @@ extension CellSplitShaders {
     /// The split's, the cannon's and the hard forms' source, one piece of the steer pass's for
     /// the reason `withCannon` is.
     static let withHardForms = withCannon + HardFormShaders.source
-}
-
-extension FlockRenderer {
-    /// The hard forms' pass (`HardFormShaders`), last after the steer on its encoder.
-    func encodeHardForms(_ encoder: MTLComputeCommandEncoder) {
-        guard let frame = direction?.hardForms, HardFormShaders.runs(frame) else { return }
-        let lanes = HardFormShaders.lanes(frame)
-        lanes.withUnsafeBytes {
-            encoder.setBytes($0.baseAddress!, length: $0.count, index: HardFormShaders.index)
-        }
-        encodePass(.hardFormParticles, encoder)
-    }
 }

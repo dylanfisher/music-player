@@ -79,6 +79,7 @@ enum BoundOutlineShaders {
         // of it on a particle numbered `number` at `stored` with the velocity `v`, after the
         // steer's own step. The bound's centre and scale are the steer's: a part's, thrown by a
         // kick.
+        __attribute__((noinline))
         static void outlined(thread float3 &stored, thread float3 &v, float number,
                              constant FlockUniforms &u) {
             if (strandHolds(stored - u.thrown.xyz, number, u)) return; // freed (ADR 0493)
@@ -104,22 +105,6 @@ enum BoundOutlineShaders {
             change *= dt;
             v += change;
             stored += change * dt;
-        }
-
-        // The pass, on every particle but a swimmer.
-        kernel void outlineParticles(
-            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
-            constant FlockUniforms &u [[buffer(2)]],
-            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
-            if (u.swim.x > 0.0 && swims(identities[id], u)) return;
-            float4 stored = positions[id];
-            float3 place = stored.xyz;
-            float3 v = velocities[id].xyz;
-            outlined(place, v, stored.w, u);
-            velocities[id].xyz = v;
-            positions[id] = float4(place, stored.w);
         }
 
         """

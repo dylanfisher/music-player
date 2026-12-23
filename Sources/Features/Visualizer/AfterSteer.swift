@@ -1,0 +1,305 @@
+import Choreography
+import Log
+import Metal
+
+private let logger = moduleLogger()
+
+/// The passes after the steer that run in a frame, which one kernel takes in their order (ADR
+/// 0526): each on its own reads and writes the whole flock, about 0.2 ms at 4M particles
+/// whatever it does. The kernel is specialized for the set by function constants, so the code
+/// of a pass that doesn't run is not in it. A pass alone is the same kernel with its set of one
+/// (`FlockOptionalPipelines`), so it steps the same to the bit whichever others run, on one
+/// kernel or each on its own.
+struct AfterSteer: OptionSet, Hashable, Sendable {
+    var rawValue: UInt16
+
+    static let shell = AfterSteer(rawValue: 1 << 0)
+    static let edges = AfterSteer(rawValue: 1 << 1)
+    static let rifts = AfterSteer(rawValue: 1 << 2)
+    static let split = AfterSteer(rawValue: 1 << 3)
+    static let cannon = AfterSteer(rawValue: 1 << 4)
+    /// In place of the outline, whose change it takes over.
+    static let growth = AfterSteer(rawValue: 1 << 5)
+    static let outline = AfterSteer(rawValue: 1 << 6)
+    static let rings = AfterSteer(rawValue: 1 << 7)
+    static let variety = AfterSteer(rawValue: 1 << 8)
+    static let light = AfterSteer(rawValue: 1 << 9)
+    static let hardForms = AfterSteer(rawValue: 1 << 10)
+
+    /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
+    static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
+        (.shell, .releaseShellParticles), (.edges, .edgePatchParticles), (.rifts, .riftParticles),
+        (.split, .splitParticles), (.cannon, .cannonParticles), (.growth, .growParticles),
+        (.outline, .outlineParticles),
+        (.rings, .ringSpreadParticles), (.variety, .formVarietyParticles),
+        (.light, .lightFormations), (.hardForms, .hardFormParticles),
+    ]
+
+    /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
+    static let constantsIndex = FlockPipelines.steerPackedIndex + 1
+    static let name = "afterSteerParticles"
+
+    /// How many passes are in the set.
+    var count: Int { rawValue.nonzeroBitCount }
+
+    /// The kernel's function constants for the set, by index, a flag as 0 or 1.
+    var code: [Int: UInt32] {
+        var code: [Int: UInt32] = [:]
+        for (index, entry) in Self.passes.enumerated() {
+            code[Self.constantsIndex + index] = contains(entry.pass) ? 1 : 0
+        }
+        return code
+    }
+
+    /// The last frame's kernels, so a frame with the same sets as the one before takes no lock.
+    struct Pick {
+        /// Runs the passes one by one, for the tests and the perf lane to hold the two apart.
+        var isOff = false
+        /// Before the flash's pass and after it.
+        fileprivate(set) var before = Set()
+        fileprivate(set) var after = Set()
+    }
+
+    struct Set {
+        fileprivate var passes: AfterSteer = []
+        fileprivate(set) var pipeline: MTLComputePipelineState?
+    }
+
+    /// The passes' kernels, each compiled the first time a frame has its set. `compile` as
+    /// `KernelsOnAsk` takes it.
+    static func kernels(_ compile: @escaping KernelsOnAsk<AfterSteer>.Compile)
+        -> KernelsOnAsk<AfterSteer>
+    {
+        KernelsOnAsk(compile: compile) { passes, error in
+            logger.error(
+                """
+                the passes after the steer \(passes.rawValue, privacy: .public) didn't compile \
+                as one, so they run one by one: \(error, privacy: .public)
+                """)
+        }
+    }
+
+    /// The kernel's pipeline, named for a capture and the perf lane's table.
+    private static func descriptor(_ function: MTLFunction) -> MTLComputePipelineDescriptor {
+        let descriptor = MTLComputePipelineDescriptor()
+        descriptor.label = name
+        descriptor.computeFunction = function
+        return descriptor
+    }
+
+    /// The kernel of `passes` from `library`.
+    static func build(_ passes: AfterSteer, _ device: MTLDevice, _ library: MTLLibrary) throws
+        -> MTLComputePipelineState
+    {
+        try device.makeComputePipelineState(
+            descriptor: descriptor(
+                library.makeFunction(
+                    name: name, constantValues: FlockPipelines.steerValues(passes.code))),
+            options: [], reflection: nil)
+    }
+
+    /// Compiles from `library` before it returns, for tests and tools.
+    static func compileNow(_ device: MTLDevice, _ library: MTLLibrary)
+        -> KernelsOnAsk<AfterSteer>.Compile
+    {
+        let library = FlockSteerPipelines.UncheckedLibrary(library: library)
+        return { passes, done in done(Result { try build(passes, device, library.library) }) }
+    }
+
+    /// Compiles from `library` through Metal's asynchronous calls, off every thread of the app.
+    static func compileAlongside(_ device: MTLDevice, _ library: MTLLibrary)
+        -> KernelsOnAsk<AfterSteer>.Compile
+    {
+        let library = FlockSteerPipelines.UncheckedLibrary(library: library)
+        return { passes, done in
+            library.library.makeFunction(
+                name: name, constantValues: FlockPipelines.steerValues(passes.code)
+            ) {
+                function, error in
+                guard let function else {
+                    done(.failure(error ?? VisualizerError(description: "no \(name)")))
+                    return
+                }
+                device.makeComputePipelineState(descriptor: descriptor(function), options: []) {
+                    pipeline, _, error in
+                    done(
+                        pipeline.map { .success($0) }
+                            ?? .failure(error ?? VisualizerError(description: "no \(name)")))
+                }
+            }
+        }
+    }
+
+    static let source = """
+        constant bool afterShell [[function_constant(\(constantsIndex))]];
+        constant bool afterEdges [[function_constant(\(constantsIndex + 1))]];
+        constant bool afterRifts [[function_constant(\(constantsIndex + 2))]];
+        constant bool afterSplit [[function_constant(\(constantsIndex + 3))]];
+        constant bool afterCannon [[function_constant(\(constantsIndex + 4))]];
+        constant bool afterGrowth [[function_constant(\(constantsIndex + 5))]];
+        constant bool afterOutline [[function_constant(\(constantsIndex + 6))]];
+        constant bool afterRings [[function_constant(\(constantsIndex + 7))]];
+        constant bool afterVariety [[function_constant(\(constantsIndex + 8))]];
+        constant bool afterLight [[function_constant(\(constantsIndex + 9))]];
+        constant bool afterHardForms [[function_constant(\(constantsIndex + 10))]];
+        constant bool afterReadsLight = afterEdges || afterRifts || afterLight;
+        constant bool afterWritesLight = afterRifts || afterLight;
+
+        // The passes after the steer that run in a frame, in their order. A swimmer takes the
+        // shell's by the share of a burst it feels, the cannon's in a showing of theirs, and
+        // the light. Each pass is a function kept out of line: inlined, the compiler shared
+        // arithmetic between passes, and a pass's last bit hung on which others ran.
+        kernel void \(name)(
+            device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
+            constant FlockUniforms &u [[buffer(2)]],
+            const device float4 *previous [[buffer(4), function_constant(afterEdges)]],
+            device half4 *lights [[buffer(5), function_constant(afterReadsLight)]],
+            constant Shock *shocks [[buffer(6), function_constant(afterEdges)]],
+            constant FormVarietyUniforms &variety
+                [[buffer(\(FormVariety.uniformsIndex)), function_constant(afterVariety)]],
+            constant float4 *split
+                [[buffer(\(CellSplitShaders.index)), function_constant(afterSplit)]],
+            constant float4 *cannon
+                [[buffer(\(CannonShaders.index)), function_constant(afterCannon)]],
+            constant float4 *forms
+                [[buffer(\(HardFormShaders.index)), function_constant(afterHardForms)]],
+            texture3d<float, access::sample> hitFront
+                [[texture(7), function_constant(afterEdges)]],
+            texture3d<float, access::sample> holdField
+                [[texture(8), function_constant(afterSplit)]],
+            const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
+            uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            uint identity = identities[id];
+            bool swimmer = u.swim.x > 0.0 && swims(identity, u);
+            float4 stored = positions[id];
+            float4 moving = velocities[id];
+            half4 light = 0.0h;
+            if (afterReadsLight) light = lights[id];
+            float3 place = stored.xyz;
+            float3 v = moving.xyz;
+            if (afterShell) shellThrown(place, v, identity, swimmer, u);
+            if (afterEdges && !swimmer) {
+                edgePatched(place, v, moving.w, previous[id], float(light.a), identity, u, shocks,
+                            hitFront);
+            }
+            if (afterRifts && !swimmer) riftPushed(place, v, light, identity, u);
+            if (afterSplit && !swimmer) {
+                splitApart(place, v, moving.w, identity, u, split, holdField);
+            }
+            if (afterCannon) cannonMoved(place, v, identity, swimmer, u, cannon);
+            if (afterGrowth && !swimmer) bodyGrown(float4(place, stored.w), v, u);
+            if (afterOutline && !swimmer) outlined(place, v, stored.w, u);
+            if (afterRings && !swimmer) ringsSpread(place, v, identity, u);
+            if (afterVariety && !swimmer) formVaried(place, v, stored.w, identity, u, variety);
+            if (afterLight) light = formationRelit(light, place, moving.w, u);
+            if (afterHardForms && !swimmer && formSettles(identity)) {
+                formHeld(place, v, identity, u, forms);
+            }
+            positions[id] = float4(place, stored.w);
+            velocities[id] = float4(v, moving.w);
+            if (afterWritesLight) lights[id] = light;
+        }
+
+        """
+}
+
+extension ReleaseShell {
+    /// The shell's source and the kernel of every pass after the steer, one piece of the steer
+    /// pass's: one more there is past what the compiler type-checks in time.
+    static let withAfterSteer = source + AfterSteer.source
+}
+
+extension FlockRenderer {
+    /// What runs on the steer's encoder after the steer: a crash's shell (ADR 0471), the hit's push
+    /// in patches (ADR 0491), the rifts (ADR 0499), a split body's forces (ADR 0509), the cannon's
+    /// (ADR 0511), a composition's growth (ADR 0525) or the bound's outline (ADR 0462), the rings'
+    /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460) and
+    /// the hard forms (ADR 0514), in that order. Two or more run as one kernel once it is compiled,
+    /// and one by one until then or if it failed, to the bit the same. The hard forms, which the
+    /// flash reads the places before, stay a pass of their own while one shows.
+    func encodeAfterSteer(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
+        let passes = passesAfterSteer(steering)
+        let last: AfterSteer = steering.flash.y > 0 ? .hardForms : []
+        encodePasses(passes.subtracting(last), encoder, steering, \.before)
+        swarmGrid.flash.encode(
+            encoder, steering, atlas: atlas, slots: slots, overAtlas: { dispatchOverAtlas($0) },
+            overParticles: { dispatch($0, $1) })
+        encodePasses(passes.intersection(last), encoder, steering, \.after)
+    }
+
+    /// The passes that run for the uniforms `u` and whose own pipelines were built.
+    func passesAfterSteer(_ u: FlockUniforms) -> AfterSteer {
+        var passes: AfterSteer = []
+        if ReleaseShell.runs(u) { passes.insert(.shell) }
+        if EdgePatchShaders.runs(u) { passes.insert(.edges) }
+        if RiftPunchShaders.runs(u) { passes.insert(.rifts) }
+        if splitsBody, swarmGrid.hold.field != nil { passes.insert(.split) }
+        if CannonShaders.runs(direction?.cannon, u) { passes.insert(.cannon) }
+        if BodyGrowthShaders.runs(u), pipelines.optional[.growParticles] != nil {
+            passes.insert(.growth)
+        } else if BoundOutlineShaders.runs(u) {
+            passes.insert(.outline)
+        }
+        if RingSpread.runs(u) { passes.insert(.rings) }
+        if formVariety.runs(u) { passes.insert(.variety) }
+        if FlockOneBodyShaders.relights(u) { passes.insert(.light) }
+        if HardFormShaders.runs(direction?.hardForms) { passes.insert(.hardForms) }
+        for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
+            passes.remove(pass)
+        }
+        return passes
+    }
+
+    private func encodePasses(
+        _ passes: AfterSteer, _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms,
+        _ place: WritableKeyPath<AfterSteer.Pick, AfterSteer.Set>
+    ) {
+        guard !passes.isEmpty else { return }
+        bindLanes(passes, encoder, steering)
+        if passes.count > 1, let pipeline = pipelineAfterSteer(passes, place) {
+            encoder.setComputePipelineState(pipeline)
+            dispatch(encoder, pipeline)
+            return
+        }
+        for (pass, kernel) in AfterSteer.passes where passes.contains(pass) {
+            encodePass(kernel, encoder)
+        }
+    }
+
+    /// The kernel of all of `passes`, or nil while it compiles, which the first frame with the
+    /// set starts, once the steer's kernels are done, or if it failed.
+    private func pipelineAfterSteer(
+        _ passes: AfterSteer, _ place: WritableKeyPath<AfterSteer.Pick, AfterSteer.Set>
+    ) -> MTLComputePipelineState? {
+        if afterSteer.isOff { return nil }
+        let last = afterSteer[keyPath: place]
+        if last.passes == passes, let pipeline = last.pipeline { return pipeline }
+        guard pipelines.steers.isSettled else { return nil }
+        let pipeline = pipelines.afterSteer.pipeline(passes)
+        afterSteer[keyPath: place] = AfterSteer.Set(passes: passes, pipeline: pipeline)
+        return pipeline
+    }
+
+    /// Binds the lanes of the passes that have their own, past the steer's.
+    private func bindLanes(
+        _ passes: AfterSteer, _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms
+    ) {
+        func bind(_ lanes: [SIMD4<Float>], _ index: Int) {
+            lanes.withUnsafeBytes {
+                encoder.setBytes($0.baseAddress!, length: $0.count, index: index)
+            }
+        }
+        if passes.contains(.split), let frame = direction?.cellSplit {
+            bind(
+                CellSplitShaders.lanes(frame, reach: steering.reach.x), CellSplitShaders.index)
+        }
+        if passes.contains(.cannon), let frame = direction?.cannon {
+            bind(CannonShaders.lanes(frame), CannonShaders.index)
+        }
+        if passes.contains(.variety) { bind(formVariety.packed(), FormVariety.uniformsIndex) }
+        if passes.contains(.hardForms), let frame = direction?.hardForms {
+            bind(HardFormShaders.lanes(frame), HardFormShaders.index)
+        }
+    }
+}

@@ -396,24 +396,17 @@ enum FlockOneBodyShaders {
             return mix(light, lit, u.shapeLight.w * gray);
         }
 
-        // The steer kernel's lights, the formations' and a free look's relit by `formationLit`
-        // (a free look's by the share no shape holds), in a pass of its
-        // own after the steer, which the renderer runs only with the Formation Light over 0:
-        // in the steer kernel its code moved the compiler's rounding of the sheets' light at
-        // 0. A struck particle's flash keeps its light and takes the tone too.
-        kernel void lightFormations(const device float4 *positions [[buffer(0)]],
-                                    const device float4 *velocities [[buffer(1)]],
-                                    constant FlockUniforms &u [[buffer(2)]],
-                                    device half4 *lights [[buffer(5)]],
-                                    uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
-            float3 p = positions[id].xyz;
+        // The `light` of a particle at `p` in a cell of `density`, relit by `formationLit`. After
+        // the steer, and only with the Formation Light over 0: in the steer kernel its code moved
+        // the compiler's rounding of the sheets' light at 0. A struck particle's flash keeps its
+        // light and takes the tone too.
+        __attribute__((noinline)) static half4 formationRelit(half4 light, float3 p,
+                                                              float density,
+                                                              constant FlockUniforms &u) {
             float depth = (u.viewProjection * float4(p, 1.0)).w;
-            half4 light = lights[id];
             float gray = formationGray(float(light.a), u) * formationLitShare(u);
-            float3 lit = formationLit(float3(light.rgb), p, depth, velocities[id].w / u.steer.z,
-                                      gray, u);
-            lights[id] = half4(half3(lit), light.a);
+            float3 lit = formationLit(float3(light.rgb), p, depth, density / u.steer.z, gray, u);
+            return half4(half3(lit), light.a);
         }
 
         """

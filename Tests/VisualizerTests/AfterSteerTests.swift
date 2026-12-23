@@ -1,0 +1,160 @@
+import Foundation
+import Metal
+import Testing
+import simd
+
+@testable import Analysis
+@testable import Choreography
+@testable import Visualizer
+
+/// The passes after the steer as one kernel (ADR 0526) do what they do one by one, and run one
+/// by one where the kernel can't be built.
+@Suite(.serialized, .largeStack) struct AfterSteerTests {
+    static let every = AfterSteer(AfterSteer.passes.map(\.pass)).subtracting(.growth)
+
+    /// A flock in loud music with swimmers among the rings, every pass after the steer on:
+    /// a crash's shell, an edge patch, a rift, a body part way divided, a cannon and two faces.
+    /// With `grows`, a composition's body grows in place of the outline's pull.
+    static func flock(_ pipelines: FlockPipelines? = nil, grows: Bool = false) throws
+        -> FlockRenderer
+    {
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 16384, pipelines: pipelines)
+        made.tuning[.director] = 1
+        made.tuning[.swimmers] = 1
+        made.tuning[.formVariety] = 1
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
+        var cut = CellSplit.Cut()
+        (cut.way, cut.width, cut.open) = (SIMD3(1, 0, 0), CellSplit.widths.lowerBound, 0.5)
+        var cannon = Cannon.Frame()
+        (cannon.amount, cannon.voice, cannon.fire) = (1, 1, 1)
+        cannon.draw = Cannon.Draw(
+            shaft: Cannon.shafts.lowerBound, wall: Cannon.walls.lowerBound,
+            breech: Cannon.breeches.lowerBound, mouth: Cannon.mouths.upperBound,
+            stream: Cannon.streams.upperBound, sense: -1, seed: 5, swimmers: 0.3)
+        var forms = HardForms.Frame()
+        (forms.amount, forms.shake, forms.shakes, forms.seed) = (1, 1, 1, 7)
+        forms.faces = [Float(0), 0.3].map {
+            HardForms.Face(
+                corner: SIMD3(repeating: -$0), size: [1, 1], hardEnd: $0 > 0, fill: 1)
+        }
+        made.directing = { direction in
+            direction.cellSplit = CellSplit.Frame(amount: 1, cuts: [cut], sorted: 0.3, seed: 5)
+            direction.cannon = cannon
+            direction.hardForms = forms
+        }
+        made.steerUniforms = { u in
+            u.release.z = 0.6
+            u.edgePatch = SIMD4(1, 0.3, 0.2, 1)
+            u.edgePatchWays.0 = SIMD4(1, 0, 0, 1)
+            (u.riftPunch.x, u.riftPunch.y) = (1, 4)
+            (u.rifts.0, u.rifts.1) = (SIMD4(0.2, 0, 0, 2), SIMD4(0, 1, 0, 0.5))
+            (u.rifts.2, u.rifts.3) = (SIMD4(0.1, 0, 0, 0), SIMD4(0.3, 3, 0.8, 0))
+            (u.outline, u.outlineShape) = (SIMD4(0, 1, 0, 1), SIMD4(0.4, 0.2, 0, 0))
+            if grows {
+                u.strands.3 = SIMD4(0.3, 0, 0, 0.6)
+                u.strands.4 = SIMD4(1, 2, 3, 1.4)
+                u.strands.5 = SIMD4(0, -0.1, 0, 1)
+            }
+            u.lines.y = 1
+            (u.form.y, u.form.z) = (max(u.form.y, 0.5), max(u.form.z, 1))
+            (u.oneBody.x, u.shapeLight.w) = (1, 1)
+        }
+        return made
+    }
+
+    static func step(_ made: FlockRenderer, _ frames: Range<Int>) throws {
+        var shaping = AudioShaping()
+        for frame in frames {
+            let commands = try #require(made.makeCommandBuffer())
+            let features = shaping.features(
+                live: DirectorTests.hard(Double(frame) / 60), mode: .live,
+                smoothingSeconds: made.tuning[.audioSmoothing], dt: 1.0 / 60)
+            made.encodeStep(features: features, dt: 1.0 / 60, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            #expect(commands.error == nil)
+        }
+    }
+
+    /// Two flocks alike to the bit after `frames` steps with the passes one by one, then a step
+    /// each way. Fails if the kernel leaves out a pass, runs two the other way round or takes
+    /// one's place or speed from before another.
+    @Test(arguments: [(30, false), (90, false), (60, true)])
+    func oneKernelStepsAsThePassesOneByOne(_ frames: Int, grows: Bool) throws {
+        let made = [try Self.flock(grows: grows), try Self.flock(grows: grows)]
+        for flock in made {
+            flock.afterSteer.isOff = true
+            try Self.step(flock, 0..<frames)
+        }
+        #expect(try made[0].readVelocities() == made[1].readVelocities())
+        #expect(try made[0].readPositions() == made[1].readPositions())
+        made[1].afterSteer.isOff = false
+        let wanted =
+            grows ? Self.every.subtracting(.outline).union(.growth) : Self.every
+        let deadline = Date() + 60
+        while made[1].pipelines.afterSteer.pipeline(wanted) == nil, Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.005)
+        }
+        for flock in made { try Self.step(flock, frames..<(frames + 1)) }
+        var u = try #require(made[1].lastStep)
+        made[1].steerUniforms?(&u)
+        #expect(made[1].passesAfterSteer(u) == wanted)
+        #expect(
+            made[1].afterSteer.before.pipeline != nil
+                && made[0].afterSteer.before.pipeline == nil)
+        let positions = OrganicShapeTests.farthest(
+            try made[0].readPositions(), try made[1].readPositions())
+        let velocities = OrganicShapeTests.farthest(
+            try made[0].readVelocities(), try made[1].readVelocities())
+        let lights = OrganicShapeTests.lightPlaces(
+            try made[0].readLights(), try made[1].readLights())
+        let apart = "positions \(positions), velocities \(velocities), lights \(lights) units"
+        #expect(positions == 0 && velocities == 0 && lights == 0, "\(apart)")
+    }
+
+    /// A pass steps the same to the bit whichever others share its kernel: the formations' light,
+    /// which moves nothing, in or out of a set with every other pass. Fails if the compiler
+    /// fuses one pass's arithmetic with another's (`parted`), which a lever at 0 would show.
+    @Test func aPassRoundsTheSameInEverySet() throws {
+        let made = [try Self.flock(), try Self.flock()]
+        let lit = made[1].steerUniforms
+        made[1].steerUniforms = { u in
+            lit?(&u)
+            u.shapeLight.w = 0
+        }
+        for flock in made { try Self.step(flock, 0..<60) }
+        #expect(try made[0].readVelocities() == made[1].readVelocities())
+        #expect(try made[0].readPositions() == made[1].readPositions())
+        #expect(try made[0].readLights() != made[1].readLights())
+    }
+
+    /// Where the kernel can't be built, it is asked for once and the passes go on one by one,
+    /// to the bit as with it never asked for. Fails if a failure drops a pass.
+    @Test func aKernelThatFailsLeavesThePassesOneByOne() throws {
+        let failure = VisualizerError(description: "not on this GPU")
+        let asked = Asked()
+        let pipelines = try FlockPipelines(
+            device: FlockRenderer.systemDevice(),
+            steers: .alongside { _, _, _ in { _, done in done(.failure(failure)) } },
+            afterSteer: { _, done in
+                asked.add()
+                done(.failure(failure))
+            })
+        let made = [try Self.flock(pipelines), try Self.flock(pipelines)]
+        made[0].afterSteer.isOff = true
+        for flock in made { try Self.step(flock, 0..<30) }
+        #expect(asked.count == 1)
+        #expect(try made[0].readVelocities() == made[1].readVelocities())
+        #expect(try made[0].readPositions() == made[1].readPositions())
+        #expect(try made[0].readLights() == made[1].readLights())
+    }
+
+    /// How many compiles were asked for. `lock` guards the count.
+    private final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var asked = 0
+        var count: Int { lock.withLock { asked } }
+        func add() { lock.withLock { asked += 1 } }
+    }
+}

@@ -66,21 +66,14 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     }
 }
 
-/// The steer kernels without the code of a frame's idle features (ADR 0505), each compiled the
-/// first time a frame asks for it. A frame never waits: it steps with the whole kernel until the
-/// lean one is ready, or for good if it doesn't compile, which is logged once.
+/// Kernels each compiled the first time a frame asks for it, by `Key`. A frame never waits: it
+/// does without until the kernel is ready, or for good if it doesn't compile, which is reported
+/// once.
 ///
 /// `lock` guards `slots`; the rest is immutable.
-final class FlockLeanSteers: @unchecked Sendable {
-    /// Starts the compile of a kernel without the code of the groups, calling `Done` when it
-    /// ends: at once, or later on any thread.
-    typealias Compile =
-        @Sendable (SteerKernel, SteerIdle, @escaping FlockSteerPipelines.Done) -> Void
-
-    private struct Key: Hashable {
-        var kernel: SteerKernel
-        var idle: SteerIdle
-    }
+final class KernelsOnAsk<Key: Hashable & Sendable>: @unchecked Sendable {
+    /// Starts a kernel's compile, calling `Done` when it ends: at once, or later on any thread.
+    typealias Compile = @Sendable (Key, @escaping FlockSteerPipelines.Done) -> Void
 
     private enum Slot {
         case compiling
@@ -96,36 +89,65 @@ final class FlockLeanSteers: @unchecked Sendable {
     private let lock = NSLock()
     private var slots: [Key: Slot] = [:]
     private let compile: Compile
-    private let report: @Sendable (String) -> Void
+    private let report: @Sendable (Key, Error) -> Void
+
+    /// `report` hears a kernel that didn't compile.
+    init(compile: @escaping Compile, report: @escaping @Sendable (Key, Error) -> Void) {
+        self.compile = compile
+        self.report = report
+    }
+
+    /// The kernel, or nil while it compiles, which the first call starts, or if it didn't.
+    func pipeline(_ key: Key) -> MTLComputePipelineState? {
+        let known: Slot? = lock.withLock {
+            defer { if slots[key] == nil { slots[key] = .compiling } }
+            return slots[key]
+        }
+        if let known { return known.pipeline }
+        compile(key) { [self] made in
+            switch made {
+            case .success(let pipeline): lock.withLock { slots[key] = .built(pipeline) }
+            case .failure(let error):
+                lock.withLock { slots[key] = .failed }
+                report(key, error)
+            }
+        }
+        return lock.withLock { slots[key]?.pipeline }
+    }
+}
+
+/// The steer kernels without the code of a frame's idle features (ADR 0505). The frame steps
+/// with the whole kernel until the lean one is ready, or for good if it doesn't compile.
+struct FlockLeanSteers: Sendable {
+    /// Starts the compile of a kernel without the code of the groups, calling `Done` when it
+    /// ends: at once, or later on any thread.
+    typealias Compile =
+        @Sendable (SteerKernel, SteerIdle, @escaping FlockSteerPipelines.Done) -> Void
+
+    private struct Key: Hashable {
+        var kernel: SteerKernel
+        var idle: SteerIdle
+    }
+
+    private let kernels: KernelsOnAsk<Key>
 
     /// `report` hears a kernel that didn't compile.
     init(
         compile: @escaping Compile,
         report: @escaping @Sendable (String) -> Void = { logger.error("\($0, privacy: .public)") }
     ) {
-        self.compile = compile
-        self.report = report
+        kernels = KernelsOnAsk(
+            compile: { compile($0.kernel, $0.idle, $1) },
+            report: { key, error in
+                report(
+                    "the steer kernel \(key.kernel) without \(key.idle) didn't compile, so its "
+                        + "frames step with the whole one: \(error)")
+            })
     }
 
     /// `kernel` without the code of `idle`, or nil while it compiles, which the first call
     /// starts, or if it didn't.
     func pipeline(_ kernel: SteerKernel, _ idle: SteerIdle) -> MTLComputePipelineState? {
-        let key = Key(kernel: kernel, idle: idle)
-        let known: Slot? = lock.withLock {
-            defer { if slots[key] == nil { slots[key] = .compiling } }
-            return slots[key]
-        }
-        if let known { return known.pipeline }
-        compile(kernel, idle) { [self] made in
-            switch made {
-            case .success(let pipeline): lock.withLock { slots[key] = .built(pipeline) }
-            case .failure(let error):
-                lock.withLock { slots[key] = .failed }
-                report(
-                    "the steer kernel \(kernel) without \(idle) didn't compile, so its frames "
-                        + "step with the whole one: \(error)")
-            }
-        }
-        return lock.withLock { slots[key]?.pipeline }
+        kernels.pipeline(Key(kernel: kernel, idle: idle))
     }
 }

@@ -22,6 +22,7 @@ struct List: Decodable {
     struct Steer: Decodable {
         var name: String
         var library: String
+        var function: String
         var lean: Bool
         var constants: [Int: UInt32]
     }
@@ -34,7 +35,6 @@ struct List: Decodable {
     }
     var libraries: [Library]
     var kernels: [String: [String]]
-    var steerName: String
     var steerKindIndex: Int
     var steers: [Steer]
     var draws: [Draw]
@@ -98,6 +98,7 @@ func rounds(of job: Job) -> Int {
 }
 
 var jobs: [(library: List.Library, job: Job)] = []
+let specialized = Set(list.steers.map(\.function))
 for (index, library) in list.libraries.enumerated() {
     let found = entries(try source(of: library))
     let draws = list.draws.filter { $0.library == library.name }
@@ -110,7 +111,7 @@ for (index, library) in list.libraries.enumerated() {
     }
     let kernels =
         index == 0
-        ? found.filter { $0.kind == "kernel" && $0.name != list.steerName }.map(\.name)
+        ? found.filter { $0.kind == "kernel" && !specialized.contains($0.name) }.map(\.name)
         : list.kernels[library.name] ?? []
     jobs += kernels.map { (library, .kernel($0)) }
     jobs += draws.map { (library, .draw($0)) }
@@ -163,7 +164,7 @@ func build(from start: Int, lanes: Int, round: Int, tag: String) throws {
             }
             _ = try device.makeComputePipelineState(
                 function: library.makeFunction(
-                    name: list.steerName + tag, constantValues: values))
+                    name: steer.function + tag, constantValues: values))
         case .draw(let draw):
             let descriptor = MTLRenderPipelineDescriptor()
             descriptor.vertexFunction = try function(draw.vertex, in: library)
