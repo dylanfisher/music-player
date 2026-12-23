@@ -326,8 +326,8 @@ extension FlockRenderer {
     /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460) and
     /// the hard forms (ADR 0514), in that order. Two or more run as one kernel once it is compiled,
     /// or as two where that is faster (`AfterSteer.ahead`), and one by one until then or if it
-    /// failed, to the bit the same. The flash's field steps first: it reads the density alone, and steps the whole
-    /// step's `whole` uniforms where `steering` is a half's.
+    /// failed, to the bit the same. The flash's field steps first: it reads the density alone, and
+    /// steps by `whole`, the whole step's uniforms, where `steering` is a half's.
     func encodeAfterSteer(
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, whole: FlockUniforms
     ) {

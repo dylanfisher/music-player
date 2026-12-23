@@ -952,7 +952,7 @@ enum FlockShaders {
             top += thrownKick.w;
 
             float3 banded = boundBand(from, r, v + acceleration * dt, wall, boundSoft, top,
-                                      boundScale, stored.w, strand.y > 0.0, dt, u); // last of the forces
+                                      boundScale, stored.w, strand.y > 0.0, dt, u); // the last
             if (steerRare && u.selfHold.x > 0.0) banded *= 1.0 - u.selfHold.x;
             acceleration -= banded; held -= banded;
             if (u.limits.y > 0.5) {
