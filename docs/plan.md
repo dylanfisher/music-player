@@ -1901,6 +1901,30 @@ every landing, then leftovers by how much picture they buy, and the landing last
      - *Slowing into a climax:* through a build the body gets heavier while a few particles get
        faster.
      - *One survivor:* nearly everything hangs while one strand moves on through it.
+4z. **Returns and swells the map doesn't call drops** (round 14's notes, below the list). Not built.
+   It goes with 4w's drops: finding them first, then what a drop does.
+   - **A stop and a full return is a drop** (Stealing Fat 0:56, "missed this drop, which is a big
+     one"). The map lists no drop in the track: the intensity falls from full to a sixth for about
+     2.5 s and comes back whole at 55.8 s, too short for a breakdown, inside one long main section.
+     The map does mark a riser from 53 to 59 s and the track's largest hit at 56.2 s, and nothing
+     asks for a drop's answer from them. To build: read from the map's intensity, when the plan is
+     laid, each fall and fast return measured against the track's own range, with its size, and
+     answer the large ones as drops, on the bar of the return.
+   - **Swells, each its own explosion** (Untitled59, the owner's own modular piece: "each swelling
+     is basically its own drop ... because it is such a massive explosion of sound, the visualizer
+     should reflect that each time"). The intensity runs from nothing to full in seconds, dozens
+     of times, and the map calls most of those stretches breakdowns, for their average. The same
+     reading finds them. The director then knows a track that is made of swells: each builds
+     with the sound and bursts at its height, sized by its own size, with the answer varied, and
+     the drops' spacing rules don't silence them.
+   - **The slow wobble after a swell** ("so characteristic and distinct, it would be great if we
+     could pick up on that and visualize it"). `DeepMap.pulses` finds one tremolo in that track (2.7
+     Hz, 13 dB, at 360 s) and misses the rest: its windows are 16 s and a wobble there is shorter
+     and changes rate. To build: follow the level's wobble as it happens, its rate and its depth,
+     and let the body sway, swell or ripple at that rate, one part at a time.
+   - **The small bulges from the body's middle are too weak** (spectrums 3:09). In a drop section
+     of 0.68 the kick read 0.01 and the intensity 0.35, so everything a kick sizes was nearly
+     nothing. The drums' floor (4w) may cure it; look again with it on before raising the pushes.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -2647,7 +2671,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     think is appoorpoiate"); the first comprehensive pass; 4t; entries 15 and 16; the readings
     left in 6, 11 and 21; the HDR room, a window per display and the LAN stream (entry 24),
     moved ahead of landing; the second pass; then 23. Added 2026-12-23, in this order (the
-    owner left it to the build): 4w's drums, bass, returns and track start first, then its drops,
+    owner left it to the build): 4w's drums, bass, returns and track start first, then its drops
+    with 4z's missed ones,
     then the rest of 4u (its chain detonation was already being built), then the rest of 4w, its
     bigger canvas and small forms together, then 4x's slices 2 to 4, which look at what that puts
     round the body, then 4v, then 4y's slice 1 (local time, asked for later the same day), then
@@ -2661,6 +2686,21 @@ every landing, then leftovers by how much picture they buy, and the landing last
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
+
+**The owner's snapshots, round 14** (2026-12-23 15:13 to 15:43, four notes, all marked reviewed, at
+5dcab258, 2M particles, every lever at its default). Entry 4z takes them.
+- Paranoia / Infinite Loops "spectrums" 1:28, liked: "i really like this lockup, movement, and
+  tracer configuration". A torus-like ring round a hollow, sharp folded edges, in a build at an
+  intensity of 0.2: tracers 0.42 long and 0.5 far, a loose hold on the form (pull 0.27, give
+  0.57). A leaning, not a rule.
+- The same, 3:09: "the little bulging forces pushing out from the center aren't strong enough, so
+  the effect is too subtle".
+- peakgabber "Untitled59" 7:24: "this is a very experimental song i created with a modular
+  synthezier ... a very simple set of repetitive behavrios that each culminate in a massive swell
+  of sound and noise ... then change to a slower wobble. each swelling is basically its own drop
+  ... the visualizer should reflect that each time. then, the wobble of the slower parts of soudn
+  is so characteristic and distinct, it would be great if we could pick up on that".
+- The Dust Brothers "Stealing Fat" 1:01: "missed this drop, which is a big one".
 
 **The owner's snapshots, round 13** (2026-12-23 14:00 to 14:48, fourteen notes, all marked
 reviewed, at 8635aa40, 2M particles, before the flash's soft patches). Entry 4w builds them.
