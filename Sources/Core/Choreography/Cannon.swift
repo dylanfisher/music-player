@@ -73,6 +73,8 @@ package struct Cannon {
         /// for a cannon without them.
         var isLead = false
         var swimmers: Float = 0
+        /// How far the rings' look views from above, which its framing takes back.
+        var above: Float = 0
     }
 
     /// The cannon now.
@@ -107,6 +109,7 @@ package struct Cannon {
         var isRings: Bool
         var rings: Float
         var free: Float
+        var above: Float = 0
         var changes: Int
         var seed: UInt32
         /// How hard the part is played and how hard it drives, 0 to 1 (`suit`).
@@ -121,6 +124,9 @@ package struct Cannon {
     }
 
     private(set) var frame = Frame()
+    /// How much of the camera's framing is the cannon's: the rings' own share, so the camera
+    /// comes in and goes with the look in one motion, whatever the forces' ease.
+    private(set) var framed: Float = 0
     /// The cannon showing, nil for none.
     private(set) var draw: Draw?
     private var wasRings = false
@@ -171,12 +177,13 @@ package struct Cannon {
     /// eases out, never steps, under what holds the flock.
     mutating func step(_ moment: Moment, dt: Float) {
         guard moment.lever > 0 else {
-            (draw, frame, wasRings, fireAim) = (nil, Frame(), false, 0)
+            (draw, frame, wasRings, fireAim, framed) = (nil, Frame(), false, 0, 0)
             return
         }
         let dt = max(dt, 0)
         if moment.isRings, !wasRings || (always && draw == nil), draw == nil {
             draw = Self.drawn(moment, always: always)
+            draw?.above = moment.above
             if let pinnedSwimmers {
                 draw?.swimmers = pinnedSwimmers ? Self.swimShares.upperBound : 0
             }
@@ -185,6 +192,7 @@ package struct Cannon {
         wasRings = moment.isRings
         let lever = min(max(moment.lever, 0), 1)
         let held = min(max(moment.free, 0), 1) * min(max(moment.rings, 0), 1)
+        framed = draw == nil ? 0 : lever * min(max(moment.rings, 0), 1)
         let aim = draw == nil ? 0 : lever * held
         frame.amount += Self.toward(aim - frame.amount, by: Self.easePace * dt)
         frame.released += Self.toward(
@@ -201,7 +209,7 @@ package struct Cannon {
         if moment.drops { fireAim = 1 }
         fireAim *= Float(exp(Double(-dt / max(Self.fireBars * moment.barSeconds, 0.1))))
         frame.fire += (fireAim - frame.fire) * SongCues.share(dt, Self.fireRise)
-        if !moment.isRings, frame.amount <= 0, frame.released <= 0 {
+        if !moment.isRings, framed <= 0, frame.amount <= 0, frame.released <= 0 {
             (self.draw, frame, fireAim) = (nil, Frame(), 0)
         }
     }
@@ -240,7 +248,7 @@ extension Director {
             Cannon.Moment(
                 isRings: looks.look.formation == .rings, rings: direction.look.shape.rings,
                 free: (1 - min(heldShare(direction), 1)) * (1 - sleep.depth),
-                changes: looks.changes, seed: trackSeed,
+                above: LookShape.of(looks.look).above, changes: looks.changes, seed: trackSeed,
                 suit: Cannon.suit(
                     partHardness: part.hardness(of: shown.hardness), pace: shown.pace),
                 bass: level(Orbs.groups[0]), lead: level(Orbs.groups[1]),
@@ -253,14 +261,18 @@ extension Director {
                     + (draw.swimmers > 0 ? ", swimmers through it" : ""))
         }
         direction.cannon = cannon.frame
+        if let draw = cannon.draw {
+            direction.look.shape.framing = direction.look.shape.framing.mixed(
+                with: .cannon(sense: draw.sense), cannon.framed)
+            // A view from above and one down the axis both let the framing go, and neither
+            // shows the shaft and the plume. The rings' own part of the first is taken back
+            // as it comes, so the eye never starts over the top and turns round.
+            direction.look.shape.above = max(
+                direction.look.shape.above - draw.above * cannon.framed, 0)
+            direction.shapeOrganic.alongAxis *= 1 - cannon.framed
+        }
         let amount = cannon.frame.amount
         guard amount > 0 else { return }
-        direction.look.shape.framing = direction.look.shape.framing.mixed(
-            with: .cannon(sense: cannon.frame.draw.sense), amount)
-        // A view from above and one down the axis both let the framing go, and neither shows
-        // the shaft and the plume.
-        direction.look.shape.above *= 1 - amount
-        direction.shapeOrganic.alongAxis *= 1 - amount
         direction.body.apart *= 1 - amount
         direction.body.nearer *= 1 - amount
         direction.body.hardness *= 1 - amount

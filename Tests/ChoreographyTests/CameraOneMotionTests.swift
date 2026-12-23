@@ -87,7 +87,10 @@ import simd
     /// camera have one rise of speed, where at the release's 0 the look's rise over the top
     /// gave a knee (seed 5: 0.4 to 1.6 rad/s within 0.6 s, the acceleration's peak 2.6 rad/s²,
     /// 1.4 after). Mutation: the director's inputs without the release fail.
-    @Test func aTracksOpeningHasOneRise() {
+    /// The opening is the rings seen from above. As a cannon (ADR 0511), which takes that view
+    /// back, it has one rise too, lower; two when the view went by the cannon's own ease.
+    @Test(arguments: [(0.0, Float(0.5)), (1, 0.2)])
+    func aTracksOpeningHasOneRise(cannon: Double, fastest: Float) {
         typealias Part = SongPlanTests.Part
         let map = SongPlanTests.map(
             duration: 240,
@@ -95,7 +98,10 @@ import simd
                 Part(start: 0, kind: .intro, intensity: 0.54),
                 Part(start: 30, kind: .main, intensity: 0.9),
             ], calm: 0.1)
-        let (fps, base) = (120.0, TuningValues())
+        let fps = 120.0
+        var base = TuningValues()
+        // The swing over the top is the plain rings', so the first case holds the cannon at 0.
+        base[.cannon] = cannon
         var director = Director()
         director.startTrack(nil, seed: 5)
         director.useMap(map)
@@ -126,7 +132,8 @@ import simd
         }
         let speeds = Self.turning(ways, dt: Float(1 / fps)).map { simd_length($0) }
         #expect(Self.rises(speeds, dt: Float(1 / fps)) == 1)
-        #expect((speeds.max() ?? 0) > 0.5, "the opening turns: the case is here")
+        #expect((speeds.max() ?? 0) > fastest, "the opening turns: the case is here")
+        #expect((director.cannon.draw != nil) == (cannon > 0))
     }
 }
 
