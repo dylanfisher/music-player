@@ -9,15 +9,16 @@ extension Director {
     static let breathMusic: ClosedRange<Float> = 0...0.15
 
     /// The pulse's breath on `direction` (ADR 0327): Pulse Breath while the beat clock is
-    /// locked and no kick is heard, eased over `breathBeats` (rule 4), given way to what holds
-    /// the flock and, `gridded`, to a lack of music (`breathMusic`), with the breath's phase and
-    /// the clock's beat (`breath`). Where kicks are heard their own pushes carry the beat, so the
-    /// breath adds nothing to a thump.
+    /// locked, by its confidence, and no kick is heard, eased over `breathBeats` (rule 4), given
+    /// way to what holds the flock and, `gridded`, to a lack of music (`breathMusic`), with the
+    /// breath's phase and the clock's beat (`breath`). Where kicks are heard their own pushes
+    /// carry the beat, so the breath adds nothing to a thump.
     mutating func stepBreath(
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float, gridded: Bool
     ) {
         let music = gridded ? TrackCharacter.smooth(intensity.value, Self.breathMusic) : 1
-        pulsePeriod.breathing.target = clock.isLocked && !isIdle && !heardKick.hearing ? music : 0
+        // The clock's confidence is 0 unlocked, and part of it on a sparse pulse just found.
+        pulsePeriod.breathing.target = isIdle || heardKick.hearing ? 0 : music * clock.confidence
         pulsePeriod.breathing.step(SongCues.share(dt, Self.breathBeats * beat))
         let open = 1 - min(max(heldShare(direction), 0), 1)
         stepPulsePeriod(base: base)

@@ -481,3 +481,23 @@ the median 0.760 to 0.774. Where the frame holds its share the aim still reaches
 the samples past 0.2 across, 64% before). Stills: `.build/soak/lit-share/sheet.png` and
 `sheet-after.png`. Rejected: a smaller calm reach for the aim, which would hold the form near
 the center on calm frames that stay lit off it.
+
+## A sparse pulse's lock (2026-12-22)
+
+The vote needs 10 low onsets in 6 s, which a pulse under 100 BPM never gives, so a slow or sparse
+one locked only when four folded intervals in a row agreed. Hits missing by twos break that, and
+at 70 BPM, the edge of the range, a beat folds to 70 or to 140 by its jitter. While the last 6 s
+hold too few onsets, the unlocked clock now also votes on those of the last 16 s: at least 8,
+over at least 6 s, two votes in a row agreeing on a beat that explains 0.55 of their pairs past
+chance (the full vote asks 0.06, six times). It doesn't lean to 128 BPM, so 76 isn't read as 152,
+and it tries beats down to 57 BPM, counting one under 70 as its double.
+
+Such a lock starts at a confidence of 0.5; an onset on the beat adds 0.1 and one off the grid
+takes 0.15, and under 0.25 it lets go. Every other lock is at 1. The breath (ADR 0327) is as deep
+as the confidence. On generated onsets, 60 to 80 BPM with two hits in five missing locks at 11 to
+18 s (15 to 20 before, and not in a minute at 70). Over 1,000 minutes of random onsets the sparse
+vote locked 3 times, all on onsets that fall on tenths of a second. At 7 onsets and 0.45 it locked
+on the director's generated ambient music and held its cells look past 45 s (`FreeTimeTests`). On
+700 minutes of dense beats the clock was the old one frame for frame. The live clock alone changed:
+no map is made again.
+The constants are guesses from those runs; no real track was read.

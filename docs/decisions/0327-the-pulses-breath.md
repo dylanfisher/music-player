@@ -56,5 +56,7 @@ The lead, the width, the light and the pull are constants in `PulseBreath`.
   step at 60 frames a second and take every other cached frame, which loses about a third of
   those rises, and the clock first locks at 300 s. So the late lock is the onsets' sparseness
   and the strips' sampling, not the lock rule, which stays: lowering the onsets a vote needs
-  would let random onsets lock every track.
+  would let random onsets lock every track. (2026-12-22: a sparse vote now takes fewer onsets
+  over longer and asks far more of them, ADR 0248's amendment; the breath is as deep as that
+  lock's confidence.)
 - Measured figures and stills are in plan item 10's Result for slices 3 to 5.

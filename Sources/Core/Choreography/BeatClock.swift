@@ -20,6 +20,11 @@ import Foundation
 /// most of their intervals, as whole beats or halves, locks the clock when it explains enough,
 /// and keeps it locked, whatever single onsets miss. An onset's place in the beat, not the
 /// interval since the last one, says whether it's on the grid.
+///
+/// A slow or sparse low pulse never brings enough onsets into those few seconds. While they are
+/// too few for that vote, a sparse vote takes the onsets of a longer time, wants fewer of them
+/// and wants each beat length to explain far more, and locks at a lower `confidence`, which the
+/// onsets that follow raise or lower.
 package struct BeatClock {
     package static let defaultSeconds: Float = 0.5
     /// The tempos it folds an interval into, as beat lengths: 180 down to 70 BPM.
@@ -69,6 +74,23 @@ package struct BeatClock {
     /// Votes are taken at most this often: each tries every beat length against every pair of
     /// onsets, about 30,000 bells, and dense hats would ask for one every few frames.
     static let voteSeconds: Float = 0.15
+    /// The sparse vote: the onsets of the last `sparseSeconds`, at least `sparseOnsets` of them
+    /// spread over `sparseSpan` seconds, so a dense track's first seconds never take it; and the
+    /// share a beat must explain, two votes in a row. Onsets at random leave no beat explaining
+    /// that much of their pairs, so the share, not the count, keeps them from locking.
+    static let sparseSeconds: Float = 16
+    static let sparseOnsets = 8
+    static let sparseSpan: Float = 6
+    static let sparseExplained: Float = 0.55
+    /// The longest beat the sparse vote tries, 57 BPM; one past `longestBeat` counts as its
+    /// half. A pulse at 60 explains more as 60 than as 120, where more fits by chance.
+    static let sparseLongestBeat: Float = 1.05
+    /// The confidence a sparse vote locks at, what an onset on the beat adds to it and one off
+    /// the grid takes, and under which it lets go.
+    static let sparseConfidence: Float = 0.5
+    static let confidenceGained: Float = 0.1
+    static let confidenceLost: Float = 0.15
+    static let leastConfidence: Float = 0.25
     /// The beat lengths tried, in steps of this share, then refined around the best.
     static let tryStep: Float = 0.01
     /// The tempo the votes lean to when two in range explain as much, as a bell over octaves:
@@ -105,6 +127,9 @@ package struct BeatClock {
     /// The beats counted.
     package private(set) var beats = 0
     private(set) var isLocked = false
+    /// How sure the lock is, 0 to 1: 0 unlocked, 1 for a lock on a grid, on intervals that agree
+    /// or on the full vote, less for one on the sparse vote until its onsets have borne it out.
+    private(set) var confidence: Float = 0
     private var seconds: Float = 0
     private var lastOnset: Float?
     private var lastLow: Float = 0
@@ -116,6 +141,10 @@ package struct BeatClock {
     private var fitHistory: UInt8 = 0
     /// The onsets' times, oldest first.
     private var history: [Float] = []
+    /// The onsets of the longer time the sparse vote takes, oldest first, and its last two
+    /// votes' beat lengths, newest first, 0 for one that didn't explain enough.
+    private var sparse: [Float] = []
+    private var sparseVoted = SIMD2<Float>.zero
     /// The last votes' beat lengths, newest first, 0 for one that didn't explain enough.
     private var voted = SIMD8<Float>.zero
     /// When the last vote was taken, what the votes then agreed on, and how many were taken.
@@ -176,6 +205,7 @@ package struct BeatClock {
     ) -> Bool {
         guard beat >= 0 else {
             isLocked = false
+            confidence = 0
             followed = nil
             handover = nil
             return false
@@ -203,6 +233,7 @@ package struct BeatClock {
         phase = Float(eased.beat - Double(count))
         self.beatSeconds = eased.seconds
         isLocked = true
+        confidence = 1
         return began
     }
 
@@ -219,6 +250,7 @@ package struct BeatClock {
         beats = Int(start.rounded(.down))
         phase = Float(start - Double(beats))
         isLocked = true
+        confidence = 1
         return began
     }
 
@@ -253,6 +285,7 @@ package struct BeatClock {
             let onPart =
                 toHalf < Self.matchShare || toQuarter / Self.partsPerBeat < Self.partShare
             fitHistory = fitHistory << 1 | (onBeat || onPart ? 0 : 1)
+            weigh(onBeat: onBeat, onPart: onPart)
             if onBeat {
                 if whole >= 1, abs(interval - whole * beatSeconds) < Self.matchShare * beatSeconds {
                     beatSeconds += (interval / whole - beatSeconds) * Self.tempoFollow
@@ -272,9 +305,10 @@ package struct BeatClock {
             {
                 return relock(at: steady)
             }
-            if fitHistory.nonzeroBitCount >= Self.misfitsToUnlock,
-                history.count < Self.historyOnsets
-                    || share(explainedBy: beatSeconds) < Self.unexplained
+            if confidence < Self.leastConfidence
+                || fitHistory.nonzeroBitCount >= Self.misfitsToUnlock
+                    && (history.count < Self.historyOnsets
+                        || share(explainedBy: beatSeconds) < Self.unexplained)
             {
                 unlock()
             }
@@ -287,27 +321,42 @@ package struct BeatClock {
             lock(at: agreed)
             return began
         }
-        if let steady = steadyVote() { return lockOnTheGrid(at: steady) }
+        if let steady = steadyVote() { return lockOnTheGrid(at: steady, of: history) }
+        if let steady = sparseVote() {
+            return lockOnTheGrid(at: steady, of: sparse, confidence: Self.sparseConfidence)
+        }
         return countOnset()
     }
 
-    /// Keeps the onset at `time` and lets go of those older than `historySeconds`.
+    /// Keeps the onset at `time` for both votes and lets go of those older than each takes.
     private mutating func keep(_ time: Float) {
-        if history.capacity < Self.historyCount + 1 {
-            history.reserveCapacity(Self.historyCount + 1)
+        Self.keep(time, in: &history, for: Self.historySeconds)
+        Self.keep(time, in: &sparse, for: Self.sparseSeconds)
+    }
+
+    private static func keep(_ time: Float, in onsets: inout [Float], for seconds: Float) {
+        if onsets.capacity < historyCount + 1 { onsets.reserveCapacity(historyCount + 1) }
+        onsets.append(time)
+        let stale = onsets.firstIndex { $0 >= time - seconds } ?? onsets.count
+        onsets.removeFirst(max(stale, onsets.count - historyCount, 0))
+    }
+
+    /// Moves a sparse lock's confidence by an onset: up on the beat, down off the grid, and as
+    /// it was on a part of a beat, which says little.
+    private mutating func weigh(onBeat: Bool, onPart: Bool) {
+        guard confidence < 1 else { return }
+        if onBeat {
+            confidence = min(confidence + Self.confidenceGained, 1)
+        } else if !onPart {
+            confidence -= Self.confidenceLost
         }
-        history.append(time)
-        let oldest = time - Self.historySeconds
-        let stale = history.firstIndex { $0 >= oldest } ?? history.count
-        let over = max(history.count - Self.historyCount, 0)
-        history.removeFirst(max(stale, over))
     }
 
     /// The share of the kept onsets' pairs a beat of `beat` seconds explains past chance: each
     /// interval up to `longestPair` counts by how near it lands to a whole number of beats, a
     /// half counting half, less what intervals at random would on average.
     private func share(explainedBy beat: Float) -> Float {
-        share(explainedBy: beat, intervals: pairIntervals())
+        share(explainedBy: beat, intervals: Self.pairIntervals(of: history))
     }
 
     private func share(explainedBy beat: Float, intervals: [Float]) -> Float {
@@ -324,15 +373,15 @@ package struct BeatClock {
         return intervals.isEmpty ? 0 : sum / Float(intervals.count) - chance
     }
 
-    /// The kept onsets' pairs no further apart than `longestPair`, each vote's beats are tried
+    /// The pairs of `onsets` no further apart than `longestPair`, each vote's beats are tried
     /// against: worked out once a vote, not once a beat tried.
-    private func pairIntervals() -> [Float] {
+    private static func pairIntervals(of onsets: [Float]) -> [Float] {
         var intervals: [Float] = []
-        intervals.reserveCapacity(history.count * (history.count - 1) / 2)
-        for later in history.indices {
-            for earlier in history.indices where earlier < later {
-                let interval = history[later] - history[earlier]
-                if interval <= Self.longestPair { intervals.append(interval) }
+        intervals.reserveCapacity(onsets.count * (onsets.count - 1) / 2)
+        for later in onsets.indices {
+            for earlier in onsets.indices where earlier < later {
+                let interval = onsets[later] - onsets[earlier]
+                if interval <= longestPair { intervals.append(interval) }
             }
         }
         return intervals
@@ -342,14 +391,22 @@ package struct BeatClock {
     /// `likelyBPM`, and the share it explains; nil with too few onsets.
     func votes() -> (seconds: Float, share: Float)? {
         guard history.count >= Self.historyOnsets else { return nil }
+        return votes(of: Self.pairIntervals(of: history))
+    }
+
+    /// The beat length up to `longest` that explains the most of `intervals`, `leaning` to
+    /// `likelyBPM` or not, and the share.
+    private func votes(
+        of intervals: [Float], upTo longest: Float = longestBeat, leaning: Bool = true
+    ) -> (seconds: Float, share: Float) {
         func likely(_ beat: Float) -> Float {
+            guard leaning else { return 1 }
             let octaves = log2(60 / beat / Self.likelyBPM) / Self.likelyOctaves
             return exp(-0.5 * octaves * octaves)
         }
-        let intervals = pairIntervals()
         var best: (seconds: Float, share: Float, score: Float) = (0, 0, -1)
         var beat = Self.shortestBeat
-        while beat <= Self.longestBeat {
+        while beat <= longest {
             let share = share(explainedBy: beat, intervals: intervals)
             let score = share * likely(beat)
             if score > best.score { best = (beat, share, score) }
@@ -359,7 +416,7 @@ package struct BeatClock {
         let found = best.seconds
         for step in -8...8 {
             let beat = found * (1 + Float(step) * Self.tryStep / 8)
-            guard (Self.shortestBeat...Self.longestBeat).contains(beat) else { continue }
+            guard (Self.shortestBeat...longest).contains(beat) else { continue }
             let share = share(explainedBy: beat, intervals: intervals)
             let score = share * likely(beat)
             if score > best.score { best = (beat, share, score) }
@@ -395,21 +452,45 @@ package struct BeatClock {
         return steady
     }
 
+    /// Unlocked, with too few onsets for the full vote, votes on the longer time's and says the
+    /// beat length when two votes in a row explain enough and agree.
+    private mutating func sparseVote() -> Float? {
+        guard history.count < Self.historyOnsets, sparse.count >= Self.sparseOnsets,
+            seconds - sparse[0] >= Self.sparseSpan
+        else {
+            sparseVoted = .zero
+            return nil
+        }
+        // With no lean: of a beat and its half, onsets this few say the slower, unless enough of
+        // them fall between its beats.
+        let vote = votes(
+            of: Self.pairIntervals(of: sparse), upTo: Self.sparseLongestBeat, leaning: false)
+        let beat = vote.seconds > Self.longestBeat ? vote.seconds / 2 : vote.seconds
+        sparseVoted = SIMD2(vote.share >= Self.sparseExplained ? beat : 0, sparseVoted.x)
+        guard sparseVoted.min() > 0,
+            abs(sparseVoted.x - sparseVoted.y) < Self.agreeShare * sparseVoted.x / 2
+        else { return nil }
+        return sparseVoted.x
+    }
+
     /// Locked, the beat length moves toward what the votes say when they say it steadily and
     /// near it, so jittered single intervals don't steer it.
     private mutating func followVotes() {
         guard let steady = steadyVote(), abs(steady - beatSeconds) < Self.agreeShare * beatSeconds
         else { return }
         beatSeconds += (steady - beatSeconds) * Self.tempoFollow
+        confidence = 1
     }
 
-    /// Locks at a beat of `seconds` from the votes, with the beat where most kept onsets land
-    /// on it: the onsets may be the bass between the kicks. Says whether a beat began.
-    private mutating func lockOnTheGrid(at beat: Float) -> Bool {
+    /// Locks at a beat of `seconds` from the votes on `onsets`, with the beat where most of them
+    /// land on it: the onsets may be the bass between the kicks. Says whether a beat began.
+    private mutating func lockOnTheGrid(
+        at beat: Float, of onsets: [Float], confidence: Float = 1
+    ) -> Bool {
         var best = (origin: seconds, count: -1)
-        for origin in history {
+        for origin in onsets {
             var count = 0
-            for time in history {
+            for time in onsets {
                 let place = (time - origin) / beat
                 if abs(place - place.rounded()) < Self.matchShare { count += 1 }
             }
@@ -420,7 +501,7 @@ package struct BeatClock {
         // This onset is on the beat, or just past it: a beat begins now.
         let began = into < Self.matchShare
         if began { beats += 1 }
-        lock(at: beat)
+        lock(at: beat, confidence: confidence)
         phase = began ? 0 : into
         return began
     }
@@ -450,9 +531,10 @@ package struct BeatClock {
         phase -= error * Self.phaseFollow
     }
 
-    private mutating func lock(at seconds: Float) {
+    private mutating func lock(at seconds: Float, confidence: Float = 1) {
         beatSeconds = seconds
         isLocked = true
+        self.confidence = confidence
         fitHistory = 0
         foldedCount = 0
         phase = 0
@@ -476,6 +558,8 @@ package struct BeatClock {
 
     private mutating func unlock() {
         isLocked = false
+        confidence = 0
+        sparseVoted = .zero
         beatSeconds = Self.defaultSeconds
         foldedCount = 0
         fitHistory = 0

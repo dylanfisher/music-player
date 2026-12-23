@@ -1809,6 +1809,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      any deeper breath must keep `theLitShareHoldsOnACalmSignal`;
    - Breathe's beat clock locks late (its map has no steady beat; a vote needs 10 low onsets
      in 6 s);
+     Built, 2026-12-22, on generated onsets only (ADR 0248's amendment): below that many, a
+     sparse vote on 8 onsets over up to 16 s locks at half confidence. A pulse at 60 to 80 BPM
+     with two hits in five missing locks at 11 to 18 s, where it took 15 to 20, or over a
+     minute at 70.
+     Left: Breathe itself is unchecked;
    - the drop lead-in's order, Moment Answer's stillness and the layers' drums-out noise change
      only `swarmJitter`, and at Flock Order 1 `FlockOrder.lifted` sizes the noise by
      `swarm.noise`, so the three don't reach the picture outside foam and cells looks (found

@@ -49,7 +49,10 @@ extension Director {
         if clock.isLocked != wasLocked {
             wasLocked = clock.isLocked
             note(
-                wasLocked ? String(format: "tempo locked at %.1f BPM", clock.bpm) : "tempo unlocked"
+                wasLocked
+                    ? String(
+                        format: "tempo locked at %.1f BPM, confidence %.1f", clock.bpm,
+                        clock.confidence) : "tempo unlocked"
             )
         }
         if cues.isBreakdown != wasBreakdown {

@@ -248,6 +248,60 @@ import Testing
         #expect(abs(clock.bpm - bpm) < 1, "\(clock.bpm)")
     }
 
+    /// A slow pulse with two hits in five missing, so four intervals in a row rarely agree and six
+    /// seconds never hold the ten onsets of the full vote, locks from the sparse vote, at a
+    /// confidence that says so and that the onsets after it make whole. Without that vote these
+    /// lock at 15 to 20 s, and 70 BPM not in a minute; with it at 11 to 18 s.
+    @Test(
+        arguments: [(60, 15.5), (64, 14.5), (70, 18.5), (76, 12.5), (80, 11.8)]
+            as [(Float, Float)])
+    func aSparsePulseLocksOnLessEvidenceOverLonger(_ bpm: Float, by seconds: Float) {
+        var clock = BeatClock()
+        let missed: Set<Int> = [2, 3, 6, 7, 10, 13, 14, 17]
+        let onsets = (0..<60).filter { !missed.contains($0 % 20) }.map {
+            0.2 + Float($0) * 60 / bpm + Self.jitter($0, most: 0.02)
+        }
+        _ = Self.run(&clock, onsets: onsets, until: seconds)
+        #expect(clock.isLocked)
+        #expect(clock.confidence >= BeatClock.sparseConfidence && clock.confidence < 1)
+        // 60 and 64 BPM are under the clock's range, so it counts their halves.
+        let beats = bpm < 70 ? 2 * bpm : bpm
+        #expect(abs(clock.bpm - beats) < 0.02 * beats, "\(clock.bpm)")
+        _ = Self.run(&clock, onsets: onsets, until: 45, from: seconds)
+        #expect(clock.isLocked && clock.confidence == 1, "\(clock.confidence)")
+    }
+
+    /// Onsets at random, about one a second over a minute, never lock it on the sparse vote, over
+    /// 40 seeds, nor do half an hour of the director's ambient music's, which fall on tenths of a
+    /// second, so a beat explains some of them; and a four-on-the-floor locks as it did, on its
+    /// fifth kick and whole.
+    @Test func randomOnsetsAndADenseBeatNeverTakeTheSparseVote() {
+        for seed in 0..<40 {
+            var clock = BeatClock()
+            var time: Float = 0.2
+            for index in 0..<60 {
+                let next = time + 1 + Self.jitter(seed * 61 + index * 7 + 3, most: 0.7)
+                _ = Self.run(&clock, onsets: [time], until: next, from: time)
+                #expect(clock.confidence == (clock.isLocked ? 1 : 0), "seed \(seed) at \(time)")
+                time = next
+            }
+        }
+        var ambient = BeatClock()
+        var sparse: [Int] = []
+        for frame in 0..<(1800 * 60) {
+            let low = DirectorTests.ambient(Double(frame) / 60).onsets.x
+            _ = ambient.advance(lowOnset: low, isTapped: true, dt: 1 / 60)
+            if ambient.isLocked, ambient.confidence < 1 { sparse.append(frame / 60) }
+        }
+        #expect(sparse.isEmpty, "ambient at \(Set(sparse).sorted()) s")
+        var clock = BeatClock()
+        let kicks = Self.kicks(bpm: 120, beats: 5)
+        _ = Self.run(&clock, onsets: kicks, until: 1.98)
+        #expect(!clock.isLocked)
+        _ = Self.run(&clock, onsets: kicks, until: 2.02, from: 1.98)
+        #expect(clock.isLocked && clock.confidence == 1)
+    }
+
     /// Four intervals that agree on a tempo near the one it has move the tempo and nothing
     /// else: no beat is dropped or doubled.
     @Test func aRelockNearTheTempoKeepsTheCount() {
