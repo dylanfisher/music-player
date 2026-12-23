@@ -44,6 +44,37 @@ import Testing
         #expect(try made[0].readLights() == made[1].readLights())
     }
 
+    /// Frames with a snare, a snare's part, notes, a hat, a kick and a wide mix at once step the
+    /// same on the lean kernels as on the whole ones, to the bit: the flocks above meet no
+    /// notes. Each frame waits for its own lean kernel. Fails as they do.
+    @Test(arguments: [Formation.sphere, .cells])
+    func aBusyFrameStepsLeanAsWhole(_ formation: Formation) throws {
+        var lean = 0
+        let ours = try OrganicShapeTests.heard(formation, music: "hard", frames: 120) {
+            $0.steerUniforms = Self.busy
+            $0.steerKernel = { pipelines, u in
+                if Self.leanIsReady(pipelines, u) { lean += 1 }
+                return nil
+            }
+        }
+        let whole = try OrganicShapeTests.heard(formation, music: "hard", frames: 120) {
+            $0.steerUniforms = Self.busy
+            $0.steerKernel = { pipelines, u in pipelines.steerOrPlain(for: u) }
+        }
+        #expect(lean > 100, "\(lean) lean frames of 120")
+        #expect(try ours.readPositions() == whole.readPositions())
+        #expect(try ours.readVelocities() == whole.readVelocities())
+        #expect(try ours.readLights() == whole.readLights())
+    }
+
+    /// The perf lane's busy frame, its snare taken by a side of the body in a wide mix.
+    @Sendable static func busy(_ u: inout FlockUniforms) {
+        FlockPerfLane.busy(&u)
+        u.snarePart = SnarePartMask.lane(SnareParts.Part(kind: .side, share: 0.5))
+        u.stereoSide = SIMD4(1, 0, 0, 0.3)
+        u.stereoLight = SIMD4(0.2, 0.4, 0.5, -0.5)
+    }
+
     /// The columns and the rings, up under the director through hard music, step the same on the
     /// lean kernels as on the whole ones, to the bit. Fails if they run without the rare group's
     /// code, which moves the compiler's rounding under them alone; the flocks above don't show
@@ -188,7 +219,7 @@ import Testing
             (.notes, { $0.melodyPath.w = 1 }), (.notes, { $0.stereoSides.w = 1 }),
             (.notes, { $0.stereoSide.w = -1 }), (.notes, { $0.stereoLight.y = 1 }),
             (.drums, { $0.snare.x = -1 }), (.drums, { $0.snare.y = 1 }),
-            (.drums, { $0.snare.z = 1 }), (.drums, { $0.kickTravel.x = 1 }),
+            (.drums, { $0.snare.z = 1 }), (.rare, { $0.kickTravel.x = 1 }),
             (.forms, { $0.form.w = 1 }), (.rare, { $0.fold.x = 1 }),
             (.rare, { $0.lightning.x = 1 }),
             (.rare, { $0.population.x = 1 }), (.rare, { $0.selfHold.x = 1 }),

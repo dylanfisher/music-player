@@ -14,11 +14,11 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
 
     /// The piano's notes, the voice's figure, the melody's path and the stereo image.
     static let notes = SteerIdle(rawValue: 1)
-    /// The snare's throw and the travelling kick. The hat stays in every kernel: without its
-    /// code the compiler rounded the kick's waves otherwise.
+    /// The snare's throw. The hat stays in every kernel: without its code the compiler rounded
+    /// the kick's waves otherwise.
     static let drums = SteerIdle(rawValue: 2)
-    /// The mirror, the lightning, the species' populations and the flock's hold on itself. The
-    /// filaments and the species, on through calm music, stay in every kernel, and a
+    /// The mirror, the lightning, the species' populations, the flock's hold on itself and the
+    /// travelling kick, off by default, so a snare doesn't bring its code in. The filaments and the species, on through calm music, stay in every kernel, and a
     /// macro-event too, for the hat's reason.
     static let rare = SteerIdle(rawValue: 4)
     /// The older formations (ADR 0248).
@@ -41,7 +41,7 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
         self = []
         guard
             u.fold.x <= 0, u.lightning.x <= 0, u.population.x <= 0, u.selfHold.x <= 0,
-            u.form.x == 0, u.form.y == 0
+            u.kickTravel.x <= 0, u.form.x == 0, u.form.y == 0
         else { return }
         let fountain = Float(ShapeKind.fountain.rawValue)
         if u.shapeWeights.x > 0 || u.shapeWeights.y > 0,
@@ -55,7 +55,7 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
         {
             insert(.notes)
         }
-        if u.snare.x == 0, u.snare.y == 0, u.snare.z <= 0, u.kickTravel.x <= 0 { insert(.drums) }
+        if u.snare.x == 0, u.snare.y == 0, u.snare.z <= 0 { insert(.drums) }
         if u.form == .zero { formUnion([.rare, .forms]) }
     }
 }

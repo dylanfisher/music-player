@@ -868,7 +868,7 @@ enum FlockShaders {
             // A travelling kick's waves push and light their band as its front passes
             // (`KickTravel`), in place of the spheres'.
             float4 travelledWave = 0.0;
-            if (steerDrums && u.kickTravel.x > 0.0) {
+            if (steerRare && u.kickTravel.x > 0.0) {
                 glow = max(snareGlow(p, identity, u), stereoGlow(p, identity, u));
                 travelledWave = travelledWaves(p, hitFront, u, glow);
             }
@@ -911,14 +911,14 @@ enum FlockShaders {
             // The kick's waves carry what they pass outward, and its thump pushes the flock out
             // from the center as it rises and back as it falls (ADR 0292): forces the flock's
             // own answer. Each adds speed, of which the allowance's share passes the top speed.
-            float4 kicked = steerDrums && u.kickTravel.x > 0.0 ? travelledWave : wavePush(p, u);
+            float4 kicked = steerRare && u.kickTravel.x > 0.0 ? travelledWave : wavePush(p, u);
             kicked.xyz += u.kick.y * p;
             kicked.w += abs(u.kick.z) * length(p);
             // The thrown body's centre's acceleration, so the flock goes with its bound (ADR 0334).
             kicked += u.thrownPull;
             // And the kick's, each particle its own way (`KickThrow`), at once or as its front
             // reaches the particle (`KickTravel`).
-            float4 thrownKick = steerDrums && u.kickTravel.x > 0.0
+            float4 thrownKick = steerRare && u.kickTravel.x > 0.0
                 ? kickTravelled(p, identity, gridAt(p, hitFront, u).xy, u, glow)
                 : kickThrow(p, identity, u);
             acceleration += kicked.xyz + swept.xyz + thrownKick.xyz;
