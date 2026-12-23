@@ -1775,6 +1775,17 @@ every landing, then leftovers by how much picture they buy, and the landing last
     alike, and even 2ad2186c clears the bound on seed 3 alone (0.0328): the owner's call.
     `hardTechnoStaysTightWithoutCollapsing(.cells)` reads 0.343 against 0.32 on `mbp2021` at
     74a5e3db, from a pass at 872b871a: a commit between them did it, not yet found.
+    Found 2026-12-22: b3e8a720, whose hold of three phrases redraws the picks, tips the test's
+    own seed; over more seeds the cells pack no differently, so nothing was changed. The framed
+    mean on `mbp2021`, at 872b871a / at the tip without that hold / at the tip:
+
+    | The test's | Seed 1 | Seed 2 | Seed 3 | Seed 4 | Seed 5 |
+    |---|---|---|---|---|---|
+    | 0.317 / 0.317 / 0.340 | 0.309 / 0.325 / 0.326 | 0.326 / 0.325 / 0.330 | 0.265 / 0.266 / 0.252 | 0.331 / 0.329 / 0.324 | 0.328 / 0.327 / 0.325 |
+
+    The mean over the five is 0.312 before and 0.311 at the tip. Three of the five are over 0.32
+    at 872b871a too: the bound holds on the test's seed by luck. Grit answer, Cannon and Hard
+    Forms at 0 don't bring it under. The test fails until the owner decides on its bound.
 14. **Item 29's eight tests.** At Slow Body 0.75 eight GPU wiring tests of other features fail
     because their generated music isn't calm (`FlockEventsTests`' build rise and breath,
     `PianoFormWiringTests`' run and swell, `SwimmersFeelTests`' two, `OrganicShapeTests`'
