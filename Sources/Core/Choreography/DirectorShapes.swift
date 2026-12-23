@@ -81,6 +81,7 @@ extension Director {
             lean: leadChannels.lean, leanPull: leadChannels.shape.pull)
         (moment.bodyCalm, moment.bodyPace) = (body.calm, body.motion)
         (moment.clarity, moment.axis) = (base.float(.formClarity), looks.geometry.axis)
+        moment.still = cuts.still
         let driven = shapes.advance(moment, look: look)
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
             (driven.params, driven.music, driven.organic, driven.mix)

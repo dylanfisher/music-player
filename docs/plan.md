@@ -1796,6 +1796,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
        Rendered 2026-12-22, on a generated house part, not the track: the rings, the columns
        and the vortex all shade from dense to thin, so nothing was changed.
     5. The mirror on hard music: more tight share, less shed. Low value.
+       Built: the camera farther out in a hard track's quiet intro (ADR 0513's amendment).
+       The tight share and the shed hardly changed a still, so they were left out.
     The attractor needs nothing now: the director doesn't pick it (`awaitingOrganicPass`).
     For the owner: whether to delete the pillars and the hoops, hidden since they were built.
 16. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull

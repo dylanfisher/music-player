@@ -55,4 +55,6 @@ quiet part reads soft.
   steer kernel is unchanged, and at Form Clarity 0 the positions match bit for bit.
 - **They also narrow on calm music**, 60% as far as the knot. That did the most: the bore is dark.
   The whole way left a camera among the walls an almost empty frame.
-- A step at 2M takes 0.1 to 0.2 ms more at the median, on a busy Mac.
+- **The mirror's camera stands 0.45 radii farther out** as far as `CameraCuts.still` is in, so it is
+  part of the same slow move. More tight share and less shed on hard parts were tried and left
+  out: the stills hardly changed. A step at 2M takes 0.1 to 0.2 ms more, on a busy Mac.

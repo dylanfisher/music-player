@@ -167,6 +167,10 @@ package struct ShapeOrganic {
         return knob == .prominence || knob == .tightShare ? max(value, leaned) : min(value, leaned)
     }
 
+    /// How much farther out the camera stands from the mirror on a hard track's quiet stretch,
+    /// in its radii (ADR 0513): its planes, 1.1 across, run past the frame from the oblique view.
+    static let restRadii: Float = 0.45
+
     /// How long the calm share the camera's journey follows takes to ease to the music's.
     static let calmSeconds: Float = 8
     /// How fast the calm camera turns about the form's axis with its flow, in radians a
@@ -397,6 +401,9 @@ package struct ShapeOrganic {
         var leanPull: Float = 0
         /// How far a calm figure's stream is narrowed, 0 to 1 (`narrowed`).
         var clarity: Float = 0
+        /// How far the camera rests on a hard track's quiet stretch, 0 to 1, eased
+        /// (`CameraCuts.still`).
+        var still: Float = 0
     }
 
     /// Off, every frame is `Frame.legacy`: for tests of what the treatment would loosen, such as
@@ -650,7 +657,9 @@ package struct ShapeOrganic {
         let calmAim = min(max((moment.calm - 0.4) / 0.4, 0), 1)
         // A figure read whole keeps its distance: the journey would take the camera into it.
         let whole = kind.organicWhole
-        let viewRadii = whole ? View.wholeRadii : view.radii(calm: calmness, kind: kind)
+        let viewRadii =
+            (whole ? View.wholeRadii : view.radii(calm: calmness, kind: kind))
+            + (kind == .mirror ? Self.restRadii * moment.still : 0)
         let radiiAim =
             whole
             ? viewRadii : viewRadii + (journey.radii(at: journeySeconds) - viewRadii) * calmness

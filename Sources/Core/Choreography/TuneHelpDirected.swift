@@ -128,7 +128,7 @@ extension Tune {
             "How far a figure is kept readable. On calm music the torus knot, the strip and the "
                 + "tunnel's walls gather a narrower stream, and the tunnel runs its whole length "
                 + "on any music; on a hard track's quiet stretch the lens and the slow push in "
-                + "ease to rest. 0 leaves them all as they were."
+                + "ease to rest, farther back from the mirror. 0 leaves them all as they were."
         case .breakIntensity:
             "How far a dense stretch of drums (snares, rolls and fills, with or without a "
                 + "steady kick) is answered as a drop: over a threshold each track draws, the "

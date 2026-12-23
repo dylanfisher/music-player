@@ -137,6 +137,31 @@ import Testing
         #expect(held > loose + 0.15 && held < frames(.torusKnot, calm: 0.8, clarity: 1).last!.a.x)
     }
 
+    /// On a hard track's quiet stretch the camera stands farther out from the mirror (ADR 0513),
+    /// in one slow move, and comes back in after it; another form's camera stays.
+    @Test func theCameraStandsBackFromTheMirrorOnAQuietStretch() {
+        func radii(_ formation: Formation, rests: Bool) -> [Float] {
+            var organic = ShapeOrganic(seed: 7)
+            organic.heldView = .oblique
+            organic.draw(for: formation)
+            var cuts = CameraCuts(seed: 3)
+            return (0..<Int(80 * Self.fps)).map { index in
+                let quiet = rests && index < Int(40 * Self.fps)
+                _ = cuts.step(
+                    dt: 1 / Self.fps, moment: CameraCuts.Moment(hold: quiet ? 1 : 0), rate: 0)
+                let moment = ShapeOrganic.Moment(
+                    dt: 1 / Self.fps, intensity: 0.1, hardness: 0.9, still: cuts.still)
+                return organic.advance(moment, formation: formation).formRadii
+            }
+        }
+        let (near, far) = (radii(.mirror, rests: false), radii(.mirror, rests: true))
+        let top = Int(40 * Self.fps) - 1
+        #expect(abs(far[top] - near[top] - ShapeOrganic.restRadii) < 0.02, "\(far[top])")
+        #expect(abs(far.last! - near.last!) < 0.02, "\(far.last!)")
+        #expect(zip(far, far.dropFirst()).allSatisfy { abs($1 - $0) * Self.fps < 0.06 })
+        #expect(radii(.nova, rests: false) == radii(.nova, rests: true))
+    }
+
     /// Only a field form grows and stands off center: a shape of places, here the columns,
     /// keeps its size and its center whatever its view.
     @Test func onlyAFieldFormGrowsOrStandsOffCenter() {
