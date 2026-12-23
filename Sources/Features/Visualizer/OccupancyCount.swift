@@ -37,6 +37,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var pending = false
     private var last: Float?
     private var lastLit: Float?
+    private var lastSides: SIMD2<Float>?
     private var lastContrast: Float?
     private var lastReach: Float?
     private var lastFog: Float?
@@ -102,8 +103,14 @@ final class OccupancyCount: @unchecked Sendable {
         for index in 0..<Self.screenCells { total += Int(flags[index]) }
         let least = UInt32(Float(total) / Float(Self.screenCells) * Self.litOfMean)
         var lit = 0
+        var halves = SIMD2<Float>.zero
         for index in 0..<Self.screenCells where total > 0 && flags[index] >= max(least, 1) {
             lit += 1
+            if index % Self.screenColumns < Self.screenColumns / 2 {
+                halves.x += 1
+            } else {
+                halves.y += 1
+            }
         }
         // The contrast: the frame cells' spread over their mean.
         let mean = Float(total) / Float(Self.screenCells)
@@ -133,6 +140,7 @@ final class OccupancyCount: @unchecked Sendable {
         lastDepths = depthBins
         last = Float(occupied) / Float(sphereCells)
         lastLit = Float(lit) / Float(Self.screenCells)
+        lastSides = 2 * halves / Float(Self.screenCells)
         lastContrast = contrast
         lastFog = CameraFloor.fog(lit: Float(lit) / Float(Self.screenCells), spread: rootSpread)
         lastReach = reach
@@ -176,6 +184,13 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return lastFog
+    }
+
+    /// The same for the left and the right half of the frame, for the wide canvas (ADR 0538).
+    var sides: SIMD2<Float>? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastSides
     }
 
     /// The last count's lit share of the frame, or nil before the first is read.

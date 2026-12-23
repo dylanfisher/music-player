@@ -46,8 +46,8 @@ final class CellForces {
                                    constant FlockUniforms &u [[buffer(2)]],
                                    constant Orb *orbs [[buffer(3)]],
                                    uint3 cell [[thread_position_in_grid]]) {
-            float3 center = ((float3(cell) - u.gridShift.xyz + 0.5) / u.grid.x * 2.0 - 1.0)
-                * u.grid.z;
+            float3 center = canvasOut(((float3(cell) - u.gridShift.xyz + 0.5) / u.grid.x * 2.0
+                                       - 1.0) * u.grid.z, u);
             flow.write(float4(flowAt(center, u.motion.w, u.flock.y), 0.0), cell);
             float3 pulled = 0.0;
             for (uint orb = 0; orb < uint(u.orbShape.z); orb++)

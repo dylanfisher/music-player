@@ -106,15 +106,16 @@ final class FlockRenderer {
     let queue: MTLCommandQueue
     /// The splat of the particles into the atlas, in compute.
     let splat: GridSplat
-    private let gradientPipeline: MTLComputePipelineState
-    let pipelines: FlockPipelines
+    private var gradientPipeline: MTLComputePipelineState { pipelines.gradientPipeline }
+    private(set) var pipelines: FlockPipelines
+    var canvas = CanvasState()
     private let seedPipeline: MTLComputePipelineState
     private let drawPipeline: MTLRenderPipelineState
     private let spritePipeline: MTLRenderPipelineState
     let fadePipeline: MTLRenderPipelineState
     let trailPipeline: MTLRenderPipelineState
     let tonePipeline: MTLRenderPipelineState
-    let countPipeline: MTLComputePipelineState
+    var countPipeline: MTLComputePipelineState { pipelines.countPipeline }
     /// The lines drawn tile by tile in compute (ADR 0251).
     private(set) var lineTiles: LineTiles?
     private(set) var trailTiles: LineTiles?
@@ -316,8 +317,6 @@ final class FlockRenderer {
         trailPipeline = pipelines.trailPipeline
         tonePipeline = pipelines.tonePipeline
         self.pipelines = pipelines
-        gradientPipeline = pipelines.gradientPipeline
-        countPipeline = pipelines.countPipeline
         rasterizes = false
         if let particleTiles = pipelines.particleTiles, let trailTiles = pipelines.trailTiles {
             do {
@@ -455,6 +454,14 @@ final class FlockRenderer {
     }
 
     func makeCommandBuffer() -> MTLCommandBuffer? { queue.makeCommandBuffer() }
+
+    /// Steps with `pipelines`' kernels from now on; the draws keep the ones they were made with.
+    func use(_ pipelines: FlockPipelines) {
+        self.pipelines = pipelines
+        swarmGrid.use(pipelines.optional)
+        splat.use(pipelines.splat)
+        afterSteer = AfterSteer.Pick(isOff: afterSteer.isOff)
+    }
 
     /// Draws the lines as lines from now on, logs `why`, and says so in the stats line.
     func giveUpTiles(_ why: String) {

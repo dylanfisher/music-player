@@ -180,6 +180,17 @@ package struct Orbs {
         resizeActive()
     }
 
+    /// Moves each orb out along the unit `axis` to `stretch` times its distance along it, so the
+    /// orbs lie across a wide canvas as they do across the ball.
+    package mutating func widen(along axis: SIMD3<Float>, by stretch: Float) {
+        guard stretch != 1 else { return }
+        for index in orbs.indices {
+            let place = orbs[index].position
+            let moved = place + (stretch - 1) * simd_dot(place, axis) * axis
+            orbs[index].center = SIMD4(moved, orbs[index].center.w)
+        }
+    }
+
     /// The renderer writes each orb's place on the target.
     package mutating func setScreen(_ index: Int, _ place: SIMD3<Float>) {
         orbs[index].screen = SIMD4(place, orbs[index].screen.w)

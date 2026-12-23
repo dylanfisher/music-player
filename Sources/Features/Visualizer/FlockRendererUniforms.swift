@@ -155,6 +155,10 @@ extension FlockRenderer {
         let room = max(headroom, 1)
         // A velocity streak spans the last step that moved, so a still flock keeps it.
         if dt > 0 { streakSeconds = dt }
+        // Across several displays the flock's space is stretched along the screen (ADR 0538).
+        let canvas = followCanvas(
+            aspect: Float(width) / Float(max(height, 1)), t: t, dt: dt)
+        let canvasAxis = rig.wideAxis
         orbSeconds += dt * t.float(.pathSpeed)
         huePhase += dt / t.float(.hueDriftSeconds)
         let ambience = direction?.ambience ?? self.ambience
@@ -177,6 +181,7 @@ extension FlockRenderer {
             count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,
             pairing: look.pairing, atOnce: look.orbsAtOnce,
             lean: direction?.stereoPan ?? .zero, along: cameraRight)
+        orbs.widen(along: canvasAxis, by: canvas.stretch)
         events.advance(dt: dt, tuning: t)
         events.burstLight = FlockEvents.burstLight(on: look.shape.shapes)
         events.flat = base.float(.formClarity) * FlockEvents.flatShare(of: look.shape.shapes)
@@ -232,7 +237,8 @@ extension FlockRenderer {
             toward: direction?.body ?? .neutral, dt: dt,
             facing: pose?.camera.facing ?? matrix_identity_float3x3)
         camera.body = shownBody
-        camera.punch = t.float(.cameraPunch) * kick * beat
+        camera.punch = t.float(.cameraPunch) * kick * beat * (1 - canvas.share)
+        camera.wide = canvas.share
         camera.eyeDistance = eyeDistance
         camera.aspect = Float(width) / Float(max(height, 1))
         var pose = rig.step(camera)
@@ -490,7 +496,11 @@ extension FlockRenderer {
             path.w * (direction?.acidPath == true ? 1 : base.float(.melodyPath)))
         Self.encodeVoice(&uniforms, direction, lever: base.float(.voiceFigure))
         Self.encodeStrands(&uniforms, direction)
-        BodyGrowthShaders.encode(&uniforms, shownBody.place, up: pose.camera.up)
+        BodyGrowthShaders.encode(
+            &uniforms, shownBody.place.widened(by: canvas, look.shape), up: pose.camera.up)
+        // The mirror's fold would show one half's body on the other display.
+        uniforms.fold.x *= 1 - canvas.share
+        WideCanvasShaders.encode(&uniforms, canvas, axis: canvasAxis, up: pose.camera.up)
         Self.encodeStereoSides(&uniforms, direction, right: cameraRight)
         Self.encodeStereoShow(&uniforms, direction, right: cameraRight)
         uniforms.fountain = shapeMusic.jets

@@ -23,6 +23,20 @@ package struct CameraRig {
     /// The way the last frame looked, which the next turns from by at most `turnCeiling`;
     /// nil before the first frame and after a test sets the orbit.
     package var shown: simd_quatf?
+    /// The horizontal the flock's space is stretched along in a wide canvas (ADR 0538), which
+    /// follows the camera's right as the flock can turn with it: the camera's own in any other.
+    package private(set) var wideAxis = SIMD3<Float>(1, 0, 0)
+    private var wideTurn: Float = 0
+    private var wideDistance: Float?
+
+    /// The fastest a wide canvas's view turns, in radians a second, the time it takes to come to
+    /// rest and its distance to follow, and how fast its turning gathers: the body's far ends
+    /// must keep up with the view, and no cut or tween may turn it end on.
+    static let wideCeiling: Float = 0.16
+    static let wideSeconds: Float = 1.6
+    static let wideGathering: Float = 0.08
+    /// How long the axis takes to follow the view.
+    static let axisSeconds: Float = 1.2
 
     /// The fastest the view turns between two frames that don't cut, in radians a second:
     /// above the fastest eased tween's peak (`CameraCuts.tweenSeconds`, about 11), so it holds
@@ -67,6 +81,8 @@ package struct CameraRig {
         /// A test's eye distance, which replaces the floored one.
         package var eyeDistance: Float?
         package var aspect: Float = 16.0 / 9
+        /// How far the frame is a wide canvas (`WideCanvas`), 0 to 1.
+        package var wide: Float = 0
         /// The pose's own values, each 0 by default: the point looked at, off the flock's
         /// center; the roll about the line of sight; and the lens hold, 0 to 1, the share of
         /// the way the field of view follows the distance so what the target's distance was
@@ -199,7 +215,12 @@ package struct CameraRig {
             looked = InsideLook.angles(clock: insideClock, share: move.explore)
             way = move.exploreTurn * way * InsideLook.turn(looked)
         }
-        let orientation = held(glided(way, inputs), dt: inputs.dt, cut: move.cut)
+        // A wide canvas takes no cut: its view turns and nears slowly.
+        let cut = move.cut && inputs.wide < 0.5
+        let orientation = held(
+            glided(way, inputs), dt: inputs.dt, cut: cut, wide: inputs.wide)
+        follow(orientation, inputs)
+        floored = eased(floored, inputs, cut: cut)
         var camera = FlockCamera(orientation: orientation, distance: inputs.eyeDistance ?? floored)
         (camera.target, camera.roll) = (inputs.target, inputs.roll + move.roll)
         if looked != .zero {
@@ -224,7 +245,7 @@ package struct CameraRig {
             camera: camera, fieldOfView: fieldOfView,
             aim: Self.kept(aim + inputs.compressionAim, aspect: inputs.aspect), outside: outside,
             framedDistance: framed.distance,
-            floored: floored, depth: depth, cut: move.cut,
+            floored: floored, depth: depth, cut: cut,
             viewProjection: camera.viewProjection(fieldOfView: fieldOfView, aspect: inputs.aspect))
     }
 
@@ -249,21 +270,56 @@ package struct CameraRig {
     /// `target` as the glide follows it from the last frame's way (`CameraGlide`); whole on a
     /// cut and with the glide at 0, which is the way before the glide.
     private mutating func glided(_ target: simd_quatf, _ inputs: Inputs) -> simd_quatf {
-        guard inputs.glideSeconds > 0, !inputs.move.cut else {
+        guard inputs.glideSeconds > 0, !inputs.move.cut || inputs.wide >= 0.5 else {
             glide.stop()
             return target
         }
         return glide.follow(target, from: shown, seconds: inputs.glideSeconds, dt: inputs.dt)
     }
 
+    /// Takes the wide axis toward the horizontal of a view that looks the way `orientation` does,
+    /// either way along it.
+    private mutating func follow(_ orientation: simd_quatf, _ inputs: Inputs) {
+        let right = orientation.act(SIMD3<Float>(1, 0, 0))
+        guard inputs.wide > 0 else {
+            wideAxis = right
+            return
+        }
+        let toward = simd_dot(right, wideAxis) < 0 ? -right : right
+        let axis = wideAxis + (toward - wideAxis) * SongCues.share(inputs.dt, Self.axisSeconds)
+        wideAxis = simd_normalize(axis)
+    }
+
+    /// `distance` as a wide canvas's view takes it, slowly.
+    private mutating func eased(_ distance: Float, _ inputs: Inputs, cut: Bool) -> Float {
+        guard inputs.wide > 0, !cut, let last = wideDistance else {
+            wideDistance = inputs.wide > 0 ? distance : nil
+            return distance
+        }
+        let share = SongCues.share(inputs.dt, Self.wideSeconds * min(inputs.wide, 1))
+        let eased = last + (distance - last) * share
+        wideDistance = eased
+        return eased
+    }
+
     /// `target`, turned toward from the last frame's way by at most `turnCeiling` a second,
     /// the shorter way; a cut takes it whole.
-    private mutating func held(_ target: simd_quatf, dt: Float, cut: Bool) -> simd_quatf {
+    private mutating func held(_ target: simd_quatf, dt: Float, cut: Bool, wide: Float)
+        -> simd_quatf
+    {
         var way = target
         if let last = shown, !cut {
             let dot = simd_dot(last.vector, target.vector)
             let turn = 2 * acos(min(abs(dot), 1))
-            let most = Self.turnCeiling * dt
+            var most = Self.turnCeiling * dt
+            if wide > 0 {
+                // It gathers speed and comes to rest gently, under a ceiling of its own.
+                let asked = min(turn / Self.wideSeconds, Self.wideCeiling)
+                wideTurn = min(wideTurn + Self.wideGathering * dt, asked)
+                most *= pow(wideTurn / Self.turnCeiling, min(wide, 1))
+            } else {
+                wideTurn = 0
+            }
             if turn > most {
                 let near = dot < 0 ? simd_quatf(vector: -target.vector) : target
                 way = simd_slerp(last, near, most / turn)

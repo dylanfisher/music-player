@@ -1,7 +1,8 @@
 # 0533. A visualizer window on every display
 
 - **Date:** 2026-12-23
-- **Status:** accepted, seen on two displays
+- **Status:** accepted, seen on two displays; the picture across them amended by
+  [ADR 0538](0538-one-wide-canvas-across-displays.md)
 
 ## Context
 

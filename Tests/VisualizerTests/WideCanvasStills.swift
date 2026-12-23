@@ -27,10 +27,10 @@ struct WideCanvasStills {
             id: 2, frame: CGRect(x: -2560, y: 58, width: 2560, height: 1440), scale: scale,
             framesPerSecond: 60),
     ]
-    static let moments = [4.0, 8, 26]
+    static let moments = [6.0, 14, 26, 40, 55]
     static let fps = 60.0
 
-    @Test(arguments: ["ambient", "pattern", "hard"], [UInt32(7)])
+    @Test(arguments: ["ambient", "pattern", "hard"], [UInt32(7), 19])
     func theOwnersTwoDisplays(_ music: String, seed: UInt32) async throws {
         try await FlockPipelines.accentsBuilt()
         try draw(music, seed: seed)
@@ -45,6 +45,10 @@ struct WideCanvasStills {
             }
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 1_000_000)
+        renderer.canvas.compilesNow = true
+        if let lever = ProcessInfo.processInfo.environment["VISUALIZER_WIDE_LEVER"] {
+            renderer.tuning[.wideCanvas] = try #require(Double(lever))
+        }
         renderer.follow(
             track: VisualizedTrack(title: "wide", artist: nil, genre: nil), seed: seed)
         let parts = Self.places.map { ViewPart(of: $0, across: Self.places) }
@@ -88,7 +92,7 @@ struct WideCanvasStills {
             let top = CGFloat((Self.moments.count - at) * row)
             let lit = try zip(parts, targets).map { part, target in
                 let pixels = try renderer.pixels(of: target)
-                if at == 2, part.origin.x > 0 {
+                if at == 4, part.origin.x > 0 {
                     let folder = URL(
                         fileURLWithPath: ".build/"
                             + ProcessInfo.processInfo.environment["VISUALIZER_WIDE"]!)

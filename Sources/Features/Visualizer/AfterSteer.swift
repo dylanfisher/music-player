@@ -217,7 +217,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
 
         __attribute__((noinline))
         static ParticleStep outlineStep(ParticleStep at, float number, constant FlockUniforms &u) {
-            if (strandFrees(at.place - u.thrown.xyz, number, u)) return at;
+            if (strandFrees(canvasIn(at.place, u) - u.thrown.xyz, number, u)) return at;
             outlined(at.place, at.v, number, u);
             return at;
         }

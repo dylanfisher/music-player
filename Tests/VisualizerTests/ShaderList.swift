@@ -84,15 +84,27 @@ struct ShaderList {
                 library("flock", FlockPipelines.compileOptions(accents: false)),
                 library("accents", FlockPipelines.compileOptions(accents: true)),
                 library("rebuilt", FlockPipelines.rebuiltOptions()),
+                // The wide canvas's (ADR 0538), with its macro as `wide(_:)` writes it.
+                List.Library(
+                    name: "wide", file: "flock.metal", macros: [WideCanvasShaders.macro],
+                    language: MTLLanguageVersion.version2_4.rawValue),
                 List.Library(name: "grid", file: "grid.metal", macros: []),
                 List.Library(name: "clip", file: "clip.metal", macros: []),
             ],
             kernels: [
-                "accents": ["countWhites"], "grid": ["lightGrid", "reducedImage"],
+                "accents": ["countWhites"],
+                "wide": ["gradientField", "fillCellForces", "countOccupied", "splatAdd"],
+                "grid": ["lightGrid", "reducedImage"],
                 "clip": ["clipSDR", "clipHLG"],
             ],
             steerKindIndex: FlockPipelines.steerFieldKindIndex,
-            steers: Self.afterSteers
+            steers: Self.afterSteers("flock") + Self.afterSteers("wide")
+                + [
+                    List.Steer(
+                        name: "wide", function: FlockPipelines.steerName, library: "wide",
+                        lean: false,
+                        constants: FlockPipelines.steerCode(SteerKernel(.plain)))
+                ]
                 + SteerKernel.ordered.flatMap { kernel in
                     Self.idle.map { idle in
                         List.Steer(
@@ -114,13 +126,14 @@ struct ShaderList {
 
     /// The passes after the steer as one kernel (ADR 0526): all of them, all
     /// but each, and each alone.
-    static let afterSteers: [List.Steer] = {
+    static func afterSteers(_ library: String) -> [List.Steer] {
         let each = AfterSteer.passes.map(\.pass)
-        return [AfterSteer(each)] + each.map { AfterSteer(each).subtracting($0) } + each
-    }().map { passes in
-        List.Steer(
-            name: "after the steer \(passes.rawValue)", function: AfterSteer.name,
-            library: "flock", lean: true, constants: passes.code)
+        let sets = [AfterSteer(each)] + each.map { AfterSteer(each).subtracting($0) } + each
+        return sets.map { passes in
+            List.Steer(
+                name: "\(library) after the steer \(passes.rawValue)", function: AfterSteer.name,
+                library: library, lean: true, constants: passes.code)
+        }
     }
 
     /// The idle features `SteerIdle.init` can find, on the whole flock and on the packed body:

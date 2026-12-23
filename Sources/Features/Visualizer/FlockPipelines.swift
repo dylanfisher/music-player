@@ -147,6 +147,22 @@ final class FlockPipelines: @unchecked Sendable {
         make: { try FlockPipelines(device: $0, steers: .alongside(FlockSteerPipelines.compiler)) },
         whole: { try FlockPipelines(device: $0) })
 
+    /// The same for a wide canvas (ADR 0538), whose kernels a frame that isn't wide never has.
+    private static let wideCache = Cache(
+        make: {
+            try FlockPipelines(
+                device: $0, steers: .alongside(FlockSteerPipelines.compiler), wide: true)
+        },
+        whole: { try FlockPipelines(device: $0, wide: true) })
+
+    /// `forDevice(_:)`'s and `built(for:)`'s for a wide canvas.
+    static func wide(forDevice device: MTLDevice) throws -> FlockPipelines {
+        try wideCache.get(device)
+    }
+    static func wide(builtFor device: MTLDevice) async throws -> FlockPipelines {
+        try await wideCache.built(device)
+    }
+
     /// Returns the compiled pipelines for `device`, every steer kernel among them, compiling
     /// once per device registry ID, on the caller's thread: for tests and tools. The window
     /// takes `built(for:)`'s.
@@ -181,15 +197,17 @@ final class FlockPipelines: @unchecked Sendable {
     /// Compiles the pipelines for `device`, the steer kernels as `stage` says; `forDevice`
     /// keeps one set a device. `optionalKernel` is asked for each optional kernel's pipeline first,
     /// so a test can fail one; nil from it builds the kernel. `afterSteer` compiles the passes
-    /// after the steer in place of the stage's own way, for a test too.
+    /// after the steer in place of the stage's own way, for a test too. `wide` compiles the wide
+    /// canvas's code in.
     init(
-        device: MTLDevice, steers stage: SteerStage = .now,
+        device: MTLDevice, steers stage: SteerStage = .now, wide: Bool = false,
         optionalKernel: ((String) throws -> MTLComputePipelineState?)? = nil,
         afterSteer: KernelsOnAsk<AfterSteer>.Compile? = nil
     ) throws {
         // Worked out here: the first frame to read it, a strand's or a snare's, took 27 ms more.
         _ = SnarePartMask.pieceLevels
         let options = Self.compileOptions(accents: false)
+        func written(_ source: String) -> String { wide ? WideCanvasShaders.wide(source) : source }
         let library: MTLLibrary
         var compiledTiles = false
         var tileProblem: String?
@@ -199,16 +217,18 @@ final class FlockPipelines: @unchecked Sendable {
             if device.supportsFamily(.apple1) {
                 do {
                     library = try device.makeLibrary(
-                        source: FlockShaders.tileSource, options: options)
+                        source: written(FlockShaders.tileSource), options: options)
                     compiledTiles = true
                 } catch {
                     logger.error(
                         "the line tiles' shaders didn't compile: \(error, privacy: .public)")
                     tileProblem = "line tiles didn't compile: lines drawn singly"
-                    library = try device.makeLibrary(source: FlockShaders.source, options: options)
+                    library = try device.makeLibrary(
+                        source: written(FlockShaders.source), options: options)
                 }
             } else {
-                library = try device.makeLibrary(source: FlockShaders.source, options: options)
+                library = try device.makeLibrary(
+                    source: written(FlockShaders.source), options: options)
             }
         } catch {
             throw VisualizerError(
@@ -232,7 +252,7 @@ final class FlockPipelines: @unchecked Sendable {
         threadPipeline = FlashThreads.built(in: library, device: device)
         fadePipeline = try Self.fade(in: library, device: device)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
-        let source = compiledTiles ? FlockShaders.tileSource : FlockShaders.source
+        let source = written(compiledTiles ? FlockShaders.tileSource : FlockShaders.source)
         var rebuiltLibrary: MTLLibrary?
         func steer(_ kernel: SteerKernel) throws -> MTLComputePipelineState {
             var from = library

@@ -36,7 +36,7 @@ final class HitFronts {
     static let mostPasses = 10
 
     private let device: MTLDevice
-    private let pipelines: FlockOptionalPipelines
+    private var pipelines: FlockOptionalPipelines
     /// The field, two of them so a pass reads the last one's.
     private var fields: [MTLTexture] = []
     private var latest = 0
@@ -44,6 +44,8 @@ final class HitFronts {
     private let found: MTLBuffer
     /// Whether the field holds nothing yet: its first pass starts both slots from nothing.
     private var isClear = true
+
+    func use(_ pipelines: FlockOptionalPipelines) { self.pipelines = pipelines }
 
     init(device: MTLDevice, pipelines: FlockOptionalPipelines) throws {
         self.device = device

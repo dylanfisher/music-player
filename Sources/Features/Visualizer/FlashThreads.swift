@@ -400,7 +400,10 @@ final class FlashThreads {
             float cell = 2.0 * u.grid.z / u.grid.x;
             float3 span = to.xyz - from.xyz;
             float chord = length(span);
-            float whole = 1.0 - smoothstep(1.0, 1.7, chord / cell);
+            // In the flock's own space, whose cells a wide canvas stretches (ADR 0538): the draws
+            // keep the narrow library, where `canvasIn` is the place itself.
+            float3 apart = span - u.wide[0].w * dot(span, u.wide[0].xyz) * u.wide[0].xyz;
+            float whole = 1.0 - smoothstep(1.0, 1.7, length(apart) / cell);
             bool noted = arm.light < 0.0;
             float crossing = 1.0 / max(u.flash.y, 1e-3);
             float t = float(corner / 2u) * (1.0 / float(threadBends));

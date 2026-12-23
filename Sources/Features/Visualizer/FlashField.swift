@@ -34,7 +34,7 @@ final class FlashField {
     static let stateIndices = (before: 9, after: 10, grid: 11, atlas: 3)
 
     private let device: MTLDevice
-    private let pipelines: FlockOptionalPipelines
+    private var pipelines: FlockOptionalPipelines
     /// Each cell's flash and its age, two of them so a step reads the last one's.
     private var states: [MTLTexture] = []
     private var latest = 0
@@ -73,6 +73,8 @@ final class FlashField {
     private var isClear = true
     /// The flashes started, which draws each one's seed.
     var flashes: UInt32 = 0
+
+    func use(_ pipelines: FlockOptionalPipelines) { self.pipelines = pipelines }
 
     init(device: MTLDevice, pipelines: FlockOptionalPipelines) throws {
         self.device = device
@@ -376,7 +378,8 @@ final class FlashField {
             }
             if (u.flash.z > 0.0 && crowd >= 1.0 && !taken) {
                 // The seed's first step finds the densest cell near the hit.
-                float3 center = ((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
+                float3 center = canvasOut(((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0)
+                                          * u.grid.z, u);
                 float away = length(center - u.flashOrigin.xyz) / u.flash.z;
                 uint rank = uint(min(crowd * exp(-away * away) * 64.0, 16383.0));
                 if (rank > 0u) {

@@ -44,7 +44,7 @@ package enum Tune: String, CaseIterable {
         entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
-        ikebana
+        ikebana, wideCanvas
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -503,6 +503,9 @@ package enum Tune: String, CaseIterable {
         // How often a look holds the body off centre in an uneven composition with much of the
         // frame dark (ADR 0523), and how far; 0 leaves the body to its drift.
         case .ikebana: Self.number("Ikebana", .director, 0...1, 1)
+        // How far the flock spreads along a picture across two displays (ADR 0538); 0 keeps it
+        // the ball in the middle.
+        case .wideCanvas: Self.number("Wide canvas", .director, 0...1, 1)
         // How far a dense break of snares, rolls and fills reads as hard, as a drop's part does
         // (ADR 0489); 0 leaves the part's own hardness.
         case .breakIntensity: Self.number("Break intensity", .director, 0...1, 1)

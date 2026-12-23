@@ -84,10 +84,11 @@ enum FlockSpeedShaders {
         // before the edge, not in the step that reaches it (rule 4). Never more than its
         // outward speed in a step, and eased in past the start.
         static float3 gridEdgeBrake(float3 p, float3 v, float dt, constant FlockUniforms &u) {
-            float r = length(p);
+            float3 from = canvasIn(p, u);
+            float r = length(from);
             float start = edgeBrakeStart * u.grid.z;
             if (r <= start || dt <= 0.0) return 0.0;
-            float3 outward = p / r;
+            float3 outward = from / r;
             float out = dot(v, outward);
             if (out <= 0.0) return 0.0;
             float left = max(gridEdge * u.grid.z - r, 1e-4);
@@ -100,10 +101,11 @@ enum FlockSpeedShaders {
         // speed along it.
         static void stopAtTheGuard(thread float3 &p, thread float3 &v, constant FlockUniforms &u) {
             float reach = gridEdge * u.grid.z;
-            float far = length(p);
+            float3 from = canvasIn(p, u);
+            float far = length(from);
             if (far <= reach) return;
-            float3 outward = p / far;
-            p = outward * reach;
+            float3 outward = from / far;
+            p = canvasOut(outward * reach, u);
             v -= max(dot(v, outward), 0.0) * outward;
         }
 

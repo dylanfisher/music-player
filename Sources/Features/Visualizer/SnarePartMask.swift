@@ -118,7 +118,7 @@ enum SnarePartMask {
         static float snarePlace(float3 p, constant FlockUniforms &u) {
             float kind = u.snarePart.x;
             if (kind <= 0.0 || (kind > 2.5 && kind < 3.5)) return 0.0;
-            float3 q = (p - u.thrown.xyz) / \(FlockSpace.sphereRadius);
+            float3 q = (canvasIn(p, u) - u.thrown.xyz) / \(FlockSpace.sphereRadius);
             uint number = uint(u.snareWay.w) * 9173u;
             if (kind > 3.5) {
                 float3 line = normalize(cross(u.snareWay.xyz, u.snareAxis.xyz) + 1e-6);
@@ -156,7 +156,7 @@ enum SnarePartMask {
             float soft = edges ? \(edgeSoftness) : (kind > 1.5 ? \(pieceEdge) : \(sideEdge));
             float inside = smoothstep(u.snarePart.z - soft, u.snarePart.z + soft, place);
             if (!edges) return inside;
-            float r = length(p - u.thrown.xyz) / \(FlockSpace.sphereRadius);
+            float r = length(canvasIn(p, u) - u.thrown.xyz) / \(FlockSpace.sphereRadius);
             return (1.0 - inside)
                 * smoothstep(\(edgeInside.lowerBound), \(edgeInside.upperBound), r)
                 * float2(\(edgeMove), \(edgeLight));

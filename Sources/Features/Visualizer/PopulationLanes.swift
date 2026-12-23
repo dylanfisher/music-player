@@ -109,8 +109,8 @@ enum PopulationLanes {
             float crowd = 1.0 + speciesIn(cell, 0u, atlas, cells, columns)
                 + speciesIn(cell, 1u, atlas, cells, columns)
                 + speciesIn(cell, 2u, atlas, cells, columns);
-            float3 p = ((float3(cell) + 0.5 - u.gridShift.xyz) / float(cells) * 2.0 - 1.0)
-                * u.grid.z;
+            float3 p = canvasOut(((float3(cell) + 0.5 - u.gridShift.xyz) / float(cells) * 2.0 - 1.0)
+                                 * u.grid.z, u);
             for (uint s = 0; s < 3u; s++) {
                 float3 row = u.populationRows[s].xyz;
                 float3 force = row.x * slope[0] + row.y * slope[1] + row.z * slope[2];

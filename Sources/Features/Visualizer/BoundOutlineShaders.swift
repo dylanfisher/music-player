@@ -81,11 +81,11 @@ enum BoundOutlineShaders {
         // kick. For a particle no strand frees (`strandFrees`, ADR 0493).
         static void outlined(thread float3 &stored, thread float3 &v, float number,
                              constant FlockUniforms &u) {
-            float3 from = stored - u.thrown.xyz;
+            float3 from = canvasIn(stored, u) - u.thrown.xyz;
             float scale = 1.0;
             if (u.parts[0].w > 0.0) {
                 uint part = min(uint(fract(number * 3571.0) * u.parts[1].w), 2u);
-                from = stored - u.parts[part].xyz;
+                from = canvasIn(stored, u) - u.parts[part].xyz;
                 scale = u.parts[2].w;
             }
             float r = length(from);

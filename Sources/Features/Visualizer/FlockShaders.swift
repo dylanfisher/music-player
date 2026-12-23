@@ -125,7 +125,7 @@ enum FlockShaders {
             float4 population, populationHit, populationLight, populationRows[3], populationAt[3];
             float4 flash, flashOrigin;
             float4 outline, outlineShape, outlineLobes, swimJoin, densityDrag, strands[8];
-            float4 edgePatch, edgePatchWays[4], minglePatch[2], swimMusic, riftPunch, rifts[16];
+            float4 edgePatch, edgePatchWays[4], minglePatch[2], swimMusic, riftPunch, rifts[16], wide[5];
         };
 
         struct Orb {
@@ -153,7 +153,7 @@ enum FlockShaders {
         constant uint screenColumns = \(OccupancyCount.screenColumns);
         constant uint screenRows = \(OccupancyCount.screenRows);
         constant uint reachBins = \(OccupancyCount.reachBins);
-        \(FlockFocalShaders.source)
+        \(WideCanvasShaders.space)\(FlockFocalShaders.source)
         // At the softest bound (`u.body.x` 1), how far inside the reach its spring starts, as
         // a share of the reach, and how much of its pull it gives up.
         constant float boundSoftStart = 0.35;
@@ -205,7 +205,7 @@ enum FlockShaders {
 
         // The grid cell a point is in, in cell units, cell centers at whole numbers.
         static float3 cellOf(float3 p, constant FlockUniforms &u) {
-            return (p / u.grid.z * 0.5 + 0.5) * u.grid.x - 0.5;
+            return (canvasIn(p, u) / u.grid.z * 0.5 + 0.5) * u.grid.x - 0.5;
         }
 
         // The atlas pixel of a slice's cell, slices laid out in rows of u.grid.y.
@@ -299,7 +299,7 @@ enum FlockShaders {
                 densityIn(cell + dy, atlas, cells, columns) - densityIn(cell - dy, atlas, cells, columns),
                 densityIn(cell + dz, atlas, cells, columns) - densityIn(cell - dz, atlas, cells, columns))
                 / (2.0 * h);
-            field.write(float4(gradient, cellAgreement(float3(cell), u)), uint3(cell));
+            field.write(float4(canvasIn(gradient, u), cellAgreement(float3(cell), u)), uint3(cell));
             if (u.stir.x <= 0.0) return;
             int3 ex = int3(1, 0, 0);
             int3 ey = int3(0, 1, 0);
@@ -332,7 +332,7 @@ enum FlockShaders {
             // The density grid is moved by u.gridShift, so its cell's center lies that far back.
             float3 center = ((cell - u.gridShift.xyz + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
             float density = atlas.read(pixel).a;
-            float4 clip = u.viewProjection * float4(center, 1.0);
+            float4 clip = u.viewProjection * float4(canvasOut(center, u), 1.0);
             if (density > 0.0) {
                 // The flock's light by its distance from the center, out to the grid's half
                 // width, for the camera's floor; the grid's corners count in the last bin.
@@ -694,7 +694,7 @@ enum FlockShaders {
             // a thin shape can't hold the density the flock settles at. A firm lattice or firm
             // columns (ADR 0291) give up both by their firmness: held to a line, the flock's
             // pull toward its density gathered it into beads.
-            ShapeHold hold = shapeHold(p, v, identity, u);
+            ShapeHold hold = canvasHeld(p, v, identity, u);
             float pull = (crowding > 0.0 ? u.steer.y
                                          : u.flock.x * (1.0 - hold.bound * u.shapeLook.x))
                 * (1.0 - u.formFirm.w);
@@ -815,15 +815,15 @@ enum FlockShaders {
                                         * (1.0 - 0.55 * u.macroAt.w) * v);
                 acceleration += held;
             }
-            acceleration -= u.orbShape.w * p;
+            acceleration -= u.orbShape.w * canvasIn(p, u);
             // The bound: a spring past the reach. A soft one starts further in and pulls less,
             // so the flock thins out over a wider shell instead of stopping at a wall.
             // Split into parts, a particle keeps to its own part's bound, by its own number.
-            float3 from = p - u.thrown.xyz; // a kick throws the bound's centre (ADR 0334)
+            float3 from = canvasIn(p, u) - u.thrown.xyz; // a kick throws the bound's centre (ADR 0334)
             float boundScale = 1.0;
             if (u.parts[0].w > 0.0) {
                 uint part = min(uint(fract(stored.w * 3571.0) * u.parts[1].w), 2u);
-                from = p - u.parts[part].xyz;
+                from = canvasIn(p, u) - u.parts[part].xyz;
                 boundScale = u.parts[2].w;
             }
             float r = length(from);

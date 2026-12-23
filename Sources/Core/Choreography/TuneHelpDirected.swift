@@ -159,6 +159,11 @@ extension Tune {
                 + "back in a breakdown, sometimes with a small mass set against it, and is gone "
                 + "before a drop. 0 leaves "
                 + "the flock to drift near the centre."
+        case .wideCanvas:
+            "How far the flock spreads over one picture across two displays or more: uneven masses "
+                + "that travel from side to side, streams that run the whole width, and kicks and "
+                + "drops that cross it. It does nothing in a frame up to 16:9. 0 keeps the "
+                + "flock in the middle."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "

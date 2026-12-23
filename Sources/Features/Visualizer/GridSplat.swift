@@ -44,11 +44,13 @@ final class GridSplat {
         }
     }
 
-    private let pipelines: Pipelines
+    private var pipelines: Pipelines
     /// Each atlas pixel's sums, in `planes`.
     private let sums: MTLBuffer
     /// What the splat finds lost, and the pass that brings it back.
     let finite: FiniteFlock
+
+    func use(_ pipelines: Pipelines) { self.pipelines = pipelines }
 
     init(device: MTLDevice, pipelines: Pipelines) throws {
         self.pipelines = pipelines

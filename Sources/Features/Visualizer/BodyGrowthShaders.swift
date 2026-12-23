@@ -123,15 +123,24 @@ enum BodyGrowthShaders {
             float3 along = u.strands[3].xyz / max(length(u.strands[3].xyz), 1e-4);
             float run = u.strands[7].w;
             float3 squeezed = q - run * dot(q, along) * along;
+            #if CANVAS_WIDE
+            squeezed = canvasFall(squeezed, u);
+            #endif
             float near = length(squeezed);
             // Bent by a slow wave, and hanging down the frame the more the farther out it is.
             float3 bent = squeezed + r * r * shape.xyz
                 + \(bend) * sin(2.3 * (q * growthTurnB) + at.xyz);
+            #if CANVAS_WIDE
+            bent = canvasRead(bent, u);
+            #endif
             float4 low = growthOctave(growthTurnA * bent * at.w + at.xyz, 5u);
             float4 high = growthOctave(2.17 * at.w * (growthTurnB * bent) + 1.7 * at.xyz, 11u);
             float3 slope = at.w * (0.65 * low.xyz * growthTurnA
                                    + 0.35 * 2.17 * high.xyz * growthTurnB);
             slope -= run * dot(slope, along) * along;
+            #if CANVAS_WIDE
+            slope = canvasRead(slope, u);
+            #endif
             // Hollow, the middle of the body is empty.
             float core = u.strands[7].z * \(hollowDepth) * saturate(1.0 - r / \(hollowOut));
             float noise = 0.65 * low.w + 0.35 * high.w - 0.5;
@@ -142,14 +151,18 @@ enum BodyGrowthShaders {
             float inward = 2.0 * \(farFall) * past
                 - (core > 0.0 ? u.strands[7].z * \(hollowDepth / hollowOut) : 0.0);
             float3 fallen = (squeezed - run * dot(squeezed, along) * along) / max(near, 1e-3);
-            return float4(\(noise) * slope + u.strands[3].xyz - fall * fallen
-                          - inward * q / max(r, 1e-3), value);
+            float4 field = float4(\(noise) * slope + u.strands[3].xyz - fall * fallen
+                                  - inward * q / max(r, 1e-3), value);
+            #if CANVAS_WIDE
+            field += canvasWaves(q, u);
+            #endif
+            return field;
         }
 
         // The growth's acceleration of the particle numbered `number` at `p`, moving at `v`.
         static float3 growthPull(float3 p, float3 v, float number, constant FlockUniforms &u) {
             float reach = max(u.reach.x, 1e-3);
-            float3 q = (p - u.thrown.xyz) / reach;
+            float3 q = (canvasIn(p, u) - u.thrown.xyz) / reach;
             float3 place = u.strands[4].xyz;
             // The second mass is a small body of another shape round a middle of its own.
             if (inSecondMass(number, u)) {
@@ -177,14 +190,17 @@ enum BodyGrowthShaders {
             float room = 1.0 - smoothstep(0.7 * end, end, r);
             pulled += \(push) * room * (1.0 - edge) * (out + \(turn) * aside);
             if (inSecondMass(number, u)) pulled *= \(secondHold) / u.strands[7].y;
-            return reach * pulled + u.orbShape.w * p;
+            #if CANVAS_WIDE
+            pulled = canvasOut(pulled + canvasPush(q, number, 1.0 - edge, u), u);
+            #endif
+            return reach * pulled + u.orbShape.w * canvasIn(p, u);
         }
 
         // A step of the growth on `v`, the velocity of the particle `stored`: the outline's
         // change by what the composition leaves of it, and the growth's by its share. The
         // velocity alone, which moves the particle from the next step.
         static void bodyGrown(float4 stored, thread float3 &v, constant FlockUniforms &u) {
-            float3 from = stored.xyz - u.thrown.xyz;
+            float3 from = canvasIn(stored.xyz, u) - u.thrown.xyz;
             if (strandFrees(from, stored.w, u)) return;
             float dt = u.motion.x;
             float share = inSecondMass(stored.w, u) ? u.strands[7].x : u.strands[3].w;
@@ -195,7 +211,7 @@ enum BodyGrowthShaders {
             float scale = 1.0;
             if (u.parts[0].w > 0.0) {
                 uint part = min(uint(fract(stored.w * 3571.0) * u.parts[1].w), 2u);
-                from = stored.xyz - u.parts[part].xyz;
+                from = canvasIn(stored.xyz, u) - u.parts[part].xyz;
                 scale = u.parts[2].w;
             }
             float r = length(from);
@@ -213,5 +229,5 @@ enum BodyGrowthShaders {
 extension BoundOutlineShaders {
     /// The outline's source and the growth's, which the flock's source takes as one: one more
     /// piece there is past what the compiler type-checks in time.
-    static let withGrowth = source + BodyGrowthShaders.source
+    static let withGrowth = source + WideCanvasShaders.field + BodyGrowthShaders.source
 }

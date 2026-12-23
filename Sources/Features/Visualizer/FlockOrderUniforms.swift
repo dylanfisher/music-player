@@ -92,7 +92,8 @@ enum FlockOrderShaders {
         static float cellAgreement(float3 cell, constant FlockUniforms &u) {
             if (u.localOrder.y <= 0.0 || u.steer.w <= 0.0) return 0.0;
             // The density grid is moved by u.gridShift, so its cell's center lies that far back.
-            float3 center = ((cell - u.gridShift.xyz + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
+            float3 center = canvasOut(((cell - u.gridShift.xyz + 0.5) / u.grid.x * 2.0 - 1.0)
+                                      * u.grid.z, u);
             return flowAgreement(center, u);
         }
 

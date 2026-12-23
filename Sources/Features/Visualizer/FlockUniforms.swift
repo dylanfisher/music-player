@@ -467,4 +467,10 @@ struct FlockUniforms {
         .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero,
         .zero, .zero, .zero, .zero
     )
+    /// The wide canvas (ADR 0538, `WideCanvasShaders.encode`), which only its own kernels read.
+    /// All 0 for none.
+    var wide = (
+        SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero,
+        SIMD4<Float>.zero
+    )
 }

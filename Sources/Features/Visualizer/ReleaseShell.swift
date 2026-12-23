@@ -48,7 +48,7 @@ enum ReleaseShell {
         // distance from the bound's centre about `u.release.z`, which three low waves round the
         // body and its own number move.
         static float releaseShell(float3 p, uint identity, constant FlockUniforms &u) {
-            float3 from = p - u.thrown.xyz;
+            float3 from = canvasIn(p, u) - u.thrown.xyz;
             float r = length(from);
             float3 d = from / max(r, 1e-4);
             float turn = 2.4 * u.release.w;

@@ -2906,7 +2906,7 @@ cover.
   window per `NSScreen`, one simulation, each view with its own headroom and refresh rate;
   spanning gives each view its sub-rectangle of the union of the screens. Built, 2026-12-23
   (ADR 0533): two commands, the same picture or one across; the fastest display drives. Unproven
-  with two displays. **99y3:** AirPlay has
+  with two displays. The flock fills a picture across them (ADR 0538), unseen on two. **99y3:** AirPlay has
   no public API; mirroring needs no code. The owner's 2026-12-10 plan is a LAN stream from the
   Mac: **99y3-0** the owner's look first (Sunshine to Moonlight on an Apple TV 4K, 4K60 10-bit
   HEVC, 120 to 150 Mbps; whether 1-pixel luma detail survives 4:2:0; if it falls short, 99y3

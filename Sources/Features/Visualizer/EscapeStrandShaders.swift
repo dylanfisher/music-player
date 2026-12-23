@@ -66,8 +66,8 @@ enum EscapeStrandShaders {
             return float2(over, r > \(stray) * u.reach.x || over > 0.0 ? 1.0 : 0.0);
         }
 
-        // Whether it lets the particle go, for the passes after the steer, which only ask: the noise's second
-        // octave, a third of it and 0 to 1, is read only where it can still decide.
+        // Whether it lets the particle go, for the passes after the steer, which only ask: the
+        // noise's second octave, a third of it and 0 to 1, is read only where it can still decide.
         static float partOctave(float3 x, uint seed);
         static bool strandFrees(float3 from, float number, constant FlockUniforms &u) {
             if (!strandsOut(u)) return false;

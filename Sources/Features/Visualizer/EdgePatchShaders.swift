@@ -93,7 +93,7 @@ enum EdgePatchShaders {
             float dt = u.motion.x;
             if (dt <= 0.0) return;
             float3 p = was.xyz;
-            float3 from = p - u.thrown.xyz;
+            float3 from = canvasIn(p, u) - u.thrown.xyz;
             if (u.parts[0].w > 0.0) {
                 uint part = min(uint(fract(was.w * 3571.0) * u.parts[1].w), 2u);
                 from = p - u.parts[part].xyz;

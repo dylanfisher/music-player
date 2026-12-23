@@ -12,7 +12,7 @@ private let logger = moduleLogger()
 /// four more sums a cell in the splat, an atlas of their own, and a per-cell kernel over it.
 final class SwarmGrid {
     private let device: MTLDevice
-    private let pipelines: FlockOptionalPipelines
+    private var pipelines: FlockOptionalPipelines
     /// Each cell's excitation, rest and slime, two of them so a step reads the last one's.
     private var states: [MTLTexture] = []
     private var latest = 0
@@ -43,6 +43,13 @@ final class SwarmGrid {
         fronts = try HitFronts(device: device, pipelines: pipelines)
         hold = SelfHeldField(device: device, kernel: pipelines[.holdLevel])
         flash = try FlashField(device: device, pipelines: pipelines)
+    }
+
+    /// Steps with `pipelines`' kernels from now on.
+    func use(_ pipelines: FlockOptionalPipelines) {
+        self.pipelines = pipelines
+        fronts.use(pipelines)
+        flash.use(pipelines)
     }
 
     /// Whether the waves' and slime's textures are made, the textures the species need if

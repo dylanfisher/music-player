@@ -336,7 +336,8 @@ enum SwarmShaders {
                 if (high > 0.08 && arrived <= 1.002 && density >= occupied && rest < 0.35) {
                     wave = max(wave, min(arrived, 1.0));
                 }
-                float3 center = ((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
+                float3 center = canvasOut(((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0)
+                                          * u.grid.z, u);
                 for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
                     if (orbs[orb].ripple.x > dt + 1e-4 || orbs[orb].ripple.y <= 0.0) continue;
                     float reach = 2.5 * max(orbs[orb].center.w, 0.04);
@@ -373,7 +374,8 @@ enum SwarmShaders {
                 // it and the dense cells within two of it.
                 uint index = uint(cell.x) + uint(cells) * (uint(cell.y) + uint(cells) * uint(cell.z));
                 if (u.lightning.w > 0.0 && boltGate > 0.5) {
-                    float3 center = ((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
+                    float3 center = canvasOut(((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0)
+                                              * u.grid.z, u);
                     float away = length(center - u.lightningOrigin.xyz) / u.lightning.w;
                     float score = density / occupied * exp(-away * away);
                     uint rank = uint(min(score * 64.0, 16383.0));

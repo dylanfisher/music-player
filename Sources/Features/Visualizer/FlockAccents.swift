@@ -58,7 +58,7 @@ extension FlockRenderer {
     /// and they're built. The first frame that would draw them starts their compile, and draws
     /// with the plain pipelines, as every frame does till it's done.
     func accentPipelines(_ u: FlockUniforms) -> FlockAccentPipelines.Built? {
-        drawsAccents(u) ? pipelines.accents.ready(wanted: true) : nil
+        drawsAccents(u) ? (canvas.narrow ?? pipelines).accents.ready(wanted: true) : nil
     }
 
     /// The accents' tone pipeline for a tone pass with the uniforms `u`, in a frame drawn with
