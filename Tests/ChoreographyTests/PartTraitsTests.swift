@@ -134,11 +134,18 @@ extension TuningValues {
     /// (ADR 0497), the rift punches (ADR 0499), the tracer showing (ADR 0500), a note's chain
     /// (ADR 0460), the echoes (ADR 0506), the grit (ADR 0512), the bound along the tunnel's
     /// walls (ADR 0513) and the cannon with its framing (ADR 0511) left out while they are 0,
-    /// so a run with them off spells what it did before they were added.
+    /// so a run with them off spells what it did before they were added. The columns' pillars
+    /// and the rings' hoops, deleted (ADR 0353, 0354), are spelled as before too: the names
+    /// their slots in the mix had, and the set that held them back while the treatment is in.
     static func text(of direction: Direction) -> String {
-        String(describing: direction).replacing(/Set\(\[([^\]]*)\]\)/) { match in
+        let waiting = ["hoops", "pillars"].map { "Choreography.ShapeKind.\($0)" }
+        let held = direction.shapeOrganic == .legacy ? "" : waiting.joined(separator: ", ")
+        return String(describing: direction).replacing(/Set\(\[([^\]]*)\]\)/) { match in
             "Set([" + match.1.split(separator: ", ").sorted().joined(separator: ", ") + "])"
-        }.replacing(", answers: SIMD2<Float>(0.0, 0.0)", with: "")
+        }.replacing("ShapeKind.columns", with: "ShapeKind.pillars")
+            .replacing("ShapeKind.rings", with: "ShapeKind.hoops")
+            .replacing(/, hardHold: [-0-9.e]+/) { "\($0.0), held: Set([\(held)])" }
+            .replacing(", answers: SIMD2<Float>(0.0, 0.0)", with: "")
             .replacing(", formVariety: 0.0", with: "")
             .replacing(", swell: 0.0", with: "")
             .replacing(", space: 0.0", with: "")

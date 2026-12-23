@@ -10,8 +10,8 @@ package struct SteerKernel: Hashable, Sendable {
     /// field forms' code and with it, and with the field forms' code alone, without the
     /// places', and that with the helix's guide alone, the sphere's or the torus knot's; the
     /// audio-reactive one with the landscape's code alone; and with every shape's code and the
-    /// guides of the forms rebuilt as fields, the mirror's planes, the tunnel's walls, the
-    /// columns' pillars and the rings' hoops, which no other kernel has (ADR 0351 to 0354).
+    /// guides of the forms rebuilt as fields, the mirror's planes and the tunnel's walls, which
+    /// no other kernel has (ADR 0351, 0352).
     package enum Variant: Int, CaseIterable, Sendable {
         case plain, shapes, music, field, musicField, fieldOnly, helix, sphere, knot, landscape,
             rebuilt
@@ -34,7 +34,7 @@ package struct SteerKernel: Hashable, Sendable {
     /// The forms rebuilt as fields with a rebuilt forms' kernel of their own, pinned to their
     /// guide (ADR 0363). A form shown alone steps on its own; beside another form, or a
     /// rebuilt form not here, on the rebuilt forms' kernel with every guide.
-    static let pinnedForms: [ShapeKind] = [.mirror, .walls, .pillars, .hoops]
+    static let pinnedForms: [ShapeKind] = [.mirror, .walls]
 
     /// Every kernel, in the order the renderer compiles them: the plain one, then the twin
     /// of the plain one, which a mingle between two free looks needs, then each class of
@@ -61,8 +61,8 @@ package struct SteerKernel: Hashable, Sendable {
     /// over 0, as `shapeHold` reads them, the one with the fields'; and with fields and no
     /// shape of places up, the one with the fields' code alone, or with no field form but the
     /// helix up, the helix's, or but the sphere, the sphere's, or but the torus knot, the
-    /// knot's; with a rebuilt form up as a field, the mirror's planes, the tunnel's walls, the
-    /// columns' pillars or the rings' hoops, the rebuilt forms', whatever is beside them.
+    /// knot's; with a rebuilt form up as a field, the mirror's planes or the tunnel's walls,
+    /// the rebuilt forms', whatever is beside them.
     package static func variant(kinds: SIMD4<Float>, weights: SIMD2<Float>, field prominent: Bool)
         -> Variant
     {
@@ -136,7 +136,7 @@ package struct SteerKernel: Hashable, Sendable {
     }
 
     /// Whether the uniforms' `kind` is one of the audio-reactive kinds, cymatics and up, short
-    /// of the forms rebuilt as fields (ADR 0351 to 0354), which have no places for their code
+    /// of the forms rebuilt as fields (ADR 0351, 0352), which have no places for their code
     /// to hold.
     private static func isMusic(_ kind: Float) -> Bool {
         kind > Float(ShapeKind.cymatics.rawValue) - 0.5
@@ -144,10 +144,9 @@ package struct SteerKernel: Hashable, Sendable {
     }
 
     /// Whether the uniforms' `kind` is a form rebuilt as a field whose guide only the rebuilt
-    /// forms' kernel has: the mirror's planes, the tunnel's walls, the columns' pillars or the
-    /// rings' hoops (ADR 0351 to 0354).
+    /// forms' kernel has: the mirror's planes or the tunnel's walls (ADR 0351, 0352).
     private static func isRebuilt(_ kind: Float) -> Bool {
-        [ShapeKind.mirror, .walls, .pillars, .hoops].contains { Float($0.rawValue) == kind }
+        [ShapeKind.mirror, .walls].contains { Float($0.rawValue) == kind }
     }
 
     /// Whether each kind, by its raw value, is drawn as a field (`ShapeKind.organicField`).

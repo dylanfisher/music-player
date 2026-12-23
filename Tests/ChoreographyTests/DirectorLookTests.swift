@@ -267,8 +267,8 @@ extension DirectorTests {
     /// it is picked from the next changes, the field forms and the audio-reactive shapes,
     /// whose kernels still compile, still not. The tunnel is that shape: its places on the
     /// shapes' kernel, its walls under the treatment on the rebuilt forms' (ADR 0352, 0363),
-    /// which readies the forms that are fields alone too, the mirror's planes, the columns'
-    /// pillars and the rings' hoops (ADR 0351, 0353, 0354).
+    /// which readies the form that is a field alone too, the mirror's planes (ADR 0351). The
+    /// older columns and rings need the plain one alone.
     @Test func theDirectorPicksOnlyWhatsCompiled() {
         let stageOne: Set = [SteerKernel(.plain)]
         let places = stageOne.union([
@@ -284,13 +284,13 @@ extension DirectorTests {
             for (index, (look, mingled)) in picks.enumerated() {
                 let kind = look.formation.shapeKind
                 if index < 20 {
-                    #expect(kind == .none && !mingled, "seed \(seed), change \(index)")
+                    #expect(kind.asField == .none && !mingled, "seed \(seed), change \(index)")
                 } else {
                     #expect(
                         !kind.hasPlaces
                             || !kind.organicField && kind.rawValue < ShapeKind.cymatics.rawValue,
                         "seed \(seed), change \(index): \(kind)")
-                    if kind != .none { placed += 1 }
+                    if kind.asField != .none { placed += 1 }
                 }
             }
         }
@@ -308,7 +308,7 @@ extension DirectorTests {
         var (free, music) = (Set<Formation>(), 0)
         for seed in UInt32(0)..<20 {
             for (look, _) in Self.readyPicks(seed: seed, ready: { _ in ready }) {
-                let kind = look.formation.shapeKind
+                let kind = look.formation.shapeKind.asField
                 #expect(
                     kind == .none || kind.rawValue >= ShapeKind.cymatics.rawValue,
                     "seed \(seed): \(kind)")
@@ -321,14 +321,12 @@ extension DirectorTests {
 
     /// The kernels a tunnel look may need are those of what it shows: under the treatment its
     /// walls, alone on the rebuilt forms' kernel pinned to them (ADR 0352, 0363), with the
-    /// mingle its twin too, as the mirror's planes, the columns' pillars and the rings' hoops
-    /// need theirs (ADR 0351, 0353, 0354); a change between the tunnel and the mirror, both up
-    /// at once, needs the rebuilt forms' kernel with every guide. Mutations:
+    /// mingle its twin too, as the mirror's planes need theirs (ADR 0351); a change between the
+    /// tunnel and the mirror, both up at once, needs the rebuilt forms' kernel with every
+    /// guide. Mutations:
     /// `needed` taking the raw kind; `kernel` pinning a mix to the first form.
     @Test func aLoneTunnelOrMirrorNeedsItsPinnedKernel() {
-        let lone: [(ShapeKind, ShapeKind)] = [
-            (.tunnel, .walls), (.mirror, .mirror), (.pillars, .pillars), (.hoops, .hoops),
-        ]
+        let lone: [(ShapeKind, ShapeKind)] = [(.tunnel, .walls), (.mirror, .mirror)]
         for (kind, form) in lone {
             let pinned = SteerKernel(.rebuilt, pinned: form)
             let alone = SteerKernel.needed([kind, .none], mingle: false)

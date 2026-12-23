@@ -1,7 +1,22 @@
 # 0353. The columns' pillars as a field form
 
 - **Date:** 2026-12-14
-- **Status:** accepted
+- **Status:** superseded on 2026-12-23: the pillars are deleted, and the columns are the older
+  ones alone
+
+**Amendment, 2026-12-23: deleted** (the owner, 2026-12-22). They never passed the stills, and the
+director never showed them. Their guide, kernels, framing, proportions and tests are gone, and
+with the rings' hoops ([0354](0354-the-rings-hoops-as-a-field-form.md)) the forms awaiting stills
+(`ShapeOrganic.awaitingStills`), which were these two. The older columns draw as before, to the
+bit.
+
+What stays is the slot their kind held in a `ShapeMix`, since it times a change between the
+columns and a shape: a mingle scales the shape's pull by the mix's whole weight, a third shape
+waits for a slot, and a shape's retie, which draws from the seed, waits until it is alone. So
+`ShapeKind.columns`, and `.rings` for the rings, keep the old raw values, draw nothing, reach no
+kernel and need none. Without them those changes and the director's draws would move.
+
+The rest of this record is what was built.
 
 ## Context
 

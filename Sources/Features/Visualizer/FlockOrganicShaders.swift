@@ -8,8 +8,7 @@ import Choreography
 /// are as they were.
 enum FlockOrganicShaders {
     /// The macro at 1 in the library the rebuilt forms' kernel comes from, the mirror's planes',
-    /// the tunnel's walls', the columns' pillars' and the rings' hoops' (ADR 0351 to 0354), 0 in
-    /// the rest.
+    /// and the tunnel's walls' (ADR 0351, 0352), 0 in the rest.
     static let rebuiltMacro = "STEER_REBUILT"
 
     /// Whether each kind is drawn as a field, from `ShapeKind.organicField`.
@@ -116,22 +115,6 @@ enum FlockOrganicShaders {
         constant float organicTunnelBend = 0.3;
         constant float2 organicTunnelWaves = float2(1.3, 0.9);
         constant float organicTunnelLength = 1.3;
-        // The columns' pillars (ADR 0353): how many stand, how far out the farthest stands in
-        // shape radii, how far along the axis the longest reaches each way, their bend across
-        // in shape radii and its wavenumber along them, and the thick ones' girth and the thin
-        // ones'.
-        constant int organicPillarCount = 3;
-        constant float organicPillarSpread = 1.2;
-        constant float organicPillarLength = 1.4;
-        constant float organicPillarBend = 0.1;
-        constant float organicPillarWave = 1.6;
-        constant float2 organicPillarGirths = float2(2.4, 1.5);
-        // The rings' hoops (ADR 0354): the large hoops' radius and the small ones', in shape
-        // radii, how far off the center the large and the small stand, and how much each
-        // hoop's radius wobbles round it.
-        constant float2 organicHoopRadii = float2(0.8, 0.4);
-        constant float2 organicHoopStands = float2(0.2, 0.6);
-        constant float organicHoopWobble = 0.1;
 
         // A particle's own numbers for the treatment, by its identity.
         static float organicNumber(uint id, uint which) {
@@ -440,91 +423,6 @@ enum FlockOrganicShaders {
             return float3(x, center + radius * out);
         }
 
-        // The columns' point nearest `q` (ADR 0353): on the nearest of `organicPillarCount`
-        // pillars along the axis, stood off any grid on a golden-angle spiral out to
-        // `organicPillarSpread` shape radii, each nudged out or in a way of its own, turned by
-        // the spin. Every third is thick and the rest thin, two scales, their girth the
-        // showing's with the bass's breath (`u.shapeForm.y`). Each reaches a length of its own
-        // along the axis and bends across as it goes by the showing's scatter
-        // (`u.shapeForm.x`), rolling with the cover's travel. The guide's direction runs along
-        // the pillar, so the flock streams up it.
-        static float3 organicPillars(float3 q, float R, constant FlockUniforms &u,
-                                     thread float3 &tangent, thread float &girth) {
-            float scatter = 1.0 + u.shapeForm.x;
-            float best = INFINITY;
-            float3 nearest = float3(0.0);
-            tangent = float3(1.0, 0.0, 0.0);
-            for (int i = 0; i < organicPillarCount; i++) {
-                float k = float(i);
-                float angle = 2.39996 * k + u.shapeParams.w;
-                float out = organicPillarSpread * R * sqrt((k + 0.5) / float(organicPillarCount))
-                    * (1.0 + 0.25 * scatter * (fract(0.618034 * k + 0.3) - 0.5));
-                float reach = organicPillarLength * R * (0.8 + 0.2 * fract(0.754878 * k + 0.2));
-                float x = clamp(q.x, -reach, reach);
-                float phase = organicPillarWave * x / R + 1.7 * k + u.organicD.y;
-                float bend = organicPillarBend * R * scatter;
-                float2 center = out * float2(cos(angle), sin(angle))
-                    + bend * float2(sin(phase), cos(1.3 * phase));
-                float2 across = q.yz - center;
-                float far = dot(across, across) + (q.x - x) * (q.x - x);
-                if (far < best) {
-                    best = far;
-                    nearest = float3(x, center);
-                    float2 slope = bend / R * organicPillarWave
-                        * float2(cos(phase), -1.3 * sin(1.3 * phase));
-                    tangent = normalize(float3(1.0, slope));
-                    girth = (i % 3 == 0 ? organicPillarGirths.x : organicPillarGirths.y)
-                        * (1.0 + u.shapeForm.y);
-                }
-            }
-            return nearest;
-        }
-
-        // The rings' point nearest `q` (ADR 0354): on the nearest of four hoops, two large and
-        // two small, two scales, each standing off the center its own way in depth, the small
-        // further out, and each tilted from the axis its own way, the tilts the showing's draw
-        // (`u.shapeForm.x`) turned by the spin, so no two lie in one plane and none stacks on
-        // another. Each hoop's radius wobbles round it, rolling with the cover's travel, and
-        // breathes with the bass (`u.shapeForm.y`). The guide's direction runs round the hoop,
-        // so the flock circles it.
-        static float3 organicHoops(float3 q, float R, constant FlockUniforms &u,
-                                   thread float3 &tangent, thread float &girth) {
-            girth = 1.6;
-            float best = INFINITY;
-            float3 nearest = float3(0.0);
-            tangent = float3(0.0, 1.0, 0.0);
-            for (int i = 0; i < 4; i++) {
-                float k = float(i);
-                bool large = i < 2;
-                float around = 2.39996 * k + u.shapeParams.w;
-                float tilt = (0.45 + 0.3 * k) * (1.0 + u.shapeForm.x);
-                float3 n = float3(cos(tilt), sin(tilt) * cos(around), sin(tilt) * sin(around));
-                float3 away = normalize(float3(sin(1.9 * k + 0.5), cos(around + 2.0),
-                                               sin(around + 2.0)));
-                float3 c = R * (large ? organicHoopStands.x : organicHoopStands.y) * away;
-                float3 ref = abs(n.x) < 0.9 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
-                float3 e1 = normalize(cross(n, ref));
-                float3 e2 = cross(n, e1);
-                float3 v = q - c;
-                float3 flat = v - dot(v, n) * n;
-                float len = length(flat);
-                float3 out = len > 1e-4 * R ? flat / len : e1;
-                float theta = atan2(dot(out, e2), dot(out, e1));
-                float r = R * (large ? organicHoopRadii.x : organicHoopRadii.y)
-                    * (1.0 + u.shapeForm.y)
-                    * (1.0 + organicHoopWobble * sin(3.0 * theta + u.organicD.y + 2.1 * k));
-                float3 p = c + r * out;
-                float3 gap = q - p;
-                float far = dot(gap, gap);
-                if (far < best) {
-                    best = far;
-                    nearest = p;
-                    tangent = cross(n, out);
-                }
-            }
-            return nearest;
-        }
-
         // A coiled helix strand's point at `t` along the axis and its slope (ADR 0335): the
         // strand at `start` plus the twist round an axis wound `G.y` turns along the length on
         // a coil of `G.x` shape radii, at `r` from it, looped `G.w` times round itself at
@@ -637,8 +535,6 @@ enum FlockOrganicShaders {
             #if \(rebuiltMacro)
             if (kind == 15u) return organicMirror(q, R, u, tangent);
             if (kind == 16u) return organicTunnel(q, R, u, tangent, girth);
-            if (kind == 17u) return organicPillars(q, R, u, tangent, girth);
-            if (kind == 18u) return organicHoops(q, R, u, tangent, girth);
             #endif
             float angle = atan2(q.z, q.y);
             tangent = float3(0.0, -sin(angle), cos(angle));

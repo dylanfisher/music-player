@@ -7,19 +7,14 @@ import simd
 @testable import VisualizerCorpus
 
 /// Rule 16 for the rebuilt field forms (item 12, the part ADR 0331 and ADR 0381 left open):
-/// what a drawn frame shows of the mirror's planes, the tunnel's walls, the columns' pillars
-/// and the rings' hoops against each one's own guide, which a field form has in place of
-/// places. It reports numbers and bounds nothing: `Note17Stills` writes them to `fieldform.tsv`.
+/// what a drawn frame shows of the mirror's planes and the tunnel's walls against each one's
+/// own guide, which a field form has in place of places. It reports numbers and bounds nothing:
+/// `Note17Stills` writes them to `fieldform.tsv`.
 enum FieldFormSight {
-    /// The radius, in shape radii, of the tube drawn round a curve guide (the pillars' and
-    /// the hoops'), as `Note17Stills.figure` draws round the knot's curve.
-    static let tube: Float = 0.1
-
-    /// A form's guide: Swift twins of `FlockOrganicShaders.organicMirror`, `organicTunnel`,
-    /// `organicPillars` and `organicHoops`, and of the nova's core, the warp left out, in the
-    /// shape's local space.
+    /// A form's guide: Swift twins of `FlockOrganicShaders.organicMirror` and `organicTunnel`,
+    /// and of the nova's core, the warp left out, in the shape's local space.
     struct Guide {
-        /// The shader's code of the form (`ShapeKind`): 12 the nova, 15 to 18 the rebuilt.
+        /// The shader's code of the form (`ShapeKind`): 12 the nova, 15 and 16 the rebuilt.
         var kind: Int
         var radius: Float
         /// The showing's proportions (`shapeForm`'s x and y), the spin, the cover's travel
@@ -29,7 +24,7 @@ enum FieldFormSight {
         var travel: Float
         var nova: Float = 0
 
-        static let kinds: Set<Int> = [12, 15, 16, 17, 18]
+        static let kinds: Set<Int> = [12, 15, 16]
 
         /// The guide of the form `step` shows first; nil for a kind not in `kinds`.
         init?(_ step: FlockUniforms) {
@@ -79,55 +74,8 @@ enum FieldFormSight {
             return radius * bend * SIMD2(sin(phase.x), 0.7 * sin(phase.y))
         }
 
-        /// Pillar `i`'s point at `x` along the axis, held to its reach.
-        func pillar(_ i: Int, _ x: Float) -> SIMD3<Float> {
-            let k = Float(i)
-            let scatter = 1 + form.x
-            let angle = 2.39996 * k + spin
-            let fraction = (0.618034 * k + 0.3).truncatingRemainder(dividingBy: 1)
-            let out =
-                1.2 * radius * ((k + 0.5) / 3).squareRoot()
-                * (1 + 0.25 * scatter * (fraction - 0.5))
-            let reach =
-                1.4 * radius
-                * (0.8 + 0.2 * (0.754878 * k + 0.2).truncatingRemainder(dividingBy: 1))
-            let held = min(max(x, -reach), reach)
-            let phase = 1.6 * held / radius + 1.7 * k + travel
-            let center =
-                out * SIMD2(cos(angle), sin(angle))
-                + 0.1 * radius * scatter * SIMD2(sin(phase), cos(1.3 * phase))
-            return SIMD3(held, center.x, center.y)
-        }
-
-        /// Hoop `i`'s center, normal and the two ways across its plane.
-        func hoop(_ i: Int) -> (
-            center: SIMD3<Float>, n: SIMD3<Float>, e1: SIMD3<Float>,
-            e2: SIMD3<Float>
-        ) {
-            let k = Float(i)
-            let around = 2.39996 * k + spin
-            let tilt = (0.45 + 0.3 * k) * (1 + form.x)
-            let n = SIMD3(cos(tilt), sin(tilt) * cos(around), sin(tilt) * sin(around))
-            let away = simd_normalize(SIMD3(sin(1.9 * k + 0.5), cos(around + 2), sin(around + 2)))
-            let ref: SIMD3<Float> = abs(n.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
-            let e1 = simd_normalize(simd_cross(n, ref))
-            return (radius * (i < 2 ? 0.2 : 0.6) * away, n, e1, simd_cross(n, e1))
-        }
-
-        /// Hoop `i`'s point at `theta` round it.
-        func onHoop(_ i: Int, _ theta: Float) -> SIMD3<Float> {
-            let (center, _, e1, e2) = hoop(i)
-            let r =
-                radius * (i < 2 ? 0.8 : 0.4) * (1 + form.y)
-                * (1 + 0.1 * sin(3 * theta + travel + 2.1 * Float(i)))
-            return center + r * (cos(theta) * e1 + sin(theta) * e2)
-        }
-
         /// The guide's point nearest `q`.
         func nearest(_ q: SIMD3<Float>) -> SIMD3<Float> {
-            func closest(_ points: [SIMD3<Float>]) -> SIMD3<Float> {
-                points.min { simd_distance_squared($0, q) < simd_distance_squared($1, q) }!
-            }
             switch kind {
             case 12:
                 return simd_normalize(q) * 0.4 * radius * (1 + nova)
@@ -140,7 +88,7 @@ enum FieldFormSight {
                 let k: Float = abs(lengthwise + sideways) <= abs(lengthwise - sideways) ? 1 : -1
                 let way = k == 1 ? across : plane(-1).across
                 return onPlane(k, SIMD2(simd_dot(q, way), simd_dot(q, line)))
-            case 16:
+            default:
                 // The tube's length, its axis's waves and their bend go by the shape's radius,
                 // its girth by the tube's own, as `organicTunnel` has them.
                 let x = min(max(q.x, -1.3 * radius), 1.3 * radius)
@@ -150,36 +98,13 @@ enum FieldFormSight {
                     simd_length(across) > 1e-4 * radius ? simd_normalize(across) : SIMD2(1, 0)
                 let on = center + 0.45 * radius * (1 + form.y) * out
                 return SIMD3(x, on.x, on.y)
-            case 17:
-                return closest((0..<3).map { pillar($0, q.x) })
-            default:
-                return closest(
-                    (0..<4).map { i in
-                        let (center, n, e1, e2) = hoop(i)
-                        let v = q - center
-                        let flat = v - simd_dot(v, n) * n
-                        let out = simd_length(flat) > 1e-4 * radius ? simd_normalize(flat) : e1
-                        return onHoop(i, atan2(simd_dot(out, e2), simd_dot(out, e1)))
-                    })
             }
         }
 
-        /// The form's figure: points over the mirror's discs and the tunnel's wall, and a tube
-        /// of `tube` radii round each pillar and hoop. Nil for the nova, which has no figure
-        /// of its own here.
+        /// The form's figure: points over the mirror's discs and the tunnel's wall. Nil for the
+        /// nova, which has no figure of its own here.
         func figure() -> [SIMD3<Float>]? {
             var points: [SIMD3<Float>] = []
-            /// A ring of `tube` radii round a curve's `at`, square to its `slope`.
-            func ring(_ at: SIMD3<Float>, _ slope: SIMD3<Float>) {
-                let way = simd_normalize(slope)
-                let ref: SIMD3<Float> = abs(way.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
-                let side = simd_normalize(simd_cross(way, ref))
-                let up = simd_cross(way, side)
-                for index in 0..<8 {
-                    let angle = 2 * Float.pi * Float(index) / 8
-                    points.append(at + tube * radius * (cos(angle) * side + sin(angle) * up))
-                }
-            }
             switch kind {
             case 15:
                 for k: Float in [1, -1] {
@@ -199,23 +124,6 @@ enum FieldFormSight {
                         let angle = 2 * Float.pi * Float(j) / 96
                         let on = center + tube * SIMD2(cos(angle), sin(angle))
                         points.append(SIMD3(x, on.x, on.y))
-                    }
-                }
-            case 17:
-                for i in 0..<3 {
-                    for step in 0...600 {
-                        // Past its reach a pillar's point holds at its end, so ends repeat.
-                        let x = 1.4 * radius * (Float(step) / 300 - 1)
-                        let at = pillar(i, x)
-                        let ahead = pillar(i, x + 1e-3 * radius)
-                        ring(at, ahead == at ? SIMD3(1, 0, 0) : ahead - at)
-                    }
-                }
-            case 18:
-                for i in 0..<4 {
-                    for step in 0..<720 {
-                        let theta = 2 * Float.pi * Float(step) / 720
-                        ring(onHoop(i, theta), onHoop(i, theta + 1e-3) - onHoop(i, theta))
                     }
                 }
             default:
@@ -415,20 +323,19 @@ enum FieldFormSight {
     }
 }
 
-/// The figure `FieldFormSight` reads a frame against lies on the form's guide: a surface's
-/// points are their own nearest guide points, and a curve's tube stands its radius off it.
+/// The figure `FieldFormSight` reads a frame against lies on the form's guide: its points are
+/// their own nearest guide points.
 @Suite struct FieldFormSightTests {
-    @Test(arguments: [15, 16, 17, 18])
+    @Test(arguments: [15, 16])
     func eachFiguresPointsLieOnTheGuide(_ kind: Int) throws {
         let guide = FieldFormSight.Guide(
             kind: kind, radius: 0.3, form: SIMD2(0.2, -0.1), spin: 0.7, travel: 1.3)
         let figure = try #require(guide.figure())
         #expect(figure.count > 1000)
         let off = figure.map { simd_distance($0, guide.nearest($0)) / guide.radius }
-        // Where a tube comes within its radius of another curve, or a plane's point lies
-        // nearer the other plane, the nearest point is the other's, so this takes the median.
+        // Where a plane's point lies nearer the other plane, the nearest point is the other's,
+        // so this takes the median.
         let median = off.sorted()[off.count / 2]
-        let wanted: Float = kind >= 17 ? FieldFormSight.tube : 0
-        #expect(abs(median - wanted) < 1e-3, "\(kind): median \(median) radii off")
+        #expect(median < 1e-3, "\(kind): median \(median) radii off")
     }
 }

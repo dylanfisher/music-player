@@ -419,7 +419,6 @@ import Testing
         #expect(
             both.isSuperset(of: [
                 SteerKernel(.rebuilt, pinned: .mirror), SteerKernel(.rebuilt, pinned: .walls),
-                SteerKernel(.rebuilt, pinned: .pillars), SteerKernel(.rebuilt, pinned: .hoops),
             ]))
         let until = Date().addingTimeInterval(20)
         while reports.value == 0 && Date() < until { Thread.sleep(forTimeInterval: 0.05) }
@@ -445,7 +444,6 @@ import Testing
                 }
             })
         let renderer = try FlockRenderer(device: device, particleCount: 1024, pipelines: pipelines)
-        renderer.restingShapes.organic.showsAwaiting = true
         renderer.tuning[.director] = 0
         renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .tunnel)!)
         try OrganicShapeTests.step(renderer, frames: 120)

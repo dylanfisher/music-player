@@ -1,7 +1,8 @@
 # 0363. A kernel pinned to each rebuilt form
 
 - **Date:** 2026-12-14
-- **Status:** accepted
+- **Status:** accepted; amended on 2026-12-23: the kernels pinned to the pillars and the hoops are
+  deleted
 
 ## Context
 
@@ -48,6 +49,13 @@ are rebuilt forms, so each takes a pinned kernel by its line. Both still await t
 stills (`ShapeOrganic.awaitingStills`), so the director shows them only where a test or the
 survey forces the field form, but their kernels are held to the same bounds: one step apart
 1.2e-7 at worst for both, the lights 0.
+
+**Amendment, 2026-12-23: two forms, not four.** The pillars and the hoops are deleted
+([0353](0353-the-columns-pillars-as-a-field-form.md),
+[0354](0354-the-rings-hoops-as-a-field-form.md)), and `pinnedForms` is the mirror and the
+tunnel's walls. 26 steer kernels compile at start, not 30: the plain one, then 25 alongside. On
+the primary Mac, with nothing cached, those take 1.75 s, not 1.85 (three runs each), since
+several compile at once; the four alone took 0.96 s.
 
 ## Alternatives considered
 

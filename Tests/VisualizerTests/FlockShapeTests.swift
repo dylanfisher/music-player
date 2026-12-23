@@ -55,8 +55,8 @@ import simd
         // The audio-reactive kinds' places come with their shaders.
         case .cymatics, .waveTerrain, .landscape, .attractor, .nova, .fountain, .subFlocks:
             return local
-        // The mirror's planes have no places (ADR 0351).
-        case .mirror, .walls, .pillars, .hoops: return local
+        // These have no places (ADR 0351, 0352).
+        case .mirror, .walls, .columns, .rings: return local
         case .helix:
             let n = max(variant.rounded(), 1)
             let x = (2 * h.y - 1) * 1.1 * r
@@ -175,7 +175,6 @@ import simd
     ) throws -> FlockRenderer {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: particles)
         made.restingShapes.organic.isOn = organic
-        made.restingShapes.organic.showsAwaiting = organic
         made.tuning[.director] = 0
         made.tuning.silenceSwarm()
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)

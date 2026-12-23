@@ -1,7 +1,14 @@
 # 0354. The rings' hoops as a field form
 
 - **Date:** 2026-12-14
-- **Status:** accepted
+- **Status:** superseded on 2026-12-23: the hoops are deleted, and the rings are the older ones
+  alone
+
+**Amendment, 2026-12-23: deleted** (the owner, 2026-12-22), with the columns' pillars, whose
+record ([0353](0353-the-columns-pillars-as-a-field-form.md)) says what went and what stays. The
+cannon's hoops ([0511](0511-a-cannon-through-the-rings.md)) are its own and are unchanged.
+
+The rest of this record is what was built.
 
 ## Context
 

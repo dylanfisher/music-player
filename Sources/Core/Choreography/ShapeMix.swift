@@ -10,17 +10,18 @@ package enum ShapeKind: Int, CaseIterable {
     /// The tunnel's walls (ADR 0352), the tunnel's field form, which the renderer shows in its
     /// place under the treatment (`asField`): it has no places.
     case walls
-    /// The columns' pillars (ADR 0353), a field form only: it has no places.
-    case pillars
-    /// The rings' hoops (ADR 0354), a field form only: it has no places.
-    case hoops
+    /// The older columns and rings, which draw nothing here: their pull is the look's own
+    /// (`LookShape.columns`, `.rings`). Each only holds a slot of a `ShapeMix`, which times a
+    /// change between them and a shape: the mix's fade, a mingle's ratios, and a shape's retie,
+    /// which draws from the seed (ADR 0353's amendment).
+    case columns, rings
 
     /// The share of the flock's disc, the bounding sphere seen from the camera, that the shape's
     /// places cover from its framing camera, measured at 1920 by 1080 (99u's Legibility). The
     /// tunnel's walls pass the camera and fill the frame, so it counts as covering it all.
     var cover: Float {
         switch self {
-        case .none: 1
+        case .none, .columns, .rings: 1
         case .helix: 0.025
         case .torusKnot: 0.044
         case .galaxy: 0.039
@@ -37,27 +38,34 @@ package enum ShapeKind: Int, CaseIterable {
         case .subFlocks: 0.08
         case .mirror: 0.3
         case .walls: 1
-        case .pillars: 0.3
-        case .hoops: 0.3
         }
     }
 
     /// Whether the shape has places to fall back on without the organic treatment: all but the
     /// mirror's planes, a field form only (ADR 0351), whose look without the treatment is the
-    /// old fold, the tunnel's walls (ADR 0352), whose is the tunnel's rings, the columns'
-    /// pillars (ADR 0353), whose is the old columns, and the rings' hoops (ADR 0354), whose is
-    /// the old rings.
-    var hasPlaces: Bool { ![.mirror, .walls, .pillars, .hoops].contains(self) }
+    /// old fold, the tunnel's walls (ADR 0352), whose is the tunnel's rings, and the older
+    /// columns and rings, which are no shape of the library.
+    var hasPlaces: Bool { ![.mirror, .walls, .columns, .rings].contains(self) }
 
     /// The kind this shape is shown as under the treatment: the tunnel's walls for its rings
-    /// (ADR 0352), every other kind itself.
-    var asField: ShapeKind { self == .tunnel ? .walls : self }
+    /// (ADR 0352), none for the older columns and rings, every other kind itself.
+    var asField: ShapeKind {
+        switch self {
+        case .tunnel: .walls
+        case .columns, .rings: .none
+        default: self
+        }
+    }
 
     /// The kind this shape shows as, with the organic treatment in (`fields`) or not: under it
     /// its field form (`asField`); without it itself if it has places, and nothing if not
-    /// (ADR 0351, 0352). The one place the renderer's mix (`ShapeMix.shown`) and the kernels
-    /// the director waits for (`SteerKernel.needed`) both take it from.
-    func shown(fields: Bool) -> ShapeKind? { fields ? asField : hasPlaces ? self : nil }
+    /// (ADR 0351, 0352); nothing either way for the older columns and rings. The one place the
+    /// renderer's mix (`ShapeMix.shown`) and the kernels the director waits for
+    /// (`SteerKernel.needed`) both take it from.
+    func shown(fields: Bool) -> ShapeKind? {
+        if self == .columns || self == .rings { return nil }
+        return fields ? asField : hasPlaces ? self : nil
+    }
 
     /// The shapes' radius R as a share of the flock's bounding sphere.
     package static let radiusShare: Float = 0.6
@@ -170,14 +178,15 @@ package struct ShapeMix: Equatable {
     /// The first's weight, then the second's.
     package var weights: SIMD2<Float> { SIMD2(first.weight, second.weight) }
 
-    /// This mix as it shows: with the organic treatment in (`fields`), each kind not in `held`
-    /// (`ShapeOrganic.awaitingStills`) as its field form (`ShapeKind.asField`, ADR 0352);
-    /// elsewhere the kinds that have no places dropped (`ShapeKind.hasPlaces`), so a look of
-    /// such a kind is as it was before the kind had a field (ADR 0351).
-    package func shown(_ held: Set<ShapeKind>, fields: Bool = true) -> ShapeMix {
+    /// This mix as it shows: with the organic treatment in (`fields`), each kind as its field
+    /// form (`ShapeKind.asField`, ADR 0352); elsewhere the kinds that have no places dropped
+    /// (`ShapeKind.hasPlaces`), so a look of such a kind is as it was before the kind had a
+    /// field (ADR 0351); the older columns and rings dropped either way.
+    package func shown(fields: Bool = true) -> ShapeMix {
         let entries = [first, second].compactMap { entry -> Entry? in
-            let kind = entry.kind.shown(fields: fields && !held.contains(entry.kind))
-            return kind.map { Entry(kind: $0, variant: entry.variant, weight: entry.weight) }
+            entry.kind.shown(fields: fields).map {
+                Entry(kind: $0, variant: entry.variant, weight: entry.weight)
+            }
         }
         guard entries != [first, second] else { return self }
         return ShapeMix(strongestOf: entries)
@@ -214,10 +223,9 @@ extension Formation {
         case .subFlocks: .subFlocks
         // Its planes, under the organic treatment alone (ADR 0351).
         case .mirror: .mirror
-        // Its pillars, under the organic treatment alone (ADR 0353).
-        case .columns: .pillars
-        // Its hoops, under the organic treatment alone (ADR 0354).
-        case .rings: .hoops
+        // A slot in the mix alone, which draws nothing.
+        case .columns: .columns
+        case .rings: .rings
         case .director, .ribbons, .field, .vortex, .shells, .sheets, .lattice, .takeover,
             .cells:
             .none

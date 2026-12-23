@@ -60,7 +60,8 @@ the kind leaves it once the stills pass. The stills harness and the tests pin th
 the mirror's kind from the uniforms (`ShapeMix.placed`), as the untreated mirror does.
 
 The owner passed the stills, and the mirror has left the list. The tests that pin the old fold
-now do it by turning the treatment off.
+now do it by turning the treatment off. The list itself was deleted on 2026-12-23
+([0353](0353-the-columns-pillars-as-a-field-form.md)).
 
 ## Consequences
 

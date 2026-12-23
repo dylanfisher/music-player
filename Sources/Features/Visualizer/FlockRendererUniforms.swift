@@ -166,12 +166,7 @@ extension FlockRenderer {
         // How far the treatment holds the mirror's planes (ADR 0351), whose fold gives way to
         // them; without the treatment a kind with no places is dropped, the old look.
         let planes = organic.follow * look.shape.shapes.weight(of: .mirror)
-        look.shape.shapes = look.shape.shapes.shown(organic.held, fields: organic.a.x > 0)
-        // And the columns' pillars (ADR 0353), whose columns give way to them; while they await
-        // their stills, `shown` has dropped them.
-        let pillars = organic.follow * look.shape.shapes.weight(of: .pillars)
-        // And the rings' hoops (ADR 0354), the same way.
-        let hoops = organic.follow * look.shape.shapes.weight(of: .hoops)
+        look.shape.shapes = look.shape.shapes.shown(fields: organic.a.x > 0)
         orbs.update(
             features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
             count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,
@@ -474,8 +469,7 @@ extension FlockRenderer {
         formVariety.step(
             lever: t.float(.formVariety), seed: measures.seed, kick: direction?.kickWave ?? 0,
             snare: direction?.snareTwist ?? 0, dt: dt)
-        uniforms.form.w *= 1 - pillars
-        uniforms.form.z *= (1 - hoops) * CannonShaders.rings(under: direction?.cannon)
+        uniforms.form.z *= CannonShaders.rings(under: direction?.cannon)
         // The melody's path (99v-c) as far as the panel lets it, none with the director off; an
         // acid line's hold of it (`AcidRise`) is as far as Acid Rise lets it.
         let path = direction?.melodyPath ?? .zero

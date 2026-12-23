@@ -1899,10 +1899,6 @@ every landing, then leftovers by how much picture they buy, and the landing last
 15. **Forms that don't read** (items 4, 11, 12; `FieldFormSight` measures them and bounds
     nothing). None has a local fix, so the first step is a written proposal for each, then a
     build behind a lever:
-    - the pillars: 57 to 65% of the guide lies past the bound; fitted inside, the flock
-      gathers at the pillar ends (ADR 0353);
-    - the hoops' holes are not dark on calm music (four hoops cross each other's holes), and
-      on hard music their bass breath carries half the figure past the bound;
     - the tunnel draws only its middle (a third of its guide lies past the bound);
     - the mirror's flock spills above its planes on hard music;
     - every field form on Louder's quiet intro (30 s) is dim (lit share 0.05);
@@ -1946,6 +1942,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
        The tight share and the shed hardly changed a still, so they were left out.
     The attractor needs nothing now: the director doesn't pick it (`awaitingOrganicPass`).
     The owner, 2026-12-22: delete the pillars and the hoops, hidden since they were built.
+    Deleted, 2026-12-23: both forms, their four kernels (26 compile at start, not 30) and the
+    list of forms awaiting stills (ADR 0353's amendment). Every hash of the older columns and
+    rings, the cannon, the lattice and the other forms is the same. Kept: the slot each held in
+    the mix of shapes, which draws nothing but times the changes to and from the columns and
+    the rings.
 16. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
    held and the camera near (Beethoven's torus, One More Time's tunnel and mirror, Breathe's
    ribbons and torus), and a takeover's haze after a burst's scatter (Archangel 2:29). Rule G
@@ -2435,9 +2436,6 @@ To decide:
   because with it off 8 of 20 seeds clump (bound 6). A give at rest (ADR 0443, unlanded on
   `worktree-agent-a5f6184f51cc20622`) reaches 5, but a blind judge took the old picture in
   all four pairs. Does the test's contrast measure ask for the picture he wants at rest?
-- The hoops' dimness on hard music: the figure is magnified 1.45 times by the lens's wander
-  and the push between cuts. Holding both for every figure read whole fixes it and changes
-  stills he passed.
 - The camera standing further back through the gather before a drop (a wall that keeps the
   eye out of a burst's scatter failed twice, `worktree-agent-a0b0b78b0d035aa17`).
 - Bonds (item 27 slice 3): long chains pulled tight across many cells, or bonds drawn as

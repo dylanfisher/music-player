@@ -396,10 +396,6 @@ package struct ShapeOrganic {
         /// light as a spread flock's (`FlockRenderer.heldOccupancy`).
         package var hardHold: Float = 0
 
-        /// The kinds whose treatment awaits the owner's stills this frame
-        /// (`ShapeOrganic.awaitingStills`), which the renderer shows untreated.
-        package var held: Set<ShapeKind> = []
-
         /// No treatment: the forms as before ADR 0276.
         package static let legacy = Frame()
     }
@@ -430,23 +426,6 @@ package struct ShapeOrganic {
     /// Off, every frame is `Frame.legacy`: for tests of what the treatment would loosen, such as
     /// how close a shape holds its particles to their places.
     var isOn = true
-    /// The field forms that await the owner's stills (ADR 0351): a look the director already
-    /// picks keeps its pick and shows as it was, its field form held back, until the owner
-    /// passes the stills and the kind leaves this set. The one place they wait.
-    static let awaitingStills: Set<ShapeKind> = [.pillars, .hoops]
-    /// Shows the forms awaiting their stills: the stills harness and the tests pin it on.
-    var showsAwaiting = false
-    /// The kinds shown untreated for now: those awaiting their stills, unless `showsAwaiting`.
-    var held: Set<ShapeKind> { showsAwaiting ? [] : Self.awaitingStills }
-
-    /// The kind the treatment draws and frames `formation` as: its field form (`asField`), or
-    /// while that awaits its stills, what it was before it had one, its own kind if it has
-    /// places and none if not (ADR 0353), so a formation with an older treatment keeps it.
-    func shownKind(_ formation: Formation) -> ShapeKind {
-        let kind = formation.shapeKind
-        guard held.contains(kind) else { return kind.asField }
-        return kind.hasPlaces ? kind : .none
-    }
     /// A view every showing takes in place of its draw, for stills of one view.
     var heldView: View?
     private var random: SeededRandom
@@ -519,7 +498,7 @@ package struct ShapeOrganic {
     mutating func draw(for formation: Formation) {
         guard let character = formation.organicCharacter else { return }
         self.character = character
-        let kind = shownKind(formation)
+        let kind = formation.shapeKind.asField
         var pick = random.next()
         view =
             heldView
@@ -614,8 +593,8 @@ package struct ShapeOrganic {
     mutating func advance(
         _ moment: Moment, formation: Formation, mix: ShapeMix? = nil
     ) -> Frame {
-        let kind = shownKind(formation)
-        let field = (mix ?? ShapeMix(formation.shapeKind)).shown(held).organicFramedWeight
+        let kind = formation.shapeKind.asField
+        let field = (mix ?? ShapeMix(formation.shapeKind)).shown().organicFramedWeight
         let holding = field > 0
         let dt = max(moment.dt, 0)
         // Untreated until a showing has drawn its values.
@@ -632,7 +611,7 @@ package struct ShapeOrganic {
         if seconds >= nextDraw, formation.organicCharacter != nil { drawValues(for: kind) }
         // How far hard music holds the field forms in the mix present (ADR 0359).
         let hardHold =
-            (mix ?? ShapeMix(formation.shapeKind)).shown(held).organicFieldWeight
+            (mix ?? ShapeMix(formation.shapeKind)).shown().organicFieldWeight
             * Self.hardHold(hardness: moment.hardness, intensity: moment.intensity)
         let narrowAim =
             kind.organicNarrowing * moment.clarity
@@ -743,7 +722,7 @@ package struct ShapeOrganic {
             size: sizeAim, formSize: framedSize,
             distance: 1 + framing * (camera.x - 1), alongAxis: framing * camera.y,
             formRadii: formRadii, follow: framing * fieldShare, turn: framing * turn,
-            hardHold: amount * hardHold, held: held)
+            hardHold: amount * hardHold)
     }
 }
 
@@ -786,7 +765,7 @@ extension ShapeKind {
     /// whole; the audio-reactive kinds take half until they are tuned.
     var organicScale: SIMD3<Float> {
         switch self {
-        case .none, .helix: SIMD3(1, 1, 1)
+        case .none, .columns, .rings, .helix: SIMD3(1, 1, 1)
         case .torusKnot: SIMD3(0.8, 0.8, 1)
         case .galaxy: SIMD3(0.6, 0.6, 0.8)
         case .sphere: SIMD3(0.5, 1, 0.6)
@@ -796,7 +775,7 @@ extension ShapeKind {
         case .nova: SIMD3(0.5, 1, 0.6)
         // The mirror's planes are surfaces, bent by their own bow (ADR 0351).
         case .mirror: SIMD3(0.5, 0.6, 0.6)
-        case .tunnel, .walls, .pillars, .hoops, .cymatics, .waveTerrain, .landscape, .attractor,
+        case .tunnel, .walls, .cymatics, .waveTerrain, .landscape, .attractor,
             .fountain,
             .subFlocks:
             SIMD3(0.5, 0.5, 0.5)
@@ -808,7 +787,7 @@ extension ShapeKind {
     package var organicField: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
-            .nova, .mirror, .walls, .pillars, .hoops:
+            .nova, .mirror, .walls:
             true
         default: false
         }
@@ -822,7 +801,7 @@ extension ShapeKind {
     var organicFramed: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .fountain, .waveTerrain,
-            .landscape, .cymatics, .subFlocks, .nova, .mirror, .walls, .pillars, .hoops:
+            .landscape, .cymatics, .subFlocks, .nova, .mirror, .walls:
             true
         default: false
         }
@@ -831,12 +810,11 @@ extension ShapeKind {
     /// Whether the treatment frames this field form whole, from outside, near the center
     /// (ADR 0302): a figure that is named by its whole, the knot's loops crossing, the
     /// strip's one twist, cymatics' nodal surfaces curving through each other (ADR 0332) or
-    /// the sub-flocks chasing round their loop (ADR 0333), the columns' pillars standing
-    /// apart in depth (ADR 0353) or the rings' hoops tilted through each other (ADR 0354), and
-    /// reads as none of them from inside or in part.
+    /// the sub-flocks chasing round their loop (ADR 0333), and reads as none of them from
+    /// inside or in part.
     var organicWhole: Bool {
         switch self {
-        case .torusKnot, .mobius, .cymatics, .subFlocks, .pillars, .hoops: true
+        case .torusKnot, .mobius, .cymatics, .subFlocks: true
         default: false
         }
     }

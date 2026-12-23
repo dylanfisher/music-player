@@ -104,7 +104,7 @@ struct Note17Stills {
     /// The rebuilt field forms against their guides (item 12, `FieldFormSight`): each on the
     /// calm track at 12 and 40 s, and on the hard one in its quiet intro at 30 s, which the
     /// hard hold covers (ADR 0359), and past its drop at 70 s.
-    static let fieldForms = [Formation.mirror, .tunnel, .columns, .rings].flatMap { formation in
+    static let fieldForms = [Formation.mirror, .tunnel].flatMap { formation in
         [("calm", calm, [12.0, 40]), ("hard", hard, [30, 70])].map { label, track, seconds in
             Shot(
                 name: "field-\(formation.rawValue)-\(label)", formation: formation, track: track,
@@ -337,7 +337,6 @@ struct Note17Stills {
             render.renderer.restingShapes.organic.heldView = view
         }
         render.renderer.restingShapes.organic.terrain.pinned = shot.pin
-        render.renderer.restingShapes.organic.showsAwaiting = true
         if Self.environment["VISUALIZER_NOTE17_UNTREATED"] != nil {
             render.renderer.restingShapes.organic.isOn = false
         }

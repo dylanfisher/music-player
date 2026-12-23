@@ -102,6 +102,30 @@ import simd
         }
     }
 
+    /// The older columns and rings hold a slot of the mix and draw nothing: in a mingle with a
+    /// shape, the shape's pull keeps its ratio of 1, where with a formation of no kind (the
+    /// lattice) it rises as the other side's share grows, and a renderer's mix has the shape
+    /// alone. Fails with their kind `.none`.
+    @Test(arguments: [Formation.columns, .rings])
+    func theOlderColumnsAndRingsHoldASlot(_ formation: Formation) {
+        func shape(_ formation: Formation) -> LookShape {
+            LookShape.of(DirectorTests.look(formation))
+        }
+        func ratio(to other: Formation) -> Float {
+            LookMingle.between(
+                shape(.torusKnot), shape(other), share: 0.5, loud: 0, turns: 0,
+                values: .panel(Self.base())
+            ).from.shapes
+        }
+        #expect(ratio(to: formation) == 1 && ratio(to: .lattice) > 1.5)
+        let mixed = shape(.torusKnot).mixed(with: shape(formation), 0.5).shapes
+        for fields in [true, false] {
+            let shown = mixed.shown(fields: fields)
+            #expect(shown.first.kind == .torusKnot && shown.second.weight == 0)
+            #expect(shape(formation).shapes.shown(fields: fields) == ShapeMix())
+        }
+    }
+
     /// Between two shapes, the new look's shape code is the one its slot is drawn with, with
     /// the variant the director drew, so the shader finds the slot and gives each particle its
     /// side's shape instead of the wipe.

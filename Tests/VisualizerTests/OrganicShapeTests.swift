@@ -59,67 +59,10 @@ import simd
         #expect(pipelines.steer(for: step) === pipelines.pinnedSteerPipeline(.walls))
     }
 
-    /// The old formation and the lane of `u.form` its pull rides in, for the columns' pillars
-    /// and the rings' hoops.
-    static func lane(_ formation: Formation, _ form: SIMD4<Float>) -> Float {
-        formation == .columns ? form.w : form.z
-    }
-
-    /// Under the treatment the columns are their pillars (ADR 0353) and the rings their hoops
-    /// (ADR 0354): the steer pass takes the field form's kind on the rebuilt forms' kernel
-    /// pinned to it (ADR 0363), and the old pull gives way to it by as far as the treatment
-    /// frames it. Fails if the renderer drops the kind under the treatment or keeps the old
-    /// pull whole.
-    @Test(arguments: [(Formation.columns, ShapeKind.pillars), (.rings, .hoops)])
-    func theColumnsAndRingsGiveWayToTheirFields(_ formation: Formation, _ kind: ShapeKind) throws {
-        let made = try [true, false].map {
-            try FlockShapeTests.live(formation, frames: 240, particles: 4_096, organic: $0)
-        }
-        let steps = try made.map { try #require($0.lastStep) }
-        let (field, old) = (
-            Self.lane(formation, steps[0].form), Self.lane(formation, steps[1].form)
-        )
-        #expect(steps[0].organicA.x > 0)
-        #expect(steps[0].shapeKinds.x == Float(kind.rawValue))
-        #expect(old > 0)
-        #expect(field < 0.25 * old, "\(formation): \(field)")
-        let pipelines = try FlockPipelines.forDevice(made[0].device)
-        #expect(pipelines.steer(for: steps[0]) === pipelines.pinnedSteerPipeline(kind))
-    }
-
-    /// With the field form's prominence at 0, or while it awaits the owner's stills, the
-    /// columns and the rings are the old ones to the bit (ADR 0353, 0354): the renderer drops
-    /// the pillars' or hoops' kind, which has no places, so the steer pass sees no shape, the
-    /// old pull is whole, and the field form's proportions reach nothing it draws, with the
-    /// older treatment off or on (on, the pinned proportions reach the uniforms, as they did
-    /// before the field forms, and no guide reads them). Fails if the kind or its proportions
-    /// reach the kernel untreated or while the field form waits.
-    @Test(arguments: [Formation.columns, .rings], [false, true])
-    func columnsAndRingsWithNoFieldAreTheOldOnes(_ formation: Formation, _ treated: Bool) throws {
-        let made = try [1.0, 0].map { value in
-            try FlockShapeTests.live(formation, frames: 120, particles: Self.particles) {
-                $0.restingShapes.organic.isOn = treated
-                $0.restingShapes.organic.proportions.pinned = .init(ring: 1.3, girth: 1.3)
-                $0.tuning[.shapeProportions] = value
-            }
-        }
-        let steps = try made.map { try #require($0.lastStep) }
-        #expect((steps[0].organicA.x > 0) == treated)
-        for step in steps {
-            #expect(step.shapeKinds == .zero && step.shapeWeights.x == 0)
-            #expect(treated || step.shapeForm == .zero)
-            #expect(step.form == steps[1].form)
-        }
-        #expect(Self.lane(formation, steps[1].form) > 0)
-        #expect(try made[0].readPositions() == made[1].readPositions())
-        #expect(try made[0].readVelocities() == made[1].readVelocities())
-        #expect(try made[0].readLights() == made[1].readLights())
-    }
-
     /// A field form under the treatment keeps every particle somewhere.
     @Test(arguments: [
         Formation.helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
-        .nova, .mirror, .tunnel, .columns, .rings,
+        .nova, .mirror, .tunnel,
     ])
     func aFieldFormDrawsFinite(_ formation: Formation) throws {
         let made = try FlockShapeTests.live(
@@ -135,9 +78,7 @@ import simd
     /// (a product on the CPU, within 1e-6), 0 at the lever's 0, and the flock stands elsewhere
     /// at the lever's 1 than at its 0. Fails if the uniform drops the lever or the shape's guide
     /// ignores it.
-    @Test(arguments: [
-        Formation.torusKnot, .mobius, .cymatics, .subFlocks, .mirror, .tunnel, .columns, .rings,
-    ])
+    @Test(arguments: [Formation.torusKnot, .mobius, .cymatics, .subFlocks, .mirror, .tunnel])
     func aShowingsProportionsReachTheKernel(_ formation: Formation) throws {
         let made = try [0, 0.37, 1].map { lever in
             try FlockShapeTests.live(formation, frames: 120, particles: 4_096, organic: true) {
@@ -259,17 +200,17 @@ import simd
 
     /// The older formations draw bit for bit the same with the treatment on or off: untuned,
     /// it loosened them past their own tests, and run only with the shapes' kernel it switched
-    /// in a frame as a shape of the library came or went. The columns' pillars and the rings'
-    /// hoops (ADR 0353, 0354), which replace them under the treatment, are held back as while
-    /// they await their stills: this is the older treatment alone.
+    /// in a frame as a shape of the library came or went. The columns' and the rings' slot in
+    /// the mix reaches no kernel.
     @Test(arguments: [Formation.sheets, .lattice, .rings, .columns])
     func anOlderFormationIsTheSameOnOrOff(_ formation: Formation) throws {
         let on = try FlockShapeTests.live(
-            formation, frames: 240, particles: Self.particles, organic: true
-        ) { $0.restingShapes.organic.showsAwaiting = false }
+            formation, frames: 240, particles: Self.particles, organic: true)
         let off = try FlockShapeTests.live(
             formation, frames: 240, particles: Self.particles, organic: false)
-        #expect(try #require(on.lastStep).organicA.x > 0)
+        let step = try #require(on.lastStep)
+        #expect(step.organicA.x > 0)
+        #expect(step.shapeKinds == .zero && step.shapeWeights.x == 0)
         #expect(try on.readPositions() == off.readPositions())
     }
 
@@ -734,8 +675,10 @@ import simd
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1024)
         let pipelines = try FlockPipelines.forDevice(made.device)
         let base = made.makeUniforms(.untapped, dt: 1 / 60, headroom: 1, width: 64, height: 64)
-        for first in ShapeKind.allCases where first != .none {
-            for second in ShapeKind.allCases {
+        // The older columns and rings never reach the uniforms.
+        let kinds = ShapeKind.allCases.filter { ![.columns, .rings].contains($0) }
+        for first in kinds where first != .none {
+            for second in kinds {
                 for prominence: Float in [0, 0.5] {
                     var u = base
                     u.shapeWeights = SIMD4(1, second == .none ? 0 : 0.5, 1, 1)
@@ -763,13 +706,10 @@ import simd
                                     : pipelines.fieldOnlySteerPipeline
                     let landscape = [first, second].allSatisfy { $0 == .landscape || $0 == .none }
                     let rebuilt =
-                        field
-                        && [first, second].contains {
-                            [.mirror, .walls, .pillars, .hoops].contains($0)
-                        }
+                        field && [first, second].contains { [.mirror, .walls].contains($0) }
                     // Alone, with no audio-reactive kind or shape of places beside it, on the
                     // kernel pinned to it (ADR 0363).
-                    let pinned = [ShapeKind.mirror, .walls, .pillars, .hoops].first {
+                    let pinned = [ShapeKind.mirror, .walls].first {
                         rebuilt && !music && !places && alone($0)
                     }
                     let expected =
@@ -939,15 +879,14 @@ import simd
         try Self.expectStepAlike(made)
     }
 
-    /// The mirror's planes, the tunnel's walls, the columns' pillars and the rings' hoops alone
-    /// step on the rebuilt forms' kernel pinned to their guide as on the one with every guide,
-    /// from the same particles, to the sphere's fade step (ADR 0363): with the other guides,
-    /// the audio-reactive kinds' code and the places' compiled out the compiler orders their
-    /// arithmetic otherwise, as it does the sphere's. Measured one step at 4,096 on an M5 Max:
-    /// positions 6.1e-8, 8.9e-8, 3.7e-9 and 1.5e-8, velocities 3.7e-6, 4.9e-6, 6.0e-8 and
-    /// 1.2e-7, lights 9.8e-4, 3.1e-5, 0 and 0, mirror, walls, pillars and hoops. The mirror and
-    /// the walls each pinned to the other's guide fail it.
-    @Test(arguments: [Formation.mirror, .tunnel, .columns, .rings])
+    /// The mirror's planes and the tunnel's walls alone step on the rebuilt forms' kernel
+    /// pinned to their guide as on the one with every guide, from the same particles, to the
+    /// sphere's fade step (ADR 0363): with the other guide, the audio-reactive kinds' code and
+    /// the places' compiled out the compiler orders their arithmetic otherwise, as it does the
+    /// sphere's. Measured one step at 4,096 on an M5 Max: positions 6.1e-8 and 8.9e-8,
+    /// velocities 3.7e-6 and 4.9e-6, lights 9.8e-4 and 3.1e-5, mirror and walls. Each pinned to
+    /// the other's guide fails it.
+    @Test(arguments: [Formation.mirror, .tunnel])
     func aPinnedKernelStepsAsTheRebuiltOne(_ formation: Formation) throws {
         let form = Self.pinnedForm(formation)
         let made = try (0..<2).map { _ in
@@ -971,7 +910,7 @@ import simd
         #expect(lights <= Self.lightRounding, "\(apart)")
     }
 
-    /// A lone mirror, tunnel, columns and rings over loud music step on the kernel pinned to
+    /// A lone mirror and a lone tunnel over loud music step on the kernel pinned to
     /// their guide as on the rebuilt forms' kernel with every guide, to the same bound as
     /// `aPinnedKernelStepsAsTheRebuiltOne` (ADR 0363), so no audio-driven term is missing
     /// from the pinned one: hard techno's live features with the panel at its defaults (the
@@ -979,14 +918,13 @@ import simd
     /// snare's shear, the hat's jolt, the build's rise and the drop's throw set on, which the
     /// director's score would. The lights to one unit in their last place (`lightPlaces`). The
     /// breath compiled out of the pinned kernels alone fails it.
-    @Test(arguments: [Formation.mirror, .tunnel, .columns, .rings])
+    @Test(arguments: [Formation.mirror, .tunnel])
     func aPinnedKernelStepsLoudMusicAsTheRebuiltOne(_ formation: Formation) throws {
         let form = Self.pinnedForm(formation)
         let source = OrganicStills.source("hard")
         let made = try (0..<2).map { _ in
             let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4_096)
             made.restingShapes.organic.isOn = true
-            made.restingShapes.organic.showsAwaiting = true
             made.tuning[.director] = 0
             // The bound was measured on the view before ADR 0446's glide, and the claim is about
             // the kernels' terms, not the camera: with the glide the kernels' known float
@@ -1046,12 +984,7 @@ import simd
     /// The field form a formation shows alone under the treatment, on the kernel pinned to it
     /// (ADR 0363).
     static func pinnedForm(_ formation: Formation) -> ShapeKind {
-        switch formation {
-        case .mirror: .mirror
-        case .tunnel: .walls
-        case .columns: .pillars
-        default: .hoops
-        }
+        formation == .mirror ? .mirror : .walls
     }
 
     /// The largest difference between `a`'s and `b`'s lights, element by element, in units in

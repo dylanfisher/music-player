@@ -45,14 +45,6 @@ package struct CameraFraming: Equatable {
     /// axis, looking down the tube at an angle, never along it.
     static let walls = CameraFraming(axisAlignment: 0.8, axisAngle: 0.9)
 
-    /// The columns' pillars' framing under the organic treatment (ADR 0353): 1.1 rad off their
-    /// length, seeing them stand in depth from a little above, never down them.
-    static let pillars = CameraFraming(axisAlignment: 0.8, axisAngle: 1.1)
-
-    /// The rings' hoops' framing under the organic treatment (ADR 0354): 0.7 rad off the axis,
-    /// so the hoops' tilts part in depth and none is seen as a stack round it.
-    static let hoops = CameraFraming(axisAlignment: 0.8, axisAngle: 0.7)
-
     /// The camera's distance from the flock's center with a field form shown (ADR 0276):
     /// `follow` of the way from the look's distance `look` to `radii` of the form's radius
     /// `formRadius`. A form's views are set in its own radii, so a larger form is seen from as
@@ -73,20 +65,17 @@ package struct CameraFraming: Equatable {
     /// The framing the camera takes: the formation's, as far as a calm haze's `formationPull`
     /// keeps the shape; then the fountain's jets, as far as the fountain shows, whatever the
     /// haze, since jets seen down their axis read as a dot; then a rebuilt form's, as far as
-    /// the treatment frames it and it isn't awaiting its stills; then down a field form's axis
-    /// as far as its view looks along it.
+    /// the treatment frames it; then down a field form's axis as far as its view looks along it.
     package static func active(
         shape: LookShape, formationPull: Float, organic: ShapeOrganic.Frame
     ) -> CameraFraming {
         func framed(_ kind: ShapeKind) -> Float {
-            organic.held.contains(kind) ? 0 : organic.follow * shape.shapes.weight(of: kind)
+            organic.follow * shape.shapes.weight(of: kind)
         }
         return neutral.mixed(with: shape.framing, min(max(formationPull, 0), 1))
             .mixed(with: Self.jets, shape.shapes.weight(of: .fountain))
             .mixed(with: Self.planes, framed(.mirror))
             .mixed(with: Self.walls, framed(.tunnel))
-            .mixed(with: Self.pillars, framed(.pillars))
-            .mixed(with: Self.hoops, framed(.hoops))
             .mixed(with: downTheAxis, organic.alongAxis)
     }
 
@@ -419,13 +408,13 @@ extension Formation {
                 ShapeView(offAxis: 0.75, side: .pi, distance: 1.3),
             ]
         case .rings:
-            // Its old framing's, orbiting down its axis, and its hoops' off it (ADR 0354).
+            // Its framing's, orbiting down its axis, and one off it.
             [
                 ShapeView(offAxis: 0, distance: 1.05, orbits: true),
                 ShapeView(offAxis: 0.7, side: .pi / 2, distance: 1.1),
             ]
         case .columns:
-            // Its old framing's, orbiting down its length, and its pillars' off it (ADR 0353).
+            // Its framing's, orbiting down its length, and one off it.
             [
                 ShapeView(offAxis: 0, distance: 1.08, orbits: true),
                 ShapeView(offAxis: 0.75, side: .pi / 2, distance: 1.1),
