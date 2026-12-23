@@ -692,6 +692,8 @@ import simd
             made.tuning[.director] = 1
             made.tuning[.snareTwist] = strength
             made.tuning[.slowBody] = slow
+            // A snare heard also raises the kick by the drums' floor, throw or none.
+            made.tuning[.drumPresence] = 0
             var (first, twist): (Int?, Float) = (nil, 0)
             let commands = try #require(made.makeCommandBuffer())
             for frame in 0..<(frames ?? 1200) {

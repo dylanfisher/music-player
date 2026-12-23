@@ -22,6 +22,8 @@ import simd
         }
         (made.halfSteer.least, made.halfSteer.isOff) = (1, way != .halves)
         made.follow(track: VisualizedTrack(title: "Hard", artist: nil, genre: "Techno"), seed: 7)
+        // The music's own kicks throw the pockets about, more so by the drums' floor.
+        made.tuning[.drumPresence] = 0
         if way == .wide { (made.canvas.compilesNow, made.drawnSize) = (true, (5120, 1498)) }
         return made
     }

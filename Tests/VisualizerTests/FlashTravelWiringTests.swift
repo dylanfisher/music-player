@@ -29,6 +29,8 @@ import simd
         // thin it, so the flash reaches fewer particles than the lever alone gives.
         made.tuning[.edgePatches] = 0
         made.tuning[.escapeStrands] = 0
+        // The drums' floor makes every kick larger, which loosens the body the same way.
+        made.tuning[.drumPresence] = 0
         made.swarmGrid.flash.flashes = seed
         var kick: Int?
         var lanes: [SIMD4<Float>] = []
