@@ -1410,6 +1410,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      held them; it now turns with the music and the flow tears it into strands. Unjudged on the
      owner's tracks.
    - **Close, dense knots that look enlarged** (Windowlicker 4:42).
+     Built, 2026-12-22 (ADR 0434's amendment), judged on stills only: a sharp particle's streak
+     grew to 20 to 40 pixels close up, and now shortens nearer than 1.2.
 4s. **The song map takes over a minute in a development build** (the owner, 2026-12-22: "recently it
    was loading in much faster time"). Cause found, not built. `scripts/dev` runs a debug build,
    and the analysis is far slower without the optimizer. Two maps in the app's log that evening:

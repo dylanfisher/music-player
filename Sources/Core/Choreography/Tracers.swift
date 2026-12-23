@@ -19,6 +19,10 @@ package enum Tracers {
     static let paceSteeper: Float = 0.5
     /// The frames of motion a particle that isn't a tracer draws its streak over at most.
     package static let sharpFrames: Float = 0.5
+    /// How near the eye that streak starts to shorten, by the square of the distance over
+    /// this: at half a frame a point far off is a dash of tens of pixels close up, and a dense
+    /// knot's dashes run together into thick strokes.
+    package static let sharpFrom: Float = 1.2
     /// How many times longer a tracer's streak is than the directed length, and how many
     /// times its light its line carries, so a tracer reads as a thin line over the body.
     package static let longer: Float = 3

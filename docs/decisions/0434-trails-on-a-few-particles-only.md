@@ -136,3 +136,15 @@ the tracers twice as long and four times as bright was within these (hard 6.29, 
   tracers are many lines at the body's dim edge; the tracers' length and light; whether the
   slow trails on calm music should keep their old share; and whether the tracer palette's
   hot particles should all streak again, since only its tracers do now.
+
+## Amended 2026-12-22: a sharp particle stays a point close up
+
+The owner on Windowlicker 4:42, the camera at 0.45: a dense knot "starts to look pixelated (like
+we enlarged the image, rather than made the big particles out of smaller ones)". Half a frame of
+motion is a time, so on the screen it grows as the camera nears: at 3456 by 2234 each of the
+"sharp" particles drew a dash of 20 to 40 pixels, combed one way and run together. **Nearer than
+1.2 the streak now shortens by the square of the distance** (`Tracers.sharpFrom`, a guess), so a
+near knot is points with a few thin tracers through it. A line's light is divided by the pixels it
+lights, so the total stays (3.7% apart in `TracerTests`). Past 1.2, for a tracer and at Tracers 1,
+nothing changes. No lever: it is a fault. A frame at 0.45 of 2M particles took 3.0 ms on the
+primary Mac against 6.0, one run each.

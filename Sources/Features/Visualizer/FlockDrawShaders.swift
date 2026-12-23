@@ -114,9 +114,9 @@ extension FlockShaders {
             Streak out;
             float4 stored = positions[id];
             float4 velocity = velocities[id];
-            StreakScale scale = streakScale(lights[id].rgb, stored.w, u);
-            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u, scale.frames);
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
+            StreakScale scale = streakScale(lights[id].rgb, stored.w, head.w, u);
+            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u, scale.frames);
             float4 tail = u.viewProjection * float4(back, 1.0);
             // A streak with one end behind the eye is clipped to `nearW`, so the tiles and the
             // lines agree. Clip coordinates are linear in the world's, so the same fraction

@@ -16,13 +16,15 @@ enum FlockTracerShaders {
         // What a particle's streak's frames are multiplied by, and its line's light: a
         // tracer's streak is the directed one, the tracer palette's lengthening (ADR 0248) on
         // it, times `u.tracers.z`, its light `u.tracers.w` times its own; the rest's streak
-        // spans no more than `u.tracers.y` frames, so a fast particle draws sharp.
+        // spans no more than `u.tracers.y` frames, so a fast particle draws sharp, and less
+        // near the eye, `depth` its distance (clip w), so a near one still draws as a point.
         struct StreakScale {
             float frames;
             float light;
         };
 
-        static StreakScale streakScale(half3 light, float number, constant FlockUniforms &u) {
+        static StreakScale streakScale(half3 light, float number, float depth,
+                                       constant FlockUniforms &u) {
             StreakScale out;
             out.frames = tracerLonger(light, number, u);
             out.light = 1.0;
@@ -31,7 +33,8 @@ enum FlockTracerShaders {
                 out.frames *= u.tracers.z;
                 out.light = u.tracers.w;
             } else {
-                out.frames = min(1.0, u.tracers.y / max(u.look.y, 1e-6));
+                float near = saturate(depth * \(1 / Tracers.sharpFrom));
+                out.frames = min(1.0, u.tracers.y / max(u.look.y, 1e-6)) * near * near;
             }
             return out;
         }

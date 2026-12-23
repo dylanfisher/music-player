@@ -20,8 +20,10 @@ import Testing
 
     /// 20,000 particles of a loud flock with the director off, their lines from one pixel to
     /// tens, dim, drawn at Tracers `tracers` for 20 frames with the same seed; `rasterizes` false
-    /// takes the drawn lines Intel GPUs get.
-    static func drawn(tracers: Double, rasterizes: Bool) throws -> Drawn {
+    /// takes the drawn lines Intel GPUs get. From `pose`, or the camera's own.
+    static func drawn(
+        tracers: Double, rasterizes: Bool, from pose: CameraRig.Pose? = nil
+    ) throws -> Drawn {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 20_000)
         renderer.rasterizes = renderer.rasterizes && rasterizes
@@ -30,6 +32,7 @@ import Testing
         renderer.tuning[.trails] = 0
         renderer.tuning[.slowTrails] = 0
         renderer.tuning[.tracers] = tracers
+        renderer.pinnedPose = pose
         // Dim, so the frame's light stays under the tone curve's knee and adds as drawn.
         renderer.tuning[.brightness] = Tune.brightness.range.lowerBound
         let target = try renderer.makeTarget(width: 1280, height: 720)
@@ -90,6 +93,69 @@ import Testing
             #expect(abs(added / asked - 1) < 0.25, "\(added) added, \(asked) asked, \(few)")
         }
         #expect(took < Self.ceiling, "took \(took)")
+    }
+
+    /// A sharp particle draws as a point close up too, where half a frame of its motion spans
+    /// tens of pixels: from 0.45 its streak is under two fifths as long on the screen as from
+    /// `Tracers.sharpFrom`, past which it is as it was, and a tracer's is the same at any
+    /// distance. Fails if the streak's length on the screen grows as the particle comes nearer.
+    @Test func aNearSharpParticleDrawsShort() throws {
+        let harness = try SwarmHarness()
+        let probe = """
+            kernel void probeStreakScale(constant FlockUniforms &u [[buffer(0)]],
+                                         constant float2 *asked [[buffer(1)]],
+                                         device float *out [[buffer(2)]],
+                                         uint id [[thread_position_in_grid]]) {
+                out[id] = streakScale(half3(0.5h), asked[id].x, asked[id].y, u).frames;
+            }
+            """
+        let library = try harness.device.makeLibrary(
+            source: FlockShaders.source + probe,
+            options: FlockPipelines.compileOptions(accents: false))
+        /// The frames each of 1,000 particles' streaks span, `depth` from the eye.
+        func frames(_ share: Float, _ depth: Float) throws -> [Float] {
+            var uniforms = harness.uniforms()
+            uniforms.look.y = 2
+            uniforms.tracers = FlockTracerShaders.uniform(share: share)
+            let asked = try harness.buffer((0..<1000).map { SIMD2(Float($0) / 1000, depth) })
+            let out = try harness.buffer([Float](repeating: 0, count: 1000))
+            let pipeline = try harness.device.makeComputePipelineState(
+                function: FlockRenderer.function("probeStreakScale", in: library))
+            let commands = try #require(harness.queue.makeCommandBuffer())
+            let encoder = try #require(commands.makeComputeCommandEncoder())
+            encoder.setComputePipelineState(pipeline)
+            encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            encoder.setBuffer(asked, offset: 0, index: 1)
+            encoder.setBuffer(out, offset: 0, index: 2)
+            encoder.dispatchThreads(
+                MTLSize(width: 1000, height: 1, depth: 1),
+                threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
+            encoder.endEncoding()
+            commands.commit()
+            commands.waitUntilCompleted()
+            return Array(
+                UnsafeBufferPointer(
+                    start: out.contents().bindMemory(to: Float.self, capacity: 1000), count: 1000))
+        }
+        let (near, from, far) = (Float(0.45), Tracers.sharpFrom, Float(3))
+        let (close, edge) = (try frames(0, near), try frames(0, from))
+        #expect(edge == (try frames(0, far)) && edge.allSatisfy { $0 == Tracers.sharpFrames / 2 })
+        // On the screen a length goes as one over the distance.
+        #expect(zip(close, edge).allSatisfy { $0 / near < 0.4 * $1 / from }, "\(close[0])")
+        #expect(try frames(1, near) == frames(1, far))
+        let mixed = (try frames(0.5, near), try frames(0.5, far))
+        #expect(zip(mixed.0, mixed.1).filter { $0 == $1 }.count > 400)
+    }
+
+    /// From close up, sharp particles hold the light their streaks would. Fails if shortening
+    /// a near streak adds or loses light.
+    @Test func aNearSharpFlockKeepsItsLight() throws {
+        let pose = ChainStrips.pose(at: 0.9, from: .zero)
+        let every = try Self.drawn(tracers: 1, rasterizes: true, from: pose)
+        let none = try Self.drawn(tracers: 0, rasterizes: true, from: pose)
+        print("near: \(none) sharp, \(every) with every particle a tracer")
+        #expect(Float(none.lit) < 0.5 * Float(every.lit), "\(none) against \(every)")
+        #expect(abs(none.light / every.light - 1) < 0.05, "\(none) against \(every)")
     }
 
     /// A tracer showing's tint (ADR 0500) colors the tracers' lines: 20,000 particles with
