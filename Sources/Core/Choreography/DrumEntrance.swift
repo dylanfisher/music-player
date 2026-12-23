@@ -17,14 +17,17 @@ import Analysis
 /// read at half time halves the bars, and on hard music with drops; always under a whole drop's,
 /// and never within `apartBars` of the last. With the map it is read from the drums' courses
 /// when the plan is laid; with none, or a map without them, it is heard, some beats late. No
-/// burst and no camera move of its own. Under Entrance Answer; at 0 nothing changes. Values in,
+/// burst and no camera move of its own. It carries the answer to the music coming back after a
+/// breakdown too (`Comeback`). Under Entrance Answer; at 0 nothing changes. Values in,
 /// values out.
 struct DrumEntrance {
-    /// The kit coming in: its beat, and the bars and seconds it was away.
+    /// The kit coming in: its beat, and the bars and seconds it was away; or the music coming
+    /// back after a breakdown, `comeback`, with no bars away where no kit comes in with it.
     struct Entrance: Equatable {
         var seconds: Double
         var away: Float
         var awaySeconds: Float
+        var comeback: Comeback? = nil
 
         /// 0 to 1 from the shortest absence to a whole one's, by the bars or the seconds,
         /// whichever says it was longer.
@@ -35,8 +38,8 @@ struct DrumEntrance {
             return max(share(away, longBars), share(awaySeconds, longSeconds))
         }
 
-        /// 0 to 1, larger the longer it was away.
-        var size: Float { leastSize + (1 - leastSize) * long }
+        /// 0 to 1, larger the longer it was away; 0 with no kit.
+        var size: Float { away > 0 ? leastSize + (1 - leastSize) * long : 0 }
     }
 
     /// The bars the kit must have been away; or, for a tempo read at half time, so many fewer
@@ -98,15 +101,26 @@ struct DrumEntrance {
     /// The entrance the map's position crossed this step; whether its plan has the drums'
     /// courses; and whether the look waits for an entrance that will change it.
     private(set) var crossing: Entrance?
+    /// The entrance to answer: the one crossed, and for a beat a comeback the director was
+    /// idle at, whose music is still to sound.
+    private(set) var due: Entrance?
+    private var lateBeats: Float = 0
     private(set) var isPlanned = false
     private(set) var holdsLook = false
     /// The section whose look came due while the look waited, which the entrance changes to.
     var owed: Int?
-    /// The throw the last entrance let go, 0 to 1, and whether it did this step.
+    /// The size of the last entrance, a kit's its throw, 0 to 1, and whether it did this step.
     private(set) var thrownSize: Float = 0
     private(set) var struck = false
     /// How far the body is drawn in before an entrance, 0 to 1, eased.
     private(set) var lead = Director.Eased(0)
+    /// How far into its build a coming comeback is, up to its size times
+    /// `SongPlan.lesserSize`, which the director's build follows as it does a drop's.
+    private(set) var gathering: Float = 0
+    /// Whether the last answer was a comeback's, and how firmly it holds the edge: a kit whole,
+    /// a comeback less on calm music.
+    private var isBack = false
+    private var firmness: Float = 1
 
     // Heard, in bars: since the last kick and other drum, without the kit, and without it when
     // it seemed to start, with the bars since.
@@ -122,7 +136,7 @@ struct DrumEntrance {
     var edge: Float {
         guard since < Self.edgeBars + Self.edgeOutBars else { return 0 }
         let bar = Float(Director.barBeats)
-        return TrackCharacter.smooth(since * bar, 0...Self.edgeInBeats)
+        return firmness * TrackCharacter.smooth(since * bar, 0...Self.edgeInBeats)
             * (1
                 - TrackCharacter.smooth(
                     since, Self.edgeBars...(Self.edgeBars + Self.edgeOutBars)))
@@ -132,6 +146,9 @@ struct DrumEntrance {
     var full: Float {
         1 - TrackCharacter.smooth(since, Self.fullBars...(Self.fullBars + Self.fullOutBars))
     }
+
+    /// Whether a comeback let go within the bar, and the build before it with it.
+    var letsGo: Bool { isBack && since < 1 }
 
     /// Whether the entrance's flash is still the first kick's.
     var flashes: Bool { since * Float(Director.barBeats) < Self.flashBeats }
@@ -211,24 +228,34 @@ struct DrumEntrance {
         return entrances.first { $0.seconds > last && $0.seconds <= position }
     }
 
-    /// Follows the map's `position`, nil with none, among `entrances`, nil with no courses of
-    /// the drums, at beats `beat` seconds long: which it crossed, how far the body draws in for
-    /// the next, whole at `most`, and whether the look waits for the next, which `changes`
-    /// says of one. With no lever, `isOn` false, nothing is drawn in and nothing waits.
+    /// Follows the map's `position`, nil with none, among `entrances`, whose kits `isMapped`
+    /// says the drums' courses gave, at beats `beat` seconds long: which it crossed, how far the
+    /// body draws in for the next, whole at `most`, or for a comeback over `buildBeats` as for
+    /// a drop, and whether the look waits for the next, which `changes` says of one. At a
+    /// `lever` of 0 nothing is drawn in and nothing waits.
     mutating func follow(
-        _ entrances: [Entrance]?, at position: Double?, isOn: Bool, most: Float, beat: Float,
-        dt: Float, changes: (Entrance) -> Bool
+        _ entrances: [Entrance], isMapped: Bool, at position: Double?, lever: Float, most: Float,
+        buildBeats: Float, beat: Float, dt: Float, changes: (Entrance) -> Bool
     ) {
-        if let last, position.map({ abs($0 - last) > SongPlan.jumpSeconds }) ?? true { owed = nil }
-        isPlanned = position != nil && entrances != nil
-        crossing = crossed(entrances ?? [], at: position)
+        if let last, position.map({ abs($0 - last) > SongPlan.jumpSeconds }) ?? true {
+            (owed, due) = (nil, nil)
+        }
+        isPlanned = position != nil && isMapped
+        crossing = crossed(entrances, at: position)
+        lateBeats = crossing == nil ? lateBeats + dt / beat : 0
+        if crossing != nil || due?.comeback == nil || lateBeats > 1 { due = crossing }
         struck = false
-        (holdsLook, lead.target) = (false, 0)
-        let next = position.flatMap { at in entrances?.first { $0.seconds > at } }
-        if isOn, isFree, let position, let coming = crossing ?? next {
+        (holdsLook, lead.target, gathering) = (false, 0, 0)
+        let next = position.flatMap { at in entrances.first { $0.seconds > at } }
+        if lever > 0, let position, let coming = crossing ?? next,
+            isFree || coming.comeback != nil
+        {
             let beats = Float(coming.seconds - position) / beat
             holdsLook = beats <= Self.clearBeats && changes(coming)
-            if crossing == nil, beats < Self.leadBeats {
+            if let back = coming.comeback {
+                let into = min(max(1 - beats / buildBeats, 0), 1)
+                gathering = crossing == nil ? lever * SongPlan.lesserSize * back.size * into : 0
+            } else if crossing == nil, beats < Self.leadBeats {
                 let into = TrackCharacter.smooth(Self.leadBeats - beats, 0...Self.leadBeats)
                 lead.target = most * coming.size * into
             }
@@ -292,10 +319,11 @@ struct DrumEntrance {
     /// Whether an entrance may start: `apartBars` after the last.
     var isFree: Bool { since >= Self.apartBars }
 
-    /// Lets go an entrance that throws `size`.
-    mutating func start(throwing size: Float) {
-        thrown.start(gathered: size)
-        (since, thrownSize, struck) = (0, size, true)
+    /// Lets go an entrance of `size` that throws `gathered`, or as much where nil.
+    mutating func start(size: Float, throwing gathered: Float? = nil, firmness: Float = 1) {
+        thrown.start(gathered: gathered ?? size)
+        (since, thrownSize, struck, due) = (0, size, true, nil)
+        (isBack, self.firmness) = (gathered != nil, firmness)
     }
 
     /// Moves on `dt` and returns the throw now, 0 to the last's size.
@@ -314,10 +342,13 @@ extension Director {
         let span = Double(DrumEntrance.clearBeats * beat)
         let bar = Double(Float(Self.barBeats) * beat)
         entranceAnswer.kit.follow(
-            plan?.kits, at: position, isOn: base.float(.entranceAnswer) > 0,
-            most: DrumEntrance.most(character.traits), beat: beat, dt: dt
-        ) { [plan] entrance in
-            entrance.long >= DrumEntrance.lookLong
+            plan?.entering ?? [], isMapped: plan?.kits != nil, at: position,
+            lever: base.float(.entranceAnswer), most: DrumEntrance.most(character.traits),
+            buildBeats: max(base.float(.planLead), 1), beat: beat, dt: dt
+        ) { [plan, calm = character.traits.calm] entrance in
+            // Calm music's look changes slowly, with its section.
+            if entrance.comeback != nil { return calm < LookDirector.calmLooks }
+            return entrance.long >= DrumEntrance.lookLong
                 || plan?.sectionLook(from: entrance.seconds - span, to: entrance.seconds + bar)
                     != nil
         }
@@ -336,18 +367,26 @@ extension Director {
             dt: isIdle ? 0 : dt)
         let lever = base.float(.entranceAnswer)
         let kit = entranceAnswer.kit
-        if lever > 0, let entered = kit.isPlanned ? kit.crossing : heard, kit.isFree, !isIdle,
-            !holdsCadence(direction)
+        if lever > 0, let entered = kit.due, let back = entered.comeback, !isIdle,
+            !(direction.burst > 0 || direction.comet > 0),
+            sinceBurst >= CameraCuts.afterBurstBeats * beat
+        {
+            // The build this ends is the comeback's own, so it doesn't hold it as the cadence's.
+            answerComeback(back, entered, &direction, base)
+        } else if lever > 0, let entered = kit.isPlanned ? kit.crossing : heard,
+            entered.comeback == nil, kit.isFree, !isIdle, !holdsCadence(direction)
         {
             let size = DrumEntrance.most(character.traits) * entered.size
-            entranceAnswer.kit.start(throwing: size)
+            entranceAnswer.kit.start(size: size)
             swellAim = max(swellAim, lever * size * base.float(.arrivalSwell))
             let changes = changeForDrums(entered, base: base)
             note(
                 String(
                     format: "drums in after %.0f bars, %.0f s, throw %.2f%@", entered.away,
                     entered.awaySeconds, size, changes ? ", a new look" : ""))
-        } else if let owed = kit.owed, kit.crossing != nil || !kit.holdsLook {
+        } else if let owed = kit.owed, !(isIdle && kit.due?.comeback != nil),
+            kit.crossing != nil || !kit.holdsLook
+        {
             // The entrance the section's look waited for didn't answer.
             changeOwed(owed, over: 2 * Float(Self.barBeats) * beat, base: base, quick: false)
         }
@@ -355,6 +394,27 @@ extension Director {
         guard whole > 0 else { return }
         direction.kick = max(
             direction.kick, whole * DrumEntrance.kickFloor * entranceAnswer.kit.thrownSize)
+    }
+
+    /// Answers the music coming back, `back`, with the drums of `entered` where they come in
+    /// with it (`Comeback`): the larger of the two lets the body out and sizes the flash.
+    private mutating func answerComeback(
+        _ back: Comeback, _ entered: DrumEntrance.Entrance, _ direction: inout Direction,
+        _ base: TuningValues
+    ) {
+        let lever = base.float(.entranceAnswer)
+        let kit = DrumEntrance.most(character.traits) * entered.size
+        let thrown = max(Comeback.letOut * max(wound.value, release.held), kit)
+        entranceAnswer.kit.start(
+            size: max(back.size, kit), throwing: thrown, firmness: 1 - shown.calm)
+        swellAim = max(swellAim, lever * back.size * base.float(.arrivalSwell))
+        let changes =
+            character.traits.calm < LookDirector.calmLooks && changeForDrums(entered, base: base)
+        burstBack(back, &direction, lever: lever)
+        note(
+            String(
+                format: "back after a breakdown, size %.2f, throw %.2f%@", back.size, thrown,
+                changes ? ", a new look" : ""))
     }
 
     /// The change of look on the drums' beat: the look of the section whose change waited for
@@ -366,14 +426,15 @@ extension Director {
         let beat = clock.beatSeconds
         let seconds = DrumEntrance.lookBeats * beat
         let coming =
-            entranceAnswer.kit.isPlanned
+            entranceAnswer.kit.isPlanned || entered.comeback != nil
             ? plan?.sectionLook(
                 from: entered.seconds, to: entered.seconds + Double(Float(Self.barBeats) * beat))
             : nil
         if let index = entranceAnswer.kit.owed ?? coming {
             return changeOwed(index, over: seconds, base: base, quick: true)
         }
-        guard entered.long >= DrumEntrance.lookLong, sinceLook >= Self.shapeFloorBeats * beat,
+        guard entered.comeback != nil || entered.long >= DrumEntrance.lookLong,
+            sinceLook >= Self.shapeFloorBeats * beat,
             !takenOver
         else { return false }
         return changeLook(.section, over: seconds, base: base, quick: true)

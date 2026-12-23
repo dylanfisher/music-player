@@ -37,6 +37,7 @@ hardness alone.
   (pace, calm, the other readers of the track's hardness).
 - **A rank-1 arrival after a breakdown** is planned on a track with drops too, at
   `lesserSize`, after the gesture budget, so it never shrinks a drop or becomes the top event.
+  Since 2026-12-23 any such part is a small drop ([ADR 0527](0527-a-section-starts-on-the-musics-step.md)).
 
 ## Alternatives considered
 

@@ -500,7 +500,7 @@ package struct Director {
         }
         let vouched =
             !planning
-            || mappedPosition.map { plan!.allowsLiveBurst(at: $0, fast: fast, part: part.share) }
+            || mappedPosition.map { vouches(at: $0, fast: fast, base) }
                 == true
         // A drop's burst comes through a look's hold (rule 3); an entrance's waits for it.
         func mayBurst(drop: Bool = false) -> Bool {
@@ -748,7 +748,7 @@ package struct Director {
         // With the map the build is the preparation for the next planned event, which rises
         // over a beat, so a map arriving partway through one doesn't snap it.
         if planning {
-            build.target = planned.prepare
+            build.target = max(planned.prepare, entranceAnswer.kit.gathering)
         } else {
             build.target = min(breakdownSeconds / (Self.buildBeats * beat), 1) * heavy
             build.value = build.target > build.value ? build.target : build.value

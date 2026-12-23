@@ -33,8 +33,10 @@ extension Director {
     mutating func stepRise(_ direction: inout Direction, base: TuningValues, dt: Float, beat: Float)
     {
         let gathered = entranceAnswer.kit.lead.value * DrumEntrance.leadBuild
+        // On a comeback's beat the build it drew the body in by is let go, as at a drop.
         let built = max(
-            build.value, leadIn.build.value, gathered * base.float(.entranceAnswer))
+            entranceAnswer.kit.letsGo ? 0 : build.value, leadIn.build.value,
+            gathered * base.float(.entranceAnswer))
         let rising = base.float(.buildRise) * built.squareRoot() * (1 - shown.calm)
         let held = heldShare(direction, field: 1 - Self.underField)
         rise.target = rising * (1 - min(max(held, 0), 1))

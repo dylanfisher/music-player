@@ -1625,6 +1625,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Arrivals: planned only for ranks 1 and 2, only on a track with no drop, and answered only
      with a swell (Score.swift:124, Director.swift:601). One after a breakdown, on any track, gets
      a real answer (round 5).
+     **Built (2026-12-23, ADR 0527), on generated maps only:** `Comeback`, behind Entrance
+     Answer (1): a part back after a breakdown, 0.15 or more intenser and no drop, is built up
+     to, let out, lit, burst lightly and given a new look on its beat, sized by its rise, rank
+     and breakdown's length, under a drop's; one answer a beat. Left: unheard on Shiva 1:50, One
+     More Time 0:32 and 2 Towers 0:59; an arrival with no breakdown before it still only
+     swells, and drums out at full intensity (Gravitational Arch 5:03) are a layer return.
    - Maps with no beat grid. "Vacuum Boogie" has beat spans and no `beats`, so its bars, phrases
      and the snapping to them fall back. First count how many of the library's maps have no grid,
      and on what music.

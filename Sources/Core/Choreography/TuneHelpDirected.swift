@@ -87,9 +87,9 @@ extension Tune {
             "When the map hears an instrument come in, it leads for a few bars: the color leans "
                 + "to a hue of its own, its notes stand out, strings and pads strengthen the flow, "
                 + "and hats or applause set the particles further apart. Drums coming in after "
-                + "bars without them are a small drop: the flock draws in just before, then is "
-                + "thrown and lit on the beat as the look changes. 0 leaves all of these "
-                + "unanswered."
+                + "bars without them, or the music back after a breakdown, are a small drop: the "
+                + "flock draws in before, then is thrown and lit on the beat as the look "
+                + "changes. 0 leaves all of these unanswered."
         case .answerBudget:
             "How much a quiet part or a buildup holds its answers back: one lead, the kick "
                 + "where a kick plays, keeps its whole strength and the rest ease back, the "

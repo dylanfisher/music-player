@@ -5,7 +5,7 @@ import Foundation
 /// the seconds before differ most from those after, moved to the step of the music near it
 /// (`SectionPlace`) and snapped to the nearest beat; a kind comes from the intensity across the
 /// section and its neighbors.
-enum SectionFinder {
+package enum SectionFinder {
     /// The seconds averaged on each side of a boundary.
     static let sideSeconds = 6.0
     /// The shortest section, and for a calm track, whose changes are slow, a longer one.
@@ -25,7 +25,7 @@ enum SectionFinder {
     /// How much more intense than an intro or outro its neighbor is, and than a breakdown the
     /// part before it and a part after it.
     static let endsUnder: Float = 0.1
-    static let breakdownUnder: Float = 0.15
+    package static let breakdownUnder: Float = 0.15
     /// A drop rises this far into a part at least this intense: a change that leads nowhere
     /// intense isn't one.
     static let dropRise: Float = 0.4

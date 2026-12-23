@@ -132,6 +132,9 @@ package struct SongPlan {
     /// Where the drums come in after bars without them (`DrumEntrance`, ADR 0479), nil for a map
     /// without the drums' courses.
     let kits: [DrumEntrance.Entrance]?
+    /// Where the music comes back after a breakdown (`Comeback`, ADR 0527), and `kits`, one of
+    /// them where they share a bar.
+    let entering: [DrumEntrance.Entrance]
     /// The bar the track's densest break reaches its top on (`BreakIntensity.peak`, ADR 0504).
     let breakPeak: Double?
     /// When the track first peaks (`QuietBuild.firstPeak`, ADR 0482), nil for one that doesn't.
@@ -238,6 +241,8 @@ package struct SongPlan {
                 + score.bassReturns.map(\.seconds) + turns.map(\.seconds), bar: bar)
         kick = KickPattern(map: map)
         kits = DrumEntrance.entrances(in: map, events: events + score.fakes)
+        entering = Self.entering(
+            Self.comebacks(of: map, events: events, fakes: score.fakes), kits: kits ?? [], bar: bar)
         courseLeads = CourseLeads.strengths(in: map)
         breakPeak = BreakIntensity.peak(in: map, events: events + score.fakes)
         firstPeak = QuietBuild.firstPeak(in: map, events: events)

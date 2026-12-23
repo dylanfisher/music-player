@@ -107,8 +107,8 @@ extension Director {
 
     /// Answers a pending bass return on `direction`: its lift starts at its size times Bass
     /// Return and one less the calm, and the kick's wave fires on its beat; none within
-    /// `CameraCuts.afterBurstBeats` of a burst or comet, which answered the same moment (rule
-    /// 8). Then the light's lift. Returns whether the kick's wave fires for it.
+    /// `CameraCuts.afterBurstBeats` of a burst or comet, nor within a bar of a comeback
+    /// (`Comeback`), which answer the same moment (rule 8). Then the light's lift. Returns whether the kick's wave fires for it.
     mutating func answerBassReturn(_ direction: inout Direction, base: TuningValues, beat: Float)
         -> Bool
     {
@@ -116,6 +116,9 @@ extension Director {
         let calmed =
             direction.burst > 0 || direction.comet > 0
             || sinceBurst < CameraCuts.afterBurstBeats * beat
+            || pending.map {
+                comesBack(within: Double(Float(Self.barBeats) * beat), of: $0.seconds, base)
+            } == true
         let size = (pending?.size ?? 0) * base.float(.bassReturn) * (1 - shown.calm)
         let started = afterDrop.bassReturn.start(size: calmed ? 0 : size)
         let bursts =
@@ -127,7 +130,8 @@ extension Director {
                         format: "%@, size %.2f%@", pending.part.rawValue,
                         afterDrop.bassReturn.size, bursts ? ", light burst" : "")
                     : String(
-                        format: "%@ at %.1f s under a burst", pending.part.rawValue, pending.seconds
+                        format: "%@ at %.1f s under a larger answer", pending.part.rawValue,
+                        pending.seconds
                     ))
         }
         // A layer return in an intense part bursts lightly, and counts as a burst for rule 8.
