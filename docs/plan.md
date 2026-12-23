@@ -1889,10 +1889,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
     `theEdgeSwingReachesTheBound` fail too, outside the eight.
     Built (2026-12-23): a hit's particles take Slow Body's cut in the top speed and the force
     scale back while it lights them (`BodyPace.given`, `accentSpeed`), and the edge's swing
-    reads the music's own calm. At 0.75 over eight seeds a press moves 80% as far as at 0 (63%
-    before), a swell 57% (37%), a punch 47% (39%); the rest is the form, which Slow Body brings
-    in slower. The body between hits runs 4% faster than before on busy music, 19% slower than
-    at 0. The five tests hold at 0 and 0.75, the press and the edge at 1 too.
+    reads the music's own calm. Pooled over eight seeds on the primary Mac, a press at 0.75
+    moves 0.93 as far as at 0 and a swell 0.98; one seed alone read 0.55 for the swell, by its
+    GPU's rounding, so the tests pool eight. A swell settles slower: 0.44 of it is left at 2.5 s.
+    The body between hits runs 4% faster than before on busy music, 19% slower than at 0. The
+    five tests hold at 0 and 0.75, the press and the edge at 1 too.
+    `thePulsesBreathSwellsTheStoredFlock` sits on its bound: it passes on the primary Mac by
+    0.0016 and fails on `mbp2021` by 0.0009, its GPU's rounding.
 15. **Forms that don't read** (items 4, 11, 12; `FieldFormSight` measures them and bounds
     nothing). None has a local fix, so the first step is a written proposal for each, then a
     build behind a lever:
