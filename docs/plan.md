@@ -1555,6 +1555,143 @@ every landing, then leftovers by how much picture they buy, and the landing last
      settled, and the budget of answers (ADR 0482) holds the other drum answers back meanwhile. The
      flyby, the collision and the snap start bars ahead from the map and land on the beat; with no
      map they aren't planned.
+4v. **Unseen spheres** (the owner, 2026-12-23: "a sphere that pushes away while the particles get
+   plunged towards it ... kind of like a black hole, where we see the outlines of a harder edged
+   sphere, but only because of the particles hitting it ... emergent behavior, any number of
+   spheres of varying size and force"; on the sketches: "i like the sphere having the option to
+   hide or show it, and i like having all of these be emergent and interchangable in different ways
+   if possible, so we always see new things and have new potential for arrangements"). Not built.
+   Seven rough stills, three moments each, from a simulation outside the app: [Unseen sphere
+   sketches](https://claude.ai/artifact/JUmXXM7WA6c2VQUDQEgKmP). The numbers and the order below
+   are proposals.
+   - **One system, not seven effects.** A sphere pulls the flock in, stops it at a hard surface and
+     gives some of it back. It is never drawn: its edge is the particles that land, slide round or
+     bounce. The seven sketches are seven settings of the same few values, and the director draws
+     between them.
+   - **What is there now.** `Orbs` push inside a shell and pull outside it, but the push is a
+     spring (`orbAcceleration` in `FlockShaders`), and at the defaults the shell is about 0.15
+     units, so particles gather in a soft band and nothing stops. `HardForms` (ADR 0514) gathers
+     grains on unseen flat faces. The round black hole in the snapshot `2026-12-23T14-07-36` is the
+     tunnel seen down its bore; nothing lands on it.
+   - **The values**, each a range the director draws from (rule 7), in body radii:
+     - *A sphere:* place, way and speed; radius; pull; bounce (the share of a landing's speed given
+       back); hold (how long a grain stays before it is let go); spin about an axis of its own;
+       hiding, 0 to 1.
+     - *The arrangement:* how many; how unequal in size and force; how close; whether they stand,
+       circle each other or fall together; how far off the middle, or partly out of the frame.
+     - *The feed,* how the flock comes to them: falling from all round, circling, streaming past,
+       thrown as a cloud, a thin stream, or nothing but what the look already does.
+   - **The sketches as settings, which are leanings and not modes:**
+     - *Black hole:* one, strong pull, a circling feed, hiding. Drones, breakdowns, held bass.
+     - *Plunge:* one, a cloud thrown from one side, so the edge shows from the first hit round. A
+       drop or one huge hit.
+     - *Crowd:* many, very unequal, sharing one flock; some edges show and some barely. Busy parts.
+     - *Graze:* one large, mostly out of the stream, so only an arc shows. Sparse music, a lead or
+       a piano phrase.
+     - *In the current:* one or two in a steady stream: a sharp front, a torn wake. Driving parts.
+     - *Kick:* the radius swells on the kick and throws off what had gathered, unevenly.
+     - *Two meet:* a pair falls together over a build and squeezes a bright seam on the beat. The
+       weakest still: whole, even skins looked like glass bubbles, near the fish bowl of round 3.
+   - **The physics, as sketched.** The pull is `g / (r² + s²)`, faded out with distance. At the
+     surface the inward part of the velocity is turned back by the bounce times a number of the
+     particle's own, cubed, so most stay and a few fly; the part along the surface is kept, about 1%
+     lost a step, so grains stream round it. A few are let go each step at a speed of their own, or
+     the skin closes. A soft cushion in the last 5% of the radius keeps the density from spiking,
+     and each particle rests up to 1% of the radius further out. A thin skin seen edge-on is
+     brighter by about `√(2 · radius / thickness)`: that is the whole outline, so a thick skin has
+     no rim.
+   - **What should emerge, and must not be drawn:**
+     - The edge is uneven, bright where the flock lands and missing where it doesn't.
+     - Streams between spheres, and small ones starved by a large one, from sharing one flock.
+     - Wakes and gaps behind a sphere in a stream, and seams where two are close.
+     - Everything else can hit them: a comet breaks on one, the cannon's stream splashes, a
+       snare's throw bounces, a rift opens against one. No pairing is written; it follows from the
+       contact running after the other passes.
+     - *A life* (slice 5): a sphere starts where the flock is already dense, grows as grains land,
+       shrinks away when starved, and bursts when overfull. No look plans when.
+   - **Where it goes in the code:**
+     - `Sources/Core/Choreography/UnseenSpheres.swift`, values in, values out, with a `Frame` in
+       `Direction` and a step in `Director` after the cannon, the split and the swimmers' showing.
+       `HardForms.swift` is the neighbor to copy: its draw, its rise, stand and fall, its yielding.
+     - `Sources/Features/Visualizer/UnseenSphereShaders.swift`, a pass in `AfterSteer`, since the
+       steer pass is full (ADR 0505). **Last in `AfterSteer.passes`**, after the hard forms, so
+       nothing moves a particle back inside. It runs only while a sphere is up. Its lanes need a
+       buffer slot of their own: 28 to 30 are the hard forms', the cannon's and the split's; 26 and
+       27 look free.
+     - The lever in `Tune`, `TuneHelp` and `TuneHelpDirected`, a share in `Direction` for its
+       marker, and its cases in `LeverZeroPassesTests`, `AfterSteerTests` and
+       `FlockStaysFiniteTests`.
+   - **How to use it.** Spheres, 0 to 1, default 1; at 0 nothing is drawn and no pass runs. Sphere
+     Hiding: director, always or never. No panel row for each value: they belong to the director.
+     A key brings a set in and rolls the next (`VisualizerView.Key`; O is free), with a short label
+     as the audition has (ADR 0447), so a set can be judged and kept before the director uses it.
+     A snapshot must save the draw, so a liked arrangement can become a leaning.
+   - **Look out for:**
+     - *Half steps* (ADR 0536). On a fast display at 1M or more, half the flock takes no force each
+       step: `packFlock` moves it on at its velocity, with no contact, and the edge would blur.
+       The pass sets a velocity that also keeps the particle outside through the next step's
+       coast, the sphere's own motion counted. Test at 120 Hz by halves as well as whole.
+     - *Fast particles* cross a small sphere in one step. Test the path from `previous`, not only
+       the end.
+     - *Only forces* (rule 17). Contact changes the velocity and lets the step carry it, as
+       `formHeld` does (`place += change * (dt - u.dense.z)`). No snapping onto the surface.
+     - *The top speed.* It is 0.45 units a second by default, so a plunge takes seconds and lands
+       softly. The steer clamps the next step too, so what falls needs a raised top speed, as a hit
+       gives (`struck`), eased back after it lands.
+     - *What fights it.* The formation's springs, the orbs' push and pull, the self-hold and the
+       bound pull grains through or off the surface. They give way near a sphere by its amount, as
+       the cannon has them do (`Cannon`'s step in `Director`). Hard Forms needed a grip of 70 a
+       second against them; 16 did nothing.
+     - *The grid is coarse:* 64 cells over 3.2 units, 0.05 each. Under about 0.15 units a sphere
+       is invisible to the density forces, which then push grains through it.
+     - *Hiding is light, not force.* What is behind a sphere, as the camera sees it, loses its light
+       by the sphere's hiding. It runs after `lightFormations` and the flash, which write the
+       light too, and leaves the hit in the light's alpha. Soften it over the last 1 to 2% of the
+       radius, or the edge flickers. Swimmers and tracers need it as well. The slow trails keep old
+       light, so a sphere that moves uncovers a ghost: judge it, and fade them there if it shows.
+       Hiding goes to 0 as the camera nears a sphere, or the frame goes black.
+     - *Not a disc and not a drawing.* A dark circle that little has landed on looks cut out, as the
+       small dots in the crowd sketch do. Hiding follows how much of the edge is lit. No rim light,
+       no even skin, no grid of spheres, sizes and gaps unequal.
+     - *One rigid move.* A pull on the whole flock slides it as a sheet. The pull falls off with
+       distance and each particle takes it by its own strength.
+     - *A burst starts from a sphere, not the middle,* while one holds much of the flock, or the
+       hit reads as two centers.
+     - *The camera and the exposure.* The framing takes the lit part of a sphere as its subject,
+       off the middle. `Ambience` and `CameraFloor` fight a dark middle, as in 4t. A dark sphere
+       lowers the lit share, so the exposure must not brighten the rest to make up for it.
+     - *Across displays* (ADR 0538) the space is stretched along the width. The contact is worked
+       out in the world's space, or spheres become eggs.
+     - *Cost.* The pass is a loop over the spheres for each particle. Start at 12 at most, skip
+       those out of reach, and measure 1, 4 and 12 at 2M on both Macs, at p95 and worst.
+   - **What the director does** (slice 4):
+     - Chooses by the part, not the track (`PartReading`): calm takes one, large and slow; busy
+       takes more and smaller; hard takes more bounce; a build draws a pair together; a drop
+       throws the flock. Weights, never rules, and each track leans its own way (rule 15).
+     - One sound to each value (rule 12): bass the pull, the kick one sphere's swell, a snare the
+       letting go, the lead the stream's aim. Under the answer budget (ADR 0482), so they don't all
+       fire at once. Calm music has no kick swell (rule 6).
+     - Changes a sphere at a time, in and out over bars, so an arrangement turns into the next with
+       no cut. Remembers the last few draws and keeps away from them.
+     - Starts under rule 8, and gives way to a takeover, a split, a rest or a cannon until slice 3
+       lets the cannon share the frame. Rests between showings; not in every look.
+   - **Slices**, each judged on a few stills and then live, by the key first:
+     1. **One sphere**: the pull, the contact, the hold and hiding, on the key. The question is
+        whether the edge stays hard in motion, at 60 and 120 Hz. If it doesn't, stop here.
+     2. **Any number**: sizes, forces, spin and arrangements, rolled by the key. The cost is
+        measured here and sets the most there can be.
+     3. **The feeds**, and comets, throws and the cannon landing on spheres.
+     4. **The director uses them**, with the music's answers and the leanings.
+     5. **A life of their own.** Growth and starving need how much lands on each sphere, counted on
+        the GPU and read late without waiting, as `OccupancyCount` does; the dense places come from
+        the grid. A sphere's course then depends on when the count arrives, so a run no longer
+        repeats exactly (rule 5): either accept that here, or grow by the pull and the time instead.
+   - **Tests, few:** no particle inside a sphere after steps whole and by halves; one placed inside
+     gets out without a jump; at 0 the picture is as before, bit for bit; the flock stays finite
+     with spheres that overlap; the same seed draws the same set.
+   - **With 4u:** Slam is a throw at an unseen surface, and Heavy flyby an unseen mass passing.
+     Build slices 1 and 2 here first, then try both as settings of this system, a very large sphere
+     for the slam and a moving one outside the body for the flyby, before giving either a pass.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
