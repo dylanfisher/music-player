@@ -1467,6 +1467,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
      2. **Uneven growth and a clear side**: the field's reach varies smoothly round a drawn way,
         and one side stays empty. Judge 3 or 4 seeds. Stop and revert if it reads as a fan, a
         sunburst, a triangle or the same shape each time.
+        Tried and reverted, 2026-12-23, by that rule: a clear side and a reach varying round a
+        drawn way in the escape field. Gently, three seeds of four showed nothing; with more
+        ways let go, most read as a ball with two to four limbs, though one seed branched well.
+        Uneven growth needs the body's own edge drawn out, not more of the field's few peaks.
      3. **Growth that bends** with distance, any way, none favoured; dropped if it reads as
         hair or smoke.
      4. **The music's course**: strands lengthen through a build and fall back unevenly in a
