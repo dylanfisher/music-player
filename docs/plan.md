@@ -2031,6 +2031,20 @@ every landing, then leftovers by how much picture they buy, and the landing last
       64, 128, 512 or 1024 threads (64 and 1024 slower). A second GPU client is the one
       condition here that reaches the owner's 9 to 12 ms; a lane run that doesn't name
       `VisualizerTests.` in its filter runs without the lock, beside other worktrees'.
+    Built, 2026-12-22 (ADR 0516), the snare's and the notes' cost: a hit's place read from the
+    cells, the travelling kick out of the snare's kernel, and the stereo image in a group of its
+    own. Before and after in one job, two runs each, mean / p95 (frames of 240 over 8.33 ms):
+    sphere+busy 13.80 / 15.32 to 12.02 / 13.69 (240 both), calm+busy 9.09 / 9.40 (240) to 8.42 /
+    8.76 (198). Unchanged within 0.13: sphere 10.90 / 12.77 (240), cells 9.14 / 10.30 (166),
+    calm 7.44 / 7.78 (0), a cannon 8.73 / 9.46 (148), hard forms 10.80 / 12.70 (240). The
+    cannon's and the hard forms' rows are run by name and have no baseline. In a wide mix with a
+    snare on one side, sphere+busy 15.04 / 16.45 to 12.94 / 14.74, one run each. A worst frame
+    of 14 to 19 ms in these rows is a lean kernel compiled inside the frame, which only the
+    tests do; the next worst is within 0.5 of the p95.
+    Found: left, by what switching it off saved on sphere+busy before this: the sphere's shape
+    and the organic field 1.2 each (the look itself), notes 0.35, noise 0.35, limits 0.22,
+    breath 0.22, wave 0.20, orbs 0.19, onebody 0.17, species 0.16, slime 0.10. A snare, notes
+    and a kick still add 1.1 to the sphere and 1.0 to calm.
 23. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
     version bump, `main`. The owner pushes.
 24. **Deferred until after the performance passes** (item 21), specs at the end of this
