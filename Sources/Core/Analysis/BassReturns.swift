@@ -37,16 +37,15 @@ enum BassReturns {
     /// Two steps within a thinned stretch's least length are one return, the larger.
     static let mergeSeconds = 1.0
 
-    /// The bass returns of a track, from `frames`, on `grid` in bars of `beatsPerBar`, the
-    /// drops of the map's own sections hitting at `drops`: each at the grid's beat nearest
-    /// its step, as sure as the step is over `leastStep`, sure at twice it. None without a
-    /// grid; none within a bar of a drop or with a drop inside its thinned stretch, which is
-    /// the drop's own.
+    /// The bass returns of a track, from `frames`, on `beat`, the drops of the map's own
+    /// sections hitting at `drops`: each at the beat nearest its step, as sure as the step is
+    /// over `leastStep`, sure at twice it. None where no beat plays; none within a bar of a drop
+    /// or with a drop inside its thinned stretch, which is the drop's own.
     static func find(
-        _ frames: MomentFinder.Frames, grid: BeatGrid?, beatsPerBar: Int, drops: [Double]
+        _ frames: MomentFinder.Frames, beat: TrackBeat, drops: [Double]
     ) -> [DeepMap.Moment] {
-        guard let grid, frames.count > 0 else { return [] }
-        let bar = grid.beatSeconds * Double(beatsPerBar)
+        guard let beatSeconds = beat.beatSeconds, frames.count > 0 else { return [] }
+        let bar = beatSeconds * Double(beat.beatsPerBar)
         let full = usualLow(frames) - fullAllowance
         var found: [(frame: Int, step: Float, thin: Double)] = []
         for step in steps(frames) {
@@ -58,11 +57,13 @@ enum BassReturns {
             else { continue }
             found.append((step.frame, step.step, step.thin))
         }
-        return found.map { step in
-            let beat = grid.nearestBeat(to: frames.seconds(step.frame))
-            return DeepMap.Moment(
-                kind: .bassReturn, seconds: grid.seconds(ofBeat: beat),
-                confidence: DeepMath.clamp((step.step - leastStep) / leastStep))
+        return found.compactMap { step in
+            let seconds = frames.seconds(step.frame)
+            return beat.grid(at: seconds).map { grid in
+                DeepMap.Moment(
+                    kind: .bassReturn, seconds: grid.seconds(ofBeat: grid.nearestBeat(to: seconds)),
+                    confidence: DeepMath.clamp((step.step - leastStep) / leastStep))
+            }
         }
     }
 

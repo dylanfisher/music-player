@@ -42,7 +42,7 @@ enum BarFinder {
     /// A change of tempo is read only between spans at least this sure.
     static let sureSpan: Float = 0.5
 
-    /// One value for each beat of `grid`: its kick, snare, chord change and band change, and
+    /// One value for each beat: its kick, snare, chord change and band change, and
     /// its pitch classes (scaled to length 1) and bands.
     struct Accents {
         var kick: [Float]
@@ -56,17 +56,36 @@ enum BarFinder {
     static func accents(_ grid: BeatGrid, _ input: DeepMapInput, frameSeconds: Double)
         -> Accents
     {
+        accents(input, count: grid.count, frameSeconds: frameSeconds) {
+            (grid.seconds(ofBeat: $0), grid.beatSeconds)
+        }
+    }
+
+    /// The accents of `beats`, each lasting to the next, the last as long as the one before.
+    static func accents(_ beats: [Double], _ input: DeepMapInput, frameSeconds: Double)
+        -> Accents
+    {
+        accents(input, count: beats.count, frameSeconds: frameSeconds) { beat in
+            let from = min(beat, beats.count - 2)
+            return (beats[beat], beats[from + 1] - beats[from])
+        }
+    }
+
+    private static func accents(
+        _ input: DeepMapInput, count: Int, frameSeconds: Double,
+        beat place: (Int) -> (seconds: Double, length: Double)
+    ) -> Accents {
         let frames = input.chroma.count / 12
-        let reach = accentReach * grid.beatSeconds
         var accents = Accents(
             kick: [], snare: [], chordChange: [], bandChange: [], chroma: [], bands: [])
         var lastBands = [Float](repeating: 0, count: LiveAnalyzer.bandCount)
-        for beat in 0..<grid.count {
-            let seconds = grid.seconds(ofBeat: beat)
+        for beat in 0..<count {
+            let (seconds, length) = place(beat)
+            let reach = accentReach * length
             accents.kick.append(input.peak(input.lowFlux, near: seconds, reach: reach))
             accents.snare.append(input.peak(input.midFlux, near: seconds, reach: reach))
             let first = min(frames - 1, max(0, Int(seconds / frameSeconds)))
-            let end = min(frames, max(first + 1, Int((seconds + grid.beatSeconds) / frameSeconds)))
+            let end = min(frames, max(first + 1, Int((seconds + length) / frameSeconds)))
             var chroma = [Float](repeating: 0, count: 12)
             var bands = [Float](repeating: 0, count: LiveAnalyzer.bandCount)
             for frame in first..<end {

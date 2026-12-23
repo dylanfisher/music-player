@@ -283,7 +283,8 @@ package struct SongPlan {
     /// nil with neither, where the beat clock counts on its own.
     package func grid(at seconds: Double) -> (grid: BeatGrid, beatsBefore: Int)? {
         if let beats = map.beats { return (beats, 0) }
-        return map.beatSpans?.grid(at: seconds)
+        guard let spans = map.beatSpans, let index = spans.index(at: seconds) else { return nil }
+        return (spans.grid(index), spans.spans[..<index].reduce(0) { $0 + $1.count })
     }
 
     /// The beat count at `seconds`, its fraction the phase, nil with no grid; under 0 before

@@ -14,6 +14,13 @@ extension SongAudio {
         return builder.finish(durationSeconds: seconds)
     }
 
+    /// The beats a stretch at a time, whether or not one grid fits the whole.
+    var stretches: [BeatTracker.Stretch] {
+        let builder = SongMapBuilder(rateHz: Self.rateHz)
+        samples.withUnsafeBufferPointer { builder.add($0) }
+        return builder.stretches(on: nil, durationSeconds: seconds)
+    }
+
     /// The beat of the samples, as the mapper finds it: the felt grid, the tempo's grid and
     /// how sure the mids are that the tempo is the double.
     var beats: BeatGrid.Found {

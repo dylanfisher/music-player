@@ -410,7 +410,8 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
 
     let sections = SectionFinder.sections(
         profiles: profiles, dimensions: dimensions, intensity: intensity, hitRate: hitRate,
-        level: level, frameSeconds: frameSeconds, durationSeconds: duration, beats: nil,
+        level: level, frameSeconds: frameSeconds, durationSeconds: duration,
+        beat: TrackBeat(grid: nil, spans: nil),
         allowsDrops: true)
     #expect(sections.count == 3, "sections: \(sections)")
     guard sections.count == 3 else { return }

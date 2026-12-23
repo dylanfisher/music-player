@@ -5,12 +5,30 @@ import StrictKeys
 /// one steady tempo fits, each checked against the track's own low peaks so it is on the beat,
 /// not half a beat off. The framework gives a list of beat times with no confidence, and they
 /// step in phase and tempo over a track, so one `BeatGrid` doesn't fit them (ADR 0279).
+/// `BeatTracker`'s beats take the same shape (ADR 0529), each span with its bars where they were
+/// read.
 package struct BeatSpans: Sendable, Equatable, Codable {
     /// A stretch of the framework's beats that one line through them fits.
     package struct Span: Sendable, Equatable, Codable {
         package var firstSeconds: Double
         package var beatSeconds: Double
         package var count: Int
+        /// How sure the beats are, 0 to 1, where they were judged a stretch at a time; nil for
+        /// the framework's, judged over the track.
+        var confidence: Double?
+        /// The bars; nil where none were read.
+        var bars: Bars?
+
+        package init(
+            firstSeconds: Double, beatSeconds: Double, count: Int, confidence: Double? = nil,
+            bars: Bars? = nil
+        ) {
+            self.firstSeconds = firstSeconds
+            self.beatSeconds = beatSeconds
+            self.count = count
+            self.confidence = confidence
+            self.bars = bars
+        }
 
         package var bpm: Double { 60 / beatSeconds }
         var lastSeconds: Double { firstSeconds + Double(count - 1) * beatSeconds }
@@ -148,22 +166,108 @@ package struct BeatSpans: Sendable, Equatable, Codable {
     }
 
     /// The span playing at `seconds`, from half a beat before its first beat to half a beat
-    /// after its last, as a grid, and how many beats the spans before it hold, so a count
-    /// over the spans never goes back; nil between spans.
-    package func grid(at seconds: Double) -> (grid: BeatGrid, beatsBefore: Int)? {
-        var before = 0
-        for span in spans {
+    /// after its last, or to the next one where that goes on from it; nil between spans.
+    package func index(at seconds: Double) -> Int? {
+        for (index, span) in spans.enumerated() {
             let reach = span.beatSeconds / 2
-            if seconds < span.firstSeconds - reach { return nil }
-            if seconds <= span.lastSeconds + reach {
-                let grid = BeatGrid(
-                    firstSeconds: span.firstSeconds, beatSeconds: span.beatSeconds,
-                    count: span.count, confidence: Float(confidence))
-                return (grid, before)
+            if seconds < span.firstSeconds - reach {
+                return index > 0 && continues(index) ? index - 1 : nil
             }
-            before += span.count
+            if seconds <= span.lastSeconds + reach { return index }
         }
         return nil
+    }
+
+    /// Whether span `index` goes on from the one before it, its first beat where that one's
+    /// next would fall.
+    func continues(_ index: Int) -> Bool {
+        guard index > 0 else { return false }
+        let last = spans[index - 1]
+        let gap = spans[index].firstSeconds - last.lastSeconds
+        return abs(gap / last.beatSeconds - 1) < BeatGrid.matchShare
+            && abs(spans[index].beatSeconds / last.beatSeconds - 1) < BeatTracker.tempoStep
+    }
+
+    /// Span `index` as a grid.
+    package func grid(_ index: Int) -> BeatGrid {
+        let span = spans[index]
+        return BeatGrid(
+            firstSeconds: span.firstSeconds, beatSeconds: span.beatSeconds,
+            count: span.count, confidence: Float(span.confidence ?? confidence))
+    }
+
+    /// Span `index`'s bars, on its grid; nil where none were read.
+    package func bars(_ index: Int) -> DeepMap.Bars? {
+        spans[index].bars.map { bars in
+            DeepMap.Bars(
+                grid: grid(index), beatsPerBar: bars.beatsPerBar,
+                firstDownbeat: bars.firstDownbeat, meterConfidence: bars.meterConfidence,
+                downbeatConfidence: bars.downbeatConfidence, phraseBars: bars.phraseBars,
+                phraseFirstBar: bars.phraseFirstBar, phraseConfidence: bars.phraseConfidence,
+                doubledByMids: 0, halfTimeFeel: bars.halfTimeFeel)
+        }
+    }
+
+    /// `theirs`, Music Understanding's spans, with the bars of `ours` where the two keep one
+    /// beat, and `ours` where it gave none. Either alone where the other is nil.
+    static func preferring(_ theirs: BeatSpans?, over ours: BeatSpans?) -> BeatSpans? {
+        guard let theirs, let ours else { return theirs ?? ours }
+        var spans = theirs.spans.map { span -> Span in
+            var span = span
+            span.confidence = theirs.confidence
+            span.bars = ours.bars(under: span)
+            return span
+        }
+        for span in ours.spans {
+            // Our beats outside each of theirs, half a beat clear of it.
+            var first = 0
+            for index in 0...span.count {
+                let seconds = span.firstSeconds + Double(index) * span.beatSeconds
+                let taken =
+                    index == span.count
+                    || theirs.spans.contains {
+                        seconds > $0.firstSeconds - span.beatSeconds
+                            && seconds < $0.lastSeconds + span.beatSeconds
+                    }
+                guard taken else { continue }
+                if index - first >= leastPieceBeats {
+                    spans.append(
+                        Span(
+                            firstSeconds: span.firstSeconds + Double(first) * span.beatSeconds,
+                            beatSeconds: span.beatSeconds, count: index - first,
+                            confidence: span.confidence,
+                            bars: span.bars?.starting(atBeat: first)))
+                }
+                first = index + 1
+            }
+        }
+        spans.sort { $0.firstSeconds < $1.firstSeconds }
+        let beats = Double(spans.reduce(0) { $0 + $1.count })
+        let sure = spans.reduce(0) { $0 + Double($1.count) * ($1.confidence ?? 0) }
+        return BeatSpans(spans: spans, confidence: sure / beats)
+    }
+
+    /// The fewest beats kept of a span another's take part of.
+    static let leastPieceBeats = 8
+
+    /// The bars of the span that overlaps `other` most and keeps its beat, counted from
+    /// `other`'s first beat.
+    private func bars(under other: Span) -> Bars? {
+        func overlap(_ span: Span) -> Double {
+            min(span.lastSeconds, other.lastSeconds) - max(span.firstSeconds, other.firstSeconds)
+        }
+        guard let span = spans.filter({ $0.bars != nil }).max(by: { overlap($0) < overlap($1) }),
+            overlap(span) > 0,
+            abs(span.beatSeconds / other.beatSeconds - 1) < BeatTracker.tempoStep
+        else { return nil }
+        let seconds = max(span.firstSeconds, other.firstSeconds)
+        let (own, theirs) = (
+            (seconds - span.firstSeconds) / span.beatSeconds,
+            (seconds - other.firstSeconds) / other.beatSeconds
+        )
+        let apart = own - theirs
+        guard abs(apart - apart.rounded()) < BeatGrid.matchShare else { return nil }
+        return span.bars?.starting(atBeat: Int(apart.rounded()))
     }
 
     /// These spans inside a track `durationSeconds` long: the line through a span's beats can
@@ -175,6 +279,7 @@ package struct BeatSpans: Sendable, Equatable, Codable {
             while span.count >= 2, span.firstSeconds < 0 {
                 span.firstSeconds += span.beatSeconds
                 span.count -= 1
+                span.bars = span.bars?.starting(atBeat: 1)
             }
             while span.count >= 2, span.lastSeconds > durationSeconds { span.count -= 1 }
             if span.count >= 2, span.firstSeconds >= 0, span.lastSeconds <= durationSeconds {
@@ -212,7 +317,7 @@ extension BeatSpans {
 
 extension BeatSpans.Span {
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case firstSeconds, beatSeconds, count
+        case firstSeconds, beatSeconds, count, confidence, bars
     }
 
     package init(from decoder: any Decoder) throws {
@@ -220,8 +325,78 @@ extension BeatSpans.Span {
         firstSeconds = try container.decode(Double.self, forKey: .firstSeconds)
         beatSeconds = try container.decode(Double.self, forKey: .beatSeconds)
         count = try container.decode(Int.self, forKey: .count)
-        guard firstSeconds.isFinite, beatSeconds.isFinite, beatSeconds > 0, count >= 2 else {
+        confidence = try container.decodeIfPresent(Double.self, forKey: .confidence)
+        bars = try container.decodeIfPresent(BeatSpans.Bars.self, forKey: .bars)
+        guard firstSeconds.isFinite, beatSeconds.isFinite, beatSeconds > 0, count >= 2,
+            confidence.map({ (0...1).contains($0) }) ?? true
+        else {
             throw invalidMap(decoder, "a beat span out of range")
+        }
+    }
+}
+
+extension BeatSpans {
+    /// A span's bars, as `DeepMap.Bars` has them for a grid: read over the whole stretch the
+    /// span is a piece of, so a bar and a phrase go on from one span to the next.
+    package struct Bars: Sendable, Equatable, Codable {
+        /// The bars a phrase's place is counted over, the longest phrase read.
+        static let phraseCycle = 32
+
+        var beatsPerBar: Int
+        /// The span's beat of its first downbeat.
+        var firstDownbeat: Int
+        var meterConfidence: Float
+        var downbeatConfidence: Float
+        var phraseBars: Int
+        /// The bar, from the first downbeat, a phrase starts on, under `phraseCycle`.
+        var phraseFirstBar: Int
+        var phraseConfidence: Float
+        var halfTimeFeel: Float
+
+        init(_ bars: DeepMap.Bars) {
+            beatsPerBar = bars.beatsPerBar
+            firstDownbeat = bars.firstDownbeat
+            meterConfidence = bars.meterConfidence
+            downbeatConfidence = bars.downbeatConfidence
+            phraseBars = bars.phraseBars
+            phraseFirstBar = bars.phraseFirstBar
+            phraseConfidence = bars.phraseConfidence
+            halfTimeFeel = bars.halfTimeFeel
+        }
+
+        /// The same bars counted from `beat`, which may be before the first.
+        func starting(atBeat beat: Int) -> Bars {
+            var moved = self
+            let into = beat - firstDownbeat
+            let bar = Int((Double(into) / Double(beatsPerBar)).rounded(.up))
+            moved.firstDownbeat = firstDownbeat + bar * beatsPerBar - beat
+            let phrase = (phraseFirstBar - bar) % Self.phraseCycle
+            moved.phraseFirstBar = phrase < 0 ? phrase + Self.phraseCycle : phrase
+            return moved
+        }
+
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            case beatsPerBar, firstDownbeat, meterConfidence, downbeatConfidence
+            case phraseBars, phraseFirstBar, phraseConfidence, halfTimeFeel
+        }
+
+        package init(from decoder: any Decoder) throws {
+            let container = try strictContainer(decoder, CodingKeys.self)
+            beatsPerBar = try container.decode(Int.self, forKey: .beatsPerBar)
+            firstDownbeat = try container.decode(Int.self, forKey: .firstDownbeat)
+            meterConfidence = try container.decode(Float.self, forKey: .meterConfidence)
+            downbeatConfidence = try container.decode(Float.self, forKey: .downbeatConfidence)
+            phraseBars = try container.decode(Int.self, forKey: .phraseBars)
+            phraseFirstBar = try container.decode(Int.self, forKey: .phraseFirstBar)
+            phraseConfidence = try container.decode(Float.self, forKey: .phraseConfidence)
+            halfTimeFeel = try container.decode(Float.self, forKey: .halfTimeFeel)
+            guard BarFinder.meters.contains(beatsPerBar),
+                (0..<beatsPerBar).contains(firstDownbeat),
+                BarFinder.phraseLengths.contains(phraseBars),
+                (0..<Self.phraseCycle).contains(phraseFirstBar),
+                [meterConfidence, downbeatConfidence, phraseConfidence, halfTimeFeel]
+                    .allSatisfy({ (0...1).contains($0) })
+            else { throw invalidMap(decoder, "a beat span's bars out of range") }
         }
     }
 }

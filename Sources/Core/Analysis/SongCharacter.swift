@@ -61,10 +61,11 @@ package struct SongCharacter: Sendable, Equatable, Codable {
     /// out.
     init(
         level: [Float], low: [Float], hitRate: [Float], onsetRate: [Float],
-        intensity: [Float], beats: BeatGrid?, sections: [SongSection], calm: Float
+        intensity: [Float], beat: TrackBeat, sections: [SongSection], calm: Float
     ) {
         let heard = Self.heard(level)
-        let locked: Float = beats.map { $0.confidence } ?? 0
+        let locked = beat.confidence(
+            durationSeconds: Double(level.count) * SongMap.frameSeconds)
         self.calm = calm
         let intense = heard.filter { intensity[$0] >= Self.intenseFrom }
         let loud = intense.isEmpty ? heard : intense
@@ -73,7 +74,7 @@ package struct SongCharacter: Sendable, Equatable, Codable {
             + 0.5 * Self.smooth(Self.mean(hitRate, loud), Self.hardHits) + 0.2 * locked
         drops = Self.smooth(
             sections.filter { $0.kind == .drop }.map(\.rise).max() ?? 0, Self.dropRise)
-        let tempo = beats.map { Self.smooth(Float($0.bpm), Self.paceBPM) } ?? 0
+        let tempo = beat.bpm.map { Self.smooth(Float($0), Self.paceBPM) } ?? 0
         let rate = Self.mean(onsetRate, heard)
         let onsets = Self.smooth(rate, Self.paceOnsets)
         pace =

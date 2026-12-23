@@ -40,7 +40,7 @@ import Testing
                 kind: index == 0 ? before : .drop, intensity: 0.5, rise: 0.3)
         }
         return DropReader.read(
-            frames, sections: sections, deep: moments, grid: grid, beatsPerBar: 4)
+            frames, sections: sections, deep: moments, beat: TrackBeat(grid: grid, spans: nil))
     }
 
     /// The full beat for one bar at 20 s, falling back into the build for three, then the

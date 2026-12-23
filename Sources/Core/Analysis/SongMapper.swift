@@ -325,7 +325,7 @@ public final class SongMapper: Sendable {
             }
             let mapped = map
             map.beatSpans = try await offMain(priority: priority) {
-                try layers.beatSpans(on: mapped)
+                try BeatSpans.preferring(layers.beatSpans(on: mapped), over: mapped.beatSpans)
             }
         } catch {
             // A reader stopped by the cancel throws what its framework throws then.

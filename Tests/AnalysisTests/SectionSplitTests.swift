@@ -42,7 +42,7 @@ import Testing
                 profiles: profiles, dimensions: SectionSplitTests.dimensions,
                 intensity: intensity, hitRate: hitRate, level: level,
                 frameSeconds: SectionSplitTests.frameSeconds, durationSeconds: duration,
-                beats: nil, allowsDrops: true)
+                beat: TrackBeat(grid: nil, spans: nil), allowsDrops: true)
         }
     }
 

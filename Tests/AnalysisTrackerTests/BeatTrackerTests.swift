@@ -1,0 +1,245 @@
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import Fixtures
+
+/// Beats where no one tempo fits the track (ADR 0529), over generated music: a beat that drifts,
+/// stops, changes tempo or runs into another is followed, and music with none gives nothing.
+@Suite struct BeatTrackerTests {
+    /// Beats whose tempo is `bpm` at each beat's time, from `start` to `end`.
+    static func beats(from start: Double = 0, to end: Double, bpm: (Double) -> Double) -> [Double] {
+        var beats: [Double] = []
+        var at = start
+        while at < end - 1e-6 {
+            beats.append(at)
+            at += 60 / bpm(at)
+        }
+        return beats
+    }
+
+    /// A drummer: a kick on 1 and 3 and at times on the "and" of 3, a snare on 2 and 4 and hats
+    /// on the offbeats, `swing` of a beat late, every hit up to `loose` seconds off.
+    static func drums(
+        _ audio: inout SongAudio, on beats: [Double], seed: UInt64, loose: Double = 0.01,
+        swing: Double = 0, gain: Double = 1, beatsPerBar: Int = 4
+    ) {
+        var random = SplitMix64(seed: seed)
+        for (index, beat) in beats.dropLast().enumerated() {
+            let length = beats[index + 1] - beat
+            func played(_ part: Double) -> Double {
+                beat + part * length + Double.random(in: -loose...loose, using: &random)
+            }
+            let place = index % beatsPerBar
+            if place % 2 == 0 {
+                audio.kick(at: played(0), gain: (place == 0 ? 0.6 : 0.45) * gain)
+                if place == 2, index % 8 == 6 { audio.kick(at: played(0.5), gain: 0.3 * gain) }
+            } else {
+                audio.snare(at: played(0), gain: 0.3 * gain)
+            }
+            audio.hat(at: played(0.5 + swing), gain: 0.08 * gain)
+        }
+    }
+
+    struct Case: Sendable, CustomTestStringConvertible {
+        var name: String
+        /// The beats played; empty for music with none.
+        var truth: [Double]
+        var audio: SongAudio
+        var testDescription: String { name }
+    }
+
+    static func make(
+        _ name: String, seconds: Double, _ truth: [Double] = [], _ play: (inout SongAudio) -> Void
+    ) -> Case {
+        var audio = SongAudio(seconds: seconds)
+        play(&audio)
+        return Case(name: name, truth: truth, audio: audio)
+    }
+
+    static func played() -> [Case] {
+        let drift = beats(to: 120) { 112 * (1 + 0.03 * sin($0 / 60 * .pi / 2)) }
+        let slow = beats(to: 60) { _ in 92 }
+        let changed = slow + beats(from: slow.last! + 60 / 92, to: 120) { _ in 120 }
+        let before = beats(to: 50) { 104 * (1 + 0.015 * sin($0 / 12)) }
+        let after = beats(from: 57.3, to: 110) { 104 * (1 + 0.015 * sin($0 / 12)) }
+        let swung = beats(to: 100) { 96 * (1 + 0.025 * sin($0 / 15)) }
+        let compound = beats(to: 100) { 104 * (1 + 0.025 * sin($0 / 15)) }
+        let first = beats(to: 66) { _ in 100 }
+        let second = beats(from: 60.13, to: 130) { _ in 126 }
+        return [
+            make("a drummer drifting 3% a minute", seconds: 120, drift) {
+                drums(&$0, on: drift, seed: 1)
+            },
+            make("92 to 120", seconds: 120, changed) { drums(&$0, on: changed, seed: 2) },
+            make("a stop, and back off the grid", seconds: 110, before + after) {
+                drums(&$0, on: before, seed: 3)
+                drums(&$0, on: after, seed: 4)
+            },
+            make("a swung groove, drifting", seconds: 100, swung) {
+                drums(&$0, on: swung, seed: 5, swing: 1.0 / 6)
+            },
+            make("a 6/8, drifting", seconds: 100, compound) { audio in
+                drums(&audio, on: compound, seed: 6, swing: 1.0 / 6)
+                for (beat, next) in zip(compound, compound.dropFirst()) {
+                    audio.hat(at: beat + (next - beat) / 3, gain: 0.08)
+                }
+            },
+            make("a mix, 100 into 126", seconds: 130, (first + second).sorted()) {
+                drums(&$0, on: first, seed: 7)
+                drums(&$0, on: second, seed: 8)
+            },
+        ]
+    }
+
+    static func unplayed() -> [Case] {
+        [
+            make("rubato chords", seconds: 120) { audio in
+                var random = SplitMix64(seed: 9)
+                var at = 0.5
+                while at < 118 {
+                    audio.stab(at: at, gain: 0.5)
+                    audio.tone(110, from: at, to: at + 0.6, gain: 0.3)
+                    let pace = 1 + 0.2 * sin(at * 2 * .pi / 9)
+                    at += 60 / 72 * pace * Double.random(in: 0.9...1.1, using: &random)
+                }
+            },
+            make("a drone", seconds: 90) { audio in
+                for hz in [55.0, 55.7, 82.5, 110.4] {
+                    audio.tone(hz, from: 0, to: 90, gain: 0.2)
+                }
+            },
+            make("noise", seconds: 90) {
+                $0.noise(from: 0, to: 90, startGain: 0.3, endGain: 0.3)
+            },
+            make("free drums", seconds: 120) { audio in
+                var random = SplitMix64(seed: 10)
+                for low in [true, false] {
+                    var at = 0.2
+                    while at < 118 {
+                        if low {
+                            audio.kick(at: at, gain: 0.5)
+                        } else {
+                            audio.snare(at: at, gain: 0.3)
+                        }
+                        at += Double.random(in: 0.25...0.9, using: &random)
+                    }
+                }
+            },
+        ]
+    }
+
+    /// Each beat of `spans`, and how far it is from the nearest of `truth`, in ms, sorted.
+    static func errors(_ spans: BeatSpans?, _ truth: [Double]) -> [Double] {
+        (spans?.spans ?? []).flatMap(\.beats).map { beat in
+            truth.map { abs($0 - beat) * 1000 }.min() ?? .infinity
+        }.sorted()
+    }
+
+    /// The beats of each stretch are those played: half within 11 ms, all but the one at a change
+    /// of tempo within 20, and nearly every one found. A stop or a change ends a stretch.
+    @Test(arguments: zip(played(), [1, 2, 2, 1, 1, 2]))
+    func aBeatThatMovesIsFollowed(_ item: Case, stretches: Int) throws {
+        let found = item.audio.stretches
+        #expect(found.count == stretches)
+        let errors = Self.errors(
+            BeatTracker.spans(found, bars: found.map { _ in nil }), item.truth)
+        try #require(!errors.isEmpty)
+        let far = errors.filter { $0 > 20 }.count
+        let said = "median \(errors[errors.count / 2]) ms, worst \(errors.last!) ms, \(far) far"
+        #expect(errors[errors.count / 2] <= 11, "\(said)")
+        #expect(far <= 1, "\(said)")
+        // Two beats at once in the mix's crossfade are one or none.
+        #expect(Double(errors.count) >= 0.94 * Double(item.truth.count), "\(said)")
+        #expect(found.allSatisfy { $0.confidence > 0.7 })
+    }
+
+    /// Music with no beat gives none, in the map too. A false beat is worse than silence.
+    @Test(arguments: unplayed())
+    func musicWithNoBeatHasNone(_ item: Case) {
+        #expect(item.audio.stretches.isEmpty)
+        let map = item.audio.map
+        #expect(!map.beat.isKnown && map.deep?.bars == nil)
+    }
+
+    /// A song at 100 BPM whose tempo swings 5% either way, too far for one grid: 24 bars, 8
+    /// without drums, and 32 with a bass, the chord changing each bar.
+    static let song: (map: SongMap, beats: [Double], drop: Double) = {
+        let truth = beats(to: 160) { 100 * (1 + 0.05 * sin($0 / 25)) }
+        var audio = SongAudio(seconds: 161)
+        let drums = Array(truth[0...96])
+        let after = Array(truth[128...])
+        Self.drums(&audio, on: drums, seed: 11)
+        Self.drums(&audio, on: after, seed: 12, gain: 1.2)
+        let roots = [220.0, 174.6, 261.6, 196]
+        for bar in 0..<(truth.count / 4 - 1) {
+            let (from, to) = (truth[bar * 4], truth[bar * 4 + 4])
+            let root = roots[bar % 4]
+            for hz in [root, root * 1.26, root * 1.5] {
+                audio.tone(hz, from: from, to: to, gain: bar >= 24 && bar < 32 ? 0.03 : 0.08)
+            }
+            if bar >= 32 { audio.tone(root / 4, from: from, to: to - 0.05, gain: 0.25) }
+        }
+        return (audio.map, truth, truth[128])
+    }()
+
+    /// The song's map: no grid, spans over nearly all of it, its drop found on its beat as on a
+    /// track with a grid (ADR 0414 gave it none), and each span's bars and phrases on the bars
+    /// and phrases played.
+    @Test func aSongWhoseTempoMovesHasBarsAndADrop() throws {
+        let (map, truth, drop) = Self.song
+        #expect(map.beats == nil && map.deep?.bars == nil)
+        let spans = try #require(map.beatSpans)
+        let errors = Self.errors(spans, truth)
+        #expect(errors[errors.count / 2] <= 11 && errors.last! <= 25)
+        #expect(spans.spans.reduce(0) { $0 + $1.count } >= truth.count * 9 / 10)
+        let drops = map.sections.filter { $0.kind == .drop }
+        #expect(drops.count == 1 && drops.allSatisfy { $0.dropRank == 1 })
+        #expect(abs(try #require(drops.first).startSeconds - drop) < 0.03)
+        #expect(map.deep?.drops.count == 1)
+        for bars in map.beat.everyBars {
+            #expect(bars.beatsPerBar == 4 && bars.downbeatConfidence > 0.5)
+            let downbeat = bars.grid.seconds(ofBeat: bars.firstDownbeat)
+            let played = truth.indices.min { abs(truth[$0] - downbeat) < abs(truth[$1] - downbeat) }
+            #expect(played! % 4 == 0, "\(downbeat)")
+            #expect((played! / 4 + bars.phraseFirstBar) % 8 == 0, "\(downbeat)")
+        }
+        #expect(map.beat.everyBars.count == spans.spans.count)
+        // Stored and read again it is the same map.
+        let kept = try PropertyListDecoder().decode(
+            SongMap.self, from: PropertyListEncoder().encode(map))
+        #expect(kept == map)
+    }
+
+    /// Music Understanding's spans stand as they are, with our bars where they keep our beat,
+    /// and ours fill what they leave out, no beat counted twice.
+    @Test func theFrameworksSpansGoFirst() throws {
+        let bars = BeatSpans.Bars(
+            DeepMap.Bars(
+                grid: BeatGrid(firstSeconds: 0, beatSeconds: 0.5, count: 100, confidence: 1),
+                beatsPerBar: 4, firstDownbeat: 1, meterConfidence: 1, downbeatConfidence: 0.9,
+                phraseBars: 8, phraseFirstBar: 2, phraseConfidence: 0.5, doubledByMids: 0,
+                halfTimeFeel: 0))
+        let ours = BeatSpans(
+            spans: [
+                .init(firstSeconds: 0, beatSeconds: 0.5, count: 200, confidence: 0.8, bars: bars)
+            ], confidence: 0.8)
+        let theirs = BeatSpans(
+            spans: [.init(firstSeconds: 20.01, beatSeconds: 0.5, count: 40)], confidence: 0.6)
+        #expect(BeatSpans.preferring(nil, over: ours) == ours)
+        #expect(BeatSpans.preferring(theirs, over: nil) == theirs)
+        let both = try #require(BeatSpans.preferring(theirs, over: ours))
+        try #require(both.spans.count == 3)
+        #expect(both.spans[1].beats == theirs.spans[0].beats)
+        #expect(both.fits(durationSeconds: 100))
+        for index in both.spans.indices {
+            let read = try #require(both.bars(index))
+            let downbeat = read.grid.seconds(ofBeat: read.beat(ofBar: read.phraseFirstBar))
+            // Ours has a phrase on beat 9, 4.5 s, and every 32 bars.
+            #expect(abs((downbeat - 4.5).remainder(dividingBy: 64)) < 0.02, "\(downbeat)")
+        }
+        let halved = BeatSpans(
+            spans: [.init(firstSeconds: 20, beatSeconds: 1, count: 20)], confidence: 0.6)
+        #expect(BeatSpans.preferring(halved, over: ours)?.spans[1].bars == nil)
+    }
+}

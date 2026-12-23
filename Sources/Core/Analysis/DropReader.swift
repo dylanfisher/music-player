@@ -115,20 +115,21 @@ enum DropReader {
     static let longestStopBars = 2.0
 
     /// The readings of the drops of `sections` (the map's own) from `frames`, `moments` the
-    /// deep map's, on `grid` in bars of `beatsPerBar`; none without a grid, as there is no
-    /// drop without a beat.
+    /// deep map's, on `beat`; none where no beat plays, as there is no drop without a
+    /// beat.
     static func read(
         _ frames: MomentFinder.Frames, sections: [SongSection], deep moments: [DeepMap.Moment],
-        grid: BeatGrid?, beatsPerBar: Int
+        beat track: TrackBeat
     ) -> [DeepMap.DropReading] {
-        guard let grid, frames.count > 0 else { return [] }
-        let beat = grid.beatSeconds
-        let bar = beat * Double(beatsPerBar)
+        guard track.isKnown, frames.count > 0 else { return [] }
         let energy = (0..<frames.count).map { (frames.level[$0] + frames.low[$0]) / 2 }
         var readings: [DeepMap.DropReading] = []
         var lastHit = 0.0
         for (index, section) in sections.enumerated() where section.kind == .drop {
             let start = section.startSeconds
+            guard let grid = track.grid(at: start) else { continue }
+            let beat = grid.beatSeconds
+            let bar = beat * Double(track.bars(at: start)?.beatsPerBar ?? 4)
             let stop =
                 DeepMap.rest(at: start, in: moments).map { ($0.seconds, $0.endSeconds!) }
                 ?? lowGap(before: start, frames, beat: beat, bar: bar)

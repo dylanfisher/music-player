@@ -1,6 +1,6 @@
 /// A seeded generator, so the same file count always plans the same library, and a fuzz run or a
 /// property test repeats from its seed.
-public struct SplitMix64: RandomNumberGenerator {
+public struct SplitMix64: Sendable, RandomNumberGenerator {
     private var state: UInt64
 
     public init(seed: UInt64) { state = seed }

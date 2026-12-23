@@ -3,7 +3,7 @@ import Foundation
 /// Generated mono music for the analysis's tests, the song's map's and the trackers', at the
 /// rate the tap delivers: kicks, hats, snares, a bass, a pad and noise, placed by the second or
 /// by the bar.
-struct SongAudio {
+struct SongAudio: Sendable {
     static let rateHz = 44_100.0
 
     private(set) var samples: [Float]

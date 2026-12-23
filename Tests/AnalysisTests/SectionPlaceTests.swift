@@ -33,8 +33,10 @@ import Testing
             profiles: profiles, dimensions: dimensions, intensity: smooth,
             hitRate: [Float](repeating: 3, count: count), level: raw,
             frameSeconds: frameSeconds, durationSeconds: duration,
-            beats: BeatGrid(
-                firstSeconds: 0, beatSeconds: beat, count: Int(duration / beat), confidence: 0.8),
+            beat: TrackBeat(
+                grid: BeatGrid(
+                    firstSeconds: 0, beatSeconds: beat, count: Int(duration / beat),
+                    confidence: 0.8), spans: nil),
             allowsDrops: true
         ).map(\.startSeconds)
     }

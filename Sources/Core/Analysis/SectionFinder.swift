@@ -99,7 +99,7 @@ package enum SectionFinder {
     static func sections(
         profiles: [Float], dimensions: Int, intensity: [Float], hitRate: [Float],
         level: [Float] = [],
-        frameSeconds: Double, durationSeconds: Double, beats: BeatGrid?, allowsDrops: Bool,
+        frameSeconds: Double, durationSeconds: Double, beat: TrackBeat, allowsDrops: Bool,
         mergeShorterThan shortMerged: Double = shortestSeconds,
         extra: [Double] = [], confirmed: [Double] = []
     ) -> [SongSection] {
@@ -107,7 +107,7 @@ package enum SectionFinder {
         let place = SectionPlace(
             profiles: profiles, dimensions: dimensions,
             level: level.count == count ? level : intensity, frameSeconds: frameSeconds,
-            beatSeconds: beats?.beatSeconds)
+            beatSeconds: beat.beatSeconds)
         let boundaries = boundaryFrames(
             profiles: profiles, dimensions: dimensions, count: count, frameSeconds: frameSeconds)
         // A boundary of the profile's near one of the deep map's keeps its place, which is the
@@ -124,7 +124,7 @@ package enum SectionFinder {
         var starts = [0.0]
         var confirmedStarts: [Double] = []
         for candidate in candidates {
-            let seconds = snapped(candidate, to: beats)
+            let seconds = beat.nearest(to: candidate) ?? candidate
             if seconds - starts[starts.count - 1] >= shortestSeconds,
                 durationSeconds - seconds >= shortestSeconds / 2
             {
@@ -140,12 +140,12 @@ package enum SectionFinder {
             shortestSeconds: shortMerged, confirmed: confirmedStarts)
         starts = split(
             starts, profiles: profiles, dimensions: dimensions, intensity: intensity,
-            frameSeconds: frameSeconds, durationSeconds: durationSeconds, beats: beats,
+            frameSeconds: frameSeconds, durationSeconds: durationSeconds, beat: beat,
             allowsDrops: allowsDrops, shortestSeconds: shortMerged, place: place)
         if level.count == count {
             starts = advancePastLeadingRests(
                 starts, level: level, frameSeconds: frameSeconds,
-                durationSeconds: durationSeconds, beats: beats)
+                durationSeconds: durationSeconds, beat: beat)
         }
         let ends = Array(starts.dropFirst()) + [durationSeconds]
         let spans = zip(starts, ends).map { start, end in
@@ -311,7 +311,7 @@ package enum SectionFinder {
     /// music steps up into the boundary and goes on climbing.
     private static func advancePastLeadingRests(
         _ starts: [Double], level: [Float], frameSeconds: Double, durationSeconds: Double,
-        beats: BeatGrid?
+        beat: TrackBeat
     ) -> [Double] {
         guard starts.count > 1 else { return starts }
         var refined = starts
@@ -357,11 +357,8 @@ package enum SectionFinder {
                 / Float(max(1, afterEnd - cursor))
             guard afterLevel - level[startFrame] >= preDropRestDropBelow else { continue }
             var candidate = Double(cursor) * frameSeconds
-            if let beats, candidate >= beats.firstSeconds - beats.beatSeconds / 2,
-                candidate <= beats.seconds(ofBeat: beats.count - 1) + beats.beatSeconds / 2
-            {
-                let snapped = beats.seconds(ofBeat: beats.nearestBeat(to: candidate))
-                if abs(snapped - candidate) <= 0.25 { candidate = snapped }
+            if let snapped = beat.nearest(to: candidate), abs(snapped - candidate) <= 0.25 {
+                candidate = snapped
             }
             if candidate > refined[index], nextSeconds - candidate >= shortestSeconds / 2 {
                 refined[index] = candidate
@@ -433,13 +430,13 @@ package enum SectionFinder {
     /// shorter than `shortestSeconds`.
     static func split(
         _ starts: [Double], profiles: [Float], dimensions: Int, intensity: [Float],
-        frameSeconds: Double, durationSeconds: Double, beats: BeatGrid?, allowsDrops: Bool,
+        frameSeconds: Double, durationSeconds: Double, beat: TrackBeat, allowsDrops: Bool,
         shortestSeconds: Double, place: SectionPlace
     ) -> [Double] {
         let shortest =
             shortestSeconds > Self.shortestSeconds
             ? shortestSeconds
-            : beats.map { max(partSeconds, partBeats * $0.beatSeconds) } ?? Self.shortestSeconds
+            : beat.beatSeconds.map { max(partSeconds, partBeats * $0) } ?? Self.shortestSeconds
         let ends = Array(starts.dropFirst()) + [durationSeconds]
         var split: [Double] = []
         for (start, end) in zip(starts, ends) {
@@ -463,9 +460,9 @@ package enum SectionFinder {
                     profiles: Array(profiles[flat]), dimensions: dimensions, count: span.count,
                     frameSeconds: frameSeconds, reachSeconds: shortest)
             }
-            let inner = found.map {
-                snapped(
-                    place.step(near: Double(span.lowerBound + $0) * frameSeconds), to: beats)
+            let inner = found.map { frame -> Double in
+                let step = place.step(near: Double(span.lowerBound + frame) * frameSeconds)
+                return beat.nearest(to: step) ?? step
             }
             .filter { $0 - start >= shortest && end - $0 >= shortest }
             let parts = merged(
@@ -475,14 +472,6 @@ package enum SectionFinder {
             split += parts.dropFirst()
         }
         return split
-    }
-
-    /// `seconds` moved to the nearest of `beats`, if it falls within them.
-    private static func snapped(_ seconds: Double, to beats: BeatGrid?) -> Double {
-        guard let beats, seconds >= beats.firstSeconds - beats.beatSeconds / 2,
-            seconds <= beats.seconds(ofBeat: beats.count - 1) + beats.beatSeconds / 2
-        else { return seconds }
-        return beats.seconds(ofBeat: beats.nearestBeat(to: seconds))
     }
 
     /// `starts` without those that begin a part like the one before it, the most alike pair

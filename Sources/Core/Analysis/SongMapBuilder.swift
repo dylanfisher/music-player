@@ -169,6 +169,14 @@ final class SongMapBuilder {
             hopSeconds: deep.hopSeconds)
     }
 
+    /// The beats of the samples added where no one grid fits their low band, a stretch at a
+    /// time; on `grid`, the low and mid bands' together, where they have one.
+    func stretches(on grid: BeatGrid?, durationSeconds: Double) -> [BeatTracker.Stretch] {
+        BeatTracker.stretches(
+            lowFlux: deep.lowFlux, midFlux: deep.midFlux, firstSeconds: deep.firstHopSeconds,
+            hopSeconds: deep.hopSeconds, durationSeconds: durationSeconds, grid: grid)
+    }
+
     /// The map of the samples added, which last `durationSeconds`: its frames, beats, sections
     /// and character, handed to `first` as soon as they are made, then with its deep map
     /// (ADR 0274), which changes none of them. With `partial`, the map of the samples added
@@ -240,11 +248,17 @@ final class SongMapBuilder {
         let found = beats()
         let beats = found.felt?.ending(by: durationSeconds)
         let calm = SongCharacter.calm(level: level, low: low, onsetRate: onsetRate)
+        // A grid goes first, and calm music has no pulse on purpose (ADR 0301).
+        let stretches =
+            beats == nil && calm < BeatSpans.mostCalm
+            ? stretches(on: found.tempo, durationSeconds: durationSeconds) : []
+        let spans = BeatTracker.spans(stretches, bars: stretches.map { _ in nil })
+        let beat = TrackBeat(grid: beats, spans: spans)
         let sectionsFrom = { (extra: [Double], confirmed: [Double]) in
             SectionFinder.sections(
                 profiles: profiles, dimensions: Self.profileDimensions, intensity: intensity,
                 hitRate: hitRate, level: level, frameSeconds: SongMap.frameSeconds,
-                durationSeconds: durationSeconds, beats: beats,
+                durationSeconds: durationSeconds, beat: beat,
                 allowsDrops: calm < Self.calmWithoutDrops,
                 mergeShorterThan: calm < Self.calmWithoutDrops
                     ? SectionFinder.shortestSeconds : SectionFinder.calmShortestSeconds,
@@ -260,7 +274,7 @@ final class SongMapBuilder {
         }
         let character = SongCharacter(
             level: level, low: low, hitRate: hitRate, onsetRate: onsetRate,
-            intensity: intensity, beats: beats, sections: sections, calm: calm)
+            intensity: intensity, beat: beat, sections: sections, calm: calm)
         let lowPeaks = BeatGrid.peaks(
             deep.lowFlux, firstSeconds: deep.firstHopSeconds, hopSeconds: deep.hopSeconds
         ).times.filter { $0 >= 0 && $0 <= durationSeconds }
@@ -268,6 +282,7 @@ final class SongMapBuilder {
             durationSeconds: durationSeconds, frames: frames, beats: beats,
             sections: sections, peakStretches: peakStretches, character: character,
             lowPeaks: lowPeaks)
+        firstPart.beatSpans = spans
         if partial {
             firstPart.partial = true
             return firstPart
@@ -275,24 +290,34 @@ final class SongMapBuilder {
         first(firstPart)
         deep.chroma = chroma
         deep.bands = bandMeans
+        let tempoGrid = found.tempo?.ending(by: durationSeconds)
+        let barred = BeatTracker.spans(
+            stretches,
+            bars: tempoGrid == nil
+                ? BeatTracker.bars(stretches, deep, frameSeconds: SongMap.frameSeconds)
+                : stretches.map { _ in nil })
         var deepMap = DeepMapBuilder.build(
-            deep, grid: found.tempo?.ending(by: durationSeconds),
+            deep, grid: tempoGrid, spans: barred,
             doubledByMids: found.doubledByMids, offGrid: found.offGrid, sections: sections,
             frames: MomentFinder.Frames(
                 level: level, low: low, intensity: intensity, onsetRate: onsetRate,
                 bands: bandMeans, frameSeconds: SongMap.frameSeconds),
             durationSeconds: durationSeconds, sectionsFrom: sectionsFrom)
-        courses.store(in: &deepMap, felt: found.felt, durationSeconds: durationSeconds)
+        courses.store(
+            in: &deepMap, beat: TrackBeat(grid: found.felt, spans: barred, bars: deepMap.bars),
+            durationSeconds: durationSeconds)
         notes.store(in: &deepMap, durationSeconds: durationSeconds)
         deepMap.distortion = distortion.course(durationSeconds: durationSeconds)
         (deepMap.mids, deepMap.highs) = (
             Self.range(of: LiveAnalyzer.groups[1], bandMeans, level: level),
             Self.range(of: LiveAnalyzer.groups[2], bandMeans, level: level)
         )
-        return SongMap(
+        var map = SongMap(
             durationSeconds: durationSeconds, frames: frames, beats: beats,
             sections: sections, peakStretches: peakStretches, character: character,
             deep: deepMap, lowPeaks: lowPeaks)
+        map.beatSpans = barred
+        return map
     }
 }
 

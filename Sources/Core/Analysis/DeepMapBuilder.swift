@@ -14,11 +14,12 @@ enum DeepMapBuilder {
     static let meterForStructure: Float = 0.5
 
     /// The deep map of a track whose map has `sections`, on `grid`, the grid at the track's
-    /// tempo, and `offGrid` sure its beats aren't in the music (`BeatGrid.Found`).
-    /// `sectionsFrom` makes sections with more boundaries, and confirmed ones, as
-    /// `SectionFinder.sections` takes them.
+    /// tempo, or where it has none on `spans` with their own bars, and `offGrid` sure its beats
+    /// aren't in the music (`BeatGrid.Found`). `sectionsFrom` makes sections with more boundaries,
+    /// and confirmed ones, as `SectionFinder.sections` takes them.
     static func build(
-        _ input: DeepMapInput, grid: BeatGrid?, doubledByMids: Float, offGrid: Float,
+        _ input: DeepMapInput, grid: BeatGrid?, spans: BeatSpans? = nil, doubledByMids: Float,
+        offGrid: Float,
         sections: [SongSection],
         frames: MomentFinder.Frames, durationSeconds: Double,
         sectionsFrom: ([Double], [Double]) -> [SongSection]
@@ -48,6 +49,7 @@ enum DeepMapBuilder {
             bars = BarFinder.phrased(
                 found, change: Array(novelty[firstBar..<min(novelty.count, firstBar + barCount)]))
         }
+        let beat = TrackBeat(grid: grid, spans: spans, bars: bars)
         var placed = sections
         if let bars, bars.meterConfidence >= meterForStructure {
             let found = StructureFinder.boundaries(
@@ -62,9 +64,11 @@ enum DeepMapBuilder {
         let peaks = RhythmReader.Peaks(input)
         let fakes = MomentFinder.fakeDrops(frames, sections: placed)
         let readings = placed.indices.map { index -> DeepMap.SectionReading in
+            let (start, end) = (placed[index].startSeconds, placed[index].endSeconds)
+            let middle = (start + end) / 2
             let rhythm = RhythmReader.rhythm(
-                from: placed[index].startSeconds, to: placed[index].endSeconds, peaks: peaks,
-                grid: grid, bars: bars)
+                from: start, to: end, peaks: peaks, grid: beat.grid(at: middle),
+                bars: beat.bars(at: middle))
             return DeepMap.SectionReading(
                 letter: lettered.letters[index].letter, prime: lettered.letters[index].prime,
                 letterConfidence: lettered.letters[index].confidence, rhythm: rhythm.rhythm,
@@ -81,16 +85,16 @@ enum DeepMapBuilder {
         let grain = TextureReader.grain(input, grid: grid)
         let hits = zip(peaks.low.times + peaks.mid.times, peaks.low.strengths + peaks.mid.strengths)
             .sorted { $0.0 < $1.0 }
-        // A riser builds to a drop, a beat's: without a grid a climb in brightness is a
+        // A riser builds to a drop, a beat's: without a beat a climb in brightness is a
         // crescendo, as a string quartet's is.
-        var moments = MomentFinder.tension(frames).filter { grid != nil || $0.kind != .riser }
+        var moments = MomentFinder.tension(frames).filter { beat.isKnown || $0.kind != .riser }
         let closeHits = BeatGrid.peaks(
             input.midFlux, firstSeconds: input.firstHopSeconds, hopSeconds: input.hopSeconds,
             reachSeconds: MomentFinder.rollReachSeconds)
         moments += MomentFinder.rolls(
             midPeaks: closeHits.times, grid: grid, bars: bars, durationSeconds: durationSeconds)
-        // A drop is a beat's: without a grid a swell that falls back is no fake drop.
-        if grid != nil { moments += fakes.moments }
+        // A drop is a beat's: without one a swell that falls back is no fake drop.
+        if beat.isKnown { moments += fakes.moments }
         moments += MomentFinder.levelMoments(frames, peaks: hits.map { ($0.0, $0.1) })
         // A rest before a drop the stops' reading missed.
         moments += fakes.rests.filter { rest in
@@ -101,9 +105,9 @@ enum DeepMapBuilder {
         if let largest = MomentFinder.largestHit(peaks: hits.map { ($0.0, $0.1) }) {
             moments.append(largest)
         }
-        if let grid, let bars {
+        for bars in beat.everyBars {
             moments += MomentFinder.fills(
-                hits: (peaks.mid.times + peaks.high.times).sorted(), grid: grid, bars: bars)
+                hits: (peaks.mid.times + peaks.high.times).sorted(), grid: bars.grid, bars: bars)
         }
         moments += Harmony.keyChanges(keys)
         moments += tempoChanges
@@ -115,11 +119,10 @@ enum DeepMapBuilder {
             return moment
         }.sorted { $0.seconds < $1.seconds }
         let drops = DropReader.read(
-            frames, sections: sections, deep: moments, grid: grid,
-            beatsPerBar: bars?.beatsPerBar ?? 4)
+            frames, sections: sections, deep: moments, beat: beat)
         // Read after the drops, which it defers to, each placed after the moments at its time.
         let returns = BassReturns.find(
-            frames, grid: grid, beatsPerBar: bars?.beatsPerBar ?? 4,
+            frames, beat: beat,
             drops: drops.map(\.seconds)
                 + sections.filter { $0.kind == .drop }.map(\.startSeconds))
         for moment in returns where moment.seconds <= durationSeconds {
@@ -128,7 +131,7 @@ enum DeepMapBuilder {
                 at: moments.firstIndex { $0.seconds > moment.seconds } ?? moments.endIndex)
         }
         let shape = MomentFinder.shape(
-            frames, sections: placed, letters: readings.map(\.letter), hasGrid: grid != nil)
+            frames, sections: placed, letters: readings.map(\.letter), hasGrid: beat.isKnown)
         let chroma =
             bars == nil
             ? Data()

@@ -3,7 +3,8 @@ import StrictKeys
 
 /// A steady beat over part of a song: `count` beats `beatSeconds` apart from `firstSeconds`,
 /// fitted to the low onsets of the whole track (ADR 0249). One tempo for the track, as dance
-/// music has; music whose beat drifts or changes fits badly and gets no grid.
+/// music has; music whose beat drifts or changes fits badly and gets no grid, but spans
+/// (`BeatTracker`).
 package struct BeatGrid: Sendable, Equatable, Codable {
     /// The tempos a beat can be, as `BeatClock` folds them: 70 to 180 BPM.
     package static let shortestBeat = 60.0 / 180

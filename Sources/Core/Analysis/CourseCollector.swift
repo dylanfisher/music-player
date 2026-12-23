@@ -13,9 +13,8 @@ struct CourseCollector {
     static let leastDensity: Float = 0.1
     /// The seconds a reading must hold to be present, and a gap must last to be one.
     static let heldSeconds = 4
-    /// The bar and the beat with no grid, at 120 BPM, as the live clock counts unlocked.
+    /// The beat with no grid, at 120 BPM, as the live clock counts unlocked.
     static let ungriddedBeat = 0.5
-    static let barBeats = 4
 
     /// Means over each second of the track, each value by its weight.
     struct Means {
@@ -68,9 +67,10 @@ struct CourseCollector {
         hops += 1
     }
 
-    /// Stores each reading's course in `deep`, over a track `durationSeconds` long whose felt
-    /// beat is `felt`: nil for one not heard, and for the drums where the trackers didn't run.
-    func store(in deep: inout DeepMap, felt: BeatGrid?, durationSeconds: Double) {
+    /// Stores each reading's course in `deep`, over a track `durationSeconds` long whose
+    /// felt beat is `track`: nil for one not heard, and for the drums where the trackers didn't
+    /// run.
+    func store(in deep: inout DeepMap, beat track: TrackBeat, durationSeconds: Double) {
         let count = SoundLayers.secondCount(durationSeconds: durationSeconds)
         func course(_ values: [Float], _ isHeard: (Int) -> Bool) -> Course? {
             Course(
@@ -84,10 +84,10 @@ struct CourseCollector {
             rates[$0] * AccentFeatures.fullHatRate >= AccentFeatures.layerHatRate
         }
         guard !hits.isEmpty else { return }
-        let beat = felt?.beatSeconds ?? Self.ungriddedBeat
+        let beat = track.beatSeconds ?? Self.ungriddedBeat
         let bar =
-            deep.bars.map { $0.grid.beatSeconds * Double($0.beatsPerBar) }
-            ?? Double(Self.barBeats) * beat
+            track.bars.map { $0.grid.beatSeconds * Double($0.beatsPerBar) }
+            ?? Double(track.beatsPerBar) * beat
         func pattern(_ late: (DrumReading) -> Double?) -> Course? {
             let times = hits.compactMap { hit in
                 late(hit.drums).map { firstSeconds + Double(hit.hop) * hopSeconds - $0 }

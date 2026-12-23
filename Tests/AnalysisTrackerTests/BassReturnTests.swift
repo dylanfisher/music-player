@@ -28,7 +28,7 @@ import Testing
     }
 
     static func find(_ frames: MomentFinder.Frames, drops: [Double] = []) -> [DeepMap.Moment] {
-        BassReturns.find(frames, grid: grid, beatsPerBar: 4, drops: drops)
+        BassReturns.find(frames, beat: TrackBeat(grid: grid, spans: nil), drops: drops)
     }
 
     /// Chubrub's shape at 0:49: 11 s with the low end 0.26 under the beat's, then back, is one
@@ -40,7 +40,8 @@ import Testing
         #expect(found.map(\.seconds) == [Self.back], "\(found)")
         #expect(found.allSatisfy { $0.confidence > 0.5 }, "\(found)")
         #expect(
-            BassReturns.find(Self.track(), grid: nil, beatsPerBar: 4, drops: []).isEmpty)
+            BassReturns.find(Self.track(), beat: TrackBeat(grid: nil, spans: nil), drops: [])
+                .isEmpty)
     }
 
     /// The same stretch with the low end and the level climbing back over 3 s, a swell, and
