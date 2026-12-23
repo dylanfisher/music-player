@@ -4,9 +4,10 @@ import Analysis
 /// a smaller drop by the drums' entrance (`DrumEntrance`) and the build. The plan finds each
 /// (`SongPlan.comebacks(of:events:fakes:)`). Before it the director's build gathers, dims and
 /// slows the flock as it does for a drop, less far; on its beat the body is let out by what it
-/// gathered, a light burst comes where the part is intense and has a beat, the field swells, and the look
-/// changes over `DrumEntrance.lookBeats`. The larger the rise, the higher the arrival ranks and
-/// the longer the breakdown, the larger it is, always under a drop's. It owns its beat: the
+/// gathered, a light burst comes where the part is intense and has a beat, the field swells,
+/// and the look changes over `DrumEntrance.lookBeats`. The larger the rise, the higher the
+/// arrival ranks and the longer the breakdown, the larger it is, always under a drop's. It owns
+/// its beat: the
 /// drums coming in within a bar are part of it, a layer's or the bass's return there isn't
 /// answered, and no burst is heard live near it. Under Entrance Answer.
 struct Comeback: Equatable {
@@ -29,8 +30,8 @@ struct Comeback: Equatable {
     /// more.
     static let letOut: Float = 0.85
     /// A whole comeback's burst, a share of a whole drop's: under that of the smallest drop
-    /// (`Score.leastSize`) at any size.
-    static let burst: Float = 0.4
+    /// (`Score.leastSize`) at any size. Not lower: a live burst, which it holds off, was larger.
+    static let burst: Float = 0.75
 
     /// The comeback of a part `rise` more intense than the breakdown before it, `seconds` long,
     /// ranked `rank` among the track's arrivals, nil for none, which bursts where `bursts`.

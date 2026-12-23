@@ -52,6 +52,8 @@ import Testing
     static func direct(_ map: SongMap, lever: Double) -> [Frame] {
         var base = TuningValues()
         base[.entranceAnswer] = lever
+        // Compositions, drawn a look, would come and go over it (ADR 0523).
+        base[.ikebana] = 0
         var director = Director()
         director.startTrack(nil, seed: 3)
         director.useMap(map)

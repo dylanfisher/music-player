@@ -108,7 +108,8 @@ extension Director {
     /// Answers a pending bass return on `direction`: its lift starts at its size times Bass
     /// Return and one less the calm, and the kick's wave fires on its beat; none within
     /// `CameraCuts.afterBurstBeats` of a burst or comet, nor within a bar of a comeback
-    /// (`Comeback`), which answer the same moment (rule 8). Then the light's lift. Returns whether the kick's wave fires for it.
+    /// (`Comeback`), which answer the same moment (rule 8). Then the light's lift. Returns
+    /// whether the kick's wave fires for it.
     mutating func answerBassReturn(_ direction: inout Direction, base: TuningValues, beat: Float)
         -> Bool
     {
