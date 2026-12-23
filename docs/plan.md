@@ -1389,8 +1389,35 @@ every landing, then leftovers by how much picture they buy, and the landing last
      Built: 2026-12-22, `DrumEntrance` under Entrance Answer (ADR 0479's amendment); unjudged on
      the owner's track.
    - **The flash's chain shorter, and finer than a cell** (Windowlicker 4:32; entry 4).
+     Seen again after the branches landed (round 11, Rays 1:14), so do it next. Two causes, by
+     reading `FlashField`, not yet shown on the frame:
+     - Squares: `flashParticles` samples the 64³ grid trilinearly, then multiplies by
+       `flashNarrow` (3) and caps at 1, which flattens the falloff into a cell-sized block.
+       To try: each particle's own number against the uncapped sample decides whether and when
+       it fires, so a lit cell is scattered particles with no edge.
+     - Light left behind: a cell holds the flash and nothing moves it, so particles cross the
+       light and lose it. To try: the particle keeps the flash that caught it and fades it on
+       its own clock, the grid deciding only who catches next; or, with no state a particle, the
+       field carried along the flock's mean velocity. Weigh the memory at 4M first.
+     Chain Lightning's bolt (`boltFlash`) is held by the cell too, and was at 0.71 in that frame:
+     render each alone first to see which draws the squares, and cure both if both do. Judge on
+     a spinning torus, in frames a few steps apart: the lit particles must move with the flock.
    - **The web of walls again** (Around The World 0:14; entry 8, ADR 0470).
    - **Close, dense knots that look enlarged** (Windowlicker 4:42).
+4s. **The song map takes over a minute in a development build** (the owner, 2026-12-22: "recently it
+   was loading in much faster time"). Cause found, not built. `scripts/dev` runs a debug build,
+   and the analysis is far slower without the optimizer. Two maps in the app's log that evening:
+   fetch 0.7 s, reads 0.7 s, analysis 54 and 92 s, whole at 80 and 115 s.
+   - Measured on a generated 2-minute WAV, analysis alone: debug 5.8 s before the day's courses
+     (02f51b80^) and 9.1 s at f4a5e193; at utility priority 10 to 14 s and 16 to 19 s; release
+     0.24 s. So the courses added about half again in debug. ADRs 0504 and 0507 give release
+     costs only, which hid it.
+   - `analysisRevision` rose five times on 2026-12-22 (9 to 13), so every track was mapped again
+     after each, where before most came from the store. Share one bump across slices.
+   - To build: `.unsafeFlags(["-O"], .when(configuration: .debug))` on the `Analysis` target alone.
+     In a scratch copy the debug build then took 0.24 s, at utility priority too. Check that its
+     tests still build (`@testable`) and pass, and what it adds to an incremental build. Cost: `Analysis`
+     is harder to step through in the debugger, and its `assert`s don't run in debug.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -2010,6 +2037,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
+
+**The owner's snapshot, round 11** (2026-12-22 21:21, one note, marked reviewed, at f4a5e193, 2M
+particles). Vapourspace "Rays" 1:14: "the flashes of chain light effect still show up like a
+checkerboard pattern of squares quite often. additionally, when the particles are moving (in this
+case spinning around in the circular shape), the light doesn't travel with the particle, so the
+effect is lost". A torus coming in from the cells, spinning, intensity 0.99, Flash Travel 1 with
+its level at 1, chain lightning at 0.71. The frame has cell-sized pink and green patches on the
+left, over the torus's outer side; a still can't show the second half. Entry 4r's chain builds it.
 
 **The owner's snapshots, round 10** (2026-12-22 16:06 to 19:35, nine notes, all marked
 reviewed; the first at 872b871a, the rest at c203ec3c). 4M particles in the Breathe and
