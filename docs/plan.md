@@ -759,7 +759,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    reach go where it is high and pushes them as far as the peak is high, so none to many
    strands of any length, on any look. For round 9 the reach is drawn over 1 to 6 radii, some
    past the frame; a few wisps are the low end of the drawn share. Left: swimmers among the
-   strands; unjudged live.
+   strands; unjudged live. Ikebana's other ideas are entry 4t.
 4d. **Intense breaks answered as drops** (round 8, Squarepusher 2:35). Read the break's
    density live (snare and onset rate, rolls, fills) as an intensity of its own; over a
    seeded threshold the densest stretches get a drop's answers: the hard camera tier, 4b's
@@ -1435,6 +1435,37 @@ every landing, then leftovers by how much picture they buy, and the landing last
      In a scratch copy the debug build then took 0.24 s, at utility priority too. Check that its
      tests still build (`@testable`) and pass, and what it adds to an incremental build. Cost: `Analysis`
      is harder to step through in the debugger, and its `assert`s don't run in debug.
+4t. **Ikebana: a composition any scene can take on** (the owner, 2026-12-22: "one more possible
+   emergent behavior (e.g. a way for any given scene to portray ideas of ikebana)"). Researched,
+   not built. Entry 4c took one idea from it, strands out to one side; its three fixed lengths
+   read as "2 or 3 random lines", so no count, ratio, path or triangle here.
+   - What to take: empty space that counts as much as the form (ma); mass on one side answered
+     by something light and far on the other; line over mass; growth with a direction; and
+     taking away. The schools' lengths and angles differ, so none is a rule to copy.
+   - Shape: a showing drawn by seed at a change of look, as `TracerShowing` is, behind an
+     Ikebana lever at 1. It leans what the scene already does: where the body sits, how much
+     room it gets, and which way ADR 0493's escape field reaches. The field still decides how
+     many strands there are and how long. A first guess: 15 to 30% of looks, likelier on calm
+     or sparse music, breakdowns and slow builds, easing out before a drop.
+   - Set by the orchestrator, the owner may change any: these showings may leave most of a calm
+     frame black; growth may go any way, more often up; the other features pare back meanwhile.
+   - Slices, each judged on a few stills, the lever at 0 against 1:
+     1. **The composition alone**, no shader: the body held low and to one side, the camera
+        further back, the split off. Judge a calm and a medium track.
+     2. **Uneven growth and a clear side**: the field's reach varies smoothly round a drawn way,
+        and one side stays empty. Judge 3 or 4 seeds. Stop and revert if it reads as a fan, a
+        sunburst, a triangle or the same shape each time.
+     3. **Growth that bends upward** with distance; dropped if it reads as hair or smoke.
+     4. **The music's course**: strands lengthen through a build and fall back unevenly in a
+        breakdown.
+     5. **More scenes.** Start with free, cell and other compact looks seen from outside. Then
+        find what each larger shape can take without losing itself: the uneven strands alone,
+        or the framing alone.
+   - What works against it: `Ambience`'s push to keep a calm frame lit, which draws the aim back
+     to the centre; `CameraFloor`'s fill, which leaves no room round the body; `FormBody`'s small
+     aim range, which drifts through the centre; and the lead's place, which takes the aim.
+     `QuietBuild` cuts strands, so in a hold the framing shows and the strands stay few. Strands
+     must not move the reach the camera frames (ADR 0276).
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
