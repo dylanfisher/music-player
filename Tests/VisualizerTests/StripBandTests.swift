@@ -36,7 +36,9 @@ import simd
     @Test(arguments: [UInt32(7), 21]) func theBandStaysPeopledAllRound(seed: UInt32) throws {
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 20_000)
-        for tune: Tune in [.macroEvents, .fieldTakeovers, .cannon] { made.tuning[tune] = 0 }
+        // A composition gathers the flock to one side of the band on purpose (ADR 0525).
+        let held: [Tune] = [.macroEvents, .fieldTakeovers, .cannon, .ikebana]
+        for tune in held { made.tuning[tune] = 0 }
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .mobius)!)
         made.follow(track: OrganicStills.track("calm"), seed: seed)
         var shaping = AudioShaping()
