@@ -1923,6 +1923,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     answers. The first try heated the whole flock and fogged the drop; the second
     (`MatterHeat`, edge only, `worktree-agent-a72b8f8b278074766`) kept the form but was too
     faint to read, and its cold end only dimmed. Value doubtful: one pass, then drop it.
+    Dropped, 2026-12-22, after that pass: scaling the throws, streaks, speed, edge and reach a
+    drop already has left hot, cooling and cold the same picture at a glance as without it, on
+    three forms and two seeds. The drop's own move holds the flock over the hot beats, and Edge
+    Hold already hardens the edge as it cools.
 20. **Camera leftovers** (item 15; ADRs 0343, 0365, 0446): a paced move that starts just
     before a drop's preparation can run into the held bars; the layers' entrances; the far
     jump at the drop and the push quickening; a live plan without a map (large). Built,
