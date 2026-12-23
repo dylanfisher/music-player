@@ -24,17 +24,17 @@ at 2M, so cutting memory or merging passes no longer gains much.
 - Each group of `SteerIdle` is left out by its own features alone. Lightning and the formations
   kept code they didn't run.
 
-Mean / p95 / worst and frames over 8.33 ms of 80, in blocks of 24 frames by turns with the same
-code stepping whole; the old code's are of 120 frames of the pass table:
+Mean / p95 / worst, ms. Old and new are `PassTablePerfTests`, 120 frames, load 0.9 to 2.1. The
+other two are the new code stepping whole and by halves in turns of 24 frames, a longer run:
 
-| look | old code | whole | halves |
-|---|---|---|---|
-| lightning | 13.4 / 15.2 / 21.1 | 11.6 / 15.1 / 15.6, 80 | 8.5 / 12.0 / 14.6, 32 |
-| hard | 11.6 / 14.6 / 19.8 | 11.0 / 14.2 / 14.5, 80 | 8.0 / 9.7 / 9.7, 32 |
-| burst | 11.6 / 14.6 / 18.8 | 11.0 / 14.2 / 14.5, 80 | 8.0 / 9.6 / 9.7, 32 |
-| sphere | 10.5 / 12.3 / 15.2 | 10.5 / 12.5 / 13.1, 80 | 8.0 / 9.0 / 12.2, 30 |
-| helix | 10.3 / 11.0 / 15.3 | 10.2 / 11.1 / 11.2, 80 | 7.8 / 8.2 / 12.3, 2 |
-| cells | 9.3 / 10.4 / 16.9 | 9.5 / 10.9 / 11.4, 80 | 7.2 / 7.9 / 11.3, 2 |
+| look | old | new | whole | halves |
+|---|---|---|---|---|
+| lightning | 13.4 / 15.2 / 21.1 | 7.4 / 8.5 / 20.7 | 11.6 / 15.1 / 15.6 | 8.5 / 12.0 / 14.6 |
+| burst | 11.6 / 14.6 / 18.8 | 7.1 / 8.4 / 13.5 | 11.0 / 14.2 / 14.5 | 8.0 / 9.6 / 9.7 |
+| hard | 11.6 / 14.6 / 19.8 | 7.1 / 8.5 / 13.7 | 11.0 / 14.2 / 14.5 | 8.0 / 9.7 / 9.7 |
+| sphere | 10.5 / 12.3 / 15.2 | 6.8 / 7.8 / 12.9 | 10.5 / 12.5 / 13.1 | 8.0 / 9.0 / 12.2 |
+| helix | 10.3 / 11.0 / 15.3 | 6.5 / 7.2 / 9.5 | 10.2 / 11.1 / 11.2 | 7.8 / 8.2 / 12.3 |
+| cells | 9.3 / 10.4 / 16.9 | 6.2 / 6.7 / 20.3 | 9.5 / 10.9 / 11.4 | 7.2 / 7.9 / 11.3 |
 
 ## Alternatives considered
 
@@ -51,5 +51,6 @@ code stepping whole; the old code's are of 120 frames of the pass table:
 The picture changes a little on a 120 Hz display: after 2 s the flock is 1 to 3% slower and up to 1%
 narrower, and its light within 3%, about as far apart as two runs a sixth of a second apart. A new
 push that gives each step its own share belongs in `HalfSteer.joined`. A new pass after the steer
-moves places by `dt - u.dense.z`. Hits on hard music are still over at p95: the passes after the
-steer take 2.9 ms there.
+moves places by `dt - u.dense.z`. Hits are still over at p95: the passes after the steer take
+2.9 ms there. The worst frame is still 9 to 21 ms, its cause
+not found.
