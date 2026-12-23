@@ -261,7 +261,10 @@ final class FlashField {
                 float4 there = flashIn(cell + step, before, cells, columns, clear);
                 if (there.x <= 0.0) continue;
                 bool note = there.z >= flashNotes;
-                touched[note] += there.w > 0.0 && there.y < flashSeconds ? 1 : 0;
+                // By a choice, not by an index: Intel's compiler fails or hangs on a vector
+                // indexed by a bool.
+                int touch = there.w > 0.0 && there.y < flashSeconds ? 1 : 0;
+                touched += note ? int2(0, touch) : int2(touch, 0);
                 float reached = there.y + dt - crossing * sqrt(float(far));
                 float carried = there.x * carry;
                 if (there.x < flashLeast || reached < 0.0 || (note == noted && carried <= held)
@@ -282,7 +285,7 @@ final class FlashField {
                 steps = there.w + 1.0;
                 noted = note;
             }
-            if (touched[noted] > flashTouches) {
+            if ((noted ? touched.y : touched.x) > flashTouches) {
                 flash = here.x;
                 age = here.y + dt;
                 seed = here.z;
