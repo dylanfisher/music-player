@@ -31,6 +31,10 @@ narrows 0.7 as far as the torus knot's on calm music.
 of 0.25 on hard music and 0.55 on calm for a field form, and over 0.45 for a takeover, the floor
 returns over seconds and goes again as the frame clears. The tunnel's mouth is left out.
 
+**On a flat formation a hit's shock runs at 0.45 of its speed and 0.6 of its width**, a kick's wave
+at that width, under Form Clarity. Its light fades over 0.35 s, so behind a front at the whole
+speed most of a galaxy was lit at once.
+
 At Hard Views, Form Clarity and Needs Form 0 the picture is the old one.
 
 ## Alternatives considered
@@ -43,6 +47,8 @@ At Hard Views, Form Clarity and Needs Form 0 the picture is the old one.
   At 0.6 the haze stayed.
 - **Calm music's bound lowered** rejected: the owner likes its share of light. Calm ribbons still
   count 0.5.
+- **Dimmer shocks on the galaxy** rejected: the narrower, slower front was enough, and keeps the
+  hit.
 - **The views under Form Clarity** rejected: the drum entrance's hash holds with it on, so a lever of
   their own lets that test leave them out.
 
@@ -51,3 +57,4 @@ At Hard Views, Form Clarity and Needs Form 0 the picture is the old one.
 - No pass, buffer or shader changes, so no GPU cost of its own.
 - Judged on stills over generated music, two seeds, not on the owner's tracks and not in motion.
 - The mirror's visits and the tunnel's constants are guesses from those stills.
+- The galaxy's change is slight where the disc is seen whole.

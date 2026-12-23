@@ -125,6 +125,14 @@ package struct FlockEvents {
     /// 0514). Its push, its scatter and every other event's light stay whole.
     static let flatLight: Float = 0.2
     package var burstLight: Float = 1
+    /// How far a flat formation shows, 0 to 1, as Form Clarity lets it, set as `burstLight` is.
+    /// There a shell that starts goes at `flatPace` of its speed and is `flatWidth` as wide, and
+    /// a kick's wave is as narrow (ADR 0531): a hit's light fades over 0.35 s, so behind a front
+    /// at the whole speed most of the disc was lit at once, a wash. Its kick, how long it lives
+    /// and a burst's whole shock stay.
+    package var flat: Float = 0
+    static let flatPace: Float = 0.45
+    static let flatWidth: Float = 0.6
     /// The values the last step used, which a start between steps reads.
     private var tuning = DirectedTuning(base: TuningValues(), direction: nil)
 
@@ -232,8 +240,12 @@ package struct FlockEvents {
     /// A burst's light while `shapes` show: `flatLight` on a flat formation alone, 1 with none,
     /// between as one eases in or out.
     package static func burstLight(on shapes: ShapeMix) -> Float {
-        let flat = Formation.flat.reduce(Float(0)) { $0 + shapes.weight(of: $1.shapeKind) }
-        return flatLight + (1 - flatLight) * (1 - min(flat, 1))
+        flatLight + (1 - flatLight) * (1 - flatShare(of: shapes))
+    }
+
+    /// How much of `shapes` is a flat formation, 0 to 1.
+    package static func flatShare(of shapes: ShapeMix) -> Float {
+        min(Formation.flat.reduce(Float(0)) { $0 + shapes.weight(of: $1.shapeKind) }, 1)
     }
 
     /// How far the last burst's scatter still loosens the flock, from 1 at its start to 0
@@ -395,10 +407,11 @@ package struct FlockEvents {
     /// and its life, the seconds until it has gone its reach.
     private func started(_ shock: RunningShock) -> RunningShock {
         var shock = shock
+        let narrower = 1 + (Self.flatWidth - 1) * flat
         if shock.isWave {
             let radius = FlockSpace.sphereRadius
             shock.speed = tuning.float(.kickWaveSpeed) * radius
-            shock.width = tuning.float(.kickWaveWidth) * radius
+            shock.width = tuning.float(.kickWaveWidth) * radius * narrower
             // From its start, so the flock answers the kick at once, to two widths past its
             // reach, where its tail has left every particle.
             shock.life = (Self.waveReach * radius + 2 * shock.width) / shock.speed
@@ -412,6 +425,10 @@ package struct FlockEvents {
             ? 2 * FlockSpace.gridHalfWidth : tuning.float(.shockReach) * shock.size
         // Never 0, which a faint enough hit's reach rounds to: a step reads `age / life`.
         shock.life = max(reach / shock.speed, .leastNormalMagnitude)
+        if !shock.isBurst {
+            shock.speed *= 1 + (Self.flatPace - 1) * flat
+            shock.width *= narrower
+        }
         return shock
     }
 

@@ -276,4 +276,28 @@ import simd
         #expect(shocks.allSatisfy { $0 != .none })
         #expect(shocks.contains { $0.center.x == 0 && $0.center.y == 0 && $0.center.z == 0 })
     }
+
+    /// On a flat formation a hit's shock runs slower and narrower with its kick whole; a
+    /// burst's own shock is as it was (ADR 0531).
+    @Test func aFlatFormationsShockTravelsAsANarrowFront() {
+        func shocks(flat: Float, after: Float) -> [Shock] {
+            var events = FlockEvents()
+            events.flat = flat
+            events.advance(dt: 0, tuning: TuningValues())
+            events.startShock(at: .zero, size: 1)
+            events.startBurst(size: 1)
+            events.advance(dt: after, tuning: TuningValues())
+            return events.shapes.shocks
+        }
+        let (whole, flat) = (shocks(flat: 0, after: 0), shocks(flat: 1, after: 0))
+        #expect(abs(flat[0].shape.y - FlockEvents.flatWidth * whole[0].shape.y) < 1e-5)
+        // The velocity its passing adds.
+        func kick(_ shock: Shock, _ pace: Float) -> Float { shock.shape.x * shock.shape.y / pace }
+        #expect(abs(kick(flat[0], FlockEvents.flatPace) - kick(whole[0], 1)) < 1e-4)
+        #expect(flat[1] == whole[1])
+        let (gone, slow) = (shocks(flat: 0, after: 0.1), shocks(flat: 1, after: 0.1))
+        #expect(gone[0].center.w > 0)
+        #expect(abs(slow[0].center.w - FlockEvents.flatPace * gone[0].center.w) < 1e-4)
+        #expect(slow[1] == gone[1])
+    }
 }

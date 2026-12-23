@@ -132,7 +132,8 @@ extension Tune {
             "How far a figure is kept readable. On calm music the torus knot, the strip and the "
                 + "tunnel's walls gather a narrower stream, and the tunnel runs its whole length "
                 + "on any music; on a hard track's quiet stretch the lens and the slow push in "
-                + "ease to rest, farther back from the mirror. 0 leaves them all as they were."
+                + "ease to rest, farther back from the mirror, and a hit crosses the galaxy as a "
+                + "narrow front. 0 leaves them all as they were."
         case .hardViews:
             "How far hard music looks into its large forms: most tunnels are seen from their "
                 + "mouth, their walls held evenly all round, and the mirror comes whole into "
