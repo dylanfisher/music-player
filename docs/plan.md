@@ -1841,6 +1841,62 @@ every landing, then leftovers by how much picture they buy, and the landing last
      three plays, and lay out each course (subject, side, height, distance, move). No two should
      read as one plan, and none as noise. The same seed gives the same course (rule 5), unless
      slice 2's late counts prevent it, the choice 4v's slice 5 faces too.
+4y. **Speed that tells the music's story** (the owner, 2026-12-23: "parts of the simulation slow way
+   down, almost to a pause, potentially very quickly, during parts of a song, while other
+   particles remain at speed, or speed up. big difference in speed between particles. change in
+   speed"; also mass that slows or speeds a body, trails tied to speed, and "a quick slow down
+   and speed up at some moments"). Not built. The owner liked every idea below; local time goes
+   first, the rest are potentials. The numbers and the slices are proposals.
+   - **What is there already** sets speeds that last: Density Drag (dense slow, sparse fast,
+     ADR 0477), Speed Spread (cell to cell, on a slow wander), Slow Body, and slow trails, which
+     only slow particles leave. What is missing is a sudden change of speed in one part of the
+     flock, caused by the music.
+   - **Local time.** A region runs its steps at a share of the clock, down to about 5%, while the
+     rest keeps its pace. A particle there keeps its velocity, so on release it goes on at the
+     speed it had; a lower speed limit would make it speed up again from nothing. The owner
+     allows it under rule 17 "at least to see how it looks".
+   - **Slices**, each judged on a strip over time and then live:
+     1. **Catch and release** (queued; the order is in entry 22). A region nearly stops within a
+        beat, holds, and lets go on a hit. Behind a lever, at 1 by default once it looks right.
+        - *How:* a pass after the steer (`AfterSteer`) that takes back a share of the step's
+          change of place and velocity, so the steer kernel stays as it is. The regions are
+          uneven and drift, as `EdgePatchShaders`' mask is, never a sphere or a half.
+        - *Never the whole flock:* a share of the particles in the region, by each one's own
+          number, stays fast, and the camera and the light go on. All of it still reads as
+          dropped frames, and the owner took a stuck flock for a bug (round 10).
+        - *A held particle must be drawn as slow.* Streaks and slow trails read the stored
+          velocity, which stays high, so they need the speed it really moves at.
+        - *Hits in a held region.* A push lasts a set time on the music's clock, so a slowed
+          particle would take little of it. Try the drums at full strength there first, then
+          pushes kept and let go at the release, so a longer hold releases harder.
+        - *The pile-up.* Particles that drift into a slow region gather there. Slowing the flock
+          in a drop's stop once made the drop land as a small ball (`DropLeadIn`), so holds are
+          short at first and stay out of a drop's lead-in.
+        - *When:* the director picks from the part and the moment: a stop, a held note, the last
+          beat before a drum entrance, now and then a snare for a dip of under a beat. Scarce, with
+          its place, size, depth and length drawn each time.
+        - *The question:* does a near-stop read as the music's, or as a fault? Judge 3 or 4
+          moments at 60 and 120 Hz. If it reads as a fault with fast particles running through
+          it, stop here.
+     2. **Trails from a change of speed:** braking leaves a trail that lingers, release draws a
+        long streak.
+     3. **A freeze that spreads:** stillness passes from neighbor to neighbor, and a kick breaks
+        it from where it lands.
+   - **Potentials**, in no order, none a rule:
+     - *Mass the other way:* for a passage, dense cores race and the outskirts hang.
+     - *Jams:* fast particles pile up behind a slow region into a dense body that bursts when it
+       clears.
+     - *Each instrument its own time:* held bass thickens one area while the hats keep loose
+       particles darting; where the drums drop out, only their particles hang.
+     - *Slingshots:* particles speed up sharply as they pass a slow mass (4v's spheres would do).
+     - *Shear:* fast streams beside near-still ones, curling where they meet.
+     - *Uneven recovery:* after a big hit, loose particles recover at once and dense ones over
+       bars.
+     - *Half-time and double-time:* one part of the body at half the tempo, another at twice,
+       meeting on the downbeat.
+     - *Slowing into a climax:* through a build the body gets heavier while a few particles get
+       faster.
+     - *One survivor:* nearly everything hangs while one strand moves on through it.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -2589,8 +2645,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     moved ahead of landing; the second pass; then 23. Added 2026-12-23, in this order (the
     owner left it to the build): 4w's drums, bass, returns and track start first, then its drops,
     then the rest of 4u (its chain detonation was already being built), then the rest of 4w but
-    "One side empty", which waits for the owner's answer, then 4v. 4x's slice 1 goes with 4w's
-    drops; where its other slices fall is the build's to settle. The cursor orb and live
+    "One side empty", which waits for the owner's answer, then 4v, then 4y's slice 1 (local time,
+    asked for later the same day). 4x's slice 1 goes with 4w's drops; where its other slices fall is the build's to settle. The cursor orb and live
     keys are skipped for now, and the recorder, the bust, notes and stems wait until after landing. When all is
     done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
@@ -3237,7 +3293,9 @@ cover.
     after it. Break this only when the owner says so, not on a spec's word. The owner, on
     2026-12-15, allowed one thing: a particle may leave the frame and come back into being
     elsewhere, so that soft trails lead off the edge (escaping the pull, slowing, and gone).
-    The move back is not drawn: the particle is dark while it jumps.
+    The move back is not drawn: the particle is dark while it jumps. On 2026-12-23 the owner
+    allowed a trial of local time (entry 4y): a region of the flock may run its steps slower than
+    the rest, "at least to see how it looks".
 
 **Not built, deferred** (the owner: after the performance passes; item 21).
 
