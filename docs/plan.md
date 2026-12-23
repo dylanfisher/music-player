@@ -1925,6 +1925,66 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - **The small bulges from the body's middle are too weak** (spectrums 3:09). In a drop section
      of 0.68 the kick read 0.01 and the intensity 0.35, so everything a kick sizes was nearly
      nothing. The drums' floor (4w) may cure it; look again with it on before raising the pushes.
+4aa. **Parts that act on each other** (the owner, 2026-12-23, asked what would push the emergent
+   ideas and make new combinations; of five proposals: "can we do 2, 3, 4, 5. add 1 as a maybe for
+   later"). Queued, not built; the order is in entry 22. The numbers and slices are proposals.
+   - **Why**, read from the code and 182 snapshots (moments the owner chose, not a sample):
+     - `ParameterOrchestrator` moves 89 values, each on its own clock, so several are seldom at an
+       extreme together. From the 10th to the 90th percentile, the middle one of the 23 look
+       numbers it moves covers 21% of the band the audition rolls in.
+     - `EvolvingStyle` moves one of 46 numbers a phrase, but on a drop, and shows at half weight:
+       under one move a number in a five-minute track.
+     - The swarm's physics is one mood for the whole flock (`SwarmPhysics.Mood`).
+   - Each part has a lever, default 1, that at 0 is the old picture to the bit (rule 2). Each is
+     judged on a few stills or a strip, then live.
+   - **A. Different physics in different places.** Two moods in one flock, in uneven patches that
+     drift: a locked stream in one place comes apart into chaos in the next, and what happens where
+     they meet is written nowhere.
+     1. A second `SwarmPhysics.Frame` beside the first, and a share by place from a noise like
+        `MinglePatchShaders`' (which runs only in a mingle). Start with the noise, the alignment
+        and the cells' escape. Judge build against breakdown physics on one medium track.
+     2. The director draws the second mood, the patches' size and how long they last, by the part.
+        Both moods suit the music: calm music never gets a drop's (rule 6). A build closes the
+        patches into one ordered flock before its drop.
+     3. If it reads, the flow's scale and Density Drag by place too.
+     - Look out for: the steer pass is full (ADR 0505), so try the share once a grid cell, as ADR
+       0510 does for the flow, and measure at 2M. A visible seam between patches is a fault.
+   - **B. Drift with a direction.** Values that move together, far enough to reach a state the flock
+     isn't usually in.
+     1. The style moves 4 to 8 numbers at once along a drawn direction, and keeps that direction for
+        some phrases before it draws another. The sharpness floor and the kept looks' homes stay.
+     2. The orchestrator's values share a few slow drifts, drawn per track, beside their own.
+     3. Novelty judged by the picture, not the numbers. First measure, on stills, how much each
+        number changes `PictureDescriptors`, and check that table in: numbers that show little then
+        count for little. Reading the live counts (contrast, reach, fog, lit share) is the other
+        way, but they arrive late, so one seed might not repeat (rule 5).
+     - Look out for: no list of named states. The ranges stay as they are, and a value that a driver
+       leads doesn't drift (rule 13).
+   - **C. Wiring drawn per track.** A reading of the music now always moves the same value: the
+     mids the flow's scale, the highs the streaks, the reverb the trails. `DrumVerbs` already draws
+     what each drum does per track; this does the same for the slower readings.
+     1. A short list of targets that suit each reading, and one drawn from the track's seed and
+        held for the whole track, so it can be learned by eye. No two readings share a target.
+     2. More readings, once the first few can be told apart: the bass's pitch, the distortion, the
+        hats' density.
+     - Look out for: one lead a channel (rule 12), and pitch keeps its one meaning (rule 14).
+   - **D. Waves that sustain themselves.** The excitation waves (ADR 0259) cross the dense parts and
+     die. A cell rests about 1.3 s after one (`restSeconds` 1.2, until its rest is under 0.35), which
+     at 2.5 units a second is about 3 units, and the body is 2 across. With a shorter rest and a
+     slower front, a broken wave could curl into a spiral, or circle a ring long after its kick.
+     1. The test: the rest and the speed as values, tried by hand on a ring and a compact body. A
+        kick's front runs both ways round a ring and meets itself, so it needs a break: a hit that
+        lands where cells still rest, or a thin place in the body. Drop it if nothing lasts.
+     2. If it does, the director draws the rest and the speed by the part, and ends the waves
+        before a drop's gathering and in a stop.
+     - Look out for: more push than light, since the owner finds constant flashing too much. The
+       waves are off in calm music today; slow ones there are a second question.
+   - **Maybe later, not queued: combinations that can be rolled, kept and bred.** The swimmer
+     showings, tracers, strands, Ikebana, the cannon, the split and the hard forms each draw on
+     their own, and none is a gene, so the audition can't roll them and a kept look doesn't bring
+     them back. Two praised moments were mixtures: pillars with swimmers in a sand field
+     (Windowlicker 1:31), and hard columns in a cloud with a build's order (Lover's Acid 3:05).
+     It would make them genes, then have the director draw a few that go together.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -2676,9 +2736,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     then the rest of 4u (its chain detonation was already being built), then the rest of 4w, its
     bigger canvas and small forms together, then 4x's slices 2 to 4, which look at what that puts
     round the body, then 4v, then 4y's slice 1 (local time, asked for later the same day), then
-    4x's 5 and 6. 4x's slice 1 goes with 4w's drops. The cursor orb and live
-    keys are skipped for now, and the recorder, the bust, notes and stems wait until after landing. When all is
-    done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
+    4x's 5 and 6, then 4aa's A to D (asked for last, the same day). 4x's slice 1 goes with 4w's
+    drops. The cursor orb and live keys are skipped for now, and the recorder, the bust, notes and
+    stems wait until after landing. When all is done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
 23. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
     version bump, `main`. The owner pushes.
