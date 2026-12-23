@@ -112,5 +112,6 @@ past 1.6 s, plainly on the cells, and faintly on a dim sphere, whose thrown part
 and dark. The 0.2, the push, the waves and the 0.05 s are guesses.
 
 Amended 2026-12-23, again: a mix that starts at once out of silence, its highs staying up, read
-as a crash for up to 8 s, which the shell made plain. A crash struck out of silence now fades
+as a crash for up to 8 s, which the shell made plain. A crash struck out of silence (both
+levels under 0.1, which takes in a very quiet break) now fades
 between 0.5 and 1.5 s.

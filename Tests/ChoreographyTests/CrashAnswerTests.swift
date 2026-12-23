@@ -102,6 +102,7 @@ struct CrashAnswerTests {
             return Self.read({ $0 < 1 ? before : whole }, seconds: 6).crash
         }
         #expect(start(from: 0)[30...].allSatisfy { $0 == 0 })
+        #expect(start(from: 0.05)[30...].allSatisfy { $0 == 0 })
         #expect(start(from: 0.2)[40] > 0.5)
     }
 

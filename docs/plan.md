@@ -2594,6 +2594,8 @@ never a bound or a test, and they outrank a judge of stills.
   `mbp2021`, in a run beside all of `ChoreographyTests` (2026-12-20, with the answer budget),
   and passes alone on both Macs with and without the budget. Not explained; to check first:
   whether what ran before it can change the chain's seed or the frame the kick lands on.
+  (2026-12-23) Its mean of 183 on `mbp2021` was the crash answer: near silence into a steady
+  mix rang as a crash for 8 s; `CymbalReading.silence` now takes that in. Both Macs pass.
 - In the steer kernel even a branch that never runs can change the rounding of every
   formation: prove a lever's 0 with a position hash on the GPU over a few hundred directed
   frames, and put a new force in a pass of its own when 0 must be free (ADR 0378).

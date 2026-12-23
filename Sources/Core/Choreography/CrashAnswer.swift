@@ -35,10 +35,10 @@ struct CymbalReading {
     /// The share of its rise under which a crash has ended, and its longest.
     static let endShare: Float = 0.1
     static let longestSeconds: Float = 8
-    /// The level of the highs and the mids both under which the music was silent, and the age a
-    /// crash struck out of silence fades out between: it may be the mix starting at once, whose
+    /// The level of the highs and the mids both under which the music was silent or nearly, and
+    /// the age a crash struck out of silence fades out between: it may be the mix starting at once, whose
     /// highs stay up and are no cymbal's.
-    static let silence: Float = 0.05
+    static let silence: Float = 0.1
     static let openingSeconds: ClosedRange<Float> = 0.5...1.5
     /// How far the highs must rise over a ringing crash for a new strike, less than at rest as
     /// the ringing one has them up, and the share of its rise the strike's peak must reach.
