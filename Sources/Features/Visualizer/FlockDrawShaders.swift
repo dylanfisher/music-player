@@ -178,6 +178,8 @@ extension FlockShaders {
         }
 
         constant float rasterScale = \(FlockRenderer.rasterScale);
+        // A tile of the slow trails that holds nothing in any plane (`trailRaster`).
+        constant uint barePlanes = (1u << \(FlockRenderer.trailPlanes)u) - 1u;
 
         // The speed past which a slow trail thins, in frame heights a second (ADR 0251).
         constant float trailReach = \(FlockRenderer.trailReach);
@@ -544,7 +546,8 @@ extension FlockShaders {
                                  texture2d<float, access::read> tiled,
                                  texture2d<float, access::sample> looked,
                                  constant FlockUniforms &u, constant Orb *orbs,
-                                 const device uint *trails, constant float *reaches,
+                                 const device uint *trails, const device uint *bares,
+                                 constant float *reaches,
                                  thread float4 &trailed) {
             float3 orbLight = float3(0.0);
             for (uint index = 0; index < uint(u.orbShape.z); index++) {
@@ -610,9 +613,18 @@ extension FlockShaders {
                     // The trails drawn in tiles, faded there.
                     uint plane = uint(size.x) * uint(size.y);
                     uint index = uint(pixel.y) * uint(size.x) + uint(pixel.x);
-                    trailed = float4(trails[index], trails[plane + index],
-                                     trails[2u * plane + index], trails[3u * plane + index])
-                        * (1.0 / rasterScale);
+                    // The planes that hold nothing in the pixel's tile aren't read.
+                    uint2 tile = uint2(pixel) / \(LineTiles.tileSide)u;
+                    uint across = (uint(size.x) + \(LineTiles.tileSide - 1)u)
+                        / \(LineTiles.tileSide)u;
+                    uint bare = u.raster.w > 1.5 ? bares[tile.y * across + tile.x] : 0u;
+                    if ((bare & 7u) != 7u) {
+                        trailed.rgb = float3(trails[index], trails[plane + index],
+                                             trails[2u * plane + index]) * (1.0 / rasterScale);
+                    }
+                    if ((bare & 8u) == 0u) {
+                        trailed.w = float(trails[3u * plane + index]) * (1.0 / rasterScale);
+                    }
                 } else if (u.trail.w > 0.5) {
                     trailed = u.draw.z > 0.5 ? trail.sample(sharpSampler, at)
                                              : trail.sample(sceneSampler, at);
@@ -696,10 +708,11 @@ extension FlockShaders {
                                      constant FlockUniforms &u [[buffer(0)]],
                                      constant Orb *orbs [[buffer(1)]],
                                      const device uint *trails [[buffer(3)]],
+                                     const device uint *bares [[buffer(7)]],
                                      constant float *reaches [[buffer(5)]]) {
             float4 trailed;
             return float4(tonedPixel(in.position.xy, true, scene, trail, tiled, looked, u,
-                                     orbs, trails, reaches, trailed), 1.0);
+                                     orbs, trails, bares, reaches, trailed), 1.0);
         }
 
         // One pixel in whiteStride a side of the frame counted, into whiteSlots counters each,
@@ -715,6 +728,7 @@ extension FlockShaders {
                                 constant FlockUniforms &u [[buffer(0)]],
                                 constant Orb *orbs [[buffer(1)]],
                                 const device uint *trails [[buffer(3)]],
+                                const device uint *bares [[buffer(7)]],
                                 device atomic_uint *whites [[buffer(4)]],
                                 constant float *reaches [[buffer(5)]],
                                 constant uint2 &target [[buffer(6)]],
@@ -723,7 +737,7 @@ extension FlockShaders {
             if (any(place >= target)) return;
             float4 trailed;
             float3 light = tonedPixel(float2(place) + 0.5, false, scene, trail, tiled,
-                                      looked, u, orbs, trails, reaches, trailed);
+                                      looked, u, orbs, trails, bares, reaches, trailed);
             uint slot = (index.x + index.y) % whiteSlots;
             atomic_fetch_add_explicit(&whites[slot], 1u, memory_order_relaxed);
             if (max(light.r, max(light.g, light.b)) >= nearWhite) {

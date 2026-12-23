@@ -150,7 +150,7 @@ extension FlockRenderer {
             range: range, trails: trailRaster,
             stages: tileStages("slow trails", commands))
         // A trail the tiles couldn't add to would freeze, stale, in the last pass.
-        if encoded { uniforms.raster.w = 1 }
+        if encoded { uniforms.raster.w = trailTiles.skipsBare ? 2 : 1 }
         return encoded
     }
 

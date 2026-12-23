@@ -40,6 +40,7 @@ extension FlockRenderer {
         encoder.setFragmentTexture(tone.tiled ?? tone.scene, index: 2)
         encoder.setFragmentTexture(lineTiles?.around ?? tone.scene, index: 3)
         encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
+        encoder.setFragmentBuffer(trailTiles?.bare ?? positions, offset: 0, index: 7)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
     }

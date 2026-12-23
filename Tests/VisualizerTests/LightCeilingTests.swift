@@ -57,6 +57,41 @@ import Testing
         return sum
     }
 
+    /// Skipping the tiles the slow trails hold nothing in changes no bit of what they hold or of
+    /// the picture (ADR 0530), with light and dark trails laid down, thinned and fading, while
+    /// some tiles are bare and others not. A bare tile taken for one with no new segment fails it.
+    @Test func skippingBareTilesChangesNoBit() throws {
+        let made = try [true, false].map { skips in
+            let renderer = try Self.trailing(count: 2048)
+            renderer.ambience.darkShare = 0.5
+            renderer.ambience.trailSeconds = 0.5
+            renderer.tuning[.whiteCeiling] = 0
+            let tiles = try #require(renderer.trailTiles)
+            tiles.skipsBare = skips
+            return (renderer, try renderer.makeTarget(width: 1000, height: 500))
+        }
+        var mixed = false
+        for (frames, share) in [(20, Float(0.05)), (40, 0.01), (40, 0)] {
+            var held: [[Float]] = []
+            var pictures: [[Float]] = []
+            for (renderer, target) in made {
+                renderer.ambience.trailShare = share
+                _ = try Self.run(renderer, into: target, seconds: Float(frames) / Self.fps)
+                held.append(try renderer.readSlowTrails())
+                pictures.append(try renderer.pixels(of: target))
+            }
+            #expect(held[0].contains { $0 > 0 }, "no trails at \(share)")
+            #expect(held[0] == held[1] && pictures[0] == pictures[1], "at \(share)")
+            var lit = Set<Int>()
+            for (index, value) in held[0].enumerated() where value > 0 {
+                let (row, column) = (index / 4 / 1000, index / 4 % 1000)
+                lit.insert(row / LineTiles.tileSide * 32 + column / LineTiles.tileSide)
+            }
+            mixed = mixed || (1..<500).contains(lit.count)
+        }
+        #expect(mixed, "every tile was lit, or none")
+    }
+
     /// The live focus figure is the drawn light's (99u2, ADR 0271): read from the pixels the
     /// tone pass counts, it agrees with the corpus's figure of the same frame, with the scene
     /// drawn at the target's size and with it capped smaller. At 1280 by 720 each frame cell

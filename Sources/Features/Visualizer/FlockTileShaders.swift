@@ -625,17 +625,28 @@ extension FlockShaders {
         // One threadgroup a tile of the slow trails' counts, four planes the size of the
         // scene that hold the trails from frame to frame, the light's three and the dark
         // trails' darkness: the tile's counts faded by u.fadeKeep, a channel's own, its new
-        // segments added, and written back for the last pass to read.
+        // segments added, and written back for the last pass to read. `bare` has a bit a plane
+        // for each tile, set while the plane holds nothing there: such a plane isn't read, nor
+        // written where it stays at 0, and a tile bare in all of them with no new segment is
+        // left as it is, which is what fading it would give (ADR 0530).
         kernel void trailRaster(const device TileLine *lines [[buffer(6)]],
                                 const device uint *cursors [[buffer(7)]],
                                 const device uint *list [[buffer(8)]],
                                  const device uint *starts [[buffer(10)]],
                                 constant FlockUniforms &u [[buffer(2)]],
                                 device uint *trails [[buffer(14)]],
+                                device uint *bare [[buffer(\(LineTiles.bareIndex))]],
                                 uint2 tile [[threadgroup_position_in_grid]],
                                 uint2 tiles [[threadgroups_per_grid]],
                                 uint lane [[thread_index_in_threadgroup]]) {
             threadgroup atomic_uint light[trailPlanes * tileSide * tileSide];
+            threadgroup atomic_uint filled;
+            uint number = tile.y * tiles.x + tile.x;
+            uint from = starts[number];
+            uint end = min(cursors[number], starts[number + 1u]);
+            uint empty = bare[number];
+            if (empty == barePlanes && from >= end) return;
+            if (lane == 0u) atomic_store_explicit(&filled, 0u, memory_order_relaxed);
             uint2 size = uint2(u.view.xy);
             uint plane = size.x * size.y;
             for (uint index = lane; index < trailPlanes * tileSide * tileSide;
@@ -643,25 +654,33 @@ extension FlockShaders {
                 uint pixel = index % (tileSide * tileSide);
                 uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
                 uint held = 0u;
-                if (all(at < size)) {
-                    uint place = index / (tileSide * tileSide) * plane + at.y * size.x + at.x;
-                    held = uint(float(trails[place]) * u.fadeKeep[index / (tileSide * tileSide)]
+                uint layer = index / (tileSide * tileSide);
+                if (all(at < size) && ((empty >> layer) & 1u) == 0u) {
+                    uint place = layer * plane + at.y * size.x + at.x;
+                    held = uint(float(trails[place]) * u.fadeKeep[layer]
                                 + dither(place, u.motion.w));
                 }
                 atomic_store_explicit(&light[index], held, memory_order_relaxed);
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
-            uint number = tile.y * tiles.x + tile.x;
-            addTileLines(light, lines, list, starts[number], min(cursors[number], starts[number + 1u]),
-                         float2(tile * tileSide), lane, true);
+            addTileLines(light, lines, list, from, end, float2(tile * tileSide), lane, true);
             threadgroup_barrier(mem_flags::mem_threadgroup);
+            uint lit = 0u;
             for (uint index = lane; index < trailPlanes * tileSide * tileSide;
                  index += tileThreads) {
                 uint pixel = index % (tileSide * tileSide);
                 uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
                 if (any(at >= size)) continue;
-                trails[index / (tileSide * tileSide) * plane + at.y * size.x + at.x] =
-                    atomic_load_explicit(&light[index], memory_order_relaxed);
+                uint layer = index / (tileSide * tileSide);
+                uint held = atomic_load_explicit(&light[index], memory_order_relaxed);
+                if (held != 0u) lit |= 1u << layer;
+                else if (((empty >> layer) & 1u) != 0u) continue;
+                trails[layer * plane + at.y * size.x + at.x] = held;
+            }
+            if (lit != 0u) atomic_fetch_or_explicit(&filled, lit, memory_order_relaxed);
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            if (lane == 0u) {
+                bare[number] = barePlanes & ~atomic_load_explicit(&filled, memory_order_relaxed);
             }
         }
         """

@@ -26,6 +26,8 @@ final class LineTiles {
     static let scanThreads = 256
     /// A line as the shaders' `TileLine` holds it: two float2 ends and a half4 light.
     static let lineBytes = 24
+    /// The buffer index the shaders read the trails' bare tiles at.
+    static let bareIndex = 18
     /// The list's room, in entries a line, when made: a streak up to 48 pixels long crosses
     /// up to 16 tiles and a fast flock's average is 3 to 6; a slow trail's segment is short.
     /// `mostEntriesALine` bounds the memory a growing list may take; past it an over-full
@@ -62,6 +64,14 @@ final class LineTiles {
     private var reportedOverflow = false
     private var counts: MTLBuffer?
     private var starts: MTLBuffer?
+    /// The planes each tile of the slow trails holds nothing in, a bit each, so the raster and
+    /// the last pass skip them (ADR 0530); nil for the particles. 0, not known to be bare, until
+    /// the raster has seen the tile, so trails cleared or made anew, all 0, leave it right.
+    private(set) var bare: MTLBuffer?
+    private var bareIsNew = false
+    /// False reads and writes every tile of the trails in every plane, for a test to hold the
+    /// skip to.
+    var skipsBare = true
     private var size = (width: 0, height: 0)
     /// The particles' lines, for the last pass; nil for the trails.
     private(set) var scene: MTLTexture?
@@ -276,6 +286,7 @@ final class LineTiles {
             encoder.setBytes(&lineCount, length: 4, index: 13)
             encoder.setBuffer(trails, offset: 0, index: 14)
             encoder.setBuffer(packed, offset: 0, index: 16)
+            encoder.setBuffer(bare, offset: 0, index: Self.bareIndex)
             encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
             encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
             encoder.setTexture(scene, index: 0)
@@ -285,6 +296,10 @@ final class LineTiles {
         func zeroCounts(_ commands: MTLCommandBuffer) -> Bool {
             guard let blit = commands.makeBlitCommandEncoder() else { return false }
             blit.fill(buffer: counts, range: 0..<(Int(tileCount) + 1) * 4, value: 0)
+            if bareIsNew || !skipsBare, let bare {
+                blit.fill(buffer: bare, range: 0..<bare.length, value: 0)
+            }
+            bareIsNew = false
             blit.endEncoding()
             return true
         }
@@ -374,6 +389,11 @@ final class LineTiles {
             blocks = device.makeTexture(descriptor: descriptor)
             around = device.makeTexture(descriptor: descriptor)
             guard scene != nil, blocks != nil, around != nil else { return false }
+        }
+        if kind == .trails {
+            bare = device.makeBuffer(length: tiles * 4, options: .storageModePrivate)
+            bareIsNew = true
+            guard bare != nil else { return false }
         }
         guard counts != nil, starts != nil else { return false }
         size = (width, height)

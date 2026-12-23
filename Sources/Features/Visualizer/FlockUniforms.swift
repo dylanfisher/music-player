@@ -98,7 +98,8 @@ struct FlockUniforms {
     var bankWays: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
     /// x: 1 when the lines were drawn in tiles (ADR 0251), which the last pass reads; y: 1 when
     /// the scene's texture holds a picture to add, z: the accents' margin under the headroom
-    /// (99t6, `Tune.accentMargin`), w: 1 when the slow trails' tiles were added to.
+    /// (99t6, `Tune.accentMargin`), w: 1 when the slow trails are in tiles, 2 when their
+    /// bare ones are known (`LineTiles.bare`), 0 when drawn as lines or not at all.
     var raster: SIMD4<Float> = .zero
     /// The ceiling on white (ADR 0252): x what the slow trails' light is multiplied by, y what
     /// the picture's is, z unused, w the share of the

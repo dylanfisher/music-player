@@ -85,6 +85,7 @@ extension FlockRenderer {
         encoder.setBytes(&toned, length: MemoryLayout<FlockUniforms>.stride, index: 0)
         setOrbs(encoder.setBytes, index: 1)
         encoder.setBuffer(trailRaster ?? positions, offset: 0, index: 3)
+        encoder.setBuffer(trailTiles?.bare ?? positions, offset: 0, index: 7)
         encoder.setBuffer(whiteCount.buffer, offset: 0, index: 4)
         var target = SIMD2(UInt32(size.width), UInt32(size.height))
         encoder.setBytes(&target, length: MemoryLayout<SIMD2<UInt32>>.size, index: 6)
