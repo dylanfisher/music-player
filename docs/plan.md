@@ -1757,10 +1757,18 @@ every landing, then leftovers by how much picture they buy, and the landing last
      color from the particles' own hues. Those exist (the palettes and arrangements color each
      particle), and Formation Light, 0.93 there, lays a warm-to-cool tone over them on
      the forms it relights.
-   - **One side empty.** Not in the notes, but in the frames: in 8 of 14 the picture's center is
-     shifted by 0.27 to 0.5 of the half width, and most of them leave the other side black. Four are
-     compositions; the rest are the body's plain drift (`FormBody.reach`, 0.4). Ask the owner
-     before changing it, since asymmetry is wanted (4t).
+   - **One dense shape on a bigger canvas.** In 8 of the 14 frames the picture's center is shifted by
+     0.27 to 0.5 of the half width, and most of them leave the other side black. Four are
+     compositions; the rest are the body's plain drift (`FormBody.reach`, 0.4). The owner,
+     2026-12-23: "off center is ok, but ideally we have particles, smaller offshoots, or some small
+     notion that there is some other shape or canvas, so it's not just a shape on a black screen.
+     SOMETIMES this is ok, but often we want the sense that it is one dense shape on a bigger
+     infinite canvas". So keep the drift and the compositions' places. To build, with the small
+     dense form above, as one feature: whenever a view from outside leaves much of the frame empty,
+     whatever moved it there, something sparse is usually out in that space: loose particles,
+     an offshoot of the body, or a small far mass, some of it running off the edge. Drawn per
+     showing, so it varies, and now and then nothing, so a shape alone on black still happens. It
+     stays faint and small beside the body, and is moved there by forces only.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
