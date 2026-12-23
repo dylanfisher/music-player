@@ -178,6 +178,7 @@ extension FlockRenderer {
             pairing: look.pairing, atOnce: look.orbsAtOnce,
             lean: direction?.stereoPan ?? .zero, along: cameraRight)
         events.advance(dt: dt, tuning: t)
+        events.burstLight = FlockEvents.burstLight(on: look.shape.shapes)
         snareThrow.advance(dt: dt)
         kickPush.thrown.advance(dt: dt)
         kickPush.travel.advance(dt: dt)

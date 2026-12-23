@@ -186,6 +186,31 @@ import simd
         }
     }
 
+    /// On the galaxy, a flat figure, a burst's shock lights a fifth as much, and no more in a
+    /// step as the galaxy eases out; its push and another shock's light are as they were.
+    @Test func aBurstOnAFlatFormationKeepsItsPushAndLosesItsLight() {
+        var events = FlockEvents()
+        events.advance(dt: 0, tuning: TuningValues())
+        events.startShock(at: .zero, size: 1)
+        events.startBurst(size: 1)
+        let whole = events.shapes.shocks
+        events.burstLight = FlockEvents.burstLight(on: ShapeMix(.galaxy, variant: 3))
+        let flat = events.shapes.shocks
+        #expect(flat[0] == whole[0])
+        #expect(flat[1].center == whole[1].center && flat[1].shape.x == whole[1].shape.x)
+        #expect(abs(flat[1].shape.z - FlockEvents.flatLight * whole[1].shape.z) < 1e-6)
+        #expect(FlockEvents.burstLight(on: ShapeMix(.torus)) == 1)
+        var last = events.burstLight
+        for step in 1...30 {
+            let shapes = ShapeMix(.galaxy, variant: 3)
+                .mixed(with: ShapeMix(.torus), LookEase.share(Float(step) / 30, slow: false))
+            let light = FlockEvents.burstLight(on: shapes)
+            #expect(light >= last && light - last < 0.1, "\(last) to \(light) at \(step)")
+            last = light
+        }
+        #expect(last == 1)
+    }
+
     /// A takeover's bar shake never replaces a burst already running, or starting this step.
     @Test func aShakeKeepsTheDirectorsBurst() {
         let tuning = TuningValues()

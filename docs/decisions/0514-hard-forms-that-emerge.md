@@ -50,6 +50,8 @@ At 0 nothing is drawn and no pass runs.
   (2.82 against 2.71) and 0.3 to 0.8 ms more at p95. Two short runs each on a busy Mac; nothing
   outside a showing. The second Mac wasn't measured.
 - A burst while the galaxy already stands, or in the bar after a section brought it in, still
-  lights it.
+  lights it. (2026-12-22: a fifth as much. The burst's own shock gives 0.2 of its light on the
+  galaxy, a guess, and more as the galaxy eases out, `FlockEvents.burstLight`; its push and its
+  scatter are whole. The rest of a hit's light, and a drop's shockwave, still light it.)
 - Guessed, unjudged live: the chances, the bars, the sizes, the reaches, the grips and the slides.
   Judged on stills over generated hard music, two seeds; the owner's two moments weren't rendered.

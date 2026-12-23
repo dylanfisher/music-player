@@ -645,6 +645,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      **Built (2026-12-22, ADR 0514), on unit tests only:** nothing stopped a burst from cutting to
      the galaxy, the one flat figure; now it picks another form. Left: a burst on a galaxy that
      already stands still lights it.
+     Built, 2026-12-22, on unit tests only: such a burst's shock gives a fifth of its light, and
+     its whole push. Left: Shackleton 1:26 unrendered; a kick's light there is as it was.
    - **Hard forms that emerge** (Wormhole 1:29: "flat walls/cubes that collect some particles
      on them, like grains of sand that just start to make out the hard edges ... mixed in such
      a way that they sometimes emerge naturally"). New, behind a lever at 1 by default (the

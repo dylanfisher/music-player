@@ -119,6 +119,12 @@ package struct FlockEvents {
     private var wasTapped = false
     /// The seconds since each group's onsets last started shocks.
     private var sinceShocks = SIMD3<Float>(repeating: .infinity)
+    /// The share of its light a burst's shock gives on a flat formation shown whole, and the
+    /// share it gives now, which the renderer sets each step from the shapes shown
+    /// (`burstLight(on:)`): on a thin disc that light traces the arms as a flat drawing (ADR
+    /// 0514). Its push, its scatter and every other event's light stay whole.
+    static let flatLight: Float = 0.2
+    package var burstLight: Float = 1
     /// The values the last step used, which a start between steps reads.
     private var tuning = DirectedTuning(base: TuningValues(), direction: nil)
 
@@ -223,6 +229,13 @@ package struct FlockEvents {
         comets[slot] = comet
     }
 
+    /// A burst's light while `shapes` show: `flatLight` on a flat formation alone, 1 with none,
+    /// between as one eases in or out.
+    package static func burstLight(on shapes: ShapeMix) -> Float {
+        let flat = Formation.flat.reduce(Float(0)) { $0 + shapes.weight(of: $1.shapeKind) }
+        return flatLight + (1 - flatLight) * (1 - min(flat, 1))
+    }
+
     /// How far the last burst's scatter still loosens the flock, from 1 at its start to 0
     /// at its end, easing out at both.
     package var scatter: Float {
@@ -309,10 +322,11 @@ package struct FlockEvents {
             let kick = shock.kick * shock.size
             // An acceleration that, over the time the shell takes to pass, adds `kick`.
             let acceleration = kick * shock.speed / (shock.width * Float.pi.squareRoot()) * fade
+            let light = shock.isBurst && !shock.isShake ? burstLight : shock.light
             shocks[index] = Shock(
                 center: SIMD4(shock.center, shock.speed * shock.age),
                 shape: SIMD4(
-                    acceleration, shock.width, min(shock.size, 1) * fade * shock.light,
+                    acceleration, shock.width, min(shock.size, 1) * fade * light,
                     shock.isBurst ? -Float(shock.number % 4096 + 1) : 0))
         }
         // From outside the grid on one side to outside it on the other.

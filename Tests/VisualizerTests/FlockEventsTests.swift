@@ -155,6 +155,19 @@ import simd
         #expect(mean(far) < mean(near) / 5, "far \(mean(far)), near \(mean(near))")
     }
 
+    /// The renderer dims a burst's light on the galaxy it shows, and on no other form (ADR 0514).
+    @Test func aBurstsLightFollowsTheShapeShown() throws {
+        func light(_ formation: Formation) throws -> Float {
+            var tuning = TuningValues()
+            tuning[.formation] = Double(try #require(Formation.allCases.firstIndex(of: formation)))
+            let renderer = try renderer(particles: 1024, tuning)
+            try step(renderer, 2)
+            return renderer.events.burstLight
+        }
+        #expect(try light(.galaxy) == FlockEvents.flatLight)
+        #expect(try light(.torus) == 1)
+    }
+
     /// A burst loosens the flock into more of the sphere, and it stays loosened while the
     /// scatter lasts.
     @Test func aBurstRaisesTheOccupancyThroughItsScatter() throws {
