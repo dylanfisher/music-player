@@ -35,6 +35,11 @@ struct CymbalReading {
     /// The share of its rise under which a crash has ended, and its longest.
     static let endShare: Float = 0.1
     static let longestSeconds: Float = 8
+    /// The level of the highs and the mids both under which the music was silent, and the age a
+    /// crash struck out of silence fades out between: it may be the mix starting at once, whose
+    /// highs stay up and are no cymbal's.
+    static let silence: Float = 0.05
+    static let openingSeconds: ClosedRange<Float> = 0.5...1.5
     /// How far the highs must rise over a ringing crash for a new strike, less than at rest as
     /// the ringing one has them up, and the share of its rise the strike's peak must reach.
     static let strikeRise: Float = 0.12
@@ -104,6 +109,8 @@ struct CymbalReading {
     private(set) var state = State.resting
     /// The highs' and mids' level under the hits, the ringing crash's own while one rings.
     private var rest: (high: Float, mid: Float)?
+    /// Whether the crash ringing was struck out of silence.
+    private var opened = false
     /// The onset over a ringing crash not yet judged.
     private var strike: Onset?
     private var floor: Float?
@@ -155,6 +162,7 @@ struct CymbalReading {
             rest = (high, mid)
             if onset.isCrash(prior: prior) {
                 struckOver = 0
+                opened = max(onset.before, onset.midBefore) < Self.silence
                 ring(onset, before: onset.before, high: high)
             } else {
                 state = .resting
@@ -166,7 +174,9 @@ struct CymbalReading {
                 return
             }
             state = .ringing(age: age + dt, before: before, peak: peak, size: size)
-            crash = min(crash, size * rings)
+            let fade =
+                opened ? 1 - TrackCharacter.smooth(age + dt, Self.openingSeconds) : 1
+            crash = min(crash, size * rings * fade)
             guard var onset = strike else {
                 if high - rested.high >= Self.strikeRise {
                     strike = Onset(
@@ -184,6 +194,7 @@ struct CymbalReading {
                 onset.peak - before >= Self.strikeShare * (peak - before)
             {
                 struckOver = crash
+                opened = false
                 ring(onset, before: before, high: high)
             }
         }

@@ -92,6 +92,19 @@ struct CrashAnswerTests {
         #expect(Self.read(Self.crash, seconds: 5, prior: 1).reading.crashes == 1)
     }
 
+    /// Music that starts whole out of silence, its highs staying up, is answered for under 2 s,
+    /// not for as long as a crash may ring; the same step up in music already playing rings on.
+    @Test func musicStartingAtOnceIsNoLongCrash() {
+        func start(from quiet: Float) -> [Float] {
+            let before = LiveFeatures(
+                bands: SIMD16(repeating: quiet), level: quiet, onsets: .zero, isTapped: true)
+            let whole = Self.features(mid: 0.6, high: 0.8)
+            return Self.read({ $0 < 1 ? before : whole }, seconds: 6).crash
+        }
+        #expect(start(from: 0)[30...].allSatisfy { $0 == 0 })
+        #expect(start(from: 0.2)[40] > 0.5)
+    }
+
     /// A crash at 1 s ringing for 6 s, and `over` played on top of it.
     static func ringing(_ seconds: Double, over: (Double) -> LiveFeatures) -> LiveFeatures {
         let since = seconds - 1

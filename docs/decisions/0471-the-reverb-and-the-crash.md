@@ -110,3 +110,7 @@ the other comes near, so one passing the other never jumps it. The pass took 0.1
 2M on the primary Mac, only while a crash rings. On stills the spray shows from 0.3 s and hangs
 past 1.6 s, plainly on the cells, and faintly on a dim sphere, whose thrown particles are few
 and dark. The 0.2, the push, the waves and the 0.05 s are guesses.
+
+Amended 2026-12-23, again: a mix that starts at once out of silence, its highs staying up, read
+as a crash for up to 8 s, which the shell made plain. A crash struck out of silence now fades
+between 0.5 and 1.5 s.
