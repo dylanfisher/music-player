@@ -10,8 +10,8 @@ import Testing
 /// One kick's flash (ADR 0460) as stills, opt-in: `VISUALIZER_CHAIN_STRIPS=<folder> ./scripts/test
 /// --filter '^VisualizerTests\.ChainStrips'`. Generated hard music with the director on and one
 /// formation held, two seeds, 2M particles, each seen from a medium, a close and a far camera that
-/// looks at the cell the flash starts in: the first kick's frame after 10 s and 50, 100, 200, 400 and
-/// 800 ms on, every other flash held back so the one is seen alone, in
+/// looks at the cell the flash starts in: the first kick's frame after 10 s and 50, 100, 200, 400
+/// and 800 ms on, every other flash held back so the one is seen alone, in
 /// `chain-<camera>-<seed>.png`, and what the flash adds to the same frames in
 /// `chain-<camera>-<seed>-alone.png`, whose light it prints. `VISUALIZER_CHAIN_FORMATION` holds
 /// another formation, `VISUALIZER_CHAIN_FRAMES` other frames, and `VISUALIZER_CHAIN_BOLT=1` draws

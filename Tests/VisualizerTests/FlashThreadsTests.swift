@@ -16,14 +16,16 @@ import simd
     }
 
     /// Steps `made` through `frames`, a flash of `size` starting on the first of all.
-    static func step(_ made: FlockRenderer, _ frames: Range<Int>, size: Float) throws {
+    static func step(
+        _ made: FlockRenderer, _ frames: Range<Int>, size: Float, dt: Float = 1 / 60
+    ) throws {
         let commands = try #require(made.makeCommandBuffer())
         for frame in frames {
             made.directing = {
                 $0.flash.level = size
                 $0.flash.size = frame == 0 ? size : 0
             }
-            made.encodeStep(features: HitTravelTests.features(frame), dt: 1 / 60, on: commands)
+            made.encodeStep(features: HitTravelTests.features(frame), dt: dt, on: commands)
         }
         commands.commit()
         commands.waitUntilCompleted()
@@ -81,6 +83,31 @@ import simd
             late[identity].map { simd_distance($0, place) > 1e-3 } ?? false
         }.count
         #expect(moved > 5, "\(moved) of \(early.count) moved")
+    }
+
+    /// With half of the flock steered a step (ADR 0536) a joint is told its place every other step:
+    /// it is at most a step's motion behind its particle, and as many threads are held as with
+    /// every particle steered. Fails if the threads age by both halves' seconds, or lose a joint
+    /// on the step its particle sits out.
+    @Test func theThreadsFollowAFlockSteeredByHalves() throws {
+        func held(halves: Bool) throws -> (FlockRenderer, [UInt32: SIMD3<Float>]) {
+            let made = try Self.flock(1)
+            made.halfSteer.least = 1
+            made.halfSteer.isOff = !halves
+            // 0.45 s: threads aged twice as fast would be gone by now.
+            try Self.step(made, 0..<54, size: 1, dt: 1 / 120)
+            return (made, try Self.joints(made))
+        }
+        let whole = try held(halves: false).1
+        let (made, joints) = try held(halves: true)
+        let places = try made.readPositions()
+        let near = joints.filter { identity, place in
+            let at = places[Int(identity)]
+            return simd_distance(SIMD3(at.x, at.y, at.z), place) < 0.03
+        }.count
+        print("threads by halves: \(joints.count) joints, \(whole.count) whole, \(near) near")
+        #expect(Double(joints.count) > 0.6 * Double(whole.count))
+        #expect(Double(near) > 0.95 * Double(joints.count))
     }
 
     /// At 0 no thread is held or drawn, and the picture is to the bit the one with the threads'
