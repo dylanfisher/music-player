@@ -75,6 +75,9 @@ private final class WideKernels: @unchecked Sendable {
 }
 
 extension FlockRenderer {
+    /// Starts the wide canvas's compile, so it is there when a picture goes across displays.
+    func prepareCanvas() { _ = canvas.kernels.ready(device, now: false) }
+
     /// Steps the wide canvas for a frame of `aspect`: takes its kernels once they are ready and
     /// gives them back once it has gone, spreads the orbs' places, and sends two kicks in three
     /// across. A frame that isn't wide, with no canvas to ease out, does nothing here.

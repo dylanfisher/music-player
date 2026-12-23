@@ -133,6 +133,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
                 device: device, particleCount: tuning.effective.particles(tier: tier),
                 pipelines: pipelines)
             renderer.tuning = tuning.effective
+            if screens.read().count > 1 { renderer.prepareCanvas() }
             let made = VisualizerView(
                 renderer: renderer, playedAudio: playedAudio, track: track, song: song,
                 marks: marks, tuning: tuning, tier: tier,

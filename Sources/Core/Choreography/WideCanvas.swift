@@ -77,7 +77,9 @@ package struct WideCanvas {
     static let streaks: ClosedRange<Float> = 0.1...0.65
     /// The bars a mass takes from one side to the other.
     static let crossings: ClosedRange<Float> = 14...40
-    /// How long the canvas takes to come in and go, and a look's amounts to ease to the next's.
+    /// How long the canvas takes to come in and to go, and a look's amounts to ease to the
+    /// next's.
+    static let entrance: Float = 0.7
     static let seconds: Float = 2
     static let lookSeconds: Float = 6
     /// The share of the mean cell's particles a cell of the frame needs to count as lit here:
@@ -117,8 +119,9 @@ package struct WideCanvas {
         let dt = max(dt, 0)
         let target = Self.amount(aspect: moment.aspect) * min(max(moment.lever, 0), 1)
         // Eased twice over, so it starts and ends at rest.
-        reached += (target - reached) * SongCues.share(dt, Self.seconds)
-        frame.share += (reached - frame.share) * SongCues.share(dt, Self.seconds)
+        let eased = SongCues.share(dt, target > reached ? Self.entrance : Self.seconds)
+        reached += (target - reached) * eased
+        frame.share += (reached - frame.share) * eased
         if target == 0, frame.share < 2e-3 {
             (reached, frame) = (0, .none)
             (seed, throwing) = (nil, 0)
@@ -141,7 +144,8 @@ package struct WideCanvas {
         frame.waves.w = Self.wrapped(frame.waves.w - 0.6 * frame.waves.z * crossing)
         frame.shape.w = Self.wrapped(frame.shape.w + 0.07 * dt)
         frame.growth.place += drift * dt
-        throwing = moment.isDrop ? 1 : throwing * exp(-dt / Self.throwFade)
+        // The canvas opens with a throw, or the flock would take ten seconds to get out there.
+        throwing = moment.isDrop || starts ? 1 : throwing * exp(-dt / Self.throwFade)
         frame.thrown += (throwing - frame.thrown) * SongCues.share(dt, Self.throwRise)
         lean(moment.sides, dt: dt)
     }

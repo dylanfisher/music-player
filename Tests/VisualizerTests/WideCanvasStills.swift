@@ -27,7 +27,7 @@ struct WideCanvasStills {
             id: 2, frame: CGRect(x: -2560, y: 58, width: 2560, height: 1440), scale: scale,
             framesPerSecond: 60),
     ]
-    static let moments = [6.0, 14, 26, 40, 55]
+    static let moments = [4.0, 14, 26, 40, 55]
     static let fps = 60.0
 
     @Test(arguments: ["ambient", "pattern", "hard"], [UInt32(7), 19])
@@ -37,9 +37,11 @@ struct WideCanvasStills {
     }
 
     /// The GPU's time a frame at 2M particles over the owner's displays, at 2x, with Wide Canvas
-    /// at 0 and at 1: the two take turns, so the machine's state is the same for both.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_WIDE_COST"] != nil))
-    func theCostOfTheCanvas() throws {
+    /// at 0 and at 1, at a rate that steers the whole flock a step and at one that steers half: the two take turns, so the machine's state is the same for both.
+    @Test(
+        .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_WIDE_COST"] != nil),
+        arguments: [60.0, 120])
+    func theCostOfTheCanvas(_ rate: Double) throws {
         let places = Self.places.map {
             DisplayPlace(
                 id: $0.id, frame: $0.frame, scale: 2, framesPerSecond: $0.framesPerSecond)
@@ -59,18 +61,20 @@ struct WideCanvasStills {
         for frame in 0..<1080 {
             for (index, renderer) in renderers.enumerated() {
                 try autoreleasepool {
-                    let features = DirectorTests.hard(Double(frame) / 60)
+                    let features = DirectorTests.hard(Double(frame) / rate)
                     let commands = try #require(renderer.makeCommandBuffer())
                     if frame < 780 {
-                        renderer.encodeStep(features: features, dt: 1 / 60, on: commands)
+                        renderer.encodeStep(features: features, dt: Float(1 / rate), on: commands)
                     } else {
                         let tone = try #require(
                             renderer.encodeScene(
-                                width: width, height: height, features: features, dt: 1 / 60,
+                                width: width, height: height, features: features,
+                                dt: Float(1 / rate),
                                 headroom: 1, on: commands))
                         renderer.encodeTone(tone, into: targets[0], on: commands)
                         renderer.encodeView(
-                            of: tone, parts[1], headroom: 1, dt: 1 / 60, targets: held[index],
+                            of: tone, parts[1], headroom: 1, dt: Float(1 / rate),
+                            targets: held[index],
                             into: targets[1], on: commands)
                     }
                     commands.commit()
@@ -84,7 +88,7 @@ struct WideCanvasStills {
         for (lever, all) in zip([0, 1], times.map { $0.sorted() }) {
             let mean = all.reduce(0, +) / Double(all.count)
             print(
-                "wide cost lever \(lever): mean \(mean) ms, p95 \(all[all.count * 95 / 100]), "
+                "wide cost at \(rate) Hz lever \(lever): mean \(mean) ms, p95 \(all[all.count * 95 / 100]), "
                     + "worst \(all[all.count - 1])")
         }
         #expect(renderers[1].canvas.isOn && !renderers[0].canvas.isOn)

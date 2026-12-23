@@ -10,12 +10,12 @@ import simd
 /// The flock over one picture across two displays (ADR 0538): the owner's two stay lit, and a
 /// 16:9 frame has nothing of it.
 @Suite(.serialized, .largeStack) struct WideCanvasWiringTests {
-    static func renderer(_ count: Int, wide: Double) throws -> FlockRenderer {
+    static func renderer(_ count: Int, wide: Double, seed: UInt32 = 7) throws -> FlockRenderer {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: count)
         renderer.canvas.compilesNow = true
         renderer.tuning[.wideCanvas] = wide
-        renderer.follow(track: VisualizedTrack(title: "wide", artist: nil, genre: nil), seed: 7)
+        renderer.follow(track: VisualizedTrack(title: "wide", artist: nil, genre: nil), seed: seed)
         return renderer
     }
 
@@ -38,8 +38,9 @@ import simd
 
     /// Over 40 s at the owner's shape neither display is nearly empty for more than 3 s, once the
     /// canvas is in.
-    @Test(arguments: ["ambient", "hard"]) func bothDisplaysStayLit(_ music: String) throws {
-        let renderer = try Self.renderer(100_000, wide: 1)
+    @Test(arguments: ["ambient", "hard"], [UInt32(7), 19])
+    func bothDisplaysStayLit(_ music: String, seed: UInt32) throws {
+        let renderer = try Self.renderer(100_000, wide: 1, seed: seed)
         renderer.drawnSize = (5120, 1498)
         var (dark, longest): (Float, Float) = (0, 0)
         for frame in 0..<2400 {
@@ -57,7 +58,7 @@ import simd
             dark = min(sides.x, sides.y) < WideCanvas.empty.lowerBound ? dark + 1 / 60 : 0
             longest = max(longest, dark)
         }
-        print("wide \(music): a display dark for \(longest) s at most")
+        print("wide \(music) seed \(seed): a display dark for \(longest) s at most")
         #expect(longest < 3, "\(longest) s")
     }
 }
