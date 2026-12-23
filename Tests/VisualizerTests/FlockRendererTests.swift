@@ -805,7 +805,8 @@ import simd
         let orderBand: ClosedRange<Float> = formation == .cells ? 0.6...0.95 : 0.3...0.75
         let fieldOrder = fieldOrders.reduce(0, +) / Float(max(fieldOrders.count, 1))
         print(
-            "hard \(formation) \(seed.map { "seed \($0)" } ?? ""): occupancy \(mean) framed \(framedMean) order \(order)"
+            "hard \(formation)\(seed.map { " seed \($0)" } ?? ""): occupancy \(mean)"
+                + " framed \(framedMean) order \(order)"
                 + " under a field form \(fieldOrder)")
         #expect(
             formation == .takeover || orders.isEmpty
