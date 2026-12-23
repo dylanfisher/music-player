@@ -114,6 +114,9 @@ package struct CameraCuts {
         /// Whether the look shown has a hard edge (`CameraStay.hasEdge`); nil while it is new
         /// or mingling and can't change yet.
         var edge: Bool? = false
+        /// How far the push between cuts and the lens's wander let go, 0 to 1: a hard track's
+        /// quiet stretch (`ShapeOrganic.hardHold`) times the look's formed share and Form Clarity.
+        var hold: Float = 0
     }
 
     /// The rhythmic beat pattern for a hard-music jump sequence.
@@ -248,6 +251,10 @@ package struct CameraCuts {
     /// The track's cuts a second, eased over `densitySeconds`.
     private var density: Float = 0
     static let cuttingSeconds: Float = 10
+    /// The moment's `hold`, eased over `stillSeconds` each way, so the camera's one move out
+    /// is slow and the drop that ends the quiet stretch is answered by none (ADR 0513).
+    private(set) var still: Float = 0
+    static let stillSeconds: Float = 8
     /// The size of the last shot a jump landed on, and its view's distance.
     var shot = CameraShot(offAxis: .pi / 2, around: 0)
     /// The beat the clock expects fired a sequence's jump a frame early, so the beat heard
@@ -403,6 +410,9 @@ package struct CameraCuts {
         // back at its shot.
         sinceCut =
             moment.planned.map { $0.pattern == nil } == true ? max(sinceCut - dt, 0) : sinceCut + dt
+        still += (moment.hold - still) * SongCues.share(dt, Self.stillSeconds)
+        // Held still, the push goes back too, so letting go starts it over.
+        if still > 0 { sinceCut = max(sinceCut - 2 * dt * still, 0) }
         frame.cut = false
         guard rate > 0 else {
             frame = Frame()
@@ -543,7 +553,8 @@ package struct CameraCuts {
         let x = min(sinceCut / Self.pushSeconds, 1)
         let pushed = 1 - Self.push * x * (2 - x)
         let swing = 1 - Self.calmPush * (0.5 - 0.5 * cos(2 * .pi * seconds / Self.calmPushSeconds))
-        let factor = swing + (pushed - swing) * cutting
+        var factor = swing + (pushed - swing) * cutting
+        if still > 0 { factor += (1 - factor) * still }
         frame.distance =
             cutDistance * (factor + (1 - factor) * pathing)
             * (1 + (CameraShot.Size.far.distance - 1) * moment.pull)

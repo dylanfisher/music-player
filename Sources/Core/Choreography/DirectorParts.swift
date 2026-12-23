@@ -216,6 +216,13 @@ extension Director {
             changes: looks.changes, seed: trackSeed, leans: leansHard(base), beat: beat, dt: dt)
     }
 
+    /// The whole track's hardness, the map's with one at `position`, since a quiet part's own
+    /// reads soft (ADR 0461); 0 until the track has been heard.
+    private func trackHardness(at position: Double?) -> Float {
+        if position != nil, let plan { return plan.traits.hardness }
+        return character.isMeasured ? character.traits.hardness : 0
+    }
+
     /// Steps the camera's cuts (ADR 0250, 0316) on the shown formation and the beat the clock
     /// expects, and writes their frame to `direction`, the leads its patterns lock to as
     /// last heard (ADR 0365), the seconds `toDrop` the planned drop a build prepares for,
@@ -268,7 +275,10 @@ extension Director {
             sizes: leanings ? CameraShot.cutSizes : CameraShot.evenSizes, leads: leads,
             opening: OpeningMoves.left(at: position, plan: plan), breakStep: breakStep,
             nearBreakTop: nearBreakTop(at: position, lead: base.float(.planLead)),
-            edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look)
+            edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look),
+            hold: base.float(.formClarity) * direction.look.shape.formed
+                * ShapeOrganic.hardHold(
+                    hardness: trackHardness(at: position), intensity: intensity.value)
         ).expecting(clock, dt: dt)
         cuts.explore.step(
             dt: dt, moment: moment, tier: cuts.tier, depth: base.float(.cameraExplore),
@@ -278,6 +288,10 @@ extension Director {
                     .energy, leanings: base.float(.praisedLeanings)))
         direction.camera = cuts.explore.applied(
             to: cuts.step(dt: dt, moment: moment, rate: base.float(.cameraCuts)))
+        // The lens's wander lets go with the push: narrowed, it magnifies the figure as well.
+        if cuts.still > 0 {
+            direction.fieldOfView += (base.float(.fieldOfView) - direction.fieldOfView) * cuts.still
+        }
         if let started = cuts.started { note(CameraCuts.startedNote + started.rawValue) }
         if let ended = cuts.stay.ended { note(CameraStay.note + String(format: "%.1f s", ended)) }
         if cuts.riffTurned { note(CameraCuts.riffNote) }

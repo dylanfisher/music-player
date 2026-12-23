@@ -72,6 +72,56 @@ import Testing
         }
     }
 
+    /// A hard track's quiet stretch lets the push between cuts go (ADR 0513): the camera stands
+    /// back out in one slow move, and the stretch's end is answered by no quick one.
+    @Test func aQuietStretchLetsThePushGoSlowly() {
+        func distances(holds: Bool) -> [Float] {
+            var cuts = CameraCuts(seed: 3)
+            return (0..<(100 * 60)).map { index in
+                let quiet = holds && (30 * 60..<70 * 60).contains(index)
+                let moment = CameraCuts.Moment(hardness: 0.9, calm: 0.1, hold: quiet ? 1 : 0)
+                return cuts.step(dt: 1 / 60, moment: moment, rate: 1).distance
+            }
+        }
+        let (pushed, held) = (distances(holds: false), distances(holds: true))
+        #expect(Array(pushed[..<1800]) == Array(held[..<1800]))
+        #expect(pushed[4199] < 0.8 && held[4199] > 0.99, "\(pushed[4199]), \(held[4199])")
+        let fastest = zip(held, held.dropFirst()).map { abs($1 - $0) * 60 }.max()!
+        #expect(fastest < 0.05, "\(fastest) of the distance a second")
+    }
+
+    /// In the director the lens rests with it on a hard track's quiet intro, and a calm track's
+    /// frames are the same at Form Clarity 0 and 1.
+    @Test(.largeStack) func theLensRestsOnAHardTracksQuietIntroAlone() {
+        func directions(_ plan: SongPlan, clarity: Double) -> [Direction] {
+            var base = TuningValues()
+            base[.formClarity] = clarity
+            base[.formation] = Double(Formation.allCases.firstIndex(of: .lattice)!)
+            return DirectorTests.run(
+                seconds: 40, base: base, director: Director(seed: 7), map: plan.map,
+                source: { seconds in
+                    var heard = DirectorTests.hard(seconds)
+                    heard.bands *= 0.35
+                    heard.level *= 0.35
+                    heard.onsets = SIMD3(0, 0, heard.onsets.z)
+                    return heard
+                }
+            ).map(\.direction)
+        }
+        let rest = TuningValues().float(.fieldOfView)
+        func strays(_ directions: [Direction]) -> Float {
+            directions.suffix(600).map { abs($0.fieldOfView - rest) }.max()!
+        }
+        let (wandering, resting) = (
+            strays(directions(PartTraitsTests.hard, clarity: 0)),
+            strays(directions(PartTraitsTests.hard, clarity: 1))
+        )
+        #expect(wandering > 0.05 && resting < 0.02, "\(wandering) and \(resting) rad")
+        #expect(
+            directions(PartTraitsTests.calm, clarity: 0)
+                == directions(PartTraitsTests.calm, clarity: 1))
+    }
+
     /// Non-hard section changes ease smoothly over 0.35–0.75 s without ever setting `cut = true`,
     /// so trails are not cleared.
     @Test func sectionChangeOnNonHardMusicTweensSmoothlyWithoutClearingTrails() {
