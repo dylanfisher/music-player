@@ -439,7 +439,7 @@ extension FlockRenderer {
         let measures = look.geometry.measures
         formEased.step(measures, level: level, dt: dt)
         uniforms.oneBody = SIMD4(
-            t.float(.formAndField), level, formEased.turned, measures.seed)
+            t.float(.formAndField) * organic.hard.stream, level, formEased.turned, measures.seed)
         uniforms.formMeasures = formEased.shown(measures)
         // A terrain showing's bend and waves (ADR 0289), as much of each as the panel's levers
         // let through: at 0 the flat plate and the old waves.

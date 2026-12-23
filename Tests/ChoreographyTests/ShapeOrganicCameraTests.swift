@@ -408,4 +408,32 @@ import simd
             #expect(path.count == reference.count && gap < 0.03, "\(fps) fps: \(gap)")
         }
     }
+
+    /// `formation`'s frames over 60 s at `calm` and Hard Views `views`, a frame a second.
+    static func frames(
+        _ formation: Formation, calm: Float, views: Float
+    ) -> [ShapeOrganic.Frame] {
+        var organic = ShapeOrganic(seed: 5)
+        organic.draw(for: formation)
+        return (0..<60).map { _ in
+            var frame = ShapeOrganic.Frame.legacy
+            for _ in 0..<15 {
+                let moment = ShapeOrganic.Moment(dt: 1 / 15, calm: calm, hardViews: views)
+                frame = organic.advance(moment, formation: formation)
+            }
+            return frame
+        }
+    }
+
+    /// Music that isn't calm slows the tunnel's stream; calm music and Hard Views at 0 don't
+    /// (ADR 0531).
+    @Test func hardMusicHoldsTheTunnelsWalls() throws {
+        let tunnel = try #require(Self.frames(.tunnel, calm: 0.1, views: 1).last)
+        #expect(abs(tunnel.hard.stream - HardFormView.stream) < 0.01)
+        for (calm, views) in [(Float(0.9), Float(1)), (0.1, 0)] {
+            for frame in Self.frames(.tunnel, calm: calm, views: views) {
+                #expect(frame.hard == .none)
+            }
+        }
+    }
 }

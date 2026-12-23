@@ -31,7 +31,8 @@ for the kernel tests: the one shape of places beside the field forms on the fiel
   turns it round the walls.
 - **Never down the axis for long.** The walls' views are oblique, crossing and inside, never
   along or among. The treatment frames them 0.9 rad off the axis (`CameraFraming.walls`),
-  looking down the tube at an angle.
+  looking down the tube at an angle. (2026-12-23: on music that isn't calm most showings stand
+  in its mouth, 0.22 to 0.42 rad off the axis, ADR 0531.)
 
 **What in the music drives it:** the bass breathes the tube's radius and the intensity on music
 that isn't calm opens it (the proportions' breath, up to 30% and 35%); every other kick sheds the

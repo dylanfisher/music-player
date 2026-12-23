@@ -133,7 +133,8 @@ extension TuningValues {
     /// edge's patches (ADR 0491), the mingle's patches (ADR 0495), the swimmers in music
     /// (ADR 0497), the rift punches (ADR 0499), the tracer showing (ADR 0500), a note's chain
     /// (ADR 0460), the echoes (ADR 0506), the grit (ADR 0512), the bound along the tunnel's
-    /// walls (ADR 0513), the composition (ADR 0523) and the cannon with its framing (ADR 0511)
+    /// walls (ADR 0513), the hard view of the tunnel and its framing (ADR 0531), the composition
+    /// (ADR 0523) and the cannon with its framing (ADR 0511)
     /// left out while they are 0, so a run with them off spells what it did before they were
     /// added. The columns' pillars
     /// and the rings' hoops, deleted (ADR 0353, 0354), are spelled as before too: the names
@@ -167,8 +168,9 @@ extension TuningValues {
             .replacing(", walls: 0.0)", with: ")")
             .replacing(", cellSplit: no split,", with: ",")
             .replacing(", cannon: no cannon,", with: ",")
+            .replacing(", hard: no hard view,", with: ",")
             .replacing(", hardForms: no hard forms,", with: ",")
-            .replacing(", end: 0.0)", with: ")")
+            .replacing(", end: 0.0, offEnd: 0.9)", with: ")")
             .replacing(", ikebana: 0.0,", with: ",")
             .replacing(", place: no place)", with: ")")
             .replacing(", breakIntensity: 0.0,", with: ",")
@@ -211,6 +213,7 @@ extension TuningValues {
         base[.cannon] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0
+        base[.hardViews] = 0
         base[.breakIntensity] = 0
         base[.escapeStrands] = 0
         base[.edgePatches] = 0

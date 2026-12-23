@@ -63,6 +63,8 @@ package struct ShapeDrive {
         /// Form Clarity: how far a calm figure's stream is narrowed (`ShapeOrganic.narrowed`)
         /// and the bound is drawn out along the tunnel's walls (`BoundOutline.Walls`).
         var clarity: Float = 0
+        /// Hard Views (`HardFormView`).
+        var hardViews: Float = 0
         /// How far the camera rests on a hard track's quiet stretch (`CameraCuts.still`).
         var still: Float = 0
         /// The formations' axis, which the tunnel's walls run along.
@@ -259,7 +261,8 @@ package struct ShapeDrive {
                 hardness: moment.hardness, kicked: moment.kicked,
                 bass: Orbs.lowMean(moment.bands), build: moment.build,
                 lean: moment.lean,
-                leanPull: moment.leanPull, clarity: moment.clarity, still: moment.still),
+                leanPull: moment.leanPull, clarity: moment.clarity,
+                hardViews: moment.hardViews, still: moment.still),
             formation: moment.formation, mix: shown)
         let walls = BoundOutline.Walls(
             axis: FlockSpace.formationAxis(moment.axis),

@@ -149,16 +149,19 @@ package struct CameraRig {
             look: inputs.lookDistance,
             formRadius: organic.formRadius(sphereRadius: FlockSpace.sphereRadius),
             radii: organic.formRadii, follow: organic.follow)
+        // In the tunnel's mouth a cut slides the camera along it by less.
+        let slid = 1 + (move.distance - 1) * (1 - HardFormView.steadied * organic.hard.mouth)
         let rawCamera = FlockCamera(
-            azimuth: azimuth, elevation: elevation, distance: formDistance * move.distance)
+            azimuth: azimuth, elevation: elevation, distance: formDistance * slid)
         // Soften shape framing with the formation's own pull when a calm haze loosens the shape.
         let activeFraming = CameraFraming.active(
             shape: shape, formationPull: inputs.formationPull, organic: organic)
         flowTurn = CameraFraming.turned(flowTurn, by: organic.turn * inputs.dt, about: inputs.axis)
+        // Over the top the framing lets go, but not of the tunnel's mouth.
+        let kept = CameraOverhead.hold(above: shape.above, release: inputs.overheadRelease)
         let framed = activeFraming.apply(
             to: rawCamera, azimuth: azimuth, elevation: elevation, axis: inputs.axis,
-            turn: flowTurn,
-            hold: CameraOverhead.hold(above: shape.above, release: inputs.overheadRelease))
+            turn: flowTurn, hold: kept + (1 - kept) * organic.hard.mouth)
         // The camera stays outside the flock where the frame measures as fog, unless the
         // formation is seen from inside, a takeover zooms into its field or a field form's
         // view stands in its radii; a drop's compression is framed on the gathered mass.

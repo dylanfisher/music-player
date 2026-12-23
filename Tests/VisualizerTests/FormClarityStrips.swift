@@ -14,7 +14,8 @@ import simd
 /// the mirror and the lattice over a quiet intro into hard music, the tunnel over each, and three
 /// older formations over a loud, bright house part. Each `<name>-<seed>.png` has the lever at 0
 /// on the left and at 1 on the right, a row a moment. `VISUALIZER_FORMS_SHOTS` narrows the shots
-/// by name, comma-separated. Measures only.
+/// by name, comma-separated, `VISUALIZER_FORMS_ALONE=1` draws the lever at 1 alone and
+/// `VISUALIZER_FORMS_PARTICLES` sets the count. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_FORMS"] != nil),
     .serialized, .largeStack)
@@ -44,6 +45,22 @@ struct FormClarityStrips {
         Shot(name: "hard-tunnel", formation: .tunnel, music: .hard, seconds: [15, 25, 35, 45]),
         Shot(name: "intro-tunnel", formation: .tunnel, music: .intro, seconds: [20, 30, 40, 54]),
         Shot(name: "hard-mirror", formation: .mirror, music: .hard, seconds: [15, 25, 35, 45]),
+        Shot(name: "house-tunnel", formation: .tunnel, music: .house, seconds: [15, 30, 45, 60]),
+        Shot(name: "house-mirror", formation: .mirror, music: .house, seconds: [15, 30, 45, 60]),
+        Shot(name: "house-torus", formation: .torus, music: .house, seconds: [15, 30, 45, 60]),
+        Shot(name: "calm-tunnel", formation: .tunnel, music: .calm, seconds: [15, 30, 45, 60]),
+        Shot(name: "calm-mirror", formation: .mirror, music: .calm, seconds: [15, 30, 45, 60]),
+        Shot(name: "calm-torus", formation: .torus, music: .calm, seconds: [15, 30, 45, 60]),
+        Shot(name: "calm-ribbons", formation: .ribbons, music: .calm, seconds: [15, 30, 45, 60]),
+        Shot(
+            name: "hard-galaxy", formation: .galaxy, music: .hard,
+            seconds: [25.0, 25.07, 25.15, 25.25, 25.35, 25.45]),
+        Shot(
+            name: "calm-galaxy", formation: .galaxy, music: .calm,
+            seconds: [25.05, 25.15, 25.3, 25.5, 25.75, 26.1]),
+        Shot(
+            name: "takeover", formation: .takeover, music: .house,
+            seconds: [20, 25, 30.5, 32, 34, 37]),
         Shot(name: "house-rings", formation: .rings, music: .house, seconds: [20, 30, 45, 60]),
         Shot(name: "house-columns", formation: .columns, music: .house, seconds: [20, 30, 45, 60]),
         Shot(name: "house-vortex", formation: .vortex, music: .house, seconds: [20, 30, 45, 60]),
@@ -126,6 +143,12 @@ struct FormClarityStrips {
         }
         for shot in Self.shots where wanted?.contains(shot.name) ?? true {
             for seed: UInt32 in [7, 21] {
+                if Self.environment["VISUALIZER_FORMS_ALONE"] != nil {
+                    try CannonStrips.write(
+                        try Self.stills(shot, seed: seed, lever: 1),
+                        to: out.appendingPathComponent("\(shot.name)-\(seed).png"))
+                    continue
+                }
                 let columns = try [0.0, 1].map { try Self.stills(shot, seed: seed, lever: $0) }
                 try CannonStrips.write(
                     zip(columns[0], columns[1]).flatMap { [$0, $1] },
@@ -144,13 +167,15 @@ struct FormClarityStrips {
     static func stills(_ shot: Shot, seed: UInt32, lever: Double) throws -> [(CGImage, String)] {
         var tuning = TuningValues()
         tuning[.formClarity] = lever
+        tuning[.hardViews] = lever
         // Nothing that holds the whole flock or hides the figure.
         tuning[.macroEvents] = 0
         tuning[.fieldTakeovers] = 0
         tuning[.cannon] = 0
         tuning[.formation] = Double(Formation.allCases.firstIndex(of: shot.formation)!)
         let render = try CorpusRender(
-            particles: 400_000, track: track(shot.music),
+            particles: environment["VISUALIZER_FORMS_PARTICLES"].flatMap(Int.init) ?? 400_000,
+            track: track(shot.music),
             seed: seed, map: shot.music == .intro ? map : nil, width: CannonStrips.width,
             height: CannonStrips.height,
             tuning: tuning)
@@ -164,23 +189,38 @@ struct FormClarityStrips {
                 let made = render.renderer
                 let direction = try #require(made.direction)
                 let organic = direction.shapeOrganic
+                let fog = Fog.of(
+                    pixels: try render.reducedImage(), width: PictureDescriptors.width,
+                    height: PictureDescriptors.height)
                 stills.append(
                     (
                         try StillImage.image(
                             try render.pixels(), width: CannonStrips.width,
                             height: CannonStrips.height),
                         String(
-                            format: "seed %d, %d s, lever %.0f: calm %.2f, still %.2f, lens %.2f,"
+                            format: "fog %.2f, seed %d, %d s, lever %.0f: calm %.2f, still %.2f,"
+                                + " radii %.2f, counted %.2f, lens %.2f,"
                                 + " camera %.2f, on %.2f, tight %.2f, loose %.2f, tendril %.2f,"
                                 + " pull %.2f, bound %.2f of %.2f, reach %.2f, ends %.2f",
-                            seed, frame / 60, lever, made.director.shown.calm,
-                            made.director.cuts.still,
+                            fog, seed, frame / 60, lever, made.director.shown.calm,
+                            made.director.cuts.still, organic.formRadii, made.measuredFog ?? 0,
                             direction.fieldOfView, direction.camera.distance, organic.a.x,
                             organic.a.y, organic.a.z, organic.a.w,
                             direction.ambience.formationPull,
                             made.body.shown.outline.amount, made.body.shown.outline.stretch,
                             made.flockReach ?? 0, try ends(made))
                     ))
+            },
+            onStep: { frame, _ in
+                // The haze a burst's scatter leaves over a takeover's field.
+                if shot.name == "takeover", frame == 30 * 60 {
+                    render.renderer.events.startBurst(size: 1)
+                }
+                // A shock of its own on calm music, whose kicks start none.
+                if shot.name == "calm-galaxy", frame == 25 * 60 {
+                    render.renderer.events.startShock(
+                        at: render.renderer.orbs.orbs[0].position, size: 1)
+                }
             })
         return stills
     }

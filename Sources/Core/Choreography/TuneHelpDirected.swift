@@ -133,6 +133,9 @@ extension Tune {
                 + "tunnel's walls gather a narrower stream, and the tunnel runs its whole length "
                 + "on any music; on a hard track's quiet stretch the lens and the slow push in "
                 + "ease to rest, farther back from the mirror. 0 leaves them all as they were."
+        case .hardViews:
+            "How far hard music looks into the tunnel: most are seen from their mouth, their "
+                + "walls held evenly all round. 0 leaves them as they were drawn."
         case .nearBreath:
             "How far the particles ease apart and together again on calm music where the camera "
                 + "is close to the body or inside it, and its outline is out of the frame. One "

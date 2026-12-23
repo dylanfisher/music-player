@@ -83,7 +83,7 @@ extension Director {
         (moment.bodyCalm, moment.bodyPace) = (body.calm, body.motion)
         direction.accentPace = base.isOn(.softLimits) ? body.given : .zero
         (moment.clarity, moment.axis) = (base.float(.formClarity), looks.geometry.axis)
-        moment.still = cuts.still
+        (moment.still, moment.hardViews) = (cuts.still, base.float(.hardViews))
         let driven = shapes.advance(moment, look: look)
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
             (driven.params, driven.music, driven.organic, driven.mix)

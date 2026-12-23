@@ -1,0 +1,40 @@
+# 0531. Hard views of the tunnel and the mirror, and the floor back where they fog
+
+- **Date:** 2026-12-23
+- **Status:** accepted
+
+## Context
+
+Plan entries 15 and 16. On hard music the tunnel drew a few pieces of its walls: the flock lay over
+half its length, a third to a half of it on one eighth of the way round, and the camera stood
+across the tube, so it read as scraps. The mirror is larger than the frame at every view. And the
+camera floor, which keeps the camera out of a frame that counts as fog, gave way whole to field
+forms' views and to takeovers, which is where the foggy stills were.
+
+## Decision
+
+**On music that isn't calm, seven in ten of the tunnel's showings are seen from its mouth**
+(`HardFormView`, Hard Views, default 1): 1.25 to 1.5 of its radii from its center, 0.22 to 0.42 rad
+off its axis, from either end, all drawn per showing. The framing holds there over the top of the
+body too, the cuts' change of distance is 0.3 of itself, and the tube's middle is on the flock's
+center. The walls take more of the flock, evenly, and its stream along them is 0.3 of itself. The
+rest stay outside. A new showing's end waits until the camera has left the last mouth. ADR 0352
+kept the camera off the axis because calm music's sparse walls drew rings round a hole; held and
+torn as these are, they read as a tube.
+
+At Hard Views 0 the picture is the old one.
+
+## Alternatives considered
+
+- **The camera inside the tunnel, at 0.6 to 1 radii** rejected: most of the walls were behind it,
+  and the frame was black or held one strand.
+- **The camera down the axis with the walls as they were** rejected: the ring stood open on one
+  side.
+- **The views under Form Clarity** rejected: the drum entrance's hash holds with it on, so a lever of
+  their own lets that test leave them out.
+
+## Consequences
+
+- No pass, buffer or shader changes, so no GPU cost of its own.
+- Judged on stills over generated music, two seeds, not on the owner's tracks and not in motion.
+- The mirror's visits and the tunnel's constants are guesses from those stills.

@@ -1983,7 +1983,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     3. The tunnel: the bound drawn out along its axis by Bound Outline's pass while its walls
        show. Not a shorter guide: the pillars' particles piled at the clamped ends.
        Built: Form Clarity too (ADR 0513's amendment), and more of the flock held on calm
-       music, which made the bore dark. Left: on hard music the walls gain less.
+       music, which made the bore dark.
+       Built, 2026-12-23, on stills over generated music: on hard music the walls hold more of the
+       flock, evenly, and most showings are seen from the tube's mouth (ADR 0531).
     4. The flat body at One More Time 295 s: render it first, it may have changed.
        Rendered 2026-12-22, on a generated house part, not the track: the rings, the columns
        and the vortex all shade from dense to thin, so nothing was changed.

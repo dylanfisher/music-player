@@ -26,6 +26,8 @@ package struct CameraFraming: Equatable {
     /// so side-on, between the two, it lets go; this keeps one, so it holds there too.
     var end: Float = 0
     static let endAngle: Float = 0.9
+    /// How far off that end, in radians.
+    var offEnd: Float = CameraFraming.endAngle
 
     package static let neutral = CameraFraming()
     /// Looking down the formation's axis, for the organic treatment's views along and among
@@ -77,6 +79,11 @@ package struct CameraFraming: Equatable {
             .mixed(with: Self.planes, framed(.mirror))
             .mixed(with: Self.walls, framed(.tunnel))
             .mixed(with: downTheAxis, organic.alongAxis)
+            // The tunnel's mouth, off one end of its axis (`HardFormView`): over the biases
+            // above, which a side-on camera lets go.
+            .mixed(
+                with: CameraFraming(end: organic.hard.end, offEnd: organic.hard.angle),
+                organic.hard.mouth)
     }
 
     static func formDistance(
@@ -169,7 +176,8 @@ package struct CameraFraming: Equatable {
             axisAngle: mix(axisAngle, other.axisAngle),
             elevation: mix(elevation, other.elevation),
             elevationWeight: mix(elevationWeight, other.elevationWeight),
-            distanceScale: mix(distanceScale, other.distanceScale), end: mix(end, other.end))
+            distanceScale: mix(distanceScale, other.distanceScale), end: mix(end, other.end),
+            offEnd: mix(offEnd, other.offEnd))
     }
 
     /// `turn` turned a further `angle` in radians about `axis`: the calm camera's turn with a
@@ -253,7 +261,7 @@ package struct CameraFraming: Equatable {
             let x = min(length / Self.singularityBand, 1)
             let weight = min(abs(end), 1) * x * x * (3 - 2 * x) * hold
             if weight > 1e-5, length > 1e-4 {
-                let target = cos(Self.endAngle) * pole + sin(Self.endAngle) * across / length
+                let target = cos(offEnd) * pole + sin(offEnd) * across / length
                 let step = simd_slerp(
                     simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), simd_quatf(from: back, to: target),
                     weight)

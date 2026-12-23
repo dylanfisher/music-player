@@ -93,7 +93,8 @@ package struct ShapeOrganic {
             case _ where kind.organicWhole: [(.oblique, 1)]
             case .waveTerrain, .landscape: [(.oblique, 0.2), (.crossing, 0.35), (.inside, 0.45)]
             case .fountain: [(.oblique, 0.25), (.crossing, 0.3), (.along, 0.15), (.inside, 0.3)]
-            // Never down its axis, where its walls are rings round a hole (ADR 0352).
+            // Never down its axis, where its walls are rings round a hole (ADR 0352); on music
+            // that isn't calm all but the first stand in its mouth, off it (`HardFormView`).
             case .walls: [(.oblique, 0.3), (.crossing, 0.35), (.inside, 0.35)]
             default:
                 character == .object
@@ -191,6 +192,9 @@ package struct ShapeOrganic {
     /// How much farther out the camera stands from the mirror on a hard track's quiet stretch,
     /// in its radii (ADR 0513): its planes, 1.1 across, run past the frame from the oblique view.
     static let restRadii: Float = 0.45
+
+    /// The tunnel's axis's bend at rest, in its radii, before the showing's proportions.
+    package static let tunnelBend: Float = 0.3
 
     /// How long the calm share the camera's journey follows takes to ease to the music's.
     static let calmSeconds: Float = 8
@@ -376,6 +380,8 @@ package struct ShapeOrganic {
         /// How fast the camera turns about the form's axis with its flow, in radians a
         /// second, signed (`CameraFraming.turned`).
         package var turn: Float = 0
+        /// The tunnel's view and stream on music that isn't calm.
+        package var hard = HardFormView.Shown.none
 
         /// What the particles' light is multiplied by for a camera nearer a field form than
         /// the oblique view: the light is set for a camera that far, and nearer, each strand
@@ -418,6 +424,8 @@ package struct ShapeOrganic {
         var leanPull: Float = 0
         /// How far a calm figure's stream is narrowed, 0 to 1 (`narrowed`).
         var clarity: Float = 0
+        /// Hard Views: how far the tunnel takes `HardFormView`, 0 to 1.
+        var hardViews: Float = 0
         /// How far the camera rests on a hard track's quiet stretch, 0 to 1, eased
         /// (`CameraCuts.still`).
         var still: Float = 0
@@ -457,6 +465,8 @@ package struct ShapeOrganic {
     private var flowWay: Float = 1
     private var framedSize: Float = 1
     private var calmness: Float = 0
+    /// The tunnel on music that isn't calm.
+    private(set) var hardView = HardFormView(seed: 1)
     /// The calm camera's journey for the track and how far into it the showing is: the
     /// clock starts at each showing of a field form and runs by the calm share, so the
     /// journey opens outside whenever calm comes to a new showing.
@@ -482,6 +492,7 @@ package struct ShapeOrganic {
     init(seed: UInt32 = 1) {
         random = SeededRandom(seed: seed ^ 0x0274_0C61)
         journey = CameraFraming.Journey(seed: seed)
+        hardView = HardFormView(seed: seed)
         terrain = TerrainBend(seed: seed)
         proportions = ShapeProportions(seed: seed)
     }
@@ -490,6 +501,7 @@ package struct ShapeOrganic {
     mutating func reseed(_ seed: UInt32) {
         random = SeededRandom(seed: seed ^ 0x0274_0C61)
         journey = CameraFraming.Journey(seed: seed)
+        hardView.reseed(seed)
         terrain.reseed(seed)
         proportions.reseed(seed)
     }
@@ -522,6 +534,7 @@ package struct ShapeOrganic {
         away = SIMD3(across * cos(turn), across * sin(turn), height)
         drawValues(for: kind)
         if [.waveTerrain, .landscape].contains(kind) { terrain.draw() }
+        hardView.draw(view)
         proportions.draw(for: kind)
     }
 
@@ -613,12 +626,14 @@ package struct ShapeOrganic {
         let hardHold =
             (mix ?? ShapeMix(formation.shapeKind)).shown().organicFieldWeight
             * Self.hardHold(hardness: moment.hardness, intensity: moment.intensity)
-        let narrowAim =
+        hardView.advance(
+            dt: dt, kind: kind, share: moment.hardViews, calm: moment.calm)
+        let narrowAim = max(
             kind.organicNarrowing * moment.clarity
-            * TrackCharacter.smooth(moment.calm, Self.narrowCalm)
+                * TrackCharacter.smooth(moment.calm, Self.narrowCalm), hardView.narrowing(kind))
         narrowed += (narrowAim - narrowed) * SongCues.share(dt, Self.narrowSeconds)
         for knob in Knob.allCases {
-            let target = narrowed(aim(knob, moment), knob)
+            let target = hardView.evened(narrowed(aim(knob, moment), knob), knob)
             guard started else {
                 shown[knob.rawValue] = target
                 continue
@@ -659,9 +674,10 @@ package struct ShapeOrganic {
         let calmAim = min(max((moment.calm - 0.4) / 0.4, 0), 1)
         // A figure read whole keeps its distance: the journey would take the camera into it.
         let whole = kind.organicWhole
-        let viewRadii =
+        var viewRadii =
             (whole ? View.wholeRadii : view.radii(calm: calmness, kind: kind))
             + (kind == .mirror ? Self.restRadii * moment.still : 0)
+        viewRadii += (hardView.stand - viewRadii) * hardView.share
         let radiiAim =
             whole
             ? viewRadii : viewRadii + (journey.radii(at: journeySeconds) - viewRadii) * calmness
@@ -686,13 +702,19 @@ package struct ShapeOrganic {
         turn += (turnAim - turn) * SongCues.share(dt, Self.turnSeconds)
         // A new showing stands elsewhere: the form moves there as the camera turns, not in a
         // frame.
-        let stood = away * value(.offCenter) * (kind.organicWhole ? Self.wholeStand : 1)
+        var stood = away * value(.offCenter) * (kind.organicWhole ? Self.wholeStand : 1)
+        // The tube's middle on the flock's center, so the camera looks down it from its mouth.
+        let centered =
+            -Self.tunnelBend * (1 + proportions.offsets.x) * HardFormView.middle
+        stood += (centered - stood) * hardView.share
         stand = started ? stand + (stood - stand) * SongCues.share(dt, Self.viewSeconds) : stood
         guard amount > 0 else { return .legacy }
         // The camera takes the treatment's share eased, not on the straight ramp it comes in on:
         // a ramp starts at full speed, and a look that mingles in (its form still a thousandth of
         // the picture) dived the camera toward the form from the first frame of the change.
         let framing = amount * amount * (3 - 2 * amount)
+        // The hard tunnel's own values, by how much of the picture is its walls.
+        let walls = amount * (mix ?? ShapeMix(formation.shapeKind)).shown().weight(of: .walls)
         // Only a form framed as a field form grows and stands off center, past the frame's
         // edges, by its weight in the mix: its strands keep black between them, where another
         // shape of places would fill the frame.
@@ -722,6 +744,7 @@ package struct ShapeOrganic {
             size: sizeAim, formSize: framedSize,
             distance: 1 + framing * (camera.x - 1), alongAxis: framing * camera.y,
             formRadii: formRadii, follow: framing * fieldShare, turn: framing * turn,
+            hard: hardView.shown(walls: walls, framed: framing * fieldShare * walls),
             hardHold: amount * hardHold)
     }
 }

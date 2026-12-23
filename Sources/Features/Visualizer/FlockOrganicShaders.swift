@@ -112,7 +112,7 @@ enum FlockOrganicShaders {
         // its axis's bend at rest in shape radii, the bend's two waves per radius along the
         // axis, and how far along it the walls reach each way.
         constant float organicTunnelRadius = 0.45;
-        constant float organicTunnelBend = 0.3;
+        constant float organicTunnelBend = \(ShapeOrganic.tunnelBend);
         constant float2 organicTunnelWaves = float2(1.3, 0.9);
         constant float organicTunnelLength = 1.3;
 

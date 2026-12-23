@@ -168,6 +168,8 @@ import Testing
         var base = TuningValues()
         // Compositions came after the hash (ADR 0523).
         base[.ikebana] = 0
+        // So did the hard views (ADR 0531).
+        base[.hardViews] = 0
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {
