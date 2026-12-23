@@ -13,7 +13,7 @@ import Testing
     /// can't show. Fails if a lean kernel leaves out code a frame runs, or if leaving it out
     /// moves the compiler's rounding, as the hat's and a macro-event's code did.
     @Test(arguments: [
-        Formation.director, .sphere, .cells, .tunnel, .sheets, .lattice, .fountain, .waveTerrain,
+        Formation.director, .sphere, .cells, .tunnel, .sheets, .fountain, .waveTerrain,
     ])
     func aLeanKernelStepsAsTheWholeOne(_ formation: Formation) throws {
         let made = try (0..<2).map { _ in
@@ -39,8 +39,7 @@ import Testing
                 commands.waitUntilCompleted()
             }
         }
-        // The two that keep the whole kernel while they are up.
-        if ![.sheets, .lattice].contains(formation) { #expect(lean > 100) }
+        #expect(lean > 100)
         #expect(try made[0].readPositions() == made[1].readPositions())
         #expect(try made[0].readVelocities() == made[1].readVelocities())
         #expect(try made[0].readLights() == made[1].readLights())
@@ -77,43 +76,59 @@ import Testing
         u.stereoLight = SIMD4(0.2, 0.4, 0.5, -0.5)
     }
 
-    /// The columns and the rings, up under the director through hard music, step the same on the
-    /// lean kernels as on the whole ones, to the bit. Fails if they run without the rare group's
-    /// code, which moves the compiler's rounding under them alone; the flocks above don't show
-    /// it, nor does a run that ends before a lean kernel is compiled, so each frame waits for
-    /// its own.
-    @Test(arguments: [Formation.columns, .rings])
+    /// The columns, the rings and the lattice, up under the director through hard music, step on
+    /// the lean kernels as on the whole ones, to the compiler's rounding: one step on each from
+    /// the same particles, at four moments. Fails if a lean kernel leaves out code a frame runs.
+    @Test(arguments: [Formation.columns, .rings, .lattice])
     func theOlderFormsStepLeanAsWhole(_ formation: Formation) throws {
-        var lean = 0
-        let ours = try OrganicShapeTests.heard(formation, music: "hard", frames: 240) {
-            $0.steerKernel = { pipelines, u in
-                if u.form != .zero, Self.leanIsReady(pipelines, u) { lean += 1 }
-                return nil
+        for frames in [90, 140, 190, 240] {
+            var (lean, step) = (0, 0)
+            let ours = try OrganicShapeTests.heard(formation, music: "hard", frames: frames) {
+                $0.steerKernel = { pipelines, u in
+                    step += 1
+                    guard step == frames else { return pipelines.steerOrPlain(for: u) }
+                    if u.form != .zero, Self.leanIsReady(pipelines, u) { lean += 1 }
+                    return nil
+                }
             }
+            let whole = try OrganicShapeTests.heard(formation, music: "hard", frames: frames) {
+                $0.steerKernel = { pipelines, u in pipelines.steerOrPlain(for: u) }
+            }
+            #expect(lean == 1 && step == frames, "\(lean) lean frames, \(step) steps")
+            try Self.expectRounded(ours, whole)
         }
-        let whole = try OrganicShapeTests.heard(formation, music: "hard", frames: 240) {
-            $0.steerKernel = { pipelines, u in pipelines.steerOrPlain(for: u) }
-        }
-        #expect(lean > 100, "\(lean) lean frames of 240")
-        #expect(try ours.readPositions() == whole.readPositions())
-        #expect(try ours.readVelocities() == whole.readVelocities())
-        #expect(try ours.readLights() == whole.readLights())
     }
 
-    /// A cannon (ADR 0511) eases the rings' own pull to 0, so its frames go from the lean
-    /// kernels that keep the rare group's code to those that don't: a flock through that change
-    /// steps as one on the whole kernels does, to the bit.
+    /// Expects two flocks a step from the same particles to be apart by rounding alone. Measured
+    /// on an M1 Max: speeds 6e-8 at most, places and lights the same.
+    static func expectRounded(_ ours: FlockRenderer, _ whole: FlockRenderer) throws {
+        let positions = OrganicShapeTests.farthest(
+            try ours.readPositions(), try whole.readPositions())
+        let velocities = OrganicShapeTests.farthest(
+            try ours.readVelocities(), try whole.readVelocities())
+        let lights = OrganicShapeTests.lightPlaces(try ours.readLights(), try whole.readLights())
+        let apart = "positions \(positions), velocities \(velocities), lights \(lights) units"
+        let most = OrganicShapeTests.rounding
+        #expect(positions <= most && velocities <= most && lights <= 1, "\(apart)")
+    }
+
+    /// A cannon (ADR 0511) eases the rings' own pull to 0, where its frames go to the lean kernel
+    /// without the formations' code: a flock through that change steps as one on the whole
+    /// kernels does, to the bit, the easing frames, which round otherwise, on the whole ones.
     @Test func aCannonsRingsStepLeanAsWhole() throws {
         var (eased, whole) = (0, 0)
         let ours = try CannonWiringTests.flock(lever: 1) { pipelines, u in
-            guard Self.leanIsReady(pipelines, u) else { return nil }
-            if u.form == .zero { whole += 1 } else { eased += 1 }
+            guard u.form == .zero else {
+                eased += 1
+                return pipelines.steerOrPlain(for: u)
+            }
+            if Self.leanIsReady(pipelines, u) { whole += 1 }
             return nil
         }
         let held = try CannonWiringTests.flock(lever: 1) { pipelines, u in
             pipelines.steerOrPlain(for: u)
         }
-        #expect(eased > 30 && whole > 30, "\(eased) lean frames easing, \(whole) at a whole cannon")
+        #expect(eased > 30 && whole > 30, "\(eased) frames easing, \(whole) lean at a whole cannon")
         #expect(ours.frame.amount == 1)
         #expect(try ours.renderer.readPositions() == held.renderer.readPositions())
         #expect(try ours.renderer.readVelocities() == held.renderer.readVelocities())
@@ -206,8 +221,7 @@ import Testing
         return [counts[0], counts[1]]
     }
 
-    /// Any one feature on keeps its group's code in, and one of the rare group's all of it; an
-    /// older formation keeps the rare group's too.
+    /// Any one feature on keeps its group's code in, and no other's.
     /// Fails with a feature missing from `SteerIdle.init`.
     @Test func aFeatureThatIsOnKeepsItsCode() throws {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1024)
@@ -232,13 +246,7 @@ import Testing
             turnOn(&u)
             let left = SteerIdle(u)
             #expect(!left.contains(group), "feature \(index)")
-            let kept: SteerIdle =
-                switch group {
-                case .rare: SteerIdle(SteerIdle.groups)
-                case .forms: [.forms, .rare]
-                default: group
-                }
-            #expect(left == SteerIdle(still).subtracting(kept), "feature \(index)")
+            #expect(left == SteerIdle(still).subtracting(group), "feature \(index)")
         }
     }
     /// A lean kernel is nil, so its frames step with the whole one, while it compiles, which

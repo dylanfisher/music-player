@@ -14,13 +14,11 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
 
     /// The piano's notes and the melody's path.
     static let notes = SteerIdle(rawValue: 1)
-    /// The snare's throw. The hat stays in every kernel: without its code the compiler rounded
-    /// the kick's waves otherwise.
+    /// The snare's throw. The hat stays in every kernel, on in most busy music.
     static let drums = SteerIdle(rawValue: 2)
     /// The mirror, the lightning, the species' populations, the flock's hold on itself and the
     /// travelling kick, off by default, so a snare doesn't bring its code in. The filaments and
-    /// the species, on through calm music, stay in every kernel, and a macro-event too, for the
-    /// hat's reason.
+    /// the species, on through calm music, stay in every kernel, and a macro-event too.
     static let rare = SteerIdle(rawValue: 4)
     /// The older formations (ADR 0248).
     static let forms = SteerIdle(rawValue: 8)
@@ -37,25 +35,11 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
 
     init(rawValue: UInt8) { self.rawValue = rawValue }
 
-    /// The groups idle in `u`; none while one of the rare group's features is on, and none under
-    /// the sheets, the lattice and a fountain beside another shape, whose own code the compiler
-    /// rounds otherwise, by a unit in the last place, with the groups' code out; a fountain alone,
-    /// on its own kernel, it doesn't (ADR 0530). The columns' and the rings' it rounds otherwise
-    /// only without the rare group's, so they keep that. So a kernel has fifteen lean ones at
-    /// most, and sixteen more over `packed`.
+    /// The groups idle in `u`, each by its own features alone, so a kernel has 31 lean ones at
+    /// most and 32 over `packed`, each compiled when a frame first asks. Some looks' own code the
+    /// compiler rounds otherwise by a unit in the last place without a group's (ADR 0536).
     init(_ u: FlockUniforms) {
         self = []
-        guard
-            u.fold.x <= 0, u.lightning.x <= 0, u.population.x <= 0, u.selfHold.x <= 0,
-            u.kickTravel.x <= 0, u.form.x == 0, u.form.y == 0
-        else { return }
-        let kinds = [u.shapeKinds.x, u.shapeKinds.z]
-        let fountain = Float(ShapeKind.fountain.rawValue)
-        if u.shapeWeights.x > 0 || u.shapeWeights.y > 0, kinds.contains(fountain),
-            !kinds.allSatisfy({ $0 == fountain || $0 == Float(ShapeKind.none.rawValue) })
-        {
-            return
-        }
         let notes = [u.notes.0, u.notes.1, u.notes.2, u.notes.3]
         if notes.allSatisfy({ $0.w <= 0 }), u.melodyPath.w <= 0 { insert(.notes) }
         if u.voice.w <= 0, u.stereoSides.w <= 0, u.stereoSide.w == 0, u.stereoLight.x <= 0,
@@ -64,7 +48,12 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
             insert(.sides)
         }
         if u.snare.x == 0, u.snare.y == 0, u.snare.z <= 0 { insert(.drums) }
-        if u.form == .zero { formUnion([.rare, .forms]) }
+        if u.fold.x <= 0, u.lightning.x <= 0, u.population.x <= 0, u.selfHold.x <= 0,
+            u.kickTravel.x <= 0
+        {
+            insert(.rare)
+        }
+        if u.form == .zero { insert(.forms) }
     }
 }
 
