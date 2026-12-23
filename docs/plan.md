@@ -1512,8 +1512,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
 4u. **Six more big impacts beside the comet** (the owner, 2026-12-23: the comet "is one of the few
    big-impact effects we have, and is really exciting. i want to push this and use it in more ways,
    but i don't want just a comet style push"; on the sketches: "these are good, lets add each to the
-   plan - except for Collapse and jet"). Not built. Rough stills of each, three moments, from a
-   simulation outside the app:
+   plan - except for Collapse and jet"). The first is built. Rough stills of each, three moments,
+   from a simulation outside the app:
    [Big impact sketches](https://claude.ai/artifact/SAwxakwXoxykDRhSQvfwp9). The collapse and jet
    on that page is out. The order below is a proposal, by how well each read in the stills.
    - What they share with the comet: a place, a way and an aftermath of their own, where the burst,
@@ -1527,7 +1527,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      1. **Chain detonation**: dense pockets go off one after another, each blast squeezing the next
         and setting it off, the last the largest. For fills, rolls and breakbeats, a pocket a hit.
         The pockets come from the flock's own density, not drawn places. It is a push through the
-        body; the flash's threads (ADR 0537) are light and stay as they are.
+        body, where the flash is light.
+        Built: 2026-12-23 (ADR 0540), key E, judged on stills of two bodies; unjudged live.
      2. **Slam**: the body is thrown at an unseen surface, flattens, throws up an uneven crown and
         peels off. For crashes, single huge hits and stop-start moments. The surface's tilt and
         side are drawn, so it isn't always a floor. Hard Forms (ADR 0514) already gathers particles

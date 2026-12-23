@@ -6,23 +6,22 @@ import MetalKit
 import Playback
 import QuartzCore
 
-/// The flock's view: an `MTKView` at the screen's top frame rate whose drawable is half float
-/// in extended linear Display P3, so light past SDR white reaches an EDR screen (ADR 0244).
-/// It draws only while the model says so, with the tuning panel's values (ADR 0245). Keys: I
-/// shows and hides the stats line, T the tuning panel; P pauses, period steps one frame while
-/// paused, and holding D shows the defaults; S, B and C fire a shock from the low orb, a burst
-/// and a comet (ADR 0246); N goes to the director's next look (ADR 0248); M marks where the
-/// owner heard the music change and U takes the last mark back (ADR 0274); K takes a snapshot
-/// (ADR 0377); A turns the audition of looks on, holding the look on screen, and off, back to
-/// the director's (ADR 0449); R and G roll a look to audition, Left and Right step through
-/// the looks rolled, Y keeps the one on screen and X rejects it (ADR 0447); 1 to
-/// 9 recall a kept look into slot A or B, scrolling moves the share between them and W
-/// switches the middle between a blend and a mingle (ADR 0448); H breeds a child of A and B;
-/// each of those keys shows a label at the top left for a few seconds (ADR 0449), and while
-/// the mode is on a dim mark says so there. A paused view still
-/// draws, with no step, so the panel's changes and a resize show. The frames are drawn off the
-/// main thread, paced by the display (ADR 0278); `MTKView` sets up the layer and sizes its
-/// drawables.
+/// The flock's view: an `MTKView` at the screen's top frame rate whose drawable is half float in
+/// extended linear Display P3, so light past SDR white reaches an EDR screen (ADR 0244). It draws
+/// only while the model says so, with the tuning panel's values (ADR 0245). Keys: I shows and hides
+/// the stats line, T the tuning panel; P pauses, period steps one frame while paused, and holding D
+/// shows the defaults; S, B and C fire a shock from the low orb, a burst and a comet (ADR 0246),
+/// and E a chain of detonations (ADR 0540); N goes to the director's next look (ADR 0248); M marks
+/// where the owner heard the music change and U takes the last mark back (ADR 0274); K takes a
+/// snapshot (ADR 0377); A turns the audition of looks on, holding the look on screen, and off, back
+/// to the director's (ADR 0449); R and G roll a look to audition, Left and Right step through the
+/// looks rolled, Y keeps the one on screen and X rejects it (ADR 0447); 1 to 9 recall a kept look
+/// into slot A or B, scrolling moves the share between them and W switches the middle between a
+/// blend and a mingle (ADR 0448); H breeds a child of A and B; each of those keys shows a label at
+/// the top left for a few seconds (ADR 0449), and while the mode is on a dim mark says so there. A
+/// paused view still draws, with no step, so the panel's changes and a resize show. The frames are
+/// drawn off the main thread, paced by the display (ADR 0278); `MTKView` sets up the layer and
+/// sizes its drawables.
 @MainActor
 final class VisualizerView: MTKView {
     /// The keys it takes, without Command, Control or Option; Shift and Caps Lock don't matter.
@@ -35,6 +34,7 @@ final class VisualizerView: MTKView {
         case shock = "s"
         case burst = "b"
         case comet = "c"
+        case detonation = "e"
         case look = "n"
         case mark = "m"
         case unmark = "u"
@@ -275,6 +275,7 @@ final class VisualizerView: MTKView {
         case .shock: post(.fire(.shock))
         case .burst: post(.fire(.burst))
         case .comet: post(.fire(.comet))
+        case .detonation: post(.fire(.detonation))
         case .look: post(.nextLook)
         case .mark: mark()
         case .unmark: unmark()

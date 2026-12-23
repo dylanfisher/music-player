@@ -205,6 +205,8 @@ package struct Direction: Equatable {
     package var cannon = Cannon.Frame()
     /// The unseen faces particles settle on now (ADR 0514), none at Hard Forms 0.
     package var hardForms = HardForms.Frame()
+    /// The chain of detonations now (ADR 0540), none at Chain Detonation 0.
+    package var detonation = Detonation.Frame()
     /// How far a composition holds the body off centre now (ADR 0523), 0 for none.
     var ikebana: Float = 0
     /// The break's density now (ADR 0489), times Break Intensity.
@@ -372,6 +374,7 @@ package struct Direction: Equatable {
         case .cellSplit: cellSplit.amount
         case .cannon: cannon.amount
         case .hardForms: hardForms.amount
+        case .chainDetonation: detonation.amount
         case .ikebana: ikebana
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight

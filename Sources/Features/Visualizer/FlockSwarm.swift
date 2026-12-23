@@ -31,6 +31,8 @@ final class SwarmGrid {
     let hold: SelfHeldField
     /// The flash that travels (ADR 0460), a grid channel of its own.
     let flash: FlashField
+    /// Where a chain's dense pockets are (ADR 0540).
+    let pockets: DensePockets
 
     init(device: MTLDevice, pipelines: FlockOptionalPipelines) throws {
         self.device = device
@@ -43,6 +45,7 @@ final class SwarmGrid {
         fronts = try HitFronts(device: device, pipelines: pipelines)
         hold = SelfHeldField(device: device, kernel: pipelines[.holdLevel])
         flash = try FlashField(device: device, pipelines: pipelines)
+        pockets = try DensePockets(device: device, pipelines: pipelines)
     }
 
     /// Steps with `pipelines`' kernels from now on.
@@ -50,6 +53,7 @@ final class SwarmGrid {
         self.pipelines = pipelines
         fronts.use(pipelines)
         flash.use(pipelines)
+        pockets.use(pipelines)
     }
 
     /// Whether the waves' and slime's textures are made, the textures the species need if

@@ -168,6 +168,7 @@ extension TuningValues {
             .replacing(", walls: 0.0)", with: ")")
             .replacing(", cellSplit: no split,", with: ",")
             .replacing(", cannon: no cannon,", with: ",")
+            .replacing(", detonation: no detonation,", with: ",")
             .replacing(", hard: no hard view,", with: ",")
             .replacing(", hardForms: no hard forms,", with: ",")
             .replacing(", end: 0.0, offEnd: 0.9)", with: ")")
@@ -211,6 +212,7 @@ extension TuningValues {
         base[.swimmerShowings] = 0
         base[.cellSplit] = 0
         base[.cannon] = 0
+        base[.chainDetonation] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0

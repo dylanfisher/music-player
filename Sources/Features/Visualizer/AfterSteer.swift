@@ -27,6 +27,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     /// The flash's light on the particles, over the field `FlashField.encode` steps.
     static let flash = AfterSteer(rawValue: 1 << 10)
     static let hardForms = AfterSteer(rawValue: 1 << 11)
+    static let detonation = AfterSteer(rawValue: 1 << 12)
 
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
@@ -35,6 +36,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.outline, .outlineParticles),
         (.rings, .ringSpreadParticles), (.variety, .formVarietyParticles),
         (.light, .lightFormations), (.flash, .flashParticles), (.hardForms, .hardFormParticles),
+        (.detonation, .detonateParticles),
     ]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
@@ -157,6 +159,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterLight [[function_constant(\(constantsIndex + 9))]];
         constant bool afterFlash [[function_constant(\(constantsIndex + 10))]];
         constant bool afterHardForms [[function_constant(\(constantsIndex + 11))]];
+        constant bool afterDetonation [[function_constant(\(constantsIndex + 12))]];
         constant bool afterReadsLight = afterEdges || afterRifts || afterLight || afterFlash;
         constant bool afterWritesLight = afterRifts || afterLight || afterFlash;
 
@@ -243,6 +246,14 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
+        __attribute__((noinline))
+        static ParticleStep detonationStep(ParticleStep at, uint identity,
+                                           constant FlockUniforms &u, constant float4 *pockets,
+                                           const device uint *places) {
+            detonated(at.place, at.v, identity, u, pockets, places);
+            return at;
+        }
+
         // The passes after the steer that run in a frame, in their order. A swimmer takes the
         // shell's by the share of a burst it feels, the cannon's in a showing of theirs, and
         // the light. Each pass is a function kept out of line: inlined, the compiler shared
@@ -261,6 +272,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 [[buffer(\(CannonShaders.index)), function_constant(afterCannon)]],
             constant float4 *forms
                 [[buffer(\(HardFormShaders.index)), function_constant(afterHardForms)]],
+            constant float4 *pockets
+                [[buffer(\(DetonationShaders.index)), function_constant(afterDetonation)]],
+            const device uint *places
+                [[buffer(\(DensePockets.index)), function_constant(afterDetonation)]],
             device uint *held [[buffer(\(FlashField.heldIndex)), function_constant(afterFlash)]],
             texture3d<float, access::sample> hitFront
                 [[texture(7), function_constant(afterEdges)]],
@@ -305,6 +320,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterHardForms && !swimmer && formSettles(identity)) {
                 at = hardFormStep(at, identity, u, forms);
             }
+            if (afterDetonation) at = detonationStep(at, identity, u, pockets, places);
             positions[id] = float4(at.place, stored.w);
             velocities[id] = float4(at.v, moving.w);
             if (afterWritesLight) lights[id] = light;
@@ -323,11 +339,12 @@ extension FlockRenderer {
     /// What runs on the steer's encoder after the steer: a crash's shell (ADR 0471), the hit's push
     /// in patches (ADR 0491), the rifts (ADR 0499), a split body's forces (ADR 0509), the cannon's
     /// (ADR 0511), a composition's growth (ADR 0525) or the bound's outline (ADR 0462), the rings'
-    /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460) and
-    /// the hard forms (ADR 0514), in that order. Two or more run as one kernel once it is compiled,
-    /// or as two where that is faster (`AfterSteer.ahead`), and one by one until then or if it
-    /// failed, to the bit the same. The flash's field steps first: it reads the density alone, and
-    /// steps by `whole`, the whole step's uniforms, where `steering` is a half's.
+    /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460),
+    /// the hard forms (ADR 0514) and a chain of detonations (ADR 0540), in that order. Two or more
+    /// run as one kernel once it is compiled, or as two where that is faster (`AfterSteer.ahead`),
+    /// and one by one until then or if it failed, to the bit the same. The flash's field steps
+    /// first: it reads the density alone, and steps by `whole`, the whole step's uniforms, where
+    /// `steering` is a half's.
     func encodeAfterSteer(
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, whole: FlockUniforms
     ) {
@@ -339,6 +356,13 @@ extension FlockRenderer {
                 overAtlas: { dispatchOverAtlas($0) })
             if !stepped { passes.remove(.flash) }
             Self.bind(steering, encoder)
+        }
+        if passes.contains(.detonation), let find = detonation.find,
+            whole.motion.x > 0
+        {
+            swarmGrid.pockets.encode(
+                encoder, find, atlas: atlas, toEye: pose?.camera.back ?? SIMD3(0, 0, 1)
+            ) { dispatchOverAtlas($0) }
         }
         let ahead = passes.ahead
         encodePasses(ahead, encoder, steering, \.ahead)
@@ -369,6 +393,7 @@ extension FlockRenderer {
         if FlockOneBodyShaders.relights(u) { passes.insert(.light) }
         if u.flash.y > 0 { passes.insert(.flash) }
         if HardFormShaders.runs(direction?.hardForms) { passes.insert(.hardForms) }
+        if DetonationShaders.runs(detonation) { passes.insert(.detonation) }
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
             passes.remove(pass)
         }
@@ -426,6 +451,10 @@ extension FlockRenderer {
         if passes.contains(.variety) { bind(formVariety.packed(), FormVariety.uniformsIndex) }
         if passes.contains(.hardForms), let frame = direction?.hardForms {
             bind(HardFormShaders.lanes(frame), HardFormShaders.index)
+        }
+        if passes.contains(.detonation) {
+            bind(DetonationShaders.lanes(detonation, steering), DetonationShaders.index)
+            encoder.setBuffer(swarmGrid.pockets.places, offset: 0, index: DensePockets.index)
         }
     }
 }

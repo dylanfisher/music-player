@@ -126,6 +126,9 @@ extension FlockRenderer {
         } else {
             if wasDirected { restingShapes = director.shapes }
             direction = nil
+            director.detonation.step(
+                hit: 0, seed: trackSeed ?? 1, beat: 0.5, lever: base.float(.chainDetonation), dt: dt
+            )
         }
         wasDirected = base.isOn(.director)
         // Locked on a kick, the low onset is the director's, on the beat (ADR 0248).

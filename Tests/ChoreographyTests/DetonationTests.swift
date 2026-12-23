@@ -1,0 +1,114 @@
+import Testing
+
+@testable import Analysis
+@testable import Choreography
+
+/// When the director sets off a chain of detonations (ADR 0540): on a run of drums as dense as a
+/// fill's or a breakbeat's, a pocket a hit and the last the largest; never on a plain beat, over
+/// or soon after a burst or a comet, before the last chain has settled, or at the lever's 0.
+@Suite(.largeStack) struct DetonationTests {
+    static let fps = 60.0
+    static let beat = 60.0 / 138
+
+    /// Hard music whose drums are four on the floor under claps, and from each of `runs` a bar of
+    /// snares on the sixteenths.
+    static func music(_ seconds: Double, runs: [Double]) -> LiveFeatures {
+        func struck(every period: Double, offset: Double = 0) -> Bool {
+            let now = ((seconds - offset) / period).rounded(.down)
+            return now != ((seconds - offset - 1 / fps) / period).rounded(.down)
+        }
+        var features = DirectorTests.hard(seconds)
+        var drums = DrumReading.none
+        if struck(every: beat) { (drums.kick, drums.kickConfidence) = (0.9, 0.9) }
+        if struck(every: 2 * beat, offset: beat) {
+            (drums.snare, drums.snareConfidence) = (0.8, 0.5)
+        }
+        let runs = runs.contains { seconds >= $0 && seconds < $0 + 4 * beat }
+        if runs, struck(every: beat / 4) { (drums.snare, drums.snareConfidence) = (0.9, 0.5) }
+        features.drums = drums
+        return features
+    }
+
+    struct Seen {
+        var starts: [Double] = []
+        /// Each blast's second and radius.
+        var blasts: [(seconds: Double, radius: Float, isLast: Bool)] = []
+        var events: [Double] = []
+    }
+
+    static func seen(runs: [Double], lever: Double = 1, seconds: Double = 60) -> Seen {
+        var director = Director(seed: 5)
+        var base = TuningValues()
+        base[.chainDetonation] = lever
+        var seen = Seen()
+        var wasRunning = false
+        for frame in 0..<Int(seconds * fps) {
+            let now = Double(frame) / fps
+            let direction = director.step(
+                features: music(now, runs: runs), occupancy: 0.3, dt: Float(1 / fps), base: base)
+            if director.detonation.isRunning, !wasRunning { seen.starts.append(now) }
+            wasRunning = director.detonation.isRunning
+            for pocket in direction.detonation.pockets where pocket.since == 0 {
+                seen.blasts.append((now, pocket.radius, pocket.isLast))
+            }
+            if direction.burst > 0 || direction.comet > 0 { seen.events.append(now) }
+            if lever == 0 { #expect(direction.detonation == .init()) }
+        }
+        return seen
+    }
+
+    @Test func aRunOfDrumsSetsOffAPocketAHitAndTheLastIsTheLargest() throws {
+        let runs = [30.0, 32.5, 50]
+        let seen = Self.seen(runs: runs)
+        print("detonations: \(seen)")
+        // The second run comes before the first has settled.
+        #expect(seen.starts.count == 2)
+        for (start, run) in zip(seen.starts, [30.0, 50]) {
+            #expect(start >= run && start < run + 2 * Self.beat)
+            #expect(seen.events.allSatisfy { start - $0 > 8 * Self.beat || $0 > start })
+        }
+        let first = seen.blasts.filter { $0.seconds < 40 }
+        #expect(first.count >= Detonation.counts.lowerBound)
+        #expect(first.map(\.isLast) == first.indices.map { $0 == first.count - 1 })
+        let last = try #require(first.last)
+        #expect(first.dropLast().allSatisfy { $0.radius < 0.7 * last.radius })
+        #expect(seen.events.allSatisfy { $0 < seen.starts[0] || $0 > last.seconds })
+        #expect(Self.seen(runs: []).blasts.isEmpty)
+        #expect(Self.seen(runs: runs, lever: 0).blasts.isEmpty)
+    }
+
+    /// A mapped fill's chain ends on the beat after it, however many hits it has.
+    @Test func aFillsLastBlastIsItsEnd() {
+        let fill = DeepMap.Moment(kind: .fill, seconds: 10, endSeconds: 12, confidence: 1)
+        var chains = 0
+        for seed in UInt32(1)...12 {
+            var (cue, chain) = (DetonationCue(), Detonation())
+            var last: Double?
+            var (finds, pockets) = (0, Set<Int>())
+            for frame in 0..<(20 * 60) {
+                let now = Double(frame) / 60
+                var drums = DrumReading.none
+                if now < 12.2, frame % 8 == 0 { (drums.snare, drums.snareConfidence) = (1, 0.5) }
+                let call = cue.step(
+                    DetonationCue.Moment(
+                        drums: drums, moments: [fill], position: now, free: now >= 9.9, beat: 0.5,
+                        seed: seed, lever: 1), isRunning: chain.isRunning, dt: 1 / 60)
+                chain.step(
+                    starts: call.starts && call.hasEnd, hasEnd: true, hit: call.hit,
+                    ends: call.ends, seed: seed, beat: 0.5, lever: 1, dt: 1 / 60)
+                finds += chain.frame.find == nil ? 0 : 1
+                pockets.formUnion(chain.frame.pockets.map(\.place))
+                if chain.frame.pockets.contains(where: { $0.isLast && $0.since == 0 }) {
+                    last = now
+                }
+            }
+            // Each pocket is looked for once, the first with the others.
+            #expect(finds == pockets.count)
+            if let last {
+                chains += 1
+                #expect(abs(last - 12) < 0.02, "seed \(seed) at \(last)")
+            }
+        }
+        #expect((5...11).contains(chains), "\(chains) of 12 fills")
+    }
+}

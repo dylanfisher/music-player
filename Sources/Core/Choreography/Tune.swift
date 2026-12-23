@@ -44,7 +44,7 @@ package enum Tune: String, CaseIterable {
         entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
-        ikebana, wideCanvas
+        ikebana, wideCanvas, chainDetonation
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -509,6 +509,9 @@ package enum Tune: String, CaseIterable {
         // How far the flock spreads along a picture across two displays (ADR 0538); 0 keeps it
         // the ball in the middle.
         case .wideCanvas: Self.number("Wide canvas", .director, 0...1, 1)
+        // How often and how hard a fill, a roll or a run of drums sets off dense pockets of the
+        // flock one after another (ADR 0540); 0 for none.
+        case .chainDetonation: Self.number("Chain detonation", .director, 0...1, 1)
         // How far a dense break of snares, rolls and fills reads as hard, as a drop's part does
         // (ADR 0489); 0 leaves the part's own hardness.
         case .breakIntensity: Self.number("Break intensity", .director, 0...1, 1)

@@ -65,7 +65,7 @@ package struct Director {
     /// The build's rise given way to all but a field takeover (ADR 0358).
     var wound = Eased(0), tracerShowing = TracerShowing(), cellSplit = CellSplit()
     var release = BuildRelease(), cannon = Cannon(), hardForms = HardForms()
-    var pulsePeriod = PulsePeriod(), ikebana = Ikebana()
+    var pulsePeriod = PulsePeriod(), ikebana = Ikebana(), detonationCue = DetonationCue()
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
@@ -156,7 +156,7 @@ package struct Director {
     var voice = VoiceFigure(), gritAnswer = GritAnswer(), nearBreath = NearBreath()
     private var loosen = Eased(0)
     private var loosenFor: Float = 0
-    var accent: Float = 0
+    package var detonation = Detonation(), sinceComet = Float.infinity, accent: Float = 0
     private var clumpedFor: Float = 0
     var sinceBurst: Float = .infinity
     private var sinceDrop: Float = .infinity

@@ -12,9 +12,10 @@ import simd
 @Suite(.serialized, .largeStack) struct AfterSteerTests {
     static let every = AfterSteer(AfterSteer.passes.map(\.pass)).subtracting(.growth)
 
-    /// A flock in loud music with swimmers among the rings, every pass after the steer on:
-    /// a crash's shell, an edge patch, a rift, a body part way divided, a cannon and two faces.
-    /// With `grows`, a composition's body grows in place of the outline's pull.
+    /// A flock in loud music with swimmers among the rings, every pass after the steer on: a
+    /// crash's shell, an edge patch, a rift, a body part way divided, a cannon, two faces and a
+    /// chain of detonations. With `grows`, a composition's body grows in place of the outline's
+    /// pull.
     static func flock(_ pipelines: FlockPipelines? = nil, grows: Bool = false) throws
         -> FlockRenderer
     {
@@ -38,7 +39,14 @@ import simd
             HardForms.Face(
                 corner: SIMD3(repeating: -$0), size: [1, 1], hardEnd: $0 > 0, fill: 1)
         }
+        var chain = Detonation.Frame()
+        var (gathers, blows) = (Detonation.Pocket(), Detonation.Pocket())
+        (gathers.radius, gathers.force.gather) = (0.3, 1)
+        (blows.radius, blows.force.blast, blows.force.hollow, blows.seed) = (0.4, 1, 1, 9)
+        chain.pockets = [gathers, blows]
+        chain.find = Detonation.Find(place: 0, earlier: [], seed: 3)
         made.directing = { direction in
+            direction.detonation = chain
             direction.cellSplit = CellSplit.Frame(amount: 1, cuts: [cut], sorted: 0.3, seed: 5)
             direction.cannon = cannon
             direction.hardForms = forms
