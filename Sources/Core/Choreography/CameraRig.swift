@@ -217,14 +217,24 @@ package struct CameraRig {
         let aimed = outside + (1 - outside) * body.held * FormBody.insideLook
         var aim = body.aim * aimed
         if placed > 0 {
-            aim += (body.place.aim(aspect: inputs.aspect, fill: placedFill) - aim) * placed
+            let place = body.place.aim(aspect: min(inputs.aspect, Self.broadest), fill: placedFill)
+            aim += (place - aim) * placed
         }
         return Pose(
             camera: camera, fieldOfView: fieldOfView,
-            aim: aim + inputs.compressionAim, outside: outside,
+            aim: Self.kept(aim + inputs.compressionAim, aspect: inputs.aspect), outside: outside,
             framedDistance: framed.distance,
             floored: floored, depth: depth, cut: move.cut,
             viewProjection: camera.viewProjection(fieldOfView: fieldOfView, aspect: inputs.aspect))
+    }
+
+    /// The widest frame an aim is given for. In a wider one, as across two displays (ADR 0533),
+    /// the flock goes no farther aside than in this, or it would leave a display empty.
+    static let broadest: Float = 16.0 / 9
+
+    /// `aim`, given for a frame no wider than `broadest`, in one of `aspect`.
+    static func kept(_ aim: SIMD2<Float>, aspect: Float) -> SIMD2<Float> {
+        aspect > broadest ? aim * SIMD2(broadest / aspect, 1) : aim
     }
 
     /// `fieldOfView`, moved `lensHold` of the way to the one that shows what it showed at

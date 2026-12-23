@@ -110,6 +110,16 @@ import simd
         return i
     }
 
+    /// Across two displays an aim puts the flock no farther aside than on one, so neither is
+    /// left empty (ADR 0533), and a frame up to 16:9 takes it as it is.
+    @Test func aWideFrameKeepsTheFlockNearItsMiddle() {
+        let aim = SIMD2<Float>(0.4, -0.3)
+        #expect(CameraRig.kept(aim, aspect: 1.6) == aim)
+        #expect(CameraRig.kept(aim, aspect: CameraRig.broadest) == aim)
+        let wide = CameraRig.kept(aim, aspect: 2 * CameraRig.broadest)
+        #expect(abs(wide.x - 0.2) < 1e-6 && wide.y == aim.y)
+    }
+
     /// With the rig, the picture is the old one: over a run through every input, the matrix,
     /// the aim, the framed distance and the floored one are the old sum's, bit for bit.
     /// Mutation: drop the bob (`0.29 * sin`) from the rig's elevation, and this fails.
