@@ -57,6 +57,34 @@ import simd
         #expect(on.reach < off.reach * 1.05, "reach \(on.reach) with strands, \(off.reach) without")
     }
 
+    /// The passes after the steer let go the particles the steer does, though they skip half the
+    /// noise where it can't decide. Fails if their bound on the skipped half is wrong.
+    @Test func thePassesAfterTheSteerFreeTheSameParticles() throws {
+        let harness = try SwarmHarness()
+        var direction = Direction(base: TuningValues())
+        direction.escapeStrands = EscapeStrands.Frame(
+            weight: 1, side: SIMD3(0, 1, 0), share: 0.5, reach: 2, scale: 4, drift: .zero, seed: 9)
+        var u = harness.uniforms()
+        FlockRenderer.encodeStrands(&u, direction)
+        var random = SeededRandom(seed: 5)
+        let places = (0..<20_000).map { _ in
+            let from = SIMD3(random.next(), random.next(), random.next()) * 2 - 1
+            return SIMD4(1.5 * u.reach.x * from, random.next())
+        }
+        let buffer = try harness.buffer(places)
+        let freed = try harness.floats(places.count, kernel: "probeStrands") { encoder, out in
+            encoder.setBytes(&u, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            encoder.setBuffer(buffer, offset: 0, index: 1)
+            encoder.setBuffer(out, offset: 0, index: 2)
+        }
+        let near = zip(places, freed).filter {
+            simd_length(SIMD3($0.0.x, $0.0.y, $0.0.z)) < EscapeStrandShaders.stray * u.reach.x
+        }
+        #expect(freed.allSatisfy { $0 == 0 || $0 == 3 })
+        let count = near.filter { $0.1 == 3 }.count
+        #expect(count > 500 && count < near.count - 500, "\(count) of \(near.count) freed")
+    }
+
     /// The director's field reaches the steer pass's uniforms, its share as the noise's
     /// threshold, and none with the director off. Fails if the renderer leaves it out.
     @Test func theDirectorsFieldReachesTheUniforms() throws {

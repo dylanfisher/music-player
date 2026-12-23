@@ -18,6 +18,17 @@ struct SwarmHarness {
 
     static let probes = """
 
+        // Whether the escape field lets a particle numbered `places[id].w` at `places[id].xyz`
+        // from the bound's centre go: 1 by the steer's test, plus 2 by the passes' after it.
+        kernel void probeStrands(constant FlockUniforms &u [[buffer(0)]],
+                                 const device float4 *places [[buffer(1)]],
+                                 device float *out [[buffer(2)]],
+                                 uint id [[thread_position_in_grid]]) {
+            float4 at = places[id];
+            out[id] = (strandHolds(at.xyz, at.w, u) ? 1.0 : 0.0)
+                + (strandFrees(at.xyz, at.w, u) ? 2.0 : 0.0);
+        }
+
         kernel void probeKick(constant FlockUniforms &u [[buffer(0)]],
                               constant Orb *orbs [[buffer(1)]],
                               constant float *distances [[buffer(2)]],
@@ -150,8 +161,12 @@ struct SwarmHarness {
 
     /// Runs `kernel` over `count` threads with `bind` setting its arguments.
     func run(_ kernel: String, count: Int, bind: (MTLComputeCommandEncoder) -> Void) throws {
-        let pipeline = try device.makeComputePipelineState(
-            function: FlockRenderer.function(kernel, in: library))
+        // A pass after the steer is that kernel's set of one, as the app builds it.
+        let pipeline =
+            try AfterSteer.passes.first { $0.kernel.rawValue == kernel }
+            .map { try AfterSteer.build($0.pass, device, library) }
+            ?? device.makeComputePipelineState(
+                function: FlockRenderer.function(kernel, in: library))
         let commands = try #require(queue.makeCommandBuffer())
         let encoder = try #require(commands.makeComputeCommandEncoder())
         encoder.setComputePipelineState(pipeline)

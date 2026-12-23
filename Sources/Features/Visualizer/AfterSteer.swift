@@ -24,7 +24,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     static let rings = AfterSteer(rawValue: 1 << 7)
     static let variety = AfterSteer(rawValue: 1 << 8)
     static let light = AfterSteer(rawValue: 1 << 9)
-    static let hardForms = AfterSteer(rawValue: 1 << 10)
+    /// The flash's light on the particles, over the field `FlashField.encode` steps.
+    static let flash = AfterSteer(rawValue: 1 << 10)
+    static let hardForms = AfterSteer(rawValue: 1 << 11)
 
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
@@ -32,7 +34,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.split, .splitParticles), (.cannon, .cannonParticles), (.growth, .growParticles),
         (.outline, .outlineParticles),
         (.rings, .ringSpreadParticles), (.variety, .formVarietyParticles),
-        (.light, .lightFormations), (.hardForms, .hardFormParticles),
+        (.light, .lightFormations), (.flash, .flashParticles), (.hardForms, .hardFormParticles),
     ]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
@@ -67,10 +69,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     struct Pick {
         /// Runs the passes one by one, for the tests and the perf lane to hold the two apart.
         var isOff = false
-        /// Ahead of the rest, before the flash's pass and after it.
+        /// Those of `AfterSteer.ahead` and the rest.
         fileprivate(set) var ahead = Set()
-        fileprivate(set) var before = Set()
-        fileprivate(set) var after = Set()
+        fileprivate(set) var rest = Set()
     }
 
     struct Set {
@@ -154,9 +155,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterRings [[function_constant(\(constantsIndex + 7))]];
         constant bool afterVariety [[function_constant(\(constantsIndex + 8))]];
         constant bool afterLight [[function_constant(\(constantsIndex + 9))]];
-        constant bool afterHardForms [[function_constant(\(constantsIndex + 10))]];
-        constant bool afterReadsLight = afterEdges || afterRifts || afterLight;
-        constant bool afterWritesLight = afterRifts || afterLight;
+        constant bool afterFlash [[function_constant(\(constantsIndex + 10))]];
+        constant bool afterHardForms [[function_constant(\(constantsIndex + 11))]];
+        constant bool afterReadsLight = afterEdges || afterRifts || afterLight || afterFlash;
+        constant bool afterWritesLight = afterRifts || afterLight || afterFlash;
 
         // A particle's place and velocity, which each pass below takes and gives back by
         // value: by reference, every call wrote them to memory and read them again.
@@ -259,10 +261,13 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 [[buffer(\(CannonShaders.index)), function_constant(afterCannon)]],
             constant float4 *forms
                 [[buffer(\(HardFormShaders.index)), function_constant(afterHardForms)]],
+            device uint *held [[buffer(\(FlashField.heldIndex)), function_constant(afterFlash)]],
             texture3d<float, access::sample> hitFront
                 [[texture(7), function_constant(afterEdges)]],
             texture3d<float, access::sample> holdField
                 [[texture(8), function_constant(afterSplit)]],
+            texture3d<float, access::sample> flashGrid
+                [[texture(\(FlashField.stateIndices.grid)), function_constant(afterFlash)]],
             const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
             uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
@@ -290,6 +295,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterRings && !swimmer) at = ringsStep(at, identity, u);
             if (afterVariety && !swimmer) at = varietyStep(at, stored.w, identity, u, variety);
             if (afterLight) light = formationRelit(light, at.place, moving.w, u);
+            if (afterFlash) {
+                light = flashedLight(light, float4(at.place, stored.w), at.v, identity, u, held,
+                                     flashGrid);
+            }
             if (afterHardForms && !swimmer && formSettles(identity)) {
                 at = hardFormStep(at, identity, u, forms);
             }
@@ -314,18 +323,19 @@ extension FlockRenderer {
     /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460) and
     /// the hard forms (ADR 0514), in that order. Two or more run as one kernel once it is compiled,
     /// or as two where that is faster (`AfterSteer.ahead`), and one by one until then or if it
-    /// failed, to the bit the same. The hard forms, which the flash reads the places before, stay
-    /// a pass of their own while one shows.
+    /// failed, to the bit the same. The flash's field steps first: it reads the density alone.
     func encodeAfterSteer(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
-        let passes = passesAfterSteer(steering)
-        let last: AfterSteer = steering.flash.y > 0 ? .hardForms : []
+        var passes = passesAfterSteer(steering)
+        if passes.contains(.flash),
+            !swarmGrid.flash.encode(
+                encoder, steering, atlas: atlas, slots: slots,
+                overAtlas: { dispatchOverAtlas($0) })
+        {
+            passes.remove(.flash)
+        }
         let ahead = passes.ahead
         encodePasses(ahead, encoder, steering, \.ahead)
-        encodePasses(passes.subtracting(last.union(ahead)), encoder, steering, \.before)
-        swarmGrid.flash.encode(
-            encoder, steering, atlas: atlas, slots: slots, overAtlas: { dispatchOverAtlas($0) },
-            overParticles: { dispatch($0, $1) })
-        encodePasses(passes.intersection(last), encoder, steering, \.after)
+        encodePasses(passes.subtracting(ahead), encoder, steering, \.rest)
     }
 
     /// The passes that run for the uniforms `u` and whose own pipelines were built.
@@ -344,6 +354,7 @@ extension FlockRenderer {
         if RingSpread.runs(u) { passes.insert(.rings) }
         if formVariety.runs(u) { passes.insert(.variety) }
         if FlockOneBodyShaders.relights(u) { passes.insert(.light) }
+        if u.flash.y > 0 { passes.insert(.flash) }
         if HardFormShaders.runs(direction?.hardForms) { passes.insert(.hardForms) }
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
             passes.remove(pass)

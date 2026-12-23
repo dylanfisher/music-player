@@ -59,6 +59,11 @@ import simd
             u.lines.y = 1
             (u.form.y, u.form.z) = (max(u.form.y, 0.5), max(u.form.z, 1))
             (u.oneBody.x, u.shapeLight.w) = (1, 1)
+            // A flash that finds its cell on one step and is lit on the next, every half second.
+            let step = Int((u.motion.w * 60).rounded()) % 30
+            let stage: Float = step == 5 ? FlockSpace.sphereRadius : step == 6 ? -8 : 0
+            u.flash = SIMD4(1, FlashField.cellsPerSecond, stage, 1)
+            u.flashOrigin = SIMD4(0, 0, 0, step == 5 ? 1 : 0)
         }
         return made
     }
@@ -103,8 +108,8 @@ import simd
         made[1].steerUniforms?(&u)
         #expect(made[1].passesAfterSteer(u) == wanted)
         #expect(
-            made[1].afterSteer.before.pipeline != nil && made[1].afterSteer.ahead.pipeline != nil
-                && made[0].afterSteer.before.pipeline == nil)
+            made[1].afterSteer.rest.pipeline != nil && made[1].afterSteer.ahead.pipeline != nil
+                && made[0].afterSteer.rest.pipeline == nil)
         let positions = OrganicShapeTests.farthest(
             try made[0].readPositions(), try made[1].readPositions())
         let velocities = OrganicShapeTests.farthest(

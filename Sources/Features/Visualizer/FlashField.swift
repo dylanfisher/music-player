@@ -129,19 +129,16 @@ final class FlashField {
         )
     }
 
-    /// The field's step and the particles' light on the steer's encoder, its uniforms,
-    /// positions, velocities, lights and identities bound, over the density `atlas`, for the
-    /// flock whose sort has these `slots`; nothing while the lane is 0 or the textures or the
-    /// particles' flashes can't be made.
+    /// The field's step on the steer's encoder, its uniforms bound, over the density `atlas`,
+    /// for the flock whose sort has these `slots`, and binds what the particles' light reads.
+    /// False, and nothing encoded, if the textures or the particles' flashes can't be made.
     func encode(
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, atlas: MTLTexture,
         slots flock: MTLBuffer,
-        overAtlas: (MTLComputeCommandEncoder) -> Void,
-        overParticles: (MTLComputeCommandEncoder, MTLComputePipelineState) -> Void
-    ) {
-        guard steering.flash.y > 0, let field = pipelines[.flashField],
-            let light = pipelines[.flashParticles], make(side: atlas.width), hold(flock)
-        else { return }
+        overAtlas: (MTLComputeCommandEncoder) -> Void
+    ) -> Bool {
+        guard let field = pipelines[.flashField], make(side: atlas.width), hold(flock)
+        else { return false }
         let seedOffset = seedSlot * Self.seedStride
         if steering.flash.z > 0 {
             densest.contents().storeBytes(of: 0, toByteOffset: seedOffset, as: UInt32.self)
@@ -156,9 +153,8 @@ final class FlashField {
         overAtlas(encoder)
         latest = 1 - latest
         isClear = false
-        encoder.setComputePipelineState(light)
         encoder.setBuffer(held, offset: 0, index: Self.heldIndex)
-        overParticles(encoder, light)
+        return true
     }
 
     /// Makes the particles' flashes for the flock with these `slots`, an identity each, if they
@@ -375,8 +371,9 @@ final class FlashField {
             return exp(-since / mix(seconds.x, seconds.y, lasting * lasting));
         }
 
-        // Each particle, after the steer: whether the chain's front, over the cell it is by,
-        // gives it a flash of its own, and the light of the one it has. It keeps that flash,
+        // Each particle's light after the steer, `drawn` before it: whether the chain's front,
+        // over the cell the particle is by, gives it a flash of its own, and the light of the
+        // one it has. It keeps that flash,
         // with the light and the hue it was caught at, and fades it on its own clock, so the
         // light goes where the particle goes and the grid decides only who catches it. A share
         // catch, by their own numbers, fewer where the cells' light is less, so no cell's faces
@@ -389,17 +386,10 @@ final class FlashField {
         // `held` is by identity: the seconds since its cell was reached in 13 bits, 4096 a
         // second, the light it was caught at in 8, its hue's turn in 6, whether it is a note's in
         // 1; 0 for none.
-        kernel void flashParticles(const device float4 *positions [[buffer(0)]],
-                                   const device float4 *velocities [[buffer(1)]],
-                                   constant FlockUniforms &u [[buffer(2)]],
-                                   device half4 *lights [[buffer(5)]],
-                                   device uint *held [[buffer(\(heldIndex))]],
-                                   const device uint *identities
-                                       [[buffer(\(ParticleSort.identitiesIndex))]],
-                                   texture3d<float, access::sample> lit [[texture(11)]],
-                                   uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
-            uint identity = identities[id];
+        __attribute__((noinline))
+        static half4 flashedLight(half4 drawn, float4 stored, float3 velocity, uint identity,
+                                  constant FlockUniforms &u, device uint *held,
+                                  texture3d<float, access::sample> lit) {
             bool clear = (uint(u.flashOrigin.w) & 1u) != 0u;
             uint had = clear ? 0u : held[identity];
             uint has = had;
@@ -407,13 +397,11 @@ final class FlashField {
                 uint aged = min((had & 8191u) + uint(rint(u.motion.x * 4096.0)), 8191u);
                 has = (had & ~8191u) | aged;
             }
-            float4 stored = positions[id];
             uint number = hash(as_type<uint>(stored.w));
             uint other = hash(number);
             float along = float(number & 1023u) * (2.0 / 1023.0) - 1.0;
             float across = float(number >> 10 & 1023u) * (2.0 / 1023.0) - 1.0;
             float up = float(number >> 20 & 1023u) * (2.0 / 1023.0) - 1.0;
-            float3 velocity = velocities[id].xyz;
             float3 way = velocity / max(length(velocity), 1e-6);
             float3 aside = float3(across, up, across * up) * flashAside;
             float cellSize = 2.0 * u.grid.z / u.grid.x;
@@ -439,7 +427,7 @@ final class FlashField {
             }
             if (has == 0u) {
                 if (clear) held[identity] = 0u;
-                return;
+                return drawn;
             }
             float whole = float(has >> 13 & 255u) * (1.0 / 255.0);
             float hue = float(has >> 21 & 63u) * (1.0 / 63.0);
@@ -455,8 +443,7 @@ final class FlashField {
             float glow = noted ? 0.0 : fired * sqrt(saturate(flashNarrow * whole)) * u.flash.x;
             // A note's light is a glint's (`noteLight`), by its size where it was caught.
             float note = noted ? fired * whole * \(FlockRenderer.noteLight) : 0.0;
-            if (glow < 0.005 && note < 0.005) return;
-            half4 drawn = lights[id];
+            if (glow < 0.005 && note < 0.005) return drawn;
             float3 light = float3(drawn.rgb);
             hue = max(u.tint.x, hue);
             float brightest = max(light.r, max(light.g, light.b));
@@ -471,7 +458,7 @@ final class FlashField {
             }
             light = washed(light, saturate(0.25 * note), hue, float3(brightest), false)
                 * (1.0 + note);
-            lights[id] = half4(half3(light), drawn.a);
+            return half4(half3(light), drawn.a);
         }
 
         """
