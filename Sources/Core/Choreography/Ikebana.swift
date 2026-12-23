@@ -146,6 +146,8 @@ package struct Ikebana {
     struct Moment {
         var changes: Int
         var seed: UInt32
+        /// The look's formation, which says how its body grows.
+        var formation = Formation.field
         /// How well the music suits a showing, 0 to 1.
         var suit: Float
         /// How calm it is, 0 to 1.
@@ -259,6 +261,7 @@ package struct Ikebana {
         if stage == .idle, let next {
             (active, self.next, stage, clock) = (next, nil, .waiting, 0)
             (growth, drift) = BodyGrowth.drawn(&growing, against: active.place.way)
+            growth = growth.shaped(for: moment.formation)
         }
         growth.place += drift * max(dt, 0)
         switch stage {
@@ -349,7 +352,7 @@ extension Director {
             * (1 - sleep.depth)
         ikebana.step(
             Ikebana.Moment(
-                changes: looks.changes, seed: trackSeed,
+                changes: looks.changes, seed: trackSeed, formation: looks.look.formation,
                 suit: Ikebana.suit(
                     calm: shown.calm, energy: part.energy, isBreakdown: cues.isBreakdown,
                     hold: answerBudget.quiet.hold),

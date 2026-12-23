@@ -257,4 +257,23 @@ import simd
         }
         #expect(lengths.last! < 0.5 * lengths[Int(29 / Self.dt)])
     }
+
+    /// A free form's look grows its body its own way from the showing's start: the ribbons'
+    /// long, the vortex's flat, the shells' hollow, the field's as drawn. Fails if the look's
+    /// formation never reaches the growth.
+    @Test func aFreeFormGrowsItsBodyItsOwnWay() {
+        func growth(_ formation: Formation) -> BodyGrowth {
+            var showing = Ikebana()
+            showing.always = true
+            var moment = Self.moment(1)
+            moment.formation = formation
+            for _ in 0..<60 { showing.step(moment, lever: 1, dt: Self.dt) }
+            var direction = Direction(base: TuningValues())
+            showing.apply(to: &direction)
+            return direction.body.place.growth
+        }
+        #expect(growth(.ribbons).run > 0 && growth(.vortex).run < 0)
+        #expect(growth(.shells).hollow == 1)
+        #expect(growth(.field).run == 0 && growth(.field).hollow == 0)
+    }
 }

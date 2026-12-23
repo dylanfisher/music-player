@@ -21,7 +21,8 @@ enum BodyGrowthShaders {
     /// The pass's lanes: the lean and the composition's share; where the noise is sampled from
     /// and its scale; the droop along the camera's `up`, and the length;
     /// the second mass's middle and its share of the flock, and how far the composition takes
-    /// it and its size. All 0 with no composition.
+    /// it and its size, then how hollow the body is and how far it runs along its lean. All 0
+    /// with no composition.
     static func encode(
         _ uniforms: inout FlockUniforms, _ place: Ikebana.Placement, up: SIMD3<Float>
     ) {
@@ -30,9 +31,11 @@ enum BodyGrowthShaders {
         uniforms.strands.3 = SIMD4(growth.way * growth.lean, place.share * growth.share)
         uniforms.strands.4 = SIMD4(growth.place, growth.scale)
         uniforms.strands.5 = SIMD4(up * growth.droop, growth.length)
+        uniforms.strands.7 = SIMD4(0, 0, growth.hollow, growth.run)
         guard growth.second.share > 0 else { return }
         uniforms.strands.6 = SIMD4(growth.second.at, growth.second.share)
-        uniforms.strands.7 = SIMD4(place.share, growth.second.size, 0, 0)
+        uniforms.strands.7 = SIMD4(
+            place.share, growth.second.size, growth.hollow, growth.run)
     }
 
     /// The field: how much the noise moves the edge, where the edge stands with the noise at its
@@ -46,6 +49,10 @@ enum BodyGrowthShaders {
     /// off unevenly before the grid's guard, whose sphere would cut them off in one arc.
     static let far: Float = 1
     static let farFall: Float = 2.4
+    /// How far a hollow body's field falls at its middle, and how far out the hollow ends, in
+    /// reaches.
+    static let hollowDepth: Float = 3
+    static let hollowOut: Float = 0.7
     /// The edge: how deep it is in the field, how much deeper the particles turn back by their
     /// numbers, its pull in reaches a second squared, and the rate at which a particle's speed
     /// out through it is lost.
@@ -111,19 +118,32 @@ enum BodyGrowthShaders {
         static float4 growthField(float3 q, float r, float3 place, constant FlockUniforms &u) {
             float4 at = float4(place, u.strands[4].w);
             float4 shape = u.strands[5];
+            // A body that runs along its lean is long and its noise in strips, or flat and in
+            // layers.
+            float3 along = u.strands[3].xyz / max(length(u.strands[3].xyz), 1e-4);
+            float run = u.strands[7].w;
+            float3 squeezed = q - run * dot(q, along) * along;
+            float near = length(squeezed);
             // Bent by a slow wave, and hanging down the frame the more the farther out it is.
-            float3 bent = q + r * r * shape.xyz + \(bend) * sin(2.3 * (q * growthTurnB) + at.xyz);
+            float3 bent = squeezed + r * r * shape.xyz
+                + \(bend) * sin(2.3 * (q * growthTurnB) + at.xyz);
             float4 low = growthOctave(growthTurnA * bent * at.w + at.xyz, 5u);
             float4 high = growthOctave(2.17 * at.w * (growthTurnB * bent) + 1.7 * at.xyz, 11u);
             float3 slope = at.w * (0.65 * low.xyz * growthTurnA
                                    + 0.35 * 2.17 * high.xyz * growthTurnB);
+            slope -= run * dot(slope, along) * along;
+            // Hollow, the middle of the body is empty.
+            float core = u.strands[7].z * \(hollowDepth) * saturate(1.0 - r / \(hollowOut));
             float noise = 0.65 * low.w + 0.35 * high.w - 0.5;
             float fall = \(fall) / shape.w;
             float past = max(r - \(far), 0.0);
-            float value = \(size) + \(noise) * noise + dot(q, u.strands[3].xyz) - fall * r
-                - \(farFall) * past * past;
-            float inward = fall + 2.0 * \(farFall) * past;
-            return float4(\(noise) * slope + u.strands[3].xyz - inward * q / max(r, 1e-3), value);
+            float value = \(size) + \(noise) * noise + dot(q, u.strands[3].xyz) - fall * near
+                - \(farFall) * past * past - core;
+            float inward = 2.0 * \(farFall) * past
+                - (core > 0.0 ? u.strands[7].z * \(hollowDepth / hollowOut) : 0.0);
+            float3 fallen = (squeezed - run * dot(squeezed, along) * along) / max(near, 1e-3);
+            return float4(\(noise) * slope + u.strands[3].xyz - fall * fallen
+                          - inward * q / max(r, 1e-3), value);
         }
 
         // The growth's acceleration of the particle numbered `number` at `p`, moving at `v`.

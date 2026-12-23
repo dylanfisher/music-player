@@ -23,6 +23,11 @@ package struct BodyGrowth: Equatable, Sendable, CustomStringConvertible {
     /// should still show (`Ikebana.figured`).
     package var share: Float = 1
 
+    /// How hollow the body is, 0 to 1, and how far it runs along `way`: over 0 a long body of
+    /// strips, under 0 a flat one of layers (`shaped`).
+    package var hollow: Float = 0
+    package var run: Float = 0
+
     /// A second, far smaller mass across the empty space from the body, on some showings (ADR
     /// 0528).
     package var second = SecondMass()
@@ -31,7 +36,7 @@ package struct BodyGrowth: Equatable, Sendable, CustomStringConvertible {
 
     package var description: String {
         "way \(way) lean \(lean) scale \(scale) place \(place) length \(length) "
-            + "droop \(droop) share \(share) \(second)"
+            + "droop \(droop) share \(share) hollow \(hollow) run \(run) \(second)"
     }
 
     /// A small mass set against the body: some of the flock, by their numbers, grown round a
@@ -79,6 +84,22 @@ package struct BodyGrowth: Equatable, Sendable, CustomStringConvertible {
             return shown ? mass : SecondMass()
         }
     }
+
+    /// The growth as the look's own `formation` takes it (ADR 0535): on calm music the free forms'
+    /// own forces are too weak to tell one from another, so the ribbons grow long, the vortex
+    /// flat and the shells hollow, and the rest as drawn.
+    func shaped(for formation: Formation) -> BodyGrowth {
+        var shaped = self
+        switch formation {
+        case .ribbons: shaped.run = Self.long
+        case .vortex: shaped.run = Self.flat
+        case .shells: shaped.hollow = 1
+        default: break
+        }
+        return shaped
+    }
+    static let long: Float = 0.6
+    static let flat: Float = -1.2
 
     static let leans: ClosedRange<Float> = 0.1...0.35
     static let scales: ClosedRange<Float> = 1.1...2
