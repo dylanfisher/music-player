@@ -433,10 +433,10 @@ struct FlockUniforms {
     /// The escape field (ADR 0493, `EscapeStrandShaders`): the weight, the noise's threshold,
     /// the headroom over it and the noise's scale; the side's way and the reach past the edge
     /// in body radii; the drift and the noise's seed. All 0 for none, which the steer pass
-    /// skips. The last three are a composition's growth (ADR 0525, `BodyGrowthShaders.encode`).
+    /// skips. The rest are a composition's growth (ADR 0525, `BodyGrowthShaders.encode`).
     var strands = (
         SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero,
-        SIMD4<Float>.zero, SIMD4<Float>.zero
+        SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero
     )
     /// Edge Patches (ADR 0491, `EdgePatchShaders.uniforms`): x the lever, y each cap's edge, z
     /// the mask's least, w the warp's phase; the caps' centres and strengths. All 0 for a hit

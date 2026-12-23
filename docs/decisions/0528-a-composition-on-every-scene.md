@@ -30,13 +30,20 @@ Variety pass behind the composition's share, and at 0 every position is as befor
 
 The tunnel gets no composition: its view is from inside, where `CameraFloor.placeable` allows none.
 
+**Two bodies in tension** (`BodyGrowth.SecondMass`). Four showings in ten set 8 to 17% of the flock,
+by the particles' numbers, across the frame from the body, 1.25 to 1.45 reaches off, grown by the
+same field round a middle of its own. It keeps its place in the flock's space as the camera moves.
+
 ## Alternatives considered
 
 - **Slow Body alone, or settling and separation alone** — tried: the lumps stayed.
 - **Cutting the noise on calm music too** — tried: no gain.
+- **The second mass nearer, at 0.95 to 1.25 reaches** — tried: one more lump on the body.
+- **A shorter body beside it** — tried: the body rounded to an egg.
 
 ## Consequences
 
 - Forms seen from inside are unchanged, and so is any frame with no composition.
 - Rings seen down their axis still read as a tube on music that isn't calm.
 - Every value is a guess from stills of generated music, unjudged in motion.
+- At 2M on an M5 Max the second mass and the uneven rings and lattice each add under 0.05 ms.

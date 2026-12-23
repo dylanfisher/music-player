@@ -78,4 +78,23 @@ import simd
         // With no share every particle is where it was with no composition, bit for bit.
         #expect(plain == (try Self.flock(Ikebana.Placement())))
     }
+
+    /// A second mass draws its share of the flock out to its own middle; without one next to
+    /// nothing lies there.
+    @Test func aSecondMassStandsApart() throws {
+        var place = Self.placement(share: 1)
+        let at = SIMD3<Float>(1.35, 0, 0)
+        func there(_ place: Ikebana.Placement) throws -> Int {
+            try Self.flock(place).filter {
+                simd_distance(SIMD3($0.x, $0.y, $0.z), at) < 0.5
+            }.count
+        }
+        let without = try there(place)
+        place.growth.second.at = at
+        place.growth.second.share = 0.15
+        place.growth.second.size = 0.48
+        let with = try there(place)
+        print("second mass: \(without) to \(with)")
+        #expect(with > 16_384 / 12 && with > 4 * without, "\(without) to \(with)")
+    }
 }

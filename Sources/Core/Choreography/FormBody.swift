@@ -85,7 +85,10 @@ package struct FormBody {
             self.shown = shown
         }
 
-        package mutating func step(toward target: Frame, dt: Float) -> Frame {
+        /// `facing` is the camera's right, up and back, for a composition's second mass.
+        package mutating func step(
+            toward target: Frame, dt: Float, facing: simd_float3x3 = matrix_identity_float3x3
+        ) -> Frame {
             let dt = max(dt, 0)
             // In steps no longer than a tenth of a second, so a long frame stays stable.
             var left = dt
@@ -107,7 +110,8 @@ package struct FormBody {
             shown.outline = BoundOutline.follow(shown.outline, toward: target.outline, by: showing)
             shown.held += (target.held - shown.held) * SongCues.share(dt, 1 / Self.rate)
             shown.place = Ikebana.Placement.follow(
-                shown.place, toward: target.place, by: SongCues.share(dt, 1 / Self.rate))
+                shown.place, toward: target.place, by: SongCues.share(dt, 1 / Self.rate),
+                facing: facing)
             FormBody.ease(&shown, toward: target, by: showing)
             return shown
         }

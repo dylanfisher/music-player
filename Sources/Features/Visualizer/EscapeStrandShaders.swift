@@ -107,7 +107,7 @@ extension FlockRenderer {
     /// from it to the noise's top, w the scale; the side and the reach in body radii; the
     /// drift and the seed. The director has applied Escape Strands.
     static func encodeStrands(_ uniforms: inout FlockUniforms, _ direction: Direction?) {
-        uniforms.strands = (.zero, .zero, .zero, .zero, .zero, .zero)
+        uniforms.strands = (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
         guard let frame = direction?.escapeStrands, frame.weight > 0 else { return }
         let threshold = SnarePartMask.pieceThreshold(frame.share)
         let top = SnarePartMask.pieceLevels[SnarePartMask.pieceLevels.count - 1]

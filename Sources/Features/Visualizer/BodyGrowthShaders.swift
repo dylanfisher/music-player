@@ -9,7 +9,8 @@ import Choreography
 /// turns fills the body to its ends, each particle as far as its own number lets it, so an
 /// extension thins toward its tip; the edge turns it back along the field's slope, so it
 /// follows an extension's bends. Forces only: nothing moves where a particle is drawn. The pass
-/// runs only while a composition shows, so with none every other pass is as it was.
+/// runs only while a composition shows, so with none every other pass is as it was. A showing's
+/// second mass is some of the particles grown by the same pull round a middle of its own.
 enum BodyGrowthShaders {
     /// The share under which the pass doesn't run.
     static let least: Float = 1e-3
@@ -18,7 +19,9 @@ enum BodyGrowthShaders {
     static func runs(_ u: FlockUniforms) -> Bool { u.strands.3.w > 0 }
 
     /// The pass's lanes: the lean and the composition's share; where the noise is sampled from
-    /// and its scale; the droop along the camera's `up`, and the length. All 0 with no composition.
+    /// and its scale; the droop along the camera's `up`, and the length;
+    /// the second mass's middle and its share of the flock, and how far the composition takes
+    /// it and its size. All 0 with no composition.
     static func encode(
         _ uniforms: inout FlockUniforms, _ place: Ikebana.Placement, up: SIMD3<Float>
     ) {
@@ -27,6 +30,9 @@ enum BodyGrowthShaders {
         uniforms.strands.3 = SIMD4(growth.way * growth.lean, place.share * growth.share)
         uniforms.strands.4 = SIMD4(growth.place, growth.scale)
         uniforms.strands.5 = SIMD4(up * growth.droop, growth.length)
+        guard growth.second.share > 0 else { return }
+        uniforms.strands.6 = SIMD4(growth.second.at, growth.second.share)
+        uniforms.strands.7 = SIMD4(place.share, growth.second.size, 0, 0)
     }
 
     /// The field: how much the noise moves the edge, where the edge stands with the noise at its
@@ -52,6 +58,10 @@ enum BodyGrowthShaders {
     static let push: Float = 0.9
     static let turn: Float = 0.7
     static let ends: ClosedRange<Float> = 0.25...1.5
+
+    /// How much harder than the body the second mass is held: the scene's own pull, which takes
+    /// every particle back to the body, left it a faint trail.
+    static let secondHold: Float = 3
 
     static let source = """
         // Four corners' numbers, 0 to 1, by a hash shorter than `random01`'s: a composition's
@@ -91,9 +101,15 @@ enum BodyGrowthShaders {
                                                  float3(-2.0, 2.0, 1.0) / 3.0,
                                                  float3(-1.0, -2.0, 2.0) / 3.0);
 
-        // The field at `q` in reaches from the middle, over 0 inside the body, and its slope.
-        static float4 growthField(float3 q, float r, constant FlockUniforms &u) {
-            float4 at = u.strands[4];
+        // Whether the particle numbered `number` is of the second mass.
+        static bool inSecondMass(float number, constant FlockUniforms &u) {
+            return u.strands[6].w > 0.0 && fract(number * 2749.0) < u.strands[6].w;
+        }
+
+        // The field at `q` in reaches from the middle, over 0 inside the body, and its slope;
+        // `place` is where its noise is sampled from.
+        static float4 growthField(float3 q, float r, float3 place, constant FlockUniforms &u) {
+            float4 at = float4(place, u.strands[4].w);
             float4 shape = u.strands[5];
             // Bent by a slow wave, and hanging down the frame the more the farther out it is.
             float3 bent = q + r * r * shape.xyz + \(bend) * sin(2.3 * (q * growthTurnB) + at.xyz);
@@ -114,8 +130,15 @@ enum BodyGrowthShaders {
         static float3 growthPull(float3 p, float3 v, float number, constant FlockUniforms &u) {
             float reach = max(u.reach.x, 1e-3);
             float3 q = (p - u.thrown.xyz) / reach;
+            float3 place = u.strands[4].xyz;
+            // The second mass is a small body of another shape round a middle of its own.
+            if (inSecondMass(number, u)) {
+                q = (q - u.strands[6].xyz) / u.strands[7].y;
+                reach *= u.strands[7].y;
+                place = place.zxy + 9.0;
+            }
             float r = length(q);
-            float4 field = growthField(q, r, u);
+            float4 field = growthField(q, r, place, u);
             float3 in = field.xyz / max(length(field.xyz), 1e-3);
             // Each particle turns back at a depth of its own, so they thin out over the edge
             // and don't pile up on it as a film.
@@ -133,6 +156,7 @@ enum BodyGrowthShaders {
             float3 aside = cross(out, in);
             float room = 1.0 - smoothstep(0.7 * end, end, r);
             pulled += \(push) * room * (1.0 - edge) * (out + \(turn) * aside);
+            if (inSecondMass(number, u)) pulled *= \(secondHold) / u.strands[7].y;
             return reach * pulled + u.orbShape.w * p;
         }
 
@@ -144,7 +168,7 @@ enum BodyGrowthShaders {
             float3 from = stored.xyz - u.thrown.xyz;
             if (strandHolds(from, stored.w, u)) return;
             float dt = u.motion.x;
-            float share = u.strands[3].w;
+            float share = inSecondMass(stored.w, u) ? u.strands[7].x : u.strands[3].w;
             float3 place = stored.xyz;
             float3 outlinedV = v;
             if (share < 1.0) outlined(place, outlinedV, stored.w, u);

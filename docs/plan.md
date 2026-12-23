@@ -1493,6 +1493,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
         strip, cymatics and sub-flocks take part of the growth; the rest take all of it. The
         tunnel gets none. Left: rings seen down their axis on medium music are still a tube;
         calm free forms look alike; unjudged in motion and live.
+     6. **Two bodies in tension.** Built: 2026-12-23 (ADR 0528): four showings in ten set a
+        small mass across the empty space from the body. Left: it is faint on the columns, and
+        in the calm it is a pale net on some seeds.
    - What works against it: `Ambience`'s push to keep a calm frame lit, which draws the aim back
      to the centre; `CameraFloor`'s fill, which leaves no room round the body; `FormBody`'s small
      aim range, which drifts through the centre; and the lead's place, which takes the aim.

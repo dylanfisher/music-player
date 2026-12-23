@@ -226,7 +226,9 @@ extension FlockRenderer {
             dt: dt, t, orbits: base.isOn(.cameraOrbit), look: look, organic: organic,
             ambience: ambience, direction: direction, move: direction?.camera ?? self.cut)
         camera.floor = cameraFloor
-        let shownBody = body.step(toward: direction?.body ?? .neutral, dt: dt)
+        let shownBody = body.step(
+            toward: direction?.body ?? .neutral, dt: dt,
+            facing: pose?.camera.facing ?? matrix_identity_float3x3)
         camera.body = shownBody
         camera.punch = t.float(.cameraPunch) * kick * beat
         camera.eyeDistance = eyeDistance

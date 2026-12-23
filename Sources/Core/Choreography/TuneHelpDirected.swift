@@ -151,7 +151,8 @@ extension Tune {
             "How often a look, likelier in calm or sparse parts, holds the flock off centre: small "
                 + "in a wide dark field, or large and cut by the frame's edge, anywhere round it. "
                 + "The body grows unevenly out of its edge, longer through a build and falling "
-                + "back in a breakdown, and is gone before a drop. 0 leaves "
+                + "back in a breakdown, sometimes with a small mass set against it, and is gone "
+                + "before a drop. 0 leaves "
                 + "the flock to drift near the centre."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "

@@ -23,11 +23,61 @@ package struct BodyGrowth: Equatable, Sendable, CustomStringConvertible {
     /// should still show (`Ikebana.figured`).
     package var share: Float = 1
 
+    /// A second, far smaller mass across the empty space from the body, on some showings (ADR
+    /// 0528).
+    package var second = SecondMass()
+
     package init() {}
 
     package var description: String {
         "way \(way) lean \(lean) scale \(scale) place \(place) length \(length) "
-            + "droop \(droop) share \(share)"
+            + "droop \(droop) share \(share) \(second)"
+    }
+
+    /// A small mass set against the body: some of the flock, by their numbers, grown round a
+    /// middle of its own.
+    package struct SecondMass: Equatable, Sendable, CustomStringConvertible {
+        /// The share of the flock in it, 0 for none, and its size against the body's.
+        package var share: Float = 0
+        package var size: Float = 0
+        /// Where on the frame it lies from the body's middle when the showing comes in, x to
+        /// the right and y up, and toward the camera, in reaches.
+        package var from = SIMD3<Float>.zero
+        /// The same place in the flock's space, kept while the showing is in: the camera's own
+        /// moves turn it with the body, and never drag it round.
+        package var at = SIMD3<Float>.zero
+
+        package init() {}
+
+        package var description: String {
+            share == 0 ? "no second mass" : "second mass \(share) at \(at)"
+        }
+
+        /// The chance of one, its share of the flock and how far off its middle lies. Nearer,
+        /// it was one more lump on the body; farther, the grid's guard would cut it off. Under a
+        /// fifth of the flock, the reach the camera frames stays the body's
+        /// (`CameraFloor.reachShare`).
+        static let chance: Float = 0.4
+        static let shares: ClosedRange<Float> = 0.08...0.17
+        static let distances: ClosedRange<Float> = 1.25...1.45
+        /// How far from straight across the frame it lies, either way, in radians, and how far
+        /// toward or from the camera.
+        static let aside: Float = 0.9
+        static let depth: Float = 0.15
+
+        /// One drawn against a body that lies `way` from the frame's center, or none; the same
+        /// count of numbers either way.
+        static func drawn(_ random: inout SeededRandom, against way: SIMD2<Float>) -> SecondMass {
+            let shown = random.next() < chance
+            var mass = SecondMass()
+            mass.share = BoundOutline.within(shares, random.next())
+            // About as dense as the body.
+            mass.size = 0.9 * pow(mass.share, 1.0 / 3)
+            let turn = atan2(-way.y, -way.x) + aside * (2 * random.next() - 1)
+            let far = BoundOutline.within(distances, random.next())
+            mass.from = far * SIMD3(cos(turn), sin(turn), depth * (2 * random.next() - 1))
+            return shown ? mass : SecondMass()
+        }
     }
 
     static let leans: ClosedRange<Float> = 0.1...0.35
@@ -40,8 +90,11 @@ package struct BodyGrowth: Equatable, Sendable, CustomStringConvertible {
     /// The stream's salt, apart from the composition's own draws.
     static let salt: UInt32 = 0x0525_6B0D
 
-    /// One drawn growth and the way its field moves, in cells a second.
-    static func drawn(_ random: inout SeededRandom) -> (growth: BodyGrowth, drift: SIMD3<Float>) {
+    /// One drawn growth, of a body that lies `way` from the frame's center, and the way its field
+    /// moves, in cells a second.
+    static func drawn(_ random: inout SeededRandom, against way: SIMD2<Float>)
+        -> (growth: BodyGrowth, drift: SIMD3<Float>)
+    {
         var growth = BodyGrowth()
         growth.way = FormBody.unit(random.next(), random.next())
         growth.lean = BoundOutline.within(leans, random.next())
@@ -53,6 +106,7 @@ package struct BodyGrowth: Equatable, Sendable, CustomStringConvertible {
         let drift =
             FormBody.unit(random.next(), random.next())
             * BoundOutline.within(drifts, random.next())
+        growth.second = SecondMass.drawn(&random, against: way)
         return (growth, drift)
     }
 }

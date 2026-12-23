@@ -59,10 +59,11 @@ package struct Ikebana {
         }
 
         /// The renderer's copy eased toward the director's `target` by `share`: the place is
-        /// taken whole while none shows, and stays where it is as one goes.
-        static func follow(_ shown: Placement, toward target: Placement, by share: Float)
-            -> Placement
-        {
+        /// taken whole while none shows, and stays where it is as one goes. `facing` is the
+        /// camera's right, up and back, which set where a second mass comes in.
+        static func follow(
+            _ shown: Placement, toward target: Placement, by share: Float, facing: simd_float3x3
+        ) -> Placement {
             var followed = shown
             followed.share += (target.share - shown.share) * share
             if target.share == 0 {
@@ -75,6 +76,10 @@ package struct Ikebana {
             followed.fill += (target.fill - shown.fill) * by
             followed.off += (target.off - shown.off) * by
             followed.growth = target.growth
+            // The second mass keeps the place it came in at.
+            followed.growth.second.at =
+                shown.share == 0
+                ? facing * target.growth.second.from : shown.growth.second.at
             return followed
         }
     }
@@ -253,7 +258,7 @@ package struct Ikebana {
         clock += max(dt, 0)
         if stage == .idle, let next {
             (active, self.next, stage, clock) = (next, nil, .waiting, 0)
-            (growth, drift) = BodyGrowth.drawn(&growing)
+            (growth, drift) = BodyGrowth.drawn(&growing, against: active.place.way)
         }
         growth.place += drift * max(dt, 0)
         switch stage {

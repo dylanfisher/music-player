@@ -189,6 +189,26 @@ import simd
         #expect(Ikebana.figured(0.3, figure) == 0.3 && Ikebana.figured(0.3, LookShape()) == 1)
     }
 
+    /// Some showings, not all, set a small second mass across the frame's center from the body,
+    /// and it stays where it came in as the camera turns.
+    @Test func aSecondMassLiesAcrossFromTheBody() {
+        var random = SeededRandom(seed: 9)
+        let way = SIMD2<Float>(0.6, 0.8)
+        let seconds = (0..<400).map { _ in
+            BodyGrowth.SecondMass.drawn(&random, against: way)
+        }.filter { $0.share > 0 }
+        #expect(abs(Float(seconds.count) / 400 - BodyGrowth.SecondMass.chance) < 0.08)
+        #expect(seconds.allSatisfy { simd_dot(SIMD2($0.from.x, $0.from.y), way) < -0.5 })
+        #expect(seconds.allSatisfy { $0.share < 1 - CameraFloor.reachShare })
+        var target = Ikebana.Placement(share: 1, way: way, fill: 1, off: 0)
+        target.growth.second = seconds[0]
+        let turned = simd_float3x3(SIMD3(0, 0, -1), SIMD3(0, 1, 0), SIMD3(1, 0, 0))
+        var shown = Ikebana.Placement.follow(.init(), toward: target, by: 0.1, facing: turned)
+        #expect(shown.growth.second.at == turned * seconds[0].from)
+        shown = .follow(shown, toward: target, by: 0.1, facing: matrix_identity_float3x3)
+        #expect(shown.growth.second.at == turned * seconds[0].from)
+    }
+
     /// A composition's body lengthens through a part and more through a build, and falls back
     /// and hangs down in the breakdown after, slowly, by the map's sections and live by the
     /// intensity and the cues; through the director the growth's length is the course's.
