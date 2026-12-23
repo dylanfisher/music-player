@@ -1380,6 +1380,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      whether it also made the 1.5M and 4M particles the journal has as not finite at 4M that
      day is to be read after the fix. Not all of them: 0.3M to 1.1M were lost at 2M too
      (16:05 to 16:07), cause open (entry 4j).
+     Built, 2026-12-22: `rebuild` makes `packed` again and keeps it on a failure
+     (`LeanSteerTests.aRaisedFlockIsPackedWhole`). Left: the journal's counts at 4M read again.
    - **Quiet buildups held down** (Alphawave 0:46, Breathe 2:05).
    - **The drums' entrance missed** (Around The World 0:34; entry 4k).
    - **The flash's chain shorter, and finer than a cell** (Windowlicker 4:32; entry 4).

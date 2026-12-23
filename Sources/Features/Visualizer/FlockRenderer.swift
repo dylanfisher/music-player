@@ -145,7 +145,7 @@ final class FlockRenderer {
     let atlas: MTLTexture
     /// The swarm's waves, slime and species (ADR 0259), made when first wanted.
     let swarmGrid: SwarmGrid
-    let packed: MTLBuffer  // `PackedFlock`'s list
+    private(set) var packed: MTLBuffer  // `PackedFlock`'s list
     /// `atlas` as a 3D texture, which the steer pass reads with a cell's slices close in
     /// memory, where the atlas lays them a tile apart.
     private let grid: MTLTexture
@@ -415,15 +415,15 @@ final class FlockRenderer {
     func rebuild(capacity count: Int) throws {
         precondition(count > 0, "\(count) particles")
         let kept = (
-            positions, velocities, previous, lights, capacity, particleCount, trailWeight, sorter
+            positions, velocities, previous, lights, capacity, particleCount, trailWeight, sorter,
+            packed
         )
         do {
             (positions, velocities, previous, lights) = try Self.particleBuffers(device, count)
             sorter = try sorter.remade(capacity: count)
-            sinceSort = 0
-            sortDue = false
-            capacity = count
-            particleCount = count
+            packed = try PackedFlock.buffer(device, capacity: count)
+            (sinceSort, sortDue) = (0, false)
+            (capacity, particleCount) = (count, count)
             trailWeight = 0
             try seed()
             try lineTiles?.rebuild(particles: count)
@@ -436,7 +436,7 @@ final class FlockRenderer {
             // A failed rebuild leaves the particles it had, so the caller's count still fits.
             (
                 positions, velocities, previous, lights, capacity, particleCount, trailWeight,
-                sorter
+                sorter, packed
             ) = kept
             do {
                 try lineTiles?.rebuild(particles: capacity)

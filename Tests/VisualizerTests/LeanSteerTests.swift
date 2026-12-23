@@ -134,6 +134,31 @@ import Testing
         #expect(count - swimmers <= PackedFlock.threads(share: 1 - share, of: count))
     }
 
+    /// The list grows with the flock: after Particles is raised, every particle is stepped, a
+    /// swimmer or not, and after a raise that fails the list still holds the flock there was.
+    /// Fails if a rebuild keeps the list it had, which past its end left most of the flock still.
+    @Test func aRaisedFlockIsPackedWhole() throws {
+        let renderer = try SwimmersWiringTests.renderer()
+        let small = renderer.packed.length
+        let count = 32 * renderer.capacity
+        try renderer.rebuild(capacity: count)
+        let room = (PackedFlock.header + count) * MemoryLayout<UInt32>.stride
+        #expect(renderer.packed.length >= room && small < room)
+        #expect(throws: VisualizerError.self) { try renderer.rebuild(capacity: 1 << 40) }
+        #expect(renderer.packed.length >= room)
+        try SwimmersWiringTests.steps(renderer, 0..<SwimmersWiringTests.settled) { frame in
+            if frame == 1 {
+                renderer.director.heardSnare.swimmers.pinned = Swimmers.Draw(share: 0.9)
+            }
+        }
+        #expect(try #require(renderer.lastStep).swim.x == 0.9)
+        let before = try renderer.readPositions()
+        let settled = SwimmersWiringTests.settled
+        try SwimmersWiringTests.steps(renderer, settled..<(settled + 10)) { _ in }
+        let still = zip(before, try renderer.readPositions()).filter { $0 == $1 }.count
+        #expect(still < count / 1000, "\(still) of \(count) particles still")
+    }
+
     /// How many swimmers and how many of the body the last step's list held.
     static func packed(_ renderer: FlockRenderer) throws -> [UInt32] {
         let shared = try #require(
