@@ -1,3 +1,5 @@
+import Foundation
+
 /// A slow body under fast accents (plan item 29, slice 1). Calm music's body is slow
 /// by the pace (`TrackCharacter.paceScale`, Calm Slows the Motion), which the flock's top
 /// speed and forces, the flow, the orbs, the path and the camera's orbit follow; by looks that
@@ -6,15 +8,16 @@
 /// it: the director scales the lever by how far the music is from calm, so calm music, which
 /// has the slowing already, takes none more, and by how hard it is, so hard music takes half.
 /// The accents keep their own pace: the kick, the snare, the shocks, colour and its drift,
-/// light, bursts, comets and cuts read nothing here. At a share of 0 every factor is 1 and
-/// each value is as before, bit for bit.
+/// light, bursts, comets and cuts read nothing here. The particles a hit moves are the body's,
+/// so the kernel gives them its cut back while the hit moves them (`given`). At a share of 0
+/// every factor is 1 and each value is as before, bit for bit.
 ///
 /// Slice 2 carries calm's behaviours too: the body behaves as music as calm as `calm`, the
 /// music's own calm or the share of calm's top, the higher, so the swarm's calm physics, the
 /// haze's forces and banks, the slow trails, the speed's spread, the field's hold, the
 /// swimmers' draw and the organic forms' slow flow come in with the share. What an accent
-/// reads keeps the music's own calm: the kick, the shocks, the shapes' pump, colour, the
-/// haze's white, light and the drift.
+/// reads keeps the music's own calm: the kick, the shocks, the shapes' pump, the push on the
+/// form's edge, colour, the haze's white, light and the drift.
 struct BodyPace: Equatable {
     /// The share of hard music's that hard music keeps (`LookDirector.hardCuts`).
     static let hardKeeps: Float = 0.5
@@ -43,6 +46,13 @@ struct BodyPace: Equatable {
     /// least an ordinary camera move lasts are multiplied by: twice at a share of 1, as a calm
     /// track's two bars against a medium one's one and its Camera Pace's range against it.
     var lengthens: Float { 1 + share }
+
+    /// What undoes this pace's cut for the particles a hit moves, as shares past 1: of the top
+    /// speed, x, and of the force scale, y, which the soft limits part it between
+    /// (`CalmForces`). Both 0 at a share of 0.
+    var given: SIMD2<Float> {
+        SIMD2(pow(motion, -CalmForces.topShare), pow(motion, CalmForces.topShare - 1)) - 1
+    }
 }
 
 extension BodyPace {

@@ -16,6 +16,10 @@ package struct Direction: Equatable {
     package var lowestSpeed: Float
     /// What the steering forces are multiplied by with soft limits on (ADR 0294).
     package var forceScale: Float
+    /// What a hit gives the particles it moves back of the cut Slow Body made (plan item 29,
+    /// `BodyPace.given`): the top speed's and the force scale's, each as a share past 1.
+    /// 0 with the soft limits off, whose clamp has none.
+    package var accentPace = SIMD2<Float>.zero
     package var speedSpread: Float
     package var flowSpeed: Float
     package var pathSpeed: Float

@@ -29,7 +29,8 @@ package struct ShapeDrive {
         package var calm: Float = 0
         /// Under Slow Body (plan item 29): the calm the body behaves as (`BodyPace.calm`), which
         /// the organic forms' flow and the form's body follow, and what the spin is multiplied
-        /// by (`BodyPace.motion`). The pump keeps the music's own calm.
+        /// by (`BodyPace.motion`). The pump and the music's push on the form's edge keep the
+        /// music's own calm.
         var bodyCalm: Float = 0
         var bodyPace: Float = 1
         /// How hard the track is, 0 to 1 (`TrackCharacter.Traits.hardness`).
@@ -273,7 +274,7 @@ package struct ShapeDrive {
             organic: framed,
             body: body.advance(
                 dt: dt, intensity: moment.intensity, calm: max(moment.calm, moment.bodyCalm),
-                walls: walls))
+                swinging: moment.calm, walls: walls))
     }
 
     /// The variants each shape draws from: a helix's two or three strands, the knots of the

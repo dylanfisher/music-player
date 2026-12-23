@@ -426,7 +426,9 @@ struct FlockUniforms {
     /// 0440's. y the play's seed their shapes are drawn from (`SwimmerShape`). zw unused.
     var swimJoin = SIMD4<Float>.zero
     /// Density Drag (ADR 0477, `DensityDrag`): x the directed lever, how far each particle's
-    /// speeds follow the density round it; 0 leaves them as they were. yzw unused.
+    /// speeds follow the density round it; 0 leaves them as they were. y and z: what a hit under
+    /// Slow Body gives the top speed and the force scale back (`BodyPace.given`), as shares of
+    /// each past 1, 0 for none. w unused.
     var densityDrag = SIMD4<Float>.zero
     /// The escape field (ADR 0493, `EscapeStrandShaders`): the weight, the noise's threshold,
     /// the headroom over it and the noise's scale; the side's way and the reach past the edge

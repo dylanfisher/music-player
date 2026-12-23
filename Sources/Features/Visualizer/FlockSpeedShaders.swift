@@ -45,6 +45,9 @@ enum FlockSpeedShaders {
     /// The share of the particles, by their own number, whose ceiling under the soft limits is
     /// past the flock's pace: the rest stop at it.
     static let fastShare: Float = 0.25
+    /// The hit's light, `struck`, from which a particle moves at the pace it has without Slow
+    /// Body (`accentGiven`): under a piano swell's at its place.
+    static let accentWhole: Float = 0.1
 
     /// How far an event's top speed `tune` (Top Speed when Hit, Top Speed in a Scatter) raises
     /// the top speed, as a share of it. A hit and a scatter raise the top before the clip, so
@@ -152,6 +155,21 @@ enum FlockSpeedShaders {
 
         constant float softFastShare = \(fastShare);
 
+        // How far a particle takes back what Slow Body took from its speed, 0 to 1: whole while
+        // a hit lights it by `accentWhole`, and by its share of it under that. It reads the
+        // light alone: the steer sums a throw's speed into the top, and reading that too would
+        // round the sum another way at Slow Body 0.
+        static float accentGiven(float struck, constant FlockUniforms &u) {
+            if (u.densityDrag.y <= 0.0) return 0.0;
+            return smoothstep(0.0, \(accentWhole), struck);
+        }
+
+        // `value` raised by `share` of itself. The `max` keeps the compiler from folding a share
+        // of 0 into the sums round it, which would round them another way.
+        static float givenBack(float value, float share) {
+            return max(value, value * (1.0 + share));
+        }
+
         // How far a particle may run under the soft limits, times the top: most stop at the
         // flock's pace, the top times Force Scale, so calm music, which lowers the force
         // scale, slows the bulk; the fastest `softFastShare`, picked by their own number
@@ -159,10 +177,16 @@ enum FlockSpeedShaders {
         // they ran a loud flock looser. `lifted` is what a hit and a scatter raised the top by:
         // they raise every particle's ceiling as they raise the hard clamp's, and a fast
         // particle's room past the unlifted top counts toward its lift, not on top of it.
-        static float softCeiling(float number, float lifted, constant FlockUniforms &u) {
-            float pace = u.softSpeed.y;
+        // `pace` is the force scale, or what a hit's particle takes back of it.
+        static float softCeiling(float number, float lifted, float pace,
+                                 constant FlockUniforms &u) {
             float pick = saturate((fract(number * 5323.0) - (1.0 - softFastShare)) / softFastShare);
             return max((pace + (u.limits.x - pace) * pick * pick) / max(lifted, 1.0), pace);
+        }
+
+        // The same at the flock's pace.
+        static float softCeiling(float number, float lifted, constant FlockUniforms &u) {
+            return softCeiling(number, lifted, u.softSpeed.y, u);
         }
 
         // The force `a` split into turn and speed: its part across the velocity `v` whole,
@@ -183,10 +207,11 @@ enum FlockSpeedShaders {
         // The velocity a step of `dt` gives a particle moving at `v`, under the soft limits:
         // `a` the forces it splits into turn and speed, `held` those that act whole (the
         // bound's wall, a macro-event's spring), `top` its top speed, `floorSpeed` its lowest,
-        // `ceiling` the speed nothing passes, times the top, `struck` how strongly a hit
-        // lights it.
+        // `ceiling` the speed nothing passes and `pace` the bulk's, times the top, `struck` how
+        // strongly a hit lights it.
         static float3 softSpeed(float3 v, float3 a, float3 held, float top, float floorSpeed,
-                                float ceiling, float struck, float dt, constant FlockUniforms &u) {
+                                float ceiling, float pace, float struck, float dt,
+                                constant FlockUniforms &u) {
             if (dt <= 0.0) return v;
             float was = length(v);
             float3 moved = v + (turnAndSpeed(v, a, top, u) + held) * dt;
@@ -195,10 +220,10 @@ enum FlockSpeedShaders {
             float keep = exp(-softRate * dt);
             // The share of a steady push's change the exact decay over the step keeps.
             float share = (1.0 - keep) / (softRate * dt);
-            float knee = u.softSpeed.x * u.softSpeed.y * top;
+            float knee = u.softSpeed.x * pace * top;
             float room = max(ceiling * top - knee, 1e-6);
             float next = speed;
-            if (ceiling <= u.softSpeed.y) {
+            if (ceiling <= pace) {
                 // The bulk is held as the hard clamp holds it, with the pace for the top: eased
                 // up to the floor at the few's rate it ran hard music's tunnel tighter, and
                 // eased down from a pace that fell at theirs it lit a calm flock brighter
@@ -217,10 +242,10 @@ enum FlockSpeedShaders {
                 // lights it, so a steady push settles where the old drag puts it: a fast quarter
                 // that always coasted ran a loud flock looser. Calm music's weaker forces leave
                 // it slow unless it coasts (ADR 0294).
-                float pace = u.softSpeed.y / max(ceiling, 1e-6);
+                float under = pace / max(ceiling, 1e-6);
                 float coasting = max(saturate(softCoastHit * struck),
-                                     saturate(softCoastCalm * (1.0 - u.softSpeed.y)));
-                float coast = softRate * pow(pace, 3.0 * coasting);
+                                     saturate(softCoastCalm * (1.0 - pace)));
+                float coast = softRate * pow(under, 3.0 * coasting);
                 keep = exp(-coast * dt);
                 share = (1.0 - keep) / (coast * dt);
                 float before = max(was - knee, 0.0);
@@ -241,6 +266,29 @@ enum FlockSpeedShaders {
                 }
             }
             return way * max(next, 0.0);
+        }
+
+        // The same at the flock's pace.
+        static float3 softSpeed(float3 v, float3 a, float3 held, float top, float floorSpeed,
+                                float ceiling, float struck, float dt, constant FlockUniforms &u) {
+            return softSpeed(v, a, held, top, floorSpeed, ceiling, u.softSpeed.y, struck, dt, u);
+        }
+
+        // The same, and for a particle a hit moves under Slow Body, with the body's cut in its
+        // top speed and its pace undone (`accentGiven`). A branch of its own: a pace that differs
+        // by particle makes the compiler round the sums round it another way at Slow Body 0 too.
+        static float3 accentSpeed(float3 v, float3 a, float3 held, float top, float floorSpeed,
+                                  float number, float lifted, float speedFactor, float struck,
+                                  float dt, constant FlockUniforms &u) {
+            float given = accentGiven(struck, u);
+            if (given <= 0.0) {
+                return softSpeed(v, a, held, top, floorSpeed, softCeiling(number, lifted, u),
+                                 struck, dt, u);
+            }
+            top += u.densityDrag.y * given * u.motion.y * speedFactor * (1.0 + u.hits.y * struck);
+            float pace = givenBack(u.softSpeed.y, u.densityDrag.z * given);
+            return softSpeed(v, a, held, top, floorSpeed, softCeiling(number, lifted, pace, u),
+                             pace, struck, dt, u);
         }
 
         """

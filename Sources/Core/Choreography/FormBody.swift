@@ -296,20 +296,22 @@ package struct FormBody {
     }
 
     /// Steps the drift and the eases `dt`, the music's push on the edge toward the director's
-    /// `intensity` on music `calm`, and returns the frame.
+    /// `intensity` on music `calm`, and returns the frame. Under Slow Body `calm` is the
+    /// body's, and `swinging` the music's own, which the push reads.
     /// While the tunnel's `walls` show, the flock stays one body, whose bound the outline draws
     /// out along them (ADR 0513).
     package mutating func advance(dt: Float, intensity: Float = 0.5, calm: Float = 0) -> Frame {
-        advance(dt: dt, intensity: intensity, calm: calm, walls: BoundOutline.Walls())
+        advance(
+            dt: dt, intensity: intensity, calm: calm, swinging: calm, walls: BoundOutline.Walls())
     }
 
     mutating func advance(
-        dt: Float, intensity: Float, calm: Float, walls: BoundOutline.Walls
+        dt: Float, intensity: Float, calm: Float, swinging: Float, walls: BoundOutline.Walls
     ) -> Frame {
         let dt = max(dt, 0)
         seconds += dt
         shown.swing +=
-            (Self.swing(intensity: intensity, calm: calm) - shown.swing)
+            (Self.swing(intensity: intensity, calm: swinging) - shown.swing)
             * SongCues.share(dt, Self.swingSeconds)
         shown.aim = aim(at: seconds)
         let showing = SongCues.share(dt, Self.showingSeconds)

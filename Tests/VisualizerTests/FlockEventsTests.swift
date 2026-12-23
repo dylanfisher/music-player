@@ -659,8 +659,9 @@ import simd
     /// Snare Twist 0 the flock moves bit for bit as with no snare heard (rule 2). Fails if the
     /// renderer drops `snareThrow.start`, if the kernel skips `snareThrow`, or if every
     /// particle is thrown alike (`snareStrength` 1, no turn aside and no fan), a shift of the
-    /// whole body.
-    @Test func aHeardSnaresThrowMovesParticlesEachTheirOwnWay() throws {
+    /// whole body. Not at a Slow Body of 1, whose throw is a little under the bound.
+    @Test(arguments: PianoFormWiringTests.slowBodies.dropLast())
+    func aHeardSnaresThrowMovesParticlesEachTheirOwnWay(slow: Double) throws {
         let snare = DrumReading(
             kick: 0, snare: 0.8, hat: 0, kickConfidence: 0, snareConfidence: 0.5,
             hatConfidence: 0)
@@ -690,6 +691,7 @@ import simd
             let made = try renderer()
             made.tuning[.director] = 1
             made.tuning[.snareTwist] = strength
+            made.tuning[.slowBody] = slow
             var (first, twist): (Int?, Float) = (nil, 0)
             let commands = try #require(made.makeCommandBuffer())
             for frame in 0..<(frames ?? 1200) {

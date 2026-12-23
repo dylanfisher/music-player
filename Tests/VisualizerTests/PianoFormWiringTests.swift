@@ -21,10 +21,17 @@ import simd
     /// of its move back (half a second on), and 2.5 s on.
     static let sphereFrames = [11, 15, 18, 30, 150]
     /// The sphere's run with Piano Notes at 0 from the note, which every kind is measured
-    /// against: from the note on no lane is lit, so the kind held makes no difference.
-    static let sphereOff = Result {
-        try run(.swell, on: .sphere, frames: sphereFrames, answered: false)
+    /// against: from the note on no lane is lit, so the kind held makes no difference. One at
+    /// each of `slowBodies`.
+    static let sphereOffs = slowBodies.map { slow in
+        Result { try run(.swell, on: .sphere, frames: sphereFrames, answered: false, slow: slow) }
     }
+    static func sphereOff(_ slow: Double) throws -> Run {
+        try sphereOffs[try #require(slowBodies.firstIndex(of: slow))].get()
+    }
+    /// The Slow Body (plan item 29) a hit's answer holds at: its default, the owner's candidate
+    /// and its top.
+    static let slowBodies = [0, 0.75, 1]
     /// The frame the note is struck, after the glints have come in.
     static let strike = 240
     /// A key a little right of and above the frame's middle, on the form.
@@ -54,7 +61,8 @@ import simd
     /// (nil for Piano Answers at 0, the glint), and Piano Notes at 0 from the note on when not
     /// `answered`.
     static func run(
-        _ kind: PianoForm.Kind?, on formation: Formation, frames: [Int], answered: Bool
+        _ kind: PianoForm.Kind?, on formation: Formation, frames: [Int], answered: Bool,
+        slow: Double = TuningValues()[.slowBody]
     ) throws -> Run {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: particles)
         made.tuning.silenceSwarm()
@@ -65,6 +73,7 @@ import simd
         made.tuning[.swimmerShowings] = 0
         made.tuning[.escapeStrands] = 0
         made.tuning[.edgePatches] = 0
+        made.tuning[.slowBody] = slow
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         made.tuning[.pianoAnswers] = kind == nil ? 0 : 1
         made.follow(track: VisualizedTrack(title: "piano", artist: nil, genre: nil), seed: 1)
@@ -141,9 +150,10 @@ import simd
     /// the move is gone (`median`). The far
     /// particles barely move. Mutations: the swell pushing across the line of sight
     /// (`aside`) in place of the normal (the move out is under a third); `outAndBack` held at
-    /// 1 (the move does not come back).
-    @Test(arguments: [PianoForm.Kind.swell, .punch])
-    func aSwellOrAPunchMovesTheSurfaceOutAndBack(_ kind: PianoForm.Kind) throws {
+    /// 1 (the move does not come back). Not at a Slow Body of 1, whose form has come in too
+    /// little by the note to hold its surface.
+    @Test(arguments: [PianoForm.Kind.swell, .punch], slowBodies.dropLast())
+    func aSwellOrAPunchMovesTheSurfaceOutAndBack(_ kind: PianoForm.Kind, slow: Double) throws {
         let started = Date()
         let peak = 1 + Self.sphereFrames.firstIndex(of: kind == .swell ? 18 : 11)!
         // The punch's move is gone within half a second, and its late reading scatters faster
@@ -153,8 +163,9 @@ import simd
         // the scatter has not yet grown.
         let late =
             kind == .punch ? 1 + Self.sphereFrames.firstIndex(of: 30)! : Self.sphereFrames.count
-        let on = try Self.run(kind, on: .sphere, frames: Self.sphereFrames, answered: true)
-        let off = try Self.sphereOff.get()
+        let on = try Self.run(
+            kind, on: .sphere, frames: Self.sphereFrames, answered: true, slow: slow)
+        let off = try Self.sphereOff(slow)
         let place = Place(on.step, before: on.positions[0])
         let reach = kind == .swell ? PianoFormShaders.swellReach : PianoFormShaders.punchReach
         let center = SIMD3(on.step.thrown.x, on.step.thrown.y, on.step.thrown.z)
@@ -175,8 +186,8 @@ import simd
         let figure = Self.rigidity(on, off, at: peak)
         Self.report(
             String(
-                format: "%@ on the sphere: %d near, out %.4f, across %.4f, back %.4f, far %.4f;"
-                    + " affine %.3f of an rms %.4f",
+                format: "%@ at Slow Body \(slow) on the sphere: %d near, out %.4f, across %.4f,"
+                    + " back %.4f, far %.4f; affine %.3f of an rms %.4f",
                 "\(kind)", out.count, moved, Self.mean(across), left, Self.mean(far),
                 figure.affine, figure.rms))
         try #require(out.count > 20, "\(out.count) particles near the note")
@@ -190,14 +201,46 @@ import simd
         #expect(Date().timeIntervalSince(started) < 60)
     }
 
+    /// Under Slow Body at the owner's candidate (plan item 29) a note moves the particles around
+    /// its place most of the way it does at 0 (0.69 of it for a swell, 0.85 for a press; the
+    /// rest is the form, which comes in slower), and the body with no note to move it is still
+    /// slow. Mutation: `Direction.accentPace` left at zero (0.50 and 0.60).
+    @Test(arguments: [PianoForm.Kind.swell, .press])
+    func aNoteKeepsItsPaceOnASlowBody(_ kind: PianoForm.Kind) throws {
+        let peak = 1 + Self.sphereFrames.firstIndex(of: kind == .swell ? 18 : 15)!
+        let reach = kind == .swell ? PianoFormShaders.swellReach : PianoFormShaders.pressReach
+        let read = try [0, 0.75].map { slow in
+            let on = try Self.run(
+                kind, on: .sphere, frames: Self.sphereFrames, answered: true, slow: slow)
+            let off = try Self.sphereOff(slow)
+            let place = Place(on.step, before: on.positions[0])
+            let near = place.asides.indices.filter {
+                simd_length(place.asides[$0]) < 0.5 * reach
+            }
+            return (
+                moved: Self.mean(
+                    near.map { simd_length(on.positions[peak][$0] - off.positions[peak][$0]) }),
+                body: Self.mean(
+                    off.positions[2].indices.map {
+                        simd_length(off.positions[2][$0] - off.positions[1][$0])
+                    })
+            )
+        }
+        let (moved, body) = (read[1].moved / read[0].moved, read[1].body / read[0].body)
+        Self.report("\(kind) under Slow Body on the sphere: moved \(moved), the body \(body)")
+        #expect(moved > (kind == .swell ? 0.6 : 0.72), "\(read)")
+        #expect(body < 0.85, "\(read)")
+    }
+
     /// A press on the sphere moves the particles around the note's place in from the side of
     /// the frame the key sits on, and 2.5 s after the note most of the move is gone (`median`).
     /// Mutation: the press's sign turned (they move out).
-    @Test func aPressMovesTheSideIn() throws {
+    @Test(arguments: slowBodies) func aPressMovesTheSideIn(slow: Double) throws {
         let started = Date()
         let (peak, late) = (1 + Self.sphereFrames.firstIndex(of: 15)!, Self.sphereFrames.count)
-        let on = try Self.run(.press, on: .sphere, frames: Self.sphereFrames, answered: true)
-        let off = try Self.sphereOff.get()
+        let on = try Self.run(
+            .press, on: .sphere, frames: Self.sphereFrames, answered: true, slow: slow)
+        let off = try Self.sphereOff(slow)
         let place = Place(on.step, before: on.positions[0])
         let center = SIMD3(on.step.thrown.x, on.step.thrown.y, on.step.thrown.z)
         var side = place.note - center
@@ -217,8 +260,8 @@ import simd
         let figure = Self.rigidity(on, off, at: peak)
         Self.report(
             String(
-                format: "press on the sphere: %d near, in %.4f, back %.4f, far %.4f;"
-                    + " affine %.3f of an rms %.4f",
+                format: "press at Slow Body \(slow) on the sphere: %d near, in %.4f, back %.4f,"
+                    + " far %.4f; affine %.3f of an rms %.4f",
                 inward.count, moved, left, Self.mean(far), figure.affine, figure.rms))
         try #require(inward.count > 20, "\(inward.count) particles near the note")
         #expect(moved > 0.01, "moved in \(moved)")

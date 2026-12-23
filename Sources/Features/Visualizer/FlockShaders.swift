@@ -959,8 +959,8 @@ enum FlockShaders {
                 float3 scaled = steering - held - banded - formed;
                 float3 forces = scaled * u.softSpeed.y + acceleration - scaled - held;
                 float lifted = (1.0 + u.hits.y * struck) * u.softSpeed.w;
-                v = softSpeed(v, forces, held, top, floorSpeed, softCeiling(stored.w, lifted, u),
-                              struck, dt, u);
+                v = accentSpeed(v, forces, held, top, floorSpeed, stored.w, lifted, speedFactor,
+                                struck, dt, u);
             } else {
                 v += acceleration * dt;
                 float speed = length(v);

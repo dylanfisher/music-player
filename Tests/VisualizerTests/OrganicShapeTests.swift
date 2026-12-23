@@ -338,12 +338,15 @@ import simd
     /// renderer's follow and the calm share: on hard music the kernel's `body.x` is the
     /// showing's softness moved by the music's push as far as the directed value, and with
     /// the panel's value at 0 it is the drawn softness to the bit.
-    @Test func theEdgeSwingReachesTheBound() throws {
+    @Test(arguments: PianoFormWiringTests.slowBodies)
+    func theEdgeSwingReachesTheBound(slow: Double) throws {
         let on = try Self.heard(.lattice, music: "hard", frames: 240) {
             $0.tuning[.edgeSwing] = 0.8
+            $0.tuning[.slowBody] = slow
         }
         let off = try Self.heard(.lattice, music: "hard", frames: 240) {
             $0.tuning[.edgeSwing] = 0
+            $0.tuning[.slowBody] = slow
         }
         let directed = DirectedTuning(base: on.tuning, direction: on.direction)
             .float(.edgeSwing)

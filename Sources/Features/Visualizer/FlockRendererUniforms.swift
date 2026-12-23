@@ -425,6 +425,9 @@ extension FlockRenderer {
         uniforms.densityDrag.x =
             t.float(.densityDrag)
             * (1 - SwarmPhysics.foamShare(species: (direction?.swarm ?? swarm).species))
+        // Under a field the motion eases to the panel's, Slow Body's cut with it.
+        let given = (1 - fieldShare) * (direction?.accentPace ?? .zero)
+        (uniforms.densityDrag.y, uniforms.densityDrag.z) = (given.x, given.y)
         (uniforms.edgePatch, uniforms.edgePatchWays) = EdgePatchShaders.uniforms(
             lever: direction == nil ? 0 : base.float(.edgePatches),
             share: direction?.edgePatches ?? 0, seed: direction?.edgePatchSeed ?? 0)

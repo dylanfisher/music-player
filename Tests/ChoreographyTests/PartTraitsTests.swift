@@ -173,6 +173,7 @@ extension TuningValues {
             .replacing(", releaseReach: 1.0,", with: ",")
             .replacing(", grit: 0.0,", with: ",")
             .replacing(", filamentTurn: 0.0,", with: ",")
+            .replacing(", accentPace: SIMD2<Float>(0.0, 0.0),", with: ",")
             // Local Order as the mood sets it reaches nothing under Flock Order at 0 (ADR 0469).
             .replacing(/, localOrder: [-0-9.e]+/, with: "")
             // The swimmers' shapes' seed reaches nothing under Swimmers Join at 0 (ADR 0478).

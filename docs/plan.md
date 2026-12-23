@@ -1887,6 +1887,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
     81% less than at 0, though an accent should keep its own pace; "comes back" also fails at 0
     on seeds 2 to 4. At 1, `aHeardSnaresThrowMovesParticlesEachTheirOwnWay` and
     `theEdgeSwingReachesTheBound` fail too, outside the eight.
+    Built (2026-12-23): a hit's particles take Slow Body's cut in the top speed and the force
+    scale back while it lights them (`BodyPace.given`, `accentSpeed`), and the edge's swing
+    reads the music's own calm. At 0.75 over eight seeds a press moves 80% as far as at 0 (63%
+    before), a swell 57% (37%), a punch 47% (39%); the rest is the form, which Slow Body brings
+    in slower. The body between hits runs 4% faster than before on busy music, 19% slower than
+    at 0. The five tests hold at 0 and 0.75, the press and the edge at 1 too.
 15. **Forms that don't read** (items 4, 11, 12; `FieldFormSight` measures them and bounds
     nothing). None has a local fix, so the first step is a written proposal for each, then a
     build behind a lever:
