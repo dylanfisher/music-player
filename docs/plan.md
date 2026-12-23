@@ -2159,6 +2159,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
        Built, 2026-12-23 (ADR 0524): 0.03 to 0.06 ms of GPU more; unproven until the owner's next
        session.
     6. Even pacing when over budget, in place of frames of 7 and 20 ms by turns.
+       Built, 2026-12-23 (ADR 0524): 60 a second on a fixed 120 Hz display while a frame takes over
+       9.6 ms, its own rate on an adaptive one in full screen; judged in simulation only.
     7. `tileLines` in the last particle pass (0.3, guess), then `TileLine` in 16 bytes (0.1).
     8. Slow trails that skip empty tiles (up to 0.45 on calm music, guess).
     9. The sort's gather spread over frames (0.5 off the splat's p95, guess).

@@ -142,4 +142,25 @@ import Testing
         #expect(counted == 1)
         #expect(times.takeFailure() == nil)
     }
+
+    /// While the pacer holds the frames apart, a tick before the next is due draws nothing; with
+    /// the switch off each draws. Fails if the frames don't ask the pacer, or the switch keeps it.
+    @Test func aTickBetweenHeldFramesDrawsNone() throws {
+        let (frames, _, _) = try Self.frames()
+        let refresh = 0.1
+        let display = FrameDisplay(
+            refresh: refresh, longest: refresh, granularity: refresh, isFullScreen: true)
+        frames.take([.display(display)])
+        let now = CACurrentMediaTime()
+        for sample in stride(from: now - 2, to: now, by: refresh) {
+            _ = frames.pacer.step(own: 0.15, sampledAt: sample, display: display, now: sample)
+        }
+        #expect(frames.pacer.hold?.interval == 2 * refresh)
+        #expect(frames.frame() != nil)
+        #expect(frames.frame() == nil)
+        frames.pacesEvenly = false
+        Thread.sleep(forTimeInterval: 2 * refresh)
+        #expect(frames.frame() != nil)
+        #expect(frames.frame() != nil)
+    }
 }

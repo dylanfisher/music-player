@@ -6,9 +6,10 @@ private let logger = moduleLogger()
 /// The last seconds of the visualizer's frames and what happened between them (ADR 0423), in a
 /// ring that never grows, so a frame costs one store. A frame whose interval is longer than
 /// `longIntervals` of the screen's asks for a dump of the `dumpSeconds` before it and the
-/// `followSeconds` after, at most once each `dumpEverySeconds`, which names what came before it: a look change, a map that took long to
-/// take, a screen change that restarted the link, a thinning step, a rebuild, a tile list that
-/// grew, a capture, a steer kernel that became ready or failed.
+/// `followSeconds` after, at most once each `dumpEverySeconds`, which names what came before it:
+/// a look change, a map that took long to take, a screen change that restarted the link, a
+/// thinning step, a rebuild, a tile list that grew, a capture, a steer kernel that became ready
+/// or failed.
 package struct FrameJournal: Sendable {
     /// A frame's CPU time by what took it, in seconds, its wait for a drawable in none: the
     /// live analysis, the director's step, the uniforms and the encoding, and the rest.
@@ -96,6 +97,9 @@ package struct FrameJournal: Sendable {
         /// Sound values, or the frame's time, that weren't finite numbers and were replaced,
         /// by name (`MendedWatch`).
         case notFinite([String])
+        /// Frames are held `seconds` apart from now on, or nil, at the display's rate again
+        /// (`FramePacer`).
+        case pacing(seconds: Double?)
         /// A frame's command buffer ended in an error, which the GPU reported as `text`.
         case commandFailed(String)
     }

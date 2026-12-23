@@ -99,6 +99,11 @@ final class FlockFrames: RenderBody {
     static let drawableLast =
         ProcessInfo.processInfo.environment["VISUALIZER_DRAWABLE_LAST"] != "0"
     var takesDrawableLast = FlockFrames.drawableLast
+    /// Holds the frames apart while the GPU can't make the display's rate, unless
+    /// `VISUALIZER_EVEN_PACING=0`, read once (ADR 0524); a test sets its own.
+    static let evenPacing = ProcessInfo.processInfo.environment["VISUALIZER_EVEN_PACING"] != "0"
+    var pacesEvenly = FlockFrames.evenPacing
+    var pacer = FramePacer()
     /// How long after a new size or a dropped frame the drawable is taken first.
     static let settleSeconds = 0.5
     private var layerSize = CGSize.zero
@@ -270,7 +275,9 @@ final class FlockFrames: RenderBody {
                 screenChangesHeard += 1
                 journal.record(.screen(restarted: restarted), at: CACurrentMediaTime())
             case .frameLog(let log): frameLog = log
-            case .display(let shown): display = shown
+            case .display(let shown):
+                display = shown
+                pacer.reset()
             }
         }
     }
@@ -290,6 +297,7 @@ final class FlockFrames: RenderBody {
         // The frames stop while nothing shows: the first after isn't a long one.
         guard !model.isDrawing else { return }
         (lastFrameAt, drawn) = (nil, nil)
+        pacer.reset()
         if let dump = journal.takeWaiting() { write(dump) }
     }
 
@@ -297,8 +305,10 @@ final class FlockFrames: RenderBody {
 
     func frame() -> FrameReport? {
         let now = CACurrentMediaTime()
+        // A tick between two held frames starts none, so no frame waits longer to be shown.
+        guard pacer.isDue(now: now, last: lastFrameAt, refresh: display.refresh) else { return nil }
         let nominal = nominalSeconds
-        journalFrame(before: now, nominal: nominal)
+        journalFrame(before: now, nominal: max(nominal, pacer.hold?.interval ?? 0))
         applyParticles(tuning)
         renderer.tuning = tuning
         (cpu, drawableWait, drawableID) = (FrameJournal.CPU(), nil, nil)
@@ -325,6 +335,7 @@ final class FlockFrames: RenderBody {
         for shown in presented { journal.presented(shown.drawable, at: shown.at) }
         gpuSample = sample
         model.observe(sample: sample.map { ($0.seconds, $0.at) }, nominal: nominal, now: now)
+        pace(now: now)
         if model.scale.splatThinning != renderer.splatThinning {
             thinningChanged.record(now)
             journal.record(
@@ -341,6 +352,17 @@ final class FlockFrames: RenderBody {
             inFlight = nil
         }
         return report(now: now, panel: panelShown)
+    }
+
+    /// Has the pacer judge the last GPU time, and notes in the journal what it changed. Halving
+    /// the particles for late frames, when that's on, is the other answer to the same thing.
+    private func pace(now: Double) {
+        guard pacesEvenly, !tuning.isOn(.halving) else { return pacer.reset() }
+        guard let gpuSample else { return }
+        let before = pacer.hold
+        let hold = pacer.step(
+            own: gpuSample.own, sampledAt: gpuSample.at, display: display, now: now)
+        if hold != before { journal.record(.pacing(seconds: hold?.interval), at: now) }
     }
 
     /// Draws the frame of `now` into `layer`'s next drawable, taken last (ADR 0524): the rest of
@@ -432,7 +454,11 @@ final class FlockFrames: RenderBody {
         // Metal calls it once the drawable is on screen, or was skipped, at time 0.
         drawable.addPresentedHandler { times.presented($0.drawableID, at: $0.presentedTime) }
         drawableID = drawable.drawableID
-        commands.present(drawable)
+        if let hold = pacer.hold {
+            commands.present(drawable, afterMinimumDuration: hold.minimum)
+        } else {
+            commands.present(drawable)
+        }
     }
 
     /// Notes in the journal a look, tile lists or steer kernels that changed with the frame
@@ -499,7 +525,8 @@ final class FlockFrames: RenderBody {
             dump,
             heading: FrameJournal.Heading(
                 look: look, display: display,
-                switches: "drawable last \(takesDrawableLast ? "on" : "off")"),
+                switches: "drawable last \(takesDrawableLast ? "on" : "off"), "
+                    + "even pacing \(pacesEvenly ? "on" : "off")"),
             taken: Date(timeIntervalSinceNow: dump.end - CACurrentMediaTime()))
     }
 

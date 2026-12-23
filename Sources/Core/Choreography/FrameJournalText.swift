@@ -180,6 +180,9 @@ extension FrameJournal {
         case .paused(let paused): paused ? "playback paused" : "playback resumed"
         case .notFinite(let names):
             "no finite number for \(names.joined(separator: ", ")): the last one was kept"
+        case .pacing(let seconds):
+            seconds.map { String(format: "frames held %.1f ms apart", $0 * 1000) }
+                ?? "frames back at the display's rate"
         case .commandFailed(let text): "a command buffer failed: \(text)"
         }
     }
