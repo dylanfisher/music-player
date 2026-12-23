@@ -8,15 +8,15 @@ import Testing
 /// 2026-12-20 (ADR 0483): with the director on over hard music, no step encodes the flash's
 /// field, the bound's outline or the forms' variety, the swimmers' step reads no join and no
 /// music (ADR 0497), the steer reads no current and no edge patches (ADR 0491), no body splits
-/// (ADR 0509), no rings are a cannon (ADR 0511), and no rift runs and the piano's pushes stay in
-/// the steer (ADR 0499). Fails if one of them runs at its lever's 0, as a pass, a texture or a
-/// branch taken.
+/// (ADR 0509), no rings are a cannon (ADR 0511), no hard form stands (ADR 0514), and no rift
+/// runs and the piano's pushes stay in the steer (ADR 0499). Fails if one of them runs at its
+/// lever's 0, as a pass, a texture or a branch taken.
 @Suite(.largeStack) struct LeverZeroPassesTests {
     @Test func noPassRunsForALeverAtZero() throws {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
         for lever in [
             Tune.flashTravel, .boundOutline, .formVariety, .swimmersJoin, .flockOrder, .edgePatches,
-            .swimmerMusic, .riftPunch, .cellSplit, .cannon,
+            .swimmerMusic, .riftPunch, .cellSplit, .cannon, .hardForms,
         ] {
             made.tuning[lever] = 0
         }
@@ -29,6 +29,7 @@ import Testing
             if frame == 1 {
                 made.director.cellSplit.always = true
                 made.director.cannon.always = true
+                made.director.hardForms.always = true
             }
             if frame == 240 {
                 made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
@@ -50,6 +51,8 @@ import Testing
             #expect(!made.splitsBody && made.direction?.cellSplit == .init(), "frame \(frame)")
             #expect(made.direction?.cannon == .init(), "frame \(frame)")
             #expect(!CannonShaders.runs(made.direction?.cannon, step), "frame \(frame)")
+            #expect(made.direction?.hardForms == .init(), "frame \(frame)")
+            #expect(!HardFormShaders.runs(made.direction?.hardForms), "frame \(frame)")
             #expect(step.riftPunch == .zero && !RiftPunchShaders.runs(step), "frame \(frame)")
             steps += 1
             commands.waitUntilCompleted()

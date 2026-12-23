@@ -449,6 +449,14 @@ package struct LookDirector {
                 : pickFormation(
                     among ?? Formation.picks,
                     avoiding: [look.formation, lastFormation] + avoided + noTakeover)
+            if reason == .burst, Formation.flat.contains(next.formation) {
+                // Picked again without them, and the draws after it left as they were.
+                let draws = random
+                next.formation = pickFormation(
+                    among ?? Formation.picks,
+                    avoiding: [look.formation, lastFormation] + avoided + Formation.flat)
+                random = draws
+            }
             let all = reason == .hand || reason == .track
             if paletteDone && (all || reason == .burst || chance(0.5)) {
                 next.palette = castPalette(self, next.formation, massed: massed)

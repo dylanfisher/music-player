@@ -22,7 +22,7 @@ import simd
     static func run(
         seed: UInt32, reach: Float, strands: Float, share: Float = 0.99, seconds: Int = 60,
         hiccups: Bool = false, split: CellSplit.Frame? = nil,
-        cannon: Cannon.Frame? = nil
+        cannon: Cannon.Frame? = nil, hardForms: HardForms.Frame? = nil
     ) throws -> (
         positions: [SIMD4<Float>], velocities: [SIMD4<Float>], lights: [SIMD4<Float>],
         occupancy: Float
@@ -40,6 +40,7 @@ import simd
                 drift: SIMD3(Float(frame) / 600, 0, 0), seed: Float(seed))
             if let split { direction.cellSplit = split }
             if let cannon, frame >= seconds * 30 { direction.cannon = cannon }
+            if let hardForms { direction.hardForms = hardForms }
             direction.edgePatches = 0.33
             direction.edgePatchSeed = seed
             direction.mingle = .between(
@@ -77,7 +78,9 @@ import simd
         if cannon != nil {
             #expect(CannonShaders.runs(renderer.direction?.cannon, try #require(renderer.lastStep)))
         }
-        if split != nil || cannon != nil { #expect(renderer.splat.finite.count == 0) }
+        if split != nil || cannon != nil || hardForms != nil {
+            #expect(renderer.splat.finite.count == 0)
+        }
         return (
             try renderer.readPositions(), try renderer.readVelocities(), try renderer.readLights(),
             try renderer.readOccupancy()
@@ -112,6 +115,25 @@ import simd
             stream: Cannon.streams.upperBound, sense: -1, seed: 65_535, swimmers: 0.3)
         cannon.slugs = [0.3, 0.5, 0.7].map { Cannon.Slug(along: $0, size: 1) }
         let end = try Self.run(seed: 7, reach: 6, strands: 0.2, seconds: 20, cannon: cannon)
+        #expect(
+            end.positions.allSatisfy(\.allFinite) && end.velocities.allSatisfy(\.allFinite)
+                && end.lights.allSatisfy(\.allFinite))
+        #expect(end.occupancy > 0, "occupancy \(end.occupancy)")
+    }
+
+    /// The same among five faces standing whole, one of no size and one hardly filled, under a
+    /// kick's full shake. Fails if a term of the hard forms' pass divides by a face's size.
+    @Test func theFlockStaysFiniteAmongHardForms() throws {
+        var forms = HardForms.Frame()
+        (forms.amount, forms.clock, forms.shake, forms.shakes) = (1, 1e4, 1, 100_000)
+        forms.seed = 65_535
+        let sizes: [SIMD2<Float>] = [[1.15, 1.15], [0, 0], [0.45, 1.15], [1.15, 0.45], [1, 1]]
+        forms.faces = sizes.enumerated().map { index, size in
+            HardForms.Face(
+                corner: SIMD3(repeating: -0.2 * Float(index)), size: size,
+                hardEnd: index % 2 == 0, fill: index == 4 ? 0.12 : 1)
+        }
+        let end = try Self.run(seed: 7, reach: 6, strands: 0.2, seconds: 20, hardForms: forms)
         #expect(
             end.positions.allSatisfy(\.allFinite) && end.velocities.allSatisfy(\.allFinite)
                 && end.lights.allSatisfy(\.allFinite))

@@ -63,13 +63,19 @@ import simd
                 if !now.faces.isEmpty {
                     (faces, made.director.hardForms.always) = (now.faces, false)
                 }
-                if !faces.isEmpty { read.append(try Self.settled(made, on: faces)) }
+                if frame > Self.begins { read.append(try Self.settled(made, on: faces)) }
                 gone = !faces.isEmpty && now.faces.isEmpty
                 try #require(frame < 90 * 60, "the showing never ended")
             }
             if lever > 0 { seconds = frame / 60 }
             shares.append(read)
         }
-        print("hard forms: settled a second \(shares[0]), at 0 \(shares[1])")
+        // From the third second, when all the faces are in, to the end of the stand.
+        let standing = 3..<(shares[0].count - 5)
+        func mean(_ read: [Float]) -> Float { read[standing].reduce(0, +) / Float(standing.count) }
+        let (held, plain) = (mean(shares[0]), mean(shares[1]))
+        print("hard forms: \(held) on the faces, at 0 \(plain); after, \(shares[0].last!)")
+        #expect(held > 3 * plain)
+        #expect(shares[0].last! < held / 2)
     }
 }

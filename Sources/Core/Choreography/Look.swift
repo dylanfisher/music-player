@@ -45,6 +45,10 @@ package enum Formation: String, TuneChoice {
     /// attractor, whose flow doesn't fill its figure. The nova waited until it was a thrown
     /// body (ADR 0350).
     static let awaitingOrganicPass: Set<Formation> = [.attractor]
+    /// The ones that are a flat figure, a thin disc whose arms a hit's light would trace as a
+    /// drawing: a burst, which cuts in a beat and at its brightest, never brings one in (ADR
+    /// 0514). Every other form has depth of its own.
+    static let flat: Set<Formation> = [.galaxy]
     /// The free ones: no shape and no force of their own (ADR 0275).
     package static let free: Set<Formation> = [.ribbons, .field, .vortex, .shells, .cells]
 }
