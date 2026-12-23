@@ -18,6 +18,16 @@ every seed. Three kinds stay as they are: a test that the same seed gives the sa
 whose claim holds on every seed by construction, and an exact match (a strength of 0 gives the
 old picture exactly). The owner approved this on 2026-12-12.
 
+## Shaders on an Intel Mac
+
+A shader that builds on Apple GPUs can fail on Intel graphics, or hang the compiler, on some tries
+and not others, and one kernel that doesn't build can keep the visualizer from starting. After a
+change to a shader, `./scripts/shader-check mbp2015` builds every pipeline the app makes on such a
+Mac three times over, the lean steer kernels (ADR 0505) once, and names each that fails, hangs or
+takes over 10 s. It takes close to an hour and isn't part of `./scripts/check`. A new vertex or
+fragment function, or a library of its own, needs its line in `ShaderList`; kernels in
+`FlockShaders.source` are found by themselves.
+
 ## Tests on a busy Mac
 
 Several agents building and testing in their own worktrees push the Mac's load average far past

@@ -424,29 +424,37 @@ final class FlockPipelines: @unchecked Sendable {
         return options
     }
 
-    /// The steer kernel's function constants for a variant: with the shape library's code,
-    /// the audio-reactive kinds', the field forms' and the shapes of places', and with `kind`,
-    /// that field form's guide alone, and with a mingle's code; without the code of `idle`.
-    static func steerConstants(
+    /// The steer kernel's function constants for a variant, by index, a flag as 0 or 1: with
+    /// the shape library's code, the audio-reactive kinds', the field forms' and the shapes of
+    /// places', and with `kind`, that field form's guide alone, and with a mingle's code;
+    /// without the code of `idle`.
+    static func steerCode(
         shapes: Bool, music: Bool, field: Bool, places: Bool, kind: ShapeKind? = nil,
         mingle: Bool = false, idle: SteerIdle = []
-    ) -> MTLFunctionConstantValues {
-        let values = MTLFunctionConstantValues()
-        var (shapes, music, field, places, mingle) = (shapes, music, field, places, mingle)
-        values.setConstantValue(&mingle, type: .bool, index: steerMingleIndex)
+    ) -> [Int: UInt32] {
+        var code: [Int: UInt32] = [
+            steerMingleIndex: mingle ? 1 : 0, steerPackedIndex: idle.contains(.packed) ? 1 : 0,
+            steerShapesIndex: shapes ? 1 : 0, steerMusicIndex: music ? 1 : 0,
+            steerFieldIndex: field ? 1 : 0, steerPlacesIndex: places ? 1 : 0,
+        ]
         for (index, group) in SteerIdle.groups.enumerated() {
-            var compiled = !idle.contains(group)
-            values.setConstantValue(&compiled, type: .bool, index: steerIdleIndex + index)
+            code[steerIdleIndex + index] = idle.contains(group) ? 0 : 1
         }
-        var packed = idle.contains(.packed)
-        values.setConstantValue(&packed, type: .bool, index: steerPackedIndex)
-        values.setConstantValue(&shapes, type: .bool, index: steerShapesIndex)
-        values.setConstantValue(&music, type: .bool, index: steerMusicIndex)
-        values.setConstantValue(&field, type: .bool, index: steerFieldIndex)
-        values.setConstantValue(&places, type: .bool, index: steerPlacesIndex)
-        if let kind {
-            var raw = UInt32(kind.rawValue)
-            values.setConstantValue(&raw, type: .uint, index: steerFieldKindIndex)
+        if let kind { code[steerFieldKindIndex] = UInt32(kind.rawValue) }
+        return code
+    }
+
+    /// `steerCode`'s constants as Metal takes them.
+    static func steerValues(_ code: [Int: UInt32]) -> MTLFunctionConstantValues {
+        let values = MTLFunctionConstantValues()
+        for (index, value) in code {
+            if index == steerFieldKindIndex {
+                var kind = value
+                values.setConstantValue(&kind, type: .uint, index: index)
+            } else {
+                var flag = value != 0
+                values.setConstantValue(&flag, type: .bool, index: index)
+            }
         }
         return values
     }
@@ -458,8 +466,13 @@ final class FlockPipelines: @unchecked Sendable {
     static func steerConstants(_ kernel: SteerKernel, idle: SteerIdle = [])
         -> MTLFunctionConstantValues
     {
+        steerValues(steerCode(kernel, idle: idle))
+    }
+
+    /// The same, by index.
+    static func steerCode(_ kernel: SteerKernel, idle: SteerIdle = []) -> [Int: UInt32] {
         if let form = kernel.pinned {
-            return steerConstants(
+            return steerCode(
                 shapes: true, music: false, field: true, places: false, kind: form,
                 mingle: kernel.mingle, idle: idle)
         }
@@ -477,7 +490,7 @@ final class FlockPipelines: @unchecked Sendable {
             case .landscape: (true, true, false, true, .landscape)
             case .rebuilt: (true, true, true, true, nil)
             }
-        return steerConstants(
+        return steerCode(
             shapes: shapes, music: music, field: field, places: places, kind: kind,
             mingle: kernel.mingle, idle: idle)
     }

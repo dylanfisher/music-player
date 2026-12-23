@@ -1353,8 +1353,8 @@ import simd
             options.languageVersion = .version2_4
             let library = try device.makeLibrary(
                 source: FlockShaders.source + OrganicShapeTests.probes, options: options)
-            let values = FlockPipelines.steerConstants(
-                shapes: true, music: false, field: true, places: true)
+            let values = FlockPipelines.steerValues(
+                FlockPipelines.steerCode(shapes: true, music: false, field: true, places: true))
             pipeline = try device.makeComputePipelineState(
                 function: library.makeFunction(name: kernel, constantValues: values))
             queue = try #require(device.makeCommandQueue())
