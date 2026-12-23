@@ -1741,8 +1741,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
        show. Not a shorter guide: the pillars' particles piled at the clamped ends.
     4. The flat body at One More Time 295 s: render it first, it may have changed.
     5. The mirror on hard music: more tight share, less shed. Low value.
-    For the owner: whether to delete the pillars and the hoops, hidden since they were built,
-    and whether the director stops drawing the attractor, which has no field form's light.
+    The attractor needs nothing now: the director doesn't pick it (`awaitingOrganicPass`).
+    For the owner: whether to delete the pillars and the hoops, hidden since they were built.
 16. **Foggy frames the camera floor leaves** (item 18): 17 foggy stills with the form's pull
    held and the camera near (Beethoven's torus, One More Time's tunnel and mirror, Breathe's
    ribbons and torus), and a takeover's haze after a burst's scatter (Archangel 2:29). Rule G
