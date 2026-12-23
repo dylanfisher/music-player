@@ -1047,6 +1047,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      patches' extra pass (c2e0e0c2), measured at 2M on mbp2021 with the lever at 0 and 1.
      The ratchet on mbp2021 at 3745d34e then failed on all 26 rows, 12.4 to 18.5 ms against
      5.1 to 7.5 recorded. The attribution below has the cause.
+     2026-12-23, the same ratchet at 54dc4052, after the cuts of ADRs 0524, 0526 and 0530: 7.0 to
+     15.5 ms. At 3456x2234, mean and p95: takeover 7.0/7.4, macro 7.0/7.4, calm 7.4/7.6, landscape
+     7.9/8.3, compress 8.3/8.7, shape 8.5/8.9, zoom 10.4/10.8, cells 10.9/13.0, helix 11.5/12.4,
+     sphere 12.0/14.6, hard 13.1/17.6, burst 13.6/18.4, lightning 15.2/19.1. Still over the
+     recorded baseline in every row. The second review starts from the last six.
      **The owner's decisions, 2026-12-22:**
      - Frame time: keep every feature on. First cut what changes no picture; if that isn't
        enough, rewrite the costliest features to be cheaper, small differences in look accepted.
