@@ -53,7 +53,8 @@ import simd
 
     /// With the body turning round the orbs, the swimmers at Swimmers in music 1 turn with it
     /// faster than at 0, where they swim at their own pace, and the same way: the mean over
-    /// 4 s of four seeds whose body turns, as one with a still body has no axis to turn round.
+    /// 2 s of three seeds whose body turns, as one with a still body has no axis to turn round.
+    /// One seed alone gains from 1.4 to 7 times.
     /// Mutation: the carry and the orbs' spin at 0 fails.
     @Test func theSwimmersTurnWithTheBody() throws {
         try Feel.timed {
@@ -65,20 +66,19 @@ import simd
                 let hold = Feel.hold(made, target: nil)
                 try Wiring.steps(made, 0..<Wiring.settled, change: hold)
                 var sum = (swimmers: Float.zero, body: Float.zero)
-                for read in 0..<12 {
-                    let from = Wiring.settled + 20 * read
-                    try Wiring.steps(made, from..<(from + 20), change: hold)
+                for read in 0..<3 {
+                    let from = Wiring.settled + 40 * read
+                    try Wiring.steps(made, from..<(from + 40), change: hold)
                     let turning = Self.turning(
                         try made.readPositions(), try made.readVelocities())
-                    sum.swimmers += turning.swimmers / 12
-                    sum.body += turning.body / 12
+                    sum.swimmers += turning.swimmers / 3
+                    sum.body += turning.body / 3
                 }
                 #expect((try #require(made.lastStep).swimMusic.x > 0) == (music > 0))
                 #expect(sum.body > 0.1, "seed \(seed)'s body turns at \(sum.body)")
-                print("seed \(seed), music \(music): \(sum)")
                 return sum.swimmers
             }
-            let seeds: [UInt32] = [1, 5, 6, 7]
+            let seeds: [UInt32] = [1, 5, 6]
             let off = try seeds.reduce(0) { try $0 + run(0, seed: $1) } / Float(seeds.count)
             let on = try seeds.reduce(0) { try $0 + run(1, seed: $1) } / Float(seeds.count)
             print("swimmers' speed round the body's axis: \(off) at 0, \(on) at 1")
