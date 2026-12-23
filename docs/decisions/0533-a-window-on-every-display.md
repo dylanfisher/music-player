@@ -1,7 +1,7 @@
 # 0533. A visualizer window on every display
 
 - **Date:** 2026-12-23
-- **Status:** accepted, unproven with two displays
+- **Status:** accepted, seen on two displays
 
 ## Context
 
@@ -51,3 +51,6 @@ three drawables: 0.48 GB and 0.35 GB more at 5120x2880. The lines' lists are sha
 displays, so the particle count adds nothing.
 Across displays, what lies between two screens of different height is drawn nowhere, and a dense
 area's darkening isn't carried over the seam. The menu bar hides only while the app is in front.
+Amended 2026-12-23, after the owner's first look: the driving display drew the whole picture for its
+part, since its layer had a pixel a point (`VisualizerView.resizeDrawable`), and an aim across so
+wide a frame left one display empty (`CameraRig.kept`).

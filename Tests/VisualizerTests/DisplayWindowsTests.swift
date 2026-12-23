@@ -189,6 +189,9 @@ import Testing
         #expect(fronts() == [101, 102] && displays.driver == 102 && stand.hidesMenus)
         #expect(displays.windows[102]?.contentView === view && stand.front === view.window)
         #expect(displays.windows[101]?.frame == Self.slow.frame)
+        // Its layer has the display's pixels, or it would draw the whole picture for its part.
+        #expect(
+            (view.layer as? CAMetalLayer)?.drawableSize == CGSize(width: 1000, height: 600))
         #expect(displays.windows[101]?.canBecomeKey == false)
         #expect(displays.states.map(\.id) == [101])
         #expect(controller.front === displays.windows[102])

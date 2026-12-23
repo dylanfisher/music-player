@@ -226,11 +226,19 @@ final class VisualizerView: MTKView {
     }
 
     /// Sizes the drawables to the view's pixels, in place of `MTKView`'s own resizing, under
-    /// the lock the frames take a drawable under.
+    /// the lock the frames take a drawable under. `MTKView` gives its layer the size only when it
+    /// draws by itself, which it never does here, so the layer gets it too: left out, the layer
+    /// had a pixel a point, a quarter of a Retina display's.
     private func resizeDrawable() {
         let size = convertToBacking(bounds).size
-        guard size.width > 0, size.height > 0, size != drawableSize else { return }
-        drawableLock.withLock { drawableSize = size }
+        guard size.width > 0, size.height > 0, let layer = layer as? CAMetalLayer,
+            size != layer.drawableSize || size != drawableSize
+        else { return }
+        drawableLock.withLock {
+            drawableSize = size
+            layer.contentsScale = size.width / bounds.width
+            layer.drawableSize = size
+        }
     }
 
     /// The modifiers that make a key something else: a menu or text-editing chord.

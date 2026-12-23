@@ -162,7 +162,10 @@ import Testing
         let view = try #require(window.contentView as? VisualizerView)
         for size in [NSSize(width: 400, height: 300), NSSize(width: 640, height: 360)] {
             window.setContentSize(size)
-            #expect(view.drawableSize == view.convertToBacking(view.bounds).size)
+            let pixels = view.convertToBacking(view.bounds).size
+            #expect(view.drawableSize == pixels)
+            // The frames draw to the layer's own.
+            #expect((view.layer as? CAMetalLayer)?.drawableSize == pixels)
             #expect(view.bounds.size == size)
         }
     }
