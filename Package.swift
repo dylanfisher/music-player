@@ -189,7 +189,10 @@ let package = Package(
                 "Settings", "StrictKeys",
             ],
             path: "Sources/Core/Analysis",
-            swiftSettings: strictSwift
+            // Optimized in a debug build too, where a song's map took a minute (plan entry 4s).
+            swiftSettings: strictSwift + [
+                .unsafeFlags(["-O"], .when(configuration: .debug))
+            ]
         ),
         // The visualizer's director and everything it decides, with no Metal and no AppKit, so
         // its tests take no GPU lock (ADR 0272).

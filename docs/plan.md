@@ -1425,7 +1425,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      Built, 2026-12-22 (ADR 0434's amendment), judged on stills only: a sharp particle's streak
      grew to 20 to 40 pixels close up, and now shortens nearer than 1.2.
 4s. **The song map takes over a minute in a development build** (the owner, 2026-12-22: "recently it
-   was loading in much faster time"). Cause found, not built. `scripts/dev` runs a debug build,
+   was loading in much faster time"). Built, 2026-12-23. `scripts/dev` runs a debug build,
    and the analysis is far slower without the optimizer. Two maps in the app's log that evening:
    fetch 0.7 s, reads 0.7 s, analysis 54 and 92 s, whole at 80 and 115 s.
    - Measured on a generated 2-minute WAV, analysis alone: debug 5.8 s before the day's courses
@@ -1439,6 +1439,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      the debug build then took 0.24 s, at utility priority too. Check that its tests still build
      (`@testable`) and pass, and what it adds to an incremental build. Cost: `Analysis` is harder
      to step through in the debugger, and its `assert`s don't run in debug.
+     Built: 305 tests in the three Analysis targets pass, and a build after an edit there takes
+     3 s. The map's time in the app is still to be read from its log.
 4t. **Ikebana: a composition any scene can take on** (the owner, 2026-12-22: "one more possible
    emergent behavior (e.g. a way for any given scene to portray ideas of ikebana)"). Researched,
    not built. Entry 4c took one idea from it, strands out to one side; its three fixed lengths
