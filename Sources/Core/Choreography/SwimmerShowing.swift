@@ -61,7 +61,9 @@ struct SwimmerShowing {
 
     /// Follows the director: a new seed starts the stream over and leaves what is shown to
     /// ease on; a new count of changes of look draws again and eases from what is shown over
-    /// `easeBars` of a beat `beat` long; the ease steps by `dt`. `rare` scales the chance.
+    /// `easeBars` of a beat `beat` long; the ease steps by `dt`. `rare` scales the
+    /// chance: at 0, near a whole hold of a slow build (`QuietBuild`), a showing that is in goes
+    /// too, and waits for its next draw rather than for the hold to open.
     mutating func step(
         changes: Int, seed: UInt32, suit: Float, lever: Float, rare: Float = 1, beat: Float,
         dt: Float
@@ -80,6 +82,10 @@ struct SwimmerShowing {
             drawn = roll < Self.chance(suit: suit, lever: lever) * rare
             depth = Self.depths.lowerBound + (Self.depths.upperBound - Self.depths.lowerBound) * x
             (from, elapsed) = (shown, 0)
+            seconds = max(Self.easeBars * Float(Director.barBeats) * beat, Self.leastSeconds)
+        }
+        if rare == 0, drawn {
+            (drawn, from, elapsed) = (false, shown, 0)
             seconds = max(Self.easeBars * Float(Director.barBeats) * beat, Self.leastSeconds)
         }
         if dt > 0 { elapsed = min(elapsed + dt, seconds) }

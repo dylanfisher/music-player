@@ -58,6 +58,11 @@ import Testing
         var taken: Float = 0
         var cannon: Float = 0
         var hue: Float = 0
+        /// The escaping strands' share of the ways out and their reach, each by the weight.
+        var ways: Float = 0
+        var reach: Float = 0
+        var tracers: Float = 0
+        var showing: Float = 0
     }
 
     struct Second {
@@ -67,12 +72,13 @@ import Testing
 
     /// Each second of `music` under Answer Budget `lever`, with `map` or none.
     static func run(
-        _ seconds: Int, map: SongMap?, lever: Double = 1, _ music: (Double) -> LiveFeatures
+        _ seconds: Int, map: SongMap?, lever: Double = 1, seed: UInt32 = 3,
+        _ music: (Double) -> LiveFeatures
     ) -> [Second] {
         var base = TuningValues()
         base[.answerBudget] = lever
         var director = Director()
-        director.startTrack(nil, seed: 3)
+        director.startTrack(nil, seed: seed)
         if let map { director.useMap(map) }
         var hue: Float?
         return (0..<seconds).map { second in
@@ -91,6 +97,11 @@ import Testing
                     direction.cellSplit.amount)
                 held.hue += abs(KeyHue.wrapped(direction.baseHue - (hue ?? direction.baseHue)))
                 hue = direction.baseHue
+                let strands = direction.escapeStrands
+                held.ways = max(held.ways, strands.weight * strands.share)
+                held.reach = max(held.reach, strands.weight * strands.reach)
+                held.tracers = max(held.tracers, direction.tracerShowing.share)
+                held.showing = max(held.showing, direction.swimmerShowing)
             }
             return Second(budget: director.answerBudget, held: held)
         }
@@ -118,6 +129,48 @@ import Testing
         #expect(free.allSatisfy { !$0.budget.quiet.isIn })
         #expect(
             build.map(\.held.hue).reduce(0, +) < 0.6 * free.map(\.held.hue).reduce(0, +))
+    }
+
+    /// While the build is held, strands still leave but few and short, and no tracer or swimmer
+    /// showing is in; as it opens, all but the swimmers' reach their drawn size. Seed 1 has
+    /// strands in the hold and after it, seed 12 strands and tracers after it.
+    @Test func strandsAndTracersAreHeldThenOpen() {
+        let mapped = Self.run(90, map: Self.map, seed: 1, Self.build).map(\.held)
+        let live = Self.run(95, map: nil, seed: 12, Self.build).map(\.held)
+        for seconds in [mapped, live] {
+            let build = seconds[20..<55]
+            #expect(build.allSatisfy { $0.reach < 1 && $0.ways < 0.025 })
+            #expect(build.allSatisfy { $0.tracers < 1e-3 && $0.showing < 1e-3 })
+            #expect(seconds[75...].contains { $0.reach > 2.5 })
+        }
+        #expect(mapped[20..<55].contains { $0.reach > 0.3 })
+        #expect(live[75...].contains { $0.tracers == 1 })
+    }
+
+    /// A swimmer or a tracer showing that a near-whole hold turns away waits for its next own
+    /// draw, not for the hold to open.
+    @Test func aShowingTurnedAwayWaitsForItsNextDraw() throws {
+        var (swimmers, tracers) = (SwimmerShowing(), TracerShowing())
+        func run(_ change: Int, rare: Float) {
+            for _ in 0..<300 {
+                swimmers.step(
+                    changes: change, seed: 3, suit: 1, lever: 1, rare: rare, beat: 0.5, dt: 0.02)
+                tracers.step(
+                    changes: change, seed: 3, pace: 1, lever: 1, rare: rare, beat: 0.5, dt: 0.02)
+            }
+        }
+        var (turned, change) = (SIMD2<Int>.zero, 0)
+        while turned.min() == 0 {
+            change += 1
+            try #require(change < 100)
+            run(change, rare: 1)
+            guard swimmers.share > 0 || tracers.share > 0 else { continue }
+            turned &+= SIMD2(swimmers.share > 0 ? 1 : 0, tracers.share > 0 ? 1 : 0)
+            run(change, rare: 0)
+            #expect(swimmers.share == 0 && tracers.share == 0)
+            run(change, rare: 1)
+            #expect(swimmers.share == 0 && tracers.share == 0)
+        }
     }
 
     /// The hold after 20 s of `moment`.

@@ -106,9 +106,11 @@ package struct TracerShowing {
     /// Follows the director: a new seed starts the stream over; a new count of changes of look
     /// draws again, and the showing falls back before a new one grows in, over `easeBars` of a
     /// beat `beat` long; the ease steps by `dt`. True on the frame a drawn showing starts to
-    /// grow in.
+    /// grow in. `rare` scales the chance: at 0, near a whole hold of a slow build (`QuietBuild`),
+    /// one that is in falls back, and one drawn waits no longer.
     @discardableResult mutating func step(
-        changes: Int, seed: UInt32, pace: Float, lever: Float, beat: Float, dt: Float
+        changes: Int, seed: UInt32, pace: Float, lever: Float, rare: Float = 1, beat: Float,
+        dt: Float
     ) -> Bool {
         self.lever = min(max(lever, 0), 1)
         if seed != self.seed {
@@ -119,12 +121,16 @@ package struct TracerShowing {
         var began = false
         if changes != self.changes {
             self.changes = changes
-            pending = draw(chance: Self.chance(pace: pace, lever: lever))
+            pending = draw(chance: Self.chance(pace: pace, lever: lever) * rare)
             if shown == 0 {
                 began = begin()
             } else {
                 (from, target, elapsed) = (shown, 0, 0)
             }
+        }
+        if rare == 0 {
+            pending?.drawn = false
+            if target > 0 { (from, target, elapsed) = (shown, 0, 0) }
         }
         if dt > 0 { elapsed = min(elapsed + dt, seconds) }
         let x = elapsed / seconds
@@ -192,7 +198,8 @@ extension Director {
     ) {
         let began = tracerShowing.step(
             changes: looks.changes, seed: trackSeed, pace: shown.pace,
-            lever: base.float(.tracerShowings), beat: clock.beatSeconds, dt: dt)
+            lever: base.float(.tracerShowings), rare: answerBudget.quiet.rare,
+            beat: clock.beatSeconds, dt: dt)
         let palette = looks.look.palette
         if let was = tracerShowing.monoFrom, tracerShowing.falling {
             // The showing falls back: the palette eases to the look's own again, if still mono.

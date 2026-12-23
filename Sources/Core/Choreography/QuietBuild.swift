@@ -6,7 +6,9 @@ import Foundation
 /// much going on"; on Breathe at 2:05: "it should start out slower as the track is building ...
 /// so the bigger climaxes look more exciting". The budget's shares ease the answers to hits;
 /// this holds what isn't one: the swimmers' share, the rifts, the takeovers, the macro-events,
-/// the cannon, the hard forms, the split and how fast the hue moves.
+/// the cannon, the hard forms, the split, how fast the hue moves, how likely, how wide and how
+/// far strands escape (`EscapeStrands`), and the showings that make the tracers the look
+/// (`TracerShowing`).
 ///
 /// With the map it holds before the first peak (`firstPeak`) while the live reading is low and
 /// the mix well under what the track reaches, so a loud, compressed track, whose whole range is
@@ -46,6 +48,12 @@ struct QuietBuild {
     static let swimmersCut: Float = 0.75
     static let hueSeconds: Float = 6
     static let turnCut: Float = 0.6
+    /// At a whole hold: the shares taken away of the chance that a showing lets strands escape,
+    /// of the ways they leave by, and of how far they reach. Never the whole, and no count: a
+    /// strand still leaves now and then, few and short.
+    static let strandChanceCut: Float = 0.6
+    static let strandShareCut: Float = 0.7
+    static let strandReachCut: Float = 0.65
 
     /// How far the hold is in now, 0 to 1, eased.
     private(set) var hold: Float = 0
@@ -83,6 +91,11 @@ struct QuietBuild {
     /// What the swimmers' share and the hue's own turn are multiplied by.
     var swimmers: Float { 1 - Self.swimmersCut * hold }
     var hueTurn: Float { 1 - Self.turnCut * hold }
+    /// What the escaping strands' chance, their share of the ways out and their reach are
+    /// multiplied by.
+    var strandChance: Float { 1 - Self.strandChanceCut * (1 - rare) }
+    var strandShare: Float { 1 - Self.strandShareCut * hold }
+    var strandReach: Float { 1 - Self.strandReachCut * hold }
 
     /// The first second by which `map`'s intensity has averaged a peak's over `peakBars`, or
     /// its first planned event if sooner; nil for a track that never gets there, which has no

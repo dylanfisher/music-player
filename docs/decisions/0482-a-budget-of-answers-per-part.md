@@ -77,6 +77,16 @@ colour's movement is the lead voice's: on a generated melodic build the hue went
 the wheel in 100 s, the same with no phrase jumps, wander or turn, so the hold follows the final
 hue over 6 s (rule 13's hue tests run at Answer Budget 0). The numbers are guesses. Escape strands and tracers aren't held.
 
+2026-12-22, later: they are now, by the same hold. Strands (ADR 0490) are eased, never counted:
+near a whole hold a look lets them escape 0.4 times as often, and at its whole through 0.3 times
+the ways and 0.35 times as far, all opening as it does. No tracer showing (ADR 0500) starts near a
+whole hold, and one that is in falls back over its own ease. With no map the first look is drawn
+before the calm is known, so a swimmer showing that the hold then hid came back the moment it
+opened; it, and a tracer showing, now wait for their next own draw. On the generated build, 12
+seeds with the map and without, from 10 to 60 s, the farthest strand reached 1.5 body radii, as
+the hold opened, against 5.3 with the budget at 0. The numbers are guesses, unjudged on the
+owner's tracks.
+
 ## Alternatives considered
 
 - **Lower defaults** — rejected: the owner wants every lever at 1; the cure is the director's.

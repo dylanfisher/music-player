@@ -137,7 +137,7 @@ package struct EscapeStrands {
 
     /// Draws a showing from the stream: the same count of numbers whatever it decides, so a
     /// showing's draw depends on the music at that showing alone.
-    private mutating func draw(suit: Float, lever: Float, bar: Float) -> Drawn? {
+    private mutating func draw(chance: Float, bar: Float) -> Drawn? {
         let roll = random.next()
         var drawn = Drawn()
         drawn.side = Self.way(random.next(), random.next())
@@ -151,14 +151,16 @@ package struct EscapeStrands {
         drawn.grow = max(Self.lerp(Self.growBars, random.next()) * bar, Self.leastSeconds)
         drawn.hold = Self.lerp(Self.holdBars, random.next()) * bar
         drawn.fall = max(Self.fallBars * bar, Self.leastSeconds)
-        return roll < Self.chance(suit: suit, lever: lever) ? drawn : nil
+        return roll < chance ? drawn : nil
     }
 
     /// Follows the director: a new seed starts the stream over; a new count of changes of look
     /// draws again, and a field still out falls back before the new one grows in; the course
-    /// steps by `dt` on a beat `beat` long.
+    /// steps by `dt` on a beat `beat` long. `quiet` is a slow build's hold, which scales the
+    /// chance and eases the shown field's share and reach.
     mutating func step(
-        changes: Int, seed: UInt32, suit: Float, lever: Float, beat: Float, dt: Float
+        changes: Int, seed: UInt32, suit: Float, lever: Float, quiet: QuietBuild = QuietBuild(),
+        beat: Float, dt: Float
     ) {
         let lever = min(max(lever, 0), 1)
         let newSeed = seed != self.seed
@@ -168,7 +170,9 @@ package struct EscapeStrands {
         }
         if newSeed || changes != self.changes {
             self.changes = changes
-            next = draw(suit: suit, lever: lever, bar: Float(Director.barBeats) * beat)
+            next = draw(
+                chance: Self.chance(suit: suit, lever: lever) * quiet.strandChance,
+                bar: Float(Director.barBeats) * beat)
             drawn = next != nil
             switch stage {
             case .growing, .holding: (stage, clock, from) = (.falling, 0, weight)
@@ -180,8 +184,9 @@ package struct EscapeStrands {
         frame = Frame()
         guard lever > 0, let shown, weight > 0 else { return }
         frame = Frame(
-            weight: weight * lever, side: shown.side, share: shown.share,
-            reach: shown.reach * lever, scale: shown.scale, drift: place, seed: shown.seed)
+            weight: weight * lever, side: shown.side, share: shown.share * quiet.strandShare,
+            reach: shown.reach * lever * quiet.strandReach, scale: shown.scale, drift: place,
+            seed: shown.seed)
     }
 
     /// Steps the course by `dt`, and the field's drift while it shows.
@@ -220,7 +225,8 @@ extension Director {
         escapeStrands.step(
             changes: looks.changes, seed: trackSeed,
             suit: EscapeStrands.suit(calm: shown.calm, energy: part.energy),
-            lever: base.float(.escapeStrands), beat: clock.beatSeconds, dt: dt)
+            lever: base.float(.escapeStrands), quiet: answerBudget.quiet,
+            beat: clock.beatSeconds, dt: dt)
         direction.escapeStrands = escapeStrands.frame
     }
 }
