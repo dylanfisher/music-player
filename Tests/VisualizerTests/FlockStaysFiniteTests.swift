@@ -15,10 +15,13 @@ import simd
     /// from a torus held at `share`, the escape field at weight 1 reaching `reach` body radii
     /// with `strands` of the ways over its threshold, and Edge Patches on: its particles'
     /// positions, velocities and lights, and the occupancy counted last. With `split`, the
-    /// body is also part way through dividing (ADR 0509).
+    /// body is also part way through dividing (ADR 0509), and with `cannon`, a stream runs down
+    /// an axis through it (ADR 0511) from halfway, once particles are far out. No particle may be lost on the way with either, though
+    /// `FiniteFlock` would put it back.
     static func run(
         seed: UInt32, reach: Float, strands: Float, share: Float = 0.99, seconds: Int = 60,
-        hiccups: Bool = false, split: CellSplit.Frame? = nil
+        hiccups: Bool = false, split: CellSplit.Frame? = nil,
+        cannon: Cannon.Frame? = nil
     ) throws -> (
         positions: [SIMD4<Float>], velocities: [SIMD4<Float>], lights: [SIMD4<Float>],
         occupancy: Float
@@ -35,6 +38,7 @@ import simd
                 weight: 1, side: SIMD3(1, 0, 0), share: strands, reach: reach, scale: 4,
                 drift: SIMD3(Float(frame) / 600, 0, 0), seed: Float(seed))
             if let split { direction.cellSplit = split }
+            if let cannon, frame >= seconds * 30 { direction.cannon = cannon }
             direction.edgePatches = 0.33
             direction.edgePatchSeed = seed
             direction.mingle = .between(
@@ -44,6 +48,12 @@ import simd
         }
         var shaping = AudioShaping()
         for batch in 0..<(seconds * 2) {
+            if cannon != nil, batch == seconds {
+                let far = try renderer.readPositions().contains {
+                    simd_length(SIMD3($0.x, $0.y, $0.z)) > 3
+                }
+                #expect(far, "none far out as the cannon starts")
+            }
             try autoreleasepool {
                 let commands = try #require(renderer.makeCommandBuffer())
                 for _ in 0..<30 {
@@ -61,9 +71,12 @@ import simd
                 commands.commit()
                 commands.waitUntilCompleted()
             }
-            _ = batch
         }
         if split != nil { #expect(renderer.splitsBody) }
+        if cannon != nil {
+            #expect(CannonShaders.runs(renderer.direction?.cannon, try #require(renderer.lastStep)))
+        }
+        if split != nil || cannon != nil { #expect(renderer.splat.finite.count == 0) }
         return (
             try renderer.readPositions(), try renderer.readVelocities(), try renderer.readLights(),
             try renderer.readOccupancy()
@@ -83,6 +96,24 @@ import simd
             !(end.positions[$0].allFinite && end.velocities[$0].allFinite)
         }
         #expect(bad.isEmpty, "\(bad.count) of \(end.positions.count) particles not finite")
+        #expect(end.occupancy > 0, "occupancy \(end.occupancy)")
+    }
+
+    /// The same with a cannon at its narrowest, a drop's plume and slugs at full, the swimmers
+    /// through it and particles six radii out. Fails if a term of the cannon's pass overflows
+    /// far from the axis or past the mouth.
+    @Test func theFlockStaysFiniteThroughACannon() throws {
+        var cannon = Cannon.Frame()
+        (cannon.amount, cannon.voice, cannon.fire, cannon.released) = (1, 1, 1, 0.3)
+        cannon.draw = Cannon.Draw(
+            shaft: Cannon.shafts.lowerBound, wall: Cannon.walls.lowerBound,
+            breech: Cannon.breeches.lowerBound, mouth: Cannon.mouths.upperBound,
+            stream: Cannon.streams.upperBound, sense: -1, seed: 65_535, swimmers: 0.3)
+        cannon.slugs = [0.3, 0.5, 0.7].map { Cannon.Slug(along: $0, size: 1) }
+        let end = try Self.run(seed: 7, reach: 6, strands: 0.2, seconds: 20, cannon: cannon)
+        #expect(
+            end.positions.allSatisfy(\.allFinite) && end.velocities.allSatisfy(\.allFinite)
+                && end.lights.allSatisfy(\.allFinite))
         #expect(end.occupancy > 0, "occupancy \(end.occupancy)")
     }
 
