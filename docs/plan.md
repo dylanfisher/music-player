@@ -1740,6 +1740,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
     over 7 kicks the median near share is 0.164 with it and 0.349 with 5% of the 99th
     percentile (needs over 0.2). On two of eight kicks the travelling throw barely moves
     anything, unexplained. Hits Travel is 0 by default. Left failing until that is read.
+    Read and built, 2026-12-22 (ADR 0445's amendment): a kick at the edge entered at the
+    occupied cell nearest a point outside, a stray particle's, and its front was still in the
+    empty gap 400 ms on, so the edge kicks (four of eight) threw almost nothing. It enters at the
+    body now, and the test passes on the primary Mac as written (near 0.31, over 0.2). Its
+    floor still hangs on one outlier; changing it is the owner's call.
     Two more, for the owner or a fix. `AmbienceGPUTests.theLitShareHoldsOnACalmSignal` needs a
     contrast gap of 0.03 on one seed: it reads 0.028 to 0.029 here and on `mbp2021` since
     872b871a. Over seeds 3 to 6 the gap averages 0.0167 at 2ad2186c and with ADR 0510's passes

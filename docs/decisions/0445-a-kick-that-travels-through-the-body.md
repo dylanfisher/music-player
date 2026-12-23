@@ -165,3 +165,17 @@ four renderers of 16,384 particles for 600 frames each to reach a kick from the 
   read the field's distance in place of the straight distance from their place. Neither is built
   here.
 - Reflection at the edge, a front that comes back, is open.
+
+## Where the edge is (2026-12-22)
+
+The entry was the occupied cell nearest the aim, and for an edge kick, whose aim lies 2.5 radii
+out, that is a stray particle's. Its front then crossed the gap to the body at an empty cell's
+cost, 4 times its length. On the generated beat (16,384 particles, Hit Speed 1) the four edge
+kicks of eight moved nearly nothing by 100 ms, and the three of them followed to 400 ms under 0.1%
+of the flock, where two core ones moved 52 and 81%.
+
+A kick now enters at the nearest cell with a mean density, over it and its 26 neighbours, of a
+quarter of the settling density (`HitFronts.bodyShare`, guessed), or at the nearest occupied
+cell where none has it. The edge kicks measured move 64 to 69% by 400 ms, and the core ones 62 and
+84%. The 27 reads are made for occupied cells in the one pass that starts a front. At Hits
+Travel 0 nothing changes. Twice the relaxing passes made no difference at Hit Speed 3.

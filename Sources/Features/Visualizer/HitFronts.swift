@@ -12,12 +12,14 @@ private let logger = moduleLogger()
 /// `slowest`, an empty one `emptyCost`. So the front runs ahead along the form's dense parts,
 /// lags in its thin ones, goes round a hole rather than across it, and reaches a stray particle
 /// in the empty space last: no two kicks on two bodies, or two parts of one body, cross alike.
-/// A kick's entry is the occupied cell nearest the point its run aims at (`hitFrontEntry`):
-/// the wave's centre for a kick at the core, a point well outside the body for one at the
-/// edge. From it the distances relax a cell a pass (`hitFront`), a few passes a step, enough
-/// to keep ahead of the front's speed, so the field is right where the front has reached, and
-/// the rest wait at `KickTravel.reach`. The field is made only while a travelling kick runs,
-/// and costs nothing otherwise.
+/// A kick's entry is the body's cell nearest the point its run aims at (`hitFrontEntry`): the
+/// wave's centre for a kick at the core, a point well outside the body for one at the edge. The
+/// body's cells are those with `bodyShare` round them: a stray particle past the edge is nearer
+/// the aim than the edge is, and a front from it spends its time crossing the empty gap. From
+/// it the distances relax a cell a pass (`hitFront`), a few passes a step, enough to keep ahead
+/// of the front's speed, so the field is right where the front has reached, and the rest wait
+/// at `KickTravel.reach`. The field is made only while a travelling kick runs, and costs
+/// nothing otherwise.
 final class HitFronts {
     /// The fronts' two compute pipelines, compiled with the rest in `FlockPipelines`, off the
     /// main actor. Metal compute pipeline states are immutable once created.
@@ -40,6 +42,9 @@ final class HitFronts {
     /// density.
     static let fastest: Float = 0.5
     static let slowest: Float = 2
+    /// The least mean density over a cell and its 26 neighbours, as a share of the settling
+    /// density, for a kick to enter there, while any cell has it.
+    static let bodyShare: Float = 0.25
     /// The most passes a step: at 60 frames a second, a front of up to about 27 radii a second,
     /// Hit Speed 3 at 175 BPM on the fastest look's pace.
     static let mostPasses = 10
@@ -69,7 +74,7 @@ final class HitFronts {
         /// Each slot's aim, the point its entry is the occupied cell nearest, w 1 for a slot to
         /// start from nothing at its entry in this pass, 2 from nothing at all, 0 to carry on.
         var ways: (SIMD4<Float>, SIMD4<Float>) = (.zero, .zero)
-        /// x a cell's width in radii, y `emptyCost`, z `KickTravel.reach`, w unused; the
+        /// x a cell's width in radii, y `emptyCost`, z `KickTravel.reach`, w `bodyShare`; the
         /// occupied cells' costs are `fastest` and `slowest`, in the kernel.
         var costs = SIMD4<Float>.zero
     }
@@ -100,7 +105,7 @@ final class HitFronts {
         var step = Step()
         step.costs = SIMD4(
             2 * FlockSpace.gridHalfWidth / Float(FlockRenderer.gridCells), Self.emptyCost,
-            KickTravel.reach, 0)
+            KickTravel.reach, Self.bodyShare)
         // A starting slot's entry is found from nothing, cleared on the GPU in the order of
         // the steps, since a test encodes many steps before any runs.
         if seeds.contains(where: { $0 != nil }), let blit = commands.makeBlitCommandEncoder() {
@@ -166,8 +171,9 @@ final class HitFronts {
             return ((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
         }
 
-        // For each slot starting, the occupied cell nearest its aim: the most of its nearness's
-        // rank over its index, as the lightning finds its densest cell (`swarmField`).
+        // For each slot starting, the body's cell nearest its aim, or with no such cell the
+        // occupied one: the most of whether it is the body's, its nearness's rank and its index,
+        // as the lightning finds its densest cell (`swarmField`).
         kernel void hitFrontEntry(texture2d<float, access::read> atlas [[texture(2)]],
                                   constant FlockUniforms &u [[buffer(0)]],
                                   constant HitFrontStep &step [[buffer(1)]],
@@ -178,11 +184,22 @@ final class HitFronts {
             float density = densityIn(int3(round(float3(cell) + u.gridShift.xyz)), atlas, cells,
                                       int(u.grid.y));
             if (density < max(u.hits.w, 1e-3)) return;
+            float around = 0.0;
+            for (int z = -1; z <= 1; z++) {
+                for (int y = -1; y <= 1; y++) {
+                    for (int x = -1; x <= 1; x++) {
+                        around += densityIn(
+                            int3(round(float3(cell + int3(x, y, z)) + u.gridShift.xyz)), atlas,
+                            cells, int(u.grid.y));
+                    }
+                }
+            }
+            uint body = around / 27.0 >= step.costs.w * u.steer.z ? 8192u : 0u;
             float3 center = frontCenter(cell, u);
             for (uint slot = 0; slot < 2u; slot++) {
                 if (step.ways[slot].w != 1.0) continue;
                 float away = length(center - step.ways[slot].xyz);
-                uint rank = uint(saturate(1.0 - away / 8.0) * 16383.0);
+                uint rank = body + uint(saturate(1.0 - away / 8.0) * 8191.0);
                 atomic_fetch_max_explicit(&found[slot], (rank << 18) | frontIndex(cell, cells),
                                           memory_order_relaxed);
             }
