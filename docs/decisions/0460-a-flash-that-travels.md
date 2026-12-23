@@ -4,6 +4,8 @@
 - **Status:** accepted, built off by default (Flash travel 0) for the owner to try live
 - **Default 1 since 2026-12-20**, the owner's decision
   ([ADR 0483](0483-the-new-levers-default-to-1.md)); 0 still gives the old picture.
+- **Amended 2026-12-22** by [ADR 0519](0519-particles-fire-in-the-flashs-chain.md): each particle
+  fires on its own, and a hit's chain is dimmer and shorter.
 
 ## Context
 
