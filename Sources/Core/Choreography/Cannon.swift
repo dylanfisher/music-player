@@ -24,11 +24,11 @@ package struct Cannon {
     /// The shaft's radius, the hoops' round it, and where along the axis the breech and the
     /// mouth are, in body radii from its centre.
     static let shafts: ClosedRange<Float> = 0.08...0.12
-    static let walls: ClosedRange<Float> = 0.32...0.42
+    static let walls: ClosedRange<Float> = 0.42...0.56
     static let breeches: ClosedRange<Float> = (-0.9)...(-0.75)
     static let mouths: ClosedRange<Float> = 0.25...0.4
     /// The share of the flock's body that runs in the stream.
-    static let streams: ClosedRange<Float> = 0.2...0.32
+    static let streams: ClosedRange<Float> = 0.32...0.45
     /// How fast the cannon comes in and out, and the most of the flock handed to the swimmers,
     /// or taken back, in a second.
     static let easePace: Float = 0.35

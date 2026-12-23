@@ -21,7 +21,7 @@ enum CannonShaders {
     static let index = CellSplitShaders.index
     /// The stream's pace in the shaft at the voice's least and most, and the way back's, in
     /// body radii a second.
-    static let paces: ClosedRange<Float> = 0.9...1.9
+    static let paces: ClosedRange<Float> = 0.7...1.5
     static let back: Float = 0.65
     /// How fast a particle in the shaft or the plume, and one outside, takes the flow's
     /// velocity, a second. The steer cuts a speed over the flock's pace at each step, so the
@@ -34,7 +34,7 @@ enum CannonShaders {
     static let centred: Float = 0.75
     /// How far apart the hoops are along the axis, in body radii, and how fast a particle takes
     /// its hoop's pull, a second.
-    static let hoopsApart: Float = 0.33
+    static let hoopsApart: Float = 0.29
     static let hoopGrip: Float = 18
     /// How fast a hoop turns at the most, either way, and the stream round its axis, in body
     /// radii a second.
@@ -112,14 +112,16 @@ enum CannonShaders {
             // Behind the breech, in toward the axis and on into the shaft.
             along = inside * 0.7 * pace + (1.0 - inside) * 2.0 * (breech - 0.2 * turns - x);
             flow += behind * float2(along, -1.4 * clamp((r - 0.6 * shaft * turns) / 0.12, -1.0, 1.0));
-            // Past the mouth, a widening plume that slows, each particle turning back in its
-            // own place.
+            // Past the mouth, a widening plume that slows and hangs, until each particle has
+            // spread to a radius of its own and turns back.
             float gone = max(x - mouth, 0.0);
             float cone = 1.3 * shaft + 0.5 * gone;
-            float run = (0.18 + 0.4 * turns * turns) * (1.0 + 1.2 * fire);
-            float jet = exp(-min(r * r / (cone * cone), 8.0)) * exp(-min(gone / run, 8.0));
-            along = jet * pace * (1.0 + 0.5 * fire) - (1.0 - jet) * \(back);
-            out = jet * 0.4 * pace * min(r / cone, 1.5) + (1.0 - jet) * 1.1 * (outer - r);
+            float run = (0.18 + 0.35 * turns * turns) * (1.0 + 1.2 * fire);
+            float fade = exp(-min(gone / run, 8.0));
+            float turned = smoothstep(0.15 + 0.35 * own, 0.3 + 0.4 * own, r);
+            along = (1.0 - turned) * pace * fade - turned * \(back);
+            out = (1.0 - turned) * 0.4 * pace * max(fade, 0.4) * clamp(r / cone, 0.4, 1.2)
+                + turned * 1.1 * (outer - r);
             flow += past * float2(along, out);
             // A slug: the stream near its front keeps up with it and closes on it.
             float near = 0.0;
@@ -133,7 +135,7 @@ enum CannonShaders {
                 near = max(near, close);
             }
             flow.y += 0.3 * near;
-            float firm = max(max(between, behind) * saturate(2.0 * inside), past * jet);
+            float firm = max(max(between, behind) * saturate(2.0 * inside), past * (1.0 - turned));
             return float3(clamp(flow, -4.0, 4.0), mix(\(looseGrip), \(grip), firm));
         }
 
@@ -153,7 +155,7 @@ enum CannonShaders {
                 + 0.02 * organicWave(float3(1.7 * index, 2.0 * out), 0.3 * t, phase);
             float wall = cannon[1].y * (0.78 + 0.44 * random01(key + 3u)
                 + 0.07 * organicWave(float3(2.3 * index, 1.3 * out), 0.25 * t, phase + 11.0));
-            float thick = 0.01 + 0.035 * random01(key + 4u) * (0.3 + 0.7 * turns);
+            float thick = 0.012 + 0.11 * random01(key + 4u) * (0.3 + 0.7 * turns);
             // Each hoop turns its own way, and each particle a little off it, so what comes to
             // a hoop from one side spreads round it.
             round = \(hoopTurn) * (2.0 * random01(key + 5u) - 1.0)
@@ -162,7 +164,7 @@ enum CannonShaders {
             float along = x - place - 0.5 * thick * (2.0 * turns - 1.0);
             float clear = 1.0 - smoothstep(1.2 * shaft, 2.0 * shaft, r);
             return float3(clamp(-9.0 * along, -1.2, 1.2),
-                          max(clamp(-9.0 * off, -1.2, 1.2), 0.8 * clear), \(hoopGrip));
+                          mix(clamp(-9.0 * off, -1.2, 1.2), 0.8, clear), \(hoopGrip));
         }
 
         // The pass: a step of the cannon's forces on each particle at the place the steer moved
