@@ -67,6 +67,26 @@ import Testing
         #expect(try ours.readLights() == whole.readLights())
     }
 
+    /// A cannon (ADR 0511) eases the rings' own pull to 0, so its frames go from the lean
+    /// kernels that keep the rare group's code to those that don't: a flock through that change
+    /// steps as one on the whole kernels does, to the bit.
+    @Test func aCannonsRingsStepLeanAsWhole() throws {
+        var (eased, whole) = (0, 0)
+        let ours = try CannonWiringTests.flock(lever: 1) { pipelines, u in
+            guard Self.leanIsReady(pipelines, u) else { return nil }
+            if u.form == .zero { whole += 1 } else { eased += 1 }
+            return nil
+        }
+        let held = try CannonWiringTests.flock(lever: 1) { pipelines, u in
+            pipelines.steerOrPlain(for: u)
+        }
+        #expect(eased > 30 && whole > 30, "\(eased) lean frames easing, \(whole) at a whole cannon")
+        #expect(ours.frame.amount == 1)
+        #expect(try ours.renderer.readPositions() == held.renderer.readPositions())
+        #expect(try ours.renderer.readVelocities() == held.renderer.readVelocities())
+        #expect(try ours.renderer.readLights() == held.renderer.readLights())
+    }
+
     /// Whether a frame with `u` steps with a lean kernel, once it is compiled, which this waits
     /// for; false for one whose features keep the whole kernel.
     static func leanIsReady(_ pipelines: FlockPipelines, _ u: FlockUniforms) -> Bool {

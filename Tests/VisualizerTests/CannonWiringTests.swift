@@ -1,3 +1,4 @@
+import Metal
 import Testing
 import simd
 
@@ -13,8 +14,12 @@ import simd
     static let frames = 12 * 60
 
     /// The flock at the end, and the cannon drawn, which the lever at 0 has none of.
-    static func flock(lever: Double) throws -> (renderer: FlockRenderer, frame: Cannon.Frame) {
+    static func flock(
+        lever: Double,
+        steerKernel: ((FlockPipelines, FlockUniforms) -> MTLComputePipelineState?)? = nil
+    ) throws -> (renderer: FlockRenderer, frame: Cannon.Frame) {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 32768)
+        made.steerKernel = steerKernel
         made.tuning[.cannon] = lever
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
         // Nothing that holds the whole flock, which lets a cannon go.

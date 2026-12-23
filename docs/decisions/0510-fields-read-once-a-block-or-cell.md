@@ -34,8 +34,8 @@ the same code as the last pass, so the count reads the light as before.
 the steer, which reads each with one sample. A mingle adds only what it changes for a particle, so
 the pull doesn't jump as it starts; the planets' gravity and the swimmers keep their loops.
 
-**Edge Patches and Bound Outline run as one kernel where both run**, no rift or split between, to
-the bit; where one lever is at 0 the other's own kernel runs.
+**Edge Patches and Bound Outline run as one kernel where both run** with no rift, split or cannon
+between, to the bit; where one lever is at 0 the other's own kernel runs.
 
 Tried and dropped: four points instead of eight for each pixel (saves less, and is coarser); one
 looped copy of the tone for the count (slower); the counted pixels written by the raster (slower).
