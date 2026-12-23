@@ -1,7 +1,7 @@
 # 0425. Filaments in the free looks
 
 - **Date:** 2026-12-16
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0520](0520-filaments-that-tear-and-move.md)
 
 ## Context
 

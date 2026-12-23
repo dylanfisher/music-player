@@ -56,8 +56,8 @@ package enum Tune: String, CaseIterable {
         jetEntrainment, jetGirth, jetKink, jetBillows,
         terrainBend, terrainSaddle, terrainTwist, terrainWaves, terrainPulls, shapeProportions,
         bodyThrow,
-        edgeBand, boundOutline, fineStructure, focalShell, filaments, swimmers, swimmersFeel,
-        swimmersJoin, swimmerMusic
+        edgeBand, boundOutline, fineStructure, focalShell, filaments, filamentTear, swimmers,
+        swimmersFeel, swimmersJoin, swimmerMusic
     case selfStir, orbPairing, orbFade, lookEase, lookBlend,
         monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
@@ -603,6 +603,9 @@ package enum Tune: String, CaseIterable {
         // Past `FlockRenderer.grainCount` particles, how hard a free look's flock gathers into
         // filaments (ADR 0425); the director moves it a little.
         case .filaments: Self.number("Filaments", .look, 0...1, 1)
+        // How fast the filaments' field turns with the music and is torn, so no web of walls
+        // stands (ADR 0520); 0 is the field that stands.
+        case .filamentTear: Self.number("Filaments tear", .look, 0...1, 1)
         // What the share of the flock a look the director gives swimmers releases, and how
         // far it scales the body's drum answers, are multiplied by (ADR 0433).
         case .swimmers: Self.number("Swimmers", .look, 0...1, 1)

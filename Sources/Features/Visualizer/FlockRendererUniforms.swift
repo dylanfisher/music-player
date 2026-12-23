@@ -531,6 +531,11 @@ extension FlockRenderer {
         uniforms.fine.z = FreeFilaments.uniform(
             count: count, lever: t.float(.filaments),
             free: 1 - look.shape.formed - look.shape.cells - look.shape.vortex)
+        // Their field turns as the music moves it, or stands (ADR 0520).
+        let turn = (direction?.swarm ?? swarm).filamentTurn
+        if turn > 0 {
+            (uniforms.fine.z, uniforms.fine.w) = (-uniforms.fine.z, turn)
+        }
         let showing = direction?.tracerShowing ?? TracerShowing.Frame()
         uniforms.tracers = FlockTracerShaders.uniform(share: t.float(.tracers), showing: showing)
         let tint = FlockTracerShaders.tint(showing)

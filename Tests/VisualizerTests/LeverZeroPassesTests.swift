@@ -8,15 +8,15 @@ import Testing
 /// 2026-12-20 (ADR 0483): with the director on over hard music, no step encodes the flash's
 /// field, the bound's outline or the forms' variety, the swimmers' step reads no join and no
 /// music (ADR 0497), the steer reads no current and no edge patches (ADR 0491), no body splits
-/// (ADR 0509), no rings are a cannon (ADR 0511), no hard form stands (ADR 0514), and no rift
-/// runs and the piano's pushes stay in the steer (ADR 0499). Fails if one of them runs at its
-/// lever's 0, as a pass, a texture or a branch taken.
+/// (ADR 0509), no rings are a cannon (ADR 0511), no hard form stands (ADR 0514), the filaments'
+/// field stands (ADR 0520), and no rift runs and the piano's pushes stay in the steer (ADR 0499).
+/// Fails if one of them runs at its lever's 0, as a pass, a texture or a branch taken.
 @Suite(.largeStack) struct LeverZeroPassesTests {
     @Test func noPassRunsForALeverAtZero() throws {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
         for lever in [
             Tune.flashTravel, .boundOutline, .formVariety, .swimmersJoin, .flockOrder, .edgePatches,
-            .swimmerMusic, .riftPunch, .cellSplit, .cannon, .hardForms,
+            .swimmerMusic, .riftPunch, .cellSplit, .cannon, .hardForms, .filamentTear,
         ] {
             made.tuning[lever] = 0
         }
@@ -48,6 +48,7 @@ import Testing
             #expect(step.localOrder.y == 0, "frame \(frame)")
             #expect(step.edgePatch == .zero, "frame \(frame)")
             #expect(step.swimMusic == .zero, "frame \(frame)")
+            #expect(step.fine.w == 0, "frame \(frame)")
             #expect(!made.splitsBody && made.direction?.cellSplit == .init(), "frame \(frame)")
             #expect(made.direction?.cannon == .init(), "frame \(frame)")
             #expect(!CannonShaders.runs(made.direction?.cannon, step), "frame \(frame)")

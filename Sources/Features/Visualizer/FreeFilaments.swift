@@ -5,9 +5,11 @@ import Choreography
 /// `FlockRenderer.grainCount` particles its body is felt that fine structure has nothing to
 /// thin. A slowly drifting noise field draws each particle toward the nearest place where the
 /// field is zero, so the flock gathers into thin curved sheets, seen edge on as bright threads,
-/// with dark between, which the look's own motion carries and bends. A force only, by the
-/// lever, the count's reach past `grainCount` and the share of the look no shape, formation,
-/// cells look or vortex holds: the vortex's spin carves its own ring, which the sheets filled.
+/// with dark between, which the look's own motion carries and bends. The field turns as the music
+/// moves it, and the flow and the hits tear the sheets, so no web of them stands (ADR 0520). A
+/// force only, by the lever, the count's reach past `grainCount` and the share of the look no
+/// shape, formation, cells look or vortex holds: the vortex's spin carves its own ring, which the
+/// sheets filled.
 enum FreeFilaments {
     /// The field's features a unit of the flock's space: about 2.5 sheets across its radius.
     static let scale: Float = 2.5
@@ -15,6 +17,11 @@ enum FreeFilaments {
     static let capture: Float = 0.05
     static let spring: Float = 32
     static let damping: Float = 12
+    /// How squarely a sheet lies across the flow, as the cosine, from where the flow starts to
+    /// tear it to where nothing holds it.
+    static let torn: ClosedRange<Float> = 0.45...0.85
+    /// How fast the tearing comes in as the field starts to turn: whole after a tenth of a turn.
+    static let tearing: Float = 10
 
     /// The uniform's z, the pull: 0 at `grainCount` or fewer particles, at 0, or on a look
     /// all shape, exactly.
@@ -31,6 +38,8 @@ enum FreeFilaments {
         constant float filamentCapture = \(capture);
         constant float filamentSpring = \(spring);
         constant float filamentDamping = \(damping);
+        constant float2 filamentTorn = float2(\(torn.lowerBound), \(torn.upperBound));
+        constant float filamentTearing = \(tearing);
 
         static float3 filamentCorner(int3 corner) {
             uint h = hash(uint(corner.x) * 73856093u ^ uint(corner.y) * 19349663u
@@ -40,20 +49,43 @@ enum FreeFilaments {
             return h < 4u ? float3(a, b, 0.0) : h < 8u ? float3(a, 0.0, b) : float3(0.0, a, b);
         }
 
-        static float4 filamentNoise(float3 x) {
+        // The corner's gradient turned `turn` times over, times a rate of its own, so the field
+        // changes everywhere, each part of it its own way, and its zeros move, part and join
+        // (ADR 0520). A parabola stands in for the sine.
+        static float3 filamentTurned(int3 corner, float turn) {
+            uint whole = hash(uint(corner.x) * 73856093u ^ uint(corner.y) * 19349663u
+                              ^ uint(corner.z) * 83492791u);
+            uint h = whole % 12u;
+            float3 aside = h < 4u ? float3(0.0, 0.0, 1.4142) : h < 8u ? float3(0.0, 1.4142, 0.0)
+                                                                      : float3(1.4142, 0.0, 0.0);
+            float rate = 0.5 + float(whole >> 24) * (1.0 / 255.0);
+            float2 at = fract(turn * rate + float2(0.25, 0.0)) * 2.0 - 1.0;
+            float2 swing = -4.0 * at * (1.0 - abs(at));
+            return swing.x * filamentCorner(corner) + swing.y * aside;
+        }
+
+        // The field standing or, with `turns`, turned: two copies, so the standing one's code
+        // and its rounding are what they were.
+        template <bool turns>
+        static float3 filamentGradient(int3 corner, float turn) {
+            return turns ? filamentTurned(corner, turn) : filamentCorner(corner);
+        }
+
+        template <bool turns>
+        static float4 filamentNoise(float3 x, float turn) {
             float3 cell = floor(x);
             int3 i = int3(cell);
             float3 f = x - cell;
             float3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
             float3 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
-            float3 ga = filamentCorner(i);
-            float3 gb = filamentCorner(i + int3(1, 0, 0));
-            float3 gc = filamentCorner(i + int3(0, 1, 0));
-            float3 gd = filamentCorner(i + int3(1, 1, 0));
-            float3 ge = filamentCorner(i + int3(0, 0, 1));
-            float3 gf = filamentCorner(i + int3(1, 0, 1));
-            float3 gg = filamentCorner(i + int3(0, 1, 1));
-            float3 gh = filamentCorner(i + int3(1, 1, 1));
+            float3 ga = filamentGradient<turns>(i, turn);
+            float3 gb = filamentGradient<turns>(i + int3(1, 0, 0), turn);
+            float3 gc = filamentGradient<turns>(i + int3(0, 1, 0), turn);
+            float3 gd = filamentGradient<turns>(i + int3(1, 1, 0), turn);
+            float3 ge = filamentGradient<turns>(i + int3(0, 0, 1), turn);
+            float3 gf = filamentGradient<turns>(i + int3(1, 0, 1), turn);
+            float3 gg = filamentGradient<turns>(i + int3(0, 1, 1), turn);
+            float3 gh = filamentGradient<turns>(i + int3(1, 1, 1), turn);
             float va = dot(ga, f);
             float vb = dot(gb, f - float3(1.0, 0.0, 0.0));
             float vc = dot(gc, f - float3(0.0, 1.0, 0.0));
@@ -82,7 +114,7 @@ enum FreeFilaments {
         // The field drifts slowly through the flock, so its sheets don't hold still in space.
         static float3 filamentsAt(float3 p, float3 w, constant FlockUniforms &u) {
             float t = u.motion.w * 0.03;
-            float4 field = filamentNoise(p * filamentScale + float3(t, 0.37 * t, 0.0));
+            float4 field = filamentNoise<false>(p * filamentScale + float3(t, 0.37 * t, 0.0), 0.0);
             float slope = length(field.xyz);
             if (slope < 1e-3) return float3(0.0);
             float3 across = field.xyz / slope;
@@ -90,6 +122,27 @@ enum FreeFilaments {
             float near = exp(-0.5 * x * x);
             float top = max(u.motion.y, 1e-3);
             return -u.fine.z * near
+                * (filamentSpring * top * x + filamentDamping * dot(w, across)) * across;
+        }
+
+        // The same pull toward the field turned `u.fine.w` times over, `u.fine.z` its strength
+        // with the sign turned (ADR 0520). The `flowing` current tears the sheets that lie across
+        // it and leaves those along it, so what stays is strands open at their ends, not cells;
+        // and a particle lets go of its sheet while it is `struck`, by a hit or a wave.
+        static float3 tornFilamentsAt(float3 p, float3 w, float3 flowing, float struck,
+                                      constant FlockUniforms &u) {
+            float t = u.motion.w * 0.03;
+            float4 field =
+                filamentNoise<true>(p * filamentScale + float3(t, 0.37 * t, 0.0), u.fine.w);
+            float slope = length(field.xyz);
+            if (slope < 1e-3) return float3(0.0);
+            float3 across = field.xyz / slope;
+            float x = field.w / slope / filamentCapture;
+            float facing = abs(dot(across, flowing)) / (length(flowing) + 1e-3);
+            float torn = max(smoothstep(filamentTorn.x, filamentTorn.y, facing), saturate(struck));
+            float near = exp(-0.5 * x * x) * (1.0 - min(u.fine.w * filamentTearing, 1.0) * torn);
+            float top = max(u.motion.y, 1e-3);
+            return u.fine.z * near
                 * (filamentSpring * top * x + filamentDamping * dot(w, across)) * across;
         }
 

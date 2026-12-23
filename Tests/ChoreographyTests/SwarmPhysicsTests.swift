@@ -45,6 +45,23 @@ import simd
         #expect(build.noise < noises.min()! && breakdown.noise > noises.max()!)
     }
 
+    /// The filaments' field turns with the music (ADR 0520): slowly on calm music, faster on
+    /// driving music, and it stops, never going back, with nothing playing.
+    @Test func theFilamentsFieldTurnsWithTheMusic() {
+        func turned(_ moment: SwarmPhysics.Moment, seconds: Float = 20) -> Float {
+            var physics = SwarmPhysics()
+            return Self.frames(&physics, moment, seconds: seconds).last!.filamentTurn
+        }
+        var driving = Self.moment(.main)
+        driving.drive = 1
+        let calm = turned(Self.moment(.main, calm: 1))
+        #expect(calm > 0.2 && turned(driving) > 3 * calm, "\(calm) \(turned(driving))")
+        var physics = SwarmPhysics()
+        _ = Self.frames(&physics, driving, seconds: 5)
+        let rested = Self.frames(&physics, Self.moment(idle: true), seconds: 20).suffix(300)
+        #expect(rested.last!.filamentTurn - rested.first!.filamentTurn < 1e-3)
+    }
+
     @Test func theLiveCuesGiveTheMoodWhenThereIsNoMap() {
         #expect(SwarmPhysics.mood(of: Self.moment(breakdown: true)) == .breakdown)
         #expect(SwarmPhysics.mood(of: Self.moment(build: 0.8)) == .build)

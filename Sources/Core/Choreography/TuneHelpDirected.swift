@@ -134,6 +134,10 @@ extension Tune {
             "How far the particles ease apart and together again on calm music where the camera "
                 + "is close to the body or inside it, and its outline is out of the frame. One "
                 + "breath takes some bars, 8 seconds at least. 0 leaves only the outline's breath."
+        case .filamentTear:
+            "How fast the filaments move, tear and join as the music plays, slowly on calm music "
+                + "and faster the harder it drives. The flow opens the walls that lie across it "
+                + "into strands, and a hit shakes its particles loose. 0 leaves a web that stands."
         case .breakIntensity:
             "How far a dense stretch of drums (snares, rolls and fills, with or without a "
                 + "steady kick) is answered as a drop: over a threshold each track draws, the "

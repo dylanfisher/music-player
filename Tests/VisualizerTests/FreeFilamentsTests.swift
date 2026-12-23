@@ -61,4 +61,63 @@ import Testing
         let vortex = try Self.run(count: count, lever: 1, formation: .vortex)
         #expect(vortex.fine.z == 0, "\(vortex.fine)")
     }
+
+    /// A free look's flock on busy music with distinct bands after `seconds` and again 5 s on,
+    /// the director off and the swarm's frame `SwarmPhysics`', its field turning if `turns`.
+    static func walls(
+        turns: Bool, after seconds: Int = 8
+    ) throws -> (before: [SIMD4<Float>], after: [SIMD4<Float>]) {
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 2_000_000)
+        made.tuning[.director] = 0
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .ribbons)!)
+        var physics = SwarmPhysics()
+        physics.tearing = turns ? 1 : 0
+        var before: [SIMD4<Float>] = []
+        for frame in 1...(seconds + 5) * 60 {
+            made.swarm = physics.step(
+                SwarmPhysics.Moment(
+                    kind: .main, isBreakdown: false, build: 0, calm: 0, isIdle: false,
+                    beatSeconds: 60 / 128, dt: 1 / 60, drive: 0.9, distinctBands: 0.9))
+            let commands = try #require(made.makeCommandBuffer())
+            made.encodeStep(
+                features: CellFoamTests.busy(Double(frame) / 60), dt: 1 / 60, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            if frame == seconds * 60 { before = try made.readPositions() }
+        }
+        return (before, try made.readPositions())
+    }
+
+    /// The web of walls doesn't stand (ADR 0520): 5 s on, far less of it is where it was than
+    /// with the field standing, however the whole of it has slid.
+    @Test func theWallsDoNotStand() throws {
+        func kept(turns: Bool) throws -> Float {
+            let run = try Self.walls(turns: turns)
+            return WebWalls(run.after).kept(from: WebWalls(run.before))
+        }
+        let (standing, turning) = (try kept(turns: false), try kept(turns: true))
+        print("filaments' walls after 5 s: standing \(standing), turning \(turning)")
+        #expect(turning < 0.6 * standing, "\(turning) \(standing)")
+    }
+
+    /// At Filaments tear 0, the director on, the field stands and no step takes the turned
+    /// field's branch; at 1 it does.
+    @Test func atZeroTheFieldStands() throws {
+        for (lever, turns) in [(0.0, false), (1.0, true)] {
+            let made = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: 600_000)
+            made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .ribbons)!)
+            made.tuning[.filamentTear] = lever
+            let commands = try #require(made.makeCommandBuffer())
+            for frame in 0..<120 {
+                made.encodeStep(
+                    features: CellFoamTests.busy(Double(frame) / 60), dt: 1 / 60, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            let fine = try #require(made.lastStep).fine
+            #expect(turns ? fine.z < 0 && fine.w > 0 : fine.z > 0 && fine.w == 0, "\(fine)")
+        }
+    }
 }

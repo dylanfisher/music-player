@@ -73,6 +73,9 @@ package struct SwarmPhysics {
         /// Local Order as the mood sets it in the track's range, -2 to 2, eased, which the
         /// director gives only under Flock Order (`FlockOrder.localOrder`).
         package var localOrder: Float = 0
+        /// How many times over the filaments' field has turned (`FreeFilaments`), 0 for one
+        /// that stands: it only grows, by `SwarmPhysics.turnRate`, but for Filaments tear at 0.
+        package var filamentTurn: Float = 0
         package var mood = Mood.main
 
         package static let neutral = Frame()
@@ -85,7 +88,7 @@ package struct SwarmPhysics {
                 noise: easeIn(noise), alignment: easeIn(alignment), slimeSeconds: slimeSeconds,
                 slime: easeIn(slime), cells: easeIn(cells), gravity: easeIn(gravity),
                 wave: easeIn(wave), species: species * fade, circling: circling * fade,
-                localOrder: localOrder * fade, mood: mood)
+                localOrder: localOrder * fade, filamentTurn: filamentTurn, mood: mood)
         }
     }
 
@@ -132,13 +135,27 @@ package struct SwarmPhysics {
     /// gathers the flock onto bright walls round dark cells, and the species sharpen them;
     /// 1.3 times the noise breaks the walls into a faint, moving cellular hint without a fog.
     static let foamNoise: Float = 0.3
+    /// How fast the filaments' field turns, in turns a second: calm or quiet music's, which
+    /// moves a sheet by about its own width in a few seconds, and hard, driving music's.
+    static let turnRates: ClosedRange<Float> = 0.02...0.09
 
     /// How much of the foam's cut the forces that hold particles on the cell walls give way
     /// to, 0 to 1 at full species life: Flock Order's lower noise and Density Drag's slowing in
     /// the dense walls rebuild the foam (ADR 0470's amendment).
     package static func foamShare(species: Float) -> Float { min(max(species, 0), 1) }
 
+    /// The turns a second `moment` gives the filaments' field: more the harder the music
+    /// drives, the least on calm music, none with nothing playing.
+    static func turnRate(_ moment: Moment) -> Float {
+        guard !moment.isIdle else { return 0 }
+        let driven = min(max(moment.drive, 0), 1) * (1 - min(max(moment.calm, 0), 1))
+        return turnRates.lowerBound + (turnRates.upperBound - turnRates.lowerBound) * driven
+    }
+
     package private(set) var frame = Frame.neutral
+    /// Filaments tear, which multiplies the turning; 0 stands the field.
+    var tearing: Float = 1
+    private var turnRate: Float = 0
     /// The build's order a hard look holds outside a build, stepped by the director first.
     var order = LookOrder()
     private var seconds: Float = 0
@@ -230,6 +247,9 @@ package struct SwarmPhysics {
         frame.species += (aim.species - frame.species) * share
         frame.circling += (aim.circling - frame.circling) * share
         frame.localOrder += (aim.localOrder - frame.localOrder) * share
+        turnRate += (Self.turnRate(moment) - turnRate) * share
+        frame.filamentTurn =
+            tearing > 0 ? frame.filamentTurn + tearing * turnRate * moment.dt : 0
         frame.mood = mood
         return frame
     }

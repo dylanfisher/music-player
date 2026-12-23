@@ -215,6 +215,7 @@ extension Director {
         // The other leaning of a hard form, before the swarm's step reads it.
         swarm.order.step(
             changes: looks.changes, seed: trackSeed, leans: leansHard(base), beat: beat, dt: dt)
+        swarm.tearing = base.float(.filamentTear)
     }
 
     /// The whole track's hardness, the map's with one at `position`, since a quiet part's own

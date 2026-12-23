@@ -743,6 +743,8 @@ enum FlockShaders {
                 steered += u.wave.z * slimeRoom * u.motion.y * 4.0 * slope / (length(slope) + 0.2);
             }
             if (u.fine.z > 0.0) steered += filamentsAt(q, w, u); // ADR 0425
+            if (u.fine.z < 0.0) // ADR 0520
+                steered += tornFilamentsAt(q, w, flowing, max(glowed, float(lights[id].a)), u);
             // A free particle under a shape is among fewer than the flock's whole, so its cells
             // escape at the density its share would settle at, or none ever would.
             float cellSettle = hold.bound > 0.0 || u.organicA.x == 0.0

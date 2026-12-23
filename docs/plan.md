@@ -1403,6 +1403,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      render each alone first to see which draws the squares, and cure both if both do. Judge on
      a spinning torus, in frames a few steps apart: the lit particles must move with the flock.
    - **The web of walls again** (Around The World 0:14; entry 8, ADR 0470).
+     Built: 2026-12-22, Filaments tear (ADR 0520): the filaments' noise field drew the walls and
+     held them; it now turns with the music and the flow tears it into strands. Unjudged on the
+     owner's tracks.
    - **Close, dense knots that look enlarged** (Windowlicker 4:42).
 4s. **The song map takes over a minute in a development build** (the owner, 2026-12-22: "recently it
    was loading in much faster time"). Cause found, not built. `scripts/dev` runs a debug build,
