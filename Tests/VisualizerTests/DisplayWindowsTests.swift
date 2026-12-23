@@ -62,6 +62,30 @@ import Testing
         #expect(try renderer.pixels(of: small).contains { $0 > 0.05 && $0 < 1 })
     }
 
+    /// The same with slow trails laid down and then fading, whose empty tiles each display
+    /// skips by its own (ADR 0530). Fails if one display's empty tiles are read for another's.
+    @Test func aSecondDisplayKeepsItsOwnTrails() throws {
+        func trailing() throws -> FlockRenderer {
+            let made = try LightCeilingTests.trailing(count: 2048)
+            made.ambience.trailSeconds = 0.5
+            return made
+        }
+        let (one, two) = (try trailing(), try trailing())
+        let second = try two.makeTarget(width: Self.width, height: Self.height)
+        let small = try two.makeTarget(width: 100, height: 150)
+        let others = [
+            (ViewPart(width: 100, height: 150), ViewTargets(), small),
+            (ViewPart(width: Self.width, height: Self.height), ViewTargets(), second),
+        ]
+        for share in [Float(0.05), 0] {
+            for made in [one, two] { made.ambience.trailShare = share }
+            let alone = try Self.run(one)
+            #expect(try one.readSlowTrails().contains { $0 > 0 }, "no trails at \(share)")
+            #expect(try Self.run(two, others: others) == alone, "at \(share)")
+            #expect(try two.pixels(of: second) == alone, "at \(share)")
+        }
+    }
+
     /// Two halves of one picture, side by side, are the picture drawn whole.
     @Test func thePartsOfASpanJoin() throws {
         let renderer = try Self.renderer()

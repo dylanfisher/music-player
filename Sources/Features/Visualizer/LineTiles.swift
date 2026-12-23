@@ -377,6 +377,8 @@ final class LineTiles {
         fileprivate var scene: MTLTexture?
         fileprivate var blocks: MTLTexture?
         fileprivate var around: MTLTexture?
+        fileprivate var bare: MTLBuffer?
+        fileprivate var bareIsNew = false
         fileprivate var total: MTLBuffer?
     }
 
@@ -393,6 +395,8 @@ final class LineTiles {
         swap(&scene, &sized.scene)
         swap(&blocks, &sized.blocks)
         swap(&around, &sized.around)
+        swap(&bare, &sized.bare)
+        swap(&bareIsNew, &sized.bareIsNew)
     }
 
     /// The tiles' counts for a `width` by `height` scene, and the particles' lines' scene,
