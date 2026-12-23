@@ -1402,8 +1402,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      Chain Lightning's bolt (`boltFlash`) is held by the cell too, and was at 0.71 in that frame:
      render each alone first to see which draws the squares, and cure both if both do. Judge on
      a spinning torus, in frames a few steps apart: the lit particles must move with the flock.
-     Built, 2026-12-22 (ADR 0519), judged on stills only: a share of a lit cell's particles fire,
-     each at its own moment, and a hit's chain is mostly gone in 0.5 to 0.8 s.
+     Built, 2026-12-22 (ADR 0519), judged on stills only: a share of the particles the front
+     reaches catch the flash, each fires at its own moment and keeps it as it moves, and a hit's
+     chain is mostly gone by 0.8 s. The chain drew the squares; the bolt drew none and is as it was.
    - **The web of walls again** (Around The World 0:14; entry 8, ADR 0470).
      Built: 2026-12-22, Filaments tear (ADR 0520): the filaments' noise field drew the walls and
      held them; it now turns with the music and the flow tears it into strands. Unjudged on the

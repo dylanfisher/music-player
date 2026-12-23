@@ -4,10 +4,11 @@ import simd
 
 /// The flash that travels (`FlashTravel`, ADR 0460) on the GPU: a grid channel of its own that a
 /// hit seeds at the densest cell near it and that passes from cell to dense cell in branches,
-/// losing a share at each, and a pass after the steer that lights the particles in the cells it
-/// holds, toward white and brighter. Both run only while a flash may be lit, so at Flash Travel 0
-/// nothing runs and the steer kernel is the one it was: any change to it, even a branch that never
-/// ran, moved the compiler's rounding (ADR 0378).
+/// losing a share at each, and a pass after the steer where the particles its front reaches catch
+/// it, each keeping its own (`held`) wherever it then goes, toward white and brighter. Both run
+/// only while a flash may be lit, so at Flash Travel 0 nothing runs and the steer kernel is the
+/// one it was: any change to it, even a branch that never ran, moved the compiler's rounding
+/// (ADR 0378).
 final class FlashField {
     /// The field's step and the particles' light, compiled with the swarm's off the main
     /// actor. Metal compute pipeline states are immutable once created.
@@ -40,8 +41,10 @@ final class FlashField {
     static let noteSeeds: Float = 1024
     /// How far from its place a note's seed looks for its densest cell, in the flock's radii.
     static let noteReach: Float = 0.3
-    /// The buffer and texture slots the kernels take beside the steer's.
+    /// The buffer and texture slots the kernels take beside the steer's. The particles' pass
+    /// takes the particles' own flashes where the field's takes the densest cell.
     static let densestIndex = 9
+    static let heldIndex = 9
     static let stateIndices = (before: 9, after: 10, grid: 11, atlas: 3)
 
     private let device: MTLDevice
@@ -51,6 +54,11 @@ final class FlashField {
     private var latest = 0
     /// Each cell's light, which the particles' pass samples.
     private(set) var grid: MTLTexture?
+    /// The flash each particle has caught, by identity, so a sort leaves it where it is: 4 bytes
+    /// a particle, 16 MB at 4M. Made when a flash first runs, and again for each flock made: its
+    /// `slots` are the flock's it was made for.
+    private var held: MTLBuffer?
+    private var heldSlots: MTLBuffer?
     /// The densest cell each of the last seeds found, as its rank and index, `seedStride` bytes
     /// apart, and the slot the seed now takes: a slot is cleared as its seed is encoded, when
     /// the GPU may not have lit the flash before it yet.
@@ -136,14 +144,16 @@ final class FlashField {
     }
 
     /// The field's step and the particles' light on the steer's encoder, its uniforms,
-    /// positions and lights bound, over the density `atlas`; nothing while the lane is 0 or
-    /// the textures can't be made.
+    /// positions, velocities, lights and identities bound, over the density `atlas`, for the
+    /// flock whose sort has these `slots`; nothing while the lane is 0 or the textures or the
+    /// particles' flashes can't be made.
     func encode(
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, atlas: MTLTexture,
+        slots flock: MTLBuffer,
         overAtlas: (MTLComputeCommandEncoder) -> Void,
         overParticles: (MTLComputeCommandEncoder, MTLComputePipelineState) -> Void
     ) {
-        guard steering.flash.y > 0, make(side: atlas.width) else { return }
+        guard steering.flash.y > 0, make(side: atlas.width), hold(flock) else { return }
         let seedOffset = seedSlot * Self.seedStride
         if steering.flash.z > 0 {
             densest.contents().storeBytes(of: 0, toByteOffset: seedOffset, as: UInt32.self)
@@ -159,7 +169,18 @@ final class FlashField {
         latest = 1 - latest
         isClear = false
         encoder.setComputePipelineState(pipelines.light)
+        encoder.setBuffer(held, offset: 0, index: Self.heldIndex)
         overParticles(encoder, pipelines.light)
+    }
+
+    /// Makes the particles' flashes for the flock with these `slots`, an identity each, if they
+    /// are another's: a new buffer is zero, no flash. False if the GPU couldn't.
+    private func hold(_ flock: MTLBuffer) -> Bool {
+        guard heldSlots !== flock else { return true }
+        guard let made = device.makeBuffer(length: flock.length, options: .storageModePrivate)
+        else { return false }
+        (held, heldSlots) = (made, flock)
+        return true
     }
 
     /// Makes the states and the grid the first time a flash runs; false if the GPU couldn't.
@@ -184,7 +205,7 @@ final class FlashField {
         constant float flashRest = 0.6;
         constant float flashCarry = 0.92;
         constant float flashThinCarry = 0.8;
-        constant float flashLateCarry = 0.5;
+        constant float flashLateCarry = 0.4;
         constant float flashLongCarry = 0.95;
         constant uint flashLongOf = 8u;
         constant float flashNoteCarry = 0.97;
@@ -199,18 +220,22 @@ final class FlashField {
         constant float flashReachSteps = 9.0;
         constant float flashReachGain = 3.0;
         constant float flashSeed = 1.5;
-        constant float flashNarrow = 8.0;
-        constant float flashWide = 20.0;
-        // A particle's own firing (`flashFired`): the shares that fire along the arms, at the
-        // seed and in a note's chain, how far along its way a thread reaches and aside of it, in
-        // cells, and the least and most seconds one is lit, a hit's and a note's.
-        constant float flashShare = 0.75;
-        constant float flashSeedShare = 0.8;
-        constant float flashNoteShare = 0.8;
-        constant float flashThread = 1.5;
-        constant float flashAside = 0.6;
+        constant float flashNarrow = 4.0;
+        constant float flashWide = 8.0;
+        // A particle's own firing (`flashFired`): the share that fire, how far along its way a
+        // thread reaches and aside of it, in cells, and the least and most seconds one is lit, a
+        // hit's and a note's.
+        constant float flashShare = 0.8;
+        constant float flashThread = 0.8;
+        constant float flashAside = 0.4;
         constant float2 flashLit = float2(0.1, 0.3);
         constant float2 flashNoteLit = float2(0.08, 0.3);
+        // The crossings after a cell is reached that a particle in it may catch the flash, how
+        // much newer than its own another must be, in seconds, and the firing left under which it
+        // lets one go.
+        constant float flashCatch = 3.0;
+        constant float flashAgain = 0.1;
+        constant float flashSpent = 0.02;
         constant float flashHueSteps = 6.0;
         constant float flashNotes = \(noteSeeds);
         constant float flashNoteFall = 0.9;
@@ -362,23 +387,41 @@ final class FlashField {
             return exp(-since / mix(seconds.x, seconds.y, lasting * lasting));
         }
 
-        // Each particle by a lit cell, after the steer, that fires: a share of them, by their
-        // own numbers, fewer where the cells' light is less, so the light is points and short
-        // threads and no cell's faces show. Its light goes toward white near the seed and
-        // toward its own hue, more saturated, along the chain (the grid's y over its light), at
-        // least a dim level so a dark particle the flash reaches shows, and brighter, by the
-        // cell's light and its own firing (`flashFired`) times the directed level. It reads
-        // the grid a way of its own off along its velocity, and a little aside. Its place and
-        // its hit's alpha stay as they were.
+        // Each particle, after the steer: whether the chain's front, over the cell it is by,
+        // gives it a flash of its own, and the light of the one it has. It keeps that flash,
+        // with the light and the hue it was caught at, and fades it on its own clock, so the
+        // light goes where the particle goes and the grid decides only who catches it. A share
+        // catch, by their own numbers, fewer where the cells' light is less, so no cell's faces
+        // show, and only while the cell was just reached, so a particle that drifts in behind
+        // the front stays dark. It reads the grid a way of its own off along its velocity, and a
+        // little aside, so the light comes in threads. A flash is caught over an older one, not
+        // over the same chain's. Its light goes toward white near the seed and toward the
+        // particle's own hue, more saturated, along the chain, at least a dim level so a dark
+        // particle shows. Its place and its hit's alpha stay as they were.
+        // `held` is by identity: the seconds since its cell was reached in 13 bits, 4096 a
+        // second, the light it was caught at in 8, its hue's turn in 6, whether it is a note's in
+        // 1; 0 for none.
         kernel void flashParticles(const device float4 *positions [[buffer(0)]],
                                    const device float4 *velocities [[buffer(1)]],
                                    constant FlockUniforms &u [[buffer(2)]],
                                    device half4 *lights [[buffer(5)]],
+                                   device uint *held [[buffer(\(heldIndex))]],
+                                   const device uint *identities
+                                       [[buffer(\(ParticleSort.identitiesIndex))]],
                                    texture3d<float, access::sample> lit [[texture(11)]],
                                    uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
+            uint identity = identities[id];
+            bool clear = (uint(u.flashOrigin.w) & 1u) != 0u;
+            uint had = clear ? 0u : held[identity];
+            uint has = had;
+            if (had != 0u) {
+                uint aged = min((had & 8191u) + uint(rint(u.motion.x * 4096.0)), 8191u);
+                has = (had & ~8191u) | aged;
+            }
             float4 stored = positions[id];
             uint number = hash(as_type<uint>(stored.w));
+            uint other = hash(number);
             float along = float(number & 1023u) * (2.0 / 1023.0) - 1.0;
             float across = float(number >> 10 & 1023u) * (2.0 / 1023.0) - 1.0;
             float up = float(number >> 20 & 1023u) * (2.0 / 1023.0) - 1.0;
@@ -386,30 +429,47 @@ final class FlashField {
             float3 way = velocity / max(length(velocity), 1e-6);
             float3 aside = float3(across, up, across * up) * flashAside;
             float cellSize = 2.0 * u.grid.z / u.grid.x;
+            float crossing = 1.0 / max(u.flash.y, 1e-3);
             float4 cell = gridAt(stored.xyz + (aside - way * (along * flashThread)) * cellSize,
                                  lit, u);
             float glowing = cell.x + cell.z;
-            if (glowing < 0.002) return;
-            float age = cell.w / glowing;
-            bool noted = cell.z > cell.x;
-            // The light a cell was reached with, before its fade.
-            float whole = glowing * exp(age / flashSeconds);
-            float hue = cell.y / glowing;
+            if (glowing > 0.002) {
+                float age = cell.w / glowing;
+                bool newer = has == 0u || float(has & 8191u) / 4096.0 > age + flashAgain;
+                if (newer && age < max(flashCatch * crossing, 2.0 * u.motion.x)) {
+                    // The light a cell was reached with, before its fade.
+                    float whole = glowing * exp(age / flashSeconds);
+                    float hue = cell.y / glowing;
+                    bool noted = cell.z > cell.x;
+                    float share = flashShare * saturate(flashWide * whole);
+                    if (float(other & 1023u) * (1.0 / 1024.0) < share) {
+                        has = min(uint(age * 4096.0), 8191u)
+                            | max(uint(rint(saturate(whole) * 255.0)), 1u) << 13
+                            | uint(rint(saturate(hue) * 63.0)) << 21 | (noted ? 1u << 27 : 0u);
+                    }
+                }
+            }
+            if (has == 0u) {
+                if (clear) held[identity] = 0u;
+                return;
+            }
+            float whole = float(has >> 13 & 255u) * (1.0 / 255.0);
+            float hue = float(has >> 21 & 63u) * (1.0 / 63.0);
+            bool noted = (has >> 27 & 1u) != 0u;
             float near = max(1.0 - 2.0 * hue, 0.0);
-            uint other = hash(number);
-            float share = noted ? flashNoteShare : mix(flashShare, flashSeedShare, near);
-            share *= saturate(flashWide * whole);
-            if (float(other & 1023u) * (1.0 / 1024.0) >= share) return;
-            float fired = flashFired(age, along, near, noted,
+            float since = float(has & 8191u) * (1.0 / 4096.0);
+            float fired = flashFired(since, along, near, noted,
                                      float(other >> 10 & 1023u) * (1.0 / 1024.0),
-                                     float(other >> 20 & 1023u) * (1.0 / 1024.0),
-                                     1.0 / max(u.flash.y, 1e-3));
+                                     float(other >> 20 & 1023u) * (1.0 / 1024.0), crossing);
+            // A spent flash is let go, so the particle is written no more.
+            if (since > flashAgain && fired < flashSpent) has = 0u;
+            if (has != had || clear) held[identity] = has;
             float glow = noted ? 0.0 : fired * sqrt(saturate(flashNarrow * whole)) * u.flash.x;
-            // A note's light is a glint's (`noteLight`), by its size where it is lit.
+            // A note's light is a glint's (`noteLight`), by its size where it was caught.
             float note = noted ? fired * whole * \(FlockRenderer.noteLight) : 0.0;
             if (glow < 0.005 && note < 0.005) return;
-            half4 held = lights[id];
-            float3 light = float3(held.rgb);
+            half4 drawn = lights[id];
+            float3 light = float3(drawn.rgb);
             hue = max(u.tint.x, hue);
             float brightest = max(light.r, max(light.g, light.b));
             if (glow >= 0.005) {
@@ -423,7 +483,7 @@ final class FlashField {
             }
             light = washed(light, saturate(0.25 * note), hue, float3(brightest), false)
                 * (1.0 + note);
-            lights[id] = half4(half3(light), held.a);
+            lights[id] = half4(half3(light), drawn.a);
         }
 
         """
@@ -500,7 +560,7 @@ extension FlockRenderer {
             dispatch(encoder, pipelines.formationLightPipeline)
         }
         swarmGrid.flash.encode(
-            encoder, steering, atlas: atlas, overAtlas: { dispatchOverAtlas($0) },
+            encoder, steering, atlas: atlas, slots: slots, overAtlas: { dispatchOverAtlas($0) },
             overParticles: { dispatch($0, $1) })
     }
 }

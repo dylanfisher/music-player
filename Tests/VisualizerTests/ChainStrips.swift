@@ -13,7 +13,9 @@ import Testing
 /// at the cell the flash starts in: the first kick's frame after 10 s and 50, 100, 200, 400 and
 /// 800 ms on, every other flash held back so the one is seen alone, in
 /// `chain-<camera>-<seed>.png`, and what the flash adds to the same frames in
-/// `chain-<camera>-<seed>-alone.png`, whose light it prints. Measures only.
+/// `chain-<camera>-<seed>-alone.png`, whose light it prints. `VISUALIZER_CHAIN_FORMATION` holds
+/// another formation, `VISUALIZER_CHAIN_FRAMES` other frames, and `VISUALIZER_CHAIN_BOLT=1` draws
+/// Chain Lightning's bolt (ADR 0266) alone in place of the flash. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CHAIN_STRIPS"] != nil),
     .serialized, .largeStack)
@@ -27,7 +29,9 @@ struct ChainStrips {
     static let (width, height) = (size[0], size[1])
     /// The eye's distances from what it looks at; 0.45 is the owner's closest (round 10).
     static let cameras: [(name: String, distance: Float)] = [("medium", 1.6), ("close", 0.45)]
-    static let after = [0, 3, 6, 12, 24, 48]
+    static let after = (environment["VISUALIZER_CHAIN_FRAMES"] ?? "0,3,6,12,24,48")
+        .split(separator: ",").compactMap { Int($0) }
+    static let bolt = environment["VISUALIZER_CHAIN_BOLT"] == "1"
 
     @Test(arguments: [7, 21] as [UInt32], [0, 1]) func drawAChain(seed: UInt32, camera: Int) throws
     {
@@ -65,6 +69,7 @@ struct ChainStrips {
             tuning[held] = 0
         }
         let formation = environment["VISUALIZER_CHAIN_FORMATION"] ?? "ribbons"
+        tuning[.chainLightning] = bolt ? 1 : 0
         tuning[.formation] = Double(
             try #require(Formation.allCases.firstIndex { $0.rawValue == formation }))
         let render = try CorpusRender(
@@ -75,11 +80,17 @@ struct ChainStrips {
         var (lit, stepped): (Int?, Int) = (nil, 0)
         made.directing = {
             stepped += 1
-            if lit != nil || stepped < 600 { $0.flash.size = 0 }
+            if lit != nil || stepped < 600 || bolt { $0.flash.size = 0 }
         }
         func isHeld(_ frame: Int) -> Bool { lit.map { after.contains(frame - $0) } ?? false }
         func again(_ flash: Bool) throws -> [Float] {
-            made.steerUniforms = flash ? nil : { $0.flash = .zero }
+            made.steerUniforms =
+                flash
+                ? nil
+                : {
+                    $0.flash = .zero
+                    $0.lightning.x = 0
+                }
             defer { made.steerUniforms = nil }
             let commands = try #require(made.makeCommandBuffer())
             made.encodeFrame(
@@ -101,8 +112,20 @@ struct ChainStrips {
                     zip(with, without).map { max($0 - $1, 0) })
             },
             onStep: { frame, _ in
-                guard lit == nil, frame > 602, let flash = made.direction?.flash,
-                    flash.size > 0, !flash.fromSnare
+                guard lit == nil, frame > 602 else { return }
+                if bolt {
+                    // A drop's burst strikes; this one is the lightning's alone.
+                    if frame == 603 {
+                        made.lightning.step(
+                            dt: 0, weight: 1, burst: 2, accent: 0, pulse: 0, orbs: made.orbs.orbs,
+                            accentsAllowed: true)
+                    }
+                    guard made.lightning.isActive else { return }
+                    lit = frame + 1
+                    made.pinnedPose = pose(at: distance, from: .zero)
+                    return
+                }
+                guard let flash = made.direction?.flash, flash.size > 0, !flash.fromSnare
                 else { return }
                 // The kick's step finds the densest cell, and the next lights it.
                 lit = frame + 1
