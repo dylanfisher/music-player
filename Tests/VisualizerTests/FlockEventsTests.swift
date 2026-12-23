@@ -1057,6 +1057,8 @@ import simd
             // And the body's own pace: under Slow Body (plan item 29) the slower flock reaches
             // less of the even swell by its top.
             made.tuning[.slowBody] = 0
+            // Nor strands, which carry particles out on their own way whatever the breath does.
+            made.tuning[.escapeStrands] = 0
             // A breath a beat: the swell measured is one beat's. The period's own wiring is
             // `theRendererReadsThePulsesPeriod`'s (ADR 0429).
             made.tuning[.pulsePeriod] = 0
