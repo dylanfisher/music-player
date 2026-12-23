@@ -1509,6 +1509,52 @@ every landing, then leftovers by how much picture they buy, and the landing last
      aim range, which drifts through the centre; and the lead's place, which takes the aim.
      `QuietBuild` cuts strands, so in a hold the framing shows and the strands stay few. Strands
      must not move the reach the camera frames (ADR 0276).
+4u. **Six more big impacts beside the comet** (the owner, 2026-12-23: the comet "is one of the few
+   big-impact effects we have, and is really exciting. i want to push this and use it in more ways,
+   but i don't want just a comet style push"; on the sketches: "these are good, lets add each to the
+   plan - except for Collapse and jet"). Not built. Rough stills of each, three moments, from a
+   simulation outside the app:
+   [Big impact sketches](https://claude.ai/artifact/SAwxakwXoxykDRhSQvfwp9). The collapse and jet
+   on that page is out. The order below is a proposal, by how well each read in the stills.
+   - What they share with the comet: a place, a way and an aftermath of their own, where the burst,
+     the kick's wave and the compression act on the whole flock from its middle.
+   - Each is a force, by each particle's own strength (rule 17), never one rigid move of the
+     flock. The steer pass is full (ADR 0505), so each has a pass of its own after it, as the
+     cannon has (ADR 0511), which runs only during the event. Each has a lever, default 1, that at
+     0 draws nothing and runs no pass, and a key that fires it by hand, to judge its motion before
+     the director uses it.
+   - Slices, each judged on a few stills and then live:
+     1. **Chain detonation**: dense pockets go off one after another, each blast squeezing the next
+        and setting it off, the last the largest. For fills, rolls and breakbeats, a pocket a hit.
+        The pockets come from the flock's own density, not drawn places. It is a push through the
+        body; the flash's threads (ADR 0537) are light and stay as they are.
+     2. **Slam**: the body is thrown at an unseen surface, flattens, throws up an uneven crown and
+        peels off. For crashes, single huge hits and stop-start moments. The surface's tilt and
+        side are drawn, so it isn't always a floor. Hard Forms (ADR 0514) already gathers particles
+        on unseen faces.
+     3. **Heavy flyby**: an unseen mass passes outside the body and pulls; the near side draws out
+        into a tail, some particles are carried off and the rest swing back. For bass slides, synth
+        swells and a build's last bars, and very slowly in calm music. The pull falls off with
+        distance, or the whole flock slides as one.
+     4. **Collision**: two halves fall into each other and a ragged sheet sprays out sideways. For a
+        track's largest drop: the split through the build, contact on the downbeat. Cell Split
+        (ADR 0509) parts a body already. It must look unlike the drop's Shatter, which slams clumps
+        together; the sideways sheet is the difference, and it was too smooth in the sketch.
+     5. **Vortex ring**: a rolling ring drives through the body, then wobbles and breaks up. For
+        half-time and dub kicks, lone kicks and bass returns; two in a row on a kick pair. In stills
+        it read as a plain hoop, so judge it by hand in motion first, and drop it if the roll
+        doesn't show.
+     6. **Tension and snap**: the body is drawn out thin, tears unevenly and the pieces recoil. For
+        risers and long builds, a few parts tearing early on snares. The tear read, the stretch was
+        a soft blur. The most likely to look like drawn lines: no fixed count of strands or anchors.
+     7. **The director picks among them.** Best after two or more are in. The comet on an intense
+        phrase's downbeat and on a surge becomes a pick from the impacts, never the same twice
+        running. Each track draws two or three that suit it (rule 15). They start small and off to
+        a side, and the full size is kept for the peak. The snare barrage keeps its comets.
+   - Rule 8 holds: no impact on top of another, a burst or a comet, nor before its aftermath has
+     settled, and the budget of answers (ADR 0482) holds the other drum answers back meanwhile. The
+     flyby, the collision and the snap start bars ahead from the map and land on the beat; with no
+     map they aren't planned.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
