@@ -218,6 +218,7 @@ import Testing
             (.notes, { $0.notes.2.w = 1 }), (.sides, { $0.voice.w = 1 }),
             (.notes, { $0.melodyPath.w = 1 }), (.sides, { $0.stereoSides.w = 1 }),
             (.sides, { $0.stereoSide.w = -1 }), (.sides, { $0.stereoLight.y = 1 }),
+            (.sides, { $0.stereoLight.z = -1 }),
             (.drums, { $0.snare.x = -1 }), (.drums, { $0.snare.y = 1 }),
             (.drums, { $0.snare.z = 1 }), (.rare, { $0.kickTravel.x = 1 }),
             (.forms, { $0.form.w = 1 }), (.rare, { $0.fold.x = 1 }),

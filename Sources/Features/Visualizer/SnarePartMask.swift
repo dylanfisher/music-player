@@ -157,7 +157,8 @@ enum SnarePartMask {
             float inside = smoothstep(u.snarePart.z - soft, u.snarePart.z + soft, place);
             if (!edges) return inside;
             float r = length(p - u.thrown.xyz) / \(FlockSpace.sphereRadius);
-            return (1.0 - inside) * smoothstep(\(edgeInside.lowerBound), \(edgeInside.upperBound), r)
+            return (1.0 - inside)
+                * smoothstep(\(edgeInside.lowerBound), \(edgeInside.upperBound), r)
                 * float2(\(edgeMove), \(edgeLight));
         }
 
