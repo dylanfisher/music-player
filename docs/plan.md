@@ -1714,6 +1714,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
      takeover held the flock whole as well: a takeover should carry the drums or not start where
      they lead.
      Size isn't all of it: at Wake Me 3:11 the kick was 0.56 and the snare still read weak.
+   - **The bass seen as plainly as the drums** (Voodoo Curse 1:28). Where a part is mostly drums and
+     bass, each has an answer of its own that stays the same through the part. The bass line now
+     only bends the flow's strength and speed by up to a quarter (`BassWeight`), which is easy to
+     miss. To try: each bass note moves one part of the body, by its pitch and length, apart from
+     where the kick lands.
+   - **The drums' return in Glob 4:54 is larger.** The edge answered and little else showed. Find out
+     whether `DrumEntrance` or `Comeback` fired there and how large, then raise it, on the look
+     that is there where it can.
    - **A new track answers from its first beat** (ESP 0:14). The look had eased in by 4 s and the
      map was there from the start. At 14 s the intensity still read 0 and the kick 0, with the
      budget's restraint at 1: the map has a quiet intro to 33.7 s, so its drums are drawn at
@@ -2498,7 +2506,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     the two one-seed soak tests judged over several seeds ("do the average, or whatever you
     think is appoorpoiate"); the first comprehensive pass; 4t; entries 15 and 16; the readings
     left in 6, 11 and 21; the HDR room, a window per display and the LAN stream (entry 24),
-    moved ahead of landing; the second pass; then 23. The cursor orb and live keys are skipped
+    moved ahead of landing; the second pass; then 23. Added 2026-12-23, their place proposed and not yet
+    agreed: 4w's drums, bass, returns and track start first, then its drops, then 4u, then
+    the rest of 4w, then 4v. The cursor orb and live keys are skipped
     for now, and the recorder, the bust, notes and stems wait until after landing. When all is
     done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
