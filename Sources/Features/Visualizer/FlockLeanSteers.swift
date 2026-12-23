@@ -12,31 +12,36 @@ private let logger = moduleLogger()
 struct SteerIdle: OptionSet, Hashable, Sendable {
     var rawValue: UInt8
 
-    /// The piano's notes, the voice's figure, the melody's path and the stereo image.
+    /// The piano's notes and the melody's path.
     static let notes = SteerIdle(rawValue: 1)
     /// The snare's throw. The hat stays in every kernel: without its code the compiler rounded
     /// the kick's waves otherwise.
     static let drums = SteerIdle(rawValue: 2)
     /// The mirror, the lightning, the species' populations, the flock's hold on itself and the
-    /// travelling kick, off by default, so a snare doesn't bring its code in. The filaments and the species, on through calm music, stay in every kernel, and a
-    /// macro-event too, for the hat's reason.
+    /// travelling kick, off by default, so a snare doesn't bring its code in. The filaments and
+    /// the species, on through calm music, stay in every kernel, and a macro-event too, for the
+    /// hat's reason.
     static let rare = SteerIdle(rawValue: 4)
     /// The older formations (ADR 0248).
     static let forms = SteerIdle(rawValue: 8)
 
+    /// The voice's figure and the stereo image, apart from the notes, since a wide mix is on
+    /// far longer than a piano plays.
+    static let sides = SteerIdle(rawValue: 16)
+
     /// Not a group: the kernel runs over the body's particles alone, by `PackedFlock`'s list.
-    static let packed = SteerIdle(rawValue: 16)
+    static let packed = SteerIdle(rawValue: 32)
 
     /// Every group, in the order of the kernel's constants from `steerNotes`.
-    static let groups: [SteerIdle] = [.notes, .drums, .rare, .forms]
+    static let groups: [SteerIdle] = [.notes, .drums, .rare, .forms, .sides]
 
     init(rawValue: UInt8) { self.rawValue = rawValue }
 
     /// The groups idle in `u`; none while one of the rare group's features is on, and none under
     /// the sheets, the lattice and the fountain, whose own code the compiler rounds otherwise,
     /// by a unit in the last place, with the groups' code out. The columns' and the rings' it
-    /// rounds otherwise only without the rare group's, so they keep that. So a kernel has seven
-    /// lean ones at most, and eight more over `packed`.
+    /// rounds otherwise only without the rare group's, so they keep that. So a kernel has
+    /// fifteen lean ones at most, and sixteen more over `packed`.
     init(_ u: FlockUniforms) {
         self = []
         guard
@@ -50,10 +55,11 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
             return
         }
         let notes = [u.notes.0, u.notes.1, u.notes.2, u.notes.3]
-        if notes.allSatisfy({ $0.w <= 0 }), u.voice.w <= 0, u.melodyPath.w <= 0,
-            u.stereoSides.w <= 0, u.stereoSide.w == 0, u.stereoLight.x <= 0, u.stereoLight.y <= 0
+        if notes.allSatisfy({ $0.w <= 0 }), u.melodyPath.w <= 0 { insert(.notes) }
+        if u.voice.w <= 0, u.stereoSides.w <= 0, u.stereoSide.w == 0, u.stereoLight.x <= 0,
+            u.stereoLight.y <= 0
         {
-            insert(.notes)
+            insert(.sides)
         }
         if u.snare.x == 0, u.snare.y == 0, u.snare.z <= 0 { insert(.drums) }
         if u.form == .zero { formUnion([.rare, .forms]) }

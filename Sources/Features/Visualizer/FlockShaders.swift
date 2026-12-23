@@ -867,7 +867,7 @@ enum FlockShaders {
             float4 swept = steerDrums ? snareThrow(p, identity, place, u) : 0.0;
             float glow = max(max(waveGlow(p, u),
                                  steerDrums ? snareGlow(p, identity, place, u) : 0.0),
-                             steerNotes ? stereoGlow(place.y, identity, u) : 0.0); // a panned hit's side
+                             steerSides ? stereoGlow(place.y, identity, u) : 0.0); // a panned hit's side
             // A travelling kick's waves push and light their band as its front passes
             // (`KickTravel`), in place of the spheres'.
             float4 travelledWave = 0.0;
@@ -929,7 +929,7 @@ enum FlockShaders {
             float4 built = buildAndBreath(p, identity, sparkled, u, glow);
             acceleration += built.xyz;
             if (steerNotes && u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
-            if (steerNotes)
+            if (steerSides)
                 acceleration += voicePull(p, identity, u) + stereoPull(p, identity, u);
             if (strandsOut(u)) acceleration += strandPull(p, v, from, r, wall, dt, stored.w, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
@@ -985,7 +985,7 @@ enum FlockShaders {
                 * (1.0 + u.hits.z * struck + glow);
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
             if (steerRare && u.population.x > 0.0) light *= ownLight(stored.w, glow, u);
-            lights[id] = half4(half3(steerNotes ? stereoTone(light, place.y, u) : light), half(struck));
+            lights[id] = half4(half3(steerSides ? stereoTone(light, place.y, u) : light), half(struck));
         }
         """ + accents + denseLight + drawing + ParticleSort.source + GridSplat.source
 

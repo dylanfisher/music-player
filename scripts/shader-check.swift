@@ -90,8 +90,8 @@ enum Job {
 }
 
 /// How many of the rounds build a job: a steer kernel without its idle features' code is one of
-/// 450, which take 15 minutes, and a frame steps with the whole one if it doesn't build, so those
-/// are built in the last round alone.
+/// 930, which take about half an hour, and a frame steps with the whole one if it doesn't build,
+/// so those are built in the last round alone.
 func rounds(of job: Job) -> Int {
     if case .steer(let steer) = job, steer.lean { return 1 }
     return totalRounds

@@ -110,12 +110,14 @@ struct ShaderList {
     }
 
     /// The idle features `SteerIdle.init` can find, on the whole flock and on the packed body:
-    /// none first, the whole kernel; the melody's and the drums' in every mix, with the rare
-    /// group's and the older formations' together or with neither.
+    /// none first, the whole kernel; the melody's, the drums' and the sides' in every mix, with
+    /// the rare group's and the older formations' together or with neither.
     static let idle: [SteerIdle] = [[], .packed].flatMap { (packed: SteerIdle) in
         [[], [.rare, .forms]].flatMap { (others: SteerIdle) in
-            [[], .notes, .drums, [.notes, .drums]].map { (heard: SteerIdle) in
-                packed.union(others).union(heard)
+            [[], .sides].flatMap { (sides: SteerIdle) in
+                [[], .notes, .drums, [.notes, .drums]].map { (heard: SteerIdle) in
+                    packed.union(others).union(sides).union(heard)
+                }
             }
         }
     }

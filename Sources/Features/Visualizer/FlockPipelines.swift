@@ -406,7 +406,7 @@ final class FlockPipelines: @unchecked Sendable {
     static let steerMingleIndex = 5
     /// The first of `SteerIdle.groups`' constants, `steerNotes`, and the rest after it.
     static let steerIdleIndex = 6
-    static let steerPackedIndex = 10
+    static let steerPackedIndex = 11
 
     /// The shaders' compile options, with the HDR accents' code in (99t6) or without it.
     static func compileOptions(accents: Bool) -> MTLCompileOptions {
