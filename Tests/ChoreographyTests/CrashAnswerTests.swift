@@ -92,6 +92,72 @@ struct CrashAnswerTests {
         #expect(Self.read(Self.crash, seconds: 5, prior: 1).reading.crashes == 1)
     }
 
+    /// A crash at 1 s ringing for 6 s, and `over` played on top of it.
+    static func ringing(_ seconds: Double, over: (Double) -> LiveFeatures) -> LiveFeatures {
+        let since = seconds - 1
+        let high: Float = since < 0 || since > 6 ? 0.3 : 0.85 - 0.55 * Float(since) / 6
+        let first = features(mid: 0.3 + dry(since, 0.3), high: high).bands
+        return LiveFeatures(
+            bands: pointwiseMax(first, over(seconds).bands), level: 0.6, onsets: .zero,
+            isTapped: true)
+    }
+
+    /// A crash struck two bars into a ringing one is read; hats, a snare on 2 and 4 and a ride
+    /// on each beat over the ringing one are not, and lift its level at no step.
+    @Test func aCrashOverARingingOneIsReadAndARideIsNot() {
+        let second = 1 + 8 * Self.beat
+        let both = Self.read(
+            { at in Self.ringing(at) { Self.crash($0 - second + 1) } }, seconds: 9)
+        #expect(both.reading.crashes == 2)
+        #expect(both.reading.struckOver > 0.2)
+        // A ride's ping: the highs ring on for most of a second, the mids barely rise.
+        func ride(_ seconds: Double) -> LiveFeatures {
+            let since = Float(seconds.truncatingRemainder(dividingBy: Self.beat))
+            return Self.features(mid: 0.35, high: 0.3 + 0.35 * exp(-since / 0.8))
+        }
+        for over in [Self.hats, Self.snare, ride] {
+            let read = Self.read({ Self.ringing($0, over: over) }, seconds: 7)
+            #expect(read.reading.crashes == 1)
+            let ring = read.crash.drop { $0 == 0 }
+            #expect(zip(ring, ring.dropFirst()).allSatisfy { $1 <= $0 })
+        }
+    }
+
+    /// A crash on a section's first beat, struck a bar after one that still rings, lets the body
+    /// out as an arrival does, with less light than the first had.
+    @Test(.largeStack) func aCrashOverARingingOneStillOpensTheSection() {
+        let at = 32 * SongPlanTests.beat
+        let map = SongPlanTests.map(
+            duration: 60,
+            [
+                SongPlanTests.Part(start: 0, kind: .main, intensity: 0.8),
+                SongPlanTests.Part(start: at, kind: .main, intensity: 0.8),
+            ])
+        var director = Director(seed: 3)
+        director.useMap(map)
+        var base = TuningValues()
+        base[.answerBudget] = 0
+        let bar = 4 * SongPlanTests.beat
+        var lights: [Float] = []
+        for index in 0..<Int((at + 0.8) * 60) {
+            let seconds = Double(index) / 60
+            _ = director.step(
+                features: Self.ringing(seconds - at + bar + 1) {
+                    Self.ringing($0 - bar) { _ in Self.features() }
+                },
+                occupancy: nil, dt: Self.dt, base: base, position: seconds)
+            var direction = Direction(base: TuningValues())
+            let still = direction.light
+            director.crashAnswer.apply(to: &direction)
+            lights.append(direction.light / still - 1)
+        }
+        #expect(director.crashAnswer.reading.crashes == 2)
+        #expect(director.crashAnswer.arrival > 0.95)
+        let struck = Int(at * 60)
+        let (first, second) = (lights[..<struck].max()!, lights[struck...].max()!)
+        #expect(second > 0 && second < 0.8 * first, "\(second) after \(first)")
+    }
+
     /// The highs climbing over 3 s read as a swell, which eases out once they hold.
     @Test func aClimbOfTheHighsIsASwell() {
         let read = Self.read(Self.swell, seconds: 8)

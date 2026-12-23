@@ -77,3 +77,17 @@ number, and the throw gives each particle its strength by its own number and pla
 far out it is. The build's rise pulls the outer ones in the harder, the opposite; the escaping
 strands take the outer ones alone but are a look's slow showing, not an answer. It needs the
 throw's free lane (`FlockUniforms.release.z`) and a line in `releaseThrow`.
+
+## Amendment, 2026-12-22: a crash while an earlier one rings (plan entry 18)
+
+A ringing crash hid the next for up to 8 s, so one in the bar before a section hid the section's
+own. The highs' level under the hits is now followed while a crash rings, and an onset 0.12 over
+it is judged as at rest: mids too, and 0.6 of its rise still held at 0.35 s, with the peak at
+least 0.7 of the ringing crash's rise. A ride's hits leave the level so high that the next barely
+rises, or have fallen back by 0.35 s; a hat raises no mids. A section's own crash then marks the
+arrival as any does.
+
+So a run of crashes is no run of flashes, a crash over another takes half its light and white, or
+as much as the ringing one still had, and its release whole; Answer Budget still sizes both. A
+crash's level now only falls until another is judged: before, each hat or snare over it lifted
+the light again. The 0.12, the 0.7 and the half are guesses.
