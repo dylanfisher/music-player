@@ -126,6 +126,8 @@ import simd
     /// `Director.leadHue`).
     @Test func theRiffsHueReachesTheRenderer() throws {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1_000)
+        // Answer Budget slows the hue in calm music before a peak (`QuietBuild`), as this reads.
+        renderer.tuning[.answerBudget] = 0
         let figure: [Float] = [60, 62, 64, 65, 67, 69, 71, 72]
         let fps = 30.0
         var u = renderer.makeUniforms(
