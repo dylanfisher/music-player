@@ -124,12 +124,12 @@ extension Director {
     }
 
     /// The base hue through the lead voice, from `direction`'s wandered hue and colorist's
-    /// frame, at the panel's Lead voice in `base`.
+    /// frame, at the panel's Lead voice in `base`; slower in a slow build (`QuietBuild`).
     mutating func leadHue(_ direction: Direction, base: TuningValues, dt: Float) -> Float {
         let color = direction.color
         let (pianoHue, melodyHue, keyHue) = (piano.hue, melody.hue, keyHue(color, base: base))
         let riffHue = riffSteps.key.map(PitchMap.hue(ofKey:))
-        return hueLead.step(
+        let led = hueLead.step(
             wandered: direction.baseHue, color: color, voice: leadVoice,
             target: { driver in
                 switch driver {
@@ -141,5 +141,6 @@ extension Director {
                 case .layers, .motif, .sweep, .accents, .surge: nil
                 }
             }, strength: base.float(.leadVoice), reach: leadChannels.register.hueReach, dt: dt)
+        return answerBudget.quiet.followed(led, dt: dt)
     }
 }

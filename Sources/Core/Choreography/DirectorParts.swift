@@ -207,7 +207,8 @@ extension Director {
                 isIdle: isIdle, blocked: holdsCadence(direction) || holdsLook, dt: dt,
                 phraseDownbeat: phrase, hardForm: leansHard(base)),
             chance: macro.isActive || looks.auditioned
-                ? 0 : orchestrator.current(base: base).fieldTakeovers,
+                ? 0
+                : orchestrator.current(base: base).fieldTakeovers * answerBudget.quiet.rare,
             excitement: base.float(.fieldExcitement))
         if let text = excited.note { note(text) }
         direction.field = excited.frame

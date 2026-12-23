@@ -1383,6 +1383,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      Built, 2026-12-22: `rebuild` makes `packed` again and keeps it on a failure
      (`LeanSteerTests.aRaisedFlockIsPackedWhole`). Left: the journal's counts at 4M read again.
    - **Quiet buildups held down** (Alphawave 0:46, Breathe 2:05).
+     Built: 2026-12-22, `QuietBuild` under Answer Budget (ADR 0482's amendment); unjudged on the
+     owner's tracks.
    - **The drums' entrance missed** (Around The World 0:34; entry 4k).
    - **The flash's chain shorter, and finer than a cell** (Windowlicker 4:32; entry 4).
    - **The web of walls again** (Around The World 0:14; entry 8, ADR 0470).

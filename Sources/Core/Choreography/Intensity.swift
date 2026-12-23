@@ -264,6 +264,9 @@ struct Intensity {
     /// part sits at the bottom of its track's range and still reads loud here.
     var loudness: Float { IntensityMix.absolute(mix) }
 
+    /// How far the 3 s mix is under the most the track reaches by its map, 0 with none.
+    var climb: Float { max((mapRange?.highest ?? mix) - mix, 0) }
+
     private var heardSpan: Float? { highest.flatMap { high in lowest.map { high - $0 } } }
 
     /// The swell on this track's own measure, not easing from the last track's, or nil before

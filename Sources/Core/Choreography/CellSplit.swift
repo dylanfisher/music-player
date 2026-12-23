@@ -134,6 +134,8 @@ package struct CellSplit {
         /// The body's long axis.
         var axis: SIMD3<Float>
         var lever: Float
+        /// What the chance is multiplied by.
+        var rare: Float = 1
     }
 
     /// How well the part suits a split: played soft, repeating, and in a long mingle.
@@ -164,7 +166,10 @@ package struct CellSplit {
                 ^ (UInt32(truncatingIfNeeded: moment.changes) &* 0x9E37_79B9))
         let roll = random.next()
         guard moment.lever > 0, moment.body > 0 else { return nil }
-        guard always || roll < chance(suit: moment.suit, lever: moment.lever) * moment.body
+        guard
+            always
+                || roll < chance(suit: moment.suit, lever: moment.lever) * moment.body
+                    * moment.rare
         else { return nil }
         let reach = 1 + barsReach * (2 * random.next() - 1)
         let bars = within(paceBars, min(max(moment.pace, 0), 1)) * reach
@@ -315,7 +320,7 @@ extension Director {
                     sectionSeconds: section.map { Float($0.endSeconds - $0.startSeconds) } ?? 0,
                     mingleSeconds: mingleState?.length ?? 0),
                 pace: shown.pace, beat: clock.beatSeconds, axis: direction.body.outline.axis,
-                lever: base.float(.cellSplit)),
+                lever: base.float(.cellSplit), rare: answerBudget.quiet.rare),
             dt: dt)
         cellSplit.sort(swimming: direction.swimmers.share)
         if let draw = cellSplit.draw, draw.seed != before {

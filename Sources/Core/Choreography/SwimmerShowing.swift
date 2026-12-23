@@ -61,9 +61,10 @@ struct SwimmerShowing {
 
     /// Follows the director: a new seed starts the stream over and leaves what is shown to
     /// ease on; a new count of changes of look draws again and eases from what is shown over
-    /// `easeBars` of a beat `beat` long; the ease steps by `dt`.
+    /// `easeBars` of a beat `beat` long; the ease steps by `dt`. `rare` scales the chance.
     mutating func step(
-        changes: Int, seed: UInt32, suit: Float, lever: Float, beat: Float, dt: Float
+        changes: Int, seed: UInt32, suit: Float, lever: Float, rare: Float = 1, beat: Float,
+        dt: Float
     ) {
         self.lever = min(max(lever, 0), 1)
         if seed != self.seed {
@@ -76,7 +77,7 @@ struct SwimmerShowing {
             // music at that showing alone.
             let roll = random.next()
             let x = random.next()
-            drawn = roll < Self.chance(suit: suit, lever: lever)
+            drawn = roll < Self.chance(suit: suit, lever: lever) * rare
             depth = Self.depths.lowerBound + (Self.depths.upperBound - Self.depths.lowerBound) * x
             (from, elapsed) = (shown, 0)
             seconds = max(Self.easeBars * Float(Director.barBeats) * beat, Self.leastSeconds)
@@ -128,8 +129,9 @@ extension Director {
             suit: SwimmerShowing.suit(
                 calm: shown.calm, pace: shown.pace,
                 partHardness: part.hardness(of: shown.hardness)),
-            lever: lever, beat: clock.beatSeconds, dt: dt)
-        let awake = 1 - sleep.depth
+            lever: lever, rare: answerBudget.quiet.rare, beat: clock.beatSeconds, dt: dt)
+        // A slow build lets a showing go as a rest does.
+        let awake = (1 - sleep.depth) * (1 - answerBudget.quiet.hold)
         swimmerShowing.apply(
             to: &direction.swimmers, &direction.body, awake: awake,
             released: max(direction.cellSplit.released, direction.cannon.released)

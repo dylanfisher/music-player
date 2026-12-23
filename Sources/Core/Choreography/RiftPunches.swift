@@ -50,6 +50,10 @@ package struct RiftPunches {
     static let widen: Float = 1.5
     /// The most rifts drifting at once, so a quick punch always finds a slot that has closed.
     static let mostDrifting = 2
+    /// In a whole hold (`QuietBuild`): the bars from one rift to the next, a note between them
+    /// keeping its light alone, and the share of its push and length a rift gives up.
+    static let quietBars: Float = 2
+    static let quietCut: Float = 0.6
     /// The stream's own salt, so drawing it moves no other pick.
     static let salt: UInt32 = 0x0499_A1F7
 
@@ -106,13 +110,16 @@ package struct RiftPunches {
     private var trackSeed: UInt32?
     private var strikes: Int?
     private var sinceNote = Float.infinity
+    private var sinceRift = Float.infinity
     private var last: Int?
 
     /// Steps `dt`: `strikes` is the piano's count of notes struck, and `light` the newest
     /// note's light where it is a glint or a punch, 0 where its answer is another; `lever`
-    /// is Rift Punches, `bar` a bar's seconds and `seed` the track's.
+    /// is Rift Punches, `bar` a bar's seconds, `seed` the track's and `quiet` how far a slow
+    /// build is held.
     mutating func step(
-        strikes: Int, light: Float, lever: Float, bar: Float, seed: UInt32, dt: Float
+        strikes: Int, light: Float, lever: Float, bar: Float, seed: UInt32, quiet: Float = 0,
+        dt: Float
     ) {
         if seed != trackSeed {
             random = SeededRandom(seed: seed ^ Self.salt)
@@ -122,14 +129,18 @@ package struct RiftPunches {
         frame.edge = nil
         for index in frame.rifts.indices { advance(index, lever: lever, dt: dt) }
         sinceNote += dt
+        sinceRift += dt
         let struck = self.strikes != nil && strikes != self.strikes
         self.strikes = strikes
         guard struck, light > 0 else { return }
-        let size = 0.5 + 0.5 * min(light, 1)
+        let joins = last != nil && sinceNote < Self.runSeconds
+        if quiet > 0, !joins, sinceRift < quiet * Self.quietBars * bar { return }
+        let size = (0.5 + 0.5 * min(light, 1)) * (1 - Self.quietCut * quiet)
         if let last, sinceNote < Self.runSeconds {
             frame.rifts[last].size = max(frame.rifts[last].size, size)
         } else {
-            open(size: size, gap: sinceNote, bar: bar)
+            open(size: size, gap: sinceNote, bar: bar, quiet: quiet)
+            sinceRift = 0
         }
         sinceNote = 0
         advance(last!, lever: lever, dt: 0)
@@ -138,8 +149,8 @@ package struct RiftPunches {
     }
 
     /// A new rift of `size` after a gap of `gap` seconds since the last note, in the slot
-    /// pushing least.
-    private mutating func open(size: Float, gap: Float, bar: Float) {
+    /// pushing least; shorter, and seldom drifting, as far as it is `quiet`.
+    private mutating func open(size: Float, gap: Float, bar: Float, quiet: Float) {
         func drawn(_ range: ClosedRange<Float>) -> Float {
             range.lowerBound + (range.upperBound - range.lowerBound) * random.next()
         }
@@ -158,7 +169,7 @@ package struct RiftPunches {
         let way = 2 * Float.pi * random.next()
         rift.axis = simd_normalize(
             SIMD3(cos(way), sin(way), Self.axisDepth * (2 * random.next() - 1)))
-        rift.length = drawn(Self.halfLengths)
+        rift.length = drawn(Self.halfLengths) * (1 - Self.quietCut * quiet)
         let side = simd_cross(
             rift.axis,
             simd_normalize(SIMD3(random.next(), random.next(), random.next()) - 0.5 + 1e-3))
@@ -176,7 +187,7 @@ package struct RiftPunches {
             Self.driftChances.lowerBound
             + (Self.driftChances.upperBound - Self.driftChances.lowerBound) * slow
         let drifting = frame.rifts.filter { $0.driftSeconds > 0 && $0.strength > 0 }.count
-        if random.next() < chance && drifting < Self.mostDrifting {
+        if random.next() < chance * (1 - quiet) && drifting < Self.mostDrifting {
             rift.driftSeconds = drawn(Self.driftBars) * bar
             rift.driftShare = drawn(Self.driftShares)
         }
@@ -224,7 +235,8 @@ extension Director {
         let punches = kind == .glint || kind == .punch
         rifts.step(
             strikes: piano.strikeCount, light: punches ? direction.glints[2] : 0, lever: lever,
-            bar: Float(Director.barBeats) * clock.beatSeconds, seed: trackSeed, dt: dt)
+            bar: Float(Director.barBeats) * clock.beatSeconds, seed: trackSeed,
+            quiet: answerBudget.quiet.hold, dt: dt)
         direction.riftPunches = rifts.frame
     }
 }

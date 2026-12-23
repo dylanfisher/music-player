@@ -95,6 +95,8 @@ package struct HardForms {
         var kick: Float
         var barSeconds: Float
         var lever: Float
+        /// What the chance is multiplied by.
+        var rare: Float = 1
     }
 
     private(set) var frame = Frame()
@@ -137,7 +139,8 @@ package struct HardForms {
         var random = SeededRandom(
             seed: moment.seed ^ salt ^ (UInt32(truncatingIfNeeded: count) &* 0x9E37_79B9))
         let roll = random.next()
-        guard moment.lever > 0, always || roll < chance(suit: moment.suit, lever: moment.lever)
+        guard moment.lever > 0,
+            always || roll < chance(suit: moment.suit, lever: moment.lever) * moment.rare
         else { return nil }
         var made = Draw()
         made.rise = within(rises, random.next())
@@ -251,7 +254,7 @@ extension Director {
                     calm: shown.calm),
                 opens: free > 0.95 && !holdsCadence(direction) && !isIdle,
                 free: free, drops: direction.burst > 0, kick: direction.kickWave,
-                barSeconds: bar, lever: base.float(.hardForms)),
+                barSeconds: bar, lever: base.float(.hardForms), rare: answerBudget.quiet.rare),
             dt: dt)
         if before == nil, let draw = hardForms.draw {
             note("hard forms: \(draw.faces.count) faces over \(Int(draw.stand)) bars")

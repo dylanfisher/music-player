@@ -62,6 +62,21 @@ without it takes the lead (Plastikman's claps), and a tom's or clap's throw in t
 place, which takes the toms' and claps' share through its lever, is no longer scaled again by
 the snare's (a clap read 0.09 of itself). Unjudged on the owner's tracks.
 
+2026-12-22, round 10 (plan entry 4r): a slow build had too much going on (Alphawave 0:46,
+Breathe 2:05). The marker is what the budget holds back, so its 0.22 at an intensity of 0.55 was
+a budget nearly open, not one near its floor; and it eased only answers to hits. `QuietBuild`
+holds the rest until the track's first peak: with the map, the first 2 bars whose intensity
+averages 0.65, while the live reading is low and the mix at least 0.1 to 0.2 under the most the
+track reaches, so round 9's compressed tracks aren't held; with none, in calm music in the
+track's first 2 to 3 minutes. At its whole the swimmers keep a quarter of their share, a rift
+opens every 2 bars at 0.4 of its size, and no takeover, macro-event, cannon, hard form, split or
+swimmer showing starts. It closes over about a bar, opens over 2 as the music does, and goes
+within a beat at the peak. Until the peak the budget's energy is the live reading where that is
+lower than the map's, and after it leans there where the map's is 0.25 to 0.45 higher. The
+colour's movement is the lead voice's: on a generated melodic build the hue went 8.9 times round
+the wheel in 100 s, the same with no phrase jumps, wander or turn, so the hold follows the final
+hue over 6 s (rule 13's hue tests run at Answer Budget 0). The numbers are guesses. Escape strands and tracers aren't held.
+
 ## Alternatives considered
 
 - **Lower defaults** — rejected: the owner wants every lever at 1; the cure is the director's.

@@ -121,6 +121,8 @@ package struct Cannon {
         var drops: Bool
         var barSeconds: Float
         var lever: Float
+        /// What the chance is multiplied by.
+        var rare: Float = 1
     }
 
     private(set) var frame = Frame()
@@ -156,7 +158,8 @@ package struct Cannon {
             seed: moment.seed ^ salt
                 ^ (UInt32(truncatingIfNeeded: moment.changes) &* 0x9E37_79B9))
         let roll = random.next()
-        guard moment.lever > 0, always || roll < chance(suit: moment.suit, lever: moment.lever)
+        guard moment.lever > 0,
+            always || roll < chance(suit: moment.suit, lever: moment.lever) * moment.rare
         else { return nil }
         var made = Draw()
         made.shaft = within(shafts, random.next())
@@ -247,13 +250,15 @@ extension Director {
         cannon.step(
             Cannon.Moment(
                 isRings: looks.look.formation == .rings, rings: direction.look.shape.rings,
-                free: (1 - min(heldShare(direction), 1)) * (1 - sleep.depth),
+                free: (1 - min(heldShare(direction), 1)) * (1 - sleep.depth)
+                    * (1 - answerBudget.quiet.hold),
                 above: LookShape.of(looks.look).above, changes: looks.changes, seed: trackSeed,
                 suit: Cannon.suit(
                     partHardness: part.hardness(of: shown.hardness), pace: shown.pace),
                 bass: level(Orbs.groups[0]), lead: level(Orbs.groups[1]),
                 kick: direction.kickWave, drops: direction.burst > 0,
-                barSeconds: Float(Self.barBeats) * clock.beatSeconds, lever: base.float(.cannon)),
+                barSeconds: Float(Self.barBeats) * clock.beatSeconds, lever: base.float(.cannon),
+                rare: answerBudget.quiet.rare),
             dt: dt)
         if before == nil, let draw = cannon.draw {
             note(

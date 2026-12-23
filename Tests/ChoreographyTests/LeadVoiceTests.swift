@@ -276,6 +276,8 @@ import Testing
             director.startTrack(nil, seed: seed)
             var base = TuningValues()
             base[.leadVoice] = strength
+            // Answer Budget slows the hue in quiet music before a peak (`QuietBuild`).
+            base[.answerBudget] = 0
             var hues: [Float] = []
             Self.play(
                 &director, to: seconds, base: base, heard: { Self.sung($0) },
@@ -630,6 +632,9 @@ import Testing
             ),
             (Self.wandering, [0.51866144, 0.08421589, 0.25427258, 560.08466, 915.57086, 48463.35]),
         ]
+        // Recorded before Answer Budget slowed the hue in quiet music (`QuietBuild`).
+        var base = TuningValues.trackOnly
+        base[.answerBudget] = 0
         for (source, recorded) in cases {
             var director = Director(seed: 3)
             var shaping = AudioShaping()
@@ -642,7 +647,7 @@ import Testing
                 directions.append(
                     director.step(
                         features: features, occupancy: nil, dt: Float(1 / fps),
-                        base: .trackOnly))
+                        base: base))
                 #expect(silent.allSatisfy { director.leadVoice.reports[$0] == 0 })
             }
             let hues = stride(from: 300, to: directions.count, by: 300).map {

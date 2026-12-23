@@ -17,7 +17,7 @@ import Foundation
 /// part whose drums sound reads as driven however flat the track's range leaves its energy, and
 /// where the drums are the most present thing the lead's own flash keeps its light (round 9,
 /// ADR 0482). Shares ease over about a beat, rising in a quarter of one, and the restraint over
-/// 1.5 s.
+/// 1.5 s. A slow build before the track's first peak is held further (`QuietBuild`).
 /// Answer Budget scales the restraint: at 0 every share is 1 and each answer is as before,
 /// bit for bit. Values in, values out.
 struct AnswerBudget {
@@ -67,6 +67,8 @@ struct AnswerBudget {
     /// How far the drums are the part's most present thing, eased like the restraint: the
     /// share of its held-back light the lead drum's flash keeps.
     private(set) var drumsLead: Float = 0
+    /// The hold of a slow build on what isn't an answer to a hit.
+    var quiet = QuietBuild()
     private var since = [Float](repeating: .infinity, count: Answer.allCases.count)
     private var section: Int?
 
@@ -212,10 +214,13 @@ extension Director {
                 plan?.kick.returns(after: at, within: Double(clock.beatSeconds)) == true
             } == true
         let section = position.flatMap { position in plan.map { $0.map.section(at: position) } }
+        let quiet = answerBudget.quiet
         answerBudget.step(
-            energy: part.energy, wants: wants, section: section, lever: base.float(.answerBudget),
+            energy: quiet.energy(
+                part.energy, live: intensity.value, isMapped: position != nil), wants: wants,
+            section: section, lever: base.float(.answerBudget),
             beat: clock.beatSeconds, dt: dt, returns: direction.burst > 0,
-            loudness: part.drums
+            loudness: (1 - quiet.hold) * part.drums
                 * PartReading.loudness(plan: plan, position: position, live: intensity.loudness),
             drumsLead: PartReading.drumsLead(plan: plan, position: position),
             leads: heardSnare.barrage.isRunning ? .snare : kickReturns ? .kick : nil,

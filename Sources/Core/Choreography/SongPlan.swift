@@ -131,6 +131,8 @@ package struct SongPlan {
     let kick: KickPattern
     /// The bar the track's densest break reaches its top on (`BreakIntensity.peak`, ADR 0504).
     let breakPeak: Double?
+    /// When the track first peaks (`QuietBuild.firstPeak`, ADR 0482), nil for one that doesn't.
+    let firstPeak: Double?
     /// How strongly each reading with a course stands in each section (`CourseLeads`, ADR
     /// 0504), nil for a map with none.
     let courseLeads: [[Float?]]?
@@ -234,6 +236,7 @@ package struct SongPlan {
         kick = KickPattern(map: map)
         courseLeads = CourseLeads.strengths(in: map)
         breakPeak = BreakIntensity.peak(in: map, events: events + score.fakes)
+        firstPeak = QuietBuild.firstPeak(in: map, events: events)
         partShifts = PartReading.shifts(in: map)
         let character = map.character
         traits = TrackCharacter.Traits(

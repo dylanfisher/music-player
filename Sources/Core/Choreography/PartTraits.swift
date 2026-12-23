@@ -92,10 +92,12 @@ extension PartReading {
 
 extension Director {
     /// Steps the part's traits (`PartTraits`) at the map's `position`, nil with none, and
-    /// gives the mix the director's behaviour reads.
+    /// gives the mix the director's behaviour reads. The hold of a slow build (`QuietBuild`)
+    /// steps with them.
     @inline(never) mutating func stepPart(
         at position: Double?, base: TuningValues, beat: Float, dt: Float
     ) -> TrackCharacter.Traits {
+        stepQuiet(at: position, base: base, beat: beat, dt: dt)
         let shift = position.flatMap { position in
             plan.flatMap { plan in
                 let index = plan.map.section(at: position)

@@ -633,7 +633,7 @@ package struct Director {
                 fieldActive: field.isActive, isIdle: isIdle, jumped: jumped, dt: dt,
                 phraseDownbeat: phrases != nil ? phrased : nil),
             chance: shown.calm >= LookDirector.calmLooks || holdsLook || looks.auditioned
-                ? 0 : orchestratedNow.macroEvents)
+                ? 0 : orchestratedNow.macroEvents * answerBudget.quiet.rare)
         if let text = gathered.note { note(text) }
         direction.macro = gathered.frame
         if gathered.frame.release > 0, direction.burst == 0 { burst(.macro) }
@@ -729,7 +729,7 @@ package struct Director {
             * (0.6 + 0.8 * (character.traits.pace * (1 - traits.calm) + traits.pace * traits.calm))
         driftRate += (rateTarget - driftRate) * SongCues.share(dt, Self.rateSeconds)
         driftSeconds += dt * driftRate
-        hueTurns += dt * driftRate / Self.hueTurnSeconds * hueLead.free
+        hueTurns += dt * driftRate / Self.hueTurnSeconds * hueLead.free * answerBudget.quiet.hueTurn
         hueTurns -= hueTurns.rounded(.down)
         let ease = SongCues.share(dt, 0.5 * beat)
         hueJump.step(ease)
