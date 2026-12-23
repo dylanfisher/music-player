@@ -46,4 +46,4 @@ same field round a middle of its own. It keeps its place in the flock's space as
 - Forms seen from inside are unchanged, and so is any frame with no composition.
 - Rings seen down their axis still read as a tube on music that isn't calm.
 - Every value is a guess from stills of generated music, unjudged in motion.
-- At 2M on an M5 Max the second mass and the uneven rings and lattice each add under 0.05 ms.
+- At 2M on an M5 Max the second mass and the uneven rings and lattice each add under about 0.06 ms.
