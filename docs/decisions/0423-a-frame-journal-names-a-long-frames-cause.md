@@ -83,6 +83,33 @@ with no name of anything played. Not covered: the lanes the passes after the ste
 their own (split, cannon, hard forms, form variety), and a loss within 5 s of another dump is
 in the file only if a later dump reaches it.
 
+Amended 2026-12-23, after the first full review found the lines one frame off:
+
+- **A frame's line is the whole frame.** It is recorded when the next frame starts, so its
+  interval runs from its own start and stands beside the CPU and the wait that filled it. What
+  happened during it, a map or a look, stands above it. Before, the interval was the time since
+  the frame before, and the cause of a long one was a line up.
+- **The CPU by part:** the live analysis, the director's step, the uniforms and the encoding, and
+  the rest; then the wait, what main posted (`inputs`, a map or its layers among it) and the idle
+  time until the next tick. They add up to the interval.
+- **When the screen had it.** `addPresentedHandler` gives each drawable's `presentedTime`, which
+  "returns 0 if a frame has not been presented or has been skipped" (`MTLDrawable.h`); it is kept
+  by `drawableID` in `GPUTimes` and taken under the lock the GPU's sample already takes. A line
+  says when its frame was shown, from its start, how long the one before had been up, and
+  whether the screen skipped it.
+- **The dump waits 0.1 s** after the long frame, so the frames then in flight have reached the
+  screen and those that caught up are in it. Frames that stop write it at once.
+- **The heading** has the look, the look it eases from, the refresh rate, the slowest an
+  adaptive display goes, and whether the window fills the screen.
+- **Fewer lines.** Frames within 0.25 s of the long one, after it, or long themselves have a line
+  each. The rest share one a second at most, broken by each event: mean and worst of each time,
+  how many were late (over 1.5 refreshes) and how many the screen skipped. What they drew with
+  is printed when it changes. A dump of 3 s was about 40 KB and is about 9. The file isn't
+  rewritten: its older dumps keep the old lines.
+
+The frames' thread stores one entry a frame, as before. It makes one block more, which Metal
+needs to call back.
+
 ## Consequences
 
 The next time the owner sees a stall, the cause is in the file without a snapshot or a
@@ -92,5 +119,5 @@ or the system (a long drawable wait with short frames).
 
 `FrameJournalTests` covers the ring, the trigger at 3 intervals, the rate limit, the dump's
 reach and wording, and the file only growing; each test fails under a named mutation (no rate
-limit, a trigger at one interval, a dump of the whole ring, a file opened to truncate). The
-feeding in `FlockFrames` has no test of its own.
+limit, a trigger at one interval, a dump of the whole ring, a file opened to truncate).
+`FlockFramesTests` holds a frame's drawable back 60 ms and reads the wait on the long line.

@@ -146,6 +146,7 @@ final class FlockRenderer {
     /// The swarm's waves, slime and species (ADR 0259), made when first wanted.
     let swarmGrid: SwarmGrid
     private(set) var packed: MTLBuffer  // `PackedFlock`'s list
+    var directorSeconds = 0.0  // The last frame's director's CPU time, for the journal.
     /// `atlas` as a 3D texture, which the steer pass reads with a cell's slices close in
     /// memory, where the atlas lays them a tile apart.
     private let grid: MTLTexture
@@ -995,5 +996,4 @@ final class FlockRenderer {
         scene = device.makeTexture(descriptor: descriptor)
         return scene
     }
-
 }

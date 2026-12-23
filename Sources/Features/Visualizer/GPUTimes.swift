@@ -1,7 +1,8 @@
 import Foundation
 
 /// The GPU time of the last frame, which a command buffer's completion handler records on a
-/// Metal thread and the tuning panel reads on the main one, and how many frames are on the GPU.
+/// Metal thread and the tuning panel reads on the main one, how many frames are on the GPU, and
+/// when the screen showed the last few, until the frames take it.
 /// `lock` guards its state, so it's safe to share.
 final class GPUTimes: @unchecked Sendable {
     /// A frame's GPU span, from its start to its end; the part of it after the frame before
@@ -13,8 +14,18 @@ final class GPUTimes: @unchecked Sendable {
         var at: Double
     }
 
+    /// When the screen showed a drawable, by its ID; 0 when it skipped it, as `presentedTime`.
+    typealias Presented = (drawable: Int, at: Double)
+    /// More than the drawables a layer has, so none is lost between two frames.
+    static let mostPresented = 16
+
     private let lock = NSLock()
     private var last: Sample?
+    private var presented: [Presented] = {
+        var made: [Presented] = []
+        made.reserveCapacity(mostPresented)
+        return made
+    }()
     private var lastEnd: Double?
     private var inFlight = 0
     private var failure: String?
@@ -45,6 +56,26 @@ final class GPUTimes: @unchecked Sendable {
         lock.withLock {
             defer { failure = nil }
             return failure
+        }
+    }
+
+    /// Notes when the screen showed `drawable`, or 0 when it skipped it; `sample(presented:)`
+    /// takes it.
+    func presented(_ drawable: Int, at time: Double) {
+        lock.withLock {
+            if presented.count < Self.mostPresented { presented.append((drawable, time)) }
+        }
+    }
+
+    /// The last frame's times, and in place of what `heard` held, the drawables the screen
+    /// showed since the last call: one lock for both, and no allocation in an array with room
+    /// for `mostPresented`.
+    func sample(presented heard: inout [Presented]) -> Sample? {
+        heard.removeAll(keepingCapacity: true)
+        return lock.withLock {
+            heard.append(contentsOf: presented)
+            presented.removeAll(keepingCapacity: true)
+            return last
         }
     }
 

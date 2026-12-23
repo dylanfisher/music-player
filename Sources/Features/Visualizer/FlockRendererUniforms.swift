@@ -1,6 +1,7 @@
 import Analysis
 import Choreography
 import Metal
+import QuartzCore
 import simd
 
 /// The uniforms of a frame: the director's step, the orbs, the events and the camera, turned
@@ -89,7 +90,10 @@ extension FlockRenderer {
         _ heard: LiveFeatures, dt: Float, headroom: Float, width: Int, height: Int
     ) -> FlockUniforms {
         var base = tuning
+        directorSeconds = 0
         if base.isOn(.director) {
+            let start = CACurrentMediaTime()
+            defer { directorSeconds = CACurrentMediaTime() - start }
             // Switched on, it starts over: what it kept from before would resume a stale clock,
             // cues and onsets, and its values would jump.
             // It hears of the track again, or the genre's prior and the seed would be lost

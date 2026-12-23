@@ -126,7 +126,9 @@ import Testing
         let asks = [[], ["level"], ["level"], [], ["bands"]].map { watch.onset($0) }
         #expect(asks == [nil, .notFinite(["level"]), nil, nil, .notFinite(["bands"])])
         let event = try #require(asks[1])
-        let text = FrameJournal.text([.init(time: 1, entry: .event(event))], end: 1)
+        let text = FrameJournal.text(
+            FrameJournal.Dump(entries: [.init(time: 1, entry: .event(event))], end: 1),
+            refresh: 1.0 / 60)
         #expect(text.contains("no finite number for level"))
     }
 }

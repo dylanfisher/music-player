@@ -96,6 +96,7 @@ final class VisualizerView: MTKView {
     private var sentHeadroom: CGFloat?
     private var sentFramesPerSecond: Int?
     private var sentPanelShown: Bool?
+    private var sentFullScreen: Bool?
     /// Called after each frame main hears of, for the panel's readouts.
     var frameDrawn: (Double) -> Void = { _ in }
     /// The T key.
@@ -507,6 +508,8 @@ final class VisualizerView: MTKView {
             }
             headroom = screen.maximumExtendedDynamicRangeColorComponentValue
         }
+        // The next frame's report sends the display again.
+        sentFullScreen = nil
         let restarted = ticks.displaysChanged(woke: woke, refreshed: refreshed)
         loop.post(.screen(restarted: restarted))
         loop.flush()
@@ -549,6 +552,18 @@ final class VisualizerView: MTKView {
         if preferredFramesPerSecond != sentFramesPerSecond {
             sentFramesPerSecond = preferredFramesPerSecond
             loop.post(.framesPerSecond(preferredFramesPerSecond))
+        }
+        if let window, let screen = window.screen {
+            let filled = window.styleMask.contains(.fullScreen)
+            if filled != sentFullScreen {
+                sentFullScreen = filled
+                loop.post(
+                    .display(
+                        FrameDisplay(
+                            refresh: screen.minimumRefreshInterval,
+                            longest: screen.maximumRefreshInterval,
+                            granularity: screen.displayUpdateGranularity, isFullScreen: filled)))
+            }
         }
         let shown = panelShown()
         if shown != sentPanelShown {

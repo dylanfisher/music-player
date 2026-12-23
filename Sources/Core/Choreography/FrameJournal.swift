@@ -5,23 +5,47 @@ private let logger = moduleLogger()
 
 /// The last seconds of the visualizer's frames and what happened between them (ADR 0423), in a
 /// ring that never grows, so a frame costs one store. A frame whose interval is longer than
-/// `longIntervals` of the screen's asks for a dump of the last `dumpSeconds`, at most once each
-/// `dumpEverySeconds`, which names what came before it: a look change, a map that took long to
+/// `longIntervals` of the screen's asks for a dump of the `dumpSeconds` before it and the
+/// `followSeconds` after, at most once each `dumpEverySeconds`, which names what came before it: a look change, a map that took long to
 /// take, a screen change that restarted the link, a thinning step, a rebuild, a tile list that
 /// grew, a capture, a steer kernel that became ready or failed.
 package struct FrameJournal: Sendable {
-    /// What a frame did: the seconds since the frame before, its CPU time from its start to its
-    /// commit, its wait for a drawable, the GPU's span of the last frame it reported and the
-    /// part of it after the frame before had ended (its own), each nil before one, how many
-    /// frames were on the GPU when it was committed, itself among them, nil if it wasn't, and
-    /// what it drew with.
+    /// A frame's CPU time by what took it, in seconds, its wait for a drawable in none: the
+    /// live analysis, the director's step, the uniforms and the encoding, and the rest.
+    package struct CPU: Equatable, Sendable {
+        package var analysis = 0.0
+        package var director = 0.0
+        package var encoding = 0.0
+        package var rest = 0.0
+        package var total: Double { analysis + director + encoding + rest }
+
+        package init(
+            analysis: Double = 0, director: Double = 0, encoding: Double = 0, rest: Double = 0
+        ) {
+            (self.analysis, self.director) = (analysis, director)
+            (self.encoding, self.rest) = (encoding, rest)
+        }
+    }
+
+    /// What a frame did, whole: the seconds from its start to the next frame's, and the CPU time
+    /// and the wait for a drawable that filled them, so a long frame's cause is on its own line.
     package struct Frame: Equatable, Sendable {
         package var interval: Double
-        package var cpu: Double
+        package var cpu: CPU
         package var drawableWait: Double
+        /// What main posted taken after the frame, a map or its layers among it.
+        package var inputs: Double
+        /// The GPU's span of the last frame it had reported, and the part of it after the frame
+        /// before had ended (its own), each nil before one.
         package var gpu: Double?
         package var gpuOwn: Double?
+        /// How many frames were on the GPU when it was committed, itself among them, nil if it
+        /// wasn't.
         package var inFlight: Int?
+        /// Its drawable's ID, nil if it took none, and when that reached the screen, on the
+        /// frames' clock: nil until Metal says, 0 if it was skipped, as `presentedTime` is.
+        package var drawable: Int?
+        package var presented: Double?
         package var thinning: Int
         package var particles: Int
         package var headroom: Float
@@ -29,11 +53,13 @@ package struct FrameJournal: Sendable {
         package var look: Int
 
         package init(
-            interval: Double, cpu: Double, drawableWait: Double, gpu: Double?, gpuOwn: Double?,
-            inFlight: Int?, thinning: Int, particles: Int, headroom: Float, look: Int
+            interval: Double, cpu: CPU, drawableWait: Double, inputs: Double = 0, gpu: Double?,
+            gpuOwn: Double?, inFlight: Int?, drawable: Int? = nil, thinning: Int, particles: Int,
+            headroom: Float, look: Int
         ) {
             (self.interval, self.cpu, self.drawableWait) = (interval, cpu, drawableWait)
-            (self.gpu, self.gpuOwn, self.inFlight) = (gpu, gpuOwn, inFlight)
+            (self.inputs, self.gpu, self.gpuOwn) = (inputs, gpu, gpuOwn)
+            (self.inFlight, self.drawable) = (inFlight, drawable)
             (self.thinning, self.particles) = (thinning, particles)
             (self.headroom, self.look) = (headroom, look)
         }
@@ -122,10 +148,17 @@ package struct FrameJournal: Sendable {
         case event(Event)
     }
 
-    /// An entry and when it happened, on the frames' clock.
+    /// An entry and when it happened, on the frames' clock: for a frame, when the next one
+    /// started, so what happened during it stands above its line.
     package struct Stamped: Equatable, Sendable {
         package var time: Double
         package var entry: Entry
+    }
+
+    /// The entries about the frame or the event at `end` that asked for them.
+    package struct Dump: Equatable, Sendable {
+        package var entries: [Stamped]
+        package var end: Double
     }
 
     /// About 5 s of frames at 120 a second, and the events between them.
@@ -133,12 +166,19 @@ package struct FrameJournal: Sendable {
     static let longIntervals = 3.0
     static let dumpSeconds = 3.0
     static let dumpEverySeconds = 5.0
+    /// How long a long frame's dump waits, for the screen to have shown the frames that were
+    /// in flight and for the frames that caught up.
+    static let followSeconds = 0.1
+    /// How many entries back a drawable's frame is looked for: far more than are in flight.
+    static let presentReach = 64
 
     private var ring = [Stamped](
         repeating: Stamped(time: 0, entry: .event(.capture)), count: capacity)
     private var next = 0
     private var count = 0
     private var lastDump = -Double.infinity
+    /// When the long frame whose dump waits ended.
+    private var waiting: Double?
     /// When each change `since` names last happened.
     private var changed: [String: Double] = [:]
     static let changes = [
@@ -151,25 +191,48 @@ package struct FrameJournal: Sendable {
         store(Stamped(time: time, entry: .event(event)))
     }
 
-    /// Records `frame`, ended at `time`, and returns the dump it asks for: nil unless its
-    /// interval is longer than `longIntervals` of `nominal` and no dump was made in the
-    /// `dumpEverySeconds` before.
-    package mutating func record(_ frame: Frame, at time: Double, nominal: Double) -> [Stamped]? {
+    /// Records `frame`, ended at `time`, and returns the dump of the long frame
+    /// `followSeconds` before, once: a frame asks for one when its interval is longer than
+    /// `longIntervals` of `nominal` and no dump was made in the `dumpEverySeconds` before.
+    package mutating func record(_ frame: Frame, at time: Double, nominal: Double) -> Dump? {
         store(Stamped(time: time, entry: .frame(frame)))
-        guard frame.interval > Self.longIntervals * nominal,
-            time - lastDump >= Self.dumpEverySeconds
-        else { return nil }
-        lastDump = time
-        return entries(since: time - Self.dumpSeconds)
+        if frame.interval > Self.longIntervals * nominal, time - lastDump >= Self.dumpEverySeconds {
+            lastDump = time
+            waiting = time
+        }
+        guard let waiting, time - waiting >= Self.followSeconds else { return nil }
+        return takeWaiting()
+    }
+
+    /// The dump that waits for the frames after a long one, now, for frames that stop; nil with
+    /// none waiting.
+    package mutating func takeWaiting() -> Dump? {
+        guard let end = waiting else { return nil }
+        waiting = nil
+        return Dump(entries: entries(since: end - Self.dumpSeconds), end: end)
     }
 
     /// Records `event` as one that asks for a dump, at `time`, and returns the dump of the last
     /// `dumpSeconds`: nil if one was made in the `dumpEverySeconds` before, as a long frame's.
-    package mutating func recordDumping(_ event: Event, at time: Double) -> [Stamped]? {
+    package mutating func recordDumping(_ event: Event, at time: Double) -> Dump? {
         store(Stamped(time: time, entry: .event(event)))
         guard time - lastDump >= Self.dumpEverySeconds else { return nil }
         lastDump = time
-        return entries(since: time - Self.dumpSeconds)
+        return Dump(entries: entries(since: time - Self.dumpSeconds), end: time)
+    }
+
+    /// Notes that the screen showed `drawable` at `time`, or skipped it, 0, on its frame, which
+    /// was recorded a few frames before.
+    package mutating func presented(_ drawable: Int, at time: Double) {
+        for back in 1...Self.presentReach where back <= count {
+            let index = (next - back + Self.capacity) % Self.capacity
+            guard case .frame(var frame) = ring[index].entry, frame.drawable == drawable else {
+                continue
+            }
+            frame.presented = time
+            ring[index].entry = .frame(frame)
+            return
+        }
     }
 
     /// The entries at or after `start`, oldest first.
@@ -205,66 +268,6 @@ package struct FrameJournal: Sendable {
         ring[next] = stamped
         next = (next + 1) % Self.capacity
         count = min(count + 1, Self.capacity)
-    }
-
-    /// `entries`, a dump ending at `end`, as lines: each entry's time before the end, a frame's
-    /// times in milliseconds and what it drew with, an event's name and values. A frame's CPU
-    /// time is printed less its drawable wait, which is beside it: the wait is the screen's or
-    /// the GPU's, not the frame's own work. Its GPU span is printed beside its own GPU time:
-    /// with frames overlapping, the span holds the wait behind the frame before.
-    package static func text(_ entries: [Stamped], end: Double) -> String {
-        entries.map { stamped in
-            let ago = String(format: "%7.3f s ", stamped.time - end)
-            switch stamped.entry {
-            case .frame(let f):
-                let ms = { (seconds: Double?) in
-                    seconds.map { String(format: "%.1f", $0 * 1000) } ?? "-"
-                }
-                return ago
-                    + String(
-                        format: "frame %.1f ms, own cpu %.1f, wait %.1f, gpu %@, own gpu %@, "
-                            + "in flight %@, thinning %d, %d particles, headroom %.2f, look %d",
-                        f.interval * 1000, (f.cpu - f.drawableWait) * 1000, f.drawableWait * 1000,
-                        ms(f.gpu), ms(f.gpuOwn), f.inFlight.map(String.init) ?? "-", f.thinning,
-                        f.particles, f.headroom, f.look)
-            case .event(let event):
-                return ago + description(event)
-            }
-        }.joined(separator: "\n")
-    }
-
-    private static func description(_ event: Event) -> String {
-        switch event {
-        case .look(let name): "the look changed to \(name)"
-        case .map(let seconds): String(format: "map taken in %.1f ms", seconds * 1000)
-        case .layers(let seconds): String(format: "layers taken in %.1f ms", seconds * 1000)
-        case .screen(let restarted): "screen changed, link \(restarted ? "restarted" : "kept")"
-        case .thinning(let from, let to): "thinning \(from) to \(to)"
-        case .rebuild(let particles): "rebuilt for \(particles) particles"
-        case .tiles(let entries): "tile lists grew to \(entries) entries"
-        case .capture: "capture"
-        case .kernels(let ready, let failed): "steer kernels: \(ready) ready, \(failed) failed"
-        case .emptyCount(let c):
-            "the density count read nothing: occupancy \(c.occupancy), lit "
-                + "\(c.lit.map { "\($0)" } ?? "-"), step \(c.step) s, kernel \(c.kernel), "
-                + "mingle \(c.mingle.map { "\($0)" } ?? "-"), \(c.particles) particles, "
-                + "thinning \(c.thinning), \(c.screenChanges) screen changes"
-        case .lost(let particles):
-            "\(particles) particles were no longer finite and were put back"
-        case .lostStep(let l):
-            "lost \(l.lost) of \(l.drawn) drawn, kernel \(l.kernel), occupancy "
-                + (l.occupancy.map { $0.isFinite ? "\($0)" : "not a number" } ?? "-")
-                + "; since the last: \(l.since); "
-                + (l.lanes.isEmpty
-                    ? "every lane of the last steps was finite"
-                    : "not finite: " + l.lanes.joined(separator: "; "))
-        case .track: "the track changed"
-        case .seek: "sought"
-        case .paused(let paused): paused ? "playback paused" : "playback resumed"
-        case .notFinite(let names):
-            "no finite number for \(names.joined(separator: ", ")): the last one was kept"
-        case .commandFailed(let text): "a command buffer failed: \(text)"
-        }
     }
 }
 
@@ -340,17 +343,17 @@ package struct FrameLog: Sendable {
                 fileName, isDirectory: false))
     }
 
-    /// Writes the dump `entries`, ending at the long frame at `end`, taken at `taken`, then
-    /// calls `done` with what went wrong, if anything, on the queue.
+    /// Writes `dump`, of a frame that ended at `taken`, under `heading`, then calls `done` with
+    /// what went wrong, if anything, on the queue.
     package func dump(
-        _ entries: [FrameJournal.Stamped], end: Double, taken: Date = Date(),
+        _ dump: FrameJournal.Dump, heading: FrameJournal.Heading, taken: Date = Date(),
         then done: @escaping @Sendable ((any Error)?) -> Void = { _ in }
     ) {
         let file = file
         Self.queue.async {
             let text =
-                "a long frame at \(taken.formatted(.iso8601)), the last "
-                + "\(Int(FrameJournal.dumpSeconds)) s:\n" + FrameJournal.text(entries, end: end)
+                "a long frame at \(taken.formatted(.iso8601)), \(heading.text):\n"
+                + FrameJournal.text(dump, refresh: heading.display.refresh)
             logger.notice("\(text, privacy: .public)")
             guard let file else { return done(nil) }
             do {
@@ -363,6 +366,9 @@ package struct FrameLog: Sendable {
             }
         }
     }
+
+    /// Returns once every dump asked for has been written, for a test.
+    package static func finishWriting() { queue.sync {} }
 
     /// Appends `text` to `file`, made if it isn't there; opened to append, so nothing already
     /// in it can be overwritten.

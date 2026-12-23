@@ -149,6 +149,13 @@ extension Director {
         "\(looks.look.formation.rawValue)/\(looks.look.palette.rawValue)"
     }
 
+    /// The look for a dump's heading: with the one it comes from while it eases in.
+    package var lookHeading: String {
+        guard looks.progress < 1 else { return "look \(lookName)" }
+        return "look \(lookName), \(Int(looks.progress * 100))% in from "
+            + "\(looks.from.formation.rawValue)/\(looks.from.palette.rawValue)"
+    }
+
     /// The look on screen and the change that brought it, as of the last step.
     package var lookStatus: LookStatus {
         LookStatus(

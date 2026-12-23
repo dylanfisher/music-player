@@ -39,6 +39,8 @@ enum FrameInput: Sendable {
     case screen(restarted: Bool)
     /// Where the frame journal's dumps go (ADR 0423).
     case frameLog(FrameLog)
+    /// The display the window is on, and whether the window fills it.
+    case display(FrameDisplay)
 }
 
 /// What a frame tells main: for the stats line, the tuning panel's readouts and chart.
@@ -126,6 +128,20 @@ final class FlockFrames: RenderBody {
     private var journal = FrameJournal()
     private var frameLog = FrameLog(file: nil)
     private var lastFrameAt: Double?
+    /// The last frame, recorded when the next one starts, which ends its interval; the CPU time
+    /// of the one being drawn, by part; what main's inputs took since it; and the drawables the
+    /// screen showed since the frame before, in an array that keeps its room.
+    private var drawn: FrameJournal.Frame?
+    private var cpu = FrameJournal.CPU()
+    private var inputSeconds = 0.0
+    private var presented: [GPUTimes.Presented] = {
+        var made: [GPUTimes.Presented] = []
+        made.reserveCapacity(GPUTimes.mostPresented)
+        return made
+    }()
+    private var drawableID: Int?
+    private var display = FrameDisplay(
+        refresh: 1.0 / 60, longest: 1.0 / 60, granularity: 1.0 / 60, isFullScreen: false)
     private var journaledLook = 0
     private var journaledTiles = 0
     private var journaledKernels = (ready: 0, failed: 0)
@@ -188,6 +204,8 @@ final class FlockFrames: RenderBody {
     }
 
     func take(_ inputs: [FrameInput]) {
+        let start = CACurrentMediaTime()
+        defer { inputSeconds += CACurrentMediaTime() - start }
         for input in inputs {
             switch input {
             case .tuning(let values): tuning = values
@@ -241,6 +259,7 @@ final class FlockFrames: RenderBody {
                 screenChangesHeard += 1
                 journal.record(.screen(restarted: restarted), at: CACurrentMediaTime())
             case .frameLog(let log): frameLog = log
+            case .display(let shown): display = shown
             }
         }
     }
@@ -258,23 +277,26 @@ final class FlockFrames: RenderBody {
         model.isMiniaturized = miniaturized
         audio.isTapping = model.isTapping
         // The frames stop while nothing shows: the first after isn't a long one.
-        if !model.isDrawing { lastFrameAt = nil }
+        guard !model.isDrawing else { return }
+        (lastFrameAt, drawn) = (nil, nil)
+        if let dump = journal.takeWaiting() { write(dump) }
     }
 
     private var nominalSeconds: Double { 1 / Double(max(framesPerSecond, 1)) }
 
     func frame() -> FrameReport? {
         let now = CACurrentMediaTime()
+        let nominal = nominalSeconds
+        journalFrame(before: now, nominal: nominal)
         applyParticles(tuning)
         renderer.tuning = tuning
-        let nominal = nominalSeconds
-        defer {
-            cpuSeconds = CACurrentMediaTime() - now
-            journalFrame(now: now, nominal: nominal)
-        }
+        (cpu, drawableWait, drawableID) = (FrameJournal.CPU(), nil, nil)
+        defer { endFrame(now: now) }
         // The analysis reads what has played each frame, paused or not, so it doesn't fall
         // behind.
+        let heard = CACurrentMediaTime()
         let live = audio.features(now: now)
+        cpu.analysis = CACurrentMediaTime() - heard
         renderer.songPosition = position.position(at: now)
         // Paused with no step asked for, the frame is drawn again with a step of zero, so the
         // panel's changes and a resize still show.
@@ -288,7 +310,8 @@ final class FlockFrames: RenderBody {
             over: tuning, dt: dt, beatSeconds: renderer.director.clock.beatSeconds)
         renderer.director.audition(audition)
         if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
-        let sample = gpuTimes.sample
+        let sample = gpuTimes.sample(presented: &presented)
+        for shown in presented { journal.presented(shown.drawable, at: shown.at) }
         gpuSample = sample
         model.observe(sample: sample.map { ($0.seconds, $0.at) }, nominal: nominal, now: now)
         if model.scale.splatThinning != renderer.splatThinning {
@@ -310,16 +333,22 @@ final class FlockFrames: RenderBody {
             return report(now: now, panel: panelShown)
         }
         let capture = startCapture(width: drawable.texture.width, height: drawable.texture.height)
+        let encoding = CACurrentMediaTime()
         renderer.encodeFrame(
             into: drawable.texture, features: features, dt: dt, headroom: headroom, on: commands)
+        cpu.director = renderer.directorSeconds
+        cpu.encoding = CACurrentMediaTime() - encoding - cpu.director
         journalChanges(now: now)
         if let capture {
             finishCapture(
                 capture, headroom: headroom, pacing: model.pacing(now: now, nominal: nominal),
                 conditions: conditions(now: now), on: commands)
         }
-        commands.present(drawable)
         let times = gpuTimes
+        // Metal calls it once the drawable is on screen, or was skipped, at time 0.
+        drawable.addPresentedHandler { times.presented($0.drawableID, at: $0.presentedTime) }
+        drawableID = drawable.drawableID
+        commands.present(drawable)
         commands.addCompletedHandler { done in
             times.record(
                 start: done.gpuStartTime, end: done.gpuEndTime, at: CACurrentMediaTime(),
@@ -357,26 +386,49 @@ final class FlockFrames: RenderBody {
 
     static let kernelFrames = 30
 
-    /// Records the frame drawn at `now` in the journal, and hands `frameLog` the dump a long one
-    /// asks for, which it writes off this thread.
-    private func journalFrame(now: Double, nominal: Double) {
-        defer { lastFrameAt = now }
+    /// Ends the frame started at `now`: its CPU time, and what the journal records of it once
+    /// the next one starts.
+    private func endFrame(now: Double) {
         journalFailures(now: now)
-        guard let last = lastFrameAt else { return }
-        let frame = FrameJournal.Frame(
-            interval: now - last, cpu: cpuSeconds ?? 0, drawableWait: drawableWait ?? 0,
-            gpu: gpuSample?.seconds, gpuOwn: gpuSample?.own, inFlight: inFlight,
+        let seconds = CACurrentMediaTime() - now
+        cpuSeconds = seconds
+        cpu.rest = seconds - (drawableWait ?? 0) - cpu.analysis - cpu.director - cpu.encoding
+        inputSeconds = 0
+        drawn = FrameJournal.Frame(
+            interval: 0, cpu: cpu, drawableWait: drawableWait ?? 0, gpu: gpuSample?.seconds,
+            gpuOwn: gpuSample?.own, inFlight: inFlight, drawable: drawableID,
             thinning: renderer.splatThinning, particles: renderer.particleCount,
             headroom: headroom, look: journaledLook)
+        lastFrameAt = now
+    }
+
+    /// Records the last frame in the journal as the next starts, at `now`: its interval, from
+    /// its start to now, beside what it spent it on. `frameLog` gets the dump a long one asked
+    /// for, which it writes off this thread.
+    private func journalFrame(before now: Double, nominal: Double) {
+        guard var frame = drawn, let last = lastFrameAt else { return }
+        frame.interval = now - last
+        frame.inputs = inputSeconds
         guard let dump = journal.record(frame, at: now, nominal: nominal) else { return }
-        frameLog.dump(dump, end: now)
+        write(dump)
+    }
+
+    /// Hands `frameLog` a dump, under the look and the display as they are now.
+    private func write(_ dump: FrameJournal.Dump) {
+        let formation = tuning.choice(.formation, as: Formation.self).rawValue
+        let look =
+            tuning.isOn(.director)
+            ? renderer.director.lookHeading : "director off, formation \(formation)"
+        frameLog.dump(
+            dump, heading: FrameJournal.Heading(look: look, display: display),
+            taken: Date(timeIntervalSinceNow: dump.end - CACurrentMediaTime()))
     }
 
     /// Notes in the journal, and dumps it, a command buffer that ended in an error and the
     /// onset of a density count that read nothing while the flock played, with what the step
     /// and the count had (ADR 0423): the cause of a black frame.
     private func journalFailures(now: Double) {
-        var dump: [FrameJournal.Stamped]?
+        var dump: FrameJournal.Dump?
         if let failure = gpuTimes.takeFailure() {
             dump = journal.recordDumping(.commandFailed(failure), at: now)
         }
@@ -403,7 +455,7 @@ final class FlockFrames: RenderBody {
         if let event = mendedValues.onset(mended) {
             dump = journal.recordDumping(event, at: now) ?? dump
         }
-        if let dump { frameLog.dump(dump, end: now) }
+        if let dump { write(dump) }
     }
 
     /// What a snapshot of the frame drawn at `now` records of the frames and the Mac

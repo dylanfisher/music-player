@@ -2143,6 +2143,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
     nova and fountain 8.9 to 9.2. Of the steer's encoder 1.8 ms is the steer and about 3 the
     passes after it, each loading and storing the whole flock. To build, in this order:
     1. The journal's lines put right, with the presented times, the CPU by part and the look.
+       Built, 2026-12-23 (ADR 0423's amendment): also what the display is, and a fifth the size.
     2. Per-pass times from a counter sample buffer, kept in the perf lane.
     3. The passes after the steer in one kernel, specialized: about 0.2 ms a pass merged.
     4. Choreography and Visualizer optimized in debug: 1.1 ms of CPU a frame. Built, 2026-12-23,
