@@ -1477,8 +1477,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
         the space round the body, so it is long, bitten into or broken off anywhere, its
         extensions bending with the noise; it lengthens over a part and a build and falls back
         and hangs down in a breakdown. Judged on stills of generated music: calm free forms are
-        no longer a ball. Left: medium free forms stay soft and a few are a lump; a build shows
-        less than a breakdown; unjudged in motion and live.
+        no longer a ball. Left: a build shows less than a breakdown; unjudged in motion and live.
+        Built: 2026-12-23, medium music (ADR 0528): a composition quiets, slows and gathers the
+        flock, so its body has edges and holes. Left: the galaxy and some seeds of the free
+        forms are still soft.
      3. **Growth that bends** with distance, any way, none favoured; dropped if it reads as
         hair or smoke.
      4. **The music's course**: strands lengthen through a build and fall back unevenly in a

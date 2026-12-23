@@ -50,7 +50,9 @@ struct BodyPace: Equatable {
     /// What undoes this pace's cut for the particles a hit moves, as shares past 1: of the top
     /// speed, x, and of the force scale, y, which the soft limits part it between
     /// (`CalmForces`). Both 0 at a share of 0.
-    var given: SIMD2<Float> {
+    var given: SIMD2<Float> { Self.given(motion) }
+    /// The same for any cut of the pace to `motion` of it (`Ikebana.gather`).
+    static func given(_ motion: Float) -> SIMD2<Float> {
         SIMD2(pow(motion, -CalmForces.topShare), pow(motion, CalmForces.topShare - 1)) - 1
     }
 }

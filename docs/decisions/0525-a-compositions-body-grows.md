@@ -1,7 +1,8 @@
 # 0525. A composition's body grows out of its own edge
 
 - **Date:** 2026-12-23
-- **Status:** accepted, amending [ADR 0523](0523-ikebana-as-a-composition.md)
+- **Status:** accepted, amending [ADR 0523](0523-ikebana-as-a-composition.md); amended by
+  [ADR 0528](0528-a-composition-on-every-scene.md)
 
 ## Context
 

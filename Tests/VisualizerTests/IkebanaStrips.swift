@@ -12,7 +12,7 @@ import Testing
 /// a build and a breakdown, the director on, a look held and every showing a composition, four
 /// seeds. Each `<formation>-<music>-<lever>.png` has a row a seed, at 14, 20 and 26 s.
 /// `VISUALIZER_IKEBANA_FORMS`, `_MUSIC`, `_LEVERS`, `_SEEDS`, `_SECONDS` and `_PARTICLES`
-/// narrow it. Measures only.
+/// narrow it, and `_TUNE`, as `slowBody=1`, sets the panel. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_IKEBANA"] != nil),
     .serialized, .largeStack)
@@ -55,6 +55,10 @@ struct IkebanaStrips {
         tuning[.macroEvents] = 0
         tuning[.fieldTakeovers] = 0
         tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        for held in list("TUNE", "") {
+            let pair = held.split(separator: "=").map(String.init)
+            tuning[Tune(rawValue: pair[0])!] = Double(pair[1])!
+        }
         let render = try CorpusRender(
             particles: particles,
             track: music == "medium"
@@ -79,12 +83,13 @@ struct IkebanaStrips {
                     try render.pixels(), width: CannonStrips.width, height: CannonStrips.height)
                 let label = String(
                     format: "%d %ds %.2f way %.1f,%.1f fill %.2f off %.2f pare %.2f"
-                        + " long %.2f droop %.2f lit %.2f calm %.2f",
+                        + " long %.2f droop %.2f lit %.2f calm %.2f swim %.2f trace %.2f",
                     seed, frame / 60, showing.share, showing.active.place.way.x,
                     showing.active.place.way.y, showing.active.place.fill,
                     showing.active.place.off, showing.active.pare,
                     showing.course.shown.x, showing.course.shown.y, made.litShare ?? 0,
-                    made.direction?.ambience.calm ?? 0)
+                    made.direction?.ambience.calm ?? 0, made.direction?.swimmerShowing ?? 0,
+                    made.direction?.tracerShowing.share ?? 0)
                 print("ikebana \(formation.rawValue) \(music) \(lever) \(label)")
                 stills.append((try StillImage.scaled(image, longEdge: cell), label))
             },

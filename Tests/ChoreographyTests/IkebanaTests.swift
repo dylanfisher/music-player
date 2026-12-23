@@ -156,6 +156,32 @@ import simd
         #expect(first > 0 && zip(on[..<first], off[..<first]).allSatisfy { $0 == $1 })
     }
 
+    /// A whole showing on music `calm` takes `direction` as `apply` does.
+    static func applied(_ calm: Float, _ direction: Direction) -> Direction {
+        var showing = Ikebana()
+        showing.always = true
+        var moment = moment(1)
+        moment.calm = calm
+        for _ in 0..<600 { showing.step(moment, lever: 1, dt: dt) }
+        var applied = direction
+        showing.apply(to: &applied)
+        return applied
+    }
+
+    /// On music that isn't calm a showing slows and quiets the flock, whose hits keep their
+    /// pace, so its body has edges; calm music's motion is left as it is.
+    @Test func aShowingGathersTheFlockOnMusicThatIsntCalm() {
+        let plain = Direction(base: TuningValues())
+        let (calm, medium) = (Self.applied(1, plain), Self.applied(0, plain))
+        #expect(calm.topSpeed == plain.topSpeed && calm.accentPace == plain.accentPace)
+        #expect(calm.ambience == plain.ambience && calm.spread == plain.spread)
+        #expect(medium.topSpeed < plain.topSpeed && medium.forceScale < plain.forceScale)
+        #expect(
+            abs(medium.topSpeed * (1 + medium.accentPace.x) - plain.topSpeed)
+                < 1e-3 * plain.topSpeed)
+        #expect(medium.ambience.settle == Ikebana.settle && medium.spread >= Ikebana.spread)
+    }
+
     /// A composition's body lengthens through a part and more through a build, and falls back
     /// and hangs down in the breakdown after, slowly, by the map's sections and live by the
     /// intensity and the cues; through the director the growth's length is the course's.

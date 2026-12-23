@@ -143,6 +143,8 @@ package struct Ikebana {
         var seed: UInt32
         /// How well the music suits a showing, 0 to 1.
         var suit: Float
+        /// How calm it is, 0 to 1.
+        var calm: Float = 0
         /// How far the camera is outside the flock, 0 to 1, with nothing else holding it: a
         /// pause's rest has a look of its own.
         var outside: Float
@@ -172,6 +174,9 @@ package struct Ikebana {
     private(set) var course = GrowthCourse()
     private var seed: UInt32?
     private var lever: Float = 0
+    /// How calm the music is now, through the ambience's gate, 1 for all calm music: a showing
+    /// slows and gathers the flock as far as it isn't.
+    private var calm: Float = 0
     /// Set by a test or a measure to make every showing one, from its next step.
     var always = false { didSet { seed = nil } }
 
@@ -224,6 +229,7 @@ package struct Ikebana {
     /// showing that is in goes before the next one comes.
     mutating func step(_ moment: Moment, lever: Float, dt: Float) {
         self.lever = min(max(lever, 0), 1)
+        calm = TrackCharacter.smooth(moment.calm, Ambience.calmRange)
         course.step(toward: moment.growth, beat: moment.beat, dt: dt)
         guard lever > 0 else {
             (stage, next, shown) = (.idle, nil, 0)
@@ -303,6 +309,7 @@ package struct Ikebana {
         direction.body.outline.lobes += (active.lobes - direction.body.outline.lobes) * share
         direction.body.apart += (active.apart - direction.body.apart) * share
         direction.body.parts += (active.parts - direction.body.parts) * share
+        gather(&direction, by: share * (1 - calm))
         // A small body holds as many particles on far fewer pixels: its light comes down, so
         // what is in it still shows.
         let small = min(active.place.fill / CameraFloor.fill, 1)
@@ -340,7 +347,7 @@ extension Director {
                 suit: Ikebana.suit(
                     calm: shown.calm, energy: part.energy, isBreakdown: cues.isBreakdown,
                     hold: answerBudget.quiet.hold),
-                outside: outside, toDrop: toDrop ?? .infinity,
+                calm: shown.calm, outside: outside, toDrop: toDrop ?? .infinity,
                 drops: sinceBurst < clock.beatSeconds
                     || (position == nil && build.value > 0.5),
                 beat: clock.beatSeconds,
