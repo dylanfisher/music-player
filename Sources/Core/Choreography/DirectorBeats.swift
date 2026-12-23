@@ -2,6 +2,10 @@
 /// short: a phrase's downbeat ends a takeover, changes the look or fires its event, and a
 /// bar's downbeat gives its accent.
 extension Director {
+    /// With no map, under Praised Leanings, hard music's cuts hold a formation for this many
+    /// phrases (ADR 0502's amendment).
+    static let heldPhrases = 3
+
     /// What a beat's moves read of the step.
     struct BeatMoment {
         /// Whether the clock began a beat, and whether a phrase's downbeat began: the clock's
@@ -134,10 +138,11 @@ extension Director {
                 event = event ?? .look(looks.look.formation)
             }
         } else if moment.hardCut > 0.5, phrase, count - lookBeat >= phraseBeats {
-            // Hard music cuts on phrases: a new formation every other one, one other axis
-            // on the rest.
+            // Hard music cuts on phrases: a new formation every other one, or every third under
+            // Praised Leanings (ADR 0502), one other axis on the rest.
+            let every = base.isOn(.praisedLeanings) ? Self.heldPhrases : 2
             let reason: LookDirector.Reason =
-                (count / phraseBeats) % 2 == 0 ? .section : .cut
+                (count / phraseBeats) % every == 0 ? .section : .cut
             if changeLook(
                 reason, over: mingle ?? beat, base: base, hidden: hidden,
                 mingle: mingle != nil)

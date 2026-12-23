@@ -913,9 +913,12 @@ import Testing
     }
 
     /// The kick weight: nearly all of the hardness in hard techno, nearly none in ambient.
+    /// Without the swimmers, whose looks scale the kick down (ADR 0433).
     @Test func theKickFollowsTheIntensity() {
-        let hard = Self.run(seconds: 30, source: Self.hard).last!.direction.kick
-        let ambient = Self.run(seconds: 30, source: Self.ambient).last!.direction.kick
+        var base = TuningValues()
+        base[.swimmers] = 0
+        let hard = Self.run(seconds: 30, base: base, source: Self.hard).last!.direction.kick
+        let ambient = Self.run(seconds: 30, base: base, source: Self.ambient).last!.direction.kick
         #expect(hard > 0.7 && ambient < 0.1, "\(hard), \(ambient)")
     }
 

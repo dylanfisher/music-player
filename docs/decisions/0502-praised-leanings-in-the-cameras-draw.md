@@ -65,3 +65,8 @@ Amended 2026-12-22 (plan entry 4q, leaning 6): `LookOrder` draws each change of 
 stream of the track's seed; at 0.15, a hard form in music that isn't calm holds the build mood's
 noise (0.15), alignment (6), dense cells (0) and Local Order for the look, in a main part or a
 drop. It eases over 2 bars; the build's slime, waves and gravity stay out. All guesses.
+
+Amended 2026-12-22 (plan entry 4q, leaning 7): with no map, hard music's phrase cuts bring a new
+formation every third phrase in place of every other, and a cut's one axis is the palette or the
+camera three times in four in place of two (`LookDirector.cutAxis`), as the praised cuts changed
+one thing round a form that stayed. A map's sections already hold theirs. Guesses.

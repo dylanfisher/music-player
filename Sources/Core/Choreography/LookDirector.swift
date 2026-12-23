@@ -54,6 +54,19 @@ package struct LookDirector {
     /// What the cells look's weight is multiplied by in a calm part or a breakdown, where its
     /// slow streaming cells belong most (ADR 0275).
     static let calmCells: Float = 3
+    /// The shares of a cut's changes that are the palette's and the camera's where cuts lean
+    /// toward them, the two the owner's praised cuts changed (ADR 0502's amendment); the
+    /// brightness law and the orbs have the rest, evenly.
+    static let leanedAxis: Float = 0.375
+
+    /// The axis a cut changes for a `draw` of 0 up to 1: 0 the palette, 1 the camera, 2 the
+    /// brightness law, 3 the orbs; evenly, or with `leans` by `leanedAxis`.
+    static func cutAxis(_ draw: Float, leans: Bool) -> Int {
+        guard leans else { return Int(draw * 4) }
+        let rest = draw - 2 * leanedAxis
+        return rest < 0
+            ? Int(draw / leanedAxis) : min(2 + Int(rest / (0.5 - leanedAxis)), 3)
+    }
 
     package private(set) var look = Look.start
     /// The look `look` is changing or changed from, for the panel's look line.
@@ -123,6 +136,8 @@ package struct LookDirector {
     /// looks' numbers on screen.
     var promoted = PromotedLook.read
     var kept = KeptPull()
+    /// Whether a cut's axis leans toward the palette and the camera (`cutAxis`).
+    var leansCuts = false
     private(set) var keptShown = KeptMix()
     /// The cells look's conditions, drawn as each of its showings starts (ADR 0275).
     package private(set) var cells = CellsLook()
@@ -390,7 +405,7 @@ package struct LookDirector {
                 // A recalled formation whose kernels still compile waits; the look keeps its own.
                 if !ready(recalling.formation, mingle: mingle) { next.formation = look.formation }
             }
-            switch Int(random.next() * 4) {
+            switch Self.cutAxis(random.next(), leans: leansCuts) {
             // A recall's palette waits for one still easing (`heldPalette`), so its axis moves.
             case 0:
                 next.palette =

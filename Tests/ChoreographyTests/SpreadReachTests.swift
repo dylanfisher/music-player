@@ -6,10 +6,12 @@ import Testing
 @Suite(.largeStack) struct SpreadReachTests {
     /// Over 90 s of hard techno at the panel's defaults the directed Speed Spread reaches near
     /// its top, 1.5, where it was 0.33 to 0.77 in the owner's frames, and spends longer near it
-    /// than calm, soft music does at the same swing. Mutation: the reach left out fails.
+    /// than calm, soft music does at the same swing. The formation is fixed, since a cells look
+    /// has a spread of its own (`CellsLook`). Mutation: the reach left out fails.
     @Test func theDirectedSpreadReachesItsTopOnHardMusic() {
-        let run = BodyPaceTests.run(
-            seconds: 90, base: TuningValues(), source: DirectorTests.hard)
+        var base = TuningValues()
+        base[.formation] = Double(Formation.allCases.firstIndex(of: .sphere)!)
+        let run = BodyPaceTests.run(seconds: 90, base: base, source: DirectorTests.hard)
         let spreads = run.directions.map(\.speedSpread)
         #expect(spreads.max()! > 1.4, "\(spreads.min()!) to \(spreads.max()!)")
         let swings = stride(from: Float(0), through: 1, by: 0.01)

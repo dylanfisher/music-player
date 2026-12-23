@@ -64,6 +64,42 @@ import Testing
         return director
     }
 
+    /// With no map, hard music's cuts hold the formation for three phrases under Praised
+    /// Leanings and for two without them, and most of the cuts between change the palette or
+    /// the camera (ADR 0502's amendment). Fails if either follows the old count.
+    @Test func withNoMapTheFormationHoldsForThreePhrases() {
+        /// The formations' changes and the cuts of one axis in 5 minutes.
+        func changes(leaning: Bool) -> (formations: Int, cuts: Int) {
+            var base = TuningValues().beforeSlowMingles
+            base[.praisedLeanings] = leaning ? 1 : 0
+            base[.mingleBars] = 0
+            var director = Director(seed: 3)
+            var (formations, cuts, count) = (0, 0, 0)
+            for index in 0..<(300 * 20) {
+                _ = director.step(
+                    features: DirectorTests.hard(Double(index) / 20), occupancy: nil, dt: 0.05,
+                    base: base)
+                guard director.looks.changes != count else { continue }
+                count = director.looks.changes
+                if director.looks.lastReason == .section { formations += 1 }
+                if director.looks.lastReason == .cut { cuts += 1 }
+            }
+            return (formations, cuts)
+        }
+        let (held, even) = (changes(leaning: true), changes(leaning: false))
+        #expect(held.formations >= 5 && even.formations >= 8, "\(held), \(even)")
+        #expect(Double(held.cuts) > 1.5 * Double(held.formations), "\(held)")
+        #expect(Double(even.cuts) < 1.3 * Double(even.formations), "\(even)")
+
+        let draws = (0..<800).map { Float($0) / 800 }
+        func shares(leans: Bool) -> [Int] {
+            let axes = draws.map { LookDirector.cutAxis($0, leans: leans) }
+            return (0..<4).map { axis in axes.count { $0 == axis } }
+        }
+        #expect(shares(leans: false) == [200, 200, 200, 200])
+        #expect(shares(leans: true) == [300, 300, 100, 100])
+    }
+
     /// The seconds of each change of look for `reason` as `director` plays on from `from` to
     /// `to` at `fps`.
     static func changes(
