@@ -42,7 +42,8 @@ import simd
     @Test func aStruckNoteLightsTheFlockAtItsPlace() throws {
         let (width, height) = (320, 180)
         // Where the note landed on the frame: its key's place, moved by its drawn place at the
-        // default Piano Answers (ADR 0450), as the renderer places it.
+        // default Piano Answers (ADR 0450), and by the camera's aim, which shifts the whole
+        // picture, the glints with it (`FlockRenderer.aimed`).
         var landed: SIMD2<Float>?
         func frame(key: Float, amount: Double) throws -> [Float] {
             let renderer = try FlockRenderer(
@@ -75,7 +76,8 @@ import simd
                         on: commands)
                     if amount > 0, let direction = renderer.direction {
                         let placed = direction.pianoLanes.placed(direction.glints)
-                        landed = SIMD2(placed[0], placed[1])
+                        let aim = try #require(renderer.pose).aim
+                        landed = SIMD2(placed[0], placed[1]) + aim
                     }
                 } else {
                     renderer.encodeStep(features: features, dt: 1.0 / 60, on: commands)

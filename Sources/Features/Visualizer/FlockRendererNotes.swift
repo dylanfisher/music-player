@@ -21,7 +21,8 @@ extension FlockRenderer {
 
     /// The glints' places in the world: each on the plane through the flock's center that
     /// faces the camera, where the frame's `x` and `y` fall on it, so a key glints in the
-    /// same place on the frame wherever the camera is.
+    /// same place on the frame wherever the camera is, but for the aim, which shifts the
+    /// whole picture and the glints with the body (`aimed`).
     static func notes(_ glints: SIMD16<Float>, viewProjection: simd_float4x4) -> (
         SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>
     ) {
