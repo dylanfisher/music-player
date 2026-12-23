@@ -38,7 +38,7 @@ On generated curves at 128 BPM, the change at 60 s, or a break from 90 to 105 s:
 than the breakdown before it, that no drop opens, is built up to by the director's own build (at
 most 0.51, a lesser drop's 0.6). On its beat 0.85 of what the body gathered is let out through
 the drums' entrance, with the arrival's swell, a new look over 2 beats and, in an intense part
-with a beat, a burst of 0.4 of a drop's. Its size, 0.5 to 0.85, is half the rise, a quarter the
+with a beat, a burst of 0.75 of a drop's. Its size, 0.5 to 0.85, is half the rise, a quarter the
 rank and a quarter the breakdown's length. It owns its beat: the drums coming in within a bar are
 part of it, a layer's or the bass's return there isn't answered, and no live burst comes within
 32 beats, as beside a drop. On calm music it is the slow look change and the swell.
