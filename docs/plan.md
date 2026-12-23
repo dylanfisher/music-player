@@ -2145,6 +2145,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
     1. The journal's lines put right, with the presented times, the CPU by part and the look.
        Built, 2026-12-23 (ADR 0423's amendment): also what the display is, and a fifth the size.
     2. Per-pass times from a counter sample buffer, kept in the perf lane.
+       Built, 2026-12-23 (`PassTablePerfTests`, docs/testing.md): the passes add up to the frame
+       within 0.01 ms. At 4M, 5120x2880, load 3, the steer itself and the passes after it, ms a
+       frame: hard 2.1 and 2.4 of 6.4, calm 1.3 and 0.4 of 5.0, cymatics 5.6 and 1.2 of 8.7, nova
+       5.6 and 1.2 of 9.2, sub-flocks 5.9 and 1.2 of 9.5. So step 3 helps hard music most; what
+       takes the three slow looks over 8.33 is their own steer kernel, which no step here cuts.
     3. The passes after the steer in one kernel, specialized: about 0.2 ms a pass merged.
     4. Choreography and Visualizer optimized in debug: 1.1 ms of CPU a frame. Built, 2026-12-23,
        for Visualizer, about 0.7 of it. Choreography too would save the other 0.35 and run its

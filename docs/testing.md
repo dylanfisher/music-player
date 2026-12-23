@@ -96,3 +96,21 @@ edit-and-test loop stays here, where it is faster. An agent whose commands are c
 minutes runs `./scripts/remote --start <host> <command…>` (or `./scripts/perf-lane --start
 run|ratchet …`), then `./scripts/remote --wait` each time it exits 75, as with `scripts/check`,
 and writes no polling loop of its own: on 2026-12-12 a hung one left mbp2021 idle for 40 minutes.
+
+**The visualizer's passes, timed.** On a quiet Mac, this writes
+`.build/visualizer-perf/passes-<label>.txt`, a table for each particle count and look:
+
+```
+VISUALIZER_PERF_PASSES=<label> ./scripts/test --filter '^VisualizerTests\.PassTablePerfTests'
+```
+
+`VISUALIZER_PERF_COUNTS`, `_STATES` (any formation by its name too), `_SIZES`, `_HEADROOM` and
+`_THINNING` narrow it. Each kernel is a row: its GPU ms when it runs, mean, p95 and worst, the
+frames of 120 that ran it, and its share of the mean frame. The times come from a
+[counter sample buffer](https://developer.apple.com/documentation/metal/mtlcountersamplebuffer)
+on the frame's own command buffer (`PassCounters`), so they add up to the frame, unlike the
+lane's passes on buffers of their own. Passes that overlap, such as the two tile passes in calm
+music, share the time by which ended first: read them together. `render` is the last pass, less
+its vertices. The app has none of this, and a GPU that can't sample where an encoder starts and
+ends (`supportsCounterSampling(.atStageBoundary)`; Apple's do, some Intel graphics don't) says so
+and times nothing.

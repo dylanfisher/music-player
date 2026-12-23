@@ -114,7 +114,9 @@ enum FlockPerfLane {
             renderer.tuning[.macroEvents] = 0
             renderer.tuning[.fieldTakeovers] = 0
         default:
-            break
+            // Any other formation by its name, held as the helix is; "hard" names none.
+            guard let formation = Formation(rawValue: state) else { break }
+            renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         }
     }
 
