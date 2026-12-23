@@ -31,7 +31,7 @@ import Testing
         let off = Self.frames(0, formation: .vortex)
         let settle = zip(on, off).map { $0.ambience.settle / $1.ambience.settle }
         let breath = settle.suffix(Int(NearBreath.freeSeconds * Float(DirectorTests.fps)))
-        #expect(breath.min()! < 0.65 && breath.max()! > 1.35, "\(breath.min()!), \(breath.max()!)")
+        #expect(breath.min()! < 0.65 && breath.max()! > 1.1, "\(breath.min()!), \(breath.max()!)")
         let steps = zip(settle, settle.dropFirst()).map { abs($1 / $0 - 1) }
         #expect(steps.max()! < 0.01, "\(steps.max()!)")
         #expect(on.map(\.light) == off.map(\.light))

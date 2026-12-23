@@ -30,8 +30,8 @@ struct NearBreath {
     static let flow: Float = 1.6
     static let loosen: Float = 2
     /// How much of the settling density's change a whole swell together takes: the whole of it
-    /// packed a haze into an even fog.
-    static let gather: Float = 0.6
+    /// packed a haze into an even fog, and so, less, did 0.6.
+    static let gather: Float = 0.2
     /// What the rate a haze's drift takes the particles at is multiplied by, together: at its
     /// own the banks take most of a minute to draw them in.
     static let steer: Float = 3
