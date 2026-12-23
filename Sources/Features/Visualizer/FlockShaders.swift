@@ -921,8 +921,7 @@ enum FlockShaders {
             kicked.w += abs(u.kick.z) * length(p);
             // The thrown body's centre's acceleration, so the flock goes with its bound (ADR 0334).
             kicked += u.thrownPull;
-            // And the kick's, each particle its own way (`KickThrow`), at once or as its front
-            // reaches the particle (`KickTravel`).
+            // And the kick's, each its own way (`KickThrow`), or as its front comes (`KickTravel`).
             float4 thrownKick = steerRare && u.kickTravel.x > 0.0
                 ? kickTravelled(p, identity, gridAt(p, hitFront, u).xy, u, glow)
                 : kickThrow(p, identity, u);
@@ -933,7 +932,8 @@ enum FlockShaders {
             if (steerNotes && u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
             if (steerSides)
                 acceleration += voicePull(p, identity, u) + stereoPull(p, identity, u);
-            if (strandsOut(u)) acceleration += strandPull(p, v, from, r, wall, dt, stored.w, u);
+            float2 strand = strandAt(from, r, stored.w, u);
+            if (strand.y > 0.0) acceleration += strandPull(p, v, from, r, wall, dt, strand.x, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far
             // under the hard clamp too, and eases back as the hit fades.
@@ -952,7 +952,7 @@ enum FlockShaders {
             top += thrownKick.w;
 
             float3 banded = boundBand(from, r, v + acceleration * dt, wall, boundSoft, top,
-                                      boundScale, stored.w, dt, u); // last of the forces
+                                      boundScale, stored.w, strand.y > 0.0, dt, u); // last of the forces
             if (steerRare && u.selfHold.x > 0.0) banded *= 1.0 - u.selfHold.x;
             acceleration -= banded; held -= banded;
             if (u.limits.y > 0.5) {
@@ -971,7 +971,7 @@ enum FlockShaders {
             p += v * dt;
             // A stream that re-entered moves its last position too, so nothing draws the jump.
             if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, stored.w);
-            if (!strandHolds(from, stored.w, u)) stopAtTheGuard(p, v, u);
+            if (strand.y <= 0.0) stopAtTheGuard(p, v, u);
             positions[id] = float4(p, stored.w);
             velocities[id] = float4(v, density);
             // Its light, worked out once here rather than at each vertex that draws it.

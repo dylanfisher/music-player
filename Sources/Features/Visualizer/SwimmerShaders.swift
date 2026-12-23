@@ -106,11 +106,10 @@ enum SwimmerShaders {
             float3 held = -boundSpring(p, r, wall, u.body.x, u) - gridEdgeBrake(p, v, dt, u);
             // A swimmer on a way the escape field stands over swims out along it (ADR 0497), at
             // the body's pace; one the field has left is held as before.
-            bool loose = u.swimMusic.y > 0.0 && strandsOut(u)
-                && r > \(EscapeStrandShaders.edge) * u.reach.x
-                && strandOver(p / r, stored.w, u) > 0.0;
+            float over = u.swimMusic.y > 0.0 ? strandAt(p, r, stored.w, u).x : 0.0;
+            bool loose = over > 0.0;
             if (loose) {
-                held += u.swimMusic.y * strandPull(p, v, p, r, wall, dt, stored.w, u);
+                held += u.swimMusic.y * strandPull(p, v, p, r, wall, dt, over, u);
                 top = max(top, u.motion.y);
             }
             float struck = float(lights[id].a) * u.hits.x;

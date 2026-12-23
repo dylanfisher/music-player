@@ -25,7 +25,7 @@ struct SwarmHarness {
                                  device float *out [[buffer(2)]],
                                  uint id [[thread_position_in_grid]]) {
             float4 at = places[id];
-            out[id] = (strandHolds(at.xyz, at.w, u) ? 1.0 : 0.0)
+            out[id] = strandAt(at.xyz, length(at.xyz), at.w, u).y
                 + (strandFrees(at.xyz, at.w, u) ? 2.0 : 0.0);
         }
 

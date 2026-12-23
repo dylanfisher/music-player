@@ -41,7 +41,7 @@ final class SwarmGrid {
         else { throw VisualizerError(description: "The GPU couldn't hold the strike's seed.") }
         self.densest = densest
         fronts = try HitFronts(device: device, pipelines: pipelines)
-        hold = SelfHeldField(device: device)
+        hold = SelfHeldField(device: device, kernel: pipelines[.holdLevel])
         flash = try FlashField(device: device, pipelines: pipelines)
     }
 

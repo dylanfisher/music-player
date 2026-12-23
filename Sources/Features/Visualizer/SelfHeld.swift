@@ -54,6 +54,18 @@ enum SelfHeld {
                 / (length(slope) + halfway);
         }
 
+        // One level of the field from the one over it, the mean of the eight cells under each:
+        // a sample at their corner. Level 0 is the gradient's own cells, sampled at their
+        // centres.
+        kernel void holdLevel(texture3d<float, access::sample> above [[texture(0)]],
+                              texture3d<float, access::write> level [[texture(1)]],
+                              uint3 cell [[thread_position_in_grid]]) {
+            uint side = level.get_width();
+            if (any(cell >= side)) return;
+            constexpr sampler corners(filter::linear, address::clamp_to_edge);
+            level.write(above.sample(corners, (float3(cell) + 0.5) / float(side)), cell);
+        }
+
         """
 }
 
@@ -61,14 +73,18 @@ enum SelfHeld {
 /// from the gradient pass's grid each step while Self-held is above 0, and made at the first.
 final class SelfHeldField {
     private let device: MTLDevice
+    private let kernel: MTLComputePipelineState?
     private(set) var field: MTLTexture?
+    /// The field's levels the steer and the split read, each a texture of its own.
+    private var levels: [MTLTexture] = []
 
-    init(device: MTLDevice) {
-        self.device = device
+    init(device: MTLDevice, kernel: MTLComputePipelineState?) {
+        (self.device, self.kernel) = (device, kernel)
     }
 
     /// Copies `gradient` into the field's level 0 and averages it down its levels; false if
-    /// the GPU couldn't make the field or the blit.
+    /// the GPU couldn't make the field. By a kernel: `generateMipmaps` of a 3D texture took 0.8 ms
+    /// on average on an M1 Max, and up to 5.3 (ADR 0536).
     func encode(from gradient: MTLTexture, on commands: MTLCommandBuffer) -> Bool {
         if field == nil {
             let descriptor = MTLTextureDescriptor()
@@ -77,23 +93,32 @@ final class SelfHeldField {
             descriptor.width = gradient.width
             descriptor.height = gradient.height
             descriptor.depth = gradient.depth
-            descriptor.mipmapLevelCount =
-                Int.bitWidth - max(gradient.width, gradient.depth).leadingZeroBitCount
+            descriptor.mipmapLevelCount = Int(SelfHeld.topLevel) + 1
             descriptor.storageMode = .private
-            descriptor.usage = .shaderRead
-            field = device.makeTexture(descriptor: descriptor)
+            descriptor.usage = [.shaderRead, .shaderWrite]
+            guard let made = device.makeTexture(descriptor: descriptor) else { return false }
+            levels = (0..<made.mipmapLevelCount).compactMap {
+                made.makeTextureView(
+                    pixelFormat: made.pixelFormat, textureType: .type3D,
+                    levels: $0..<$0 + 1,
+                    slices: 0..<1)
+            }
+            guard levels.count == made.mipmapLevelCount else { return false }
+            field = made
         }
-        guard let field, let blit = commands.makeBlitCommandEncoder() else { return false }
-        blit.copy(
-            from: gradient, sourceSlice: 0, sourceLevel: 0,
-            sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-            sourceSize: MTLSize(
-                width: gradient.width, height: gradient.height,
-                depth: gradient.depth),
-            to: field, destinationSlice: 0, destinationLevel: 0,
-            destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
-        blit.generateMipmaps(for: field)
-        blit.endEncoding()
+        guard let kernel, let encoder = commands.makeComputeCommandEncoder() else { return false }
+        encoder.setComputePipelineState(kernel)
+        let group = MTLSize(width: 4, height: 4, depth: 4)
+        var above = gradient
+        for level in levels {
+            encoder.setTexture(above, index: 0)
+            encoder.setTexture(level, index: 1)
+            let groups = (level.width + group.width - 1) / group.width
+            encoder.dispatchThreadgroups(
+                MTLSize(width: groups, height: groups, depth: groups), threadsPerThreadgroup: group)
+            above = level
+        }
+        encoder.endEncoding()
         return true
     }
 }

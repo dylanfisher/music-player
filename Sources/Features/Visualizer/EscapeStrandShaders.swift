@@ -57,16 +57,16 @@ enum EscapeStrandShaders {
             return n - field.y - \(lean) * facing - \(jitter) * fract(number * 6151.0);
         }
 
-        // Whether the field lets the particle numbered `number` go, `from` the bound's centre.
-        static bool strandHolds(float3 from, float number, constant FlockUniforms &u) {
-            if (!strandsOut(u)) return false;
-            float r = length(from);
-            if (r <= \(edge) * u.reach.x) return false;
-            if (r > \(stray) * u.reach.x) return true;
-            return strandOver(from / r, number, u) > 0.0;
+        // The escape field's step of the particle numbered `number`, `from` the bound's centre
+        // at `r`: x how far over its threshold the field stands, y 1 where it lets it go. Worked
+        // out once a step, since the noise takes 16 hashes; 0 with the field in.
+        static float2 strandAt(float3 from, float r, float number, constant FlockUniforms &u) {
+            if (!strandsOut(u) || r <= \(edge) * u.reach.x) return 0.0;
+            float over = strandOver(from / r, number, u);
+            return float2(over, r > \(stray) * u.reach.x || over > 0.0 ? 1.0 : 0.0);
         }
 
-        // `strandHolds` for the passes after the steer, which only ask: the noise's second
+        // Whether it lets the particle go, for the passes after the steer, which only ask: the noise's second
         // octave, a third of it and 0 to 1, is read only where it can still decide.
         static float partOctave(float3 x, uint seed);
         static bool strandFrees(float3 from, float number, constant FlockUniforms &u) {
@@ -90,18 +90,17 @@ enum EscapeStrandShaders {
 
     static let source = """
         // The escape field's acceleration of the particle numbered `number` at `p`, moving at
-        // `v`, `from` the bound's centre at `r` with its wall at `wall`: none unless the field
-        // lets it go. The push out as far as the field stands over its threshold, fading to a
+        // `v`, `from` the bound's centre at `r` with its wall at `wall`, let go by a field `over`
+        // its threshold there. The push out as far as the field stands over its threshold, fading to a
         // soft spring past the strand's end, a sideways push by a second noise, and the share of
         // the bound's spring and the grid's brake the field's weight gives back.
         static float3 strandPull(float3 p, float3 v, float3 from, float r, float wall, float dt,
-                                 float number, constant FlockUniforms &u) {
-            if (!strandHolds(from, number, u)) return float3(0.0);
+                                 float over, constant FlockUniforms &u) {
             float4 field = u.strands[0];
             float4 side = u.strands[1];
             float4 drift = u.strands[2];
             float3 way = from / max(r, 1e-4);
-            float height = saturate(strandOver(way, number, u) / max(\(peak) * field.z, 1e-4));
+            float height = saturate(over / max(\(peak) * field.z, 1e-4));
             float end = u.reach.x * (1.0 + side.w * height);
             float fade = 1.0 - smoothstep(0.75 * end, end, r);
             float strength = height > 0.0 ? \(footPush) + \(1 - footPush) * height : 0.0;

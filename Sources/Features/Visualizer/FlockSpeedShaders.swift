@@ -136,9 +136,9 @@ enum FlockSpeedShaders {
         // shell of particles reads as a hard-edged disc. A flock slow enough for the bound's
         // spring to hold is left as it was.
         static float3 boundBand(float3 from, float r, float3 moving, float wall, float soft,
-                                float top, float scale, float number, float dt,
+                                float top, float scale, float number, bool freed, float dt,
                                 constant FlockUniforms &u) {
-            if (u.body.w <= 0.0 || strandHolds(from, number, u)) return 0.0;
+            if (u.body.w <= 0.0 || freed) return 0.0;
             float pull = u.bounds.y * (1.0 - boundSoftPull * soft);
             float holds = sqrt(pull) * max(gridEdge * u.grid.z - wall, 1e-3);
             float fast = saturate((top / holds - bandFastFrom) / (bandFastTo - bandFastFrom));
