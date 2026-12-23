@@ -31,7 +31,8 @@ in the hoops, and most of their pull and spin; the body's parts.
 
 **The framing keeps one end** (`CameraFraming.end`): the mouth's, 0.9 rad off the axis. The
 existing alignment picks the nearer end and lets go side-on. A view from above and one down the
-axis ease out, as each lets the framing go. No hit moves it.
+axis give way, as each lets the framing go. The camera follows the rings' share, not the forces'
+slower ease, under which the eye rose over the top and turned back. No hit moves it.
 
 At 0 nothing is drawn and no pass runs.
 
