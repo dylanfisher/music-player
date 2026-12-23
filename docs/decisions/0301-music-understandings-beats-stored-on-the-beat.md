@@ -45,7 +45,8 @@ again on the next corpus run too.
 grid, else the span playing then, from half a beat before its first beat to half a beat after its
 last, its count going on from the spans before it; between spans the clock counts on its own.
 Into a span the clock hands over (ADR 0299), and out of one it carries the phase and tempo on.
-Sections and events still snap to the map's own grid only.
+Sections and events snap to the map's own grid only (to a span too since ADR 0529, which also
+finds spans of our own).
 
 **Not measured:** the phase check's thresholds are set from first principles. The corpus tool's
 candidate table doesn't yet say which spans the check keeps; that column, then

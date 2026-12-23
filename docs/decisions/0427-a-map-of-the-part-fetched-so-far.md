@@ -33,7 +33,7 @@ whole fetch, as before, and gets no partial map. Every .m4a among the fixtures, 
 
 **Partial maps.** While the copy isn't whole, the decode hands on a map of the audio decoded so
 far (`SongMap.partial`), a normal map whose `durationSeconds` is where the decode had come to:
-the first at 30 s of audio, then each 10 s more, never sooner than 5 s after the last nor than
+the first at 30 s of audio (16 s since ADR 0529), then each 10 s more, never sooner than 5 s after the last nor than
 20 times what the last took to make (`PartialMaps`). 30 s is enough for a beat grid and a
 section or two; 5 s keeps the director from planning again more than every few seconds; the
 cost bound keeps the partial maps under a twentieth of the decode's thread on an hour-long

@@ -1639,6 +1639,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      intensity over 0.6, so loud music with no beat at all is 29% of what was played. One steady
      tempo over the whole track is what `BeatGrid.find` asks for; most have about 3 low peaks a
      second, so there are beats to find.
+     **Built (2026-12-23, ADR 0529), on generated music only:** `BeatTracker` finds the beat a
+     stretch at a time, with bars and phrases where the accents are sure, and every reader asks
+     `SongMap.beat`, so such a track has drops, phrases and bar-line cuts as one with a grid.
+     Left: a count of the maps that gain spans, a listen on real ones, and grids kept over a
+     drifting drummer, whose beats end up half a beat off (a grid still goes first).
 7. **A flock at its transition: Local Order, the test scenes and the alignment** (asked for by
    the owner, 2026-12-19: what is the cheapest way to more emergent behaviour, then "go ahead and
    add this to plan"). Almost every lever is one number for the whole flock, so the flock is in
@@ -2078,7 +2083,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     last 8 beats (ADR 0365), all unjudged. Built, 2026-12-22: while an instrument that came in
     leads, the next eased move leans to a closer or a further view that suits it (ADR 0479),
     unjudged; not on calm music's path. Built, 2026-12-22: an opening's moves end before the
-    first drop's preparation or don't start (ADR 0428). Open: the live plan. From round 5:
+    first drop's preparation or don't start (ADR 0428). Built, 2026-12-23: the live plan's early
+    sketch, on a partial map from 16 s of audio, its character kept 30 s past its cover
+    (ADR 0529); a local file's first seconds stay live. From round 5:
     - the nudge and flip the owner liked (Between Kate And Naomi 0:54: three small jumps on
       the beat, a big one on the fourth, then again from a slightly different view; "one
       idea, not a rule"): `CameraPlan.families` offers `nudgeAndFlip` only to the peak and
