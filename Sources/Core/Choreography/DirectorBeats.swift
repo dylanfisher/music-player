@@ -65,11 +65,12 @@ extension Director {
         let hidden = takenOver
         let bounded = zoomEnds(at: count)
         if looks.look.formation == .takeover,
-            bounded || phrase && count - lookBeat >= Self.takeoverBeats
+            bounded || phrase && !hidden && count - lookBeat >= Self.takeoverBeats
         {
             // A takeover ends on a downbeat, gathering to a shape that fills the frame;
             // a calm track's takeover gathers over its slow ease, with no snap. A drop's
             // zoom gathers on its beat, so it is gone a bar after the drop, onto a dense look.
+            // Else it waits out a field takeover or macro-event, which would hide the new look.
             let calm = !bounded && traits.calm > LookDirector.calmLooks
             dropMoves.zoomFrom = nil
             changeLook(
