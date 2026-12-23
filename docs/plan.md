@@ -1551,6 +1551,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
         phrase's downbeat and on a surge becomes a pick from the impacts, never the same twice
         running. Each track draws two or three that suit it (rule 15). They start small and off to
         a side, and the full size is kept for the peak. The snare barrage keeps its comets.
+   - **Runs of them, not only single ones** (the owner, 2026-12-23, "The wipe" 6:39, round 13): a
+     sequence of big hits "could be done more, in conjunction with the new big push features ...
+     especially to break up the particle mass, change scenes, push small masses on the sides".
+     So slice 7 also draws a run: several hits over some bars in an intense part, each with a
+     place and way of its own, some on a small mass at the side and some on the body, and now and
+     then the last one breaking the mass up into the next look. The snare barrage is the nearest
+     thing now, but only at a peak and at most twice a track. A run needs an exception to the
+     next point, as the barrage has.
    - Rule 8 holds: no impact on top of another, a burst or a comet, nor before its aftermath has
      settled, and the budget of answers (ADR 0482) holds the other drum answers back meanwhile. The
      flyby, the collision and the snap start bars ahead from the map and land on the beat; with no
@@ -2534,6 +2542,16 @@ reviewed, at 8635aa40, 2M particles, before the flash's soft patches). Entry 4w 
   canvas ... i could see the form breaking up into multiple forms, each a similar size, and
   drifting around the space in unique ways".
 - The same, 3:11: "that drum snare type of hit should really feel impactful here".
+
+**The owner's snapshot, round 13, one more** (2026-12-23 15:06, marked reviewed, at 5dcab258, 2M
+particles). Teste "The wipe (Rex Sepulveda remix)" 6:39, liked: "i like this sequence of big hits
+that help keep the flow and excitement of the track going. i think this could be done more, in
+conjunction with the new big push features we are in the process of adding. especially to break up
+the particle mass, change scenes, push small masses on the sides, etc. it works well". An intense
+main part (0.93), 21 s into it, on a nova. The hits are most likely the nova's own bursts: it
+throws its lobes on a kick, at most once a bar, while it shows (`ShapeMusic`), with the kick whole
+(0.98). No comet, burst or barrage was starting in that frame, but a still can't rule out one just
+before. The camera's beat jumps had begun three beats earlier. Entry 4u takes it.
 
 **The owner's snapshot, round 12** (2026-12-22 23:31, one note, marked reviewed, at 940ee8dc, 4M
 particles). Ed Rush & Optical "Chubrub" 0:50: "missed the mini drop when drums come in". The
