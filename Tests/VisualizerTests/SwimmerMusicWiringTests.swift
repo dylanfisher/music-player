@@ -18,8 +18,10 @@ import simd
 
     /// The swimmers' mean speed round the body's own turning axis, signed along it: the axis
     /// of the body's angular momentum about its centre, and each swimmer's speed across the
-    /// way out from that axis.
-    static func turning(_ positions: [SIMD4<Float>], _ velocities: [SIMD4<Float>]) -> Float {
+    /// way out from that axis. The body's own mean speed beside it.
+    static func turning(_ positions: [SIMD4<Float>], _ velocities: [SIMD4<Float>]) -> (
+        swimmers: Float, body: Float
+    ) {
         let places = Wiring.xyz(positions)
         let speeds = Wiring.xyz(velocities)
         let body = places.indices.filter { !Feel.swims($0) }
@@ -28,33 +30,42 @@ import simd
             $0 + simd_cross(places[$1] - centre, speeds[$1])
         }
         let axis = simd_normalize(spin)
-        var sum: Float = 0
-        var count = 0
-        for index in places.indices where Feel.swims(index) {
-            let out = places[index] - centre
-            let aside = out - simd_dot(out, axis) * axis
-            guard simd_length(aside) > 1e-4 else { continue }
-            sum += simd_dot(speeds[index], simd_normalize(simd_cross(axis, aside)))
-            count += 1
+        func mean(_ indices: [Int]) -> Float {
+            var sum: Float = 0
+            var count = 0
+            for index in indices {
+                let out = places[index] - centre
+                let aside = out - simd_dot(out, axis) * axis
+                guard simd_length(aside) > 1e-4 else { continue }
+                sum += simd_dot(speeds[index], simd_normalize(simd_cross(axis, aside)))
+                count += 1
+            }
+            return sum / Float(max(count, 1))
         }
-        return sum / Float(max(count, 1))
+        return (mean(places.indices.filter(Feel.swims)), mean(body))
     }
 
     /// With the body turning round the orbs, the swimmers at Swimmers in music 1 turn with it
-    /// faster than at 0, where they swim at their own pace, and the same way. Mutation: the
-    /// carry and the orbs' spin at 0 fails.
+    /// faster than at 0, where they swim at their own pace, and the same way: the mean over
+    /// four seeds whose body turns, as one with a still body has no axis to turn round.
+    /// Mutation: the carry and the orbs' spin at 0 fails.
     @Test func theSwimmersTurnWithTheBody() throws {
         try Feel.timed {
-            func run(_ music: Double) throws -> Float {
+            func run(_ music: Double, seed: UInt32) throws -> Float {
                 let made = try Self.renderer(music: music)
+                made.follow(
+                    track: VisualizedTrack(title: "turning", artist: nil, genre: nil), seed: seed)
                 made.tuning[.orbSpin] = 12
                 try Wiring.steps(
                     made, 0..<(Wiring.settled + 120), change: Feel.hold(made, target: nil))
                 #expect((try #require(made.lastStep).swimMusic.x > 0) == (music > 0))
-                return Self.turning(try made.readPositions(), try made.readVelocities())
+                let turning = Self.turning(try made.readPositions(), try made.readVelocities())
+                #expect(turning.body > 0.1, "seed \(seed)'s body turns at \(turning.body)")
+                return turning.swimmers
             }
-            let off = try run(0)
-            let on = try run(1)
+            let seeds: [UInt32] = [1, 5, 6, 7]
+            let off = try seeds.reduce(0) { try $0 + run(0, seed: $1) } / Float(seeds.count)
+            let on = try seeds.reduce(0) { try $0 + run(1, seed: $1) } / Float(seeds.count)
             print("swimmers' speed round the body's axis: \(off) at 0, \(on) at 1")
             #expect(on > 0, "\(on) against the body's turn")
             #expect(on > 1.5 * max(off, 0) + 1e-4, "\(off) to \(on)")
