@@ -16,7 +16,8 @@ import Foundation
 ///   only as far as the sweep's reading is trusted (`SweepReading.trust`, ADR 0507);
 /// - the base hue is pulled from cool toward hot by where the filter is, on the timbre's
 ///   wheel (`Colorist.hue(warmth:)`);
-/// - the light gains a little, and the white-hot threshold falls in the top third only.
+/// - the light gains a little, and the white-hot threshold falls in the top third only;
+/// - the edge a kick throws out widens (`EdgePatches`), under Edge Patches.
 /// While the line is heard, it takes the melody's path (`MelodyPath`): the path's point rises
 /// with the filter, and the path's few percent of particles follow it. The melody's point eases
 /// out to rest before the line's eases in, as Pulse Answer hands the breath over, so the two

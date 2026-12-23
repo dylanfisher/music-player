@@ -57,3 +57,12 @@ The pass's top speed is the steer's but for a shape's hold, a mingle and the bui
 under those it may slow a struck particle a little more than its own lift. The snare's throw
 and scatter are not masked: they already take a part of the body. Acid Rise's edge roughening
 (entry 4a) can drive the same mask. Unjudged on Shackleton 1:55.
+
+## Amendment, 2026-12-22: an acid line roughens the edge (plan entry 4a)
+
+While an acid line leads, the share rises with Acid Rise's own rise (its resonance heard, times
+how open its filter is) from a third to 0.6, and falls back as the line closes. Kicks still time
+the edge: the line only sets how much of it a kick throws. A hard bar's whole outline is the
+larger and leads, and a synth swell takes the edge from the line as it takes its flow (rule 12).
+The share is the only value that grows; the patches' strengths and seeds are drawn as before, and
+no light is added. At Acid Rise 0 the share is as before, bit for bit. The 0.6 is a guess.

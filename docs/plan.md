@@ -673,6 +673,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
    Alphawave 6:21 unchecked, the strand's 4 % share and its height by the cutoff (not the
    notes) unjudged, the sweep's cycle unread, the edge (waits for entry 4's jagged patches),
    and the same pass over Swell Answer and the others.
+   **Built (2026-12-22, ADR 0491's amendment), on generated input only:** the edge. The line's
+   rise widens the patches a kick throws out, from a third of the edge to 0.6. Left: unjudged
+   on Alphawave 6:21; with no hit the edge shows nothing.
    **Built (2026-12-22, ADR 0468's amendment), on a generated pad only:** Swell Answer gathers
    the body as the swell rises (ordered, a broader flow, a harder edge, the hue cool to hot)
    and loosens it past rest as it falls, light 1.2 at most. Left: unjudged on Gravitational

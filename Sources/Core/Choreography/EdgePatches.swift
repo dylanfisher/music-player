@@ -10,11 +10,16 @@ import Foundation
 /// the share of the directions they cover and the seed they are drawn from. The share is a
 /// third, eased up to the whole outline for one bar now and then where the part is hard, as
 /// the camera's tier reads it, and the beat is fast. The seed is drawn again on each kick
-/// heard, or on each beat with none, so each hit takes other patches. Values in, values out;
-/// draws from a stream of the track's seed.
+/// heard, or on each beat with none, so each hit takes other patches. While an acid line leads
+/// (`AcidRise`), its resonance opening widens the patches toward `roughShare`, so the kicks throw
+/// a rougher edge, and they narrow again as it closes; a bar's whole outline is wider and leads
+/// (rule 12). Values in, values out; draws from a stream of the track's seed.
 package struct EdgePatches {
     /// The share of the edge's directions a hit pushes on most music.
     package static let share: Float = 1.0 / 3
+    /// The share at an acid line's whole rise: past a third the mask between the patches rises
+    /// too, so this stays well short of the whole outline.
+    static let roughShare: Float = 0.6
     /// The longest beat, in seconds, on which a hard part may take the whole outline: 125 BPM.
     static let fastBeat: Float = 0.48
     /// The chance, at each bar's start in a hard, fast part, that the bar takes the whole
@@ -37,11 +42,11 @@ package struct EdgePatches {
     private var sinceDraw = Float.infinity
 
     /// Steps `dt` at the clock's `beats` counted, a beat `beat` long, `kick` true when a kick
-    /// sounds now, on the part's `hardness` and the music's `calm`, both 0 to 1, for the track
-    /// of `seed`.
+    /// sounds now, on the part's `hardness` and the music's `calm`, both 0 to 1, an acid line
+    /// risen to `acid`, 0 to 1, for the track of `seed`.
     mutating func step(
-        kick: Bool, beats: Int, hardness: Float, calm: Float, seed: UInt32, beat: Float,
-        dt: Float
+        kick: Bool, beats: Int, hardness: Float, calm: Float, acid: Float = 0, seed: UInt32,
+        beat: Float, dt: Float
     ) {
         if seed != trackSeed {
             random = SeededRandom(seed: seed ^ 0x0491_ED6E)
@@ -59,7 +64,8 @@ package struct EdgePatches {
             lastBeat = beats
         }
         if kick && sinceDraw >= Self.drawGap { draw() }
-        let target = bursting ? 1 : Self.share
+        let rough = Self.share + (Self.roughShare - Self.share) * min(max(acid, 0), 1)
+        let target = bursting ? 1 : rough
         share += min(
             max(target - share, -dt * (1 - Self.share) / Self.fallSeconds),
             dt * (1 - Self.share) / Self.riseSeconds)
@@ -72,8 +78,9 @@ package struct EdgePatches {
 }
 
 extension Director {
-    /// Steps the edge's patches (`EdgePatches`) on the kick `features` hears and the part at
-    /// the map's `position`, nil with none, and gives `direction` their share and seed. At
+    /// Steps the edge's patches (`EdgePatches`) on the kick `features` hears, the acid line's
+    /// rise, given way to a synth swell as its flow is, and the part at the map's `position`,
+    /// nil with none, and gives `direction` their share and seed. At
     /// Edge Patches 0 nothing steps and `direction` keeps 0 for both. Out of line, so `step`'s
     /// frame stays small.
     @inline(never) mutating func stepEdgePatches(
@@ -85,7 +92,8 @@ extension Director {
         let hardness = partHardness(at: position)
         edgePatches.step(
             kick: kick, beats: clock.beats, hardness: hardness, calm: shown.calm,
-            seed: trackSeed, beat: clock.beatSeconds, dt: dt)
+            acid: acidRise.rise * synthSwell.weights.acid, seed: trackSeed, beat: clock.beatSeconds,
+            dt: dt)
         direction.edgePatches = edgePatches.share
         direction.edgePatchSeed = edgePatches.seed
     }

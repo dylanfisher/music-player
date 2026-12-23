@@ -53,6 +53,56 @@ import Testing
         #expect(steps.max()! <= rise + 1e-6)
     }
 
+    /// An acid line's filter opening over 8 s and closing over 8 s, a kick on every beat:
+    /// the share climbs with it and comes back to a third, a step no longer than the ease's,
+    /// and a hard bar's whole outline still leads.
+    @Test func anAcidLineRoughensTheEdgeAsItOpens() {
+        func run(_ patches: inout EdgePatches, hardness: Float, _ acid: (Float) -> Float)
+            -> [Float]
+        {
+            (0..<(20 * 60)).map { index in
+                let time = Float(index) * Self.dt
+                patches.step(
+                    kick: index % 27 == 0, beats: index / 27, hardness: hardness, calm: 0,
+                    acid: acid(time), seed: 7, beat: 0.45, dt: Self.dt)
+                return patches.share
+            }
+        }
+        var patches = EdgePatches()
+        let shares = run(&patches, hardness: 0.3) { max(1 - abs($0 - 8) / 8, 0) }
+        #expect(shares[4 * 60] > EdgePatches.share + 0.1 && shares[8 * 60] > shares[4 * 60])
+        #expect(shares.max()! <= EdgePatches.roughShare)
+        #expect(abs(shares.last! - EdgePatches.share) < 1e-6)
+        let rise = Self.dt * (1 - EdgePatches.share) / EdgePatches.riseSeconds
+        #expect(zip(shares, shares.dropFirst()).allSatisfy { abs($1 - $0) <= rise + 1e-6 })
+        var hard = EdgePatches()
+        #expect(run(&hard, hardness: 1) { _ in 1 }.max()! > 0.99)
+    }
+
+    /// Through the director, a resonant line held open widens the patches at Acid Rise 1; at 0
+    /// they are those of music with no line.
+    @Test func theDirectorWidensThePatchesUnderAnAcidLine() {
+        func run(_ lever: Double, line: Bool) -> [Float] {
+            var base = TuningValues()
+            base[.acidRise] = lever
+            return DirectorTests.run(
+                seconds: 8, base: base, director: Director(seed: 5),
+                source: { seconds in
+                    var features = DirectorTests.hard(seconds)
+                    if line {
+                        features.synth.acidResonance = 0.6
+                        features.synth.acidFrequency = 0.9
+                    }
+                    return features
+                }
+            ).map(\.direction.edgePatches)
+        }
+        let (open, off) = (run(1, line: true), run(0, line: true))
+        // 4 s is longer than a whole bar's outline and its fall.
+        #expect(open.suffix(4 * 60).min()! > EdgePatches.share + 0.1)
+        #expect(off == run(0, line: false))
+    }
+
     /// Each kick draws new patches: the seed changes on every beat's kick and holds between.
     @Test func eachKickDrawsNewPatches() {
         var patches = EdgePatches()

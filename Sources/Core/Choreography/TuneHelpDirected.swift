@@ -48,7 +48,8 @@ extension Tune {
             "As an acid line's filter opens, the flock's turbulence grows finer and faster and "
                 + "its hue turns from cool to hot, brightening a little and burning white near the "
                 + "top. While the line is heard it takes the melody's path, its point rising with "
-                + "the filter. 0 leaves them alone."
+                + "the filter, and under Edge patches the kicks throw out more of the edge. "
+                + "0 leaves them alone."
         case .swellAnswer:
             "As a synth swells over seconds, the flock gathers into long, ordered streams, its "
                 + "edge hardens and its hue drifts from cool to hot; as the swell falls, the body "
