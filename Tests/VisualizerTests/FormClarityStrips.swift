@@ -35,7 +35,7 @@ struct FormClarityStrips {
 
     static let shots = [
         Shot(name: "knot", formation: .torusKnot, music: .calm, seconds: [15, 25, 35, 45]),
-        Shot(name: "strip", formation: .mobius, music: .calm, seconds: [15, 25, 35, 45]),
+        Shot(name: "strip", formation: .mobius, music: .calm, seconds: [20, 40, 60, 90]),
         Shot(name: "intro-nova", formation: .nova, music: .intro, seconds: [20, 30, 40, 54]),
         Shot(name: "intro-knot", formation: .torusKnot, music: .intro, seconds: [20, 30, 40, 54]),
         Shot(name: "intro-mirror", formation: .mirror, music: .intro, seconds: [20, 30, 40, 54]),

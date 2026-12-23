@@ -167,6 +167,27 @@ package struct ShapeOrganic {
         return knob == .prominence || knob == .tightShare ? max(value, leaned) : min(value, leaned)
     }
 
+    /// The cover's travel, in radians, at which the stream along the strip runs one way all round
+    /// it: its way is the sign of a wave the travel rolls (`organicField`'s `way`), all of one
+    /// sign over the band from 0.15 to 1.3. At most other travels it runs both ways, and the
+    /// flock piles up in seconds where the two meet and leaves the rest of the band empty.
+    static let roundTravel: Float = 0.72
+    /// How far the travel rocks about it while a calm strip is held there, which keeps the band's
+    /// thickness and cover moving; how long it takes to come to it; and the most it moves, in
+    /// radians a second, the drawn travel's own top.
+    static let roundRock: Float = 0.15
+    static let roundSeconds: Float = 4
+    static let roundFastest: Float = 0.2
+
+    /// How fast the travel moves to `roundTravel` and rocks there, in radians a second.
+    private var roundPace: Float {
+        // The warp's travel is wrapped at 2π, so a whole multiple of it rocks with no jump.
+        let gap =
+            (Self.roundTravel - Float(travel)).remainder(dividingBy: 2 * .pi)
+            + Self.roundRock * sin(6 * Float(warp))
+        return min(max(gap / Self.roundSeconds, -Self.roundFastest), Self.roundFastest)
+    }
+
     /// How much farther out the camera stands from the mirror on a hard track's quiet stretch,
     /// in its radii (ADR 0513): its planes, 1.1 across, run past the frame from the oblique view.
     static let restRadii: Float = 0.45
@@ -641,7 +662,9 @@ package struct ShapeOrganic {
         shown[prominence] = max(shown[prominence], Self.hardProminence * hardHold)
         func value(_ knob: Knob) -> Float { shown[knob.rawValue] }
         // The cover's travel and the warp's turn whole multiples of 2π in the shader's waves.
-        travel = (travel + Double(value(.travel) * dt)).truncatingRemainder(dividingBy: 2 * .pi)
+        var pace = value(.travel)
+        if kind == .mobius { pace += (roundPace - pace) * narrowed }
+        travel = (travel + Double(pace * dt)).truncatingRemainder(dividingBy: 2 * .pi)
         warp = (warp + Double(0.5 * value(.travel) * (1 - 0.6 * moment.calm) * dt))
             .truncatingRemainder(dividingBy: 2 * .pi)
         shed = moment.kicked ? 1 : shed * exp(-dt / Self.shedSeconds)

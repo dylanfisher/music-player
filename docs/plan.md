@@ -1913,7 +1913,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     1. The knot and the strip on calm music: looseness, tendril and thickness drawn low and the
        tight share high, so the fold shows with loose particles still round it. Directed values.
        Built: Form Clarity, default 1 (ADR 0513): those, and more of the flock held, which did
-       the most. Left: from about 35 s the strip gathers to a part of its band.
+       the most. Built, 2026-12-22: the strip stays peopled all round for 90 s (ADR 0513's
+       amendment). Left: at times the camera stands too near to read it.
     2. A hard track's quiet intro: while its hold is up, the lens's wander and the push between
        cuts, which magnify the figure 1.45 times, ease out. Directed values.
        Built: Form Clarity too (ADR 0513), for the older formations as well. Left: the mirror

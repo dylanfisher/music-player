@@ -58,3 +58,20 @@ quiet part reads soft.
 - **The mirror's camera stands 0.45 radii farther out** as far as `CameraCuts.still` is in, so it is
   part of the same slow move. More tight share and less shed on hard parts were tried and left
   out: the stills hardly changed. A step at 2M takes 0.1 to 0.2 ms more, on a busy Mac.
+
+**Amendment, 2026-12-22: the strip on a long calm hold**, under the same lever.
+
+- **The cause** is the one-body stream (ADR 0282), which carries the flock along the band at half
+  a radius a second, its way the sign of a slow wave that the cover's travel rolls. At about half
+  of all travels the wave has both signs on the band: the flock piles up where the two streams
+  meet and leaves the rest empty in seconds. At a travel held at 0 it stays piled in one place.
+  The flow, the pull's contrast, the cover, the bass's pull, the haze, its banks, the aim, the
+  swimmers and the strands, each off alone, changed nothing.
+- **The travel eases to 0.72 radians and rocks 0.15 about it** while a calm strip is narrowed,
+  where the wave has one sign all round, so the stream circles the band. Directed values alone.
+- 20,000 particles, seeds 7 and 21, at 40, 60 and 90 s: the most crowded eighth of the band held
+  1.4 to 7.4 times its share and the emptiest 0 to 0.86; now 1.3 to 1.9 and 0.14 to 0.82.
+- Rejected: less pull contrast, which hardly helped; a second one-way travel at 5.7, whose range
+  is narrower and thinned the band at its ends.
+- Left: at 60 s of seed 7 and 90 s of seed 21 the camera stands so near that the strip fills the
+  frame and isn't read as one, as before; why wasn't looked into. The knot, which has the same stream, is as it was.
