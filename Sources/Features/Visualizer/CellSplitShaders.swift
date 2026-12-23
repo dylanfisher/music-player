@@ -93,7 +93,6 @@ enum CellSplitShaders {
 
         // A step of the split's forces on particle `identity`, in a cell of `density`, at the
         // place the steer moved it to.
-        __attribute__((noinline))
         static void splitApart(thread float3 &place, thread float3 &v, float density,
                                uint identity, constant FlockUniforms &u, constant float4 *split,
                                texture3d<float, access::sample> holdField) {

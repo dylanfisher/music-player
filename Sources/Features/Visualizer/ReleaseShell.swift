@@ -63,7 +63,6 @@ enum ReleaseShell {
 
         // A step of the shell's throw on particle `identity`, a swimmer by the share of a burst
         // it feels.
-        __attribute__((noinline))
         static void shellThrown(thread float3 &place, thread float3 &v, uint identity,
                                 bool swimmer, constant FlockUniforms &u) {
             float share = releaseShell(place, identity, u);

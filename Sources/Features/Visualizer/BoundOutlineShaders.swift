@@ -78,11 +78,9 @@ enum BoundOutlineShaders {
         // The change from the sphere's spring to the outline's, and the outline's band, a step
         // of it on a particle numbered `number` at `stored` with the velocity `v`, after the
         // steer's own step. The bound's centre and scale are the steer's: a part's, thrown by a
-        // kick.
-        __attribute__((noinline))
+        // kick. For a particle no strand frees (`strandFrees`, ADR 0493).
         static void outlined(thread float3 &stored, thread float3 &v, float number,
                              constant FlockUniforms &u) {
-            if (strandHolds(stored - u.thrown.xyz, number, u)) return; // freed (ADR 0493)
             float3 from = stored - u.thrown.xyz;
             float scale = 1.0;
             if (u.parts[0].w > 0.0) {

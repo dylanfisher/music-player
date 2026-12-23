@@ -86,7 +86,6 @@ enum EdgePatchShaders {
         // particle's speed, where the steer's speed limit cut the push. The top speed is the
         // steer's but for a shape's hold, a mingle and the build's rise. `struck` is the hit's
         // light on it.
-        __attribute__((noinline))
         static void edgePatched(thread float3 &stored, thread float3 &v, float density,
                                 float4 was, float struck, uint identity,
                                 constant FlockUniforms &u, constant Shock *shocks,

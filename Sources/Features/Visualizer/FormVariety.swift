@@ -388,7 +388,6 @@ struct FormVariety {
 
         // A step of the change in the rings' and the lattice's springs on particle `identity`,
         // whose number is `number`, by its side's formations in a mingle.
-        __attribute__((noinline))
         static void formVaried(thread float3 &place, thread float3 &v,
                                                          float number, uint identity,
                                                          constant FlockUniforms &u,

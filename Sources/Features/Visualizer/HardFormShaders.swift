@@ -69,7 +69,6 @@ enum HardFormShaders {
     static let source = """
         // A step of the nearest face's forces on particle `identity` at the place the steer
         // moved it to.
-        __attribute__((noinline))
         static void formHeld(thread float3 &place, thread float3 &v, uint identity,
                              constant FlockUniforms &u, constant float4 *forms) {
             float dt = u.motion.x;

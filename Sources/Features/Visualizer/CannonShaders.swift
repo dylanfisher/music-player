@@ -175,7 +175,6 @@ enum CannonShaders {
 
         // A step of the cannon's forces on particle `identity` at the place the steer moved it
         // to, a swimmer only in a showing of theirs.
-        __attribute__((noinline))
         static void cannonMoved(thread float3 &place, thread float3 &v, uint identity,
                                 bool swimmer, constant FlockUniforms &u,
                                 constant float4 *cannon) {

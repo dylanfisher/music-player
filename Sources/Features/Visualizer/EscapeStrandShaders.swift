@@ -66,6 +66,26 @@ enum EscapeStrandShaders {
             return strandOver(from / r, number, u) > 0.0;
         }
 
+        // `strandHolds` for the passes after the steer, which only ask: the noise's second
+        // octave, a third of it and 0 to 1, is read only where it can still decide.
+        static float partOctave(float3 x, uint seed);
+        static bool strandFrees(float3 from, float number, constant FlockUniforms &u) {
+            if (!strandsOut(u)) return false;
+            float r = length(from);
+            if (r <= \(edge) * u.reach.x) return false;
+            if (r > \(stray) * u.reach.x) return true;
+            float4 drift = u.strands[2];
+            float3 way = from / r;
+            float3 x = way * u.strands[0].w + drift.xyz;
+            float facing = 0.5 - 0.5 * dot(way, u.strands[1].xyz);
+            float least = 3.0 * (u.strands[0].y + \(lean) * facing
+                                 + \(jitter) * fract(number * 6151.0));
+            float low = 2.0 * partOctave(x, uint(drift.w));
+            if (low + 1.0 <= least) return false;
+            if (low > least) return true;
+            return low + partOctave(2.03 * x + 17.0, uint(drift.w) + 1u) > least;
+        }
+
         """
 
     static let source = """

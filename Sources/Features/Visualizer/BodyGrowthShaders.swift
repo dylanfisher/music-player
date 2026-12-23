@@ -163,10 +163,9 @@ enum BodyGrowthShaders {
         // A step of the growth on `v`, the velocity of the particle `stored`: the outline's
         // change by what the composition leaves of it, and the growth's by its share. The
         // velocity alone, which moves the particle from the next step.
-        __attribute__((noinline))
         static void bodyGrown(float4 stored, thread float3 &v, constant FlockUniforms &u) {
             float3 from = stored.xyz - u.thrown.xyz;
-            if (strandHolds(from, stored.w, u)) return;
+            if (strandFrees(from, stored.w, u)) return;
             float dt = u.motion.x;
             float share = inSecondMass(stored.w, u) ? u.strands[7].x : u.strands[3].w;
             float3 place = stored.xyz;

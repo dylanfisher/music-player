@@ -77,7 +77,6 @@ enum RiftPunchShaders {
 
         // A step of the rifts' push away from their spines on particle `identity` at the place
         // the steer moved it to, and the hit on its `light`.
-        __attribute__((noinline))
         static void riftPushed(thread float3 &place, thread float3 &v, thread half4 &light,
                                uint identity, constant FlockUniforms &u) {
             float dt = u.motion.x;

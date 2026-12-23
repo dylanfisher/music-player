@@ -93,15 +93,17 @@ import simd
         let wanted =
             grows ? Self.every.subtracting(.outline).union(.growth) : Self.every
         let deadline = Date() + 60
-        while made[1].pipelines.afterSteer.pipeline(wanted) == nil, Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.005)
+        for part in [wanted.ahead, wanted.subtracting(wanted.ahead)] {
+            while made[1].pipelines.afterSteer.pipeline(part) == nil, Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.005)
+            }
         }
         for flock in made { try Self.step(flock, frames..<(frames + 1)) }
         var u = try #require(made[1].lastStep)
         made[1].steerUniforms?(&u)
         #expect(made[1].passesAfterSteer(u) == wanted)
         #expect(
-            made[1].afterSteer.before.pipeline != nil
+            made[1].afterSteer.before.pipeline != nil && made[1].afterSteer.ahead.pipeline != nil
                 && made[0].afterSteer.before.pipeline == nil)
         let positions = OrganicShapeTests.farthest(
             try made[0].readPositions(), try made[1].readPositions())
@@ -144,7 +146,8 @@ import simd
         let made = [try Self.flock(pipelines), try Self.flock(pipelines)]
         made[0].afterSteer.isOff = true
         for flock in made { try Self.step(flock, 0..<30) }
-        #expect(asked.count == 1)
+        // One ask for each of the two kernels.
+        #expect(asked.count == 2)
         #expect(try made[0].readVelocities() == made[1].readVelocities())
         #expect(try made[0].readPositions() == made[1].readPositions())
         #expect(try made[0].readLights() == made[1].readLights())

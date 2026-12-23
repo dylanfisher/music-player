@@ -86,7 +86,6 @@ enum RingSpread {
 
         // A step of the change in the rings' spring on particle `identity`, after the steer
         // kernel's own step, by its side's formations in a mingle.
-        __attribute__((noinline))
         static void ringsSpread(thread float3 &place, thread float3 &v,
                                                           uint identity,
                                                           constant FlockUniforms &u) {

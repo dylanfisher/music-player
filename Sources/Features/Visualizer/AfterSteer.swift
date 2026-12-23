@@ -42,6 +42,18 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     /// How many passes are in the set.
     var count: Int { rawValue.nonzeroBitCount }
 
+    /// The passes of the set that run as a kernel of their own ahead of the rest, or none: the
+    /// ones up to the cannon, where the hit's patches share a frame with a rift, a split or a
+    /// cannon and with a composition or the rings (ADR 0534). One kernel then holds more values
+    /// that are the same for every particle than the GPU keeps, and each particle works the
+    /// rest out again: at 4M particles two kernels take 0.1 to 0.4 ms less.
+    var ahead: AfterSteer {
+        guard contains(.edges), !isDisjoint(with: [.rifts, .split, .cannon]),
+            !isDisjoint(with: [.growth, .rings, .variety])
+        else { return [] }
+        return intersection([.shell, .edges, .rifts, .split, .cannon])
+    }
+
     /// The kernel's function constants for the set, by index, a flag as 0 or 1.
     var code: [Int: UInt32] {
         var code: [Int: UInt32] = [:]
@@ -55,7 +67,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     struct Pick {
         /// Runs the passes one by one, for the tests and the perf lane to hold the two apart.
         var isOff = false
-        /// Before the flash's pass and after it.
+        /// Ahead of the rest, before the flash's pass and after it.
+        fileprivate(set) var ahead = Set()
         fileprivate(set) var before = Set()
         fileprivate(set) var after = Set()
     }
@@ -145,6 +158,89 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterReadsLight = afterEdges || afterRifts || afterLight;
         constant bool afterWritesLight = afterRifts || afterLight;
 
+        // A particle's place and velocity, which each pass below takes and gives back by
+        // value: by reference, every call wrote them to memory and read them again.
+        struct ParticleStep {
+            float3 place;
+            float3 v;
+        };
+        struct RiftStep {
+            ParticleStep at;
+            half4 light;
+        };
+
+        __attribute__((noinline))
+        static ParticleStep shellStep(ParticleStep at, uint identity, bool swimmer,
+                                      constant FlockUniforms &u) {
+            shellThrown(at.place, at.v, identity, swimmer, u);
+            return at;
+        }
+
+        __attribute__((noinline))
+        static ParticleStep edgeStep(ParticleStep at, float density, float4 was, float struck,
+                                     uint identity, constant FlockUniforms &u,
+                                     constant Shock *shocks,
+                                     texture3d<float, access::sample> hitFront) {
+            edgePatched(at.place, at.v, density, was, struck, identity, u, shocks, hitFront);
+            return at;
+        }
+
+        __attribute__((noinline))
+        static RiftStep riftStep(ParticleStep at, half4 light, uint identity,
+                                 constant FlockUniforms &u) {
+            riftPushed(at.place, at.v, light, identity, u);
+            return { at, light };
+        }
+
+        __attribute__((noinline))
+        static ParticleStep splitStep(ParticleStep at, float density, uint identity,
+                                      constant FlockUniforms &u, constant float4 *split,
+                                      texture3d<float, access::sample> holdField) {
+            splitApart(at.place, at.v, density, identity, u, split, holdField);
+            return at;
+        }
+
+        __attribute__((noinline))
+        static ParticleStep cannonStep(ParticleStep at, uint identity, bool swimmer,
+                                       constant FlockUniforms &u, constant float4 *cannon) {
+            cannonMoved(at.place, at.v, identity, swimmer, u, cannon);
+            return at;
+        }
+
+        __attribute__((noinline))
+        static float3 growthStep(float4 stored, float3 v, constant FlockUniforms &u) {
+            bodyGrown(stored, v, u);
+            return v;
+        }
+
+        __attribute__((noinline))
+        static ParticleStep outlineStep(ParticleStep at, float number, constant FlockUniforms &u) {
+            if (strandFrees(at.place - u.thrown.xyz, number, u)) return at;
+            outlined(at.place, at.v, number, u);
+            return at;
+        }
+
+        __attribute__((noinline))
+        static ParticleStep ringsStep(ParticleStep at, uint identity, constant FlockUniforms &u) {
+            ringsSpread(at.place, at.v, identity, u);
+            return at;
+        }
+
+        __attribute__((noinline))
+        static ParticleStep varietyStep(ParticleStep at, float number, uint identity,
+                                        constant FlockUniforms &u,
+                                        constant FormVarietyUniforms &variety) {
+            formVaried(at.place, at.v, number, identity, u, variety);
+            return at;
+        }
+
+        __attribute__((noinline))
+        static ParticleStep hardFormStep(ParticleStep at, uint identity,
+                                         constant FlockUniforms &u, constant float4 *forms) {
+            formHeld(at.place, at.v, identity, u, forms);
+            return at;
+        }
+
         // The passes after the steer that run in a frame, in their order. A swimmer takes the
         // shell's by the share of a burst it feels, the cannon's in a showing of theirs, and
         // the light. Each pass is a function kept out of line: inlined, the compiler shared
@@ -176,28 +272,29 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             float4 moving = velocities[id];
             half4 light = 0.0h;
             if (afterReadsLight) light = lights[id];
-            float3 place = stored.xyz;
-            float3 v = moving.xyz;
-            if (afterShell) shellThrown(place, v, identity, swimmer, u);
+            ParticleStep at = { stored.xyz, moving.xyz };
+            if (afterShell) at = shellStep(at, identity, swimmer, u);
             if (afterEdges && !swimmer) {
-                edgePatched(place, v, moving.w, previous[id], float(light.a), identity, u, shocks,
-                            hitFront);
+                at = edgeStep(at, moving.w, previous[id], float(light.a), identity, u, shocks,
+                              hitFront);
             }
-            if (afterRifts && !swimmer) riftPushed(place, v, light, identity, u);
-            if (afterSplit && !swimmer) {
-                splitApart(place, v, moving.w, identity, u, split, holdField);
+            if (afterRifts && !swimmer) {
+                RiftStep pushed = riftStep(at, light, identity, u);
+                at = pushed.at;
+                light = pushed.light;
             }
-            if (afterCannon) cannonMoved(place, v, identity, swimmer, u, cannon);
-            if (afterGrowth && !swimmer) bodyGrown(float4(place, stored.w), v, u);
-            if (afterOutline && !swimmer) outlined(place, v, stored.w, u);
-            if (afterRings && !swimmer) ringsSpread(place, v, identity, u);
-            if (afterVariety && !swimmer) formVaried(place, v, stored.w, identity, u, variety);
-            if (afterLight) light = formationRelit(light, place, moving.w, u);
+            if (afterSplit && !swimmer) at = splitStep(at, moving.w, identity, u, split, holdField);
+            if (afterCannon) at = cannonStep(at, identity, swimmer, u, cannon);
+            if (afterGrowth && !swimmer) at.v = growthStep(float4(at.place, stored.w), at.v, u);
+            if (afterOutline && !swimmer) at = outlineStep(at, stored.w, u);
+            if (afterRings && !swimmer) at = ringsStep(at, identity, u);
+            if (afterVariety && !swimmer) at = varietyStep(at, stored.w, identity, u, variety);
+            if (afterLight) light = formationRelit(light, at.place, moving.w, u);
             if (afterHardForms && !swimmer && formSettles(identity)) {
-                formHeld(place, v, identity, u, forms);
+                at = hardFormStep(at, identity, u, forms);
             }
-            positions[id] = float4(place, stored.w);
-            velocities[id] = float4(v, moving.w);
+            positions[id] = float4(at.place, stored.w);
+            velocities[id] = float4(at.v, moving.w);
             if (afterWritesLight) lights[id] = light;
         }
 
@@ -216,12 +313,15 @@ extension FlockRenderer {
     /// (ADR 0511), a composition's growth (ADR 0525) or the bound's outline (ADR 0462), the rings'
     /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460) and
     /// the hard forms (ADR 0514), in that order. Two or more run as one kernel once it is compiled,
-    /// and one by one until then or if it failed, to the bit the same. The hard forms, which the
-    /// flash reads the places before, stay a pass of their own while one shows.
+    /// or as two where that is faster (`AfterSteer.ahead`), and one by one until then or if it
+    /// failed, to the bit the same. The hard forms, which the flash reads the places before, stay
+    /// a pass of their own while one shows.
     func encodeAfterSteer(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         let passes = passesAfterSteer(steering)
         let last: AfterSteer = steering.flash.y > 0 ? .hardForms : []
-        encodePasses(passes.subtracting(last), encoder, steering, \.before)
+        let ahead = passes.ahead
+        encodePasses(ahead, encoder, steering, \.ahead)
+        encodePasses(passes.subtracting(last.union(ahead)), encoder, steering, \.before)
         swarmGrid.flash.encode(
             encoder, steering, atlas: atlas, slots: slots, overAtlas: { dispatchOverAtlas($0) },
             overParticles: { dispatch($0, $1) })
