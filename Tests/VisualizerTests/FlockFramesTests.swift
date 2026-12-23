@@ -12,10 +12,12 @@ import Testing
 
     /// Frames of a small flock, playing nothing, that draw into the layer returned under the
     /// lock returned, at one a second, so the first, slow to start, is no long one.
-    private static func frames() throws -> (FlockFrames, CAMetalLayer, NSLock) {
+    private static func frames(_ times: GPUTimes = GPUTimes()) throws -> (
+        FlockFrames, CAMetalLayer, NSLock
+    ) {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
         let frames = FlockFrames(
-            renderer: renderer, tier: 4096, tuning: TuningValues(), gpuTimes: GPUTimes()
+            renderer: renderer, tier: 4096, tuning: TuningValues(), gpuTimes: times
         ) { _ in }
         let layer = CAMetalLayer()
         layer.device = renderer.device
@@ -61,5 +63,83 @@ import Testing
         }
         #expect(try number(after: "wait ") >= 50)
         #expect(try number(after: "frame ") >= 50)
+    }
+
+    /// A frame drawn with its last pass on a command buffer of its own is the frame drawn whole,
+    /// bit for bit, over frames that sort and trail. Fails if the split leaves out, or reads
+    /// after its time, anything the pass draws from.
+    @Test func theLastPassOnItsOwnBufferDrawsTheSamePicture() throws {
+        func draw(apart: Bool) throws -> [Float] {
+            let renderer = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: 50_000)
+            // One kernel throughout, and no room for the accents: a lean kernel or the accents'
+            // would come in once compiled, partway through either run.
+            renderer.steerKernel = { pipelines, _ in pipelines.steerPipeline }
+            let target = try renderer.makeTarget(width: 320, height: 180)
+            for index in 0..<20 {
+                let commands = try #require(renderer.makeCommandBuffer())
+                let tone = try #require(
+                    renderer.encodeScene(
+                        width: 320, height: 180,
+                        features: DirectorTests.hard(Double(index) / 60), dt: 1.0 / 60,
+                        headroom: 2, on: commands))
+                let last = apart ? try #require(renderer.makeCommandBuffer()) : commands
+                if apart { commands.commit() }
+                renderer.encodeTone(tone, into: target, on: last)
+                last.commit()
+                // The scene's handlers hand the director its counts, so both are waited for.
+                commands.waitUntilCompleted()
+                last.waitUntilCompleted()
+                #expect(last.error == nil && commands.error == nil)
+            }
+            return try renderer.pixels(of: target)
+        }
+        let whole = try draw(apart: false)
+        #expect(whole.contains { $0 > 0.01 && $0 < 1 })
+        #expect(try draw(apart: true) == whole)
+    }
+
+    /// The drawable is taken last once the layer has kept its size a while, and first on the
+    /// frame after a new size, for a capture, and with the switch off; no frame is left counted
+    /// as on the GPU. Fails if a resize or a capture meets the late order, or a frame is lost.
+    @Test func theDrawableIsTakenLastButForAResizeOrACapture() throws {
+        let times = GPUTimes()
+        let (frames, layer, lock) = try Self.frames(times)
+        func draw() -> Bool {
+            _ = frames.frame()
+            return frames.tookDrawableLast
+        }
+        #expect(!draw())
+        Thread.sleep(forTimeInterval: FlockFrames.settleSeconds + 0.01)
+        #expect(draw())
+        #expect(draw())
+        lock.withLock { layer.drawableSize = CGSize(width: 200, height: 100) }
+        #expect(!draw())
+        #expect(frames.renderer.sceneSize?.width == 200)
+        Thread.sleep(forTimeInterval: FlockFrames.settleSeconds + 0.01)
+        #expect(draw())
+        let captured = DispatchSemaphore(value: 0)
+        frames.take([
+            .capture { result in
+                if case .success = result { captured.signal() }
+            }
+        ])
+        #expect(!draw())
+        #expect(captured.wait(timeout: .now() + 10) == .success)
+        #expect(draw())
+        frames.takesDrawableLast = false
+        #expect(!draw())
+        let done = try #require(frames.renderer.makeCommandBuffer())
+        done.commit()
+        done.waitUntilCompleted()
+        let limit = Date(timeIntervalSinceNow: 5)
+        var counted = times.committing()
+        while counted != 1, Date() < limit {
+            times.dropped()
+            Thread.sleep(forTimeInterval: 0.01)
+            counted = times.committing()
+        }
+        #expect(counted == 1)
+        #expect(times.takeFailure() == nil)
     }
 }

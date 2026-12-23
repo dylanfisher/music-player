@@ -141,7 +141,8 @@ import Testing
         let log = FrameLog(file: folder.appendingPathComponent(FrameLog.fileName))
         let dump = FrameJournal.Dump(
             entries: [FrameJournal.Stamped(time: 9, entry: .event(.capture))], end: 10)
-        let heading = FrameJournal.Heading(look: "look torus/mono", display: Self.display)
+        let heading = FrameJournal.Heading(
+            look: "look torus/mono", display: Self.display, switches: "drawable last on")
         for _ in 0..<2 {
             let failed: (any Error)? = await withCheckedContinuation { done in
                 log.dump(dump, heading: heading) { done.resume(returning: $0) }
@@ -150,7 +151,7 @@ import Testing
         }
         let text = try String(contentsOf: try #require(log.file), encoding: .utf8)
         #expect(text.components(separatedBy: "a long frame at").count == 3)
-        #expect(text.contains("Z, look torus/mono, 60 Hz, full screen:\n"))
+        #expect(text.contains("Z, look torus/mono, 60 Hz, full screen, drawable last on:\n"))
         #expect(text.components(separatedBy: " -1.000 s capture").count == 3)
     }
 

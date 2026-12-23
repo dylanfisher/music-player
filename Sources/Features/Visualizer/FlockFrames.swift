@@ -94,6 +94,17 @@ final class FlockFrames: RenderBody {
     private var layer: CAMetalLayer?
     /// Held while a drawable is taken from `layer` and while main resizes it.
     private var drawableLock = NSLock()
+    /// Whether a frame takes its drawable last, unless `VISUALIZER_DRAWABLE_LAST=0`, read once,
+    /// for comparing the two (ADR 0524); a test sets its own.
+    static let drawableLast =
+        ProcessInfo.processInfo.environment["VISUALIZER_DRAWABLE_LAST"] != "0"
+    var takesDrawableLast = FlockFrames.drawableLast
+    /// How long after a new size or a dropped frame the drawable is taken first.
+    static let settleSeconds = 0.5
+    private var layerSize = CGSize.zero
+    private var unsettledAt = -Double.infinity
+    /// Whether the last frame took its drawable last, for a test.
+    private(set) var tookDrawableLast = false
     /// The device's particle tier, which the Particles parameter's default stands for.
     private let tier: Int
     /// The particle count the renderer was last built for.
@@ -324,39 +335,104 @@ final class FlockFrames: RenderBody {
         features = shaping.features(
             live: live, mode: tuning.choice(.audio, as: AudioMode.self),
             smoothingSeconds: tuning[.audioSmoothing], dt: Double(dt))
-        let layer = layer
-        let asked = CACurrentMediaTime()
-        let next = drawableLock.withLock { layer?.nextDrawable() }
-        drawableWait = CACurrentMediaTime() - asked
-        guard let drawable = next, let commands = renderer.makeCommandBuffer() else {
+        if let layer {
+            draw(into: layer, dt: dt, now: now, nominal: nominal)
+        } else {
             inFlight = nil
-            return report(now: now, panel: panelShown)
         }
-        let capture = startCapture(width: drawable.texture.width, height: drawable.texture.height)
-        let encoding = CACurrentMediaTime()
-        renderer.encodeFrame(
-            into: drawable.texture, features: features, dt: dt, headroom: headroom, on: commands)
+        return report(now: now, panel: panelShown)
+    }
+
+    /// Draws the frame of `now` into `layer`'s next drawable, taken last (ADR 0524): the rest of
+    /// the frame is on the GPU while it waits for one, and the last pass goes on a command
+    /// buffer of its own. The size is then the layer's, read before; a drawable of another, or
+    /// none, drops the frame. So just after either, while the window is being resized, and for a
+    /// capture, whose conditions want this frame's wait, the drawable is taken first.
+    private func draw(into layer: CAMetalLayer, dt: Float, now: Double, nominal: Double) {
+        let start = CACurrentMediaTime()
+        defer {
+            cpu.encoding = CACurrentMediaTime() - start - (drawableWait ?? 0) - cpu.director
+        }
+        inFlight = nil
+        let size = waited { layer.drawableSize }
+        if size != layerSize { (layerSize, unsettledAt) = (size, now) }
+        tookDrawableLast =
+            takesDrawableLast && captures.isEmpty && now - unsettledAt > Self.settleSeconds
+        let first = tookDrawableLast ? nil : takeDrawable(from: layer)
+        guard tookDrawableLast || first != nil, let commands = renderer.makeCommandBuffer() else {
+            return
+        }
+        let width = first?.texture.width ?? Int(size.width)
+        let height = first?.texture.height ?? Int(size.height)
+        let capture = first == nil ? nil : startCapture(width: width, height: height)
+        let tone = renderer.encodeScene(
+            width: width, height: height, features: features, dt: dt, headroom: headroom,
+            on: commands)
         cpu.director = renderer.directorSeconds
-        cpu.encoding = CACurrentMediaTime() - encoding - cpu.director
-        journalChanges(now: now)
-        if let capture {
-            finishCapture(
-                capture, headroom: headroom, pacing: model.pacing(now: now, nominal: nominal),
-                conditions: conditions(now: now), on: commands)
+        let times = gpuTimes
+        if let first {
+            if let tone { renderer.encodeTone(tone, into: first.texture, on: commands) }
+            journalChanges(now: now)
+            if let capture {
+                finishCapture(
+                    capture, headroom: headroom, pacing: model.pacing(now: now, nominal: nominal),
+                    conditions: conditions(now: now), on: commands)
+            }
+            present(first, on: commands)
+            commands.addCompletedHandler { done in
+                times.record(
+                    start: done.gpuStartTime, end: done.gpuEndTime, at: CACurrentMediaTime(),
+                    error: done.status == .error ? done.error : nil)
+            }
+            inFlight = times.committing()
+            commands.commit()
+            return
         }
+        journalChanges(now: now)
+        commands.addCompletedHandler { done in
+            times.recordScene(
+                start: done.gpuStartTime, end: done.gpuEndTime,
+                error: done.status == .error ? done.error : nil)
+        }
+        inFlight = times.committing()
+        commands.commit()
+        guard let drawable = takeDrawable(from: layer), let tone,
+            (drawable.texture.width, drawable.texture.height) == (width, height),
+            let last = renderer.makeCommandBuffer()
+        else {
+            unsettledAt = now
+            times.dropped()
+            return
+        }
+        renderer.encodeTone(tone, into: drawable.texture, on: last)
+        present(drawable, on: last)
+        last.addCompletedHandler { done in
+            times.recordTone(
+                start: done.gpuStartTime, end: done.gpuEndTime, at: CACurrentMediaTime(),
+                error: done.status == .error ? done.error : nil)
+        }
+        last.commit()
+    }
+
+    private func takeDrawable(from layer: CAMetalLayer) -> CAMetalDrawable? {
+        waited { layer.nextDrawable() }
+    }
+
+    /// `read` from the layer under the lock main resizes it under, the wait for either added to
+    /// the frame's for the journal.
+    private func waited<T>(_ read: () -> T) -> T {
+        let asked = CACurrentMediaTime()
+        defer { drawableWait = (drawableWait ?? 0) + CACurrentMediaTime() - asked }
+        return drawableLock.withLock(read)
+    }
+
+    /// Has `commands` present `drawable`, and the journal hear when the screen showed it.
+    private func present(_ drawable: CAMetalDrawable, on commands: MTLCommandBuffer) {
         let times = gpuTimes
         // Metal calls it once the drawable is on screen, or was skipped, at time 0.
         drawable.addPresentedHandler { times.presented($0.drawableID, at: $0.presentedTime) }
         drawableID = drawable.drawableID
         commands.present(drawable)
-        commands.addCompletedHandler { done in
-            times.record(
-                start: done.gpuStartTime, end: done.gpuEndTime, at: CACurrentMediaTime(),
-                error: done.status == .error ? done.error : nil)
-        }
-        inFlight = times.committing()
-        commands.commit()
-        return report(now: now, panel: panelShown)
     }
 
     /// Notes in the journal a look, tile lists or steer kernels that changed with the frame
@@ -420,7 +496,10 @@ final class FlockFrames: RenderBody {
             tuning.isOn(.director)
             ? renderer.director.lookHeading : "director off, formation \(formation)"
         frameLog.dump(
-            dump, heading: FrameJournal.Heading(look: look, display: display),
+            dump,
+            heading: FrameJournal.Heading(
+                look: look, display: display,
+                switches: "drawable last \(takesDrawableLast ? "on" : "off")"),
             taken: Date(timeIntervalSinceNow: dump.end - CACurrentMediaTime()))
     }
 

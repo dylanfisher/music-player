@@ -28,16 +28,18 @@ package struct FrameDisplay: Equatable, Sendable {
 
 /// A dump of the frame journal as text (ADR 0423).
 extension FrameJournal {
-    /// What stands above a dump: the look on screen and the display.
+    /// What stands above a dump: the look on screen, the display, and which of the frames' ways
+    /// that can be switched off are on.
     package struct Heading: Equatable, Sendable {
         package var look: String
         package var display: FrameDisplay
+        package var switches: String
 
-        package init(look: String, display: FrameDisplay) {
-            (self.look, self.display) = (look, display)
+        package init(look: String, display: FrameDisplay, switches: String) {
+            (self.look, self.display, self.switches) = (look, display, switches)
         }
 
-        var text: String { "\(look), \(display.text)" }
+        var text: String { "\(look), \(display.text), \(switches)" }
     }
 
     /// The frames this close before the long one have a line each, as do those after it.

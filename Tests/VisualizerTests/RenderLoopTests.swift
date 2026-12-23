@@ -477,5 +477,13 @@ final class DirectorFrames: RenderBody, @unchecked Sendable {
         #expect(times.committing() == 1)
         times.record(start: 10.020, end: 10.024, at: 10.025)
         #expect(abs((times.sample?.own ?? 0) - 0.004) < 1e-9)
+        // A frame in two buffers: the gap between them, a wait for a drawable, isn't in it.
+        #expect(times.committing() == 1)
+        times.recordScene(start: 10.030, end: 10.036)
+        #expect(times.sample?.at == 10.025)
+        times.recordTone(start: 10.050, end: 10.051, at: 10.052)
+        #expect(abs((times.sample?.own ?? 0) - 0.007) < 1e-9)
+        #expect(abs((times.sample?.seconds ?? 0) - 0.007) < 1e-9)
+        #expect(times.committing() == 1)
     }
 }

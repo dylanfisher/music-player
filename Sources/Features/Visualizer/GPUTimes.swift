@@ -27,6 +27,8 @@ final class GPUTimes: @unchecked Sendable {
         return made
     }()
     private var lastEnd: Double?
+    /// The scene's span and own time of a frame whose last pass hasn't completed.
+    private var scene = (seconds: 0.0, own: 0.0)
     private var inFlight = 0
     private var failure: String?
 
@@ -43,11 +45,37 @@ final class GPUTimes: @unchecked Sendable {
     /// clock the view's frames use.
     func record(start: Double, end: Double, at: Double, error: Error? = nil) {
         lock.withLock {
-            if let error { failure = "\(error)" }
+            let own = ran(from: start, to: end, error)
             inFlight -= 1
-            last = Sample(seconds: end - start, own: end - max(start, lastEnd ?? start), at: at)
-            lastEnd = end
+            last = Sample(seconds: end - start, own: own, at: at)
         }
+    }
+
+    /// Records the scene of a frame whose last pass is on a command buffer of its own. A queue's
+    /// buffers complete in the order they were committed, so `recordTone` finds it, or the next
+    /// frame's writes over it.
+    func recordScene(start: Double, end: Double, error: Error? = nil) {
+        lock.withLock { scene = (end - start, ran(from: start, to: end, error)) }
+    }
+
+    /// Records the last pass of the frame whose scene was recorded before, and with it the
+    /// frame, both added up: between them the GPU may wait for a drawable.
+    func recordTone(start: Double, end: Double, at: Double, error: Error? = nil) {
+        lock.withLock {
+            let own = ran(from: start, to: end, error)
+            inFlight -= 1
+            last = Sample(seconds: scene.seconds + end - start, own: scene.own + own, at: at)
+        }
+    }
+
+    /// Counts off a frame whose scene was committed and whose last pass won't be.
+    func dropped() { lock.withLock { inFlight -= 1 } }
+
+    /// The part of a buffer's span after the buffer before had ended. Called under `lock`.
+    private func ran(from start: Double, to end: Double, _ error: Error?) -> Double {
+        if let error { failure = "\(error)" }
+        defer { lastEnd = end }
+        return end - max(start, lastEnd ?? start)
     }
 
     /// What a frame's command buffer that ended in an error reported, once, nil after it has

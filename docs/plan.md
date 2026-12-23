@@ -2156,6 +2156,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
        tests in 89 s in place of about 500, but moves its last bits: three pinned hashes
        (`PartTraitsTests`, `DrumEntranceTests`, `CameraGlideTests`). Repinning is the owner's.
     5. The drawable taken last, the tone pass in a buffer of its own.
+       Built, 2026-12-23 (ADR 0524): 0.03 to 0.06 ms of GPU more; unproven until the owner's next
+       session.
     6. Even pacing when over budget, in place of frames of 7 and 20 ms by turns.
     7. `tileLines` in the last particle pass (0.3, guess), then `TileLine` in 16 bytes (0.1).
     8. Slow trails that skip empty tiles (up to 0.45 on calm music, guess).

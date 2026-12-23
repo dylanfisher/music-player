@@ -113,7 +113,7 @@ final class FlockRenderer {
     private let spritePipeline: MTLRenderPipelineState
     let fadePipeline: MTLRenderPipelineState
     let trailPipeline: MTLRenderPipelineState
-    private let tonePipeline: MTLRenderPipelineState
+    let tonePipeline: MTLRenderPipelineState
     let countPipeline: MTLComputePipelineState
     /// The lines drawn tile by tile in compute (ADR 0251).
     private(set) var lineTiles: LineTiles?
@@ -159,7 +159,7 @@ final class FlockRenderer {
     /// The last target drawn into, whose shape a step that draws nothing keeps.
     private var drawnSize = (width: 1920, height: 1080)
     private let scenePass = MTLRenderPassDescriptor()
-    private let tonePass = MTLRenderPassDescriptor()
+    let tonePass = MTLRenderPassDescriptor()
     var orbs = Orbs()
     /// Particle lightning propagating through the grid on a drop or big accent (ADR 0266).
     var lightning = ChainLightning(seed: 1)
@@ -560,16 +560,30 @@ final class FlockRenderer {
         into target: MTLTexture, features: LiveFeatures, dt: Float, headroom: Float,
         on commands: MTLCommandBuffer
     ) {
-        drawnSize = (target.width, target.height)
+        if let tone = encodeScene(
+            width: target.width, height: target.height, features: features, dt: dt,
+            headroom: headroom, on: commands)
+        {
+            encodeTone(tone, into: target, on: commands)
+        }
+    }
+
+    /// All of a frame but its last pass, for a `width` by `height` target, and what that pass,
+    /// `encodeTone`, reads; nil when the GPU couldn't hold the scene.
+    func encodeScene(
+        width: Int, height: Int, features: LiveFeatures, dt: Float, headroom: Float,
+        on commands: MTLCommandBuffer
+    ) -> Tone? {
+        drawnSize = (width, height)
         var uniforms = makeUniforms(
-            features, dt: dt, headroom: headroom, width: target.width, height: target.height)
+            features, dt: dt, headroom: headroom, width: width, height: height)
         encodeStep(&uniforms, on: commands)
-        let scale = sceneScale(width: target.width, height: target.height)
+        let scale = sceneScale(width: width, height: height)
         guard
             let scene = sceneTexture(
-                width: max(Int((Float(target.width) * scale).rounded()), 1),
-                height: max(Int((Float(target.height) * scale).rounded()), 1))
-        else { return }
+                width: max(Int((Float(width) * scale).rounded()), 1),
+                height: max(Int((Float(height) * scale).rounded()), 1))
+        else { return nil }
         // The scene is a running average of the frames, so a particle leaves a trail that
         // fades over `trailSeconds`: what it holds is scaled down and the new frame added at
         // the weight that keeps the average's light the same, all of it for the first frame.
@@ -663,50 +677,9 @@ final class FlockRenderer {
         pass("whites", commands) { commands in
             encodeWhites(
                 uniforms, scene: scene, tiled: tiled, accented: accented,
-                size: (target.width, target.height), on: commands)
+                size: (width, height), on: commands)
         }
-        tonePass.colorAttachments[0].texture = target
-        pass("tone", commands) { commands in
-            guard let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) else {
-                return
-            }
-            encoder.setRenderPipelineState(Self.accentTone(uniforms, accented) ?? tonePipeline)
-            encoder.setFragmentTexture(scene, index: 0)
-            encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
-            var toned = uniforms
-            setOrbReaches(encoder.setFragmentBytes, &toned, index: 5)
-            encoder.setFragmentBytes(&toned, length: MemoryLayout<FlockUniforms>.stride, index: 0)
-            setOrbs(encoder.setFragmentBytes, index: 1)
-            // Unread unless the lines were drawn in tiles.
-            encoder.setFragmentTexture(tiled ?? scene, index: 2)
-            encoder.setFragmentTexture(lineTiles?.around ?? scene, index: 3)
-            encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            encoder.endEncoding()
-        }
-        tonePass.colorAttachments[0].texture = nil
-        if let (second, headroom) = secondTone {
-            let share = tuning.float(.knee)
-            uniforms.tone = Self.secondTone(uniforms.tone, headroom: headroom, share: share)
-            tonePass.colorAttachments[0].texture = second
-            if let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) {
-                encoder.setRenderPipelineState(
-                    Self.accentTone(uniforms, accented) ?? tonePipeline)
-                encoder.setFragmentTexture(scene, index: 0)
-                encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
-                var toned = uniforms
-                setOrbReaches(encoder.setFragmentBytes, &toned, index: 5)
-                encoder.setFragmentBytes(
-                    &toned, length: MemoryLayout<FlockUniforms>.stride, index: 0)
-                setOrbs(encoder.setFragmentBytes, index: 1)
-                encoder.setFragmentTexture(tiled ?? scene, index: 2)
-                encoder.setFragmentTexture(lineTiles?.around ?? scene, index: 3)
-                encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
-                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-                encoder.endEncoding()
-            }
-            tonePass.colorAttachments[0].texture = nil
-        }
+        return Tone(uniforms: uniforms, scene: scene, tiled: tiled, accented: accented)
     }
 
     /// Steps the flock without drawing it. The scene's trail no longer matches the flock, so
