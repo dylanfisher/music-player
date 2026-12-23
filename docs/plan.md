@@ -1692,6 +1692,59 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - **With 4u:** Slam is a throw at an unseen surface, and Heavy flyby an unseen mass passing.
      Build slices 1 and 2 here first, then try both as settings of this system, a very large sphere
      for the slam and a moving one outside the body for the flyby, before giving either a pass.
+4w. **Round 13's notes** (fourteen, below the list). Not built. In this order:
+   - **Drums sized by the drums, not by the part's energy.** The most repeated note: Hardcore
+     Raver 5:23 and 2:56, Voodoo Curse 1:28, Wake Me 0:42 and 3:11, Glob 4:54. The director's
+     kick is `drive^1.5` times the hardness (Director.swift:942), and the drive is the mix against
+     the track's own range, so a kick alone or a drum break, which reads quiet, is drawn small: 0.25
+     at Hardcore Raver 5:23, 0.26 at 2:56, 0.32 at Wake Me 0:42, against 0.86 to 1.02 in Glob's
+     loud parts. The map calls 2:56 a breakdown. The answer budget isn't the main cause: its
+     restraint is 0.4 at the most in those frames. `LoneKick` is the existing floor, but it is 0.6
+     at most and gives way from a drive of 0.15 to 0.5.
+     To try: a floor from how present the drums are in the part (`PartReading.drumsLead`, the
+     courses' strengths), whatever the drive, for the kick and the snare alike. At 5:23 a field
+     takeover held the flock whole as well: a takeover should carry the drums or not start where
+     they lead.
+     Size isn't all of it: at Wake Me 3:11 the kick was 0.56 and the snare still read weak.
+   - **A new track answers from its first beat** (ESP 0:14). The look had eased in by 4 s and the
+     map was there from the start. At 14 s the intensity still read 0 and the kick 0, with the
+     budget's restraint at 1: the map has a quiet intro to 33.7 s, so its drums are drawn at
+     nothing. The floor above should cure most of it. Then check a track picked by hand, and one
+     with no map yet, whose intensity takes 6 s to warm up (`Intensity.warmupSeconds`).
+   - **A drop plays on the scene that is there** (Hardcore Raver 3:12). Every branch of `playDrop`
+     changes the look. At this one, the track's largest, no `DropMove` was picked at all (the count
+     is 0): a drop with no build-up or no sure bar gets only the burst and a new look, a mirror
+     eased in from a vortex. To build: some drops keep the look and act on it (pull, stretch, push,
+     a turn or a zoom of the camera), and any look change comes bars later. Never the
+     same action twice running. A drop with no build-up gets a move too.
+   - **Impacts for drum solos and breaks** (Hardcore Raver 2:56): entry 4u, asked for again, so
+     its chain detonation goes first. Each drum its own kind and size of impact, as one
+     thing that can happen, not a rule. The breaks' reading (`BreakIntensity`) was 0 at 2:56, so
+     find out why before keying anything to it.
+   - **A small, dense form in a used frame** (Androgenous 3:19, Wake Me 3:00). Both are Ikebana
+     compositions, at fills of 0.33 and 0.44 of the frame's half height, with no second mass
+     and no escape strands. The owner likes the scale: keep it. What is missing is the rest of the
+     frame: sparse strands and loose particles far across it and off its edges, so it reads as
+     a vast landscape; or the form broken into several of about its own size, drifting apart
+     each its own way. To build: a composition under a fill of about 0.5 always draws one of these.
+   - **Loose particles thrown off the screen** (Glob 6:21). The kick was whole there (1.02), so the
+     throw is as large as it gets; likely the bound (`boundPull` 8) takes them back, not shown
+     yet. No strands were out. To try: a share of the loose particles, by each one's own number, let
+     go of the bound on a hit in a loud part, and gathered back slowly.
+   - **The second set of stabs gets the camera too** (Wake Me 2:11). No sequence ran there; one did
+     at 3:00. After a sequence the camera rests for the cuts it made, longer the more it
+     has cut (`restPerCut`), whatever the music does. To build: a figure that got a sequence gets
+     one again when it returns, for about four groups of it, over the rest.
+   - **Light that looks painted on** (Glob 1:52). The dense side of the ring is one flat orange:
+     at a light of 2.9 the crowded particles top out at one color, with no shading left. The owner
+     wants it less apparent, not gone. To try: less light where it crowds, and more of the
+     color from the particles' own hues. Those exist (the palettes and arrangements color each
+     particle), and Formation Light, 0.93 there, lays a warm-to-cool tone over them on
+     the forms it relights.
+   - **One side empty.** Not in the notes, but in the frames: in 8 of 14 the picture's center is
+     shifted by 0.27 to 0.5 of the half width, and most of them leave the other side black. Four are
+     compositions; the rest are the body's plain drift (`FormBody.reach`, 0.4). Ask the owner
+     before changing it, since asymmetry is wanted (4t).
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -2447,6 +2500,40 @@ every landing, then leftovers by how much picture they buy, and the landing last
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
+
+**The owner's snapshots, round 13** (2026-12-23 14:00 to 14:48, fourteen notes, all marked
+reviewed, at 8635aa40, 2M particles, before the flash's soft patches). Entry 4w builds them.
+- Ceephax "Hardcore Raver" 2:56: "for really fast and obvious drum segments, drum solo, drum
+  breakdown ... right now its a little subtle. the comet-style hits are most engaging for big
+  effects, and i want to explore soem more style big physical effects like this ... different drum
+  types could have different effects, or different scales".
+- The same, 3:12: "after a drop hits, i don't want it to always change looks ... the drop should
+  affect the current scene in unique ways. pull, stretch, push, camera angles, zoom ... never the
+  same action".
+- The same, 5:23: "not seeing any reaction from the drums here". A tunnel under a whole takeover.
+- Scientist "The Voodoo Curse" 1:28: in dub of "mostly simple drums and bass, the drums and bass
+  should be modeled and reflected in the visualization more obviously and consistently".
+- Kenny Larkin "ESP" 0:14: "when a track changes it seems like it takes ~10 seconds for the visualizer to start
+  affecting it ... it should be reacting to the new track and style right away".
+- "Androgenous" 3:19: "too zoomed out. i would like to be able to keep this scale ...
+  but allow some parts of it to spread far and wide across the scene in sparse bits ... as well as
+  off screen ... the sense of a vast landscape".
+- "Glob" 1:52: "it looks liek the light is painted on teh particles, and it looks a bit flat ... i
+  don't necessarily want to completely eliminate it".
+- The same, 4:54: "missed this mini drop where the drums kick in again". The map ranks it the
+  track's first arrival, at 290 s. A look was recalled there and the edge was still held at 0.62 at
+  295 s, so something answered, too small to see.
+- The same, 6:07, liked: "the mini camera movements look great" (`nudgeAndFlip`, 32 beats).
+- The same, 6:21: "i wish the small bits of singular particles were getting thrown farther ...
+  some of them spreading and escaping off the screen".
+- "Wake Me" 0:42, liked: "this form and the way it occupies the space is really nice. i wish drums
+  were more impactful". Cymatics, solid, heading colors, framed whole at the center.
+- The same, 2:11: "quick camera movement should come back at this second section of synthesizer
+  stabs, if we did it in the first set, and ideally continue for ~4 groupings".
+- The same, 3:00: "i really like how this form looks, but it again is a bit small for the total
+  canvas ... i could see the form breaking up into multiple forms, each a similar size, and
+  drifting around the space in unique ways".
+- The same, 3:11: "that drum snare type of hit should really feel impactful here".
 
 **The owner's snapshot, round 12** (2026-12-22 23:31, one note, marked reviewed, at 940ee8dc, 4M
 particles). Ed Rush & Optical "Chubrub" 0:50: "missed the mini drop when drums come in". The
