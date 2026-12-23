@@ -6,8 +6,8 @@
   ([ADR 0483](0483-the-new-levers-default-to-1.md)); 0 still gives the old picture.
 - **Amended 2026-12-22** by [ADR 0519](0519-particles-fire-in-the-flashs-chain.md): each particle
   fires on its own, and a hit's chain is dimmer and shorter.
-- **Amended 2026-12-23** by [ADR 0537](0537-the-flash-as-threads.md): its arms are lines drawn
-  from particle to particle, and mostly run straight on.
+- **Amended 2026-12-23** by [ADR 0539](0539-the-flash-as-soft-patches.md): a hit lights a soft
+  patch, and its arms narrow from it into tendrils.
 
 ## Context
 

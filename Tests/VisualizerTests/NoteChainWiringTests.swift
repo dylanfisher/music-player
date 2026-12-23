@@ -82,6 +82,7 @@ import simd
         let (pool, chain) = (
             Self.figure(poolRun, over: none), Self.figure(chainRun, over: none)
         )
+        print("a note's chain \(chain), the pool \(pool)")
         #expect(pool.fill > 0.7, "\(pool)")
         #expect(chain.count > 100, "\(chain)")
         #expect(chain.fill < 0.2, "\(chain)")

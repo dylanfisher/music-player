@@ -33,6 +33,8 @@ import simd
         var states = [try harness.atlas(), try harness.atlas()]
         let lit = try harness.grid()
         let densest = try harness.buffer([UInt32(0)])
+        let near = try harness.buffer(
+            [UInt32](repeating: 0, count: FlashField.nearLength / MemoryLayout<UInt32>.stride))
         let pipeline = try harness.device.makeComputePipelineState(
             function: FlockRenderer.function("flashField", in: harness.library))
         var uniforms = harness.uniforms()
@@ -56,6 +58,9 @@ import simd
             encoder.setTexture(lit, index: slots.grid)
             encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
             encoder.setBuffer(densest, offset: 0, index: FlashField.densestIndex)
+            encoder.setBuffer(near, offset: 0, index: FlashField.nearIndex)
+            var count = UInt32(step + 2)
+            encoder.setBytes(&count, length: 4, index: FlashField.stepIndex)
             encoder.dispatchThreads(
                 MTLSize(width: atlas.width, height: atlas.height, depth: 1),
                 threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
@@ -100,7 +105,7 @@ import simd
     static func even(_ x: Int, _ y: Int, _ z: Int) -> Float { 1 }
 
     /// In an even body the old spread lit a whole octahedron (fill 0.98); the chain fills
-    /// about 0.27 of it and still travels well out from the seed. Fails if the light spreads
+    /// about 0.01 of it and still travels well out from the seed. Fails if the light spreads
     /// evenly to its neighbors again, or the chain dies at its seed.
     @Test func aChainFillsLittleOfItsOctahedronAndStillTravels() throws {
         let harness = try SwarmHarness()
@@ -114,7 +119,7 @@ import simd
             String(
                 format: "flash chain: fill %.3f, %d cells, %.1f out, %.3f ms a step",
                 fill, lit.count, far, cost))
-        #expect(fill > 0.02 && fill < 0.5, "fill \(fill)")
+        #expect(fill > 0.004 && fill < 0.2, "fill \(fill)")
         #expect(far > 8, "the chain reached \(far) cells out")
     }
 
@@ -135,8 +140,8 @@ import simd
             "\(shared) of \(first.union(other).count) shared")
     }
 
-    /// Over a body with holes, every lit cell holds particles: a tenth of the occupancy at
-    /// least. Fails if the chain jumps into an empty or all but empty cell.
+    /// Over a body with holes, every cell an arm reaches holds particles: a tenth of the
+    /// occupancy at least. The seed's patch is round whatever it covers. Fails if the chain jumps into an empty or all but empty cell.
     @Test func aChainNeverLightsAnEmptyCell() throws {
         let harness = try SwarmHarness()
         func density(_ x: Int, _ y: Int, _ z: Int) -> Float {
@@ -147,8 +152,12 @@ import simd
             default: return 1
             }
         }
-        let run = try Self.chain(harness, seed: 11, density: density)
-        let lit = Self.reached(run.state, from: run.seed).map { $0 &+ run.seed }
+        let lit = try [Float(11), 12, 13, 14].flatMap { seed in
+            let run = try Self.chain(harness, seed: seed, density: density)
+            return Self.reached(run.state, from: .zero).filter {
+                Int(run.state($0.x, $0.y, $0.z).w) & 63 > 0
+            }
+        }
         #expect(lit.count > 30, "\(lit.count) cells lit")
         let empty = lit.filter { density($0.x, $0.y, $0.z) < 0.1 }
         #expect(empty.isEmpty, "\(empty.count) empty cells lit")
@@ -205,7 +214,9 @@ import simd
         let (alone, both) = (try cells(note: nil), try cells(note: 6))
         #expect(alone.notes == 0 && both.notes > 30, "\(both.notes) cells of the note's")
         let bright = alone.hit.filter { $0.value.y < 0.25 }
-        #expect(bright.count > 200 && bright.allSatisfy { both.hit[$0.key] == $0.value })
+        let kept = bright.filter { both.hit[$0.key] == $0.value }.count
+        print("a note beside a hit: \(both.notes) cells, \(kept) of \(bright.count) kept")
+        #expect(bright.count > 80 && kept == bright.count)
     }
 
     /// Opt-in, `VISUALIZER_FLASH_STILLS=<folder>`: the flash's light mid-travel over a ball

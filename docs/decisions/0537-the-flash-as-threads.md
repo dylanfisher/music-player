@@ -1,7 +1,8 @@
 # 0537. The flash as threads
 
 - **Date:** 2026-12-23
-- **Status:** accepted, judged on stills only
+- **Status:** superseded by [ADR 0539](0539-the-flash-as-soft-patches.md): the owner didn't want
+  the "thin lightning-like look"
 
 ## Context
 

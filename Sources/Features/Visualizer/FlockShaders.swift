@@ -991,7 +991,7 @@ enum FlockShaders {
                                half(struck));
         }
         """ + accents + denseLight + drawing + ParticleSort.source + ReleaseShell.withAfterSteer
-        + GridSplat.source + FlashThreads.drawing
+        + GridSplat.source
 
     /// `source` and the lines' tiles, compiled where the GPU draws them; if they fail to
     /// compile, `source` alone is, and the lines are drawn as lines (ADR 0251).

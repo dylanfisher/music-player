@@ -2481,6 +2481,11 @@ from each lit particle to the next along the arm, so an arm is a thread whatever
 Built the same day (ADR 0537), judged on stills only: that line, bent through the particles and
 moving with them. To look at live: Rays 1:14 and Windowlicker 4:32, close and far. From far off
 the threads are small and faint over a bright body.
+The owner saw it live and didn't want it. Built the same day in its place (ADR 0539), from their
+pick of a sheet of sketches: "a soft patches is closest, allowing emergent potentially stream-like
+behaviors as it chains away. we want to make sure that the initial hit point is most obvious
+(brightness, hue, saturation, etc.) and then trails off in tendrils emerging based on the chance
+chaining".
 
 **The owner's snapshots, round 10** (2026-12-22 16:06 to 19:35, nine notes, all marked
 reviewed; the first at 872b871a, the rest at c203ec3c). 4M particles in the Breathe and
