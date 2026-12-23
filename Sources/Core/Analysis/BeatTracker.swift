@@ -39,17 +39,18 @@ enum BeatTracker {
     static let spacingReach = 0.2
     static let tightness = 150.0
     /// The beats a line is fitted to, how far from it an onset is on a beat, and the root mean
-    /// square of those distances at which the line says nothing.
+    /// square of those distances at which the line says nothing. The nearer an onset must be,
+    /// the fewer fall there by chance, so loose playing stands out from it at a lower confidence.
     static let windowBeats = 16
-    static let onBeatSeconds = 0.045
-    static let mostSpreadSeconds = 0.04
+    static let onBeatSeconds = 0.03
+    static let mostSpreadSeconds = 0.03
     /// The confidence a line keeps its beats at, and the fewest beats a stretch of them has.
-    static let leastLine = 0.3
+    static let leastLine = 0.22
     static let leastBeats = 32
     /// The mean confidence a stretch needs: the first and, at `leastBeats`, the second more,
     /// which falls with the root of its length, as onsets at random keep it up less the longer
     /// they go on.
-    static let leastStretch = 0.38
+    static let leastStretch = 0.22
     static let shortStretch = 0.17
     /// The beats either side of a step of tempo, and the least step, as a share: a drift moves
     /// under a percent over as many.
@@ -57,6 +58,8 @@ enum BeatTracker {
     static let tempoStep = 0.04
     /// The farthest a beat may sit from its span's line.
     static let spanFitSeconds = 0.012
+    /// The share of a stretch's confidence at which one line through all of it takes its beats.
+    static let straightShare = 0.7
 }
 
 extension BeatTracker {
@@ -362,7 +365,14 @@ extension BeatTracker {
             let length = Double(last - first + 1) / Double(leastBeats)
             guard confidence >= leastStretch + shortStretch / length.squareRoot() else { continue }
             for beats in steady((first...last).map { sums[$0] / weights[$0] }) {
-                stretches.append(Stretch(beats: beats, confidence: min(confidence, 1)))
+                // One tempo's beats wander with the few onsets each short line has. A line
+                // through them all that the onsets bear out about as well says they don't move.
+                let whole = line(beats[...], onsets)
+                let isStraight = (whole?.confidence ?? 0) >= straightShare * confidence
+                stretches.append(
+                    Stretch(
+                        beats: isStraight ? beats.indices.map(whole!.seconds) : beats,
+                        confidence: min(confidence, 1)))
             }
         }
         return stretches

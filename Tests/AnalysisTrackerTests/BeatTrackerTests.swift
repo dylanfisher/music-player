@@ -162,6 +162,35 @@ import Testing
         #expect(!map.beat.isKnown && map.deep?.bars == nil)
     }
 
+    typealias Onsets = [(time: Double, weight: Double)]
+
+    /// Onsets on `share` of `beats`, up to `loose` seconds off, and `extra` a second anywhere.
+    static func onsets(
+        on beats: [Double], share: Double, loose: Double, extra: Double, seed: UInt64
+    ) -> Onsets {
+        var random = SplitMix64(seed: seed)
+        var onsets: Onsets = []
+        for beat in beats where Double.random(in: 0..<1, using: &random) < share {
+            let off = Double.random(in: -loose...loose, using: &random)
+            onsets.append((max(beat + off, 0), Double.random(in: 0.7...1.5, using: &random)))
+        }
+        for _ in 0..<Int(extra * beats.last!) {
+            onsets.append(
+                (
+                    Double.random(in: 0..<beats.last!, using: &random),
+                    Double.random(in: 0.5...1.2, using: &random)
+                ))
+        }
+        return onsets.sorted { $0.time < $1.time }
+    }
+
+    /// The stretches of `onsets` alone, with no audio analyzed.
+    static func stretches(_ onsets: Onsets, durationSeconds: Double) -> [BeatTracker.Stretch] {
+        let path = BeatTracker.tempoPath(onsets, durationSeconds: durationSeconds)
+        return BeatTracker.stretches(
+            BeatTracker.track(onsets, path: path, durationSeconds: durationSeconds), onsets)
+    }
+
     /// The beats go from the first to the last whatever the duration is over a whole number of
     /// the tempogram's steps. Fails if the last tempo stops half a step past its window.
     @Test(arguments: [60, 60.6, 61, 61.02, 61.3, 61.853, 61.99])
@@ -170,6 +199,42 @@ import Testing
         let path = BeatTracker.tempoPath(onsets, durationSeconds: duration)
         let beats = BeatTracker.track(onsets, path: path, durationSeconds: duration)
         #expect(abs(beats.count - onsets.count) <= 1, "\(beats.count) of \(onsets.count)")
+    }
+
+    /// Loose live playing, two beats in three with a hit up to 25 ms off and as many hits
+    /// elsewhere, is followed where it is steady.
+    @Test func looseDrumsAreFollowed() {
+        let played = Self.beats(from: 0.4, to: 90) { 124 * (1 + 0.012 * sin($0 / 11)) }
+        var (found, near, total) = (0, 0, 0)
+        for seed in UInt64(0)..<20 {
+            let onsets = Self.onsets(on: played, share: 0.68, loose: 0.025, extra: 1.6, seed: seed)
+            let beats = Self.stretches(onsets, durationSeconds: 90).flatMap(\.beats)
+            if beats.count >= BeatTracker.leastBeats { found += 1 }
+            near += beats.filter { beat in played.contains { abs($0 - beat) < 0.045 } }.count
+            total += beats.count
+        }
+        #expect(found >= 15, "\(found) of 20")
+        #expect(Double(near) >= 0.9 * Double(total), "\(near) of \(total)")
+    }
+
+    /// Onsets at random keep no stretch but one in 200 times.
+    @Test(arguments: [3.0, 4.5, 6]) func onsetsAtRandomHaveNoBeat(aSecond rate: Double) {
+        let found = (UInt64(0)..<200).filter { seed in
+            let onsets = Self.onsets(on: [240], share: 0, loose: 0, extra: rate, seed: seed)
+            return !Self.stretches(onsets, durationSeconds: 240).isEmpty
+        }
+        #expect(found.count <= 1, "seeds \(found)")
+    }
+
+    /// A machine's tempo under sparse onsets is one span, not a chain that wanders about it.
+    @Test func oneTempoIsOneSpan() throws {
+        let played = Self.beats(from: 0.4, to: 120) { _ in 122.9 }
+        let onsets = Self.onsets(on: played, share: 0.8, loose: 0.02, extra: 1, seed: 3)
+        let found = Self.stretches(onsets, durationSeconds: 120)
+        try #require(found.count == 1)
+        let spans = BeatTracker.spans(found[0].beats)
+        #expect(spans.count == 1, "\(spans.map(\.bpm))")
+        #expect(abs(spans[0].bpm - 122.9) < 0.05)
     }
 
     /// Beats that bend at each place in turn are all in spans of two or more, as a map holds
