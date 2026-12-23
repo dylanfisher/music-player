@@ -98,7 +98,8 @@ extension Director {
     /// the accents' lift (plan item 29), the section's rhythm (`RhythmAnswer`), before the
     /// pulse stretches, which take the breath from it (`PulseAnswer`), the acid
     /// line's filter against its course over the track (`AcidRise`), a synth swell (`SwellAnswer`), the part's reverb
-    /// (`SpaceAnswer`), the chord's bend by the harmony's motion (`ArcAnswer`), a crash or
+    /// (`SpaceAnswer`), its distortion (`GritAnswer`), the chord's bend by the harmony's motion
+    /// (`ArcAnswer`), a crash or
     /// cymbal swell (`CrashAnswer`), which reads the `live` features, before the director
     /// eases them, since a crash is judged on its onset, and the map's moments
     /// (`MomentAnswer`), the turns inside a section (`TurnAnswer`) and the instruments coming
@@ -135,7 +136,8 @@ extension Director {
             plan?.map.deep, at: position, lever: base.float(.spaceAnswer),
             barSeconds: Float(Director.barBeats) * clock.beatSeconds, dt: dt)
         spaceAnswer.apply(to: &direction)
-        arcAnswer.apply(to: &direction)
+        stepGrit(&direction, at: position, base, dt)
+        arcAnswer.apply(to: &direction, noise: 1 - gritAnswer.lead)
         let cymbal = position.flatMap { at in plan?.map.sounds?.score(SoundLabels.cymbal, at: at) }
         // A crash is judged `judgeSeconds` after it strikes.
         let struck = position.map { $0 - Double(CymbalReading.judgeSeconds) }

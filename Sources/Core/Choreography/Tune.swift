@@ -43,7 +43,7 @@ package enum Tune: String, CaseIterable {
         crashAnswer, momentAnswer, rhythmAnswer, turnAnswer, tomClapAnswer, arcAnswer,
         entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
-        cellSplit
+        cellSplit, gritAnswer
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -505,6 +505,9 @@ package enum Tune: String, CaseIterable {
         // How much each repeat of a delay re-fires the answer its hit had, smaller and
         // elsewhere on the body (ADR 0506); 0 leaves a repeat to be heard as a hit.
         case .echoAnswer: Self.number("Echo answer", .director, 0...1, 1)
+        // How much rougher the body is and how much harder its edge in the track's distorted
+        // parts, and smoother and softer in its clean ones (ADR 0512); 0 leaves them alone.
+        case .gritAnswer: Self.number("Grit answer", .director, 0...1, 1)
         // What calm music does over minutes (ADR 0248, 99i3).
         case .litShare: Self.number("Calm keeps the frame lit", .director, 0...0.95, 0.8)
         // How far the director leans the picture toward the focus figure's band (99u2,

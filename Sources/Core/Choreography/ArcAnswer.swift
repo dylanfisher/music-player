@@ -178,12 +178,13 @@ struct ArcAnswer {
     /// Scales `direction`'s noise by the roughness, bends its hue further to the chord where
     /// the harmony moves, less where it holds, and sets the marker. The noise is scaled here,
     /// not on the panel's row, since under Flock Order the steer pass takes it from the mood's
-    /// share (`Direction.scaleNoise`).
-    func apply(to direction: inout Direction) {
+    /// share (`Direction.scaleNoise`); its lean is scaled by `noise`, the share the part's
+    /// distortion, which leads it, leaves (`GritAnswer`).
+    func apply(to direction: inout Direction, noise: Float = 1) {
         direction.arcShare = min(
             max(1 - top, (dwell - 1) / (Self.evenDwell - 1), abs(rough), abs(harmony), abs(range)),
             1)
-        if rough != 0 { direction.scaleNoise(1 + Self.roughNoise * rough) }
+        if rough != 0 { direction.scaleNoise(1 + Self.roughNoise * rough * noise) }
         guard harmony != 0 else { return }
         direction.color.chordBend *= exp2(Self.bendReach * harmony)
     }

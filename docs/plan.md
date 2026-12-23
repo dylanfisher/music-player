@@ -1792,6 +1792,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
       ever needs one.
     - Distortion and saturation per section: spectral flatness and how squashed the peaks
       are. A measure only; the pump by hardness was tried and not kept (below).
+      Built, 2026-12-22 (ADR 0512, Grit answer at 1): a course in the map; a part distorted
+      against the rest of its track has more noise and a harder edge, a clean one less and a
+      softer. Left: read on no real track, unjudged; a bright saw line reads partly distorted.
 19. **Phases of matter, third idea** (item 27 slice 4): the temperature scaling a drop's own
     answers. The first try heated the whole flock and fogged the drop; the second
     (`MatterHeat`, edge only, `worktree-agent-a72b8f8b278074766`) kept the form but was too

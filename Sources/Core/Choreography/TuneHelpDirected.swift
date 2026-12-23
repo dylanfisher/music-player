@@ -236,6 +236,12 @@ extension Tune {
             "When a delay repeats a snare, a tom, a clap or a hat, each repeat gives its hit's "
                 + "push or sparkle again, smaller as it fades and on another part of the body. "
                 + "0 answers a repeat as a hit of its own, where it is heard as one."
+        case .gritAnswer:
+            "How much each part's distortion, read from the song's map, roughens the flock: a "
+                + "distorted part, against the rest of its own track, has a rougher grain and a "
+                + "harder edge, and a clean one is smoother and softer. It adds no light and "
+                + "does nothing without the map, or on a track that is one way throughout. 0 "
+                + "leaves every part as it was."
         default: preconditionFailure("\(self) has its help in `help`")
         }
     }

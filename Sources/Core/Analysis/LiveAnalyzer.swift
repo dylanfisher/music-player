@@ -137,13 +137,14 @@ package final class LiveAnalyzer {
     private var midSweep = PanSweep(hopSeconds: Double(hopSamples) / 44_100)
     private var highSweep = PanSweep(hopSeconds: Double(hopSamples) / 44_100)
     private var widening = Widening(hopSeconds: Double(hopSamples) / 44_100)
-    private var window = [Float](repeating: 0, count: points)
+    /// The last hop's samples and their power spectrum, which the map's pass reads too.
+    private(set) var window = [Float](repeating: 0, count: points)
     private var leftWindow = [Float](repeating: 0, count: points)
     private var rightWindow = [Float](repeating: 0, count: points)
     private var diffWindow = [Float](repeating: 0, count: points)
     private var isStereoInput = false
     private var sinceHop = 0
-    private var power = [Float](repeating: 0, count: points / 2)
+    private(set) var power = [Float](repeating: 0, count: points / 2)
     private var leftPower = [Float](repeating: 0, count: points / 2)
     private var rightPower = [Float](repeating: 0, count: points / 2)
     private var sidePower = [Float](repeating: 0, count: points / 2)

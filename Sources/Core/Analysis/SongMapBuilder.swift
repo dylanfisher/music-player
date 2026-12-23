@@ -43,6 +43,7 @@ final class SongMapBuilder {
     /// What the readings' courses are made of (ADR 0504).
     private var courses: CourseCollector
     private var notes = NoteCourses()
+    private var distortion: DistortionReader
     private var noteReadings = 0
 
     /// The map reads the trackers for its courses alone (ADR 0504, ADR 0507): without `trackers`
@@ -57,6 +58,7 @@ final class SongMapBuilder {
         self.rateHz = rateHz
         self.startSeconds = startSeconds
         chromaReader = ChromaReader(rateHz: rateHz, splits: splits)
+        distortion = DistortionReader(rateHz: rateHz)
         courses = CourseCollector(hopSeconds: Double(LiveAnalyzer.hopSamples) / rateHz)
         // The flux of a click peaks in the hop where the click is a quarter of the window from
         // its end, where the Hann window rises fastest.
@@ -104,6 +106,9 @@ final class SongMapBuilder {
         courses.add(
             features, center: center,
             struck: windowEnd(hop: hops) - Double(LiveAnalyzer.points / 4) / rateHz)
+        distortion.add(
+            window: analyzer.window, power: analyzer.power,
+            isHeard: features.level >= IntensityMix.silentLevel, at: center)
         if analyzer.noteReadings != noteReadings {
             noteReadings = analyzer.noteReadings
             notes.add(
@@ -279,6 +284,7 @@ final class SongMapBuilder {
             durationSeconds: durationSeconds, sectionsFrom: sectionsFrom)
         courses.store(in: &deepMap, felt: found.felt, durationSeconds: durationSeconds)
         notes.store(in: &deepMap, durationSeconds: durationSeconds)
+        deepMap.distortion = distortion.course(durationSeconds: durationSeconds)
         (deepMap.mids, deepMap.highs) = (
             Self.range(of: LiveAnalyzer.groups[1], bandMeans, level: level),
             Self.range(of: LiveAnalyzer.groups[2], bandMeans, level: level)
