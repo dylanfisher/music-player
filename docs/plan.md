@@ -1847,6 +1847,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
 17. **Small faults in what the music is heard as** (items 10, 16):
    - the breath doesn't read where the camera is inside a lit body (Incandescent, Breathe);
      any deeper breath must keep `theLitShareHoldsOnACalmSignal`;
+     Built, 2026-12-22: Near Breath, default 1 (ADR 0517): close in, calm music's particles
+     ease apart and together over 8 s or more, with or without a locked clock. Left: slight on
+     the field forms (the torus), and unseen on the two tracks;
    - Breathe's beat clock locks late (its map has no steady beat; a vote needs 10 low onsets
      in 6 s);
      Built, 2026-12-22, on generated onsets only (ADR 0248's amendment): below that many, a

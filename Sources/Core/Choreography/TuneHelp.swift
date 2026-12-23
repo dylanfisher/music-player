@@ -280,7 +280,7 @@ extension Tune {
             .swimmerShowings, .breakIntensity, .escapeStrands, .edgePatches, .litShare, .focusHold,
             .ambientWind, .tracerShowings, .snareBarrage, .praisedLeanings, .echoAnswer,
             .cellSplit, .gritAnswer, .cannon, .hardForms, .formClarity, .hazeLayers,
-            .ambientHold, .hazeBanks,
+            .nearBreath, .ambientHold, .hazeBanks,
             .cameraCuts, .cameraTurnCeiling,
             .cameraRollCeiling, .cameraGlide, .cameraPace, .insideNeedsForm, .cameraExplore,
             .melodyColor, .pianoNotes, .pianoAnswers, .riftPunch, .ambientFade, .slowDrift,

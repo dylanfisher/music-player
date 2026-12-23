@@ -211,6 +211,7 @@ extension TuningValues {
         base[.praisedLeanings] = 0
         base[.echoAnswer] = 0
         base[.gritAnswer] = 0
+        base[.nearBreath] = 0
         for map in [Self.hard.map, nil] {
             let frames = DirectorTests.run(
                 seconds: 90, base: base, director: Director(seed: 5), map: map,

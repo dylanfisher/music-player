@@ -119,6 +119,7 @@ extension Director {
             clock: clock, dt: dt)
         let open = pulseAnswer.share > 0 ? 1 - min(max(heldShare(direction), 0), 1) : 1
         pulseAnswer.apply(to: &direction, open: open, weight: bassWeight.value)
+        stepNearBreath(&direction, gridded: position != nil, base, dt)
         stepBassWeight(&direction, at: position, base, dt)
         acidRise.step(
             features.synth, sweep: features.sweep,
