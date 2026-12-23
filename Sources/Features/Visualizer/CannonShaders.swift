@@ -111,7 +111,8 @@ enum CannonShaders {
             float2 flow = between * float2(along, out);
             // Behind the breech, in toward the axis and on into the shaft.
             along = inside * 0.7 * pace + (1.0 - inside) * 2.0 * (breech - 0.2 * turns - x);
-            flow += behind * float2(along, -1.4 * clamp((r - 0.6 * shaft * turns) / 0.12, -1.0, 1.0));
+            flow += behind * float2(
+                along, -1.4 * clamp((r - 0.6 * shaft * turns) / 0.12, -1.0, 1.0));
             // Past the mouth, a widening plume that slows and hangs, until each particle has
             // spread to a radius of its own and turns back.
             float gone = max(x - mouth, 0.0);

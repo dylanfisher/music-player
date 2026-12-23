@@ -16,7 +16,8 @@ import simd
     /// with `strands` of the ways over its threshold, and Edge Patches on: its particles'
     /// positions, velocities and lights, and the occupancy counted last. With `split`, the
     /// body is also part way through dividing (ADR 0509), and with `cannon`, a stream runs down
-    /// an axis through it (ADR 0511) from halfway, once particles are far out. No particle may be lost on the way with either, though
+    /// an axis through it (ADR 0511) from halfway, once particles are far out.
+    /// No particle may be lost on the way with either, though
     /// `FiniteFlock` would put it back.
     static func run(
         seed: UInt32, reach: Float, strands: Float, share: Float = 0.99, seconds: Int = 60,
