@@ -102,6 +102,7 @@ package struct WideCanvas {
     private var drift = SIMD3<Float>.zero
     private var clock: Float = 0
     private var throwing: Float = 0
+    private var opens = false
     private var random = SeededRandom(seed: 1)
     private var seed: UInt32?
     private var changes = 0
@@ -124,7 +125,7 @@ package struct WideCanvas {
         frame.share += (reached - frame.share) * eased
         if target == 0, frame.share < 2e-3 {
             (reached, frame) = (0, .none)
-            (seed, throwing) = (nil, 0)
+            (seed, throwing, opens) = (nil, 0, false)
             return
         }
         let starts = seed == nil
@@ -144,8 +145,10 @@ package struct WideCanvas {
         frame.waves.w = Self.wrapped(frame.waves.w - 0.6 * frame.waves.z * crossing)
         frame.shape.w = Self.wrapped(frame.shape.w + 0.07 * dt)
         frame.growth.place += drift * dt
-        // The canvas opens with a throw, or the flock would take ten seconds to get out there.
-        throwing = moment.isDrop || starts ? 1 : throwing * exp(-dt / Self.throwFade)
+        // The canvas opens with a throw, held until it is nearly in: the flock's own speed takes
+        // ten seconds to get out there.
+        opens = (starts || opens) && target > 0 && frame.share < 0.9 * target
+        throwing = moment.isDrop || opens ? 1 : throwing * exp(-dt / Self.throwFade)
         frame.thrown += (throwing - frame.thrown) * SongCues.share(dt, Self.throwRise)
         lean(moment.sides, dt: dt)
     }

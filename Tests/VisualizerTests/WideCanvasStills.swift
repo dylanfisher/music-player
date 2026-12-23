@@ -27,7 +27,7 @@ struct WideCanvasStills {
             id: 2, frame: CGRect(x: -2560, y: 58, width: 2560, height: 1440), scale: scale,
             framesPerSecond: 60),
     ]
-    static let moments = [4.0, 14, 26, 40, 55]
+    static let moments = [4.0, 8, 14, 26, 40, 55]
     static let fps = 60.0
 
     @Test(arguments: ["ambient", "pattern", "hard"], [UInt32(7), 19])
@@ -156,7 +156,7 @@ struct WideCanvasStills {
             let top = CGFloat((Self.moments.count - at) * row)
             let lit = try zip(parts, targets).map { part, target in
                 let pixels = try renderer.pixels(of: target)
-                if at == 4, part.origin.x > 0 {
+                if at == 5, part.origin.x > 0 {
                     let folder = URL(
                         fileURLWithPath: ".build/"
                             + ProcessInfo.processInfo.environment["VISUALIZER_WIDE"]!)
