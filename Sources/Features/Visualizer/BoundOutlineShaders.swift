@@ -43,7 +43,7 @@ enum BoundOutlineShaders {
             float along = dot(d, u.outline.xyz);
             float longer = 1.0 + amount * u.outlineShape.x;
             float across = 1.0 - along * along;
-            float ellipsoid = rsqrt(along * along / (longer * longer) 
+            float ellipsoid = rsqrt(along * along / (longer * longer)
                                     + across * mix(longer, 1.0, u.outlineShape.w));
             float3 phase = u.outlineLobes.xyz;
             float lobes = (sin(2.3 * dot(d, float3(0.48, 0.80, -0.36)) + phase.x)

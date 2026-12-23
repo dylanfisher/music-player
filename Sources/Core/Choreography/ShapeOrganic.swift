@@ -147,8 +147,8 @@ package struct ShapeOrganic {
     /// The calm over which a knot's, a strip's or the tunnel's stream narrows (ADR 0513), and how
     /// far each value then goes toward its narrow end. Calm music holds little of the flock on
     /// the form, its prominence and its pull both low, and leaves the rest as wide flesh the
-    /// crossing or the twist is lost in. Short of the ranges' ends and of the whole way, so showings still
-    /// differ and loose particles stay round the stream.
+    /// crossing or the twist is lost in. Short of the ranges' ends and of the whole way, so
+    /// showings still differ and loose particles stay round the stream.
     static let narrowCalm: ClosedRange<Float> = 0.1...0.35
     static let narrowing: Float = 0.8
     static let narrow: [Knob: Float] = [
