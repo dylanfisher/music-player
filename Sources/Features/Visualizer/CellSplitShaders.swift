@@ -152,7 +152,7 @@ enum CellSplitShaders {
                 / (length(slope) + selfHeldHalfSlope * settle / reach);
             float3 change = split[0].x * force * dt;
             v += change;
-            place += change * dt;
+            place += change * (dt - u.dense.z);
         }
 
         """

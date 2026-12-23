@@ -474,7 +474,7 @@ struct FormVariety {
             float3 change = formVarietyPull(float4(place, number), v, sidedForm(identity, u), u,
                                             variety) * dt;
             v += change;
-            place += change * dt;
+            place += change * (dt - u.dense.z);
         }
 
         """

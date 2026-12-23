@@ -110,7 +110,7 @@ enum RiftPunchShaders {
             if (dot(push, push) <= 0.0) return;
             float3 change = push * dt;
             v += change;
-            place += change * dt;
+            place += change * (dt - u.dense.z);
             if (hit > float(light.a)) light.a = half(hit);
         }
 

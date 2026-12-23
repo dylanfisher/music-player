@@ -91,6 +91,6 @@ extension FlockRenderer {
         guard steering.swim.x > 0 else { return }
         encodePass(
             .swimParticles, encoder,
-            threads: PackedFlock.threads(share: steering.swim.x, of: Int(steering.grid.w)))
+            threads: PackedFlock.threads(share: steering.swim.x, of: steering))
     }
 }

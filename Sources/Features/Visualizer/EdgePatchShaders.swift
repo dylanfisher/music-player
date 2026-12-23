@@ -143,7 +143,7 @@ enum EdgePatchShaders {
                 float speed = length(v);
                 if (speed > top) v *= top / speed;
             }
-            stored += change * dt;
+            stored += change * (dt - u.dense.z);
         }
 
         """

@@ -92,7 +92,7 @@ enum RingSpread {
             float dt = u.motion.x;
             float3 change = ringSpreadPull(place, sidedForm(identity, u), u) * dt;
             v += change;
-            place += change * dt;
+            place += change * (dt - u.dense.z);
         }
 
         """

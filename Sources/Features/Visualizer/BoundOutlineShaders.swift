@@ -102,7 +102,7 @@ enum BoundOutlineShaders {
             if (u.selfHold.x > 0.0) change *= 1.0 - u.selfHold.x;
             change *= dt;
             v += change;
-            stored += change * dt;
+            stored += change * (dt - u.dense.z);
         }
 
         """

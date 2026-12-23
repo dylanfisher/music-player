@@ -968,7 +968,7 @@ enum FlockShaders {
                 else if (speed < floorSpeed) v = speed > 1e-6 ? v * (floorSpeed / speed)
                                                               : float3(0, 0, floorSpeed);
             }
-            p += v * dt;
+            p += v * (dt - u.dense.z);
             // A stream that re-entered moves its last position too, so nothing draws the jump.
             if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, stored.w);
             if (strand.y <= 0.0) stopAtTheGuard(p, v, u);

@@ -488,18 +488,20 @@ final class FlockPipelines: @unchecked Sendable {
     /// idle in `u` (ADR 0505) once that one is ready, and with it until then or if it failed.
     /// It is compiled the first time a frame asks, and only once every kernel of `steers` is
     /// done, so it holds none of those up. `isPacked` is whether it steps `PackedFlock`'s list
-    /// of the body, which it does while any swim, or the whole flock.
+    /// of the body, which it does while any swim or the flock steps by halves, or the whole flock.
     func leanSteer(for u: FlockUniforms) -> (kernel: MTLComputePipelineState, isPacked: Bool) {
         guard steers.isSettled, let whole = steer(for: u) else {
             return (steerOrPlain(for: u), false)
         }
         var idle = SteerIdle(u)
-        let isPacked = u.swim.x > 0
+        let isPacked = u.swim.x > 0 || u.dense.w > 0
         if isPacked { idle.insert(.packed) }
-        guard !idle.isEmpty, let lean = leanSteers.pipeline(Self.kernel(for: u), idle) else {
-            return (whole, false)
-        }
-        return (lean, isPacked)
+        guard !idle.isEmpty else { return (whole, false) }
+        let kernel = Self.kernel(for: u)
+        if let lean = leanSteers.pipeline(kernel, idle) { return (lean, isPacked) }
+        // Over the list with all its code, rather than over the whole flock.
+        if isPacked, let packed = leanSteers.pipeline(kernel, .packed) { return (packed, true) }
+        return (whole, false)
     }
 
     /// `steer(for:)`'s kernel, or while it compiles the plain one, with which the frame steps

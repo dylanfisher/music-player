@@ -150,7 +150,7 @@ enum HardFormShaders {
             float grip = held * mix(\(farGrip), \(grip), near);
             float3 change = (1.0 - exp(-grip * dt)) * (reach * aim - v);
             v += change;
-            place += change * dt;
+            place += change * (dt - u.dense.z);
         }
 
         // Whether particle `identity` settles on a face at all.

@@ -246,6 +246,8 @@ final class FlockRenderer {
     var formEased = FormationMeasures.Eased()
     var formVariety = FormVariety()
     var afterSteer = AfterSteer.Pick()
+    /// Whether a step steers half of the flock (`HalfSteer`), and which.
+    var halfSteer = HalfSteer()
     /// The slow forces and trails, and the camera's cut, with the director off: none, unless a
     /// test sets them.
     var ambience = Ambience.Frame()
@@ -799,6 +801,8 @@ final class FlockRenderer {
         var steering = uniforms
         steerUniforms?(&steering)
         encodeCellForces(steering, on: commands)
+        let whole = steering
+        steering = half(of: whole) ?? whole
         pass("steer", commands) { commands in
             guard let encoder = commands.makeComputeCommandEncoder() else { return }
             encoder.setBuffer(positions, offset: 0, index: 0)
@@ -817,7 +821,7 @@ final class FlockRenderer {
             comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
             encodeBodyStep(encoder, steering)
             encodeSwimmerStep(encoder, steering)
-            encodeAfterSteer(encoder, steering)
+            encodeAfterSteer(encoder, steering, whole: whole)
             encoder.endEncoding()
         }
         seconds += uniforms.motion.x

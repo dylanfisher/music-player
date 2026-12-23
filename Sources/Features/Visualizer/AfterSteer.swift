@@ -269,8 +269,11 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             texture3d<float, access::sample> flashGrid
                 [[texture(\(FlashField.stateIndices.grid)), function_constant(afterFlash)]],
             const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-            uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
+            const device uint *packed [[buffer(\(PackedFlock.index))]],
+            uint index [[thread_position_in_grid]]) {
+            uint drawn = uint(u.grid.w);
+            uint id = u.dense.w > 0.0 ? listedAt(index, packed, drawn) : index;
+            if (id >= drawn) return;
             uint identity = identities[id];
             bool swimmer = u.swim.x > 0.0 && swims(identity, u);
             float4 stored = positions[id];
@@ -323,19 +326,29 @@ extension FlockRenderer {
     /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460) and
     /// the hard forms (ADR 0514), in that order. Two or more run as one kernel once it is compiled,
     /// or as two where that is faster (`AfterSteer.ahead`), and one by one until then or if it
-    /// failed, to the bit the same. The flash's field steps first: it reads the density alone.
-    func encodeAfterSteer(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
+    /// failed, to the bit the same. The flash's field steps first: it reads the density alone, and steps the whole
+    /// step's `whole` uniforms where `steering` is a half's.
+    func encodeAfterSteer(
+        _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, whole: FlockUniforms
+    ) {
         var passes = passesAfterSteer(steering)
-        if passes.contains(.flash),
-            !swarmGrid.flash.encode(
-                encoder, steering, atlas: atlas, slots: slots,
+        if passes.contains(.flash) {
+            Self.bind(whole, encoder)
+            let stepped = swarmGrid.flash.encode(
+                encoder, whole, atlas: atlas, slots: slots,
                 overAtlas: { dispatchOverAtlas($0) })
-        {
-            passes.remove(.flash)
+            if !stepped { passes.remove(.flash) }
+            Self.bind(steering, encoder)
         }
         let ahead = passes.ahead
         encodePasses(ahead, encoder, steering, \.ahead)
         encodePasses(passes.subtracting(ahead), encoder, steering, \.rest)
+    }
+
+    private static func bind(_ uniforms: FlockUniforms, _ encoder: MTLComputeCommandEncoder) {
+        withUnsafeBytes(of: uniforms) {
+            encoder.setBytes($0.baseAddress!, length: $0.count, index: 2)
+        }
     }
 
     /// The passes that run for the uniforms `u` and whose own pipelines were built.
@@ -368,13 +381,15 @@ extension FlockRenderer {
     ) {
         guard !passes.isEmpty else { return }
         bindLanes(passes, encoder, steering)
+        let threads =
+            steering.dense.w > 0 ? PackedFlock.threads(share: 1, of: steering) : nil
         if passes.count > 1, let pipeline = pipelineAfterSteer(passes, place) {
             encoder.setComputePipelineState(pipeline)
-            dispatch(encoder, pipeline)
+            dispatch(encoder, pipeline, threads: threads)
             return
         }
         for (pass, kernel) in AfterSteer.passes where passes.contains(pass) {
-            encodePass(kernel, encoder)
+            encodePass(kernel, encoder, threads: threads)
         }
     }
 

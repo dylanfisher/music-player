@@ -326,6 +326,7 @@ final class FlockFrames: RenderBody {
         journalFrame(before: now, nominal: max(nominal, pacer.hold?.interval ?? 0))
         applyParticles(tuning)
         renderer.tuning = tuning
+        renderer.halfSteer.tick = Float(nominal)
         (cpu, drawableWait, drawableID) = (FrameJournal.CPU(), nil, nil)
         defer { endFrame(now: now) }
         // The analysis reads what has played each frame, paused or not, so it doesn't fall

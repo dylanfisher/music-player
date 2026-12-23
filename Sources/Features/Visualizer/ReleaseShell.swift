@@ -72,7 +72,7 @@ enum ReleaseShell {
             float3 thrown = releaseThrow(place, identity, u).xyz;
             float3 change = share * \(1 / trace) * dt * thrown;
             v += change;
-            place += change * dt;
+            place += change * (dt - u.dense.z);
         }
 
         """

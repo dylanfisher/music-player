@@ -2244,6 +2244,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     10. Maps and layers taken off the frame's thread.
     11. Velocity in half precision (0.5 to 1, guess), last: every kernel.
        Built and dropped, 2026-12-23 (ADR 0534): 0.01 ms off hard music at 4M, none elsewhere.
+    12. Built, 2026-12-23 (ADR 0536): at 120 Hz half of the flock takes its forces each step. On an
+       M1 Max at 2M, mean / p95: lightning 13.4 / 15.2 to 8.5 / 12.0, hard 11.6 / 14.6 to
+       8.0 / 9.7, sphere 10.5 / 12.3 to 8.0 / 9.0. Left: a hit's passes, 2.9 ms at p95.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

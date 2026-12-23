@@ -122,7 +122,7 @@ enum SwimmerShaders {
                 float speed = length(v);
                 if (speed > top) v *= top / speed;
             }
-            p += v * dt;
+            p += v * (dt - u.dense.z);
             if (!loose) stopAtTheGuard(p, v, u);
             positions[id] = float4(p, stored.w);
             velocities[id] = float4(v, density);

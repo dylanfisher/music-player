@@ -231,7 +231,7 @@ enum CannonShaders {
                                     + 0.7 * (reach * round - dot(v, turn)) * turn
                                     + reach * eddies);
             v += change;
-            place += change * dt;
+            place += change * (dt - u.dense.z);
         }
 
         """

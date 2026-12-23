@@ -107,8 +107,9 @@ struct FlockUniforms {
     /// draw dark.
     var ceiling = SIMD4<Float>(1, 1, 0, 0)
     /// Dense light (ADR 0285): x the Dense Light strength, 0 for the old tone exactly; y the
-    /// Cymatics Bands value (ADR 0332), how far the bands weight its standing waves; zw
-    /// unused.
+    /// Cymatics Bands value (ADR 0332), how far the bands weight its standing waves; z the
+    /// seconds of `motion.x` a particle's place has already moved on for, and w which half of the
+    /// flock the step steers, 1 or 2, 0 for all of it, in which z is 0 (`HalfSteer`).
     var dense = SIMD4<Float>.zero
     /// A piano's struck notes (ADR 0253): xyz where each lights and pushes the flock, in
     /// world units, w its light, 0 for none.
