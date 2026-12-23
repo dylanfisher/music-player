@@ -642,6 +642,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      in 0.43 s, on a burst, with light at 4.7, and the light traced its arms as a flat swirl.
      Light follows the particles' density and depth, never a formation's ideal shape; check
      too that a burst doesn't cut straight into a brightly lit galaxy.
+     **Built (2026-12-22, ADR 0514), on unit tests only:** nothing stopped a burst from cutting to
+     the galaxy, the one flat figure; now it picks another form. Left: a burst on a galaxy that
+     already stands still lights it.
    - **Hard forms that emerge** (Wormhole 1:29: "flat walls/cubes that collect some particles
      on them, like grains of sand that just start to make out the hard edges ... mixed in such
      a way that they sometimes emerge naturally"). New, behind a lever at 1 by default (the
@@ -649,6 +652,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      and slide along (rules 1 and 17, nothing drawn), the director letting one form now and
      then and dissolve again. The frame was a lattice with long straight streaks, the nearest
      thing the flock has now.
+     **Built (2026-12-22, ADR 0514), on generated hard music only:** `HardForms`, behind Hard Forms
+     (1): a corner of a box and a plane or two stand unseen for some bars, on which particles
+     settle, slide to the edges and let go. Left: unjudged on Wormhole 1:29.
    - **An answer is more than brighter**: entries 4a and 4f to 4h.
 4a. **Acid Rise gets verbs of its own** (the owner, 2026-12-20: "is there more we can be
    doing with parameters like 'acid rise' so that its not just making it brighter/whiter?").
