@@ -39,7 +39,7 @@ enum WideCanvasShaders {
     static let along: Float = 0.45
     /// How much the lean raises the field at the emptier end, and pushes the body there.
     static let leanRise: Float = 1.1
-    static let leanPush: Float = 0.8
+    static let leanPush: Float = 1.3
     /// The streams' push along the width, in reaches a second squared, before the stretch.
     static let streamPush: Float = 1.2
     /// The drop's throw, as the streams' push.

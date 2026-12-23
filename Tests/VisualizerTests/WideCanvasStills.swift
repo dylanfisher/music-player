@@ -36,6 +36,60 @@ struct WideCanvasStills {
         try draw(music, seed: seed)
     }
 
+    /// The GPU's time a frame at 2M particles over the owner's displays, at 2x, with Wide Canvas
+    /// at 0 and at 1: the two take turns, so the machine's state is the same for both.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_WIDE_COST"] != nil))
+    func theCostOfTheCanvas() throws {
+        let places = Self.places.map {
+            DisplayPlace(
+                id: $0.id, frame: $0.frame, scale: 2, framesPerSecond: $0.framesPerSecond)
+        }
+        let parts = places.map { ViewPart(of: $0, across: places) }
+        let (width, height) = (Int(parts[0].size.x), Int(parts[0].size.y))
+        let renderers = try [0.0, 1].map { lever in
+            let renderer = try WideCanvasWiringTests.renderer(2_000_000, wide: lever)
+            renderer.views.part = parts[0]
+            return renderer
+        }
+        let targets = try parts.map { _ in
+            try renderers[0].makeTarget(width: width, height: height)
+        }
+        let held = [ViewTargets(), ViewTargets()]
+        var times = [[Double](), [Double]()]
+        for frame in 0..<1080 {
+            for (index, renderer) in renderers.enumerated() {
+                try autoreleasepool {
+                    let features = DirectorTests.hard(Double(frame) / 60)
+                    let commands = try #require(renderer.makeCommandBuffer())
+                    if frame < 780 {
+                        renderer.encodeStep(features: features, dt: 1 / 60, on: commands)
+                    } else {
+                        let tone = try #require(
+                            renderer.encodeScene(
+                                width: width, height: height, features: features, dt: 1 / 60,
+                                headroom: 1, on: commands))
+                        renderer.encodeTone(tone, into: targets[0], on: commands)
+                        renderer.encodeView(
+                            of: tone, parts[1], headroom: 1, dt: 1 / 60, targets: held[index],
+                            into: targets[1], on: commands)
+                    }
+                    commands.commit()
+                    commands.waitUntilCompleted()
+                    if frame >= 840 {
+                        times[index].append((commands.gpuEndTime - commands.gpuStartTime) * 1000)
+                    }
+                }
+            }
+        }
+        for (lever, all) in zip([0, 1], times.map { $0.sorted() }) {
+            let mean = all.reduce(0, +) / Double(all.count)
+            print(
+                "wide cost lever \(lever): mean \(mean) ms, p95 \(all[all.count * 95 / 100]), "
+                    + "worst \(all[all.count - 1])")
+        }
+        #expect(renderers[1].canvas.isOn && !renderers[0].canvas.isOn)
+    }
+
     func draw(_ music: String, seed: UInt32) throws {
         let source: (Double) -> LiveFeatures =
             switch music {
@@ -61,11 +115,17 @@ struct WideCanvasStills {
         let across = row * canvas.width / canvas.height
         let sheet = try StillImage.context(width: across, height: row * Self.moments.count)
         var shaping = AudioShaping()
+        var (dark, longest, all): (Double, Double, Double) = (0, 0, 0)
         for index in 0...Int(Self.moments.last! * Self.fps) {
             let time = Double(index) / Self.fps
             let features = shaping.features(
                 live: source(time), mode: .live,
                 smoothingSeconds: renderer.tuning[.audioSmoothing], dt: 1 / Self.fps)
+            if time > 10, let sides = renderer.occupancyCount.sides {
+                let empty = min(sides.x, sides.y) < WideCanvas.empty.lowerBound
+                dark = empty ? dark + 1 / Self.fps : 0
+                (longest, all) = (max(longest, dark), all + (empty ? 1 / Self.fps : 0))
+            }
             let commands = try #require(renderer.makeCommandBuffer())
             // Only the frames before a moment are drawn: the slow trails need a few.
             guard Self.moments.contains(where: { (0..<60).contains(Int($0 * Self.fps) - index) })
@@ -117,6 +177,7 @@ struct WideCanvasStills {
                 "wide \(music) seed \(seed) \(time) s \(renderer.director.lookName): lit "
                     + "\(lit[1]) left, \(lit[0]) right, aim \(renderer.pose?.aim ?? .zero)")
         }
+        print("wide \(music) seed \(seed): a half nearly empty \(all) s of 45, \(longest) at once")
         let name = ProcessInfo.processInfo.environment["VISUALIZER_WIDE"]!
         let folder = URL(fileURLWithPath: ".build/\(name)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

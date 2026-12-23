@@ -16,7 +16,7 @@ pulls to the middle.
 
 **The flock's space is stretched along the screen's horizontal** (`WideCanvas`,
 `WideCanvasShaders`). A place is mapped to that space by dividing its part along the horizontal by
-the stretch, about 2.5 across two 16:9 displays. The bound, its band and outline, the guard and
+the stretch, about 2.7 across two 16:9 displays. The bound, its band and outline, the guard and
 every read of the grid go through the map, so the sphere and the cube reach over the canvas at no
 more memory. The places, speeds and the picture stay the world's: only forces take a particle out
 there. The grid's cells are longer along the width by the stretch.
@@ -27,7 +27,7 @@ there. The grid's cells are longer along the width by the stretch.
   noise breaks them up, and streams in layers run along the width. Each look draws its own. A
   terrain, a landscape and the small flocks are stretched too; other shapes keep their form.
 - **No empty display.** The count of lit cells on each half leans the field, and a push, toward a
-  half under 0.4 lit.
+  half under 0.35 lit.
 - **Hits cross.** Two kicks in three enter at one end of the body. A drop throws each particle
   along the width by its own number.
 - **The view** turns at 0.16 rad/s at most and takes no cut, since the body must turn with it. The
@@ -39,7 +39,7 @@ there. The grid's cells are longer along the width by the stretch.
 
 ## Alternatives considered
 
-- **A wider grid** — rejected: 2.5 times the cells for every field, and an atlas of another shape.
+- **A wider grid** — rejected: 2.7 times the cells for every field, and an atlas of another shape.
 - **A flat body in the old grid, seen from nearer** — rejected: the shapes and hits, one radius in
   size, would no longer fit the height.
 - **A stretch where particles are drawn, or a wider lens** — rejected by rule 17.

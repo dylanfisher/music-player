@@ -104,8 +104,10 @@ final class OccupancyCount: @unchecked Sendable {
         let least = UInt32(Float(total) / Float(Self.screenCells) * Self.litOfMean)
         var lit = 0
         var halves = SIMD2<Float>.zero
+        let bright = Float(total) / Float(Self.screenCells) * WideCanvas.litOfMean
         for index in 0..<Self.screenCells where total > 0 && flags[index] >= max(least, 1) {
             lit += 1
+            guard Float(flags[index]) >= bright else { continue }
             if index % Self.screenColumns < Self.screenColumns / 2 {
                 halves.x += 1
             } else {
@@ -186,7 +188,8 @@ final class OccupancyCount: @unchecked Sendable {
         return lastFog
     }
 
-    /// The same for the left and the right half of the frame, for the wide canvas (ADR 0538).
+    /// The share of the left and of the right half of the frame in cells that hold at least
+    /// `WideCanvas.litOfMean` of the mean, for the wide canvas (ADR 0538).
     var sides: SIMD2<Float>? {
         lock.lock()
         defer { lock.unlock() }

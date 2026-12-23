@@ -63,8 +63,8 @@ package struct WideCanvas {
     /// The aspect the canvas is all in from.
     static let whole: Float = 3
     /// The stretch as a share of the aspect: the body, framed at 0.9 of the half height, then
-    /// reaches about two thirds of the way to the sides, and its field's long ends the rest.
-    static let cover: Float = 0.74
+    /// reaches about 0.7 of the way to the sides, and its field's long ends the rest.
+    static let cover: Float = 0.8
     /// How far a look's stretch lies either side of that, and how far it drifts about it.
     static let widths: ClosedRange<Float> = 0.9...1.12
     static let widthDrift: Float = 0.08
@@ -78,11 +78,14 @@ package struct WideCanvas {
     /// The bars a mass takes from one side to the other.
     static let crossings: ClosedRange<Float> = 14...40
     /// How long the canvas takes to come in and go, and a look's amounts to ease to the next's.
-    static let seconds: Float = 3
+    static let seconds: Float = 2
     static let lookSeconds: Float = 6
+    /// The share of the mean cell's particles a cell of the frame needs to count as lit here:
+    /// more than the frame's own count, to which a haze too faint to see is lit.
+    package static let litOfMean: Float = 0.5
     /// The lit share of a half under which the field leans toward it, whole at the lower end,
     /// and how long the lean takes.
-    static let empty: ClosedRange<Float> = 0.12...0.4
+    static let empty: ClosedRange<Float> = 0.1...0.35
     static let leanSeconds: Float = 1.5
     /// How long a drop's throw rises and fades over.
     static let throwRise: Float = 0.12
@@ -216,7 +219,7 @@ package struct WideCanvas {
 extension Ikebana {
     /// The share of a wide canvas's field the body of a look that is a figure takes, and all of
     /// it for the rest: the figure keeps most of its own form.
-    static let canvasFigure: Float = 0.45
+    static let canvasFigure: Float = 0.6
 }
 
 extension Ikebana.Placement {
