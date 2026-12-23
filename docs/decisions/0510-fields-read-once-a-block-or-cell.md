@@ -47,9 +47,9 @@ looped copy of the tone for the count (slower); the counted pixels written by th
 
   | Row | Before | After | Over recorded | Over re-measured |
   |---|---|---|---|---|
-  | sphere | 11.00 / 12.38 | 10.26 / 11.81 | 1.64 | 1.47 |
-  | cells | 9.82 / 10.48 | 8.43 / 9.32 | 1.48 | 1.26 |
-  | calm | 7.95 / 8.25 | 7.40 / 7.71 | 1.25 | 1.22 |
+  | sphere | 11.17 / 12.70 | 10.40 / 12.19 | 1.66 | 1.49 |
+  | cells | 9.83 / 10.57 | 8.80 / 9.83 | 1.55 | 1.32 |
+  | calm | 7.96 / 8.25 | 7.42 / 7.74 | 1.26 | 1.22 |
 
 - **Rule 2 has one exception**: at headroom above 1, Dense Light at 0 is no longer the old picture
   to the bit, as the accents' hold reads the blocks: the owner accepted small differences for a

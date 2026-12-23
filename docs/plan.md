@@ -1092,13 +1092,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
      and Edge Patches and Bound Outline as one kernel where both run. Before and after in one
      job: sphere 10.71 / 11.97 to 10.11 / 11.57, cells 8.95 / 9.63 to 8.42 / 9.25, calm 7.76 /
      8.11 to 7.40 / 7.76.
-     Both together, d4a0b0a2 against them in one job, mean / p95 / worst (frames of 240 over
-     8.33 ms): sphere 11.00 / 12.38 / 16.84 (240) to 10.26 / 11.81 / 12.17 (240), cells 9.82 /
-     10.48 / 15.81 (240) to 8.43 / 9.32 / 9.59 (126), calm 7.95 / 8.25 / 8.35 (2) to 7.40 /
-     7.71 / 7.83 (0), sphere+busy 13.49 / 14.45 / 20.94 (240) to 13.29 / 14.47 / 20.53 (240),
-     calm+busy 9.57 / 9.89 / 10.07 (240) to 9.09 / 9.42 / 9.49 (240). The sphere hardly gains
-     with a snare, notes and a kick playing. Over the recorded baseline: 1.64, 1.48 and 1.25
-     times; over its commit measured again (6.98, 6.69, 6.06), 1.47, 1.26 and 1.22.
+     All of it, 872b871a against the branch on it in one job, mean / p95 / worst (frames of
+     240 over 8.33 ms): sphere 11.17 / 12.70 / 16.75 (240) to 10.40 / 12.19 / 14.69 (240),
+     cells 9.83 / 10.57 / 15.58 (240) to 8.80 / 9.83 / 13.83 (137), calm 7.96 / 8.25 / 8.34
+     (1) to 7.42 / 7.74 / 7.83 (0), sphere+busy 13.45 / 14.60 / 16.29 (240) to 13.29 / 14.66 /
+     21.43 (240), calm+busy 9.55 / 9.87 / 9.97 (240) to 9.10 / 9.40 / 9.47 (240). The sphere
+     doesn't gain with a snare, notes and a kick playing: its steer rose from 7.65 to 7.86.
+     Over the recorded baseline: 1.66, 1.55 and 1.26 times; over its commit measured again
+     (6.98, 6.69, 6.06), 1.49, 1.32 and 1.22.
      **The columns and the rings on a lean kernel (ADR 0505, amended)** weren't exact without
      the rarer looks' code, so they keep it: columns 10.01 / 10.93 to 10.27 / 11.18, rings 9.79
      / 10.69 to 10.04 / 11.09. The whole kernel would be 12.63 / 13.40 and 12.35 / 13.19.
