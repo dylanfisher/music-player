@@ -32,12 +32,11 @@ there. The grid's cells are longer along the width by the stretch.
   along the width by its own number.
 - **The view** turns at 0.16 rad/s at most and takes no cut, since the body must turn with it. The
   beat's punch and the mirror's fold go.
-- **In by aspect:** nothing to 16:9, all from 3 to 1, in over about 3 s with a throw along the width held
-  meanwhile, out over
-  about 8 s, times Wide Canvas.
+- **In by aspect:** nothing to 16:9, all from 3 to 1, in over about 3 s with a throw along the
+  width held meanwhile, out over about 8 s, times Wide Canvas.
 - **Kernels of its own.** The wide code is compiled in by a macro into a second set, made when the
-  window opens with two displays or a wide frame first asks, and swapped in while the share is 0. So a frame up to 16:9 runs the same
-  kernels as before, to the instruction.
+  window opens with two displays or a wide frame first asks, and swapped in while the share is 0.
+  So a frame up to 16:9 runs the same kernels as before, to the instruction.
 
 ## Alternatives considered
 
