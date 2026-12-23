@@ -1732,7 +1732,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      is 0): a drop with no build-up or no sure bar gets only the burst and a new look, a mirror
      eased in from a vortex. To build: some drops keep the look and act on it (pull, stretch, push,
      a turn or a zoom of the camera), and any look change comes bars later. Never the
-     same action twice running. A drop with no build-up gets a move too.
+     same action twice running. A drop with no build-up gets a move too. The camera's part is 4x's
+     slice 1.
    - **Impacts for drum solos and breaks** (Hardcore Raver 2:56): entry 4u, asked for again, so
      its chain detonation goes first. Each drum its own kind and size of impact, as one
      thing that can happen, not a rule. The breaks' reading (`BreakIntensity`) was 0 at 2:56, so
@@ -1749,8 +1750,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
      go of the bound on a hit in a loud part, and gathered back slowly.
    - **The second set of stabs gets the camera too** (Wake Me 2:11). No sequence ran there; one did
      at 3:00. After a sequence the camera rests for the cuts it made, longer the more it
-     has cut (`restPerCut`), whatever the music does. To build: a figure that got a sequence gets
-     one again when it returns, for about four groups of it, over the rest.
+     has cut (`restPerCut`), whatever the music does. To build: a figure that got a sequence may
+     get one again when it returns, for about four groups of it, over the rest. A lean and not a
+     rule (the owner, 2026-12-23: camera memory "should also be a potential option, but not a
+     rule"); 4x's slice 6 is the wider form.
    - **Light that looks painted on** (Glob 1:52). The dense side of the ring is one flat orange:
      at a light of 2.9 the crowded particles top out at one color, with no shading left. The owner
      wants it less apparent, not gone. To try: less light where it crowds, and more of the
@@ -1769,6 +1772,75 @@ every landing, then leftovers by how much picture they buy, and the landing last
      an offshoot of the body, or a small far mass, some of it running off the edge. Drawn per
      showing, so it varies, and now and then nothing, so a shape alone on black still happens. It
      stays faint and small beside the body, and is moved there by forces only.
+4x. **A camera that travels, its journey emergent** (the owner, 2026-12-23: "there is so much that
+   can be done and such unique stories to tell with camera movement"; on the proposals below: "i
+   like all of this, but i want to make sure the journey is an emergent property, and we don't
+   always treat every song as the same pattern. we should always push ways for emergent and
+   endless new interaction and experiences. camera memory should also be a potential option, but
+   not a rule"). Not built. The numbers, the slices and their order are proposals.
+   - **No story is written anywhere.** No list of journeys to pick from, no arc every song
+     follows, and no fixed place for a section to end. The camera chooses one destination at a
+     time, from what is on screen, what the music does and where it has been, and carries its
+     speed into the next. The journey is what those choices add up to.
+   - **What holds it back now**, read from the code and 182 snapshots (moments the owner chose to
+     keep, not a sample of the whole):
+     - It looks at the flock's center in all 182. The rig takes a point to look at (ADR 0315),
+       but only the look round from inside moves it. An off-center body is the finished frame
+       shifted (`FormBody.aim`), which gives no parallax.
+     - `ShotMove`'s whip, roll and pass through the flock, and the rig's lens hold, are played by
+       nothing. ADR 0343 left them for a budget that was never built.
+     - `CameraFloor` and the compositions stood the eye back from where the look asked in 82 of
+       180, and the "inside" looks a median 2.5 times farther out. Where the floor holds whole, a
+       close shot and a full one land at the same distance.
+     - `CameraPlan` gives a section a pattern and sizes, not a view. Views are drawn evenly, with
+       no thought for the last few, and most runs ease back to one height and distance.
+     - No new move starts within 8 beats of a burst (`afterBurstBeats`), so a drop gets little
+       camera beyond a gathering move's framing and the far jump on some cuts.
+   - **What a destination is drawn from**, all weights and none a rule:
+     - *What is there:* a dense knot, a hard edge, a hole, a piece breaking away, the swimmers, a
+       second mass, the lead voice's place, or empty space the body may cross.
+     - *What the music does:* the part's energy, a build, a drop, a voice or a drum coming in.
+     - *What it hasn't done lately:* the last few subjects, sides, heights, distances and moves
+       weigh less.
+     - *The track:* each leans its own way by its seed and character (rule 15): one track's
+       camera stays low and close, another's roams. A lean, so it can still surprise.
+     - *Chance,* and staying put: holding on a good view is a choice like any other.
+   - **What may come of it, as examples and not modes:** reaching the form from far off; going
+     from above to the side to inside; seeing only fragments for a long while and then the whole;
+     following a piece as it leaves and finding the body again; ending where it began. If the
+     same one shows on track after track, that is a fault.
+   - **Memory is one possible lean.** When a figure or a section returns, the camera may bring back
+     its move or view as it was, changed (nearer, mirrored, slower), or do something new. How
+     much a track remembers is drawn for it, and can be nothing. `CameraPlan.lay` now always
+     gives a return its first showing's pattern a size closer: make that one of the outcomes.
+   - **Slices**, each judged on a strip over time and then live:
+     1. **A drop moves the camera on the scene that is there**, built with 4w's drops: a plunge, a
+        pull back, a swing to the far side, a rise, or none where the flock's own move is enough.
+        Its size and way come from the scene and the drop, never the same twice running. It is
+        the drop's own event, so rule 8 allows it, as it does the far jump.
+     2. **Something to look at besides the center.** Candidates come from what is counted or known
+        already: the coarse grid's density, the second mass, the swimmers, the lead's place. Read
+        late without waiting, as `OccupancyCount` is. The aim follows slowly and lets go when its
+        subject fades. `FormBody.aim` gives way while it does, or the two add up.
+     3. **The next destination, chosen**, with the weights above, in place of the even draw and the
+        return to the front. The beat patterns stay: they say when, this says where to.
+     4. **Close shots that stay close** where there is a hard edge to see; the floor keeps its hold
+        on real fog.
+     5. **The rare moves** as further things to draw: the pass through the form, the slow roll, the
+        turn over the top. Scarce by weight, likelier at a large moment, some songs with none. The
+        lens hold last, and only if the owner likes it live: it may read as a lens effect.
+     6. **Memory**, as above.
+   - **Keep:** one fluid motion with no step in the middle, 2 to 10 s often better than 1 to 2;
+     smooth in a buildup, hard moves once the kick is in; the quick small jumps and the look round
+     from inside, both liked; the stay after a run of cuts; the beats a drop's preparation holds.
+     Calm music never jumps (rule 6). A shape still has to read (rule 16), though a fragment on
+     the way to a view is fine. On a wide canvas the view turns slowly (ADR 0538).
+   - **A small form isn't a reason to go closer:** the owner likes the scale. 4w's sparse
+     surroundings fill the frame, and give the camera something to travel past.
+   - **How to tell it is emergent:** run the director over 4 or 5 unlike tracks, and one of them on
+     three plays, and lay out each course (subject, side, height, distance, move). No two should
+     read as one plan, and none as noise. The same seed gives the same course (rule 5), unless
+     slice 2's late counts prevent it, the choice 4v's slice 5 faces too.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -2517,8 +2589,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     moved ahead of landing; the second pass; then 23. Added 2026-12-23, in this order (the
     owner left it to the build): 4w's drums, bass, returns and track start first, then its drops,
     then the rest of 4u (its chain detonation was already being built), then the rest of 4w but
-    "One side empty", which waits for the owner's answer, then 4v. The cursor orb and live keys are skipped
-    for now, and the recorder, the bust, notes and stems wait until after landing. When all is
+    "One side empty", which waits for the owner's answer, then 4v. 4x's slice 1 goes with 4w's
+    drops; where its other slices fall is the build's to settle. The cursor orb and live
+    keys are skipped for now, and the recorder, the bust, notes and stems wait until after landing. When all is
     done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
 23. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
