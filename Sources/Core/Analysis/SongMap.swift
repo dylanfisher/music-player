@@ -100,7 +100,7 @@ public struct SongMap: Sendable, Equatable, Codable {
     package private(set) var lowPeaks: [Double]
     /// Music Understanding's beats where they keep a steady tempo on the low peaks' beat
     /// (ADR 0301); nil where it gave none that pass, or isn't there, or hasn't been read.
-    package var beatSpans: BeatSpans? {
+    var beatSpans: BeatSpans? {
         didSet {
             precondition(
                 beatSpans?.fits(durationSeconds: durationSeconds) ?? true,

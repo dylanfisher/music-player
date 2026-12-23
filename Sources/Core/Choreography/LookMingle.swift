@@ -221,7 +221,9 @@ extension Director {
     /// The phrase a beat is in, by its place on the track's grid: the deep map's phrases where
     /// its bars are sure and `position` is known, else the clock's count.
     func phraseIndex(at position: Double?, sure: Bool) -> Int {
-        if sure, let position, let index = plan?.phrases?.index(at: position) { return index }
+        if sure, let position, let index = plan?.phrases(at: position)?.index(at: position) {
+            return index
+        }
         return clock.beats / phraseBeats
     }
 

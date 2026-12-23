@@ -13,7 +13,7 @@ package struct TrackBeat {
         self.spans = grid == nil ? spans : nil
     }
 
-    var isKnown: Bool { grid != nil || spans != nil }
+    package var isKnown: Bool { grid != nil || spans != nil }
 
     /// The grid playing at `seconds`; nil with none, and between spans.
     package func grid(at seconds: Double) -> BeatGrid? {
@@ -26,7 +26,7 @@ package struct TrackBeat {
     }
 
     /// Every span's bars, or the whole track's.
-    var everyBars: [DeepMap.Bars] {
+    package var everyBars: [DeepMap.Bars] {
         bars.map { [$0] } ?? spans.map { $0.spans.indices.compactMap($0.bars) } ?? []
     }
 
@@ -45,7 +45,7 @@ package struct TrackBeat {
     package var bpm: Double? { beatSeconds.map { 60 / $0 } }
 
     /// The bars of the most of the track: the whole track's, or its longest span's.
-    var mainBars: DeepMap.Bars? { everyBars.max { $0.grid.count < $1.grid.count } }
+    package var mainBars: DeepMap.Bars? { everyBars.max { $0.grid.count < $1.grid.count } }
 
     /// The usual bar's beats: 4 with no bars.
     package var beatsPerBar: Int { mainBars?.beatsPerBar ?? 4 }

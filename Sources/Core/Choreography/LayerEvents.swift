@@ -61,12 +61,15 @@ package struct LayerEvents: Equatable {
 
     /// The events of `map`'s layers, none where it has no layers yet.
     init(map: SongMap) {
-        self.init(layers: map.layers, bars: map.deep?.bars, durationSeconds: map.durationSeconds)
+        self.init(
+            layers: map.layers, bars: map.beat.bars(at:), durationSeconds: map.durationSeconds)
     }
 
-    /// The events of `layers` over a track `durationSeconds` long, on `bars` where there are
-    /// some.
-    init(layers: SoundLayers?, bars: DeepMap.Bars?, durationSeconds: Double) {
+    /// The events of `layers` over a track `durationSeconds` long, on the `bars` that
+    /// play at each place, where there are some.
+    init(
+        layers: SoundLayers?, bars: (Double) -> DeepMap.Bars?, durationSeconds: Double
+    ) {
         var events: [Event] = []
         var present: [Part: [Span]] = [:]
         for part in Part.allCases {
@@ -140,13 +143,13 @@ package struct LayerEvents: Equatable {
     /// `spans` with each start and end inside the track moved to the nearest bar line of
     /// `bars` within half a bar, unless that would pass the change before or after it; and for
     /// each span whether its start and its end moved.
-    private static func snapped(_ spans: [Span], bars: DeepMap.Bars?, durationSeconds: Double)
-        -> ([Span], [(start: Bool, end: Bool)])
-    {
+    private static func snapped(
+        _ spans: [Span], bars: (Double) -> DeepMap.Bars?, durationSeconds: Double
+    ) -> ([Span], [(start: Bool, end: Bool)]) {
         var times = spans.flatMap { [$0.start, $0.end] }
         var moved = [Bool](repeating: false, count: times.count)
         for index in times.indices where times[index] > 0 && times[index] < durationSeconds {
-            guard let line = barLine(near: times[index], bars: bars) else { continue }
+            guard let line = barLine(near: times[index], bars: bars(times[index])) else { continue }
             let earlier = index > 0 ? times[index - 1] : 0
             let later = index + 1 < times.count ? times[index + 1] : durationSeconds
             guard line > earlier, line < later else { continue }

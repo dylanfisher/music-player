@@ -56,8 +56,22 @@ enum SectionTurns {
     static let samples = 4
 
     /// The bars' starts of `map`: the deep map's bars from their first downbeat, else the
-    /// grid's beats in fours from its first; empty with no grid.
+    /// grid's beats in fours from its first, each span's so on a track of spans; empty with no
+    /// beat.
     static func bars(of map: SongMap) -> [Double] {
+        if let spans = map.beat.spans, map.beat.bars == nil {
+            // A span that goes on from another with no bars read keeps its fours.
+            var into = 0
+            return spans.spans.indices.flatMap { index -> [Double] in
+                let (grid, bars) = (spans.grid(index), spans.bars(index))
+                if !spans.continues(index) { into = 0 }
+                let first = bars?.firstDownbeat ?? (4 - into % 4) % 4
+                into += grid.count
+                return stride(from: first, to: grid.count, by: bars?.beatsPerBar ?? 4).map {
+                    grid.seconds(ofBeat: $0)
+                }
+            }
+        }
         guard let grid = map.deep?.bars?.grid ?? map.beats else { return [] }
         let perBar = map.deep?.bars?.beatsPerBar ?? 4
         let first = map.deep?.bars?.firstDownbeat ?? 0
@@ -70,7 +84,10 @@ enum SectionTurns {
     static func turns(in map: SongMap) -> [Turn] {
         let bars = bars(of: map)
         guard bars.count > 2 * heldBars else { return [] }
-        let bar = (bars.last! - bars.first!) / Double(bars.count - 1)
+        // Over spans the mean would count the gaps between them.
+        let bar =
+            map.beat.spans == nil
+            ? (bars.last! - bars.first!) / Double(bars.count - 1) : map.beat.barSeconds
         let layers: [(SoundLayers.Layer?, Part)] = [
             (map.layers?.drums, .drums), (map.layers?.bass, .bass), (map.layers?.voice, .voice),
         ]

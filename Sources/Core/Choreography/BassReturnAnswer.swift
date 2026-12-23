@@ -32,7 +32,7 @@ extension SongPlan {
     /// of a planned event or a fake drop, which answer the same moment.
     static func bassReturns(of map: SongMap, events: [Event]) -> [BassReturn] {
         guard let deep = map.deep else { return [] }
-        let bar = (map.beats?.beatSeconds ?? 0.5) * Double(deep.bars?.beatsPerBar ?? 4)
+        let bar = map.beat.barSeconds
         return deep.moments.filter { moment in
             moment.kind == .bassReturn
                 && !events.contains { abs($0.seconds - moment.seconds) <= bar }

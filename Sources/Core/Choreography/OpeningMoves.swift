@@ -39,7 +39,7 @@ struct OpeningMoves {
         let stop =
             first.restTimed
             ? SongPlan.stop(
-                at: SongPlan.beatOnOrAfter(section.startSeconds, in: plan.map.beats),
+                at: SongPlan.beatOnOrAfter(section.startSeconds, in: plan.beat),
                 in: plan.map.deep)
             : nil
         let end = min(stop?.seconds ?? first.seconds, first.seconds)

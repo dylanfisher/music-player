@@ -1,6 +1,84 @@
 import Analysis
 
 extension SongPlan {
+    /// The beat count each of `beat`'s spans starts at. A span that goes on from the one before
+    /// goes on with its count. One after a gap or a change of tempo counts on as if its beat had
+    /// run through the gap, moved up to the next count that starts a phrase of `phraseBeats` on
+    /// the `top` event, else on the span's own phrase or, where only the bar is sure, a bar on
+    /// its downbeat. A plan made again `following` one whose count stood at a beat there keeps
+    /// that count, as with a grid, so nothing counted in beats jumps.
+    static func counts(
+        of beat: TrackBeat, phraseBeats: Int, top: Double?, following: (at: Double, beat: Double)?
+    ) -> [Int] {
+        guard let spans = beat.spans else { return [] }
+        var counts: [Int] = []
+        // Where the last span ended and its count there.
+        var (end, count) = (0.0, 0)
+        for (index, span) in spans.spans.enumerated() {
+            if !spans.continues(index) {
+                count += max(Int(((span.firstSeconds - end) / span.beatSeconds).rounded()), 0)
+                if let (anchor, multiple) = anchor(
+                    from: index, spans: spans, phraseBeats: phraseBeats, top: top)
+                {
+                    let past = (count + anchor) % multiple
+                    if past != 0 { count += multiple - past }
+                }
+            }
+            counts.append(count)
+            count += span.count
+            end = span.firstSeconds + Double(span.count) * span.beatSeconds
+        }
+        guard let following, let index = spans.index(at: following.at) else { return counts }
+        let span = spans.spans[index]
+        let now = (following.at - span.firstSeconds) / span.beatSeconds + Double(counts[index])
+        let moved = Int((following.beat - now).rounded())
+        return counts.map { count in
+            // A count under 0 is a grid not begun, so an earlier span keeps its phrase over 0.
+            var count = count + moved
+            while count < 0 { count += phraseBeats }
+            return count
+        }
+    }
+
+    /// The offset of `grid`'s beats after `old`: its own, or after a plan on spans, as the map of
+    /// more of a track can have a grid, the one that keeps the count where that plan stood.
+    static func offset(of grid: BeatGrid?, phraseBeats: Int, following old: SongPlan) -> Int {
+        guard let grid, old.beat.spans != nil, let position = old.position,
+            let counted = old.beat(at: position)
+        else { return old.beatOffset }
+        let beat = (position - grid.firstSeconds) / grid.beatSeconds
+        var offset = Int((counted - beat).rounded())
+        while offset < 0 { offset += phraseBeats }
+        return offset
+    }
+
+    /// The beat, from the first of the run of spans that starts at `first`, that a phrase or a
+    /// bar starts on, and of how many beats that is; nil where nothing says.
+    private static func anchor(
+        from first: Int, spans: BeatSpans, phraseBeats: Int, top: Double?
+    ) -> (beat: Int, multiple: Int)? {
+        var before = 0
+        var sure: (Int, Int)?
+        for index in first..<spans.spans.count {
+            guard index == first || spans.continues(index) else { break }
+            let span = spans.spans[index]
+            if let top, spans.index(at: top) == index {
+                let beat = Int(((top - span.firstSeconds) / span.beatSeconds).rounded())
+                return (max(before + beat, 0), phraseBeats)
+            }
+            if sure == nil, let phrases = Phrases(spans.bars(index)) {
+                sure =
+                    phrases.beatsPerPhrase % phraseBeats == 0
+                    ? (before + phrases.firstBeat, phraseBeats)
+                    : (before + phrases.firstBeat, phrases.beatsPerPhrase / Phrases.bars)
+            }
+            before += span.count
+        }
+        return sure
+    }
+}
+
+extension SongPlan {
     /// The phrases the director follows where the deep map's bars are sure (ADR 0274, 99v-a):
     /// every `bars` bars on the bars' grid, phased from the deep map's first phrase. The
     /// director's own count of beats goes on for its bars, its sections and the beat's moves.
@@ -14,8 +92,12 @@ extension SongPlan {
         static let leastDownbeat: Float = 0.3
 
         let grid: BeatGrid
-        /// The grid's beat of the first phrase downbeat at or after its first beat.
-        let firstBeat: Int
+        /// The grid's beat of the first phrase downbeat at or after its first beat; before it
+        /// on a span whose count of phrases goes on from the span before.
+        private(set) var firstBeat: Int
+        /// The beat of the grid the phrases stand to: its last, or a span's end, where the next
+        /// span's first beat may fall.
+        private(set) var lastBeat: Int
         let beatsPerPhrase: Int
         /// How sure the bar's downbeat is, and how much its snare falls on its third beat
         /// (half time), for the backbeat (`backbeat(at:beatSeconds:stride:)`).
@@ -28,6 +110,7 @@ extension SongPlan {
                 bars.downbeatConfidence >= Self.leastDownbeat
             else { return nil }
             grid = bars.grid
+            lastBeat = grid.count - 1
             beatsPerPhrase = Self.bars * bars.beatsPerBar
             firstBeat = bars.beat(ofBar: bars.phraseFirstBar % Self.bars)
             downbeat = bars.downbeatConfidence
@@ -38,10 +121,10 @@ extension SongPlan {
         package var seconds: Double { Double(beatsPerPhrase) * grid.beatSeconds }
 
         /// The phrase `seconds` is in, counted from the first; nil before the first phrase
-        /// downbeat and past the grid's last beat, where nothing says where a bar starts.
+        /// downbeat and past `lastBeat`, where nothing says where a bar starts.
         package func index(at seconds: Double) -> Int? {
             let beat = (seconds - grid.firstSeconds) / grid.beatSeconds - Double(firstBeat)
-            guard beat >= 0, seconds <= grid.seconds(ofBeat: grid.count - 1) else { return nil }
+            guard beat >= 0, seconds <= grid.seconds(ofBeat: lastBeat) else { return nil }
             return Int(beat / Double(beatsPerPhrase))
         }
 
@@ -71,11 +154,43 @@ extension SongPlan {
             grid.seconds(ofBeat: firstBeat + index * beatsPerPhrase)
         }
 
+        /// Every phrase downbeat on the grid.
+        package var starts: [Double] {
+            let first = max(-firstBeat, 0)
+            return stride(
+                from: firstBeat + (first + beatsPerPhrase - 1) / beatsPerPhrase * beatsPerPhrase,
+                to: grid.count, by: beatsPerPhrase
+            ).map(grid.seconds(ofBeat:))
+        }
+
+        /// The phrases of `beat`: the track's on the bars of its grid, or each span's whose bars
+        /// are sure, counted on from the span before; none where no bars are sure.
+        static func every(of beat: TrackBeat) -> [Phrases] {
+            var next = 0
+            return beat.everyBars.compactMap { bars in
+                guard var phrases = Phrases(bars) else { return nil }
+                phrases.firstBeat -= next * phrases.beatsPerPhrase
+                next =
+                    (phrases.index(at: phrases.grid.seconds(ofBeat: bars.grid.count - 1)) ?? -1)
+                    + 1
+                if beat.spans != nil { phrases.lastBeat = bars.grid.count }
+                return phrases
+            }
+        }
+
         /// Whether a phrase downbeat lies after `from` and at or before `to`.
         func began(from: Double, to: Double) -> Bool {
             guard let now = index(at: to) else { return false }
             return index(at: from).map { now > $0 } ?? true
         }
+    }
+
+    /// The phrases at `seconds`: the track's own all through, a span's only while it plays; nil
+    /// where the director counts its own, and with no position on a track of spans.
+    package func phrases(at seconds: Double?) -> Phrases? {
+        guard beat.spans != nil, beat.bars == nil else { return everyPhrases.first }
+        guard let seconds, let grid = beat.grid(at: seconds) else { return nil }
+        return everyPhrases.first { $0.grid.firstSeconds == grid.firstSeconds }
     }
 
     /// How far a section's look moves to the deep map's change of letter, and how sure the

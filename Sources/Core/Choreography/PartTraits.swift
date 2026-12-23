@@ -74,8 +74,8 @@ extension PartReading {
             }
             return TrackCharacter.traits(
                 of: TrackCharacter.Heard(
-                    onsetRate: mean(\.onsetRate), isLocked: map.beats != nil,
-                    bpm: Float(map.beats?.bpm ?? 0), level: mean(\.level), low: mean(\.low),
+                    onsetRate: mean(\.onsetRate), isLocked: map.beat.isKnown,
+                    bpm: Float(map.beat.bpm ?? 0), level: mean(\.level), low: mean(\.low),
                     span: nil, drops: 0))
         }
         guard let whole = traits(0, map.durationSeconds) else {

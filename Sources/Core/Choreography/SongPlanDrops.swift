@@ -40,7 +40,7 @@ extension SongPlan {
     /// When the drop `section` of `map` fires: where the music comes back after its rest, or
     /// else on its first beat, which the map puts where the music steps (ADR 0527).
     package static func dropSeconds(of section: SongSection, map: SongMap) -> Double {
-        let at = beatOnOrAfter(section.startSeconds, in: map.beats)
+        let at = beatOnOrAfter(section.startSeconds, in: map.beat)
         if let stop = stop(at: at, in: map.deep) { return returns(after: stop, map: map) }
         return at
     }
@@ -49,7 +49,7 @@ extension SongPlan {
     /// grid, nearest its end, within a quarter of a beat; else its end.
     static func returns(after stop: DeepMap.Moment, map: SongMap) -> Double {
         let end = stop.endSeconds ?? stop.seconds
-        guard let grid = map.deep?.bars?.grid ?? map.beats else { return end }
+        guard let grid = map.beat.bars(at: end)?.grid ?? map.beat.grid(at: end) else { return end }
         let beat = grid.seconds(ofBeat: grid.nearestBeat(to: end))
         return abs(beat - end) <= grid.beatSeconds / 4 ? beat : end
     }
@@ -63,15 +63,17 @@ extension SongPlan {
     static let leastBars = 6.0
 
     /// Whether `drop`, after `buildUp`, may take the picture over: only one something built
-    /// up to, on a track whose bar is sure (the meter, not where the bar starts). The map's
+    /// up to, on a track whose `bars` there are sure (the meter, not where they start). The map's
     /// breakdown, build or rest before it is enough; else its own rise must be large and come
     /// a few bars in, since the map can label the quiet before a drop part of an intro or a
     /// main part. A hip-hop, rock or jazz entrance the map reads as a drop has neither.
     /// Before the deep map is made (`deep` nil, a first play's first seconds) nothing says
     /// either way, so every drop may, as before the deep map was read.
-    static func takesOver(after buildUp: BuildUp?, drop: SongSection, deep: DeepMap?) -> Bool {
-        guard let deep else { return true }
-        guard let bars = deep.bars, bars.meterConfidence >= Phrases.leastMeter else {
+    static func takesOver(
+        after buildUp: BuildUp?, drop: SongSection, deep: DeepMap?, bars: DeepMap.Bars?
+    ) -> Bool {
+        guard deep != nil else { return true }
+        guard let bars, bars.meterConfidence >= Phrases.leastMeter else {
             return false
         }
         let bar = bars.grid.beatSeconds * Double(bars.beatsPerBar)

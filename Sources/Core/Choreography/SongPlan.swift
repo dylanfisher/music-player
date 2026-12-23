@@ -144,8 +144,13 @@ package struct SongPlan {
     let courseLeads: [[Float?]]?
     /// Each section's traits as a shift from the track's (`PartReading.shifts(in:)`, ADR 0461).
     let partShifts: [TrackCharacter.Traits]
-    /// The deep map's phrases, where its bars are sure; nil where the director counts its own.
-    package let phrases: Phrases?
+    /// The map's beat, its one grid or its spans (ADR 0529).
+    let beat: TrackBeat
+    /// The deep map's phrases, where its bars are sure, one for each span on a track of spans;
+    /// empty where the director counts its own (`phrases(at:)`).
+    let everyPhrases: [Phrases]
+    /// The beat count each span starts at (`counts(of:phraseBeats:top:)`).
+    private let spanCounts: [Int]
     /// Where each section's look changes on sure bars: its start, or the deep map's change
     /// of letter within `snapSeconds` of it, which is the bar the change falls in.
     var sectionLooks: [Double]? { score.looks }
@@ -154,9 +159,9 @@ package struct SongPlan {
     /// Each section's beat-aligned start (first beat on or after `startSeconds`, never early).
     private var sectionStarts: [Double] { score.starts }
     /// Added to the grid's beat index, so the largest event's beat starts a phrase.
-    private let beatOffset: Int
+    let beatOffset: Int
     private let phraseBeats: Int
-    private var position: Double?
+    private(set) var position: Double?
     /// The furthest the position has been since the last jump; events up to it have fired.
     private(set) var reached: Double?
     private(set) var section = 0
@@ -175,10 +180,10 @@ package struct SongPlan {
     /// its start, since the last jump, which `sectionLooks` doesn't change again; 0 with none.
     private var lookedSection = 0
 
-    /// The first beat of `grid` on or after `seconds`, never rounding backward ahead of the
-    /// change; falls back to `seconds` with no grid or past the grid's end.
-    static func beatOnOrAfter(_ seconds: Double, in grid: BeatGrid?) -> Double {
-        guard let grid else { return seconds }
+    /// The first beat of `beat` on or after `seconds`, never rounding backward ahead of the
+    /// change; falls back to `seconds` where no beat plays then or past its grid's end.
+    static func beatOnOrAfter(_ seconds: Double, in beat: TrackBeat) -> Double {
+        guard let grid = beat.grid(at: seconds) else { return seconds }
         var index = grid.nearestBeat(to: seconds)
         var at = grid.seconds(ofBeat: index)
         // A tiny epsilon keeps exact beat multiples from advancing to the following beat.
@@ -203,23 +208,26 @@ package struct SongPlan {
     ) {
         self.phraseBeats = phraseBeats
         self.map = map
-        phrases = Phrases(map.deep?.bars)
-        let grid = map.beats
+        let beat = map.beat
+        self.beat = beat
+        everyPhrases = Phrases.every(of: beat)
+        let grid = beat.grid
         reading = TrackReading(map: map, families: families)
         dropLed = Self.leadsWithDrops(families: families, reading: reading)
         score = Score.lay(map: map, reading: reading, dropLed: dropLed, seed: seed)
-        camera = CameraPlan.lay(score: score, beatSeconds: grid?.beatSeconds ?? 0.5)
+        camera = CameraPlan.lay(score: score, beatSeconds: beat.beatSeconds ?? 0.5)
         evenCamera = CameraPlan.lay(
-            score: score, beatSeconds: grid?.beatSeconds ?? 0.5, leanings: false)
+            score: score, beatSeconds: beat.beatSeconds ?? 0.5, leanings: false)
         let events = score.events
         let top = events.first { $0.size == 1 }
         topSection = top?.section
         if let old {
-            beatOffset = old.beatOffset
+            beatOffset = Self.offset(of: grid, phraseBeats: phraseBeats, following: old)
             (position, reached, section) = (old.position, old.reached, old.section)
             announcedSection = old.announcedSection
             firedBefore = old.firedBefore
-            lookedSection = old.phrases == nil ? old.enteredSection ?? 0 : old.lookedSection
+            lookedSection =
+                old.sectionLooks == nil ? old.enteredSection ?? 0 : old.lookedSection
         } else if let grid, let top {
             let beat = Int(((top.seconds - grid.firstSeconds) / grid.beatSeconds).rounded())
             beatOffset =
@@ -228,9 +236,14 @@ package struct SongPlan {
         } else {
             beatOffset = 0
         }
+        spanCounts = Self.counts(
+            of: beat, phraseBeats: phraseBeats, top: top?.seconds,
+            following: old.flatMap { old in
+                old.position.flatMap { at in old.beat(at: at).map { (at, $0) } }
+            })
         range = map.mixRange
         usualDrums = PartReading.usualDrums(in: map)
-        let bar = (grid?.beatSeconds ?? 0.5) * Double(map.deep?.bars?.beatsPerBar ?? 4)
+        let bar = beat.barSeconds
         turns = SectionTurns.answered(
             SectionTurns.turns(in: map), events: events + score.fakes,
             returns: score.bassReturns, bar: bar)
@@ -266,37 +279,40 @@ package struct SongPlan {
 
     /// "127 BPM, 6 sections, 2 drops", for the log.
     package var summary: String {
-        let beat = map.beats.map { String(format: "%.0f BPM", $0.bpm) } ?? "no steady beat"
+        let tempo =
+            beat.bpm.map { String(format: beat.grid == nil ? "about %.0f BPM" : "%.0f BPM", $0) }
+            ?? "no steady beat"
         let drops = events.filter(\.isDrop).count
         let arrivals = events.count - drops
         let planned =
             drops > 0
             ? "\(drops) drop\(drops == 1 ? "" : "s")"
             : "\(arrivals) swell\(arrivals == 1 ? "" : "s")"
-        let phrased = phrases.map { _ in ", phrases of \(Phrases.bars) bars from the map" } ?? ""
+        let phrased =
+            everyPhrases.isEmpty ? "" : ", phrases of \(Phrases.bars) bars from the map"
         let faked = fakes.isEmpty ? "" : " and \(fakes.count) fake\(fakes.count == 1 ? "" : "s")"
-        return "\(beat), \(map.sections.count) sections, \(planned)\(faked)\(phrased)"
+        return "\(tempo), \(map.sections.count) sections, \(planned)\(faked)\(phrased)"
     }
 
-    /// The grid the beat follows at `seconds`: the map's, else the span of Music
-    /// Understanding's beats stored for then (ADR 0301), with the beats of the spans before it;
-    /// nil with neither, where the beat clock counts on its own.
-    package func grid(at seconds: Double) -> (grid: BeatGrid, beatsBefore: Int)? {
-        if let beats = map.beats { return (beats, 0) }
-        guard let spans = map.beatSpans, let index = spans.index(at: seconds) else { return nil }
-        return (spans.grid(index), spans.spans[..<index].reduce(0) { $0 + $1.count })
-    }
+    /// The grid the beat follows at `seconds`: the map's, else its span then (ADR 0301,
+    /// ADR 0529); nil with neither, where the beat clock counts on its own.
+    package func grid(at seconds: Double) -> BeatGrid? { beat.grid(at: seconds) }
 
     /// The beat count at `seconds`, its fraction the phase, nil with no grid; under 0 before
     /// the grid's first beat.
     package func beat(at seconds: Double) -> Double? {
-        guard let (grid, before) = grid(at: seconds) else { return nil }
-        return (seconds - grid.firstSeconds) / grid.beatSeconds + Double(before + beatOffset)
+        guard let grid = beat.grid(at: seconds) else { return nil }
+        let before = beat.spans?.index(at: seconds).map { spanCounts[$0] } ?? beatOffset
+        return (seconds - grid.firstSeconds) / grid.beatSeconds + Double(before)
     }
 
-    /// The seconds of `beats` beats at the grid's tempo, or `beats` seconds with no grid.
+    /// The grid and the phrases at the position last played, a track of one grid's at any.
+    var gridNow: BeatGrid? { beat.grid ?? position.flatMap(beat.grid(at:)) }
+    var phrasesNow: Phrases? { phrases(at: position) }
+
+    /// The seconds of `beats` beats at the track's tempo, or `beats` seconds with no beat.
     package func seconds(ofBeats beats: Double) -> Double {
-        beats * (map.beats?.beatSeconds ?? 1)
+        beats * (beat.beatSeconds ?? 1)
     }
 
     /// The preparation's length before `event`, for a lead of `leadBeats`, or from its tension
@@ -390,7 +406,7 @@ package struct SongPlan {
             }
             if let fake = step.fake { firedBefore.insert(start(of: fake)) }
             step.bassReturn = bassReturn(from: reached, to: seconds)
-            step.phrase = phrases?.began(from: reached, to: seconds) ?? false
+            step.phrase = phrases(at: seconds)?.began(from: reached, to: seconds) ?? false
             step.sectionLook = sectionLooks?.indices.last { index in
                 index > lookedSection && sectionLooks![index] > reached
                     && sectionLooks![index] <= seconds
@@ -439,7 +455,8 @@ package struct SongPlan {
     /// Whether `seconds` is in the first phrase of its section, where a phrase's comet lands.
     func opensSection(at seconds: Double) -> Bool {
         let start = sectionStarts[sectionIndex(at: seconds)]
-        return seconds - start < phrases?.seconds ?? self.seconds(ofBeats: Double(phraseBeats))
+        return seconds - start
+            < phrases(at: seconds)?.seconds ?? self.seconds(ofBeats: Double(phraseBeats))
     }
 
     /// Whether `seconds` is on a section's first beat, within half a beat of it.

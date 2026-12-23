@@ -2,10 +2,10 @@ import Analysis
 import Foundation
 
 /// What drives the director's count and phrases now (ADR 0280), for the tuning panel's
-/// readouts: the map's beat grid, which the beat clock follows, where the director plans from a
-/// map that has one, else the live beat clock, locked or searching; and the deep map's bars
-/// where they are sure, else the director's own count. Where the clock counts and the map's
-/// tempo differs from it by more than `tempoTolerance`, both show.
+/// readouts: the map's beat grid, or its span then, which the beat clock follows, where the
+/// director plans from a map that has one, else the live beat clock, locked or searching; and the
+/// deep map's bars where they are sure, else the director's own count. Where the clock counts and
+/// the map's tempo differs from it by more than `tempoTolerance`, both show.
 package struct BeatSource: Equatable, Sendable {
     package enum Beat: Equatable, Sendable {
         /// The map's grid, with how sure it is, 0 to 1.
@@ -36,16 +36,17 @@ package struct BeatSource: Equatable, Sendable {
         planning: Bool, plan: SongPlan?, clockBPM: Double, locked: Bool, phraseBeats: Int
     ) {
         let used = planning ? plan : nil
-        if let grid = used?.map.beats {
+        if let grid = used?.gridNow {
             beat = .grid(bpm: grid.bpm, confidence: grid.confidence)
         } else {
             beat = .clock(bpm: clockBPM, locked: locked)
-            mapBPM = (plan?.map.beats ?? plan?.map.deep?.bars?.grid).map(\.bpm).flatMap {
+            mapBPM = (plan?.beat.bpm ?? plan?.beat.bars?.grid.bpm).flatMap {
                 abs($0 / clockBPM - 1) > Self.tempoTolerance ? $0 : nil
             }
         }
         phrase =
-            used?.phrases.map { _ in .bars(SongPlan.Phrases.bars) } ?? .counted(beats: phraseBeats)
+            used?.phrasesNow.map { _ in .bars(SongPlan.Phrases.bars) }
+            ?? .counted(beats: phraseBeats)
     }
 
     /// The panel's line.

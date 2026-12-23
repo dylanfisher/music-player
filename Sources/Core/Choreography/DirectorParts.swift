@@ -242,7 +242,7 @@ extension Director {
         let riff = trackers.riff
         let counted = !riff.inSeconds
         let backbeat = position.flatMap { position in
-            plan?.phrases?.backbeat(
+            plan?.phrases(at: position)?.backbeat(
                 at: position, beatSeconds: beat, stride: CameraPattern.Count.stride(beat))
         }
         let leads = CameraCuts.Leads(

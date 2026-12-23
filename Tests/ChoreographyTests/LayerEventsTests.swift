@@ -19,7 +19,7 @@ import Testing
     }
 
     static func events(_ layers: SoundLayers?, bars: DeepMap.Bars? = nil) -> LayerEvents {
-        LayerEvents(layers: layers, bars: bars, durationSeconds: duration)
+        LayerEvents(layers: layers, bars: { _ in bars }, durationSeconds: duration)
     }
 
     static func summary(_ events: LayerEvents) -> [String] {

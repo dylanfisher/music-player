@@ -46,15 +46,15 @@ struct Score: Equatable {
     /// where `dropLed` (`SongPlan.leadsWithDrops`).
     static func lay(map: SongMap, reading: TrackReading, dropLed: Bool, seed: UInt32) -> Score {
         let sections = map.sections
-        let grid = map.beats
+        let beat = map.beat
         let starts = sections.indices.map { index in
             index == 0
                 ? sections[index].startSeconds
-                : SongPlan.beatOnOrAfter(sections[index].startSeconds, in: grid)
+                : SongPlan.beatOnOrAfter(sections[index].startSeconds, in: beat)
         }
-        let looks = SongPlan.Phrases(map.deep?.bars).map { _ in
-            SongPlan.looks(at: starts, deep: map.deep)
-        }
+        let looks =
+            SongPlan.Phrases.every(of: beat).isEmpty
+            ? nil : SongPlan.looks(at: starts, deep: map.deep)
         let (planned, fakes) = Self.events(of: map, dropLed: dropLed)
         // The arrival after a breakdown joins after the budget, which sizes the drops alone.
         let events =
@@ -85,7 +85,7 @@ struct Score: Equatable {
     ) -> (events: [SongPlan.Event], fakes: [SongPlan.Event]) {
         typealias Event = SongPlan.Event
         let sections = map.sections
-        let dropsCount = map.beats != nil || map.beatSpans != nil || dropLed
+        let dropsCount = map.beat.isKnown || dropLed
         func dropRank(_ index: Int) -> Int? { dropsCount ? sections[index].dropRank : nil }
         let arrivalRanks: [Int: Int] =
             dropsCount
@@ -108,7 +108,7 @@ struct Score: Equatable {
         let hasDrops = sections.indices.contains { dropRank($0) != nil && !isFake($0) }
         let planned = sections.indices.compactMap { index -> Event? in
             let section = sections[index]
-            let at = SongPlan.beatOnOrAfter(section.startSeconds, in: map.beats)
+            let at = SongPlan.beatOnOrAfter(section.startSeconds, in: map.beat)
             if let rank = dropRank(index) {
                 let stop = SongPlan.stop(at: at, in: map.deep)
                 // A real drop after a fake builds up from what came before the fake: the track
@@ -118,7 +118,8 @@ struct Score: Equatable {
                 return Event(
                     kind: .drop(rank: rank), seconds: SongPlan.dropSeconds(of: section, map: map),
                     section: index, size: rank == 1 ? 1 : SongPlan.lesserSize, buildUp: buildUp,
-                    takesOver: SongPlan.takesOver(after: buildUp, drop: section, deep: map.deep),
+                    takesOver: SongPlan.takesOver(
+                        after: buildUp, drop: section, deep: map.deep, bars: map.beat.bars(at: at)),
                     restTimed: stop != nil, reading: reading(index),
                     cue: cue(
                         before: SongPlan.dropSeconds(of: section, map: map),
@@ -153,7 +154,7 @@ struct Score: Equatable {
         return [
             SongPlan.Event(
                 kind: .arrival(rank: 1),
-                seconds: SongPlan.beatOnOrAfter(sections[index].startSeconds, in: map.beats),
+                seconds: SongPlan.beatOnOrAfter(sections[index].startSeconds, in: map.beat),
                 section: index, size: SongPlan.lesserSize)
         ]
     }
@@ -169,7 +170,7 @@ struct Score: Equatable {
     /// before the drop at `seconds`, after `after` (the start of the section before it) and
     /// within `longestBuildBeats`; nil with none.
     static func cue(before seconds: Double, after: Double, in map: SongMap) -> Double? {
-        let longest = longestBuildBeats * (map.beats?.beatSeconds ?? 1)
+        let longest = longestBuildBeats * (map.beat.beatSeconds ?? 1)
         return (map.deep?.moments ?? []).filter { moment in
             tensions.contains(moment.kind) && moment.confidence >= leastCue
                 && moment.seconds >= max(after, seconds - longest) && moment.seconds < seconds

@@ -169,14 +169,7 @@ package struct SongStrip {
                         Build(from: x(event.seconds - $0.seconds), isRest: $0.kind == .rest)
                     }, takesOver: !isFake && event.takesOver)
         }
-        if let phrases = plan.phrases, phrases.seconds > 0 {
-            let last = min(phrases.grid.seconds(ofBeat: phrases.grid.count - 1), duration)
-            var index = 0
-            while phrases.start(of: index) <= last {
-                layout.ticks.append(x(phrases.start(of: index)))
-                index += 1
-            }
-        }
+        layout.ticks = plan.everyPhrases.flatMap(\.starts).filter { $0 <= duration }.map(x)
         layout.curve = (0...Int(width / curveStep)).map { step in
             plan.map.frame(at: Double(step) * curveStep / width * duration).intensity
         }

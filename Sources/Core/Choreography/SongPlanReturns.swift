@@ -47,7 +47,7 @@ extension SongPlan {
     /// deep map's bass returns a bar or more from them, in order.
     static func returns(of map: SongMap, events: [Event]) -> [BassReturn] {
         let layered = layerReturns(of: map, events: events)
-        let bar = (map.beats?.beatSeconds ?? 0.5) * Double(map.deep?.bars?.beatsPerBar ?? 4)
+        let bar = map.beat.barSeconds
         let bass = bassReturns(of: map, events: events).filter { back in
             !layered.contains { abs($0.seconds - back.seconds) <= bar }
         }
@@ -61,8 +61,8 @@ extension SongPlan {
     /// section.
     static func layerReturns(of map: SongMap, events: [Event]) -> [BassReturn] {
         guard let layers = map.layers else { return [] }
-        let grid = map.beats
-        let bar = (grid?.beatSeconds ?? 0.5) * Double(map.deep?.bars?.beatsPerBar ?? 4)
+        let beat = map.beat
+        let bar = beat.barSeconds
         let low = Double(LayerReturns.lowSeconds)
         let found = [(layers.drums, BassReturn.Part.drumsLayer), (layers.bass, .bassLayer)]
             .flatMap { layer, part in
@@ -71,7 +71,9 @@ extension SongPlan {
         var kept: [(step: LayerReturns.Step, part: BassReturn.Part, seconds: Double)] = []
         for (step, part) in found.sorted(by: { $0.step.seconds < $1.step.seconds }) {
             let seconds =
-                grid.map { $0.seconds(ofBeat: $0.nearestBeat(to: step.seconds)) }
+                beat.grid(at: step.seconds).map {
+                    $0.seconds(ofBeat: $0.nearestBeat(to: step.seconds))
+                }
                 ?? step.seconds
             let levels = stride(from: step.seconds - low, to: step.seconds, by: 0.5).map {
                 map.frame(at: $0).level

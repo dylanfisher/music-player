@@ -279,7 +279,7 @@ struct CorpusRunTests {
             let map = loaded.cache.map
             func events(_ layers: SoundLayers) -> LayerEvents {
                 LayerEvents(
-                    layers: layers, bars: map.deep?.bars, durationSeconds: map.durationSeconds)
+                    layers: layers, bars: map.beat.bars(at:), durationSeconds: map.durationSeconds)
             }
             let voice = try SoundLayers(
                 voiceWindows: await SoundLabels.windows(of: loaded.file, labels: SoundLabels.voice),

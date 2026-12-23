@@ -117,7 +117,7 @@ package struct TrackReading: Equatable, Sendable {
         if let sounds = map.sounds {
             evidence.append((.sounds, Self.soundConfidence, Self.read(sounds)))
         }
-        if let bars = map.deep?.bars, bars.meterConfidence >= SongPlan.Phrases.leastMeter {
+        if let bars = map.beat.mainBars, bars.meterConfidence >= SongPlan.Phrases.leastMeter {
             let breaks = max(bars.halfTimeFeel, bars.doubledByMids)
             evidence.append(
                 (.deepMap, bars.meterConfidence, [.breaksAndBass: breaks, .dance: 1 - breaks]))

@@ -101,7 +101,7 @@ struct QuietBuild {
     /// its first planned event if sooner; nil for a track that never gets there, which has no
     /// climax to save for.
     static func firstPeak(in map: SongMap, events: [SongPlan.Event]) -> Double? {
-        let bar = Double(Director.barBeats) * (map.beats?.beatSeconds ?? 0.5)
+        let bar = Double(Director.barBeats) * (map.beat.beatSeconds ?? 0.5)
         let intensities = stride(from: 0, to: map.durationSeconds, by: 1 / SongMap.framesPerSecond)
             .map { map.frame(at: $0).intensity }
         let count = max(Int(Double(peakBars) * bar * SongMap.framesPerSecond), 1)

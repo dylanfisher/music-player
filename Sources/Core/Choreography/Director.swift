@@ -338,7 +338,7 @@ package struct Director {
         }
         if planning, scoreFollow.pastCover, !jumped { plan?.rejoin() }  // ADR 0427
         scoreFollow.pastCover = uncovered
-        let grid = planning ? position.flatMap { plan?.grid(at: $0)?.grid } : nil
+        let grid = planning ? position.flatMap { plan?.grid(at: $0) } : nil
         // Apply the learned kick phase nudge to the plan's position as well as the beat clock so
         // planned drops, section boundaries and camera cuts land on the audible beat.
         let mappedPosition = position.map { position in
@@ -400,7 +400,7 @@ package struct Director {
         let beat = clock.beatSeconds
         // Where the deep map's bars are sure its phrases are the director's (99v-a), and a
         // phrase runs as many of the clock's beats as fit in it.
-        let phrases = planning ? plan?.phrases : nil
+        let phrases = planning ? plan?.phrases(at: mappedPosition) : nil
         if let phrases {
             phraseBeats = max(Int((phrases.seconds / Double(beat)).rounded()), 1)
         }
@@ -657,7 +657,7 @@ package struct Director {
         // With the map a look changes where a section starts, unless the drop that opens it
         // changes it, or a takeover holds the picture; then a phrase within the section
         // changes it.
-        let lookDue = phrases != nil ? planned.sectionLook : planned.entered
+        let lookDue = plan?.sectionLooks != nil ? planned.sectionLook : planned.entered
         if let index = lookDue, plan?.opensWithDrop(index) != true,
             sinceLook >= Float(Self.barBeats) * beat, !holdsLook,
             changeSectionLook(index, over: lookEase, base: base, hidden: takenOver)

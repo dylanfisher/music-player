@@ -58,7 +58,7 @@ extension SongPlan {
     ) -> [DrumEntrance.Entrance] {
         let sections = map.sections
         // With no steady beat a loud part after a lull is no drop, however small (ADR 0414).
-        let hasBeat = map.beats != nil || map.beatSpans != nil
+        let hasBeat = map.beat.isKnown
         return sections.indices.compactMap { index in
             let section = sections[index]
             guard [.main, .drop].contains(section.kind),

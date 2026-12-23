@@ -117,7 +117,8 @@ struct RhythmAnswer {
     /// `easeBars` ahead of it, under Rhythm Answer `lever`, with the
     /// pulse's `period` in beats and a beat of `beat` seconds.
     mutating func step(
-        _ deep: DeepMap?, at position: Double?, kick: KickPattern.Kind? = nil, lever: Float,
+        _ deep: DeepMap?, bars: DeepMap.Bars?, at position: Double?, kick: KickPattern.Kind? = nil,
+        lever: Float,
         period: Int, beat: Float, dt: Float
     ) {
         let feel = position.flatMap { at in deep.flatMap { Self.feel($0, at: at) } }
@@ -130,7 +131,7 @@ struct RhythmAnswer {
             * SongCues.share(dt, Self.easeBars * Float(Director.barBeats) * beat)
         if share < 1e-4 && target == 0 { share = 0 }
         if dt > 0 { pulse *= exp(-dt / fadeSeconds) }
-        guard share > 0, let lead, let position, let bars = deep?.bars else {
+        guard share > 0, let lead, let position, let bars else {
             last = nil
             return
         }
@@ -185,7 +186,7 @@ extension Director {
         let (beat, hearing) = (clock.beatSeconds, heardKick.hearing)
         let ahead = Double(RhythmAnswer.easeBars * Float(Director.barBeats) * beat)
         pulsePeriod.rhythm.step(
-            plan?.map.deep, at: position,
+            plan?.map.deep, bars: position.flatMap { plan?.beat.bars(at: $0) }, at: position,
             kick: position.flatMap { plan?.kick.kind(at: $0 + ahead) },
             lever: base.float(.rhythmAnswer), period: period,
             beat: beat, dt: dt)

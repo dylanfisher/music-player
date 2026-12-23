@@ -278,7 +278,7 @@ import Testing
             var director = Self.director(map, at: 6)
             let looks = Self.changes(.section, &director, from: 6, to: 14)
             let first = try #require(looks.first)
-            let at = sure ? letter : SongPlan.beatOnOrAfter(start, in: map.beats)
+            let at = sure ? letter : SongPlan.beatOnOrAfter(start, in: map.beat)
             #expect(abs(first - at) <= 2 / 20, "\(looks)")
         }
     }
@@ -310,7 +310,7 @@ import Testing
         director.useMap(whole)
         looks += Self.changes(.section, &director, from: start + 0.5, to: 18)
         #expect(looks.count == 1, "\(looks)")
-        let at = SongPlan.beatOnOrAfter(start, in: grid)
+        let at = SongPlan.beatOnOrAfter(start, in: TrackBeat(grid: grid, spans: nil))
         #expect(abs(try #require(looks.first) - at) <= 2 / 20, "\(looks)")
     }
 

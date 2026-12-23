@@ -180,7 +180,7 @@ package struct BeatSpans: Sendable, Equatable, Codable {
 
     /// Whether span `index` goes on from the one before it, its first beat where that one's
     /// next would fall.
-    func continues(_ index: Int) -> Bool {
+    package func continues(_ index: Int) -> Bool {
         guard index > 0 else { return false }
         let last = spans[index - 1]
         let gap = spans[index].firstSeconds - last.lastSeconds
