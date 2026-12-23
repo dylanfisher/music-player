@@ -2110,6 +2110,27 @@ every landing, then leftovers by how much picture they buy, and the landing last
     and the organic field 1.2 each (the look itself), notes 0.35, noise 0.35, limits 0.22,
     breath 0.22, wave 0.20, orbs 0.19, onebody 0.17, species 0.16, slime 0.10. A snare, notes
     and a kick still add 1.1 to the sphere and 1.0 to calm.
+    **The first full review** (2026-12-23, at 32ce3481; one agent, read by the second only after
+    it reports). The journal pairs a long interval with the next frame's CPU and wait, one line
+    off; read right, 124 of the owner's 142 dumps are a wait for the drawable, 11 are CPU. 57 of
+    those waits are a GPU over budget at 4M (own time 11.8 ms, by look: cymatics, nova, sphere,
+    sub-flocks, wave terrain); 67 are one wait of 20 to 37 ms in an even stretch, its holder
+    unknown. Alone, headless at 4M: hard 6.8 ms, calm 5.4, sphere 6.6; cymatics, sub-flocks,
+    nova and fountain 8.9 to 9.2. Of the steer's encoder 1.8 ms is the steer and about 3 the
+    passes after it, each loading and storing the whole flock. To build, in this order:
+    1. The journal's lines put right, with the presented times, the CPU by part and the look.
+    2. Per-pass times from a counter sample buffer, kept in the perf lane.
+    3. The passes after the steer in one kernel, specialized: about 0.2 ms a pass merged.
+    4. Choreography and Visualizer optimized in debug: 1.1 ms of CPU a frame.
+    5. The drawable taken last, the tone pass in a buffer of its own.
+    6. Even pacing when over budget, in place of frames of 7 and 20 ms by turns.
+    7. `tileLines` in the last particle pass (0.3, guess), then `TileLine` in 16 bytes (0.1).
+    8. Slow trails that skip empty tiles (up to 0.45 on calm music, guess).
+    9. The sort's gather spread over frames (0.5 off the splat's p95, guess).
+    10. Maps and layers taken off the frame's thread.
+    11. Velocity in half precision (0.5 to 1, guess), last: every kernel.
+    Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
+    grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;
     the two one-seed soak tests judged over several seeds ("do the average, or whatever you
     think is appoorpoiate"); the first comprehensive pass; 4t; entries 15 and 16; the readings
