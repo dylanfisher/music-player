@@ -21,10 +21,10 @@ import Choreography
 enum SwimmerMusicShaders {
     /// How fast a swimmer takes on the mean velocity round it where the body is as dense as it
     /// settles, a second.
-    static let carry: Float = 2
+    static let carry: Float = 4
     /// The density, over the body's settling density, at which a place counts as the body's
     /// whole for the carry and the top's lift.
-    static let near: Float = 1
+    static let near: Float = 0.5
     /// The seconds of the orbs' spin a swimmer's top is lifted by.
     static let spinSeconds: Float = 0.5
     /// The least and most share of the drums' pushes a swimmer takes, by its own number.

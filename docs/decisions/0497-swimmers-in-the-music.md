@@ -28,9 +28,9 @@ is ADR 0464's to the bit:
 
 - **The body's flow and spin**, by the lever times a strength the director draws per track and
   per change of look, 0.3 to 1, from a stream of its own (the track's seed `^ 0x04975D1C`),
-  eased at most one span a second as Swimmers Join is: the body's flow field in place of the swimmers' slow one; a pull at 2 a
-  second toward the mean velocity a fifth of the radius round the swimmer, by how much of the
-  body is there (whole at its settling density); and the orbs' spin, the part of each orb's
+  eased at most one span a second as Swimmers Join is: the body's flow field in place of the swimmers' slow one; a pull at 4 a
+  second (2 until 2026-12-23) toward the mean velocity a fifth of the radius round the swimmer, by how much of the
+  body is there (whole at half its settling density); and the orbs' spin, the part of each orb's
   force across the way out, whole. Each lifts the swimmer's top by the speed it asks for past
   it, the flow and carry only where the body is, so cells in the open keep their slow pace.
 - **The drums' pushes**, by the lever: the kick's waves and thump, the breath, the shocks, the
@@ -57,6 +57,8 @@ is ADR 0464's to the bit:
   state; `SwimmerMusicWiringTests` tests this one.
 - The orbs' spin is read back from `orbAcceleration` by projection, so the steer kernel's
   arithmetic doesn't move.
-- Left for the owner: every strength is a guess, unjudged live (carry 2, spin 1, burst 0.6, the
+- Left for the owner: every strength is a guess, unjudged live (carry 4, spin 1, burst 0.6, the
   own range, the flow strength range); whether the flow's lift should also reach cells in the
   open; peakgabber 2:57's cell splitting into swimmers is not built.
+- Amended 2026-12-23: at a carry of 2, whole at the settling density, swimmers inside a turning
+  body went round it only 1.3 times as fast as at 0; at 4 and half that density, 1.8 times.

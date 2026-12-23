@@ -18,7 +18,9 @@ import simd
 
     /// The swimmers' mean speed round the body's own turning axis, signed along it: the axis
     /// of the body's angular momentum about its centre, and each swimmer's speed across the
-    /// way out from that axis. The body's own mean speed beside it.
+    /// way out from that axis. The swimmers are those within the middle half of the body, where
+    /// it can carry them: one in the open keeps its own slow pace. The body's own mean speed
+    /// beside it.
     static func turning(_ positions: [SIMD4<Float>], _ velocities: [SIMD4<Float>]) -> (
         swimmers: Float, body: Float
     ) {
@@ -42,12 +44,16 @@ import simd
             }
             return sum / Float(max(count, 1))
         }
-        return (mean(places.indices.filter(Feel.swims)), mean(body))
+        let reach = body.map { simd_distance(places[$0], centre) }.sorted()[body.count / 2]
+        let inside = places.indices.filter {
+            Feel.swims($0) && simd_distance(places[$0], centre) < reach
+        }
+        return (mean(inside), mean(body))
     }
 
     /// With the body turning round the orbs, the swimmers at Swimmers in music 1 turn with it
     /// faster than at 0, where they swim at their own pace, and the same way: the mean over
-    /// four seeds whose body turns, as one with a still body has no axis to turn round.
+    /// 4 s of four seeds whose body turns, as one with a still body has no axis to turn round.
     /// Mutation: the carry and the orbs' spin at 0 fails.
     @Test func theSwimmersTurnWithTheBody() throws {
         try Feel.timed {
@@ -56,12 +62,21 @@ import simd
                 made.follow(
                     track: VisualizedTrack(title: "turning", artist: nil, genre: nil), seed: seed)
                 made.tuning[.orbSpin] = 12
-                try Wiring.steps(
-                    made, 0..<(Wiring.settled + 120), change: Feel.hold(made, target: nil))
+                let hold = Feel.hold(made, target: nil)
+                try Wiring.steps(made, 0..<Wiring.settled, change: hold)
+                var sum = (swimmers: Float.zero, body: Float.zero)
+                for read in 0..<12 {
+                    let from = Wiring.settled + 20 * read
+                    try Wiring.steps(made, from..<(from + 20), change: hold)
+                    let turning = Self.turning(
+                        try made.readPositions(), try made.readVelocities())
+                    sum.swimmers += turning.swimmers / 12
+                    sum.body += turning.body / 12
+                }
                 #expect((try #require(made.lastStep).swimMusic.x > 0) == (music > 0))
-                let turning = Self.turning(try made.readPositions(), try made.readVelocities())
-                #expect(turning.body > 0.1, "seed \(seed)'s body turns at \(turning.body)")
-                return turning.swimmers
+                #expect(sum.body > 0.1, "seed \(seed)'s body turns at \(sum.body)")
+                print("seed \(seed), music \(music): \(sum)")
+                return sum.swimmers
             }
             let seeds: [UInt32] = [1, 5, 6, 7]
             let off = try seeds.reduce(0) { try $0 + run(0, seed: $1) } / Float(seeds.count)
