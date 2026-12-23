@@ -754,6 +754,10 @@ import simd
     /// occupancy stays near the ribbons' (12 to 20%) in every formation the hard character can
     /// pick, each held from the panel, and as the director picks them, and the unclump rule
     /// fires rarely (ADR 0247, ADR 0248), while its order sits near the transition (ADR 0259).
+    ///
+    /// The cells' most is judged on the mean over track seeds 1 to 5, played side by side: one
+    /// seed reads 0.25 to 0.33, by what it draws. With the look's gather and cohesion left out
+    /// (`CellsLook`), the flock spreads and it fails.
     @Test(
         .soak,
         arguments: [Formation.director]
@@ -761,8 +765,26 @@ import simd
                 LookDirector.weight($0, GenreFamily.hardTechno.prior) > 0
                     || Formation.awaitingOrganicPass.contains($0)
             })
-    func hardTechnoStaysTightWithoutCollapsing(_ formation: Formation) throws {
+    func hardTechnoStaysTightWithoutCollapsing(_ formation: Formation) async throws {
+        let seeds: [UInt32?] = formation == .cells ? [1, 2, 3, 4, 5] : [nil]
+        let framed = try await withThrowingTaskGroup(of: Float.self) { group in
+            for seed in seeds {
+                group.addTask { try Self.playsTight(formation, seed: seed) }
+            }
+            return try await group.reduce(into: [Float]()) { $0.append($1) }
+        }
+        let framedMean = framed.reduce(0, +) / Float(framed.count)
+        // The takeover fills the frame by design; the rest stay tight. The nova's bursts spread
+        // it to 0.30 to 0.32 as a shell of places; as a thrown body (ADR 0350) 0.16. The cells
+        // sit at 0.31 over their seeds, so the bound is 0.32 (the owner, 2026-12-20), not 0.3.
+        #expect(formation == .takeover || framedMean < 0.32, "\(framedMean), of \(framed)")
+    }
+
+    /// One run of `hardTechnoStaysTightWithoutCollapsing`, on a track seeded `seed` or none,
+    /// held to all of it but the occupancy's most; the mean occupancy with no takeover up.
+    static func playsTight(_ formation: Formation, seed: UInt32?) throws -> Float {
         let run = try HardTechnoRun.play {
+            $0.trackSeed = seed
             $0.tuning[.formation] = Formation.allCases.firstIndex(of: formation).map(Double.init)!
             // Each formation as one whole body: a split parts the cells (ADR 0509).
             $0.tuning[.cellSplit] = 0
@@ -783,7 +805,7 @@ import simd
         let orderBand: ClosedRange<Float> = formation == .cells ? 0.6...0.95 : 0.3...0.75
         let fieldOrder = fieldOrders.reduce(0, +) / Float(max(fieldOrders.count, 1))
         print(
-            "hard \(formation): occupancy \(mean) framed \(framedMean) order \(order)"
+            "hard \(formation) \(seed.map { "seed \($0)" } ?? ""): occupancy \(mean) framed \(framedMean) order \(order)"
                 + " under a field form \(fieldOrder)")
         #expect(
             formation == .takeover || orders.isEmpty
@@ -796,16 +818,12 @@ import simd
             fieldOrders.isEmpty || (fieldOrder > 0.6 && fieldOrder < 0.95),
             "\(formation): order under a field form \(fieldOrder)")
         let collapsed = run.collapsedShare
-        // The takeover fills the frame by design; the rest stay tight.
         #expect(mean > 0.12, "\(mean)")
-        // The nova's bursts spread it to 0.30 to 0.32 as a shell of places; as a thrown body
-        // (ADR 0350) 0.16. The cells sit at 0.2985 to 0.3003 across the two Macs, so the bound
-        // is 0.32 (the owner, 2026-12-20), not 0.3.
-        #expect(formation == .takeover || framedMean < 0.32, "\(framedMean)")
         #expect(collapsed < 0.1, "\(collapsed)")
         // The rings' pull gives near the clump line, so even they rarely dip under it.
         let unclumps = made.director.log.lines.filter { $0.contains("unclump") }
         #expect(unclumps.count <= 2, "\(unclumps)")
+        return framedMean
     }
 
     /// The rings' pull is whole well above the clump line and gives as the occupancy falls to

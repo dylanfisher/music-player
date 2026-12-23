@@ -1875,6 +1875,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     The mean over the five is 0.312 before and 0.311 at the tip. Three of the five are over 0.32
     at 872b871a too: the bound holds on the test's seed by luck. Grit answer, Cannon and Hard
     Forms at 0 don't bring it under. The test fails until the owner decides on its bound.
+    Decided by the owner, 2026-12-22 ("do the average, or whatever you think is appoorpoiate"),
+    built 2026-12-23: the cells' most is judged on the mean of seeds 1 to 5, still under 0.32.
+    On the primary Mac it reads 0.311; with the look's gather and cohesion left out, 0.349.
 14. **Item 29's eight tests.** At Slow Body 0.75 eight GPU wiring tests of other features fail
     because their generated music isn't calm (`FlockEventsTests`' build rise and breath,
     `PianoFormWiringTests`' run and swell, `SwimmersFeelTests`' two, `OrganicShapeTests`'
