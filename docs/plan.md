@@ -1740,6 +1740,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
     over 7 kicks the median near share is 0.164 with it and 0.349 with 5% of the 99th
     percentile (needs over 0.2). On two of eight kicks the travelling throw barely moves
     anything, unexplained. Hits Travel is 0 by default. Left failing until that is read.
+    Two more, for the owner or a fix. `AmbienceGPUTests.theLitShareHoldsOnACalmSignal` needs a
+    contrast gap of 0.03 on one seed: it reads 0.028 to 0.029 here and on `mbp2021` since
+    872b871a. Over seeds 3 to 6 the gap averages 0.0167 at 2ad2186c and with ADR 0510's passes
+    alike, and even 2ad2186c clears the bound on seed 3 alone (0.0328): the owner's call.
+    `hardTechnoStaysTightWithoutCollapsing(.cells)` reads 0.343 against 0.32 on `mbp2021` at
+    74a5e3db, from a pass at 872b871a: a commit between them did it, not yet found.
 14. **Item 29's eight tests.** At Slow Body 0.75 eight GPU wiring tests of other features fail
     because their generated music isn't calm (`FlockEventsTests`' build rise and breath,
     `PianoFormWiringTests`' run and swell, `SwimmersFeelTests`' two, `OrganicShapeTests`'
