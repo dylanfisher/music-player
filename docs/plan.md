@@ -2190,7 +2190,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
        5.6 and 1.2 of 9.2, sub-flocks 5.9 and 1.2 of 9.5. So step 3 helps hard music most; what
        takes the three slow looks over 8.33 is their own steer kernel, which no step here cuts.
        Built, 2026-12-23 (ADR 0526): that kernel held every audio-reactive form's code. Each of
-       the three now has its own, 5.4 to 2.5 ms for the nova. The fountain still has all.
+       the three now has its own, 5.4 to 2.5 ms for the nova. The fountain and the wave terrain
+       too, built the same day (ADR 0530): at 4M the fountain's mean / p95 / worst from
+       8.9 / 9.8 / 10.2 to 6.2 / 7.2 / 7.5, the terrain's from 6.6 / 7.7 / 9.3 to 5.9 / 6.9 / 7.4.
     3. The passes after the steer in one kernel, specialized: about 0.2 ms a pass merged.
        Built, 2026-12-23 (ADR 0526), a composition's growth with them: at 4M the passes go from
        2.2 to 1.5 ms in hard music and 1.15 to 0.86 in the three slow looks, to the bit what
@@ -2210,8 +2212,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
        Built, 2026-12-23 (ADR 0524): 60 a second on a fixed 120 Hz display while a frame takes over
        9.6 ms, its own rate on an adaptive one in full screen; judged in simulation only.
     7. `tileLines` in the last particle pass (0.3, guess), then `TileLine` in 16 bytes (0.1).
+       Built and dropped, 2026-12-23 (ADR 0530): merged, the last pass grew by the 0.45 ms that
+       `tileLines` took, and the picture changed at 2M. The smaller line would gain 0.01.
     8. Slow trails that skip empty tiles (up to 0.45 on calm music, guess).
+       Built, 2026-12-23 (ADR 0530), the picture the same to the bit: calm music at 4M from
+       5.4 / 6.0 / 6.0 to 4.7 / 5.2 / 5.5.
     9. The sort's gather spread over frames (0.5 off the splat's p95, guess).
+       Dropped, 2026-12-23 (ADR 0530): measured, 0.55 ms on one frame in 16, where a hit's
+       passes add over 1. Hard music's p95, 8.6 at 4M, is now those passes'.
     10. Maps and layers taken off the frame's thread.
     11. Velocity in half precision (0.5 to 1, guess), last: every kernel.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
