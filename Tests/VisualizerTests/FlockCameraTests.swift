@@ -302,6 +302,9 @@ import simd
             // The band alone at the guard: the outline and Flock Order held at 0 (ADR 0483).
             made.tuning[.boundOutline] = 0
             made.tuning.holdFlockLevers()
+            // Slow Body slows hard music's flock (plan item 29), so too little of it reaches
+            // the guard with the wall for the band to be measured against.
+            made.tuning[.slowBody] = 0
             // A strand that escapes skips the band and the guard on purpose (ADR 0490).
             made.tuning[.escapeStrands] = 0
             var shaping = AudioShaping()

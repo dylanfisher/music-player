@@ -1054,6 +1054,9 @@ import simd
             made.tuning[.pulseBreath] = strength
             // The whole track's traits, which the breath was measured on (ADR 0461).
             made.tuning[.partShare] = 0
+            // And the body's own pace: under Slow Body (plan item 29) the slower flock reaches
+            // less of the even swell by its top.
+            made.tuning[.slowBody] = 0
             // A breath a beat: the swell measured is one beat's. The period's own wiring is
             // `theRendererReadsThePulsesPeriod`'s (ADR 0429).
             made.tuning[.pulsePeriod] = 0

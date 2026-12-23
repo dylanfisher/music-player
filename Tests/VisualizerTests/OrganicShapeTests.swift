@@ -564,6 +564,8 @@ import simd
         // The lattice is whole in the look by 6 s.
         let directed = try Self.heard(.lattice, music: "calm", frames: 360) {
             $0.formEased.heldStructure = 1
+            // Slow Body lengthens a change of look (plan item 29), past these frames.
+            $0.tuning[.slowBody] = 0
         }
         let direction = try #require(directed.direction)
         let ambience = direction.ambience

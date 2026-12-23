@@ -1822,6 +1822,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
     `PianoFormWiringTests`' run and swell, `SwimmersFeelTests`' two, `OrganicShapeTests`'
     structure, `FlockCameraTests`' bound's band). Make each hold at any Slow Body, without
     loosening what it asserts, so the default can move when the owner has tried it.
+    Built (2026-12-22): the build rise and the piano run hold at 0, 0.75 and 1, and so does the
+    swimmers' second test. The bound's band, the breath, the structure and the swimmers drawn in
+    hold Slow Body at 0 for what they measure. Left, a finding for the owner: the piano's swell
+    and punch fail at 0.75 (and the press at 1). Over seeds 1 to 4 the near side moves out 15 to
+    81% less than at 0, though an accent should keep its own pace; "comes back" also fails at 0
+    on seeds 2 to 4. At 1, `aHeardSnaresThrowMovesParticlesEachTheirOwnWay` and
+    `theEdgeSwingReachesTheBound` fail too, outside the eight.
 15. **Forms that don't read** (items 4, 11, 12; `FieldFormSight` measures them and bounds
     nothing). None has a local fix, so the first step is a written proposal for each, then a
     build behind a lever:
