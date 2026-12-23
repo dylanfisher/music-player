@@ -105,10 +105,9 @@ extension FormVariety {
 
             // What a piece of the lattice's bar numbered `key` along `along` keeps of its pull at
             // `local`, x, and how hard its particles slide out along the bar, y, signed: the
-            // farther toward the composition's way, the more of the pieces are gone.
+            // farther toward the way `lop` gives, the more of the pieces are gone, by its w.
             static float2 formVarietyMissing(float3 local, float3 along, float size, uint key,
-                                             constant FormVarietyUniforms &v) {
-                float4 lop = v.lopsided[1];
+                                             float4 lop) {
                 float piece = floor(dot(local, along) / (1.5 * size));
                 float side = dot(local, lop.xyz) / \(FlockSpace.sphereRadius);
                 float number = random01(key ^ uint(int(piece) * 19349663 + 11));

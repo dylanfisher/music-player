@@ -519,7 +519,9 @@ import simd
         let pull =
             DirectedTuning(base: directed.tuning, direction: direction).float(.formationPull)
             * direction.look.shape.lattice * ambience.formationPull(firm: 1)
-        #expect(abs(step.form.y - pull) <= 1e-4 * pull, "\(step.form.y) against \(pull)")
+        // Form Variety's pass gives the rest of a showing's pull (ADR 0535).
+        let sent = step.form.y / directed.formVariety.steerKeeps.y
+        #expect(abs(sent - pull) <= 1e-4 * pull, "\(sent) against \(pull)")
         #expect(ambience.formationPull(firm: 1) > 2 * ambience.formationPull)
         #expect(step.formFirm.x == 1)
         let spread = try [Float(0), 1].map { structure in

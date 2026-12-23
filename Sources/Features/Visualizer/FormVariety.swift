@@ -11,6 +11,8 @@ import Foundation
 /// thickness; and its lattice's cell size and the ranges each bar's width and length are drawn
 /// from. A kick or a snare pushes one or a few rings, chosen per hit, out from the axis or
 /// along it. The lever, Form Variety, takes the rings and the lattice from even to the draw.
+/// A showing's rings are loops of their own, and its lattice's cells of another shape than a box
+/// (`Loops`, `Cells`, ADR 0535).
 /// It is a force in a pass of its own after the steer, as Ring Spread's is: the formations'
 /// spring toward the drawn places less its pull toward the even ones, plus the hits' pushes.
 /// At 0 the pass doesn't run.
@@ -38,6 +40,10 @@ struct FormVariety {
         /// How long after a ring's push its answer comes, in seconds; 0 for rings that don't
         /// answer each other.
         var answer: Float = 0
+        /// The rings as loops of their own and the lattice's cells' shape (ADR 0535); none for a
+        /// formation no showing drew, whose rings stay stacked and whose cells stay boxes.
+        var loops = Loops()
+        var cells = Cells()
     }
 
     /// What the rings are drawn as: their even circles, or squares, rectangles, or squares
@@ -113,6 +119,8 @@ struct FormVariety {
         let delay = within(answerDelays)
         draw.answer = random.next() < answerChance ? delay : 0
         draw.lopsided = Lopsided.drawn(seed: seed)
+        draw.loops = Loops.drawn(seed: seed, count: count)
+        draw.cells = Cells.drawn(seed: seed)
         return draw
     }
 
@@ -130,6 +138,17 @@ struct FormVariety {
     private var answers: [(ring: Int, lane: Int, size: Float, left: Float)] = []
     /// Set by a measure to hold one shape whatever the showing draws.
     var pinnedShape: Shape?
+    /// The showing's clock, in seconds, which sways its loops and its cells, and how far the
+    /// hits have turned each loop, in radians.
+    private var clock: Float = 0
+    private(set) var turned = [Float](repeating: 0, count: FormVariety.ringCount)
+    /// How fast a snare turns a loop, in radians a second at its push, and how long the turn
+    /// takes to fall back to a third.
+    static let turnPace: Float = 2.2
+    static let turnSeconds: Float = 2.5
+    /// What the steer keeps of its own rings and lattice at the lever's whole where a showing has
+    /// its own: enough that the look still counts as theirs.
+    static let steerKeeps: Float = 0.04
 
     /// Steps the pushes by `dt` and starts one for a `kick` wave's size or a `snare` sweep's,
     /// signed, times the lever, on the rings it chooses; draws a new showing's rings and lattice
@@ -146,13 +165,21 @@ struct FormVariety {
             draw = Self.drawn(seed: seed)
             random = SeededRandom(seed: UInt32(seed * 16_777_216) ^ Self.hitSeed)
             answers = []
+            (clock, turned) = (0, Array(repeating: 0, count: Self.ringCount))
         }
+        clock += dt
         if let pinnedShape { draw.shape.x = Float(pinnedShape.rawValue) }
         let fall = dt > 0 ? Float(exp(Double(-dt / Self.hitSeconds))) : 1
-        for ring in 0..<Self.ringCount { hits[ring] *= fall }
+        let back = dt > 0 ? Float(exp(Double(-dt / Self.turnSeconds))) : 1
+        for ring in 0..<Self.ringCount {
+            hits[ring] *= fall
+            turned[ring] = turned[ring] * back + hits[ring].y * Self.turnPace * dt
+        }
         answer(dt: dt)
         guard self.lever > 0 else { return }
-        let kept = draw.rings.prefix { $0.y > Self.ringGone }.count
+        let kept =
+            draw.loops.loops.isEmpty
+            ? draw.rings.prefix { $0.y > Self.ringGone }.count : draw.loops.loops.count
         if kick > 0 {
             let rings = 1 + (random.next() < 0.4 ? 1 : 0)
             push(min(kick, 1) * self.lever, lane: 0, rings: rings, of: kept)
@@ -184,6 +211,27 @@ struct FormVariety {
         answers.removeAll { $0.left <= 0 }
     }
 
+    /// What the steer's rings and its lattice are multiplied by, x and y: 1 for a showing with
+    /// none of its own, whose springs the pass changes from the steer's.
+    var steerKeeps: SIMD2<Float> {
+        let left = 1 - lever * (1 - Self.steerKeeps)
+        return SIMD2(draw.loops.loops.isEmpty ? 1 : left, draw.cells.kind == nil ? 1 : left)
+    }
+
+    /// Takes the steer's rings and lattice down to `steerKeeps` in `uniforms`, and gives up the
+    /// flock's pull toward its density, which thickens a loop to a tube, by the loops' share of
+    /// the look, `rings`, as a firm lattice does. `firmer` is how many times the rings' pull the
+    /// loops take.
+    mutating func hold(_ uniforms: inout FlockUniforms, rings: Float, firmer: Float) {
+        self.firmer = firmer
+        let keeps = steerKeeps
+        uniforms.form.z *= keeps.x
+        uniforms.form.y *= keeps.y
+        guard keeps.x < 1 else { return }
+        uniforms.formFirm.w = max(uniforms.formFirm.w, 0.9 * lever * min(max(rings, 0), 1))
+    }
+    private var firmer: Float = 1
+
     /// Whether the pass runs on the steer uniforms `u`: the lever over 0, rings or a lattice
     /// in the look, and the formations as one body with the flock.
     func runs(_ u: FlockUniforms) -> Bool {
@@ -191,12 +239,22 @@ struct FormVariety {
     }
 
     /// The pass's uniforms, as `FormVarietyUniforms` in Metal: the lever, the rings' scale, the
-    /// cell and the showing's number; the bars; the rings; the hits; the rings' shape; the lopsided
-    /// lanes.
+    /// cell and the showing's number; the bars; the rings; the hits; the rings' shape; what the
+    /// steer's rings and lattice are to be multiplied by to be whole again, 0 where the showing
+    /// has none of its own; the loops; the cells; the lopsided lanes.
     func packed() -> [SIMD4<Float>] {
-        [SIMD4(lever, draw.ringScale, draw.cell, seed ?? 0), draw.bars]
+        let keeps = steerKeeps
+        let own = SIMD4(
+            draw.loops.loops.isEmpty ? 0 : firmer / keeps.x,
+            draw.cells.kind == nil ? 0 : 1 / keeps.y, 0, 0)
+        return [SIMD4(lever, draw.ringScale, draw.cell, seed ?? 0), draw.bars]
             + draw.lopsided.rings(draw.rings, by: composed) + hits
-            + [draw.shape] + draw.lopsided.lanes(composed)
+            + [draw.shape, own]
+            + draw.loops.lanes(
+                clock: clock, turned: turned, even: draw.rings, lopsided: draw.lopsided,
+                share: composed)
+            + draw.cells.lanes(clock: clock, phase: 6 * (seed ?? 0))
+            + draw.lopsided.lanes(composed)
     }
 
     /// The buffer the pass reads its uniforms at.
@@ -214,6 +272,9 @@ struct FormVariety {
             float4 rings[\(ringCount)];
             float4 hits[\(ringCount)];
             float4 shape;
+            float4 own;
+            float4 loops[\(5 * ringCount)];
+            float4 cells[4];
             float4 lopsided[2];
         };
 
@@ -286,6 +347,8 @@ struct FormVariety {
         }
 
         \(FormVariety.Lopsided.source)
+        \(FormVariety.Loops.source)
+        \(FormVariety.Cells.source)
         // What the rings' spring changes by toward the showing's drawn rings, and the rings'
         // own hits, in the formations' frame, at `local`.
         static float3 formVarietyRings(float3 local, float f, float4 M, float uneven, float t,
@@ -324,7 +387,8 @@ struct FormVariety {
             if (ring.w > 0.0) kept *= formVarietyOpen(shaped.yz, ring.w, drawnIndex, v);
             strength *= mix(1.0, kept, L);
             float along = local.x - spacing * cellX;
-            float3 change = -k * float3((strength - 1.0) * along, strength * held * way - even * out);
+            float3 change = -k * float3((strength - 1.0) * along,
+                                        strength * held * way - even * out);
             change += formVarietyHitPace * spacing * float3(hit.y, hit.x * way);
             return change;
         }
@@ -355,7 +419,8 @@ struct FormVariety {
             float strength = mix(1.0, mix(\(ringGone), 1.0, inBar), L);
             float slide = 0.0;
             if (v.lopsided[1].w > 0.0) {
-                float2 missing = formVarietyMissing(local, along, size, key, v);
+                float2 missing = formVarietyMissing(local, along, size, key,
+                                                    v.lopsided[1]);
                 strength *= missing.x;
                 slide = L * missing.y;
             }
@@ -366,24 +431,37 @@ struct FormVariety {
             return change;
         }
 
-        // The pass's force at `stored`, with the formations' pulls `form`.
-        static float3 formVarietyPull(float4 stored, float4 form, constant FlockUniforms &u,
+        // The pass's force at `stored` moving at `moving`, with the formations' pulls `form`.
+        static float3 formVarietyPull(float4 stored, float3 moving, float4 form,
+                                      constant FlockUniforms &u,
                                       constant FormVarietyUniforms &v) {
             OneBodyFrame frame = oneBodyFrameOf(stored.xyz, u);
             float spacing = u.fold.w;
             float4 M = u.formMeasures;
             float phase = 17.0 * u.oneBody.w;
             float3 change = float3(0.0);
-            if (form.z > 0.0) {
+            float3 loops = float3(0.0);
+            if (form.z > 0.0 && v.own.x > 0.0) {
+                loops = v.lever.x * formVarietyLoops(stored.xyz - u.thrown.xyz, moving, stored.w,
+                                                     form.z * v.own.x, u, v);
+            } else if (form.z > 0.0) {
                 change += formVarietyRings(frame.local, form.z, M, u.oneBody.x * M.y, u.motion.w,
                                            phase, spacing, v);
             }
             if (form.y > 0.0) {
                 float pick = fract(stored.w * 104.729);
-                change += formVarietyLattice(frame.local, pick, form.y, M, u.oneBody.y, spacing,
-                                             v);
+                if (v.own.y > 0.0) {
+                    float3 w = float3(dot(moving, frame.a), dot(moving, frame.b),
+                                      dot(moving, frame.c));
+                    change += v.lever.x
+                        * formVarietyCells(frame.local, w, pick, form.y * v.own.y, M, u.oneBody.y,
+                                           spacing, u.bounds.x, 1.0 + u.formFirm.y, v);
+                } else {
+                    change += formVarietyLattice(frame.local, pick, form.y, M, u.oneBody.y,
+                                                 spacing, v);
+                }
             }
-            return change.x * frame.a + change.y * frame.b + change.z * frame.c;
+            return loops + change.x * frame.a + change.y * frame.b + change.z * frame.c;
         }
 
         // A step of the change in the rings' and the lattice's springs on particle `identity`,
@@ -393,7 +471,7 @@ struct FormVariety {
                                                          constant FlockUniforms &u,
                                                          constant FormVarietyUniforms &variety) {
             float dt = u.motion.x;
-            float3 change = formVarietyPull(float4(place, number), sidedForm(identity, u), u,
+            float3 change = formVarietyPull(float4(place, number), v, sidedForm(identity, u), u,
                                             variety) * dt;
             v += change;
             place += change * dt;

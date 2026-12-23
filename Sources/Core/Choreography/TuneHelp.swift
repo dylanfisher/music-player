@@ -748,11 +748,11 @@ extension Tune {
                 + "gaps between them vary and swing back. The director opens them as a build "
                 + "rises and lets them close at the drop. 0 leaves the rings as they were."
         case .formVariety:
-            "How far each showing's rings and lattice break from even: the rings' number, "
-                + "radii, thickness, strength and shape (circles, squares, rectangles or short "
-                + "lines), and the lattice's cell size and each bar's width and length, all drawn "
-                + "per showing. A kick or a snare pushes one or a few rings, and on some showings "
-                + "a mirrored ring answers. 0 leaves the rings and the lattice as they were."
+            "How far each showing's rings and lattice break from even: the rings become loops of "
+                + "their own sizes, tilts and gaps, lying nested, linked, strung out or apart, and "
+                + "the lattice's cells lean, stretch, curve, thin out or turn hexagonal. A kick "
+                + "opens a loop, a snare turns one, and on some showings another answers. 0 "
+                + "leaves the rings and the lattice as they were."
         case .formationLight:
             "How far the sheets, lattice, rings and columns are lit as the helix and the "
                 + "galaxy are: warm toward the light and cool away, dimmer off the middle of the "

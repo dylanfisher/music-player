@@ -275,13 +275,13 @@ package struct FormBody {
     }
 
     /// A way on the unit sphere from two numbers in [0, 1).
-    static func unit(_ a: Float, _ b: Float) -> SIMD3<Float> {
+    package static func unit(_ a: Float, _ b: Float) -> SIMD3<Float> {
         let z = 2 * a - 1
         let r = (max(1 - z * z, 0)).squareRoot()
         return SIMD3(r * cos(2 * .pi * b), r * sin(2 * .pi * b), z)
     }
 
-    static func square(to way: SIMD3<Float>) -> SIMD3<Float> {
+    package static func square(to way: SIMD3<Float>) -> SIMD3<Float> {
         simd_normalize(simd_cross(way, abs(way.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)))
     }
 

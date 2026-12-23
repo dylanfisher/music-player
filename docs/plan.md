@@ -1498,8 +1498,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
         Built: 2026-12-23 (ADR 0528), judged on stills of 21 scenes, two seeds, calm and medium.
         The rings and the lattice draw uneven shapes of their own; the helix, torus knot, Möbius
         strip, cymatics and sub-flocks take part of the growth; the rest take all of it. The
-        tunnel gets none. Left: rings seen down their axis on medium music are still a tube;
-        calm free forms look alike; unjudged in motion and live.
+        tunnel gets none. The rings' tube is gone and the calm free forms grow
+        long, flat or hollow (ADR 0535). Left: with no composition the calm free forms are as
+        alike as before; unjudged in motion and live.
      6. **Two bodies in tension.** Built: 2026-12-23 (ADR 0528): four showings in ten set a
         small mass across the empty space from the body. Left: it is faint on the columns, and
         in the calm it is a pale net on some seeds.
@@ -1972,8 +1973,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
       Built: Form Variety, default 1 (ADR 0467): per showing the rings' count, spacing,
       radii, thickness and strength and the lattice's cell; each bar's width and length; a
       kick or a snare pushes one to three rings. Rings of squares, rectangles or short lines,
-      and rings that answer a push mirrored, later (ADR 0478). Left: a ring's turn answered,
-      the lattice's cells as other shapes, the pass's GPU cost at 2M, and the owner's look.
+      and rings that answer a push mirrored, later (ADR 0478).
+      Built: 2026-12-23 (ADR 0535): rings as tilted, linked, broken loops, a turn answered by
+      another loop, and lattices of five other cells. Left: the owner's look, and some showings
+      whose small loops still clog.
     **Proposal (2026-12-22, one agent, by reading alone; the measurements above are of
     2026-12-19 or before).** The pillars and the hoops are held out of the director's draw
     (`awaitingStills`, ADRs 0353, 0354), so the screen shows the older columns and rings, which

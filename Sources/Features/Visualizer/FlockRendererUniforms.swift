@@ -477,6 +477,10 @@ extension FlockRenderer {
         formVariety.step(
             lever: t.float(.formVariety), seed: measures.seed, kick: direction?.kickWave ?? 0,
             snare: direction?.snareTwist ?? 0, composed: shownBody.place.share, dt: dt)
+        formVariety.hold(
+            &uniforms, rings: look.shape.rings,
+            firmer: ambience.formationPull(firm: FormVariety.Loops.firm)
+                / max(ambience.formationPull, 0.01))
         uniforms.form.z *= CannonShaders.rings(under: direction?.cannon)
         // The melody's path (99v-c) as far as the panel lets it, none with the director off; an
         // acid line's hold of it (`AcidRise`) is as far as Acid Rise lets it.

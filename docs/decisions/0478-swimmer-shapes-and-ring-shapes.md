@@ -56,4 +56,4 @@ later.
   their mean distance against 0.037 as circles (16,384 particles).
 - Left: the strengths are first guesses; a still at 65,536 shows curled and hooked cells
   among straight streaks, not judged on the owner's moments; the rings' shapes barely read in a
-  still at 16,384, the rings' turn doesn't answer, and the lattice's cells keep their bars.
+  still at 16,384, the rings' turn and the lattice's cells came later (ADR 0535).

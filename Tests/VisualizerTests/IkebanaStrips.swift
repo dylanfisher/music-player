@@ -8,8 +8,8 @@ import Testing
 @testable import VisualizerCorpus
 
 /// The compositions (ADR 0523) as stills, opt-in: `VISUALIZER_IKEBANA=<folder> ./scripts/test
-/// --filter '^VisualizerTests\.IkebanaStrips'`. Generated calm and medium music, or `course`,
-/// a build and a breakdown, the director on, a look held and every showing a composition, four
+/// --filter '^VisualizerTests\.IkebanaStrips'`. Generated calm, medium and hard music, or
+/// `course`, a build and a breakdown, the director on, a look held and every showing a composition, four
 /// seeds. Each `<formation>-<music>-<lever>.png` has a row a seed, at 14, 20 and 26 s.
 /// `VISUALIZER_IKEBANA_FORMS`, `_MUSIC`, `_LEVERS`, `_SEEDS`, `_SECONDS` and `_PARTICLES`
 /// narrow it, and `_TUNE`, as `slowBody=1`, sets the panel. Measures only.
@@ -63,12 +63,13 @@ struct IkebanaStrips {
             particles: particles,
             track: music == "medium"
                 ? VisualizedTrack(title: "Medium", artist: "Test", genre: "House")
-                : OrganicStills.track("calm"),
+                : OrganicStills.track(music == "hard" ? "hard" : "calm"),
             seed: seed, map: nil, width: CannonStrips.width, height: CannonStrips.height,
             tuning: tuning)
         let source: (Double) -> LiveFeatures =
             switch music {
             case "medium": { CellFoamTests.busy($0) }
+            case "hard": { DirectorTests.hard($0) }
             case "course": { Self.course($0) }
             default: { DirectorTests.ambient($0) }
             }
