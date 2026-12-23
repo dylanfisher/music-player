@@ -118,7 +118,8 @@ extension Director {
             || sinceBurst < CameraCuts.afterBurstBeats * beat
         let size = (pending?.size ?? 0) * base.float(.bassReturn) * (1 - shown.calm)
         let started = afterDrop.bassReturn.start(size: calmed ? 0 : size)
-        let bursts = started && pending?.burst == true
+        let bursts =
+            started && pending.map { $0.burst && !drumsEnter(near: $0.seconds, base) } == true
         if let pending {
             note(
                 started

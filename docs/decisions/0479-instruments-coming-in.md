@@ -82,3 +82,24 @@ camera is as before.
 Cuts don't lean, nor does calm music's one path: its waypoints are drawn a leg or two ahead, up
 to a minute, by when the lead has ended, and its distance spans only a tenth. The 2 bars, the two
 draws, the half and which families come close are guesses.
+
+## Amendment, 2026-12-22: the drums coming in are a small drop (plan entry 4r)
+
+The owner, round 10, Around The World 0:34: "miss this little drop where the drums kick in". By
+the code, since its map isn't read by builders: `KickPattern` hears the kick alone, so a kick that
+plays through the intro has no return where the hats or the snare join it; and an entrance within
+a bar of a layer event or return is left to that, whose answer is a kick wave or nothing seen.
+
+`DrumEntrance` reads the kit, the lesser of the kick's course and the most of the hats', the
+snare's and the toms' and claps', each over its own middle. Where it passes 0.4 after 4 bars or
+more under it, and holds 4 bars, it is an entrance on the nearest bar, whatever layer event is
+beside it, but not within a bar of a planned event nor 16 bars of the last. Gaps under 2 bars are
+fills. Nothing new is stored. With no map, or one without the courses, it is heard: on the third
+kick a beat apart with 2 other hits among them, after 4 bars without a kit.
+
+It throws the outer body as a drop's release does, at 0.24 of a whole throw after 4 bars away to
+0.6 after 16, over 2 beats; holds the edge hard for a bar and lets it go over 2; and from 8 bars
+away changes the look, where the one showing is old enough. A layer return's light burst within
+the bar gives way to it, so one answer owns the beat. It waits out a burst's 8 beats and a build.
+No burst and no camera move. Its lever is Entrance Answer whole, not the budget's share, which is
+low in the quiet it ends. The numbers are guesses.

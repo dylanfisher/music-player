@@ -84,9 +84,10 @@ struct EdgeHold {
 
     /// `body` with its edge taken toward the hard wall by the share: its softness toward 0, its
     /// hardness toward 1, and the music's softening push (`FormBody.swing`) held back, so a
-    /// quiet bar inside the hold doesn't soften it. The hardening push stays.
-    func apply(to body: inout FormBody.Frame) {
-        let held = share * lever
+    /// quiet bar inside the hold doesn't soften it. The hardening push stays. `entrance` is the
+    /// hold the drums coming in ask for (`DrumEntrance.edge`); the larger of the two holds.
+    func apply(to body: inout FormBody.Frame, entrance: Float = 0) {
+        let held = max(share * lever, entrance)
         guard held > 0 else { return }
         body.softness *= 1 - held
         body.hardness += (1 - body.hardness) * held
@@ -104,7 +105,9 @@ extension Director {
         edgeHold.step(
             hardness: partHardness(at: position), calm: shown.calm, seed: trackSeed,
             lever: base.float(.edgeHold), beat: clock.beatSeconds, dt: dt)
-        edgeHold.apply(to: &direction.body)
+        edgeHold.apply(
+            to: &direction.body,
+            entrance: entranceAnswer.kit.edge * base.float(.entranceAnswer))
         direction.edgeHold = edgeHold.share * base.float(.edgeHold)
     }
 }

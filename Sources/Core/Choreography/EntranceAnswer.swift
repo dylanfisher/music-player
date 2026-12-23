@@ -39,6 +39,8 @@ struct EntranceAnswer {
     /// The separation's gain at a whole hats' lead or crowd.
     static let grainOpens: Float = 0.4
 
+    /// The drums coming in, a small drop (`DrumEntrance`).
+    var kit = DrumEntrance()
     /// The lead's share now, Entrance Answer's, eased; and the crowd's.
     private(set) var share: Float = 0
     private(set) var crowd: Float = 0

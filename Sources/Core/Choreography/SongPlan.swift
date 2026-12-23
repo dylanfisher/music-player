@@ -129,6 +129,9 @@ package struct SongPlan {
     let entrances: [InstrumentEntrances.Entrance]
     /// Where the kick thins or drops out and comes back (`KickPattern`, ADR 0504).
     let kick: KickPattern
+    /// Where the drums come in after bars without them (`DrumEntrance`, ADR 0479), nil for a map
+    /// without the drums' courses.
+    let kits: [DrumEntrance.Entrance]?
     /// The bar the track's densest break reaches its top on (`BreakIntensity.peak`, ADR 0504).
     let breakPeak: Double?
     /// When the track first peaks (`QuietBuild.firstPeak`, ADR 0482), nil for one that doesn't.
@@ -234,6 +237,7 @@ package struct SongPlan {
                 + LayerEvents(map: map).events.map(\.seconds)
                 + score.bassReturns.map(\.seconds) + turns.map(\.seconds), bar: bar)
         kick = KickPattern(map: map)
+        kits = DrumEntrance.entrances(in: map, events: events + score.fakes)
         courseLeads = CourseLeads.strengths(in: map)
         breakPeak = BreakIntensity.peak(in: map, events: events + score.fakes)
         firstPeak = QuietBuild.firstPeak(in: map, events: events)

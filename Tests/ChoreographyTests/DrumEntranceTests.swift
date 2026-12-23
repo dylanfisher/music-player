@@ -1,0 +1,128 @@
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import Choreography
+
+/// The drums coming in, answered as a small drop (`DrumEntrance`, ADR 0479's amendment), on
+/// generated courses and hits at 138 BPM.
+@Suite(.largeStack) struct DrumEntranceTests {
+    typealias Bar = BreakIntensityTests.Bar
+
+    static let bar = KickPatternTests.bar
+    static let kit = Bar(kicks: [0, 4, 8, 12], snares: [4, 12])
+    static let kickOnly = Bar(kicks: [0, 4, 8, 12], snares: [])
+    static let roll = Bar(kicks: [], snares: [0, 2, 4, 6, 8, 10, 12, 14])
+    static let empty = Bar(kicks: [], snares: [])
+
+    /// The bars the kit comes in on in a map of 64 bars whose kick plays where `kick` says and
+    /// whose hats, eight a bar, where `hats` does, and the bars it was away.
+    static func planned(kick: (Int) -> Bool, hats: (Int) -> Bool) -> [[Int]]? {
+        let map = map(kick: kick, hats: hats)
+        return DrumEntrance.entrances(in: map, events: []).map { entrances in
+            entrances.map { [Int(($0.seconds / bar).rounded()), Int($0.away)] }
+        }
+    }
+
+    static func map(kick: (Int) -> Bool, hats: (Int) -> Bool) -> SongMap {
+        var map = KickPatternTests.map(
+            bars: 64, kick: KickPatternTests.kick(bars: 64) { kick($0) ? 4 : 0 })
+        map.deep?.hats = KickPatternTests.kick(bars: 64) { hats($0) ? 8 : 0 }
+        return map
+    }
+
+    /// From the map: hats joining a kick that plays from the start, as on Around The World,
+    /// which `KickPattern` doesn't see, and the kit back after a break. None for a steady kit,
+    /// one missed bar, a fill's bar inside a break, or a string of them.
+    @Test func theMapsKitComesInOnItsBar() {
+        #expect(Self.planned(kick: { _ in true }, hats: { $0 >= 16 }) == [[16, 16]])
+        #expect(
+            KickPattern(map: Self.map(kick: { _ in true }, hats: { $0 >= 16 })).returns.isEmpty)
+        let broken: (Int) -> Bool = { !(24..<32).contains($0) }
+        #expect(Self.planned(kick: broken, hats: { _ in true }) == [[32, 8]])
+        #expect(Self.planned(kick: { _ in true }, hats: { _ in true }) == [])
+        #expect(Self.planned(kick: { $0 != 24 }, hats: { $0 != 24 }) == [])
+        let filled: (Int) -> Bool = { broken($0) || $0 == 28 }
+        #expect(Self.planned(kick: filled, hats: { _ in true }) == [[32, 8]])
+        let often = Self.planned(kick: { $0 % 8 >= 4 }, hats: { _ in true })!
+        #expect(zip(often, often.dropFirst()).allSatisfy { $1[0] - $0[0] >= 16 }, "\(often)")
+        #expect(
+            DrumEntrance.entrances(in: KickPatternTests.map(bars: 64, kick: nil), events: [])
+                == nil)
+    }
+
+    /// The hits in the frame that starts at `seconds`, for the bars `bars` gives.
+    static func drums(_ seconds: Double, _ bars: (Int) -> Bar) -> DrumReading {
+        let sixteenth = bar / 16
+        let now = Int((seconds / sixteenth + 1e-6).rounded(.down))
+        guard seconds - Double(now) * sixteenth < 1 / 60 - 1e-6 else { return .none }
+        let bar = bars(now / 16)
+        let (kick, snare) = (bar.kicks.contains(now % 16), bar.snares.contains(now % 16))
+        return DrumReading(
+            kick: kick ? 0.8 : 0, snare: snare ? 0.8 : 0, hat: 0, kickConfidence: kick ? 0.4 : 0,
+            snareConfidence: snare ? 0.5 : 0, hatConfidence: 0)
+    }
+
+    /// The bars, from 0, in which the kit is heard to come in over 40 bars of `bars`.
+    static func heard(_ bars: (Int) -> Bar) -> [Int] {
+        var kit = DrumEntrance()
+        let beat = Float(KickPatternTests.beat)
+        return (0..<Int(40 * bar * 60)).compactMap { index in
+            let seconds = Double(index) / 60
+            return kit.hear(
+                Self.drums(seconds, bars), trackSeconds: Float(seconds),
+                beat: beat, dt: 1 / 60
+            ).map { Int($0.seconds / bar) }
+        }
+    }
+
+    /// Heard, with no map: one entrance in the kit's first bar, from the track's start, after a
+    /// break or joining a kick; none for a steady kit, one missed bar or a roll without a kick.
+    @Test func theKitIsHeardComingIn() {
+        #expect(Self.heard { $0 < 8 ? Self.empty : Self.kit } == [8])
+        #expect(Self.heard { $0 < 8 ? Self.kickOnly : Self.kit } == [8])
+        #expect(Self.heard { (12..<18).contains($0) ? Self.empty : Self.kit } == [18])
+        #expect(Self.heard { $0 == 20 ? Self.empty : Self.kit } == [])
+        #expect(Self.heard { _ in Self.kit } == [])
+        #expect(Self.heard { $0 >= 12 && $0 % 4 == 3 ? Self.roll : Self.empty } == [])
+    }
+
+    /// The director over 20 bars whose hats join the kick at bar 16, Entrance Answer at `lever`.
+    static func direct(mapped: Bool, lever: Double) -> [(bar: Double, direction: Direction)] {
+        var base = TuningValues()
+        base[.entranceAnswer] = lever
+        var director = Director()
+        director.startTrack(nil, seed: 3)
+        if mapped { director.useMap(map(kick: { _ in true }, hats: { $0 >= 16 })) }
+        return (0..<Int(20 * bar * 60)).map { index in
+            let seconds = Double(index) / 60
+            var features = QuietBuildTests.music(seconds, 0.6)
+            features.drums = Self.drums(seconds) {
+                $0 < 16 ? Self.kickOnly : Self.kit
+            }
+            let direction = director.step(
+                features: features, occupancy: nil, dt: 1 / 60, base: base,
+                position: mapped ? seconds : nil)
+            return (seconds / bar, direction)
+        }
+    }
+
+    /// Through the director, one throw starts at bar 16 and is over in 2 beats, under a drop's,
+    /// with the edge hard for the bar, on its beat with the map and in its first bar without;
+    /// at Entrance Answer 0, none. A kick's own small throw (`DrumVerbs`) is under 0.2.
+    @Test(arguments: [true, false]) func theEntranceThrowsOnce(mapped: Bool) throws {
+        let frames = Self.direct(mapped: mapped, lever: 1)
+        let thrown = frames.filter { $0.direction.release > 0.2 }
+        let first = try #require(thrown.first)
+        #expect(first.bar >= 16 && first.bar < (mapped ? 16.02 : 17), "\(first.bar)")
+        #expect(thrown.last!.bar - first.bar < 0.51)
+        let most = thrown.map(\.direction.release).max()!
+        #expect(most > 0.5 && most <= SongPlan.lesserSize, "\(most)")
+        let held = frames.first { $0.bar >= first.bar + 0.5 }!
+        #expect(held.direction.body.softness < 0.001)
+        #expect(
+            frames.first { $0.bar >= first.bar - 0.1 }!.direction.body.softness > 0.001)
+        #expect(
+            Self.direct(mapped: mapped, lever: 0).allSatisfy { $0.direction.release < 0.2 })
+    }
+}

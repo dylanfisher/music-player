@@ -1386,6 +1386,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      Built: 2026-12-22, `QuietBuild` under Answer Budget (ADR 0482's amendment); unjudged on the
      owner's tracks.
    - **The drums' entrance missed** (Around The World 0:34; entry 4k).
+     Built: 2026-12-22, `DrumEntrance` under Entrance Answer (ADR 0479's amendment); unjudged on
+     the owner's track.
    - **The flash's chain shorter, and finer than a cell** (Windowlicker 4:32; entry 4).
    - **The web of walls again** (Around The World 0:14; entry 8, ADR 0470).
    - **Close, dense knots that look enlarged** (Windowlicker 4:42).
