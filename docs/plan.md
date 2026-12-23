@@ -2506,9 +2506,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     the two one-seed soak tests judged over several seeds ("do the average, or whatever you
     think is appoorpoiate"); the first comprehensive pass; 4t; entries 15 and 16; the readings
     left in 6, 11 and 21; the HDR room, a window per display and the LAN stream (entry 24),
-    moved ahead of landing; the second pass; then 23. Added 2026-12-23, their place proposed and not yet
-    agreed: 4w's drums, bass, returns and track start first, then its drops, then 4u, then
-    the rest of 4w, then 4v. The cursor orb and live keys are skipped
+    moved ahead of landing; the second pass; then 23. Added 2026-12-23, in this order (the
+    owner left it to the build): 4w's drums, bass, returns and track start first, then its drops,
+    then the rest of 4u (its chain detonation was already being built), then the rest of 4w but
+    "One side empty", which waits for the owner's answer, then 4v. The cursor orb and live keys are skipped
     for now, and the recorder, the bust, notes and stems wait until after landing. When all is
     done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
