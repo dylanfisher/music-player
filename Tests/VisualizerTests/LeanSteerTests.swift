@@ -12,7 +12,9 @@ import Testing
     /// and one held to the whole ones, stay the same to the bit, so a switch between them
     /// can't show. Fails if a lean kernel leaves out code a frame runs, or if leaving it out
     /// moves the compiler's rounding, as the hat's and a macro-event's code did.
-    @Test(arguments: [Formation.director, .sphere, .cells, .tunnel, .sheets, .lattice, .fountain])
+    @Test(arguments: [
+        Formation.director, .sphere, .cells, .tunnel, .sheets, .lattice, .fountain, .waveTerrain,
+    ])
     func aLeanKernelStepsAsTheWholeOne(_ formation: Formation) throws {
         let made = try (0..<2).map { _ in
             let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4_096)
@@ -37,8 +39,8 @@ import Testing
                 commands.waitUntilCompleted()
             }
         }
-        // The three that keep the whole kernel while they are up.
-        if ![.sheets, .lattice, .fountain].contains(formation) { #expect(lean > 100) }
+        // The two that keep the whole kernel while they are up.
+        if ![.sheets, .lattice].contains(formation) { #expect(lean > 100) }
         #expect(try made[0].readPositions() == made[1].readPositions())
         #expect(try made[0].readVelocities() == made[1].readVelocities())
         #expect(try made[0].readLights() == made[1].readLights())
@@ -47,7 +49,7 @@ import Testing
     /// Frames with a snare, a snare's part, notes, a hat, a kick and a wide mix at once step the
     /// same on the lean kernels as on the whole ones, to the bit: the flocks above meet no
     /// notes. Each frame waits for its own lean kernel. Fails as they do.
-    @Test(arguments: [Formation.sphere, .cells])
+    @Test(arguments: [Formation.sphere, .cells, .fountain, .waveTerrain])
     func aBusyFrameStepsLeanAsWhole(_ formation: Formation) throws {
         var lean = 0
         let ours = try OrganicShapeTests.heard(formation, music: "hard", frames: 120) {

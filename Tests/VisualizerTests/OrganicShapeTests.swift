@@ -706,7 +706,11 @@ import simd
                                 : alone(.torusKnot)
                                     ? pipelines.knotSteerPipeline
                                     : pipelines.fieldOnlySteerPipeline
-                    let landscape = [first, second].allSatisfy { $0 == .landscape || $0 == .none }
+                    // The landscape, or the fountain or the wave terrain (ADR 0530), alone.
+                    func only(_ form: ShapeKind) -> Bool {
+                        [first, second].allSatisfy { $0 == form || $0 == .none }
+                    }
+                    let lone = [ShapeKind.fountain, .waveTerrain].first(where: only)
                     let rebuilt =
                         field && [first, second].contains { [.mirror, .walls].contains($0) }
                     // Alone, with no audio-reactive kind or shape of places beside it, on the
@@ -722,9 +726,10 @@ import simd
                             : music
                                 ? (field
                                     ? pipelines.musicFieldSteerPipeline
-                                    : landscape
+                                    : only(.landscape)
                                         ? pipelines.landscapeSteerPipeline
-                                        : pipelines.musicSteerPipeline)
+                                        : lone.map { pipelines.pinnedSteerPipeline($0) }
+                                            ?? pipelines.musicSteerPipeline)
                                 : (field ? fields : pipelines.shapeSteerPipeline)
                     #expect(
                         pipelines.steer(for: u) === expected,
@@ -889,8 +894,11 @@ import simd
     /// sphere's. Measured one step at 4,096 on an M5 Max: positions 6.1e-8 and 8.9e-8,
     /// velocities 3.7e-6 and 4.9e-6, lights 9.8e-4 and 3.1e-5, mirror and walls. Each pinned to
     /// the other's guide fails it. Cymatics, the nova and the sub-flocks (ADR 0526) are held to
-    /// the kernel with every audio-reactive kind's code and every guide, their own before.
-    @Test(arguments: [Formation.mirror, .tunnel, .cymatics, .nova, .subFlocks])
+    /// the kernel with every audio-reactive kind's code and every guide, their own before; the
+    /// fountain and the wave terrain (ADR 0530) to every audio-reactive kind's, theirs before.
+    @Test(arguments: [
+        Formation.mirror, .tunnel, .cymatics, .nova, .subFlocks, .fountain, .waveTerrain,
+    ])
     func aPinnedKernelStepsAsTheRebuiltOne(_ formation: Formation) throws {
         let form = Self.pinnedForm(formation)
         let made = try (0..<2).map { _ in
@@ -922,7 +930,9 @@ import simd
     /// snare's shear, the hat's jolt, the build's rise and the drop's throw set on, which the
     /// director's score would. The lights to one unit in their last place (`lightPlaces`). The
     /// breath compiled out of the pinned kernels alone fails it.
-    @Test(arguments: [Formation.mirror, .tunnel, .cymatics, .nova, .subFlocks])
+    @Test(arguments: [
+        Formation.mirror, .tunnel, .cymatics, .nova, .subFlocks, .fountain, .waveTerrain,
+    ])
     func aPinnedKernelStepsLoudMusicAsTheRebuiltOne(_ formation: Formation) throws {
         let form = Self.pinnedForm(formation)
         let source = OrganicStills.source("hard")
@@ -988,8 +998,8 @@ import simd
         #expect(lights <= (steps ? 30 : 1), "\(apart)")
     }
 
-    /// The field form a formation shows alone under the treatment, on the kernel pinned to it
-    /// (ADR 0363).
+    /// The form a formation shows alone under the treatment, on the kernel pinned to it (ADR
+    /// 0363, 0526, 0530).
     static func pinnedForm(_ formation: Formation) -> ShapeKind { formation.shapeKind.asField }
 
     /// A kernel that steps `form` with every guide's code, and the audio-reactive kinds' and the
@@ -997,8 +1007,11 @@ import simd
     static func unpinned(_ form: ShapeKind, _ pipelines: FlockPipelines)
         -> MTLComputePipelineState?
     {
-        [.mirror, .walls].contains(form)
-            ? pipelines.rebuiltSteerPipeline : pipelines.musicFieldSteerPipeline
+        switch form {
+        case .mirror, .walls: pipelines.rebuiltSteerPipeline
+        case .fountain, .waveTerrain: pipelines.musicSteerPipeline
+        default: pipelines.musicFieldSteerPipeline
+        }
     }
 
     /// The largest difference between `a`'s and `b`'s lights, element by element, in units in

@@ -38,19 +38,21 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     init(rawValue: UInt8) { self.rawValue = rawValue }
 
     /// The groups idle in `u`; none while one of the rare group's features is on, and none under
-    /// the sheets, the lattice and the fountain, whose own code the compiler rounds otherwise,
-    /// by a unit in the last place, with the groups' code out. The columns' and the rings' it
-    /// rounds otherwise only without the rare group's, so they keep that. So a kernel has
-    /// fifteen lean ones at most, and sixteen more over `packed`.
+    /// the sheets, the lattice and a fountain beside another shape, whose own code the compiler
+    /// rounds otherwise, by a unit in the last place, with the groups' code out; a fountain alone,
+    /// on its own kernel, it doesn't (ADR 0530). The columns' and the rings' it rounds otherwise
+    /// only without the rare group's, so they keep that. So a kernel has fifteen lean ones at
+    /// most, and sixteen more over `packed`.
     init(_ u: FlockUniforms) {
         self = []
         guard
             u.fold.x <= 0, u.lightning.x <= 0, u.population.x <= 0, u.selfHold.x <= 0,
             u.kickTravel.x <= 0, u.form.x == 0, u.form.y == 0
         else { return }
+        let kinds = [u.shapeKinds.x, u.shapeKinds.z]
         let fountain = Float(ShapeKind.fountain.rawValue)
-        if u.shapeWeights.x > 0 || u.shapeWeights.y > 0,
-            u.shapeKinds.x == fountain || u.shapeKinds.z == fountain
+        if u.shapeWeights.x > 0 || u.shapeWeights.y > 0, kinds.contains(fountain),
+            !kinds.allSatisfy({ $0 == fountain || $0 == Float(ShapeKind.none.rawValue) })
         {
             return
         }

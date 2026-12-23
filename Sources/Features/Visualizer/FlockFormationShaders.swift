@@ -202,6 +202,8 @@ enum FlockFormationShaders {
                                  float3 a, float3 b, float3 c, constant FlockUniforms &u,
                                  thread float3 &normal, thread float &top) {
             if (!steerPlaces) return float3(0.0);
+            // Constant, so the shapes of places' code below is compiled out too.
+            if (steerOneField) kind = steerFieldKind;
             if (kind >= 8u) {
                 if (!steerMusic) return float3(0.0);
                 return shapeMusicDelta(kind, variant, p, v, h, a, b, c, u, normal, top);
@@ -347,8 +349,10 @@ enum FlockFormationShaders {
                 && (organicHasField(uint(u.shapeKinds.x + 0.5))
                     || organicHasField(uint(u.shapeKinds.z + 0.5)));
             // A terrain's free particles feel it as one body with them (ADR 0282), and the
-            // fountain's jets move every particle (ADR 0283).
-            if (!held && !fields) {
+            // fountain's jets move every particle (ADR 0283). In the fountain's own kernel they
+            // go on, holding nothing, to the one call at the end: a second copy of the jets'
+            // code here cost every particle its registers (ADR 0530).
+            if (!held && !fields && !(steerOneField && steerFieldKind == 13u)) {
                 return steerMusic ? fountainHold(p, v, id, oneBodyAround(p, v, hold, u), u)
                                   : hold;
             }

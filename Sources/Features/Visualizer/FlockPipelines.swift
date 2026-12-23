@@ -442,8 +442,9 @@ final class FlockPipelines: @unchecked Sendable {
     /// The same, by index.
     static func steerCode(_ kernel: SteerKernel, idle: SteerIdle = []) -> [Int: UInt32] {
         if let form = kernel.pinned {
+            let music = kernel.variant == .music
             return steerCode(
-                shapes: true, music: false, field: true, places: false, kind: form,
+                shapes: true, music: music, field: !music, places: music, kind: form,
                 mingle: kernel.mingle, idle: idle)
         }
         let (shapes, music, field, places, kind): (Bool, Bool, Bool, Bool, ShapeKind?) =

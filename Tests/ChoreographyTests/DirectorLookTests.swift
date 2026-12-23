@@ -326,12 +326,13 @@ extension DirectorTests {
     /// guide. Mutations:
     /// `needed` taking the raw kind; `kernel` pinning a mix to the first form. Cymatics, the
     /// nova and the sub-flocks need theirs the same way, and a mix of two of them the kernel of
-    /// the field forms alone (ADR 0526).
+    /// the field forms alone (ADR 0526); the fountain and the wave terrain, theirs (ADR 0530).
     @Test func aLoneTunnelOrMirrorNeedsItsPinnedKernel() {
         let lone: [(ShapeKind, ShapeKind, SteerKernel.Variant)] = [
             (.tunnel, .walls, .rebuilt), (.mirror, .mirror, .rebuilt),
             (.cymatics, .cymatics, .fieldOnly), (.nova, .nova, .fieldOnly),
-            (.subFlocks, .subFlocks, .fieldOnly),
+            (.subFlocks, .subFlocks, .fieldOnly), (.fountain, .fountain, .music),
+            (.waveTerrain, .waveTerrain, .music),
         ]
         for (kind, form, variant) in lone {
             let pinned = SteerKernel(variant, pinned: form)
