@@ -59,6 +59,14 @@ package struct FrameJournal: Sendable {
         case emptyCount(EmptyCount)
         /// So many particles weren't finite after a step and were put back (`LostWatch`).
         case lost(particles: Int)
+        /// What the steps that lost them had, recorded with `lost`.
+        case lostStep(LostStep)
+        /// The track changed, or started again.
+        case track
+        /// The playback was sought.
+        case seek
+        /// The playback paused or resumed.
+        case paused(Bool)
         /// Sound values, or the frame's time, that weren't finite numbers and were replaced,
         /// by name (`MendedWatch`).
         case notFinite([String])
@@ -89,6 +97,26 @@ package struct FrameJournal: Sendable {
         }
     }
 
+    /// What was found when particles were lost: how many of the drawn, the steer kernel, the
+    /// last density count's occupancy, nil before one, the lanes of the last steps that weren't
+    /// finite (`LostSteps`), none if all were, and the seconds since each change (`since`).
+    package struct LostStep: Equatable, Sendable {
+        package var lost: Int
+        package var drawn: Int
+        package var kernel: String
+        package var occupancy: Float?
+        package var lanes: [String]
+        package var since: String
+
+        package init(
+            lost: Int, drawn: Int, kernel: String, occupancy: Float?, lanes: [String],
+            since: String
+        ) {
+            (self.lost, self.drawn, self.kernel) = (lost, drawn, kernel)
+            (self.occupancy, self.lanes, self.since) = (occupancy, lanes, since)
+        }
+    }
+
     package enum Entry: Equatable, Sendable {
         case frame(Frame)
         case event(Event)
@@ -111,6 +139,11 @@ package struct FrameJournal: Sendable {
     private var next = 0
     private var count = 0
     private var lastDump = -Double.infinity
+    /// When each change `since` names last happened.
+    private var changed: [String: Double] = [:]
+    static let changes = [
+        "rebuild", "thinning change", "new look", "track change", "seek", "pause",
+    ]
 
     package init() {}
 
@@ -145,7 +178,30 @@ package struct FrameJournal: Sendable {
         return (0..<count).map { ring[(first + $0) % Self.capacity] }.filter { $0.time >= start }
     }
 
+    /// How long before `time` each of `changes` last happened, however long ago: what a loss
+    /// of particles came after.
+    package func since(_ time: Double) -> String {
+        Self.changes.map { name in
+            name + " " + (changed[name].map { String(format: "%.1f s", time - $0) } ?? "never")
+        }.joined(separator: ", ")
+    }
+
+    private static func change(_ event: Event) -> String? {
+        switch event {
+        case .rebuild: "rebuild"
+        case .thinning: "thinning change"
+        case .look: "new look"
+        case .track: "track change"
+        case .seek: "seek"
+        case .paused: "pause"
+        default: nil
+        }
+    }
+
     private mutating func store(_ stamped: Stamped) {
+        if case .event(let event) = stamped.entry, let name = Self.change(event) {
+            changed[name] = stamped.time
+        }
         ring[next] = stamped
         next = (next + 1) % Self.capacity
         count = min(count + 1, Self.capacity)
@@ -195,6 +251,16 @@ package struct FrameJournal: Sendable {
                 + "thinning \(c.thinning), \(c.screenChanges) screen changes"
         case .lost(let particles):
             "\(particles) particles were no longer finite and were put back"
+        case .lostStep(let l):
+            "lost \(l.lost) of \(l.drawn) drawn, kernel \(l.kernel), occupancy "
+                + (l.occupancy.map { $0.isFinite ? "\($0)" : "not a number" } ?? "-")
+                + "; since the last: \(l.since); "
+                + (l.lanes.isEmpty
+                    ? "every lane of the last steps was finite"
+                    : "not finite: " + l.lanes.joined(separator: "; "))
+        case .track: "the track changed"
+        case .seek: "sought"
+        case .paused(let paused): paused ? "playback paused" : "playback resumed"
         case .notFinite(let names):
             "no finite number for \(names.joined(separator: ", ")): the last one was kept"
         case .commandFailed(let text): "a command buffer failed: \(text)"

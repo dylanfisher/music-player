@@ -1003,6 +1003,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
      sums whole numbers and leaves it out.
      Built, 2026-12-22 (ADR 0423): a sound value or a frame time with no number is replaced by
      the last finite one before anything keeps it, and journaled at its onset.
+     Found, 2026-12-22, the journal's losses read, the cause still open. The 4 to 10 particles,
+     the 4M and the 1.5M came in processes started at 2M and raised to 4M before `packed` was
+     made again (entry 4r), a likely cause, not shown. Open: 0.3M to 1.1M at 2M from 7 s after a
+     launch, then about 519,000 again and again about a beat apart (one fixed share of the
+     particles, the swimmers' size, on a build before the cells' forces), and all 2M at
+     21:24:36 in steady frames with nothing journaled before. A fuzz of the director, swimmers
+     forced out, random levers, sound, counts, thinning and rebuilds lost none in about 75,000
+     steps of 16k to 64k. Built: the next loss names the lane (`LostSteps`, ADR 0423).
    - **Aliasing in dense cells** (peakgabber 4:51: "weird color/shadows/aliasing ... in the
      dense cells in upper right"): the same mingle at 0.06, shadows palette. Likely one
      cause with the black frame; read them together.

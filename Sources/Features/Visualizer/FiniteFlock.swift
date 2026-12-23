@@ -18,6 +18,8 @@ final class FiniteFlock {
     /// The pass's threadgroups, three words, x 0 while none is lost; then the particles lost
     /// since the flock was made.
     let lost: MTLBuffer
+    /// What the last steps gave the shaders, for the journal to name a lost particle's cause.
+    var steps = LostSteps()
 
     init(device: MTLDevice, pipeline: MTLComputePipelineState) throws {
         self.pipeline = pipeline

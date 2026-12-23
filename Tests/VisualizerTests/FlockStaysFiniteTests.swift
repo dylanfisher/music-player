@@ -173,6 +173,36 @@ import simd
         }
     }
 
+    /// A loss is named: the lane that had no number, by its field, and what it was before; and
+    /// with every lane finite, none. Fails without the steps kept for it (`LostSteps`).
+    @Test func aLostStepsLaneIsNamed() throws {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 4096)
+        func step(kick: Float? = nil, orb: Bool = false) throws {
+            let commands = try #require(renderer.makeCommandBuffer())
+            var uniforms = renderer.makeUniforms(
+                FlockRendererTests.quiet, dt: 1.0 / 60, headroom: 1, width: 64, height: 64)
+            if let kick { uniforms.kick.y = kick }
+            if orb { renderer.orbs.setScreen(1, SIMD3(.infinity, 0, 0)) }
+            renderer.encodeStep(&uniforms, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        for _ in 0..<12 { try step() }
+        #expect(renderer.splat.finite.steps.notFinite() == [])
+        try step(kick: .nan)
+        try step()
+        let kicked = renderer.splat.finite.steps.notFinite()
+        #expect(kicked.count == 1, "\(kicked)")
+        #expect(kicked.first?.hasPrefix("kick.y nan 2 steps back, last finite 0.0") == true)
+        for _ in 0..<12 { try step() }
+        #expect(renderer.splat.finite.steps.notFinite() == [])
+        try step(orb: true)
+        let orbed = renderer.splat.finite.steps.notFinite()
+        #expect(
+            orbed.contains { $0.hasPrefix("orbBuffer.1.screen.x inf 1 steps back") }, "\(orbed)")
+    }
+
     /// The same while a body divides, its cuts at their least width and part way open, with
     /// particles six radii out beside them. Fails if a term of the split's pass overflows far
     /// from a cut, as a fast `tanh` of the distance over the width did.

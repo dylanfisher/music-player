@@ -141,7 +141,7 @@ final class FlockRenderer {
     /// When the GPU last counted the occupancy, in `seconds`.
     private var countedAt = -Float.infinity
     /// The uniforms of the last step, which `readOccupancy` counts with.
-    private(set) var lastStep: FlockUniforms?
+    private(set) var lastStep: FlockUniforms? { didSet { splat.finite.steps.keep(self) } }
     let atlas: MTLTexture
     /// The swarm's waves, slime and species (ADR 0259), made when first wanted.
     let swarmGrid: SwarmGrid
@@ -193,8 +193,8 @@ final class FlockRenderer {
     /// What the brightness is multiplied by for the occupancy, eased.
     var occupancyLight: Float = 1
     /// What the shaders read of `events`, kept so a frame doesn't allocate them.
-    private var shocks = [Shock](repeating: .none, count: FlockEvents.shockCount)
-    private var comets = [Comet](repeating: .none, count: FlockEvents.cometCount)
+    private(set) var shocks = [Shock](repeating: .none, count: FlockEvents.shockCount)
+    private(set) var comets = [Comet](repeating: .none, count: FlockEvents.cometCount)
     /// The weight of the frames the scene's running average holds; 0 for a scene with none.
     var trailWeight: Float = 0
     /// Whether the last frame drew the HDR accents (`FlockAccentPipelines.Built.fade`).

@@ -141,6 +141,33 @@ import Testing
     /// The empty count's entry and a failed command buffer's are in the dump with their values,
     /// and share the 5 s limit with a long frame's. Fails if the values are left out or an
     /// entry dumps inside the limit.
+    @Test func aLossNamesItsLanesAndWhatItCameAfter() {
+        var journal = FrameJournal()
+        journal.record(.rebuild(particles: 8), at: 1)
+        journal.record(.look("torus/mono"), at: 8)
+        journal.record(.seek, at: 9)
+        journal.record(.paused(false), at: 9.5)
+        let since = journal.since(10)
+        #expect(
+            since
+                == "rebuild 9.0 s, thinning change never, new look 2.0 s, track change never, "
+                + "seek 1.0 s, pause 0.5 s")
+        func text(_ lanes: [String], _ occupancy: Float) -> String {
+            let found = FrameJournal.LostStep(
+                lost: 5, drawn: 8, kernel: "plain", occupancy: occupancy, lanes: lanes,
+                since: since)
+            return FrameJournal.text(
+                [FrameJournal.Stamped(time: 10, entry: .event(.lostStep(found)))], end: 10)
+        }
+        #expect(
+            text([], .nan).hasSuffix(
+                "lost 5 of 8 drawn, kernel plain, occupancy not a number; since the last: "
+                    + "\(since); every lane of the last steps was finite"))
+        #expect(
+            text(["kick.y nan", "kick.z inf"], 0.5).hasSuffix(
+                "occupancy 0.5; since the last: \(since); not finite: kick.y nan; kick.z inf"))
+    }
+
     @Test func anEmptyCountsEntryNamesWhatTheStepHad() throws {
         var journal = FrameJournal()
         let found = FrameJournal.EmptyCount(

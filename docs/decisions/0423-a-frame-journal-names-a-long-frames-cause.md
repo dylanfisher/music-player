@@ -72,6 +72,17 @@ none, not the last one struck again. A frame interval that isn't finite counts a
 (`VisualizerModel.step`); one under 0 was a step of 0 already. Either is journaled by name and
 dumped at its onset (`MendedWatch`), under the same limit.
 
+Amended 2026-12-22, a third time: a loss of particles names what it had (`LostSteps`). The
+frames keep what the last 8 steps gave the shaders on the CPU (the uniforms, orbs, shocks and
+comets), a copy a step, read only at a loss. With the loss the journal records how many of the
+drawn were lost, the steer kernel, the last density count's occupancy or that it was not a
+number, each lane that wasn't finite by its field's name with its last finite value, or that
+every lane was finite, and the seconds since the last rebuild, thinning change, new look, track
+change, seek and pause. Track changes, seeks, pauses and resumes are now events of their own,
+with no name of anything played. Not covered: the lanes the passes after the steer bind of
+their own (split, cannon, hard forms, form variety), and a loss within 5 s of another dump is
+in the file only if a later dump reaches it.
+
 ## Consequences
 
 The next time the owner sees a stall, the cause is in the file without a snapshot or a

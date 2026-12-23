@@ -135,6 +135,7 @@ final class FlockFrames: RenderBody {
     private var lostParticles = LostWatch()
     private var mendedValues = MendedWatch()
     private var screenChangesHeard = 0
+    private var journaledSeeks = 0
     /// The snapshots waiting for a frame to be drawn.
     var captures: [FrameCapture.Done] = []
 
@@ -190,17 +191,24 @@ final class FlockFrames: RenderBody {
         for input in inputs {
             switch input {
             case .tuning(let values): tuning = values
-            case .paused(let paused): model.isPaused = paused
+            case .paused(let paused):
+                if paused != model.isPaused {
+                    journal.record(.paused(paused), at: CACurrentMediaTime())
+                }
+                model.isPaused = paused
             case .step: model.stepOnce()
             case .track(let track, let seed):
                 renderer.follow(track: track, seed: seed)
                 self.seed = seed
+                journal.record(.track, at: CACurrentMediaTime())
             case .output(let audio): output.audio = audio
             case .headroom(let headroom): self.headroom = headroom
             case .framesPerSecond(let rate): framesPerSecond = rate
             case .panel(let shown): panelShown = shown
             case .position(let report): position.take(report)
-            case .restart: renderer.restartTrack()
+            case .restart:
+                renderer.restartTrack()
+                journal.record(.track, at: CACurrentMediaTime())
             case .map(let map):
                 let start = CACurrentMediaTime()
                 mapArrived.record(start)
@@ -325,6 +333,11 @@ final class FlockFrames: RenderBody {
     /// Notes in the journal a look, tile lists or steer kernels that changed with the frame
     /// encoded at `now`; the kernels, which take a lock to read, every `kernelFrames` frames.
     private func journalChanges(now: Double) {
+        let seeks = renderer.songPosition?.seeks ?? journaledSeeks
+        if seeks != journaledSeeks {
+            journaledSeeks = seeks
+            journal.record(.seek, at: now)
+        }
         let look = renderer.director.lookChanges
         if look != journaledLook {
             journaledLook = look
@@ -379,7 +392,12 @@ final class FlockFrames: RenderBody {
             dump = journal.recordDumping(.emptyCount(found), at: now) ?? dump
         }
         if let lost = lostParticles.onset(total: renderer.splat.finite.count) {
-            dump = journal.recordDumping(.lost(particles: lost), at: now) ?? dump
+            journal.record(.lost(particles: lost), at: now)
+            let found = FrameJournal.LostStep(
+                lost: lost, drawn: renderer.particleCount, kernel: renderer.snapshotSteerKernel,
+                occupancy: occupancy, lanes: renderer.splat.finite.steps.notFinite(),
+                since: journal.since(now))
+            dump = journal.recordDumping(.lostStep(found), at: now) ?? dump
         }
         let mended = shaping.mended + (model.mendedStep ? ["the frame's time"] : [])
         if let event = mendedValues.onset(mended) {
