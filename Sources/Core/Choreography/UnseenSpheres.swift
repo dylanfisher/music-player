@@ -20,6 +20,10 @@ package struct UnseenSpheres {
     static let least: Float = 0.07
     /// The share of the flock that falls to the largest there may be.
     static let draws: ClosedRange<Float> = 0.1...0.3
+    /// The share of the flock the largest may keep inside, and how fast it circles in there, in
+    /// body radii a second.
+    static let keeps: ClosedRange<Float> = 0.002...0.16
+    static let paces: ClosedRange<Float> = 0.35...1.5
     /// How far off the body's middle one may stand, in body radii.
     static let reach: Float = 0.8
     /// How long one takes to come in and to go, and how long a set by hand stands, in seconds.
@@ -39,6 +43,7 @@ package struct UnseenSpheres {
     private static let salt: UInt32 = 0x0544_BA11
     /// The surface's own, so a set keeps its other values whatever this draws.
     private static let softSalt: UInt32 = 0x0549_50F7
+    private static let insideSalt: UInt32 = 0x0549_1D1E
 
     /// One sphere as the pass takes it, in body radii and seconds.
     package struct Sphere: Equatable, Sendable {
@@ -60,6 +65,14 @@ package struct UnseenSpheres {
         package var soft: Float = 0
         /// The share of the flock that falls to it, 0 to 1.
         package var draws: Float = 0
+        /// The share of the flock it may keep inside, of those it draws.
+        package var keeps: Float = 0
+        /// How fast they circle in there, in body radii a second.
+        package var pace: Float = 0
+        /// How far apart their ways are and how much they are stirred, 0 for a disc to 1.
+        package var wild: Float = 0
+        /// How much of its middle they stay clear of, in its radii.
+        package var eye: Float = 0
     }
 
     /// How many a set has and how they stand, for its label.
@@ -186,6 +199,17 @@ package struct UnseenSpheres {
             made.spheres[index].sphere.draws =
                 at(surface.next(), draws) * (made.spheres[index].sphere.radius / alone.upperBound)
         }
+        var inside = SeededRandom(seed: seed ^ insideSalt ^ (count &* 0x9E37_79B9))
+        for index in made.spheres.indices {
+            // Some nearly empty, some full, by a draw of their own; a small one keeps few.
+            let size = made.spheres[index].sphere.radius / alone.upperBound
+            made.spheres[index].sphere.keeps = min(
+                at(pow(inside.next(), 1.3), keeps) * pow(size, 1.5),
+                made.spheres[index].sphere.draws)
+            made.spheres[index].sphere.pace = at(inside.next(), paces)
+            made.spheres[index].sphere.wild = inside.next()
+            made.spheres[index].sphere.eye = at(inside.next(), 0.04...0.3)
+        }
         if made.arrangement == .meeting { meet(&made.spheres, about: turn * axis) }
         return made
     }
@@ -300,6 +324,8 @@ package struct UnseenSpheres {
             sphere.radius *= size
             sphere.pull *= min(size * 2, 1) * holds * min(lever, 1)
             sphere.hold *= holds > 0.5 ? 1 : 0
+            // Going, it lets out a few at a time what it kept.
+            sphere.keeps *= holds
             let hid: Float =
                 switch hides {
                 case .director: sphere.hiding

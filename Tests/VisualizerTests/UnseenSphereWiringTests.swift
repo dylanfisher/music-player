@@ -86,6 +86,49 @@ import simd
         if soft > 0 { #expect(thinnest < 0.15) } else { #expect(thinnest > 0.15) }
     }
 
+    /// Some of the fast ones get in, up to what a sphere keeps, circle in there and stay in
+    /// the light of a sphere that hides all behind it; when it keeps none, they come out.
+    @Test(arguments: [Way.whole, .halves]) func someAreTrappedInside(_ way: Way) async throws {
+        try await FlockPipelines.accentsBuilt()
+        let fps = way == .halves ? 120.0 : 60
+        let made = try Self.flock(way)
+        for frame in 0..<Int(4 * fps) { try DetonationWiringTests.step(made, frame, fps: fps) }
+        var amount: Float = 0
+        var keeps: Float = 0.1
+        made.directing = { direction in
+            amount = min(amount + 1 / Float(3 * fps), 1)
+            direction.unseenSpheres = Self.standing([SIMD4(0.3, 0, 0, 0.35 * amount)])
+            direction.unseenSpheres.spheres[0].keeps = keeps
+            (
+                direction.unseenSpheres.spheres[0].pace, direction.unseenSpheres.spheres[0].wild,
+                direction.unseenSpheres.spheres[0].eye
+            ) = (1, 0.3, 0.15)
+        }
+        func inside() throws -> (share: Float, lit: Float) {
+            let ball = try #require(made.sphereView.last[1])
+            let lights = try made.readLights()
+            let within = try Self.places(made).enumerated().filter {
+                simd_distance($0.element, SIMD3(ball.x, ball.y, ball.z)) < 0.8 * ball.w
+            }.map { lights[$0.offset] }
+            let lit = within.filter { max($0.x, $0.y, $0.z) > 0 }.count
+            return (
+                Float(within.count) / Float(lights.count), Float(lit) / Float(max(within.count, 1))
+            )
+        }
+        for frame in Int(4 * fps)..<Int(16 * fps) {
+            try DetonationWiringTests.step(made, frame, fps: fps)
+        }
+        let full = try inside()
+        keeps = 0
+        for frame in Int(16 * fps)..<Int(18 * fps) {
+            try DetonationWiringTests.step(made, frame, fps: fps)
+        }
+        let left = try inside()
+        print("spheres \(way): \(full.share) inside, \(full.lit) lit, then \(left.share)")
+        #expect(full.share > 0.005 && full.share < 0.1 && full.lit > 0.9)
+        #expect(left.share < 0.05 * full.share)
+    }
+
     @Test func whatIsInsideGetsOutWithoutAJump() async throws {
         try await FlockPipelines.accentsBuilt()
         let made = try Self.flock()

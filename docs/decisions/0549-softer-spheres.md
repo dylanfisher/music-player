@@ -24,6 +24,16 @@ particles no longer do.
 **Each sphere draws its own share of the flock**, 10 to 30% for the largest, by the particle's number.
 The rest only make way.
 
+**Some get inside** (`ballWithin`). A sphere may keep a share of the flock, next to none up to a sixth.
+One of those that meets it fast enough goes through, and the same push from within holds it, for a time
+of its own or until a hit lights it. In there one function alone rules: a fall to the middle, a hard
+spin and a pace of the sphere's own, from a flat disc round a hole to a tangle. Another inside, such
+as the flock's own flow at a small scale, can replace that function. A sphere doesn't hide what is
+inside it.
+
+**The spin is asked for and the fall follows from it.** The steer holds every particle to the flock's
+top speed before this pass, so with a set fall all that got in dropped into a dot in the middle.
+
 ## Alternatives considered
 
 - **A blurred or drawn edge** — rejected: the edge is the particles, and nothing blurs pixels.
@@ -35,3 +45,4 @@ The rest only make way.
 - Particles come up to 15% of a radius under the nominal one where a side stands in.
 - A large sphere in a dense look still has about half the flock round it: it displaces what it
   doesn't draw.
+- Which are inside follows from their place and number, so no buffer has to survive the sort.

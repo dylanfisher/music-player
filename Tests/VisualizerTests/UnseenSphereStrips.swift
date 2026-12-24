@@ -124,13 +124,17 @@ struct UnseenSphereStrips {
         for held in [Tune.macroEvents, .directorComet, .cannon, .chainDetonation] {
             made.tuning[held] = 0
         }
-        let frame = UnseenSphereWiringTests.standing(
+        var frame = UnseenSphereWiringTests.standing(
             (0..<count).map {
                 let turn = 2.4 * Float($0)
                 let far = 0.7 * (Float($0) / 12).squareRoot()
                 return SIMD4(far * cos(turn), 0.2 * sin(3 * turn), far * sin(turn), 0.16)
             })
-        made.directing = { $0.unseenSpheres = frame }
+        for index in frame.spheres.indices {
+            frame.spheres[index].keeps = 0.08
+            (frame.spheres[index].pace, frame.spheres[index].wild) = (1, 0.5)
+        }
+        made.directing = { [frame] in $0.unseenSpheres = frame }
         var times: [Double] = []
         for index in 0..<900 {
             let commands = try #require(made.makeCommandBuffer())

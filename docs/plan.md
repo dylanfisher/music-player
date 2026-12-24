@@ -1582,7 +1582,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      between them.
    - **Seen live, too drawn** (the owner, 2026-12-23, on slices 1 and 2: "they look too obvious"). The
      cause: every grain rests within 1.2% of the radius, so the skin is a thin line all round. The
-     owner's ideas, in the proposed order, each a value the draw sets and none a rule:
+     owner's ideas, in the proposed order, each a value the draw sets and none a rule. Ideas 1 and 2
+     are built (2026-12-23, [ADR 0549](decisions/0549-softer-spheres.md)), not yet seen live:
      1. *A fuzzy surface* ("like orbs with very small and strong pushing forces"). In place of one
         hard stop, a short, steep push whose reach is each grain's own, about 2 to 20% of the
         radius, and uneven round the sphere, so the edge is firm in places and frays in others.
@@ -1707,8 +1708,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      - Starts under rule 8, and gives way to a takeover, a split, a rest or a cannon until slice 3
        lets the cannon share the frame. Rests between showings; not in every look.
    - **Slices**, each judged on a few stills and then live, by the key first. Slices 1 and 2 are
-     built (2026-12-23, ADR 0544), key O, unseen live. At 2M on mbp2021 a step of 6.2 ms takes 0.9 ms
-     more with one sphere, 1.9 with four and 3.0 with twelve.
+     built (2026-12-23, ADR 0544), key O, seen live once. At 2M on mbp2021 a step of 6.2 ms takes 0.5 ms
+     more with one sphere, 1.0 with four and 2.1 with twelve.
      1. **One sphere**: the pull, the contact, the hold and hiding, on the key. The question is
         whether the edge stays hard in motion, at 60 and 120 Hz. If it doesn't, stop here.
      2. **Any number**: sizes, forces, spin and arrangements, rolled by the key. The cost is

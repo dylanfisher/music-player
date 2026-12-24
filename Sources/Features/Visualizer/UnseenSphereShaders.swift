@@ -23,8 +23,11 @@ enum UnseenSphereShaders {
     static let lumps: Float = 0.085
     /// How far out its surface is worked out, in radii.
     static let near: Float = 1.6
+    /// How fast one of those a sphere may take in must meet it to get through, as a share of the
+    /// speed what falls from afar would land at.
+    static let enters: Float = 0.2
     /// How many lanes each sphere takes.
-    static let lanes = 5
+    static let lanes = 6
     /// How far off its surface a held particle is drawn onto it, in radii.
     static let skin: Float = 0.16
     /// How fast a held particle takes the speed onto the surface, and its turn round it, a second.
@@ -103,6 +106,42 @@ enum UnseenSphereShaders {
             return (out + dt * steep * steep * deep) / (1.0 + dt * steep * (2.0 + dt * steep));
         }
 
+        // The velocity, relative to a ball's middle, of one of those kept inside it, after a step
+        // of `dt` at `d` from the middle: all that rules in there is here. It falls to the
+        // middle as hard as it takes to circle at `pace`, and circles `axis` the faster the
+        // nearer it is, so each finds a way round of its own, which wanders in and out and stays
+        // clear of the `eye`. `wild` tilts those ways apart and stirs them.
+        static float3 ballWithin(float3 d, float3 v, float radius, float3 axis, float pace,
+                                 float wild, float eye, float own, float tilt, float clock,
+                                 float seed, float dt) {
+            float turn = 6.2831853 * tilt;
+            float lean = (0.12 + 1.5 * wild) * (own - 0.5);
+            float3 over = normalize(cross(axis, float3(0.31, 0.9, 0.3)) + 1e-4);
+            float3 about = normalize(axis + lean * (cos(turn) * over
+                                                    + sin(turn) * cross(axis, over)));
+            float far = max(length(d), 1e-4);
+            float3 n = d / far;
+            // How far out its way lies now, a slow fall and a throw back out.
+            float wave = 0.5 + 0.5 * sin(clock * (0.25 + 0.5 * tilt) + 40.0 * own);
+            float home = radius * mix(eye, 0.86, own * mix(0.45, 1.0, wave));
+            float turns = pace / radius;
+            // Drawn in on some sides and out on others, so the ways are no clean rings.
+            home *= 1.0 + 0.3 * organicWave(2.0 * n, 0.3 * turns * clock, seed + 5.0);
+            float speed = pace * clamp(home / far, 0.3, 2.5) * smoothstep(0.0, 0.12 * radius, far);
+            float3 stir = organicWave3((6.0 / radius) * d + seed, 1.2 * turns * clock)
+                * (0.16 + 0.35 * wild) * pace;
+            float out = dot(v, n);
+            float3 wanted = speed * cross(about, n) + stir - dot(stir, n) * n;
+            float3 along = mix(v - out * n, wanted, 1.0 - exp(-50.0 * dt));
+            // The fall that bends its way round, and more the further out from it it is.
+            out -= dt * (dot(along, along) / max(far, 0.05 * radius)
+                         + 5.0 * turns * turns * (far - home));
+            out += (1.0 - exp(-4.0 * dt)) * (dot(stir, n) - out);
+            return along + out * n
+                - (1.0 - exp(-3.0 * (1.0 - 0.8 * wild) * turns * dt)) * dot(d, about) * turns
+                    * about;
+        }
+
         // How much of the light of a particle at `place` the ball at `middle` stands before, as
         // the eye sees it: whole behind it, with an edge that frays as its surface does, each
         // particle by its own share.
@@ -112,7 +151,9 @@ enum UnseenSphereShaders {
             float3 ray = place - eye;
             float far = length(ray);
             float along = dot(to, ray) / max(far, 1e-4);
-            if (far <= along) return 0.0;
+            // What is inside shows.
+            float within = smoothstep(0.86, 0.95, length(place - middle) / radius);
+            if (far <= along || within <= 0.0) return 0.0;
             float3 aside = (along / max(far, 1e-4)) * ray - to;
             float past = length(aside);
             if (past > (1.0 + 2.0 * \(lumps) * soft) * radius) return 0.0;
@@ -122,7 +163,7 @@ enum UnseenSphereShaders {
                 edge = surface.x - 1.4 * surface.y;
                 fades = surface.z;
             }
-            return 1.0 - smoothstep(edge - (0.02 + 0.05 * soft + 0.5 * fades) * radius, edge, past);
+            return within - within * smoothstep(edge - (0.02 + 0.05 * soft + 0.5 * fades) * radius, edge, past);
         }
 
         // How far the side `n` of the sphere of `seed` takes hold of what lands, over 0 where it
@@ -150,6 +191,8 @@ enum UnseenSphereShaders {
             float slip = random01(identity * 37u + 5409u);
             float when = random01(identity * 41u + 5413u);
             float lively = random01(identity * 43u + 5417u);
+            // Whether it may be inside a sphere: for a time of its own, and until a hit.
+            bool stays = light.a <= 0.45h && fract(clock / (9.0 + 16.0 * slip) + when) < 0.8;
             // Its share of a surface's reach: few at either end, so the skin has no edge.
             float shy = 0.5 * (slip + when);
             if (dt > 0.0) {
@@ -170,6 +213,26 @@ enum UnseenSphereShaders {
                     if (feels <= 0.0 && far > \(near) * radius) continue;
                     float3 n = d / max(far, 1e-4);
                     float seed = lane[3].w * 1.37;
+                    // One of the few it may take in.
+                    bool guest = stays && mine < lane[4].z;
+                    float3 spin = lane[2].xyz / max(length(lane[2].xyz), 1e-3);
+                    if (guest && far < 1.1 * radius) {
+                        float3 surface = ballSurface(n, radius, lane[4].x, shy, clock, seed);
+                        if (far < surface.x) {
+                            float3 rel = ballWithin(d, v - lane[1].xyz, radius, spin, lane[4].w,
+                                                    lane[5].x, lane[5].y, fract(mine * 977.0),
+                                                    lively, clock, seed, dt);
+                            // The same push, from within.
+                            float deep = far - surface.x + surface.y;
+                            if (deep > 0.0) {
+                                float in = lane[1].w - dot(rel, n);
+                                rel += (in - ballPush(in, deep, surface.y, 0.4 + lane[4].w, dt))
+                                    * n;
+                            }
+                            v = rel + lane[1].xyz;
+                            continue;
+                        }
+                    }
                     // Its time on the surface, let go and falling again, a turn of its own.
                     float turn = fract(clock / max(lane[3].z * (0.4 + 1.2 * slip), 0.2)
                                        + when + 0.17 * lane[3].w);
@@ -187,20 +250,21 @@ enum UnseenSphereShaders {
                                                smoothstep(-0.3, 0.3, lobe), room);
                     pulled *= turn > 0.8 && holds ? 0.15 : 1.0;
                     float3 pull = pulled * massPull(d, radius, lane[2].w);
-                    float3 axis = lane[2].xyz / max(length(lane[2].xyz), 1e-3);
-                    pull += (0.55 * (1.0 - room)) * length(pull) * cross(axis, n);
+                    pull += (0.55 * (1.0 - room)) * length(pull) * cross(spin, n);
                     v += dt * pull;
                     falling = max(falling, saturate(length(pull) * 0.4) * (1.0 - room));
                     if (far > \(near) * radius) continue;
                     float3 surface = ballSurface(n, radius, lane[4].x, shy, clock, seed);
                     float3 rel = v - lane[1].xyz;
                     float into = dot(rel, n);
+                    // Fast enough, it goes through.
+                    if (guest && into < -\(enters) * lane[2].w) continue;
                     float gap = far - surface.x - surface.y;
                     float skin = 1.0 - smoothstep(0.35 * \(skin), \(skin), gap / radius);
                     if (skin > 0.0) {
-                        float stays = held * takes * skin * min(0.25 + feels, 1.0);
+                        float sticks = held * takes * skin * min(0.25 + feels, 1.0);
                         float aim = -min(6.0 * max(gap, 0.0), 0.9);
-                        v += stays * (1.0 - exp(-\(grip) * dt)) * min(aim - into, 0.0) * n;
+                        v += sticks * (1.0 - exp(-\(grip) * dt)) * min(aim - into, 0.0) * n;
                         // Round the axis with the sphere, each at a pace of its own and turned
                         // aside by a slow noise, so the skin runs in streams.
                         float3 aside = organicWave3(3.1 * n + seed, 0.2 * clock);
@@ -240,6 +304,17 @@ enum UnseenSphereShaders {
                         if (far > \(near) * lane[0].w + length(rel) * span) continue;
                         float rest = ballSurface(from / max(far, 1e-4), lane[0].w, lane[4].x, shy,
                                                  clock, lane[3].w * 1.37).x;
+                        float mine = fract(own + 0.618034 * lane[3].w);
+                        if (stays && mine < lane[4].z) {
+                            if (far < rest) {
+                                // Kept in, wherever its step would take it.
+                                float3 to = from + span * rel;
+                                float over = length(to) - (rest + grows * (span - moved));
+                                if (over > 0.0) v -= (over / (span * length(to))) * to;
+                                continue;
+                            }
+                            if (dot(rel, from) < -\(enters) * lane[2].w * far) continue;
+                        }
                         float touch = 0.0;
                         float bounce = lane[3].y * lively * lively * lively;
                         float3 turned = ballContact(from, rel, span, rest + grows * (span - moved),
@@ -287,7 +362,8 @@ struct UnseenSphereView {
 
     /// The pass's lanes for `frame` in the step of `u`: how many, the clock; the eye; then each
     /// sphere's middle and radius, its velocity and how fast it grows, its spin and pull, its
-    /// hiding, bounce, hold and own number, and how soft it is and the share of the flock it draws.
+    /// hiding, bounce, hold and own number, and how soft it is, the shares of the flock it
+    /// draws and may keep inside, the pace in there, how wild it is and its eye.
     mutating func lanes(
         _ frame: UnseenSpheres.Frame, _ u: FlockUniforms, eye: SIMD3<Float>?
     ) -> [SIMD4<Float>] {
@@ -320,7 +396,8 @@ struct UnseenSphereView {
             lanes += [
                 ball, velocity, SIMD4(sphere.spin, reach * sphere.pull),
                 SIMD4(hiding, sphere.bounce, sphere.hold, sphere.id),
-                SIMD4(sphere.soft, max(sphere.draws, 1e-3), 0, 0),
+                SIMD4(sphere.soft, max(sphere.draws, 1e-3), sphere.keeps, reach * sphere.pace),
+                SIMD4(sphere.wild, sphere.eye, 0, 0),
             ]
         }
         last = now
