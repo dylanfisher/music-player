@@ -21,6 +21,8 @@ extension Director {
         if looks.middle != nil || looks.auditioned || staysThroughSwells(reason, base: base) {
             return false
         }
+        let slow = quick || mingle ? nil : slowMingle(reason, base: base)
+        let (mingle, length) = (mingle || slow != nil, max(seconds, slow ?? 0))
         var next = picker(looks, measured: character.isMeasured, base: base)
         var draws = stream ?? random
         let relay =
@@ -29,10 +31,12 @@ extension Director {
         let floored = !quick && (mingle || !LookEase.keepsLength(reason, among: among))
         let seconds = LookEase.comebackLength(
             quick
-                ? seconds
-                : changeSeconds(seconds, reason, among: among, mingle: mingle, base: base),
-            // A burst that mingles (`SlowChange`) is the comeback's own, and as slow as drawn.
-            floored: floored, comeback: comebackAim > 0.5 && !(mingle && reason == .burst),
+                ? length
+                : changeSeconds(length, reason, among: among, mingle: mingle, base: base),
+            // A slow change (`SlowChange`) a burst brings is the comeback's own, and as slow as
+            // drawn, as a boundary's is.
+            floored: floored,
+            comeback: comebackAim > 0.5 && slow == nil && !(mingle && reason == .burst),
             beat: clock.beatSeconds,
             lever: base.float(.lookEase))
         next.change(

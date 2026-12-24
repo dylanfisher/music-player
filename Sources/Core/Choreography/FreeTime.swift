@@ -34,7 +34,8 @@ struct FreeTime {
     private(set) var freeStretch: Float = 0
     private(set) var cellsStretch: Float = 0
     private(set) var held: Float = 0
-    private var formation = Formation.ribbons
+    /// The look these counts are of: the one shown at the last step.
+    private(set) var formation = Formation.ribbons
     /// The track's length in seconds, when its map gives it.
     var length: Float?
     /// The soft looks' visits on sharp music (ADR 0426), which lower the aims.

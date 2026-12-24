@@ -798,7 +798,8 @@ extension Tune {
         case .lookBlend:
             "How often a change of look the director makes on its own blends over many bars in "
                 + "place of its own length: more often on calm music and in a track's first 45 "
-                + "seconds, and at 0.5 or more for most of a burst's. 0 never does."
+                + "seconds, and at 0.5 or more for most of a section's and a burst's, with the camera "
+                + "starting no turn meanwhile. 0 never does."
         case .monoAccents:
             "In the black and white palette, the share of particles drawn in a saturated hue."
         case .strobe:

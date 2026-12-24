@@ -104,6 +104,9 @@ package struct CameraCuts {
         /// The leads a sequence may lock to besides the kick, and the planned drop a build
         /// counts back from (ADR 0365).
         var leads = Leads()
+        /// Whether a new look is assembling out of the old one (`SlowChange`): no section or phrase
+        /// starts an eased turn or a jump to a view meanwhile (ADR 0553).
+        var assembling = false
         /// The seconds left of the track's opening, before its map's first planned drop
         /// (`OpeningMoves`); nil out of one.
         var opening: Float?
@@ -531,7 +534,9 @@ package struct CameraCuts {
                 // In an opening an eased move takes the place of a cut or of the section's
                 // quick tween.
                 openingMove(moment)
-            } else if moment.downbeat, moment.sectionStart, moment.opening == nil {
+            } else if moment.downbeat, moment.sectionStart, moment.opening == nil,
+                !moment.assembling
+            {
                 startGentleTween(moment)
             }
         }

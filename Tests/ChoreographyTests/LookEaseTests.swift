@@ -41,7 +41,8 @@ import Testing
         }
         var director = Director(seed: 2)
         var base = TuningValues()
-        base[.lookEase] = 0
+        // Kept to its own length, not assembled over bars (ADR 0553), here and below.
+        (base[.lookEase], base[.lookBlend]) = (0, 0)
         director.changeLook(.section, over: 1, base: base)
         #expect(director.looks.seconds == 1)
         #expect(!director.looks.slowStart)
@@ -53,7 +54,7 @@ import Testing
         for (lever, least) in [(1.0, max(3, 8 * beat)), (2.0, 2 * max(3, 8 * beat))] {
             var director = Director(seed: 2)
             var base = TuningValues()
-            base[.lookEase] = lever
+            (base[.lookEase], base[.lookBlend]) = (lever, 0)
             for reason in [LookDirector.Reason.section, .cut, .share, .drift, .recall] {
                 director.changeLook(reason, over: beat, base: base)
                 #expect(director.looks.seconds == least, "\(reason) at \(lever)")
@@ -90,7 +91,7 @@ import Testing
         let beat = BeatClock.defaultSeconds
         var director = Director(seed: 2)
         var base = TuningValues()
-        base[.lookEase] = 1
+        (base[.lookEase], base[.lookBlend]) = (1, 0)
         director.comebackAim = 1
         director.changeLook(.section, over: 20, base: base)
         #expect(director.looks.seconds == max(3, 8 * beat))

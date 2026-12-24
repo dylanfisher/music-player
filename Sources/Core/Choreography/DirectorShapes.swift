@@ -19,7 +19,11 @@ extension Director {
                 phraseIndex(at: moment.mappedPosition, sure: moment.phraseSpan != nil),
                 moment.phraseSpan ?? Float(phraseBeats) * beat
             ))
-        if looks.mingle != nil, looks.band.atCap(within: 0) || looks.band.visits.isOver {
+        // The band still counts the look a mingle that starts on this step leaves, whose cap is
+        // no reason to end it (ADR 0553).
+        if looks.mingle != nil, looks.band.formation == looks.look.formation,
+            looks.band.atCap(within: 0) || looks.band.visits.isOver
+        {
             looks.unmingle(over: beat)
         }
         return mingle

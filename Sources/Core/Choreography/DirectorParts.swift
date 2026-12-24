@@ -276,6 +276,7 @@ extension Director {
                 camera?.pick(at: position, phraseSeconds: Double(phraseBeats) * Double(beat))
             }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0,
             sizes: leanings ? CameraShot.cutSizes : CameraShot.evenSizes, leads: leads,
+            assembling: looks.mingle != nil && base.float(.lookBlend) > 0,
             opening: OpeningMoves.left(at: position, plan: plan), breakStep: breakStep,
             nearBreakTop: nearBreakTop(at: position, lead: base.float(.planLead)),
             edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look),

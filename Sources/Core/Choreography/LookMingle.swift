@@ -72,6 +72,10 @@ package struct LookMingle: Equatable {
         package var weight: Float = 0
         package var scale: Float = 1
         package var drift = SIMD3<Float>.zero
+        /// How far the dense places go first and the sparse last, and how far the noise runs
+        /// strand by strand along the look's own lines (ADR 0553), each 0 to 1.
+        package var dense: Float = 0
+        package var strands: Float = 0
 
         /// The noise's scale, drawn for each mingle, in 1/u: about two to three patches across
         /// the body.
@@ -79,6 +83,8 @@ package struct LookMingle: Equatable {
         /// How fast the noise drifts, in its own units a second, so the front wanders.
         static let driftSpeed: Float = 0.03
         private static let salt: UInt32 = 0x0495_9A7C
+        /// The least of `dense` and `strands` a mingle draws, and the most.
+        static let leans: ClosedRange<Float> = 0.55...1
 
         package var description: String {
             weight > 0 ? "weight \(weight) scale \(scale) drift \(drift)" : "no patches"
@@ -94,8 +100,14 @@ package struct LookMingle: Equatable {
             let start = SIMD3(random.next(), random.next(), random.next()) * 64
             let way = SIMD3(random.next(), random.next(), random.next()) * 2 - 1
             let unit = simd_length(way) > 1e-3 ? simd_normalize(way) : SIMD3<Float>(1, 0, 0)
+            func lean() -> Float {
+                lever
+                    * (leans.lowerBound
+                        + random.next() * (leans.upperBound - leans.lowerBound))
+            }
             return Patch(
-                weight: lever, scale: scale, drift: start + unit * driftSpeed * seconds)
+                weight: lever, scale: scale, drift: start + unit * driftSpeed * seconds,
+                dense: lean(), strands: lean())
         }
     }
 

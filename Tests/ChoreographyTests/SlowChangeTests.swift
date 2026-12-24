@@ -17,6 +17,20 @@ import Testing
         #expect(share(1, 0) == 0)
     }
 
+    /// Boundaries blend their new look in too, a hard track's likelier than its bursts; and a move of
+    /// the camera is seldomer on a drop that changes the look (ADR 0553).
+    @Test func boundariesAssemble() {
+        let hard = (0..<2000).filter {
+            SlowChange.mingles(
+                gentle: 0, lever: 0.5, seed: 3, beats: $0, least: SlowChange.boundaryLeast.chance)
+        }
+        #expect((1400...1600).contains(hard.count))
+        var moment = DropActs.Moment(size: 0.8, spread: 0.5, calm: 0)
+        let before = DropActs.weight(.plunge, with: .turn, moment)
+        moment.steady = SlowChange.steadies.changing
+        #expect(DropActs.weight(.plunge, with: .turn, moment) < 0.4 * before)
+    }
+
     /// On a slow, calm track what takes the shape apart gets seldom; on a hard one it is as before.
     @Test func aGentleTrackKeepsItsShape() {
         var traits = TrackCharacter.Traits(hardness: 0.8, pace: 0.18, drops: 1, calm: 0.58)

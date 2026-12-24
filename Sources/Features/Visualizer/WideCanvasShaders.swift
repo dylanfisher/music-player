@@ -109,14 +109,15 @@ enum WideCanvasShaders {
         }
         // The shapes' hold, the two grounds' and the small flocks' stretched with the canvas, so
         // they run from edge to edge; the other shapes keep their proportions.
-        static ShapeHold canvasHeld(float3 p, float3 v, uint id, constant FlockUniforms &u) {
+        static ShapeHold canvasHeld(float3 p, float3 v, uint id, float crowd,
+                                    constant FlockUniforms &u) {
             uint kind = uint((u.shapeWeights.x >= u.shapeWeights.y ? u.shapeKinds.x
                                                                    : u.shapeKinds.z) + 0.5);
             bool spans = kind == \(ShapeKind.waveTerrain.rawValue)u
                 || kind == \(ShapeKind.landscape.rawValue)u
                 || kind == \(ShapeKind.subFlocks.rawValue)u;
             ShapeHold hold = shapeHold(spans ? canvasIn(p, u) : p, spans ? canvasIn(v, u) : v,
-                                       id, u);
+                                       id, crowd, u);
             if (spans) hold.pull = canvasOut(hold.pull, u);
             return hold;
         }

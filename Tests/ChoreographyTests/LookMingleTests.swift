@@ -193,11 +193,13 @@ import simd
         #expect(changes.first?.mingle != nil, "\(changes)")
     }
 
-    /// On a neutral track a section's start, a drop's burst and a takeover's end change the
-    /// look quickly: none of them mingles.
+    /// On a neutral track a section's start with Long Blend at 0 (ADR 0553), a drop's burst and
+    /// a takeover's end change the look quickly: none of them mingles.
     @Test func aBoundaryChangesQuicklyOnNeutralMusic() throws {
         var director = DirectorPhraseTests.director(Self.sectioned(), at: 6)
-        let section = Self.play(&director, from: 6, to: 14, base: Self.base())
+        var quick = Self.base()
+        quick[.lookBlend] = 0
+        let section = Self.play(&director, from: 6, to: 14, base: quick)
         #expect(section.contains { $0.reason == .section }, "\(section)")
         #expect(section.allSatisfy { $0.mingle == nil }, "\(section)")
 
@@ -259,7 +261,9 @@ import simd
     /// change.
     @Test(arguments: Arrival.allCases)
     func aBoundaryEndsAMingleAtOnce(_ arrival: Arrival) throws {
-        let base = Self.base()
+        var base = Self.base()
+        // With Long Blend up, a section's own change mingles in over the one that runs (ADR 0553).
+        if arrival == .section { base[.lookBlend] = 0 }
         let (map, at): (SongMap, Double) =
             switch arrival {
             case .section: (Self.sectioned(), 6)
@@ -701,6 +705,40 @@ import simd
             held += 0.05
         }
         #expect(held <= FreeTime.cellsLongest + Float(32 * Self.beat), "cells held \(held) s")
+    }
+
+    /// A mingle out of a look past its cap runs on, whatever step it starts on (ADR 0553): on a
+    /// beat the band still counts the look it leaves, and the new look came in at once.
+    @Test func aCapsOwnMingleOutRunsOn() {
+        var director = DirectorPhraseTests.director(Self.map(duration: 200, calm: 0.5), at: 6)
+        _ = Self.play(&director, from: 6, to: 8, base: Self.base())
+        var random = SeededRandom(seed: 1)
+        func change(_ director: inout Director, to formation: Formation, over seconds: Float) {
+            director.looks.change(
+                .hand, traits: director.character.traits, fixed: nil, over: seconds,
+                among: [formation], mingle: true, random: &random)
+        }
+        change(&director, to: .cells, over: 20)
+        var tried = 0
+        for index in 1...Int(70 * 20) {
+            let time = 8 + Double(index) / 20
+            func step(_ director: inout Director) {
+                _ = director.step(
+                    features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
+                    base: Self.base(), position: time)
+            }
+            if director.looks.band.atCap(within: 0), director.looks.look.formation == .cells {
+                var leaving = director
+                change(&leaving, to: .rings, over: 20)
+                step(&leaving)
+                #expect(leaving.looks.mingle != nil, "at \(time)")
+                tried += 1
+            }
+            // Held as a new look is, so no phrase changes it before its cap.
+            director.sinceLook = 0
+            step(&director)
+        }
+        #expect(tried > 20, "\(tried)")
     }
 
     /// A running mingle carries its patches (ADR 0495): Mingle in Patches' weight, a scale

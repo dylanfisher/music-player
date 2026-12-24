@@ -694,7 +694,7 @@ enum FlockShaders {
             // a thin shape can't hold the density the flock settles at. A firm lattice or firm
             // columns (ADR 0291) give up both by their firmness: held to a line, the flock's
             // pull toward its density gathered it into beads.
-            ShapeHold hold = canvasHeld(p, v, identity, u);
+            ShapeHold hold = canvasHeld(p, v, identity, density / settle, u);
             float pull = (crowding > 0.0 ? u.steer.y
                                          : u.flock.x * (1.0 - hold.bound * u.shapeLook.x))
                 * (1.0 - u.formFirm.w);
@@ -777,7 +777,7 @@ enum FlockShaders {
             // flow, attraction and formations' and shape's pulls. Each term is scaled where the
             // sum takes it, only in the kernels with the mingle's code: the others keep the
             // expressions they had before it.
-            MingleOwn own = mingleOwn(identity, p, u);
+            MingleOwn own = mingleOwn(identity, p, density / settle, u);
             float3 flow = flowPull(flowing, w, u);
             steered += mingling(u) ? own.forces.z * flow : flow;
             // The planets' pull gives way where a cell is already past its settling density, so

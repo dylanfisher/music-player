@@ -90,9 +90,10 @@ enum FlockFormationShaders {
         \(MinglePatchShaders.source)// The side of particle `id` at `p` in the steer kernel: with patches (ADR 0495), at the
         // share where it is. Their code is compiled in the mingle's twins alone, so the other
         // kernels are as they were.
-        static float mingleSide(uint id, float3 p, constant FlockUniforms &u) {
+        static float mingleSide(uint id, float3 p, float crowd,
+                                constant FlockUniforms &u) {
             if (steerMingle && u.minglePatch[0].x > 0.0) {
-                return mingleSideAt(id, mingleShareAt(p, u), u);
+                return mingleSideAt(id, mingleShareAt(p, crowd, u), u);
             }
             return mingleSide(id, u);
         }
@@ -159,10 +160,11 @@ enum FlockFormationShaders {
         };
 
         // 1 everywhere but in a mingle; its pulls give a little at the blend's middle.
-        static MingleOwn mingleOwn(uint id, float3 p, constant FlockUniforms &u) {
+        static MingleOwn mingleOwn(uint id, float3 p, float crowd,
+                                   constant FlockUniforms &u) {
             MingleOwn own = {float4(1.0), float4(1.0), 1.0};
             if (!mingling(u)) return own;
-            float side = mingleSide(id, p, u);
+            float side = mingleSide(id, p, crowd, u);
             float loose = 1.0 - u.mingleShapes.z;
             own.forces = mix(u.mingleFrom, u.mingleTo, side);
             own.form = mix(u.formFrom, u.formTo, side) * loose;
@@ -174,13 +176,14 @@ enum FlockFormationShaders {
         // second's, 0 to 1. The wipe runs toward the shape of the larger code, whichever slot
         // holds it: the stronger shape is always first, so the slots swap halfway through a
         // fade.
-        static float shapeSecond(float4 h, uint id, float3 p, constant FlockUniforms &u) {
+        static float shapeSecond(float4 h, uint id, float3 p, float crowd,
+                                 constant FlockUniforms &u) {
             float2 weights = u.shapeWeights.xy;
             bool secondLater = u.shapeKinds.z * 16.0 + u.shapeKinds.w
                 > u.shapeKinds.x * 16.0 + u.shapeKinds.y;
             // A mingle (ADR 0281) gives each particle the new look's shape by its side.
             if (mingling(u) && u.mingle.w >= 0.0) {
-                float side = mingleSide(id, p, u);
+                float side = mingleSide(id, p, crowd, u);
                 if (abs(u.shapeKinds.z * 16.0 + u.shapeKinds.w - u.mingle.w) < 0.5) return side;
                 if (abs(u.shapeKinds.x * 16.0 + u.shapeKinds.y - u.mingle.w) < 0.5)
                     return 1.0 - side;
@@ -339,7 +342,8 @@ enum FlockFormationShaders {
         // own moment as the weights trade, mostly by its place along the shape's own parameter
         // and a little by its own number, so one shape wipes away while the other wipes in,
         // where two springs would hold it at their mean, a blob between the two.
-        static ShapeHold shapeHold(float3 p, float3 v, uint id, constant FlockUniforms &u) {
+        static ShapeHold shapeHold(float3 p, float3 v, uint id, float crowd,
+                                   constant FlockUniforms &u) {
             ShapeHold hold = {float3(0.0), 0.0, 1.0, float3(0.0), 0.0, 0.0, 1.0};
             if (!steerShapes) return hold;
             float2 weights = u.shapeWeights.xy;
@@ -361,7 +365,7 @@ enum FlockFormationShaders {
             float3 c = cross(a, b);
             float4 h = shapeNumbers(id);
             float total = weights.x + weights.y;
-            float second = shapeSecond(h, id, p, u);
+            float second = shapeSecond(h, id, p, crowd, u);
             // One call site for both slots, in a loop kept rolled, so the shapes' code is
             // inlined once; the second slot's normal takes over past halfway. A field form
             // (ADR 0276) moves every particle by its slot's share and never falls back to its
@@ -380,7 +384,7 @@ enum FlockFormationShaders {
             for (uint slot = 0; slot < 2; slot++) {
                 float share = slot == 0 ? 1.0 - second : second;
                 if (mingling(u)) {
-                    float free = u.mingle.w < 0.0 ? mingleSide(id, p, u) : 0.0;
+                    float free = u.mingle.w < 0.0 ? mingleSide(id, p, crowd, u) : 0.0;
                     share = weights[slot] > 0.0 ? share * (1.0 - free) : 0.0;
                 }
                 if (share <= 0.0) continue;

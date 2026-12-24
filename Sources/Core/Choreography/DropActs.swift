@@ -91,6 +91,8 @@ package struct DropActs {
         var keepsDistance = false
         var near: Float = 0
         var stands = false
+        /// How much less likely a move of the camera is (`SlowChange.steadies`), 0 to 1.
+        var steady: Float = 0
         /// The fastest the camera may turn over a bar, in radians a second, and a beat's
         /// seconds.
         var turnCeiling: Float = 2.5
@@ -233,7 +235,8 @@ package struct DropActs {
     /// `act` is what the flock does with it.
     static func weight(_ view: View, with act: Act, _ moment: Moment) -> Float {
         if moment.stands { return view == .none ? 1 : 0 }
-        let distance: Float = moment.keepsDistance ? 0 : 1
+        let moves = 1 - moment.steady
+        let distance: Float = moment.keepsDistance ? 0 : moves
         switch view {
         // Where the flock's own move is enough: a small drop's oftener.
         case .none: return 1.4 - moment.size
@@ -242,8 +245,8 @@ package struct DropActs {
         case .plunge: return distance * (act == .pull ? 0.3 : 1.2) * (1 - moment.near)
         case .pullBack: return distance * (act == .stretch || act == .push ? 1.3 : 0.7)
         // With a turn it would undo or double what the flock does.
-        case .swing: return (act == .turn ? 0.3 : 1.1) * (0.4 + 0.6 * moment.size)
-        case .rise: return 0.9
+        case .swing: return moves * (act == .turn ? 0.3 : 1.1) * (0.4 + 0.6 * moment.size)
+        case .rise: return 0.9 * moves
         }
     }
 
@@ -411,6 +414,10 @@ extension Director {
                 keepsDistance: formation.shapeKind.organicWhole,
                 near: min(max(looks.shape.inside, looks.shape.push), 1),
                 stands: base.float(.cameraCuts) <= 0,
+                steady: base.float(.lookBlend) > 0
+                    ? max(
+                        SlowChange.steadies.gentle * gentle,
+                        keeps ? 0 : SlowChange.steadies.changing) : 0,
                 turnCeiling: base.float(.cameraTurnCeiling), beat: beat),
             at: clock.beats, seed: seed, keeps: keeps, random: &random)
         // The burst's shock would throw apart what a pull draws together.

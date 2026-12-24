@@ -94,7 +94,8 @@ import Testing
     /// there fails the cast off.
     @Test(arguments: [false, true]) func theDirectorStaysOnAShapeWithAnEdge(cast: Bool) async {
         typealias Result = (changed: Bool, held: Bool)
-        // A burst's look still mingling in puts the stay's own change off (ADR 0552).
+        // A burst's look still mingling in puts the stay's own change off, and a
+        // section's blend lets none begin (ADR 0552, 0553).
         let base = {
             var base = cast ? TrackCastTests.casting() : TuningValues()
             base[.lookBlend] = 0

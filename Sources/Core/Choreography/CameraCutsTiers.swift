@@ -46,7 +46,8 @@ extension CameraCuts {
     /// Medium music: at a section's start, a jump to a view of the shape showing on the
     /// section's first beat (`due`), or with none an eased view change; on another phrase's
     /// downbeat a rotation, or where the riff leads (`lock`), on a beat after each change of
-    /// its figure the riff's (ADR 0365). Calm music's path runs after the tweens
+    /// its figure the riff's (ADR 0365). While a new look assembles, no section's or phrase's
+    /// move starts, and the camera drifts on as it was (ADR 0553). Calm music's path runs after the tweens
     /// (`followPath`).
     mutating func stepSofter(
         _ tier: CameraTier, moment: Moment, blocked: Bool, cadence: Bool, due: Bool, rate: Float,
@@ -60,6 +61,7 @@ extension CameraCuts {
         defer { swap(&random, &softRandom) }
         let riffLed = lock(moment) == .riff
         if moment.sectionStart, !blocked, !views.isEmpty || tween == nil, random.next() < rate {
+            if moment.assembling { return }
             // In an opening an eased move takes the place of the jump (ADR 0428).
             if moment.opening != nil {
                 openingMove(moment)
@@ -76,6 +78,7 @@ extension CameraCuts {
         } else if !riffLed, moment.downbeat, !moment.sectionStart, !cadence,
             random.next() < rate
         {
+            if moment.assembling { return }
             startRotation(
                 views, moment: moment, beats: ShotMove.row(.rotation).beats, paced: true)
         } else if tween == nil, views.isEmpty {
