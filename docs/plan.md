@@ -2075,8 +2075,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
      does a pull apart or other behavior, when it would make more sense to do that ... on the 4th
      bar"). Where a cycle is sure, a burst, a pull apart, a comet, a split or a chain set off by a
      level in the bars before its turn is held, and what it would have spent goes into the one
-     that comes on the bar. Small answers go on. A swell that comes early or not at all is worth
-     showing too: the hold goes on longer, or lets go in a sigh.
+     that comes on the bar. Small answers go on. Where a sure cycle's bar comes with no swell, or
+     one comes early, the owner: "we need to be careful. when the viewer expects something, it
+     should look intentional when its not there. maybe some other thing changes instead". So
+     that bar may bring a change of another kind, quieter: the color or the light, a slow camera
+     move, a turn, a breath let out, a piece drifting off. Drawn, never one fixed stand-in, and
+     never a burst the music didn't make. What is held back should be seen to wait.
    - **C. A swell acts on the shape, each its own way** ("bursts into fragments, gets cut in two,
      explodes, compresses and then comes apart, does a drastic color change, strobes, etc"). The
      drop acts are four and mild for this. Draw among the split, the shatter, the compression, the
@@ -2101,12 +2105,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
      swell: flung apart, torn into arms, collapsed inward, or the spin reversed. What is left
      starts the next. Or it never gets there and winds down: whatever hits a turning look adds to
      its spin, and only the music's spacing decides whether that piles up.
-   - **F. The shape remembers** (proposed to the owner, not asked for). Each swell leaves a mark that
-     stays: a dent, a tear half healed, a piece still drifting. Over 18 minutes of one figure
+   - **F. The shape remembers** (proposed; the owner: "i like your other recommendations, do this").
+     A swell may leave a mark that stays a while: a dent, a tear half healed, a piece still drifting. Over 18 minutes of one figure
      that history is what makes the tenth pass unlike the first.
-   - **G. The sound of the swell itself** (proposed). The noise's fast change of pitch drives how
-     fine and quick the turbulence is, and the slow wobble after it (4z) rocks the shape like a struck
-     thing settling.
+   - **G. The sound of the swell itself** (proposed; approved with F). How fast the noise changes
+     pitch may drive how fine and quick the turbulence is, and the slow wobble after it (4z) may
+     rock the shape like a struck thing settling.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -2855,8 +2859,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     moved ahead of landing; the second pass; then 23. Added 2026-12-23, in this order (the
     owner left it to the build): 4w's drums, bass, returns and track start first, then its drops
     with 4z's missed ones,
-    then 4ac's A to E with 4y's slice 1, moved up for its calm (the owner, live, the same day), its
-    F and G once the owner has said yes, then the rest of 4u, then the rest of 4w, its
+    then 4ac's A to E with 4y's slice 1, moved up for its calm (the owner, live, the same day), then its
+    F, and its G with 4z's wobble, then the rest of 4u, then the rest of 4w, its
     bigger canvas and small forms together, then 4x's slices 2 to 4, which look at what that puts
     round the body, then the rest of 4v (its slices 1 and 2 are being built first, for 4u's slam and flyby), then
     4x's 5 and 6, then 4aa's A to D, then 4ab's A and its trial B (asked for last, the same day).
