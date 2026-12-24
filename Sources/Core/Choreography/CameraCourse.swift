@@ -210,6 +210,18 @@ extension CameraCuts {
         if wanted == 0, frame.close < 1e-4 { frame.close = 0 }
     }
 
+    /// The seconds over which a build's push comes back as a drop trades a figure read whole for
+    /// another look, or goes: in one frame it moved the camera by a sixth of its distance.
+    static let wholeSeconds: Float = 1
+
+    /// The distance's factor across a build (`built`).
+    mutating func builtPush(_ moment: Moment, dt: Float) -> Float {
+        guard course.share > 0 else { return Self.built(moment) }
+        let whole: Float = moment.formation.shapeKind.organicWhole ? 1 : 0
+        wholeness += (whole - wholeness) * SongCues.share(dt, Self.wholeSeconds)
+        return 1 - Self.buildPush * min(max(moment.preparation, 0), 1) * (1 - wholeness)
+    }
+
     /// Where the move layer stands now.
     var standing: CameraCourse.Place {
         CameraCourse.Place(

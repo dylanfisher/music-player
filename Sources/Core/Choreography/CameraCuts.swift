@@ -311,8 +311,9 @@ package struct CameraCuts {
     var subject: CameraSubject
     /// Where it goes next, which the director says how far to follow.
     var course: CameraCourse
-    /// Whether the last look that had settled has a hard edge.
-    var hasEdge = false
+    /// Whether the last look that had settled has a hard edge, and how far the look is a figure read
+    /// whole, eased.
+    var hasEdge = false, wholeness: Float = 0
 
     /// The medium tier's draws, apart from the hard tier's so a track that reads medium for a
     /// while doesn't change the sequences it draws once it reads hard.
@@ -581,7 +582,8 @@ package struct CameraCuts {
         quickening +=
             (Self.quickened(moment) - quickening) * SongCues.share(dt, moment.beatSeconds)
         stepClose(edge: moment.edge, dt: dt)
-        frame.push = pushesOnBuilds ? Self.built(moment) - Self.quickenPush * quickening : 1
+        let built = builtPush(moment, dt: dt)
+        frame.push = pushesOnBuilds ? built - Self.quickenPush * quickening : 1
         return frame
     }
 

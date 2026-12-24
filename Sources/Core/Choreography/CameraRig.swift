@@ -23,6 +23,12 @@ package struct CameraRig {
     /// How close to a hard edge the floor lets the eye stand (`CameraFloor.closer`), which the
     /// counted fog takes back.
     private var closeness = Glide()
+    /// The floored distance as the view follows it, on the glide its way takes; nil before the first
+    /// frame and with that off.
+    private var nearing: Glide?
+    /// The share of the glide's time it takes with a drop's compression framed, which it follows
+    /// close behind.
+    static let framedShare: Float = 0.4
     static let closeSeconds: Float = 0.8
     /// The view's glide toward the way the parts give (ADR 0446).
     private(set) var glide = CameraGlide()
@@ -106,6 +112,9 @@ package struct CameraRig {
         /// How long the view takes to follow the way the parts give (`Tune.cameraGlide`,
         /// `CameraGlide`), in seconds; 0 takes it at once, as with the director off.
         var glideSeconds: Float = 0
+        /// The same for its distance, which the floor otherwise turns in one frame as a move crosses it
+        /// and a drop's framing jumps; 0 takes it at once.
+        var nearSeconds: Float = 0
         /// How far a look's `above` lets the formation's framing go as it rises over the top
         /// (`CameraOverhead`): 0 keeps the framing whole, as with the director off; 1 lets
         /// it go in step with the rise.
@@ -136,6 +145,7 @@ package struct CameraRig {
             fieldOfView = t.float(.fieldOfView)
             // With the director off the view is the panel's own, as before the glide (rule 2).
             glideSeconds = direction == nil ? 0 : t.float(.cameraGlide)
+            nearSeconds = glideSeconds * min(t.float(.cameraExplore), 1)
             overheadRelease = direction == nil ? 0 : 1
         }
     }
@@ -220,11 +230,12 @@ package struct CameraRig {
         // A build's push (ADR 0318, ADR 0344) acts after the floor, which on hard music
         // otherwise holds the eye where the push would close in.
         var floored =
-            inputs.floor.framed(
-                framed.distance, fieldOfView: inputs.fieldOfView, outside: outside,
-                fill: fill, loose: inputs.loose, calm: inputs.calm, explored: explored,
-                placed: placed, placedFill: placedFill,
-                compression: inputs.compression) * move.push
+            neared(
+                inputs.floor.framed(
+                    framed.distance, fieldOfView: inputs.fieldOfView, outside: outside,
+                    fill: fill, loose: inputs.loose, calm: inputs.calm, explored: explored,
+                    placed: placed, placedFill: placedFill,
+                    compression: inputs.compression), inputs) * move.push
         var way = framed.orientation
         var looked = SIMD2<Float>.zero
         if move.explore > 0 {
@@ -300,6 +311,20 @@ package struct CameraRig {
             return target
         }
         return glide.follow(target, from: shown, seconds: inputs.glideSeconds, dt: inputs.dt)
+    }
+
+    /// `distance` as the view follows it from the last frame's; whole on a cut.
+    private mutating func neared(_ distance: Float, _ inputs: Inputs) -> Float {
+        guard inputs.nearSeconds > 0, !inputs.move.cut, var near = nearing else {
+            nearing = inputs.nearSeconds > 0 ? Glide(value: distance) : nil
+            return distance
+        }
+        let framed = min(max(inputs.compression, 0), 1)
+        near.step(
+            to: distance, over: inputs.nearSeconds * (1 + (Self.framedShare - 1) * framed),
+            dt: inputs.dt)
+        nearing = near
+        return near.value
     }
 
     /// Takes the wide axis toward the horizontal of a view that looks the way `orientation` does,
