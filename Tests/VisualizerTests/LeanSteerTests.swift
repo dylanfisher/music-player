@@ -100,7 +100,8 @@ import Testing
     }
 
     /// Expects two flocks a step from the same particles to be apart by rounding alone. Measured
-    /// on an M1 Max: speeds 6e-8 at most, places and lights the same.
+    /// on an M1 Max: speeds 3e-7 at most, places 6e-8, and lights two half-float steps, by which
+    /// the shorter kernel's sums of a scheme's colors round otherwise.
     static func expectRounded(_ ours: FlockRenderer, _ whole: FlockRenderer) throws {
         let positions = OrganicShapeTests.farthest(
             try ours.readPositions(), try whole.readPositions())
@@ -109,7 +110,7 @@ import Testing
         let lights = OrganicShapeTests.lightPlaces(try ours.readLights(), try whole.readLights())
         let apart = "positions \(positions), velocities \(velocities), lights \(lights) units"
         let most = OrganicShapeTests.rounding
-        #expect(positions <= most && velocities <= most && lights <= 1, "\(apart)")
+        #expect(positions <= most && velocities <= most && lights <= 2, "\(apart)")
     }
 
     /// A cannon (ADR 0511) eases the rings' own pull to 0, where its frames go to the lean kernel
