@@ -1260,7 +1260,7 @@ import simd
                                    constant float4 *velocities [[buffer(2)]],
                                    device float4 *out [[buffer(3)]],
                                    uint id [[thread_position_in_grid]]) {
-            ShapeHold hold = shapeHold(points[id].xyz, velocities[id].xyz, id, u);
+            ShapeHold hold = shapeHold(points[id].xyz, velocities[id].xyz, id, 1.0, u);
             out[2 * id] = float4(hold.pull, hold.bound);
             out[2 * id + 1] = float4(hold.give, 0.0, 0.0, 0.0);
         }
@@ -1282,7 +1282,7 @@ import simd
                                       constant float4 *velocities [[buffer(2)]],
                                       device float4 *out [[buffer(3)]],
                                       uint id [[thread_position_in_grid]]) {
-            ShapeHold hold = shapeHold(points[id].xyz, velocities[id].xyz, id, u);
+            ShapeHold hold = shapeHold(points[id].xyz, velocities[id].xyz, id, 1.0, u);
             out[id] = float4(organicLight(float3(1.0), hold, id, 2.0, 1.0, u), hold.organic);
         }
         """
