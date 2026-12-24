@@ -1664,7 +1664,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    like all of this, but i want to make sure the journey is an emergent property, and we don't
    always treat every song as the same pattern. we should always push ways for emergent and
    endless new interaction and experiences. camera memory should also be a potential option, but
-   not a rule"). Not built. The numbers, the slices and their order are proposals.
+   not a rule"). Slices 1 to 4 built, unseen live; 5 and 6 not. The numbers, the slices and their
+   order are proposals.
    - **No story is written anywhere.** No list of journeys to pick from, no arc every song
      follows, and no fixed place for a section to end. The camera chooses one destination at a
      time, from what is on screen, what the music does and where it has been, and carries its
@@ -1710,10 +1711,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
         already: the coarse grid's density, the second mass, the swimmers, the lead's place. Read
         late without waiting, as `OccupancyCount` is. The aim follows slowly and lets go when its
         subject fades. `FormBody.aim` gives way while it does, or the two add up.
+        **Built** (ADR 0561), unseen live.
      3. **The next destination, chosen**, with the weights above, in place of the even draw and the
         return to the front. The beat patterns stay: they say when, this says where to.
+        **Built** (ADR 0561), unseen live. In replays of five unlike maps the body is still what is
+        looked at for 47 to 94% of a track.
      4. **Close shots that stay close** where there is a hard edge to see; the floor keeps its hold
-        on real fog.
+        on real fog. **Built** (ADR 0561), unseen live. The eye's distance also glides now, where the
+        floor and a build's push turned it in one frame at some drops.
      5. **The rare moves** as further things to draw: the pass through the form, the slow roll, the
         turn over the top. Scarce by weight, likelier at a large moment, some songs with none. The
         lens hold last, and only if the owner likes it live: it may read as a lens effect.

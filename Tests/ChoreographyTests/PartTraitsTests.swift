@@ -202,6 +202,10 @@ extension TuningValues {
             .replacing(/, shapeSeed: [-0-9.e]+/, with: "")
             .replacing(", music: 0.0, musicDrums: 0.0)", with: ")")
             .replacing(", note: false)", with: ")")
+            // What the camera would look at reaches nothing under Camera Explore at 0 (ADR 0561).
+            .replacing(
+                /, subject: [A-Za-z.]*Frame\(kind: [A-Za-z.]+, share: 0\.0, .*?count: [0-9]+\), close: 0\.0/,
+                with: "")
     }
 
     /// At Part Share 0 the director's output over a seeded run, with the map and without, is
@@ -236,6 +240,8 @@ extension TuningValues {
         (base[.catchRelease], base[.quietRest]) = (0, 0)
         // Nor strands that follow a line and looks that assemble (ADR 0553, 0554).
         (base[.lineStrands], base[.lookBlend]) = (0, 0)
+        // Nor where the camera looks and goes (ADR 0561).
+        base[.cameraExplore] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0

@@ -189,12 +189,15 @@ import Testing
         (base[.lineStrands], base[.lookBlend]) = (0, 0)
         // Nor what it does with the picture, nor the run-up to a drop (ADR 0556).
         (base[.loudLead], base[.dropRunUp]) = (0, 0)
+        // Nor where the camera looks and goes (ADR 0561). The hash is again from before it, with
+        // the lever, which already turned the look round from inside, at 0.
+        base[.cameraExplore] = 0
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {
                 print = (print ^ UInt64(byte)) &* 0x100_0000_01b3
             }
         }
-        #expect(String(print, radix: 16) == "79d0440c77ec3b6d")
+        #expect(String(print, radix: 16) == "6aacd477581ad806")
     }
 }
