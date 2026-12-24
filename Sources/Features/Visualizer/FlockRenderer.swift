@@ -802,7 +802,10 @@ final class FlockRenderer {
                 countedAt = seconds
                 encodeCount(encoder, uniforms: &uniforms, into: occupancyCount)
                 encoder.endEncoding()
-                commands.addCompletedHandler { [occupancyCount] _ in occupancyCount.finish(number) }
+                let seen = seenByCount(uniforms)
+                commands.addCompletedHandler { [occupancyCount] _ in
+                    occupancyCount.finish(number, seen: seen)
+                }
             }
         }
         events.write(shocks: &shocks, comets: &comets)

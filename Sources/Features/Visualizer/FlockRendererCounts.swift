@@ -19,6 +19,14 @@ extension FlockRenderer {
         dispatchOverAtlas(encoder)
     }
 
+    /// What the frame of `uniforms` is seen by, for the count's knot; nil where the camera looks at
+    /// the middle alone.
+    func seenByCount(_ uniforms: FlockUniforms) -> CameraKnot.View? {
+        guard let pose, tuning.float(.cameraExplore) > 0 else { return nil }
+        return CameraKnot.View(
+            projection: uniforms.viewProjection, right: pose.camera.right, up: pose.camera.up)
+    }
+
     /// The share of the grid's cells inside the sphere that held particles at the last count,
     /// about twice a second; nil before the first.
     var occupancy: Float? { occupancyCount.share }

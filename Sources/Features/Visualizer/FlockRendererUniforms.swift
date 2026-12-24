@@ -242,6 +242,8 @@ extension FlockRenderer {
         camera.body = shownBody
         camera.punch = t.float(.cameraPunch) * kick * beat * (1 - canvas.share)
         camera.wide = canvas.share
+        (camera.knot, camera.lead) = (occupancyCount.knot, leadPartView.middle)
+        camera.bound = Self.sphereRadius * ambience.reach
         camera.eyeDistance = eyeDistance
         camera.aspect = Float(width) / Float(max(height, 1))
         var pose = rig.step(camera)

@@ -39,6 +39,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var lastLit: Float?
     private var lastSides: SIMD2<Float>?
     private var lastMiddle: SIMD3<Float>?
+    private var lastKnot: SIMD3<Float>?
     private var lastContrast: Float?
     private var lastReach: Float?
     private var lastFog: Float?
@@ -92,8 +93,9 @@ final class OccupancyCount: @unchecked Sendable {
     }
 
     /// Reads the count `number` the GPU finished; nothing for one a later `begin` took over
-    /// from, whose buffers that `begin` zeroed.
-    func finish(_ number: Int) {
+    /// from, whose buffers that `begin` zeroed. `view` is what the frame was seen by, for the
+    /// knot (`CameraKnot`); with none there is none.
+    func finish(_ number: Int, seen view: CameraKnot.View? = nil) {
         lock.lock()
         let current = number == generation
         lock.unlock()
@@ -123,6 +125,11 @@ final class OccupancyCount: @unchecked Sendable {
                     (Float(index % Self.screenColumns) + 0.5) / Float(Self.screenColumns) * 2 - 1,
                     (Float(index / Self.screenColumns) + 0.5) / Float(Self.screenRows) * 2 - 1)
         }
+        let knot = view.flatMap {
+            CameraKnot.find(
+                (0..<Self.screenCells).map { Float(flags[$0]) }, across: Self.screenColumns,
+                view: $0, last: self.knot)
+        }
         // The contrast: the frame cells' spread over their mean.
         let mean = Float(total) / Float(Self.screenCells)
         var squares: Float = 0
@@ -148,7 +155,7 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard number == generation else { return }
-        lastDepths = depthBins
+        (lastDepths, lastKnot) = (depthBins, knot)
         last = Float(occupied) / Float(sphereCells)
         lastLit = Float(lit) / Float(Self.screenCells)
         lastSides = 2 * halves / Float(Self.screenCells)
@@ -219,6 +226,14 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return lastMiddle
+    }
+
+    /// Where the last count found the flock denser on one side (`CameraKnot`), off the world's
+    /// middle; nil for none.
+    var knot: SIMD3<Float>? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastKnot
     }
 
     /// The last count's lit share of the frame, or nil before the first is read.

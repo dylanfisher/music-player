@@ -18,6 +18,8 @@ package struct CameraRig {
     /// The seconds the look round from inside has run, the aim's wander's clock (`InsideLook`).
     private var insideClock: Float = 0
     private var overhead = OverheadView()
+    /// The point looked at off the flock's middle (ADR 0561).
+    private(set) var look = CameraLook()
     /// The view's glide toward the way the parts give (ADR 0446).
     private(set) var glide = CameraGlide()
     /// The way the last frame looked, which the next turns from by at most `turnCeiling`;
@@ -83,6 +85,12 @@ package struct CameraRig {
         package var aspect: Float = 16.0 / 9
         /// How far the frame is a wide canvas (`WideCanvas`), 0 to 1.
         package var wide: Float = 0
+        /// Where the last count found the flock denser on one side, and the middle of what it
+        /// reaches out with for a line that leads, in its space; nil with none. And how far its
+        /// bound reaches.
+        package var knot: SIMD3<Float>?
+        package var lead: SIMD3<Float>?
+        package var bound = FlockSpace.sphereRadius
         /// The pose's own values, each 0 by default: the point looked at, off the flock's
         /// center; the roll about the line of sight; and the lens hold, 0 to 1, the share of
         /// the way the field of view follows the distance so what the target's distance was
@@ -223,6 +231,9 @@ package struct CameraRig {
         floored = eased(floored, inputs, cut: cut)
         var camera = FlockCamera(orientation: orientation, distance: inputs.eyeDistance ?? floored)
         (camera.target, camera.roll) = (inputs.target, inputs.roll + move.roll)
+        look.step(
+            inputs, open: outside * (1 - min(inputs.wide, 1)), facing: camera.facing)
+        if look.given > 0 { camera.target += look.point }
         if looked != .zero {
             // The eye stays where the way without the wander puts it; only the aim turns.
             let unturned = (orientation * InsideLook.turn(looked).inverse).act(SIMD3(0, 0, 1))
@@ -241,6 +252,8 @@ package struct CameraRig {
             let place = body.place.aim(aspect: min(inputs.aspect, Self.broadest), fill: placedFill)
             aim += (place - aim) * placed
         }
+        // The body's own place gives way to what is looked at, or the two would add up.
+        if look.given > 0 { aim *= 1 - look.given }
         return Pose(
             camera: camera, fieldOfView: fieldOfView,
             aim: Self.kept(aim + inputs.compressionAim, aspect: inputs.aspect), outside: outside,

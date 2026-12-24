@@ -37,6 +37,8 @@ package struct CameraCuts {
         /// (`CameraExplore`).
         var explore: Float = 0
         var exploreTurn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+        /// What it looks at besides the flock's middle (`CameraSubject`).
+        var subject = CameraSubject.Frame()
 
         package init(angle: Float = 0, elevation: Float = 0, distance: Float = 1, cut: Bool = false)
         {
@@ -303,6 +305,8 @@ package struct CameraCuts {
     var seed: UInt32
     /// The look round from inside, stepped by the director before the cuts.
     var explore: CameraExplore
+    /// What the camera looks at, stepped by the director once the frame's shape is known.
+    var subject: CameraSubject
 
     /// The medium tier's draws, apart from the hard tier's so a track that reads medium for a
     /// while doesn't change the sequences it draws once it reads hard.
@@ -335,6 +339,7 @@ package struct CameraCuts {
         softRandom = SeededRandom(seed: seed ^ 0x50F7_C0DE)
         openingMoves = OpeningMoves(seed: seed)
         explore = CameraExplore(seed: seed)
+        subject = CameraSubject(seed: seed)
     }
 
     private static func random(_ seed: UInt32) -> SeededRandom {
@@ -349,6 +354,7 @@ package struct CameraCuts {
         softRandom = SeededRandom(seed: seed ^ 0x50F7_C0DE)
         openingMoves = OpeningMoves(seed: seed)
         explore = CameraExplore(seed: seed)
+        subject = CameraSubject(seed: seed)
         (tier, tierSeconds, sawSection, paths, sectionJump) = (nil, 0, false, 0, false)
         waiting = false
         standsFar = false

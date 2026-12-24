@@ -123,6 +123,9 @@ struct LeadPartView {
     /// Where the particles' middle is from the bound's, in body radii, followed slowly.
     private var off = SIMD3<Float>.zero
     static let offSeconds: Float = 1
+    /// About the middle of the limb, off the flock's own, for the camera to look at
+    /// (`CameraSubject`); nil while there is none.
+    private(set) var middle: SIMD3<Float>?
 
     /// The pass's lanes for `frame` seen by `camera`, over the step of `u`, with the particles'
     /// middle at `middle` on the frame (`OccupancyCount.middle`): the root; the way and
@@ -176,6 +179,9 @@ struct LeadPartView {
         }
         // The pitch lifts it across its own way, upward in the frame.
         let way = turned * frame.way
+        self.middle =
+            frame.hold > 0 || frame.before > 0
+            ? (world(turned * frame.root + 0.5 * frame.length * way) + off) * u.reach.x : nil
         let rise = simd_normalize(SIMD3(0, 1, 0) - way.y * way)
         return [
             SIMD4(world(turned * frame.root) + off, 0),
