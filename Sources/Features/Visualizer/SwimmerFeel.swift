@@ -25,6 +25,67 @@ enum SwimmerFeel {
     static let burst: Float = 0.4
 
     static let source = """
+        // What a swimmer's forces read of the body and the hits, each taken once: the mean
+        // momentum and density of six samples a reach round it, past its own cell, and the
+        // density's differences across them; the orbs' pull and the part of it round their
+        // axes; the shocks' push and light; a drop's release; the snare's throw and place; and
+        // the body's flow.
+        struct SwimAround {
+            float4 mean;
+            float3 across;
+            float3 orbs;
+            float3 spun;
+            float3 shock;
+            float shocked;
+            float4 released;
+            float4 snared;
+            float2 place;
+            float3 flowing;
+        };
+
+        static SwimAround swimAroundOf(float3 p, uint identity, constant FlockUniforms &u,
+                                       constant Orb *orbs, constant Shock *shocks,
+                                       texture3d<float, access::sample> atlas,
+                                       texture3d<float, access::sample> cellFlow,
+                                       texture3d<float, access::sample> cellHit) {
+            SwimAround out = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+            // The body's flow and a hit's place, read from the steer's cells (ADR 0510).
+            float3 at = clamp(densityCellOf(p, u), 0.0, u.grid.x - 1.0);
+            if (u.swimMusic.x > 0.0) out.flowing = slowAt(at, cellFlow, u);
+            if (u.swimJoin.x > 0.0 || u.swimMusic.x > 0.0) {
+                // The body varies slowly over a reach, so one sample each.
+                float3 cell = (densityCellOf(p, u) + 0.5) / u.grid.x;
+                float3 d = \(SwimmerJoin.reach) * u.reach.x * float3(1.0, 0.0, -1.0);
+                float3 step = (densityCellOf(p + d.x, u) - densityCellOf(p, u)) / u.grid.x;
+                float4 xs = atlas.sample(gridSampler, cell + float3(step.x, 0.0, 0.0));
+                float4 xn = atlas.sample(gridSampler, cell - float3(step.x, 0.0, 0.0));
+                float4 ys = atlas.sample(gridSampler, cell + float3(0.0, step.y, 0.0));
+                float4 yn = atlas.sample(gridSampler, cell - float3(0.0, step.y, 0.0));
+                float4 zs = atlas.sample(gridSampler, cell + float3(0.0, 0.0, step.z));
+                float4 zn = atlas.sample(gridSampler, cell - float3(0.0, 0.0, step.z));
+                out.mean = (xs + xn + ys + yn + zs + zn) / 6.0;
+                out.across = float3(xs.a - xn.a, ys.a - yn.a, zs.a - zn.a);
+            }
+            if (u.swimFeel.x > 0.0 || u.swimMusic.x > 0.0) {
+                for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
+                    float3 pull = orbAcceleration(p, orbs[orb], u);
+                    float3 offset = p - orbs[orb].center.xyz;
+                    float3 round = cross(orbs[orb].axis.xyz, offset / max(length(offset), 1e-6));
+                    out.orbs += pull;
+                    out.spun += dot(pull, round) / max(dot(round, round), 1e-6) * round;
+                }
+            }
+            if (u.swimFeel.x > 0.0 || u.swimMusic.y > 0.0) {
+                out.shock = shockPush(p, identity, shocks, out.shocked);
+                if (u.release.x > 0.0) out.released = releaseThrow(p, identity, u);
+                if (hitPlaced(u)) out.place = slowAt(at, cellHit, u).xy;
+                // The snare passes through as through the body, unless it throws the swimmers
+                // their own ways (`swimThrown`).
+                if (u.swimFeel.w == 0.0) out.snared = snareThrow(p, identity, out.place, u);
+            }
+            return out;
+        }
+
         // What swimmer `identity` at `p` feels of the body (ADR 0440): `a` the acceleration,
         // `top` the speed the hits add past its top, `hit` their light, `glow` a piano glint's
         // light, whole, as the body's: a light, not a force. Called only while the coupling
@@ -36,27 +97,21 @@ enum SwimmerFeel {
             float glow;
         };
 
-        static SwimFelt swimFelt(float3 p, uint identity, constant FlockUniforms &u,
-                                 constant Orb *orbs, constant Shock *shocks) {
+        static SwimFelt swimFelt(float3 p, uint identity, SwimAround around,
+                                 constant FlockUniforms &u) {
             float c = u.swimFeel.x;
             SwimFelt felt = {float3(0.0), 0.0, 0.0, 0.0};
             // Drawn in toward the body's centre, the bound's.
             float3 from = u.thrown.xyz - p;
             felt.a = c * \(gather) * u.motion.y * from / max(length(from), \(gatherNear));
-            for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
-                felt.a += c * \(Self.orbs) * orbAcceleration(p, orbs[orb], u);
-            }
+            felt.a += c * \(Self.orbs) * around.orbs;
             float4 kicked = kickThrow(p, identity, u);
             felt.a += c * \(kick) * kicked.xyz;
             felt.top += c * \(kick) * kicked.w;
-            // The snare passes through as through the body, unless it throws the swimmers
-            // their own ways (`swimThrown`).
             if (u.swimFeel.w == 0.0) {
-                float2 place = hitPlaceOf(p, u);
-                float4 swept = snareThrow(p, identity, place, u);
-                felt.a += c * \(snare) * swept.xyz;
-                felt.top += c * \(snare) * u.snare.w * swept.w;
-                felt.hit = max(felt.hit, c * \(snare) * snareGlow(p, identity, place, u));
+                felt.a += c * \(snare) * around.snared.xyz;
+                felt.top += c * \(snare) * u.snare.w * around.snared.w;
+                felt.hit = max(felt.hit, c * \(snare) * snareGlow(p, identity, around.place, u));
             }
             for (uint index = 0; index < 4; index++) {
                 float4 note = u.notes[index];
@@ -68,14 +123,9 @@ enum SwimmerFeel {
                     / max(length(aside), 1e-4);
                 if (u.riftPunch.z <= 0.0) felt.glow = max(felt.glow, c * near);
             }
-            float shocked = 0.0;
-            felt.a += c * \(burst) * shockPush(p, identity, shocks, shocked);
-            felt.hit = max(felt.hit, c * \(burst) * shocked);
-            if (u.release.x > 0.0) {
-                float4 released = releaseThrow(p, identity, u);
-                felt.a += c * \(burst) * released.xyz;
-                felt.top += c * \(burst) * released.w;
-            }
+            felt.a += c * \(burst) * (around.shock + around.released.xyz);
+            felt.hit = max(felt.hit, c * \(burst) * around.shocked);
+            felt.top += c * \(burst) * around.released.w;
             return felt;
         }
 

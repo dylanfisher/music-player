@@ -39,21 +39,15 @@ enum SwimmerJoin {
             float top;
         };
 
-        static SwimJoined swimJoined(float3 p, float3 v, constant FlockUniforms &u,
-                                     texture3d<float, access::sample> atlas) {
+        static SwimJoined swimJoined(float3 p, float3 v, SwimAround round,
+                                     constant FlockUniforms &u) {
             float j = u.swimJoin.x;
             // The density and momentum a cell's width or two around, six samples a reach
             // apart: the body is large and the swimmers' own cells small, so this reads the
             // body where the swimmer's own cell alone would read the swimmers.
             float d = \(reach) * u.reach.x;
-            float4 xs = densityAt(p + float3(d, 0.0, 0.0), atlas, u);
-            float4 xn = densityAt(p - float3(d, 0.0, 0.0), atlas, u);
-            float4 ys = densityAt(p + float3(0.0, d, 0.0), atlas, u);
-            float4 yn = densityAt(p - float3(0.0, d, 0.0), atlas, u);
-            float4 zs = densityAt(p + float3(0.0, 0.0, d), atlas, u);
-            float4 zn = densityAt(p - float3(0.0, 0.0, d), atlas, u);
-            float4 around = (xs + xn + ys + yn + zs + zn) / 6.0;
-            float3 slope = float3(xs.a - xn.a, ys.a - yn.a, zs.a - zn.a) / (2.0 * d);
+            float4 around = round.mean;
+            float3 slope = round.across / (2.0 * d);
             // How far the place is the body's: 1 at `dense` times the density it settles at.
             float body = saturate(around.a / max(\(dense) * u.steer.z, 1e-4));
             // The slope read against one across the bound's whole radius, so a clear slope

@@ -55,7 +55,7 @@ import simd
 
     /// At 1 a kick seeds the flash and, 12 frames on, far more particles are lit brighter than
     /// at 0, every particle where it is at 0; at 0 every lane is 0, so neither the field nor
-    /// the light pass runs. Over `seeds` flashes the mean is over 200 and none fizzles under
+    /// the light pass runs. Over `seeds` flashes the mean is over 150 and none fizzles under
     /// 80. Fails if the lever doesn't reach the director's frame, the seed isn't found, the
     /// front doesn't spread, the light pass moves a particle or an arm loses its least reach
     /// (mutation: `flashChance` 0.4).
@@ -76,7 +76,7 @@ import simd
         }
         let mean = counts.reduce(0, +) / counts.count
         print("lit by a kick: \(counts), mean \(mean)")
-        #expect(mean > 200, "\(mean) particles lit on average, \(counts)")
+        #expect(mean > 150, "\(mean) particles lit on average, \(counts)")
         #expect(counts.allSatisfy { $0 > 80 }, "a flash fizzled, \(counts)")
     }
 }

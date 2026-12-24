@@ -53,15 +53,20 @@ enum FreeFilaments {
         // changes everywhere, each part of it its own way, and its zeros move, part and join
         // (ADR 0520). A parabola stands in for the sine.
         static float3 filamentTurned(int3 corner, float turn) {
-            uint whole = hash(uint(corner.x) * 73856093u ^ uint(corner.y) * 19349663u
-                              ^ uint(corner.z) * 83492791u);
-            uint h = whole % 12u;
-            float3 aside = h < 4u ? float3(0.0, 0.0, 1.4142) : h < 8u ? float3(0.0, 1.4142, 0.0)
-                                                                      : float3(1.4142, 0.0, 0.0);
-            float rate = 0.5 + float(whole >> 24) * (1.0 / 255.0);
+            // The sides multiplied are mixed enough that one round more finds no likeness between
+            // neighbors, and the noise takes eight corners.
+            uint drawn = uint(corner.x) * 73856093u ^ uint(corner.y) * 19349663u
+                ^ uint(corner.z) * 83492791u;
+            drawn = (drawn ^ (drawn >> 15u)) * 0x846ca68bu;
+            float rate = 0.5 + float((drawn >> 6u) & 255u) * (1.0 / 255.0);
             float2 at = fract(turn * rate + float2(0.25, 0.0)) * 2.0 - 1.0;
             float2 swing = -4.0 * at * (1.0 - abs(at));
-            return swing.x * filamentCorner(corner) + swing.y * aside;
+            // One of the twelve edges, and the axis square to it that it turns to.
+            float a = (drawn & 0x4000u) != 0u ? -swing.x : swing.x;
+            float b = (drawn & 0x8000u) != 0u ? -swing.x : swing.x;
+            float c = 1.4142 * swing.y;
+            uint plane = ((drawn >> 16u) * 3u) >> 16u;
+            return plane == 0u ? float3(a, b, c) : plane == 1u ? float3(a, c, b) : float3(c, a, b);
         }
 
         // The field standing or, with `turns`, turned: two copies, so the standing one's code

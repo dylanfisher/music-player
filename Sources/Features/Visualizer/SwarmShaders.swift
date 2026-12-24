@@ -5,11 +5,20 @@ import Choreography
 /// grid's excitation, rest and slime and the species' forces. Each is called only behind a
 /// uniform that is 0 when its effect is off, so an effect at weight 0 costs a branch.
 enum SwarmShaders {
-    /// A unit vector at random, from a seed.
+    /// Three numbers from a seed's one hash, since a hash is most of what a throw's draw costs
+    /// (ADR 0569), and a unit vector at random.
     static let direction = """
+        static float3 random3(uint seed) {
+            uint drawn = hash(seed);
+            return float3(float(drawn & 2047u) * (1.0 / 2048.0),
+                          float((drawn >> 11u) & 2047u) * (1.0 / 2048.0),
+                          float(drawn >> 22u) * (1.0 / 1024.0));
+        }
+
         static float3 randomDirection(uint seed) {
-            float z = random01(seed * 3u + 1u) * 2.0 - 1.0;
-            float angle = random01(seed * 3u + 2u) * 6.2831853;
+            uint drawn = hash(seed);
+            float z = float(drawn >> 16u) * (1.0 / 32768.0) - 1.0;
+            float angle = float(drawn & 65535u) * (6.2831853 / 65536.0);
             float r = sqrt(max(0.0, 1.0 - z * z));
             return float3(r * cos(angle), r * sin(angle), z);
         }

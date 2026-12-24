@@ -98,7 +98,7 @@ struct SnareThrow {
         // own number, most a little and a few far, and by a band through the body new to each
         // throw (ADR 0370; the release's too, ADR 0387).
         static float throwStrength(float3 p, uint identity, uint seed) {
-            float3 across = inBall(random01(seed + 1u), random01(seed + 2u), random01(seed + 3u));
+            float3 across = 2.0 * random3(seed + 1u) - 1.0;
             // A smoothed triangle wave, not a sine: with `sin` the light came out two units in
             // its last place apart on a kernel pinned to a form and on the rebuilt one, which
             // must agree to one (ADR 0363).
@@ -114,7 +114,7 @@ struct SnareThrow {
         // -1 to 1 on each axis, not `inBall`, whose `sin` and `cos` put the light on a kernel
         // pinned to a form and on the rebuilt one two units apart (ADR 0363, 0387).
         static float3 throwTurn(uint seed) {
-            return 2.0 * float3(random01(seed), random01(seed + 1u), random01(seed + 2u)) - 1.0;
+            return 2.0 * random3(seed) - 1.0;
         }
 
         // `throwStrength` about a mean of 1, its spread by `spread`: 1 for every particle at
@@ -138,7 +138,8 @@ struct SnareThrow {
                                  constant FlockUniforms &u) {
             if (u.snare.x == 0.0 && u.snare.y == 0.0) return 0.0;
             uint seed = identity * 41u + uint(u.snareWay.w) * 6007u;
-            float3 aside = inBall(random01(seed), random01(seed + 1u), random01(seed + 2u));
+            float3 drawn = random3(seed);
+            float3 aside = inBall(drawn.x, drawn.y, drawn.z);
             float3 way = u.snareAxis.w > 0.0
                 ? sprayWay(p, aside, u)
                 : u.snareWay.xyz + \(Self.aside) * aside

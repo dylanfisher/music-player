@@ -93,7 +93,8 @@ struct HatSparkle {
         // way of its own of up to unit length.
         static float3 hatJolt(uint identity, constant FlockUniforms &u) {
             uint seed = identity * 29u + uint(u.hat.y) * 7919u;
-            return u.hat.x * inBall(random01(seed + 1u), random01(seed + 2u), random01(seed + 3u));
+            float3 drawn = random3(seed + 1u);
+            return u.hat.x * inBall(drawn.x, drawn.y, drawn.z);
         }
 
         """

@@ -48,19 +48,22 @@ enum SwimmerShape {
                 int3 at = int3(base + c);
                 uint key = (uint(at.x) * 73856093u ^ uint(at.y) * 19349663u
                             ^ uint(at.z) * 83492791u) ^ seed;
-                float pick = random01(key + 1u);
-                float amount = 0.5 + 0.5 * random01(key + 3u);
-                float4 kind = float4(2.0 * random01(key + 2u) - 1.0, 0.0, 0.0, 0.0);
+                // Six numbers of ten bits from two hashes: eight corners a swimmer, so a hash
+                // a number was most of what a swimmer cost (ADR 0569).
+                uint drawn = hash(key + 1u);
+                float3 one = float3(drawn & 1023u, (drawn >> 10u) & 1023u, drawn >> 22u) / 1024.0;
+                uint more = hash(key + 2u);
+                float3 two = float3(more & 1023u, (more >> 10u) & 1023u, more >> 22u) / 1024.0;
+                float pick = one.x;
+                float amount = 0.5 + 0.5 * one.y;
+                float4 kind = float4(2.0 * one.z - 1.0, 0.0, 0.0, 0.0);
                 if (pick >= \(kinds.z)) kind.w = amount;
                 else if (pick >= \(kinds.y)) kind.z = amount;
                 else if (pick >= \(kinds.x)) {
-                    kind.y = amount * (random01(key + 4u) < 0.5 ? -1.0 : 1.0);
+                    kind.y = amount * ((drawn & \(1 << 20)u) != 0u ? -1.0 : 1.0);
                 }
-                float z = 2.0 * random01(key + 5u) - 1.0;
-                float turn = 6.2831853 * random01(key + 6u);
-                float3 axis = float3(sqrt(1.0 - z * z) * float2(cos(turn), sin(turn)), z);
                 shape.kind += w * kind;
-                shape.axis += w * axis;
+                shape.axis += w * normalize(2.0 * two - 0.999);
             }
             float a = length(shape.axis);
             shape.axis = a > 1e-4 ? shape.axis / a : float3(0.0, 0.0, 1.0);

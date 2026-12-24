@@ -15,14 +15,16 @@ import simd
     ]
 
     /// The shader's `hash` and `random01`.
-    static func random01(_ seed: UInt32) -> Float {
+    static func random01(_ seed: UInt32) -> Float { Float(hash(seed)) * (1.0 / 4_294_967_296.0) }
+
+    static func hash(_ seed: UInt32) -> UInt32 {
         var x = seed
         x ^= x >> 16
         x &*= 0x7feb_352d
         x ^= x >> 15
         x &*= 0x846c_a68b
         x ^= x >> 16
-        return Float(x) * (1.0 / 4_294_967_296.0)
+        return x
     }
 
     /// The shader's `shapeNumbers`: the R2 pair of the index in fixed point, then two hashes.

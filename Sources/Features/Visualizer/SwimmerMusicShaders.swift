@@ -48,39 +48,24 @@ enum SwimmerMusicShaders {
         };
 
         static SwimMusic swimMusicOf(float3 p, float3 v, uint identity, float top,
-                                     constant FlockUniforms &u, constant Orb *orbs,
-                                     constant Shock *shocks,
-                                     texture3d<float, access::sample> atlas) {
+                                     SwimAround round, constant FlockUniforms &u) {
             SwimMusic music = {float3(0.0), 0.0, 0.0};
             float m = u.swimMusic.x;
             if (m > 0.0) {
                 // The body's flow in place of the swimmers' own slow flow.
-                float3 flow = flowAt(p, u.motion.w, u.flock.y) * u.bounds.w;
+                float3 flow = round.flowing * u.bounds.w;
                 float3 own = flowAt(p, u.motion.w, u.swimFlock.z) * u.swimFlock.w;
                 music.a += m * u.steer.w * (flow - own);
                 // The body's circulation round the swimmer: its mean velocity a reach away on
                 // six sides, past the swimmer's own cell, by how much of the body is there.
-                float d = \(SwimmerJoin.reach) * u.reach.x;
-                float4 around = (densityAt(p + float3(d, 0.0, 0.0), atlas, u)
-                                 + densityAt(p - float3(d, 0.0, 0.0), atlas, u)
-                                 + densityAt(p + float3(0.0, d, 0.0), atlas, u)
-                                 + densityAt(p - float3(0.0, d, 0.0), atlas, u)
-                                 + densityAt(p + float3(0.0, 0.0, d), atlas, u)
-                                 + densityAt(p - float3(0.0, 0.0, d), atlas, u)) / 6.0;
+                float4 around = round.mean;
                 float body = saturate(around.a / max(\(near) * u.steer.z, 1e-4));
                 float3 mean = around.rgb / max(around.a, 1e-4);
                 music.a += m * \(carry) * body * (mean - v);
                 // The orbs' spin round their axes, the part of their force across the way out.
-                float3 spun = 0.0;
-                for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
-                    float3 offset = p - orbs[orb].center.xyz;
-                    float3 across = cross(orbs[orb].axis.xyz, offset / max(length(offset), 1e-6));
-                    spun += dot(orbAcceleration(p, orbs[orb], u), across)
-                        / max(dot(across, across), 1e-6) * across;
-                }
-                music.a += m * spun;
+                music.a += m * round.spun;
                 float asked = max(max(length(mean), length(flow)) - top, 0.0);
-                music.lift += m * (body * asked + \(spinSeconds) * length(spun));
+                music.lift += m * (body * asked + \(spinSeconds) * length(round.spun));
             }
             float drums = u.swimMusic.y;
             if (drums > 0.0) {
@@ -92,21 +77,12 @@ enum SwimmerMusicShaders {
                 float4 waved = wavePush(p, u);
                 float3 pushed = waved.xyz + u.kick.y * p + u.breath.x * p;
                 float lift = u.kick.w * waved.w + abs(u.kick.z) * length(p);
-                float shocked = 0.0;
-                pushed += rest * shockPush(p, identity, shocks, shocked);
-                if (u.release.x > 0.0) {
-                    float4 released = releaseThrow(p, identity, u);
-                    pushed += rest * released.xyz;
-                    lift += rest * released.w;
-                }
-                float2 place = hitPlaceOf(p, u);
-                if (u.swimFeel.w == 0.0) {
-                    float snared = 1.0 - \(SwimmerFeel.snare) * u.swimFeel.x;
-                    float4 swept = snareThrow(p, identity, place, u);
-                    pushed += snared * swept.xyz;
-                    lift += snared * u.snare.w * swept.w;
-                }
-                if (hatShare(identity, place.y, u) > 0.0) {
+                pushed += rest * (round.shock + round.released.xyz);
+                lift += rest * round.released.w;
+                float snared = 1.0 - \(SwimmerFeel.snare) * u.swimFeel.x;
+                pushed += snared * round.snared.xyz;
+                lift += snared * u.snare.w * round.snared.w;
+                if (hatShare(identity, round.place.y, u) > 0.0) {
                     pushed += hatJolt(identity, u);
                     lift += u.hat.w;
                 }
@@ -117,7 +93,7 @@ enum SwimmerMusicShaders {
                 lift += rest * \(burst) * u.kickThrow.y;
                 music.a += drums * own * edge * pushed;
                 music.lift += drums * own * edge * lift;
-                music.hit = drums * max(waveGlow(p, u), shocked);
+                music.hit = drums * max(waveGlow(p, u), round.shocked);
             }
             return music;
         }

@@ -15,6 +15,11 @@ import simd
         values.reduce(0, +) / Float(max(values.count, 1))
     }
 
+    /// Three numbers of ten bits from a hash, as `swimShapeAt` takes them.
+    static func tens(_ drawn: UInt32) -> SIMD3<Float> {
+        SIMD3(Float(drawn & 1023), Float((drawn >> 10) & 1023), Float(drawn >> 22)) / 1024
+    }
+
     /// The shader's `swimShapeAt` curl, -1 to 1, the axis it turns round and the ring, 0 to 1,
     /// at `p` for the play's `seed`.
     static func curl(
@@ -36,17 +41,16 @@ import simd
                 (UInt32(bitPattern: at.x) &* 73_856_093 ^ UInt32(bitPattern: at.y) &* 19_349_663
                     ^ UInt32(bitPattern: at.z) &* 83_492_791) ^ key0
             let w = w3.x * w3.y * w3.z
-            let z = 2 * FlockShapeTests.random01(key &+ 5) - 1
-            let turn = 2 * Float.pi * FlockShapeTests.random01(key &+ 6)
-            axis +=
-                w
-                * SIMD3(
-                    (1 - z * z).squareRoot() * cos(turn), (1 - z * z).squareRoot() * sin(turn), z)
-            let pick = FlockShapeTests.random01(key &+ 1)
-            let amount = 0.5 + 0.5 * FlockShapeTests.random01(key &+ 3)
+            let (one, two) = (
+                Self.tens(FlockShapeTests.hash(key &+ 1)),
+                Self.tens(FlockShapeTests.hash(key &+ 2))
+            )
+            axis += w * simd_normalize(2 * two - 0.999)
+            let pick = one.x
+            let amount = 0.5 + 0.5 * one.y
             if pick >= SwimmerShape.kinds.z { ring += w * amount }
             guard pick >= SwimmerShape.kinds.x, pick < SwimmerShape.kinds.y else { continue }
-            let way: Float = FlockShapeTests.random01(key &+ 4) < 0.5 ? -1 : 1
+            let way: Float = FlockShapeTests.hash(key &+ 1) & 1 << 20 != 0 ? -1 : 1
             curl += w * amount * way
         }
         return (curl, simd_normalize(axis), ring)

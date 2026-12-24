@@ -50,7 +50,9 @@ enum SwimmerShaders {
                              device float4 *positions, device float4 *velocities,
                              device half4 *lights,
                              texture3d<float, access::sample> atlas,
-                             texture3d<float, access::sample> field) {
+                             texture3d<float, access::sample> field,
+                             texture3d<float, access::sample> cellFlow,
+                             texture3d<float, access::sample> cellHit) {
             float3 p = stored.xyz;
             float dt = u.motion.x;
             float4 here = densityAt(p, atlas, u);
@@ -66,13 +68,15 @@ enum SwimmerShaders {
             float3 apart = (crowding < 0.0 ? u.swimFlock.x * crowding : 0.0) * gradient
                 / (density + 1.0);
             float3 steered = apart;
+            SwimAround around = swimAroundOf(p, identity, u, orbs, shocks, atlas, cellFlow,
+                                             cellHit);
             // The body's forces, a share of each, and the snare's throw of the swimmers
             // (ADR 0440); none at a coupling of 0, so the step is ADR 0433's to the bit.
             float lifted = 0.0;
             float felt = 0.0;
             float glow = 0.0;
             if (u.swimFeel.x > 0.0) {
-                SwimFelt body = swimFelt(p, identity, u, orbs, shocks);
+                SwimFelt body = swimFelt(p, identity, around, u);
                 float4 thrown = swimThrown(p, v, identity, u);
                 steered += body.a + thrown.xyz;
                 lifted = body.top + thrown.w;
@@ -82,14 +86,14 @@ enum SwimmerShaders {
             // Drawn onto the body's dense parts and carried by them (ADR 0464), each in a shape
             // of its own (ADR 0478); none at 0.
             if (u.swimJoin.x > 0.0) {
-                SwimJoined joined = swimJoined(p, v, u, atlas);
+                SwimJoined joined = swimJoined(p, v, around, u);
                 steered += joined.a - joined.give * apart + swimShaped(p, v, gradient, identity, u);
                 lifted += joined.top;
             }
             // The body's flow and spin and the drums' pushes (ADR 0497); none at 0.
             if (u.swimMusic.x > 0.0 || u.swimMusic.y > 0.0) {
-                SwimMusic music = swimMusicOf(p, v, identity, swimTopShare * u.softSpeed.z, u,
-                                              orbs, shocks, atlas);
+                SwimMusic music = swimMusicOf(p, v, identity, swimTopShare * u.softSpeed.z,
+                                              around, u);
                 steered += music.a;
                 lifted += music.lift;
                 felt = max(felt, music.hit);
@@ -151,6 +155,10 @@ enum SwimmerShaders {
                                   constant Shock *shocks [[buffer(6)]],
                                   texture3d<float, access::sample> atlas [[texture(0)]],
                                   texture3d<float, access::sample> field [[texture(1)]],
+                                  texture3d<float, access::sample> cellFlow
+                                      [[texture(\(CellForces.index))]],
+                                  texture3d<float, access::sample> cellHit
+                                      [[texture(\(CellForces.index + 3))]],
                                   const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                   const device uint *packed [[buffer(\(PackedFlock.index))]],
                                   uint at [[thread_position_in_grid]]) {
@@ -160,7 +168,7 @@ enum SwimmerShaders {
             // The packed steer never sees a swimmer, so its streak's start is written here.
             if (u.motion.x > 0.0) previous[id] = positions[id];
             swimStep(id, identity, positions[id], velocities[id].xyz, u, orbs, shocks,
-                     positions, velocities, lights, atlas, field);
+                     positions, velocities, lights, atlas, field, cellFlow, cellHit);
         }
 
         """
