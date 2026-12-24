@@ -127,7 +127,9 @@ package struct LeadLine {
     func course(durationSeconds: Double) -> Course? {
         let count = SoundLayers.secondCount(durationSeconds: durationSeconds)
         let values = (0..<count).map { second -> Float in
-            let near = max(0, second - Self.around)..<min(seconds.count, second + Self.around + 1)
+            // A track may last longer than was heard of it, and none of it may have been.
+            let near = (second - Self.around..<second + Self.around + 1)
+                .clamped(to: seconds.indices)
             guard !near.isEmpty else { return 0 }
             var heard = Second()
             for index in near { heard += seconds[index] }

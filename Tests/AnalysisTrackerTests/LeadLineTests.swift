@@ -125,4 +125,10 @@ import Testing
             Course.self, from: PropertyListEncoder().encode(lead))
         #expect(coded == lead)
     }
+
+    /// A track longer than what was heard of it has no line where none was heard. Fails if the
+    /// seconds past the last one heard are read.
+    @Test func aTrackLongerThanWasHeardHasNoLineAfter() {
+        #expect(LeadLine().course(durationSeconds: 60) == nil)
+    }
 }
