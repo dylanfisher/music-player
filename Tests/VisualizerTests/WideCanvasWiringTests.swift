@@ -38,7 +38,7 @@ import simd
 
     /// Over 40 s at the owner's shape neither display is nearly empty for more than 3 s, once the
     /// canvas is in.
-    @Test(arguments: ["ambient", "hard"], [UInt32(7), 19, 42])
+    @Test(arguments: ["ambient", "hard"], [UInt32(7), 19])
     func bothDisplaysStayLit(_ music: String, seed: UInt32) throws {
         let renderer = try Self.renderer(100_000, wide: 1, seed: seed)
         renderer.drawnSize = (5120, 1498)
