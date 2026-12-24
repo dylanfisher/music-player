@@ -1,7 +1,7 @@
 # 0540. Dense pockets of the flock go off in a chain
 
 - **Date:** 2026-12-23
-- **Status:** accepted; amended the same day, after the owner saw it live
+- **Status:** accepted; amended twice the same day, after the owner saw it live
 
 ## Context
 
@@ -32,12 +32,16 @@ reads nothing back.
 - The push eases a speed toward a target, as the cannon's does, since the steer cuts any speed
   over the flock's pace each step. For a flock steered by halves it is the mean of two steps'.
 
-**The director** (`DetonationCue`) starts a chain on three mapped fills in four, a roll's last bar,
-or, mapped or not, five drums in two beats, four in a breakbeat. A known end is the last blast;
-else 2 to 8 pockets go, fewer where the drums stop. The budget of answers sizes each, and the other drums' answers give way by
+**The drums heat the flock** (`DetonationCue`; amended 2026-12-23). A chain began on five drums in
+two beats or a mapped fill, and the owner, on "Love Alive" at 1:23, called it "too scripted ... it
+hsould emerge naturally when appropriate, and either be very subtle or not appear": it was a quiet
+build, whose drums were only the loudest so far. Now each hit adds heat by its strength, its
+loudness against the whole track and how the part suits it (a build 0.35, soft music down to
+0.55), which leaks away over two beats. A hit on a hot flock may set it off, by chance, and each
+blast may set off another, so one may go alone. A fill only adds heat, and may lend its end. The budget of answers sizes each, and the other drums' answers give way by
 up to 0.75. None starts in calm music, in a build, before a drop, within two bars of a burst or a
-comet, or while a takeover, a macro-event, a cannon or a split has the flock, and 6 to 14 bars pass
-between two not mapped. The flock settles for 4 s after the last. A burst ends a chain.
+comet, or while a takeover, a macro-event, a cannon or a split has the flock, and 3 to 16 bars pass
+between two. The flock settles for 4 s after the last. A burst ends a chain.
 
 **A phrase's comet is dropped during a chain.** Rule 3 has it on every phrase, but rule 8 allows no
 impact on top of another. A snare barrage keeps its comets, and no chain starts in one.

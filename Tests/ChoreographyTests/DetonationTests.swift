@@ -3,8 +3,8 @@ import Testing
 @testable import Analysis
 @testable import Choreography
 
-/// When the director sets off a chain of detonations (ADR 0540): on a run of drums as dense as a
-/// fill's or a breakbeat's, a pocket a hit, each chain its own course; never on a plain beat, over
+/// When the director sets off a chain of detonations (ADR 0540): by chance on drums as thick and
+/// loud as a fill's, a pocket a hit, each chain its own course; never on a plain beat, over
 /// or soon after a burst or a comet, before the last chain has settled, or at the lever's 0.
 @Suite(.largeStack) struct DetonationTests {
     static let fps = 60.0
@@ -36,8 +36,10 @@ import Testing
         var events: [Double] = []
     }
 
-    static func seen(runs: [Double], lever: Double = 1, seconds: Double = 60) -> Seen {
-        var director = Director(seed: 5)
+    static func seen(
+        runs: [Double], lever: Double = 1, seconds: Double = 60, seed: UInt32 = 5
+    ) -> Seen {
+        var director = Director(seed: seed)
         var base = TuningValues()
         base[.chainDetonation] = lever
         var seen = Seen()
@@ -57,22 +59,44 @@ import Testing
         return seen
     }
 
-    @Test func aRunOfDrumsSetsOffAPocketAHit() throws {
-        let runs = [30.0, 32.5, 50]
-        let seen = Self.seen(runs: runs)
-        print("detonations: \(seen)")
-        // The second run comes before the first has settled.
-        #expect(seen.starts.count == 2)
-        for (start, run) in zip(seen.starts, [30.0, 50]) {
-            #expect(start >= run && start < run + 2 * Self.beat)
-            #expect(seen.events.allSatisfy { start - $0 > 8 * Self.beat || $0 > start })
+    @Test func thickDrumsMaySetOffAChain() {
+        let runs = [30.0, 50]
+        var (starts, counts) = (0, Set<Int>())
+        for seed in UInt32(5)...8 {
+            let seen = Self.seen(runs: runs, seed: seed)
+            starts += seen.starts.count
+            for start in seen.starts {
+                #expect(runs.contains { start >= $0 && start < $0 + 4.1 * Self.beat })
+                #expect(seen.events.allSatisfy { start - $0 > 8 * Self.beat || $0 > start })
+                counts.insert(
+                    seen.blasts.filter { $0.seconds > start && $0.seconds < start + 9 }.count)
+            }
         }
-        let first = seen.blasts.filter { $0.seconds < 40 }
-        #expect(first.count >= Detonation.counts.lowerBound)
-        let last = try #require(first.last)
-        #expect(seen.events.allSatisfy { $0 < seen.starts[0] || $0 > last.seconds })
+        print("detonations: \(starts) of 8 runs, blasts \(counts)")
+        #expect((3...8).contains(starts) && counts.count > 1)
         #expect(Self.seen(runs: []).blasts.isEmpty)
         #expect(Self.seen(runs: runs, lever: 0).blasts.isEmpty)
+    }
+
+    /// A quiet run in a build on a soft track, as Love Alive's at 1:23 against its loudest, sets
+    /// nothing off, where the same drums loud in a hard track's main part mostly do.
+    @Test func quietDrumsInABuildSetNothingOff() {
+        func started(level: Float, fits: Float) -> Int {
+            (UInt32(1)...20).filter { seed in
+                var cue = DetonationCue()
+                return (0..<240).contains { frame in
+                    var drums = DrumReading.none
+                    if frame % 8 == 0 { (drums.snare, drums.snareConfidence) = (0.9, 0.5) }
+                    return cue.step(
+                        DetonationCue.Moment(
+                            drums: drums, level: level, loudest: 0.8, fits: fits, free: true,
+                            beat: 0.5, seed: seed, lever: 1), isRunning: false, dt: 1 / 60
+                    ).starts
+                }
+            }.count
+        }
+        #expect(started(level: 0.64, fits: DetonationCue.fits(.build, hardness: 0.17)) == 0)
+        #expect(started(level: 0.8, fits: DetonationCue.fits(.main, hardness: 0.8)) >= 15)
     }
 
     /// The seconds after its start and the radius of each blast of a chain by hand, with a drum
@@ -133,7 +157,7 @@ import Testing
         #expect(chain.force == 0)
     }
 
-    /// A mapped fill's chain ends on the beat after it, however many hits it has.
+    /// A mapped fill's chain that keeps its end ends on the beat after it, however many hits it has.
     @Test func aFillsLastBlastIsItsEnd() {
         let fill = DeepMap.Moment(kind: .fill, seconds: 10, endSeconds: 12, confidence: 1)
         var chains = 0
@@ -165,6 +189,6 @@ import Testing
                 #expect(abs(last - 12) < 0.02, "seed \(seed) at \(last)")
             }
         }
-        #expect((5...11).contains(chains), "\(chains) of 12 fills")
+        #expect((3...11).contains(chains), "\(chains) of 12 fills")
     }
 }

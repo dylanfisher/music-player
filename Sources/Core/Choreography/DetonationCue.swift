@@ -1,17 +1,24 @@
 import Analysis
 import Foundation
 
-/// When the director starts a chain of detonations and what sets each off (ADR 0540): a fill or
-/// the end of a roll the map has, whose end is the last blast, or with or without a map a dense
-/// run of drums, as a breakbeat's or a fill's nobody mapped. The drums' hits, never the hats',
-/// each blow a pocket. After a chain the drums go `rests` bars without another. Values in,
-/// values out.
+/// When a chain of detonations goes off and what sets each off (ADR 0540). The drums heat the
+/// flock, never the hats: each by its strength, how loud it is against the whole track and how
+/// well the part suits one (`fits`), and the heat leaks away over a few beats, so only drums that
+/// come thick and loud build it up. On each hit a hot flock may go off, by chance, and the hotter
+/// it is the further a blast is likely to spread. A fill or a roll the map has only helps, and may
+/// lend its end to the last blast. Values in, values out.
 struct DetonationCue {
-    /// The hits in the last `runBeats` beats that are a run, and in a section the map reads as a
-    /// breakbeat: four on the floor under a clap is two or three.
-    static let runBeats: Float = 2
-    static let runHits = 5
-    static let breakbeatHits = 4
+    /// What a whole hit heats the flock, the beats the heat leaks away over, and what a mapped fill
+    /// or a breakbeat adds. Four on the floor under a clap keeps it under `hot`'s start.
+    static let heats: Float = 0.13
+    static let coolBeats: Float = 2
+    static let fillHeat: Float = 0.2
+    static let breakbeatHeat: Float = 0.08
+    /// The heat a hit may set the flock off from, and at which it is as likely as it gets.
+    static let hot: ClosedRange<Float> = 0.4...0.9
+    static let chance: Float = 0.3
+    /// How likely a blast sets off another, cool and hot.
+    static let spreads: ClosedRange<Float> = 0.3...0.9
     /// A hit this soon after another is the same one, a kick with its snare.
     static let againSeconds: Float = 0.07
     /// How far under the track's loudest drums, on the level's dB scale, a hit is softest: 14 dB.
@@ -22,11 +29,17 @@ struct DetonationCue {
     /// second: 7 dB a minute.
     static let leastForce: Float = 0.3
     static let forgets: Float = 0.1 / 60
-    /// The chance a mapped fill is a chain, the bars of a roll before its end that are one, and
-    /// the bars from one chain to the next, drawn.
-    static let fillChance: Float = 0.75
+    /// The chance a chain in a mapped fill keeps its end, the bars of a roll before its end that
+    /// are one, and the bars from one chain to the next, drawn.
+    static let endChance: Float = 0.6
     static let rollBars: Double = 1
-    static let rests: ClosedRange<Float> = 6...14
+    static let rests: ClosedRange<Float> = 3...16
+    /// How far a build and an intro suit a chain, against any other part, and the softest music
+    /// against the hardest.
+    static let suitsBuild: Float = 0.35
+    static let suitsIntro: Float = 0.7
+    static let suitsSoft: Float = 0.55
+    static let hardness: ClosedRange<Float> = 0.2...0.6
     static let salt: UInt32 = 0x0540_C0E5
 
     /// What a step reads of the music.
@@ -34,6 +47,10 @@ struct DetonationCue {
         var drums: DrumReading
         /// How loud the music is (`LiveFeatures.level`).
         var level: Float = 1
+        /// How loud the whole track gets, by its map, 0 with none.
+        var loudest: Float = 0
+        /// How well the part suits a chain, 0 to 1 (`DetonationCue.fits`).
+        var fits: Float = 1
         /// The fills and rolls of the map, and where in it the music is, nil with none.
         var moments: [DeepMap.Moment] = []
         var position: Double?
@@ -54,9 +71,13 @@ struct DetonationCue {
         var ends = false
         /// The seconds to its known end.
         var left: Float?
+        /// How likely each blast is to set off another.
+        var spread: Float = 0
     }
 
-    private var ages: [Float] = []
+    /// Since the last hit, and how hot the flock is.
+    private var sinceHit = Float.infinity
+    private(set) var heat: Float = 0
     /// The loudest level a drum has been heard at, forgotten slowly.
     private var loudest: Float = 0
     private var rest: Float = 0
@@ -65,8 +86,14 @@ struct DetonationCue {
     private var end: Double?
     /// The seconds from the running chain's start to it.
     private var length: Double = 0
-    /// The last fill or roll drawn for, by its start, and whether it is a chain.
-    private var drawn: (start: Double, isChain: Bool)?
+
+    /// How well a part of `kind`, nil for none known, of a track this hard suits a chain.
+    static func fits(_ kind: SongSection.Kind?, hardness: Float) -> Float {
+        let part: Float = kind == .build ? suitsBuild : kind == .intro ? suitsIntro : 1
+        return part
+            * (suitsSoft
+                + (1 - suitsSoft) * TrackCharacter.smooth(hardness, Self.hardness))
+    }
 
     /// The end of the stretch at `position` that is a chain's: a whole fill, a roll's last bar.
     static func end(_ moments: [DeepMap.Moment], at position: Double, beat: Float)
@@ -90,13 +117,15 @@ struct DetonationCue {
         guard dt > 0, moment.lever > 0 else { return call }
         rest = max(rest - dt, 0)
         loudest = max(loudest - Self.forgets * dt, 0)
-        for index in ages.indices { ages[index] += dt }
-        ages.removeAll { $0 > Self.runBeats * moment.beat }
+        sinceHit += dt
+        heat *= exp(-dt / (Self.coolBeats * moment.beat))
         let size = Self.hit(moment.drums)
-        if size > 0, ages.last.map({ $0 >= Self.againSeconds }) ?? true {
-            loudest = max(loudest, moment.level)
-            call.hit = (0.35 + 0.65 * size) * force(moment.level)
-            ages.append(0)
+        if size > 0, sinceHit >= Self.againSeconds {
+            loudest = max(loudest, moment.level, moment.loudest)
+            call.hit =
+                (0.35 + 0.65 * size) * force(moment.level) * (0.35 + 0.65 * moment.fits)
+            heat += Self.heats * call.hit
+            sinceHit = 0
         }
         if isRunning {
             if let end {
@@ -114,27 +143,28 @@ struct DetonationCue {
         let fill = moment.position.flatMap {
             Self.end(moment.moments, at: $0, beat: moment.beat)
         }
-        if let fill, let position = moment.position {
-            if drawn?.start != fill.start {
-                drawn = (fill.start, random.next() < Self.fillChance)
-            }
-            // A fill nearly over has no room for a chain.
-            if drawn?.isChain == true, fill.end - position >= Double(moment.beat) {
-                (call.starts, call.hasEnd, end) = (true, true, fill.end)
-                length = fill.end - position
-                call.left = Float(length)
-            }
-        } else if rest <= 0,
-            ages.count >= (moment.isBreakbeat ? Self.breakbeatHits : Self.runHits)
+        let hotter =
+            heat + (fill == nil ? 0 : Self.fillHeat * moment.fits)
+            + (moment.isBreakbeat ? Self.breakbeatHeat * moment.fits : 0)
+        let hot = TrackCharacter.smooth(hotter, Self.hot)
+        guard rest <= 0, random.next() < Self.chance * hot else { return call }
+        call.starts = true
+        call.spread =
+            Self.spreads.lowerBound
+            + (Self.spreads.upperBound - Self.spreads.lowerBound) * hot
+        // A fill nearly over has no room for a chain to its end.
+        if let fill, let position = moment.position,
+            fill.end - position >= Double(moment.beat), random.next() < Self.endChance
         {
-            call.starts = true
+            (call.hasEnd, end) = (true, fill.end)
+            length = fill.end - position
+            call.left = Float(length)
         }
-        if call.starts {
-            let bars =
-                Self.rests.lowerBound
-                + (Self.rests.upperBound - Self.rests.lowerBound) * random.next()
-            rest = bars * Float(Director.barBeats) * moment.beat / max(min(moment.lever, 1), 0.1)
-        }
+        heat = 0
+        let bars =
+            Self.rests.lowerBound
+            + (Self.rests.upperBound - Self.rests.lowerBound) * random.next()
+        rest = bars * Float(Director.barBeats) * moment.beat / max(min(moment.lever, 1), 0.1)
         return call
     }
 
@@ -194,20 +224,27 @@ extension Director {
             && max(direction.cannon.amount, direction.cellSplit.amount) < 0.2
         let feel = position.flatMap { at in plan?.map.deep.flatMap { RhythmAnswer.feel($0, at: at) }
         }
+        let kind = position.flatMap { at in
+            plan.flatMap {
+                $0.map.sections.isEmpty ? nil : $0.map.sections[$0.map.section(at: at)].kind
+            }
+        }
         let call = detonationCue.step(
             DetonationCue.Moment(
                 drums: features.isTapped ? features.drums : .none, level: features.level,
+                loudest: plan?.loudest ?? 0,
+                fits: DetonationCue.fits(kind, hardness: character.traits.hardness),
                 moments: plan?.map.deep?.moments ?? [], position: position,
                 isBreakbeat: feel?.rhythm == .breakbeat, free: free, beat: beat,
                 seed: trackSeed, lever: lever),
             isRunning: detonation.isRunning, dt: dt)
         if call.starts {
-            note(call.hasEnd ? "detonations through the fill" : "detonations on a run of drums")
+            note(call.hasEnd ? "detonations through the fill" : "detonations off the drums")
         }
         let share = max(answerBudget.share(.tomClap), answerBudget.share(.snare))
         detonation.step(
             starts: call.starts, hasEnd: call.hasEnd, hit: call.hit * share, ends: call.ends,
-            left: call.left, seed: trackSeed, beat: beat, lever: lever, dt: dt)
+            left: call.left, spread: call.spread, seed: trackSeed, beat: beat, lever: lever, dt: dt)
         direction.detonation = detonation.frame
         guard detonation.frame.amount > 0 else { return }
         let open = 1 - Detonation.held * detonation.frame.amount

@@ -15,7 +15,7 @@ package struct Detonation {
     /// GPU keeps, enough that a new find never takes one still read.
     package static let most = 8
     package static let places = 16
-    /// The pockets of a chain with no known end.
+    /// The pockets of a chain by hand. The drums' own goes on by chance, and may be one alone.
     static let counts: ClosedRange<Int> = 2...most
     /// How long a pocket takes to gather whole, and the least it has gathered when a hit may
     /// blow it, in seconds; a hit sooner is the same blast's.
@@ -158,11 +158,15 @@ package struct Detonation {
 
     /// Starts a chain of the track's `seed`, of as many pockets as come before its known end, or
     /// drawn with none. Nothing while one is busy.
-    private mutating func begin(seed: UInt32, hasEnd: Bool) {
+    private mutating func begin(seed: UInt32, hasEnd: Bool, spread: Float? = nil) {
         guard !isBusy else { return }
         chains &+= 1
         random = SeededRandom(seed: seed ^ Self.salt ^ (chains &* 0x9E37_79B9))
-        let drawn = Self.counts.lowerBound + Int(random.next() * Float(Self.counts.count))
+        var drawn = Self.counts.lowerBound + Int(random.next() * Float(Self.counts.count))
+        if let spread {
+            drawn = 1
+            while drawn < Self.most, random.next() < spread { drawn += 1 }
+        }
         count = hasEnd ? nil : drawn
         course = Course.draw(&random, hasEnd: hasEnd)
         gap = Self.handGaps[0]
@@ -189,11 +193,12 @@ package struct Detonation {
     }
 
     /// Steps `dt` at Chain Detonation `lever`: `starts` starts a chain, whose end is known if
-    /// `hasEnd`, `left` seconds on; a `hit` of 0 to 1 blows the pocket gathered, and `ends` the
+    /// `hasEnd`, `left` seconds on, and each blast of which sets off another by the chance `spread`
+    /// where it isn't; a `hit` of 0 to 1 blows the pocket gathered, and `ends` the
     /// last. By hand the drums' hits blow them too, or `handGaps` where none is heard.
     package mutating func step(
         starts: Bool = false, hasEnd: Bool = false, hit: Float, ends: Bool = false,
-        left: Float? = nil, seed: UInt32, beat: Float, lever: Float, dt: Float
+        left: Float? = nil, spread: Float = 0.8, seed: UInt32, beat: Float, lever: Float, dt: Float
     ) {
         guard lever > 0 else {
             if frame != Frame() || isRunning || asked { self = Self() }
@@ -209,7 +214,7 @@ package struct Detonation {
         frame.pockets.removeAll {
             $0.force.isNone && $0.before.isNone && !(runs && $0.since == nil)
         }
-        if starts { begin(seed: seed, hasEnd: hasEnd) }
+        if starts { begin(seed: seed, hasEnd: hasEnd, spread: spread) }
         if asked {
             asked = false
             if !isBusy {

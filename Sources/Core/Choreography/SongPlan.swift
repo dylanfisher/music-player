@@ -156,6 +156,8 @@ package struct SongPlan {
     let beat: TrackBeat
     /// The steady cycle of a track with no beat (`SongCycle`, ADR 0545), nil with none.
     let cycle: SongCycle?
+    /// How loud the track gets: the level only a twentieth of it is over.
+    let loudest: Float
     /// The deep map's phrases, where its bars are sure, one for each span on a track of spans;
     /// empty where the director counts its own (`phrases(at:)`).
     let everyPhrases: [Phrases]
@@ -222,6 +224,8 @@ package struct SongPlan {
         self.beat = beat
         everyPhrases = Phrases.every(of: beat)
         cycle = beat.isKnown ? nil : SongCycle.find(in: map)
+        let levels = (0..<map.frameCount).map { map.frame($0).level }.sorted()
+        loudest = levels.isEmpty ? 0 : levels[levels.count * 19 / 20]
         let grid = beat.grid
         reading = TrackReading(map: map, families: families)
         dropLed = Self.leadsWithDrops(families: families, reading: reading)
