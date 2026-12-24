@@ -57,8 +57,12 @@ import simd
         (caught.amount, caught.least, caught.movers) = (0.9, 0.1, 0.2)
         var spin = MomentumFrame()
         (spin.spin, spin.before, spin.slip, spin.seed) = (1.2, 1.2, 0.6, 5)
-        made.directing = { [bass, spin, caught] direction in
+        var sound = SwellSoundFrame()
+        (sound.rock, sound.rocked, sound.rate, sound.phase) = (0.8, 0.8, 2.4, 1)
+        (sound.stir, sound.stirred, sound.fine, sound.seed) = (0.8, 0.8, 0.5, 7)
+        made.directing = { [bass, spin, caught, sound] direction in
             direction.momentum = spin
+            direction.swellSound = sound
             direction.detonation = chain
             direction.dropAct = act
             direction.bassNotes = bass

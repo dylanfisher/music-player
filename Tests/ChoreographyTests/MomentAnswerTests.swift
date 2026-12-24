@@ -36,6 +36,8 @@ import Testing
         base[.answerBudget] = 0
         // The spin a flock keeps would carry an answer's kicks past its time (ADR 0546).
         base[.momentum] = 0
+        // And the sound's own rocking (ADR 0550).
+        (base[.swellStir], base[.wobbleRock]) = (0, 0)
         let fps = 20.0
         var director = DirectorPhraseTests.director(map, at: 4, base: base)
         return (1...Int(15 * fps)).map { index in

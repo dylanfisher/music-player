@@ -64,6 +64,8 @@ import Testing
         (base[.catchRelease], base[.quietRest]) = (0, 0)
         // Nor is how loud a part is against its intensity (ADR 0555).
         base[.fierceParts] = 0
+        // And what a swell sounds like (ADR 0550).
+        (base[.swellStir], base[.wobbleRock]) = (0, 0)
         var director = Director()
         director.startTrack(nil, seed: 3)
         director.useMap(map)

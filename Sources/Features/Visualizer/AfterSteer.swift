@@ -454,7 +454,9 @@ extension FlockRenderer {
         if u.flash.y > 0 { passes.insert(.flash) }
         if HardFormShaders.runs(direction?.hardForms) { passes.insert(.hardForms) }
         if DetonationShaders.runs(detonation) { passes.insert(.detonation) }
-        if DropActShaders.runs(direction?.dropAct) || MomentumShaders.runs(direction?.momentum) {
+        if DropActShaders.runs(direction?.dropAct) || MomentumShaders.runs(direction?.momentum)
+            || SwellSoundShaders.runs(direction?.swellSound)
+        {
             passes.insert(.dropAct)
         }
         if BassNoteShaders.runs(direction?.bassNotes) { passes.insert(.bass) }
@@ -525,7 +527,8 @@ extension FlockRenderer {
         if passes.contains(.dropAct), let frame = direction?.dropAct {
             bind(
                 dropActView.lanes(
-                    frame, spin: direction?.momentum, steering, facing: pose?.camera.facing),
+                    frame, spin: direction?.momentum, sound: direction?.swellSound, steering,
+                    facing: pose?.camera.facing),
                 DropActShaders.index)
         }
         if passes.contains(.bass), let frame = direction?.bassNotes, let pose {

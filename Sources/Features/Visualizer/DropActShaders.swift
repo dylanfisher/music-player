@@ -17,12 +17,13 @@ enum DropActShaders {
     }
 
     static let source =
-        MomentumShaders.source + """
+        MomentumShaders.source + SwellSoundShaders.source + """
             // A step of a drop's act on particle `identity`, at the place the steer moved it to.
             static void dropActed(thread float3 &place, thread float3 &v, uint identity,
                                   constant FlockUniforms &u, constant float4 *act) {
                 float dt = u.motion.x;
                 spunRound(place, v, identity, u, act[2]);
+                swellMoved(place, v, identity, u, act + 3);
                 if (dt <= 0.0 || act[0].w <= 0.0) return;
                 float reach = max(u.reach.x, 1e-3);
                 float3 line = act[0].xyz;
@@ -85,11 +86,11 @@ struct DropActView {
     private var way = SIMD3<Float>(1, 0, 0)
 
     /// The pass's lanes for `frame`, the act's line and how hard it holds, then its kind and its
-    /// seed, then the flock's `spin`. For the half of the flock that `u` steers over two steps, the hold is the mean of
-    /// theirs. `facing` is the camera's right, up and back.
+    /// seed, then the flock's `spin` and the swell's `sound`. For the half of the flock that `u`
+    /// steers over two steps, the hold is the mean of theirs. `facing` is the camera's right, up and back.
     mutating func lanes(
-        _ frame: DropActs.Frame, spin: MomentumFrame? = nil, _ u: FlockUniforms,
-        facing: simd_float3x3?
+        _ frame: DropActs.Frame, spin: MomentumFrame? = nil, sound: SwellSoundFrame? = nil,
+        _ u: FlockUniforms, facing: simd_float3x3?
     ) -> [SIMD4<Float>] {
         if frame.seed != seed {
             (seed, way) = (frame.seed, facing.map { $0 * frame.way } ?? frame.way)
@@ -97,6 +98,6 @@ struct DropActView {
         let earlier = u.motion.x > 0 ? u.dense.z / u.motion.x : 0
         let amount = frame.amount + (frame.before - frame.amount) * earlier
         return [SIMD4(way, amount), SIMD4(Float(frame.act.rawValue), frame.seed, 0, 0)]
-            + MomentumShaders.lanes(spin, u)
+            + MomentumShaders.lanes(spin, u) + SwellSoundShaders.lanes(sound, u)
     }
 }

@@ -142,6 +142,8 @@ struct DropMoves {
     var acts = DropActs()
     /// The spin the flock keeps from what hits it (ADR 0546).
     var momentum = Momentum()
+    /// What the swell sounds like (ADR 0550).
+    var sound = SwellSound()
     /// What one does to it in place of an act (ADR 0546).
     var verbs = DropVerbs()
     /// How far answers wait for the turn of the track's cycle (ADR 0545).
@@ -177,6 +179,7 @@ struct DropMoves {
         turns = TurnHold()
         verbs.startTrack()
         momentum.startTrack(seed: self.seed)
+        sound.startTrack(seed: self.seed)
         sought()
     }
 

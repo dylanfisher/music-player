@@ -187,6 +187,13 @@ extension Tune {
         case .fierceParts:
             "How far a loud part that lost its bass, or whose fast guitar the onsets miss, counts as "
                 + "intense and not as a rest. Calm tracks aren't touched. 0 for none."
+        case .swellStir:
+            "How hard the noise of a swell stirs the flock as it plays. The faster its pitch moves, the "
+                + "finer and quicker the eddies. 0 for none."
+        case .wobbleRock:
+            "How far a slow wobble in the sound, of one to six a second and not the beat's own, rocks the "
+                + "shape: each part its own way and out of step, dying away as the sound does. "
+                + "0 for none."
         case .turnHold:
             "On a track with no beat whose swells keep to a steady four-bar cycle, how likely a big "
                 + "answer off the turn is to stay small and leave its force for the one on it, the flock "

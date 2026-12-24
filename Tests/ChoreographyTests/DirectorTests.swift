@@ -286,8 +286,9 @@ import Testing
         // and Hard Forms' (ADR 0514), Ikebana's (ADR 0523), Chain Detonation's (ADR 0540),
         // Drops Act on Look's (ADR 0543), Bass Notes' (ADR 0542), Spheres' (ADR 0544), Wait for
         // the Turn's (ADR 0545), Momentum's (ADR 0546), Catch and Release's (ADR 0547) and Settle
-        // in Quiet's (ADR 0548).
-        #expect(moved.count == 75 + ParameterOrchestrator.specs.count)
+        // in Quiet's (ADR 0548), and Swell Stirring's and Wobble
+        // Rocking's (ADR 0550).
+        #expect(moved.count == 77 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -339,7 +340,7 @@ import Testing
             // and hard forms start now and then (ADR 0514). A composition is at most three looks
             // in ten (ADR 0523).
             // They have a beat, so no cycle's turn to wait for (ADR 0545), and a look may not turn
-            // (ADR 0546).
+            // (ADR 0546). Nor has one a slow wobble or a swell of noise (ADR 0550).
             // These maps have no course of the distortion (ADR 0512).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
@@ -359,6 +360,7 @@ import Testing
                 && tune != .turnHold && tune != .fierceParts && tune != .dropVerbs
                 && tune != .momentum
                 && tune != .catchRelease && tune != .quietRest
+                && tune != .swellStir && tune != .wobbleRock
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

@@ -180,6 +180,8 @@ import Testing
         (base[.catchRelease], base[.quietRest]) = (0, 0)
         // Nor is how loud a part is against its intensity (ADR 0555).
         base[.fierceParts] = 0
+        // And what a swell sounds like (ADR 0550).
+        (base[.swellStir], base[.wobbleRock]) = (0, 0)
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {
