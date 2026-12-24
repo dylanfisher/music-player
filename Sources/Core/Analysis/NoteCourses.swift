@@ -2,7 +2,7 @@ import Foundation
 
 /// What the map's pass keeps of the melody's and the sweep's trackers for their courses (ADR
 /// 0507): the melody's register, the bass's pitch and how far the filter sweeps, each a mean a
-/// second over the readings that are sure. A second with too few is absent, since a wrong pitch
+/// second over the readings that are sure, and where one line leads (`LeadLine`, ADR 0557). A second with too few is absent, since a wrong pitch
 /// is worse than none.
 package struct NoteCourses {
     /// The keys the register's 0 and 1 stand for: the five octaves the melody is read over.
@@ -50,6 +50,7 @@ package struct NoteCourses {
     private var bass = Sure()
     private var sweep = Sure()
     private var lastBassHz: Float = 0
+    private var line = LeadLine()
 
     /// Where `key`, a MIDI number, is on the register's scale, 0 to 1.
     package static func register(ofKey key: Float) -> Float {
@@ -68,6 +69,7 @@ package struct NoteCourses {
         register.add(
             Self.register(ofKey: melody.key),
             weight: melody.confidence >= Self.sureMelody ? melody.confidence : 0, at: seconds)
+        line.add(melody, at: seconds)
         let steady =
             swept.bassHz > 0 && lastBassHz > 0
             && abs(log2(swept.bassHz / lastBassHz)) <= Self.steadyOctaves
@@ -84,5 +86,6 @@ package struct NoteCourses {
             least: Self.leastMelody, durationSeconds: durationSeconds)
         deep.bassPitch = bass.course(least: Self.leastBass, durationSeconds: durationSeconds)
         deep.sweep = sweep.course(least: Self.leastSweep, durationSeconds: durationSeconds)
+        deep.lead = line.course(durationSeconds: durationSeconds)
     }
 }

@@ -82,12 +82,15 @@ package struct DeepMap: Sendable, Equatable, Codable {
     package var sweep: Course?
     /// How distorted the sound is (`DistortionReader`, ADR 0512); nil where all is silent.
     package var distortion: Course?
+    /// How far one melodic line leads (`LeadLine`, ADR 0557), present where it does for whole
+    /// phrases; nil where none does.
+    package var lead: Course?
 
     /// Every course the map has.
     private var courses: [Course] {
         [
             acid, hats, kick, snare, tomClap, breaks, reverb, register, bassPitch, sweep,
-            distortion,
+            distortion, lead,
         ].compactMap { $0 }
     }
 
@@ -115,7 +118,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         case grain, grainConfidence, moments, loudnessRangeDB, arc, arcConfidence, peakSeconds
         case units, surprise, head, tail
         case drops, acid, hats, kick, snare, tomClap, breaks, mids, highs, reverb
-        case register, bassPitch, sweep, distortion
+        case register, bassPitch, sweep, distortion, lead
     }
 
     init(
@@ -197,6 +200,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         bassPitch = try container.decodeIfPresent(Course.self, forKey: .bassPitch)
         sweep = try container.decodeIfPresent(Course.self, forKey: .sweep)
         distortion = try container.decodeIfPresent(Course.self, forKey: .distortion)
+        lead = try container.decodeIfPresent(Course.self, forKey: .lead)
         let unit: ClosedRange<Float> = 0...1
         guard chordChangesPerBar.isFinite, chordChangesPerBar >= 0,
             [

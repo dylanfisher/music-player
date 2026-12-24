@@ -8,6 +8,13 @@ package struct MelodyReading: Sendable, Equatable {
     /// continuity. Published melody trackers get 65 to 75% of frames right on mostly sung
     /// melodies and fewer on instruments, so a reader leads with it only when confident.
     package var confidence: Float
+    /// The contour's share of all the hop's salience, which says how far it stands over the
+    /// rest; 0 with none, and where only a key was written.
+    var share: Float = 0
+
+    package init(key: Float, confidence: Float) {
+        (self.key, self.confidence) = (key, confidence)
+    }
 
     package static let none = MelodyReading(key: 0, confidence: 0)
 
@@ -132,17 +139,19 @@ struct MelodyTracker {
         continuity = continuity * continuityKeep + (held ? 1 - continuityKeep : 0)
         guard let lead, heard, total > 0 else { return .none }
         let contour = contours[lead]
-        let share = smoothstep(
-            Self.share.lowerBound, Self.share.upperBound, peakValues[contour.peak] / total)
+        let raw = peakValues[contour.peak] / total
+        let share = smoothstep(Self.share.lowerBound, Self.share.upperBound, raw)
         // How much of the salience there is new: a held chord's beating lifts its residual a
         // little over its mean, which a note just struck stands far over.
         let bin = min(max(Int(contour.bin.rounded()), 0), Self.binCount - 1)
         let fresh = smoothstep(
             Self.fresh.lowerBound, Self.fresh.upperBound,
             values[bin] > 0 ? residual[bin] / values[bin] : 0)
-        return MelodyReading(
+        var reading = MelodyReading(
             key: Self.lowestKey + contour.bin / 10,
             confidence: share * fresh * contour.motion * continuity)
+        reading.share = raw
+        return reading
     }
 
     /// The strongest few local maxima of the residual salience, placed by a parabola.
