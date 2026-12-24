@@ -77,7 +77,7 @@ struct ImpactPicks {
     static let spends: ClosedRange<Float> = 0.12...0.5
     /// How far off the middle an impact on a part is, and how much of the body it takes.
     static let places: ClosedRange<Float> = 0.45...0.8
-    static let spans: ClosedRange<Float> = 0.3...0.6
+    static let spans: ClosedRange<Float> = 0.5...0.85
     /// The size from which one of a run may break the body up into the next look, and its chance.
     static let breaksFrom: Float = 0.6
     static let breaks: Float = 0.35
@@ -240,9 +240,10 @@ extension Director {
     }
 
     /// Now and then a large one of a run on the whole body breaks it up into the next look, which
-    /// mingles in over bars.
+    /// mingles in over bars. Never a comet, which would cross the new look before it counts.
     mutating func breakUp(_ call: ImpactPicks.Call, loose: Float, base: TuningValues) {
-        guard call.aside == nil, call.size >= ImpactPicks.breaksFrom, loose > 0.15, !holdsLook,
+        guard call.kind != .comet, call.aside == nil, call.size >= ImpactPicks.breaksFrom,
+            loose > 0.15, !holdsLook,
             looks.mingle == nil, clock.beats - lookBeat >= Self.barBeats * 4,
             impacts.picks.breaksUp()
         else { return }

@@ -55,7 +55,7 @@ struct SlamStrips {
         case .slam: made.fire(.slam)
         case .slamPart:
             made.director.impacts.slam(
-                0.5, aside: ImpactPicks.Aside(place: place, span: 0.45), seed: seed)
+                0.5, aside: ImpactPicks.Aside(place: place, span: 0.7), seed: seed)
         case .comet: made.fire(.comet)
         case .cometPart:
             var aside = CometAside()

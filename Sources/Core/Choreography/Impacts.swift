@@ -340,10 +340,12 @@ extension Director {
         } else if let heard {
             var moment = impactMoment(direction, at: position, sharp: heard.sharp, base)
             moment.least = heard.size * max(0.6 + 0.4 * impacts.picks.grown, heard.sharp)
+            // A comet would hide a look that hasn't had its beats yet.
+            if holdsLook { moment.open[.comet] = 0 }
             if let call = impacts.picks.pick(moment) {
                 run(call, why: heard.why, into: &direction)
             }
-        } else if began, isHard, settled, direction.comet == 0, !impacts.isRunning,
+        } else if began, isHard, settled, !holdsLook, direction.comet == 0, !impacts.isRunning,
             toDrop > Impacts.settleSeconds, impacts.sinceLast >= Impacts.runBars * bar,
             sinceComet >= Impacts.runBars * bar, sinceBurst >= clear,
             hasFreeFlock(direction, clear: 0),

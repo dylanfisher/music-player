@@ -27,7 +27,7 @@ middle on a narrower way, a slam is the same one scaled about its place.
 beat may let some go, seldom. Each impact, whatever set it off, spends charge and loosens the
 flock for a few bars, in which another is far likelier. So a run dies away when the charge does; its
 length, gaps and kinds are nowhere set. A barrage of snares or a burst uses the charge up too. A
-large one late in a run may break the body up into the next look, mingled in over bars.
+large one late in a run, but a comet, may break the body up into the next look, mingled in over bars.
 
 **What holds as before.** None starts over another, a burst, a takeover or a drop's act, in a build or
 in calm music. The snare's barrage keeps its comets and an unclump its own. With the Slam and Chain

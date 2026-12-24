@@ -49,6 +49,7 @@ package struct Slam: Equatable, Sendable {
     static let sticking: ClosedRange<Float> = 0.35...0.8
     static let peeling: ClosedRange<Float> = 0.7...1.5
     static let leastSize: Float = 0.35
+    static let partSize: Float = 0.9
     /// The least the surface leans out of the picture's plane, and the most: seen edge on it would
     /// show as a line.
     static let leans: ClosedRange<Float> = 0.3...0.62
@@ -85,7 +86,8 @@ package struct Slam: Equatable, Sendable {
             if simd_length(along) > 0.2 { frame.way = simd_normalize(along) }
         }
         frame.peelWay = 2 * .pi * random.next()
-        frame.size = min(max(size, Self.leastSize), 1)
+        // A part's is small by its span: at a small force too, it didn't show.
+        frame.size = min(max(size, aside == nil ? Self.leastSize : Self.partSize), 1)
         frame.depth = drawn(Self.depths)
         frame.sticks = drawn(Self.sticking) * (0.6 + 0.4 * frame.size)
         frame.peels = drawn(Self.peeling)
