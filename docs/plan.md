@@ -2898,6 +2898,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
        time, at 60 Hz too. At 2M, mean / p95: hard 7.3 / 8.7 to 5.4 / 6.6 at 120 Hz and 10.5 / 12.0
        to 7.0 / 7.7 at 60; calm 5.6 to 4.8. Left: drawing, 2.2 to 2.6 of what remains; the passes
        after the steer reading their fields from a grid; the first use of a lean kernel.
+    14. Built, 2026-12-24 (ADR 0564, ADR 0565): each line listed in its tiles in one pass, dark
+       tiles skipped, slow trails by turns, forces slower between hits, close sprites as spots.
+       At 2M and 120 Hz, mean / p95: hard 5.4 / 6.2 to 4.5 / 5.3, calm 4.8 / 5.1 to 3.5 / 3.9,
+       zoom 6.5 / 7.0 to 5.4 / 5.9. The worst frames of the tests are lean kernels compiled on
+       the spot, for which the app doesn't wait. Tried and dropped: the counts cleared in a pass
+       of their own, longer chunks of a spot's streak. Left: the after-steer passes on hard
+       music, 1.0, spread evenly over them; the steer, 1.1; the crowded tiles split between
+       threadgroups, 0.1 to 0.2; two entries a sprite in close views.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

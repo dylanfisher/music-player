@@ -5,8 +5,9 @@ private let logger = moduleLogger()
 
 /// Lines drawn in compute, tile by tile, on Apple GPUs (ADR 0251): worked out once a line and
 /// listed in the scene's tiles at once, each tile with the room its last frame's lines ask for
-/// (ADR 0564), then added up a tile at a time in threadgroup memory. The particles' lines go into `scene`, which the last pass reads in place of the drawn lines;
-/// the slow trails' segments into the trails' counts, faded and added to in place.
+/// (ADR 0564), then added up a tile at a time in threadgroup memory. The particles' lines go
+/// into `scene`, which the last pass reads in place of the drawn lines; the slow trails'
+/// segments into the trails' counts, faded and added to in place.
 final class LineTiles {
     /// What the lines are: the particles' streaks, or the slow trails' segments.
     enum Kind {
@@ -23,6 +24,10 @@ final class LineTiles {
     static let spriteChunk = 8
     /// The threads of the one threadgroup that scans the tiles' counts.
     static let scanThreads = 256
+    /// The sprites' radius `tileSpots` spreads light to, the takeover's by default; any other is
+    /// drawn pixel by pixel. And the fewest particles it draws: a smaller flock has the time.
+    static let spotRadius: Float = 2.2
+    var leastSpots = 1_000_000
     /// A listed line as the shaders' `TileEntry` holds it, and as `SpilledEntry` does.
     static let entryBytes = 16
     static let spilledBytes = 24
@@ -52,6 +57,7 @@ final class LineTiles {
     private let linePipeline: MTLComputePipelineState
     private let scanPipeline: MTLComputePipelineState
     private let rasterPipeline: MTLComputePipelineState
+    private let spotsPipeline: MTLComputePipelineState?
     private let aroundPipeline: MTLComputePipelineState?
     private var list: MTLBuffer
     /// The entries whose tile had no room for them, and which it was.
@@ -103,6 +109,7 @@ final class LineTiles {
         let line: MTLComputePipelineState
         let scan: MTLComputePipelineState
         let raster: MTLComputePipelineState
+        let spots: MTLComputePipelineState?
         let around: MTLComputePipelineState?
 
         init(device: MTLDevice, library: MTLLibrary, kind: Kind) throws {
@@ -113,6 +120,7 @@ final class LineTiles {
             line = try pipeline(kind == .particles ? "tileLines" : "trailLines")
             scan = try pipeline("tileScan")
             raster = try pipeline(kind == .particles ? "tileRaster" : "trailRaster")
+            spots = kind == .particles ? try pipeline("tileSpots") : nil
             around = kind == .particles ? try pipeline("lookAround") : nil
         }
     }
@@ -123,6 +131,7 @@ final class LineTiles {
     struct Accented: @unchecked Sendable {
         let line: MTLComputePipelineState
         let raster: MTLComputePipelineState
+        let spots: MTLComputePipelineState
         let around: MTLComputePipelineState
 
         init(device: MTLDevice, library: MTLLibrary) throws {
@@ -130,6 +139,8 @@ final class LineTiles {
                 function: FlockRenderer.function("tileLines", in: library))
             raster = try device.makeComputePipelineState(
                 function: FlockRenderer.function("tileRaster", in: library))
+            spots = try device.makeComputePipelineState(
+                function: FlockRenderer.function("tileSpots", in: library))
             around = try device.makeComputePipelineState(
                 function: FlockRenderer.function("lookAround", in: library))
         }
@@ -148,6 +159,7 @@ final class LineTiles {
         linePipeline = pipelines.line
         scanPipeline = pipelines.scan
         rasterPipeline = pipelines.raster
+        spotsPipeline = pipelines.spots
         aroundPipeline = pipelines.around
         guard let total = Self.total(device),
             let again = device.makeBuffer(length: 12, options: .storageModePrivate),
@@ -332,6 +344,12 @@ final class LineTiles {
             return true
         }
         precondition(accented == nil || kind == .particles, "accents asked of the trails")
+        // Close sprites as spots (ADR 0565).
+        let spots = accented?.spots ?? spotsPipeline
+        let isSpots =
+            range.x > 0 && count >= leastSpots && spots != nil
+            && Float(bitPattern: range.y) == Self.spotRadius
+        let raster = (isSpots ? spots : nil) ?? accented?.raster ?? rasterPipeline
         var kernels: [(name: String, pipeline: MTLComputePipelineState, groups: MTLSize)] = [
             (
                 "bin", accented?.line ?? linePipeline,
@@ -339,7 +357,7 @@ final class LineTiles {
             ),
             ("scan", scanPipeline, MTLSize(width: 1, height: 1, depth: 1)),
             ("again", accented?.line ?? linePipeline, perLine),
-            ("raster", accented?.raster ?? rasterPipeline, tiles),
+            ("raster", raster, tiles),
         ]
         if let aroundPipeline = accented?.around ?? aroundPipeline {
             kernels.append(("around", aroundPipeline, tiles))

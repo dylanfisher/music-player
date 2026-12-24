@@ -148,26 +148,28 @@ struct TileHarness {
     /// the rgb light of every pixel, rows from the top, and the total of it. With `share`, the
     /// trails' first identity and count, each line's identity is its index and only the share
     /// trails; without, every line trails. With `sprite`, each particle's is a sprite's capsule
-    /// of that radius. With `accents`, the particles' tiles carry the HDR accents.
+    /// of that radius, or with `spots` as a big flock's are. With `accents`, the particles' tiles
+    /// carry the HDR accents.
     func run(
         _ kind: LineTiles.Kind, lines: [(from: SIMD2<Float>, to: SIMD2<Float>)], dt: Float,
         entries: Int = 4096, share: SIMD2<UInt32>? = nil, sprite: Float? = nil,
-        accents: Bool = false
+        accents: Bool = false, spots: Bool = false
     ) throws -> (pixels: [Float], total: Float) {
         try run(
             kind, world: lines.map { (world($0.from), world($0.to)) }, dt: dt,
             viewProjection: simd_float4x4(1), entries: entries, share: share, sprite: sprite,
-            accents: accents)
+            accents: accents, spots: spots)
     }
 
     /// As above for lines between world positions, seen through `viewProjection`.
     func run(
         _ kind: LineTiles.Kind, world lines: [(from: SIMD4<Float>, to: SIMD4<Float>)], dt: Float,
         viewProjection: simd_float4x4, entries: Int = 4096, share: SIMD2<UInt32>? = nil,
-        sprite: Float? = nil, accents: Bool = false
+        sprite: Float? = nil, accents: Bool = false, spots: Bool = false
     ) throws -> (pixels: [Float], total: Float) {
         let tiles = try LineTiles(
             device: device, library: library, particles: lines.count, kind: kind)
+        if spots { tiles.leastSpots = 0 }
         let accented =
             try accents
             ? accentLibrary.map {

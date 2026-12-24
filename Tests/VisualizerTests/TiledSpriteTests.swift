@@ -113,6 +113,33 @@ import Testing
         #expect(drawn.total < tiled.total, "\(drawn.total) against \(tiled.total)")
     }
 
+    /// A big flock's sprites, each spread by the tile's one kernel, light what the quads do,
+    /// a seventh of it at most on other pixels: still and streaking, at places all over a pixel and across tiles'
+    /// borders. Fails if a spot loses light at a border, lands off its place or takes another
+    /// shape.
+    @Test(arguments: [0, 1.5, 6, 40] as [Float]) func aSpotIsTheSpriteTheHardwareDraws(
+        _ streak: Float
+    ) throws {
+        let harness = try TileHarness(width: 256, height: 256)
+        let lines = (0..<100).map { index -> (from: SIMD2<Float>, to: SIMD2<Float>) in
+            let at = SIMD2(Float(index % 10), Float(index / 10)) * 24.37 + 15
+            let way = 0.7 * Float(index)
+            let along = 0.5 * streak * SIMD2(cos(way), sin(way))
+            return (at - along, at + along)
+        }
+        let drawn = try harness.drawn(lines: lines, dt: 1, sprite: Self.radius)
+        let spots = try harness.run(
+            .particles, lines: lines, dt: 1, sprite: Self.radius, spots: true)
+        var (apart, whole) = (Float(0), Float(0))
+        for at in drawn.pixels.indices where at % 4 == 0 {
+            apart += abs(spots.pixels[at] - drawn.pixels[at])
+            whole += drawn.pixels[at]
+        }
+        print("spots of \(streak) px: apart \(apart / whole), light \(spots.total / drawn.total)")
+        #expect(abs(spots.total / drawn.total - 1) < 0.02)
+        #expect(apart / whole < 0.17)
+    }
+
     /// 4,096 streaks on one track across a tile's width, each listed there in chunks of
     /// `LineTiles.spriteChunk` steps, which the tile's threads take apart: one astride two
     /// tiles, and one inside a tile, which the bin and the list count by runs. Every pixel
