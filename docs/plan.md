@@ -1592,6 +1592,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
         through and are held in by the same push from within. In there the sphere's own values
         rule: a hard spin, a strong pull, a time of its own (4y). Some leak out, and a hit may
         spill them.
+        **Seen live, too soft** (round 18, below the list). Tried on `spike/sphere-definition`, seen
+        on stills only: the push, the skin and the hiding share one edge, near round and closed on
+        most sides, and each grain inside circles about an axis of its own, most near the shell.
+        Left: the owner's choice of how crisp, a crowded set, and `theSurfaceHolds`, which by halves
+        finds the soft skin a hair too thin (0.1515 against 0.15).
      3. *A universe inside* ("its own simulation matching the parent simulation"). The trapped
         grains read the parent's flow at a small scale and another pace, so no second simulation
         runs. It wants enough grains inside and a large or near sphere to be seen.
@@ -3108,6 +3113,17 @@ all marked reviewed, at c976e399e). Slow, calm and with no beat grid; the map re
   ... the visualizer should reflect that each time. then, the wobble of the slower parts of soudn
   is so characteristic and distinct, it would be great if we could pick up on that".
 - The Dust Brothers "Stealing Fat" 1:01: "missed this drop, which is a big one".
+
+**The owner's snapshots, round 18** (2026-12-23 22:37 to 22:39, three notes, all marked reviewed, 2M
+particles). All on the unseen spheres after ADR 0549; entry 4v takes them.
+- Royal Crown Of Sweden "Mälaren" 1:49: "some of the spheres aren't really reading properly. one looks
+  drawn on, and another looks like a grouping of shadows". The hiding is eaten inward by the fray, so
+  the dark is a lump that no landed grain outlines.
+- peakgabber "Untitled12" 0:40: "perhaps the sphers are just too soft now, they aren't reading right in
+  this scene either". Small bright discs with no ball round them.
+- The same, 1:12: "one more example of sphere not reading properly". One disc alone in the dark.
+- With them: "we just see the particles inside spinning, and its not clear why", and the grains inside
+  should turn "in all directions spherically, not just preferring horizontally".
 
 **The owner's snapshots, round 17** (2026-12-23 20:06 and 20:08, two notes, both marked reviewed, at
 c976e399e, 2M particles, before ADR 0552's bursts that blend). Entry 4ah takes them.
