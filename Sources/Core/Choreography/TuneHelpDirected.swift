@@ -206,11 +206,6 @@ extension Tune {
             "How hard each bass note moves its own part of the body, apart from where the kicks "
                 + "land: low notes low on it and high ones high, for as long as they sound. A part "
                 + "of the track keeps its side, so the same note moves the same place. 0 for none."
-        case .unseenSpheres:
-            "How hard spheres that are never drawn pull the flock in: some of it lands on their "
-                + "surface, firm in places and frayed in others, slides round it, bounces or lets "
-                + "go, and some of the fast ones circle inside for a while. O brings in a set and "
-                + "rolls the next; 0 for none."
         case .catchRelease:
             "How far an uneven part of the flock stops when the sound stops, a bass note holds, the "
                 + "drums are about to come in or, now and then, a snare lands. Some of it keeps moving, "
@@ -223,8 +218,6 @@ extension Tune {
             "How far one synth line that leads moves a look's strands, its columns, rings, lines or "
                 + "sheets: each shifts in its own way and time as the line swells and climbs. Looks "
                 + "with such strands come likelier meanwhile. 0 leaves them to the swell alone."
-        case .sphereHiding:
-            "Whether a sphere hides what is behind it: as each set draws it, always or never."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "

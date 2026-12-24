@@ -159,7 +159,6 @@ extension Director {
         stepCannon(&direction, features, at: position, base, dt)
         stepSwimmerShowing(&direction, at: position, base, dt)
         stepHardForms(&direction, at: position, base, dt)
-        stepUnseenSpheres(&direction, base, dt)
         stepIkebana(&direction, at: position, base, dt)
         stepEscapeStrands(&direction, at: position, base, dt)
         stepRiftPunches(&direction, base, dt)

@@ -175,7 +175,6 @@ extension TuningValues {
                 with: ","
             )
             .replacing(", bassNotes: no bass notes,", with: ",")
-            .replacing(", unseenSpheres: no spheres,", with: ",")
             .replacing(", catching: no catch, resting: no rest,", with: ",")
             .replacing(", lineStrands: no line,", with: ",")
             .replacing(", hard: no hard view,", with: ",")

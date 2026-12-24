@@ -19,9 +19,6 @@ velocity stays, so on release it goes on at the speed it had. The steer kernel i
 pass keeps it, with the share, in 8 bytes a particle, made the first time something is held. By
 halves (ADR 0536) the first pass also holds back the half that only coasts, after it has moved.
 
-**Before the spheres.** A sphere's contact stays last (ADR 0544): a sphere that moves onto a held
-particle pushes it out, and nothing pulls it back in.
-
 **A hit frees what it strikes.** A particle the hit's light is on takes its step whole, so drums land
 at full strength in a held region, and open it where they land.
 

@@ -48,7 +48,7 @@ package struct FlockCamera: Equatable {
     package var back: SIMD3<Float> { orientation.act(SIMD3(0, 0, 1)) }
     /// Its right, up and back as columns: what takes a place on the frame to the flock's space.
     package var facing: simd_float3x3 { simd_float3x3(right, up, back) }
-    package var eye: SIMD3<Float> { target == .zero ? back * distance : target + back * distance }
+    var eye: SIMD3<Float> { target == .zero ? back * distance : target + back * distance }
 
     /// View matrix looking from `eye` at `target` using the carried basis.
     var viewMatrix: simd_float4x4 {

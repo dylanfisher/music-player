@@ -18,7 +18,7 @@ import Testing
         for lever in [
             Tune.flashTravel, .boundOutline, .formVariety, .swimmersJoin, .flockOrder, .edgePatches,
             .swimmerMusic, .riftPunch, .cellSplit, .cannon, .hardForms, .filamentTear,
-            .ikebana, .bassNotes, .unseenSpheres, .momentum, .catchRelease,
+            .ikebana, .bassNotes, .momentum, .catchRelease,
             .quietRest, .lineStrands, .swellStir, .wobbleRock, .shapeMemory,
         ] {
             made.tuning[lever] = 0
@@ -34,7 +34,6 @@ import Testing
                 made.director.cannon.always = true
                 made.director.hardForms.always = true
                 made.director.ikebana.always = true
-                made.fire(.spheres)
             }
             if frame == 240 {
                 made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
@@ -65,7 +64,6 @@ import Testing
             #expect(!BassNoteShaders.runs(made.direction?.bassNotes), "frame \(frame)")
             #expect(made.direction?.hardForms == .init(), "frame \(frame)")
             #expect(!HardFormShaders.runs(made.direction?.hardForms), "frame \(frame)")
-            #expect(!UnseenSphereShaders.runs(made.unseenSpheres), "frame \(frame)")
             #expect(made.localTime.kept == nil && step.densityDrag.w == 0, "frame \(frame)")
             #expect(step.riftPunch == .zero && !RiftPunchShaders.runs(step), "frame \(frame)")
             steps += 1

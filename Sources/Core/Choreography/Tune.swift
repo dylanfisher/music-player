@@ -45,8 +45,8 @@ package enum Tune: String, CaseIterable {
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
-        dropVerbs, momentum, swellStir, wobbleRock, shapeMemory, bassNotes, unseenSpheres,
-        sphereHiding, catchRelease, quietRest, lineStrands
+        dropVerbs, momentum, swellStir, wobbleRock, shapeMemory, bassNotes, catchRelease,
+        quietRest, lineStrands
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -534,10 +534,6 @@ package enum Tune: String, CaseIterable {
         case .shapeMemory: Self.number("Shape memory", .director, 0...1, 1)
         // How hard each bass note heaves its own part of the body (ADR 0542); 0 for none.
         case .bassNotes: Self.number("Bass notes", .director, 0...1, 1)
-        // How hard spheres nothing draws pull the flock onto their surface (ADR 0544), 0 for
-        // none, and whether they hide what is behind them.
-        case .unseenSpheres: Self.number("Spheres", .director, 0...1, 1)
-        case .sphereHiding: Self.choice("Sphere hiding", .director, SphereHiding.director)
         // How far a region of the flock slows when it is caught (ADR 0547), and how far quiet music
         // lets the flock settle (ADR 0548); 0 for neither.
         case .catchRelease: Self.number("Catch and release", .director, 0...1, 1)

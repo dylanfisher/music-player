@@ -14,7 +14,7 @@ import simd
 
     /// A flock in loud music with swimmers among the rings, every pass after the steer on: a
     /// crash's shell, an edge patch, a rift, a body part way divided, a cannon, two faces, a chain
-    /// of detonations, a drop's act, a bass note, a region caught and two spheres. With `grows`, a composition's body
+    /// of detonations, a drop's act, a bass note and a region caught. With `grows`, a composition's body
     /// grows in place of the outline's pull.
     static func flock(_ pipelines: FlockPipelines? = nil, grows: Bool = false) throws
         -> FlockRenderer
@@ -50,9 +50,6 @@ import simd
         var bass = BassNotes.Frame()
         (bass.lumps[0].place, bass.lumps[0].radius) = ([0.5, 0, 0.2], 0.5)
         (bass.lumps[0].push, bass.lumps[0].before, bass.lumps[0].seed) = (1, 0.8, 9)
-        let spheres = UnseenSphereWiringTests.standing([
-            SIMD4(0.3, 0, 0, 0.3), SIMD4(-0.2, 0.2, 0, 0.12),
-        ])
         var caught = CatchRelease.Frame()
         (caught.amount, caught.least, caught.movers) = (0.9, 0.1, 0.2)
         var spin = MomentumFrame()
@@ -74,7 +71,6 @@ import simd
             direction.detonation = chain
             direction.dropAct = act
             direction.bassNotes = bass
-            direction.unseenSpheres = spheres
             direction.catching = caught
             direction.cellSplit = CellSplit.Frame(amount: 1, cuts: [cut], sorted: 0.3, seed: 5)
             direction.cannon = cannon

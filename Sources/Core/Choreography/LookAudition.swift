@@ -260,7 +260,7 @@ package struct LookAudition {
         show(rolls.count - 1)
     }
 
-    package mutating func tell(_ caption: LookCaption) {
+    mutating func tell(_ caption: LookCaption) {
         self.caption = caption
         captions += 1
     }
