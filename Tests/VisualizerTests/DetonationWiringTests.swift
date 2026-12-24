@@ -24,6 +24,8 @@ import simd
         made.follow(track: VisualizedTrack(title: "Hard", artist: nil, genre: "Techno"), seed: 7)
         // The music's own kicks throw the pockets about, more so by the drums' floor.
         made.tuning[.drumPresence] = 0
+        // So do its bass notes, a part of the body each (ADR 0542).
+        made.tuning[.bassNotes] = 0
         if way == .wide { (made.canvas.compilesNow, made.drawnSize) = (true, (5120, 1498)) }
         return made
     }

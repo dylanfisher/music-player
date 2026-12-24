@@ -1720,20 +1720,26 @@ every landing, then leftovers by how much picture they buy, and the landing last
      Size isn't all of it: at Wake Me 3:11 the kick was 0.56 and the snare still read weak.
      Built (`DrumPresence`, Drum presence 1), not yet seen live: from the first drum heard the kick
      and the snare are at least 0.65 of the hardest kick the track gets, and a takeover is rarer
-     where the drums lead.
+     where the drums lead. The snare at 3:11 was weak because the look's spray draw was 0.2 to 0.47
+     and it took 0.15 of the body; where the drums lead both have a floor now (0.4 to 0.7 there).
    - **The bass seen as plainly as the drums** (Voodoo Curse 1:28). Where a part is mostly drums and
      bass, each has an answer of its own that stays the same through the part. The bass line now
      only bends the flow's strength and speed by up to a quarter (`BassWeight`), which is easy to
-     miss. To try: each bass note moves one part of the body, by its pitch and length, apart from
-     where the kick lands.
-   - **The drums' return in Glob 4:54 is larger.** The edge answered and little else showed. Find out
-     whether `DrumEntrance` or `Comeback` fired there and how large, then raise it, on the look
-     that is there where it can.
+     miss. Built (`BassNotes`, Bass notes 1,
+     [ADR 0542](decisions/0542-each-bass-note-moves-its-own-part.md)), not yet seen live: each note
+     heaves one part of the body for as long as it sounds, low notes low and high ones high, on one
+     side through a part, and the kicks enter from the other.
+   - **The drums' return in Glob 4:54 is larger.** The edge answered and little else showed.
+     Neither `DrumEntrance` nor `Comeback` fired: the kick goes on at half time before it, and no
+     breakdown comes before it. Built, not yet seen live: a strong arrival where the drums' layer
+     steps up is a comeback too (size 0.77 there), on the look that is there.
    - **A new track answers from its first beat** (ESP 0:14). The look had eased in by 4 s and the
      map was there from the start. At 14 s the intensity still read 0 and the kick 0, with the
      budget's restraint at 1: the map has a quiet intro to 33.7 s, so its drums are drawn at
-     nothing. The floor above should cure most of it. Then check a track picked by hand, and one
-     with no map yet, whose intensity takes 6 s to warm up (`Intensity.warmupSeconds`).
+     nothing. The floor didn't cure it: a quiet intro is a slow build, which took the floor to 0,
+     and the budget cut one drum to 0.3. Built, not yet seen live: both keep most of it, and the kick's
+     wave is about 0.5 from the first bars, with a map, after another track, or with no map yet. The
+     kick's light is still near 0 in such an intro.
    - **A drop plays on the scene that is there** (Hardcore Raver 3:12). Every branch of `playDrop`
      changes the look. At this one, the track's largest, no `DropMove` was picked at all (the count
      is 0): a drop with no build-up or no sure bar gets only the burst and a new look, a mirror
@@ -1743,8 +1749,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      slice 1. **Built** (ADR 0543, lever Drops Act on Look), unseen live.
    - **Impacts for drum solos and breaks** (Hardcore Raver 2:56): entry 4u, asked for again, so
      its chain detonation goes first. Each drum its own kind and size of impact, as one
-     thing that can happen, not a rule. The breaks' reading (`BreakIntensity`) was 0 at 2:56, so
-     find out why before keying anything to it.
+     thing that can happen, not a rule. The breaks' reading (`BreakIntensity`) was 0 at 2:56
+     because the tracker hears 1 or 2 kicks and snares a bar in a break that fast; it now reads
+     0.8 there from the map's layers, bass gone and drums strong. With no map it is still 0.
    - **A small, dense form in a used frame** (Androgenous 3:19, Wake Me 3:00). Both are Ikebana
      compositions, at fills of 0.33 and 0.44 of the frame's half height, with no second mass
      and no escape strands. The owner likes the scale: keep it. What is missing is the rest of the
