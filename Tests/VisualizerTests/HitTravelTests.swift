@@ -219,6 +219,8 @@ import simd
             made.tuning[.bassNotes] = 0
             made.tuning[.hitsTravel] = travels
             made.tuning[.hitTravelSpeed] = 1
+            // A bare drum loop with no hats can read as a swell (ADR 0550), which moves the body.
+            (made.tuning[.swellStir], made.tuning[.wobbleRock]) = (0, 0)
             var first: Int?
             var lanes = SIMD4<Float>.zero
             var way = SIMD3<Float>.zero

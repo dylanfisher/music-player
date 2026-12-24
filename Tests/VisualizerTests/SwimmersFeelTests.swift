@@ -29,6 +29,8 @@ import simd
     static func renderer(feel: Double) throws -> FlockRenderer {
         let made = try Wiring.renderer()
         made.tuning[.swimmersFeel] = feel
+        // A bare drum loop with no hats can read as a swell (ADR 0550), which moves the body.
+        (made.tuning[.swellStir], made.tuning[.wobbleRock]) = (0, 0)
         // The drums' floor starts a throw before a test's own, which a running throw ignores.
         made.tuning[.drumPresence] = 0
         return made

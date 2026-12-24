@@ -51,4 +51,6 @@ audio to try.
 - It takes one to two cycles to be sure, so a wobble shorter than that rocks nothing.
 - After half a second the middle has moved 0.5 to 0.7 of a mean particle's way from where it would
   have been, though the pushes hardly move it; why isn't known.
-- With no sure beat, a kick at a steady rate can read as a wobble.
+- Landed, it took plain drums for swells: over a kick and hats the stirring ran at 0.6 and, with no
+  beat locked, the rocking at 0.7. Both now give way to the onsets of the last seconds and to the
+  map's drums (`drummed`); under whole drums a swell still stirs an eighth.

@@ -54,6 +54,9 @@ package struct LookMingle: Equatable {
     /// The new look's shape as the shader codes it (`ShapeMix.code`), -1 for none: with two
     /// shapes up, a particle's side says which it takes a place on.
     package var toShape: Float = -1
+    /// `toShape` where both looks have the one shape, which then holds both sides: given its
+    /// code, the side still on the old look was let go of it, most of the flock early in a blend.
+    static let keeps: Float = -2
     package var from = Side()
     package var to = Side()
     /// How far the formations' and shapes' pulls give now.
@@ -126,7 +129,9 @@ package struct LookMingle: Equatable {
         mingle.isActive = true
         mingle.share = share
         mingle.turns = turns
-        mingle.toShape = to.shapes.first.weight > 0 ? to.shapes.first.code : -1
+        let (old, new) = (from.shapes.first, to.shapes.first)
+        mingle.toShape =
+            new.weight <= 0 ? -1 : old.weight > 0 && old.code == new.code ? keeps : new.code
         // The ratios are to the two looks mixed at the share of particles on the new side,
         // which the switch's ease moves off the blend's share, so the flock's mean force is
         // the blend's.

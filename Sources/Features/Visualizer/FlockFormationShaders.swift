@@ -384,7 +384,7 @@ enum FlockFormationShaders {
             for (uint slot = 0; slot < 2; slot++) {
                 float share = slot == 0 ? 1.0 - second : second;
                 if (mingling(u)) {
-                    float free = u.mingle.w < 0.0 ? mingleSide(id, p, crowd, u) : 0.0;
+                    float free = u.mingle.w == -1.0 ? mingleSide(id, p, crowd, u) : 0.0;
                     share = weights[slot] > 0.0 ? share * (1.0 - free) : 0.0;
                 }
                 if (share <= 0.0) continue;

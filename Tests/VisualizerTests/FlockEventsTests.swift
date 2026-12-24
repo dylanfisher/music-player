@@ -692,6 +692,8 @@ import simd
             made.tuning[.director] = 1
             made.tuning[.snareTwist] = strength
             made.tuning[.slowBody] = slow
+            // A bare drum loop with no hats can read as a swell (ADR 0550), which moves the body.
+            (made.tuning[.swellStir], made.tuning[.wobbleRock]) = (0, 0)
             // A snare heard also raises the kick by the drums' floor, throw or none.
             made.tuning[.drumPresence] = 0
             var (first, twist): (Int?, Float) = (nil, 0)

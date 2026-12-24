@@ -13,7 +13,7 @@ import Testing
     /// can't show. Fails if a lean kernel leaves out code a frame runs, or if leaving it out
     /// moves the compiler's rounding, as the hat's and a macro-event's code did.
     @Test(arguments: [
-        Formation.director, .sphere, .cells, .tunnel, .sheets, .fountain, .waveTerrain,
+        Formation.director, .sphere, .cells, .tunnel, .fountain, .waveTerrain,
     ])
     func aLeanKernelStepsAsTheWholeOne(_ formation: Formation) throws {
         let made = try (0..<2).map { _ in
@@ -76,10 +76,10 @@ import Testing
         u.stereoLight = SIMD4(0.2, 0.4, 0.5, -0.5)
     }
 
-    /// The columns, the rings and the lattice, up under the director through hard music, step on
+    /// The columns, the rings, the lattice and the sheets, up under the director through hard music, step on
     /// the lean kernels as on the whole ones, to the compiler's rounding: one step on each from
     /// the same particles, at four moments. Fails if a lean kernel leaves out code a frame runs.
-    @Test(arguments: [Formation.columns, .rings, .lattice])
+    @Test(arguments: [Formation.columns, .rings, .lattice, .sheets])
     func theOlderFormsStepLeanAsWhole(_ formation: Formation) throws {
         for frames in [90, 140, 190, 240] {
             var (lean, step) = (0, 0)

@@ -56,6 +56,19 @@ import Testing
         #expect(abs(turns / (2 * .pi) / (Double(whole.count) / 60) / hz - 1) < 0.08)
     }
 
+    /// A kick on each beat with hats between, under a held tone and with no beat known, rocks
+    /// nothing and stirs little. Fails without the onsets' part in either.
+    @Test func drumsAreNoSwell() {
+        let late = Self.heard(seconds: 12) { at, noise in
+            let kick = at.truncatingRemainder(dividingBy: 0.484)
+            let hat = (at + 0.242).truncatingRemainder(dividingBy: 0.484)
+            return Self.buzz(at, -16) + Float(0.5 * exp(-kick / 0.12) * sin(314 * kick))
+                + Float(0.12 * exp(-hat / 0.03)) * noise
+        }.dropFirst(300)
+        #expect(late.map(\.rock).max()! < 0.05)
+        #expect(late.map(\.stir).max()! < 0.3)
+    }
+
     /// A wobble under an attack every 3.4 s, whose jump is four times its size, is still found.
     @Test func aWobbleUnderBarsOfAttacksRocks() {
         let frames = Self.heard(seconds: 20) { at, _ in

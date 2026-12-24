@@ -13,6 +13,8 @@ import simd
     static func renderer(music: Double) throws -> FlockRenderer {
         let made = try Wiring.renderer()
         made.tuning[.swimmerMusic] = music
+        // A bare drum loop with no hats can read as a swell (ADR 0550), which moves the body.
+        (made.tuning[.swellStir], made.tuning[.wobbleRock]) = (0, 0)
         return made
     }
 

@@ -41,6 +41,12 @@ struct SwellSound {
     /// and whole; and the seconds the loudest is remembered over.
     static let fades: ClosedRange<Float> = 0.12...0.45
     static let loudestSeconds: Float = 12
+    /// How much of the last seconds is hits, by the mean of the onsets' pulses, for a regular
+    /// change of the sound to be the drums' and no wobble, and for the level to stand on them and
+    /// not on a swell; the seconds that is; and what a swell over whole drums still stirs.
+    static let drummed: ClosedRange<Float> = 0.08...0.32
+    static let drumSeconds: Float = 2.5
+    static let overDrums: Float = 0.12
     /// What a hit adds to the rocking after it, over how long.
     static let struckSeconds: Float = 5
 
@@ -113,8 +119,11 @@ struct SwellSound {
     private var settle: Float = 1
     private var struck: Float = 0
     private var loudest: Float = 0
+    /// The means of the low and the high onsets' pulses.
+    private var hits = SIMD2<Float>.zero
     private var quietest: Float = 1
-    private var level: Float = 0
+    /// Nil before any sound, so sound already going isn't a swell out of silence.
+    private var level: Float?
     private var pitch: Float?
     /// How fast the noise changes pitch, 0 to 1.
     private(set) var speed: Float = 0
@@ -135,6 +144,8 @@ struct SwellSound {
         var hit: Float = 0
         var beat: Float?
         var calm: Float = 0
+        /// How far the map says the drums lead the part, 0 with no map.
+        var drums: Float = 0
         /// How free the flock is, 0 where something else holds it.
         var open: Float = 1
     }
@@ -153,7 +164,12 @@ struct SwellSound {
         }
         let now = sum > 1e-3 ? middle / sum * Self.octaves : pitch ?? 0
         let heard = features.isTapped ? features.level : 0
-        level += (heard - level) * SongCues.share(dt, 0.35)
+        let onsets = features.isTapped ? SIMD2(features.onsets.x, features.onsets.z) : .zero
+        hits += (onsets - hits) * SongCues.share(dt, Self.drumSeconds)
+        if level != nil || heard > 0 {
+            let last = level ?? heard
+            level = last + (heard - last) * SongCues.share(dt, 0.35)
+        }
         rock([low, high, now / 9], moment, heard: heard, dt: dt)
         stir(now, moment, noise: peak > 0 ? (5 * low + 11 * high) / 16 / peak : 0, dt: dt)
     }
@@ -214,6 +230,7 @@ struct SwellSound {
         let aim =
             (best?.size ?? 0) * TrackCharacter.smooth(gone, Self.goesOn) * (0.7 + 0.5 * struck)
             * (1 - TrackCharacter.smooth(loudest - heard, Self.fades))
+            * (1 - max(TrackCharacter.smooth(hits.max(), Self.drummed), moment.drums))
         amount +=
             (min(aim, 1) - amount) * SongCues.share(dt, aim > amount ? Self.inSeconds : settle)
         if best == nil, amount < 1e-3 { amount = 0 }
@@ -226,6 +243,8 @@ struct SwellSound {
     }
 
     private mutating func stir(_ now: Float, _ moment: Moment, noise: Float, dt: Float) {
+        let level = level ?? 0
+        if level == 0, quietest == 1 { return }
         let last = pitch ?? now
         let next = last + (now - last) * SongCues.share(dt, 0.06)
         pitch = next
@@ -235,11 +254,14 @@ struct SwellSound {
         speed += (moves - speed) * SongCues.share(dt, Self.speedSeconds)
         quietest = min(
             level, quietest + (level - quietest) * SongCues.share(dt, Self.quietestSeconds))
+        // Noise itself sets off the low onsets, never the high ones.
+        let drums = max(TrackCharacter.smooth(hits.y, Self.drummed), moment.drums)
         let aim =
             TrackCharacter.smooth(level - quietest, Self.swells)
             * TrackCharacter.smooth(noise, Self.noise)
             * (Self.steady + (1 - Self.steady) * speed)
-            * moment.stirs * min(max(moment.open, 0), 1) * (1 - 0.5 * moment.calm)
+            * (1 - (1 - Self.overDrums) * drums) * moment.stirs * min(max(moment.open, 0), 1)
+            * (1 - 0.5 * moment.calm)
         frame.stirred = frame.stir
         frame.stir += (aim - frame.stir) * SongCues.share(dt, aim > frame.stir ? 0.25 : 0.8)
         if aim == 0, frame.stir < 1e-3 { frame.stir = 0 }
@@ -297,6 +319,7 @@ extension Director {
                 stirs: min(stirs, 1), rocks: min(rocks, 1),
                 hit: direction.burst / max(base.float(.directorBurst), 0.1),
                 beat: clock.isLocked ? clock.beatSeconds : nil, calm: shown.calm,
+                drums: answerBudget.drumsLead,
                 open: isIdle ? 0 : 1 - heldShare(direction)), dt: dt)
         let frame = dropMoves.sound.frame
         direction.swellSound = frame.runs ? frame : SwellSoundFrame()
