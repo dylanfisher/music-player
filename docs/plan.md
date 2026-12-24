@@ -2054,6 +2054,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      of strands or columns: whole strands change place, a few at a time, each by its own share, on the
      line's notes and swells, more on a line that leads, and on through a change of look. Moved by
      forces only, never the body as one. A leaning, not a rule. Judge it in motion.
+     **Paused 2026-12-24, unfinished**, on `worktree-agent-a125965ac1232b5dd` (`e7201d663`): a synth
+     line's notes and swells move scattered groups of whole strands to a new place, where they stay.
+     Plain on columns, slight on rings. Left: short rungs between columns, stronger rings, the cost at
+     2M, `FlockRendererTests`, strips of Scarlatti and Voodoo Curse, ADR 0575. Its scripts and strips
+     are in that worktree's `.build/resume/`.
 4af. **Loud and fierce is not quiet** (round 16's notes, on Perc's "Tension" and "Can't Buy Love").
    The map's intensity mixes the level, the low bands and the onsets (`IntensityMix`), and a loud part
    short of one reads as a quiet one. "Tension"'s drum solo loses its bass (low 0.36 against a loudest
@@ -3040,6 +3045,13 @@ a direction, not a rule.
   slower and appropriate to the vibe of the music". Every one of its 24 swells burst. Fixed the same
   day (ADR 0560): three or four burst a play, slowly. On every track 45 to 120 s now pass between
   two big impacts, not 28 to 80 (ADR 0562).
+
+**Performance pass 4, paused 2026-12-24**, not to land yet, on `worktree-agent-ac6c13b989b1e9491`
+(`849eb196f`, ADR 0571 there): each frame visits half the flock and lists its lines for two. Calm music
+and the sphere gained 6 to 11% in one noisy sitting, but the p95 rose on helix and cells: time it again
+first (`.build/resume/g2.sh` there, with the worktrees `pd2-base` and `pd2-x`), and drop it if it still
+does. Forces at 20 Hz (`perf-forces-20hz`) took 14% off the mean, the largest gain in sight, but a free
+body's strands go fuzzy, faster and brighter, and why isn't known.
 
 **The owner's snapshots, round 21** (2026-12-24 11:46 to 11:58, three notes, all marked reviewed, 2M
 particles). All on movement, all fixed the same day
