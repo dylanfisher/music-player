@@ -97,15 +97,19 @@ package struct DropActs {
         var beat: Float = 0.5
     }
 
-    /// The share of drops that keep the look: of those whose move would take the frame, of the
-    /// rest, and of a track's swells, which come every few bars. At Drops Act on Look 1.
+    /// The share of drops that keep the look: of those whose move would take the frame, and of
+    /// the rest. At Drops Act on Look 1.
     static let takeoverShare: Float = 0.5
     static let plainShare: Float = 0.8
-    static let swellShare: Float = 0.9
-    /// The beats a drop keeps the look for, drawn, before it changes; a swell only holds it, for
-    /// fewer, and leaves the change to the phrase.
+    /// The swells in a row a look is kept through, drawn: a track made of swells has one every few
+    /// bars, and one shape that lives through several shows more than a new one on each.
+    static let keptSwells = 4...8
+    /// The beats after a swell up to which the look is kept, so one is free again where no more
+    /// come, and those over which the one that changes it may.
+    static let swellBeats = 96
+    static let changingBeats = 8
+    /// The beats a drop keeps the look for, drawn, before it changes.
     static let keptBeats = [16, 24, 32]
-    static let swellBeats = 8
     /// The seconds an act comes in over, and the beats it holds and lets go over at full size.
     static let inSeconds: Float = 0.06
     static let holdBeats: [Act: Float] = [.pull: 1.5, .stretch: 2, .push: 1.4, .turn: 3]
@@ -143,6 +147,10 @@ package struct DropActs {
     /// The clock's beats up to which the look is kept, and on which it changes.
     private var kept: Int?
     private var changes: Int?
+    /// The swells to come that the look is kept through, nil before a track's first.
+    private var swells: Int?
+    /// The clock's beats from and up to which a swell's look stays.
+    private var stays = 0..<0
 
     /// Whether the look is kept on the beat `count`.
     func holdsLook(at count: Int) -> Bool { kept.map { count < $0 } == true }
@@ -155,7 +163,7 @@ package struct DropActs {
     }
 
     mutating func startTrack() {
-        (act, view, count) = (nil, nil, 0)
+        (act, view, count, swells, stays) = (nil, nil, 0, nil, 0..<0)
         sought()
     }
 
@@ -186,10 +194,22 @@ package struct DropActs {
 
     /// Whether `drop` keeps the look, by `draw`, 0 to 1, at the lever's `lever`.
     static func keeps(_ drop: SongPlan.Event, draw: Float, lever: Float) -> Bool {
-        let share =
-            drop.found == .swell ? swellShare : drop.takesOver ? takeoverShare : plainShare
-        return draw < share * lever
+        draw < (drop.takesOver ? takeoverShare : plainShare) * lever
     }
+
+    /// Counts a swell on the clock's beat `count`, and returns whether the look is kept through
+    /// it. The one that isn't changes it, and the next look's swells are drawn.
+    mutating func keepsThroughSwell(at count: Int, random: inout SeededRandom) -> Bool {
+        let span = Self.keptSwells
+        let drawn = span.lowerBound + Int(random.next() * Float(span.count))
+        let keeps = swells != 0
+        swells = keeps ? (swells ?? drawn) - 1 : drawn
+        stays = count + (keeps ? 0 : Self.changingBeats)..<count + Self.swellBeats
+        return keeps
+    }
+
+    /// Whether a swell's look stays on the beat `count`.
+    func staysThroughSwells(at count: Int) -> Bool { stays.contains(count) }
 
     /// The track's own leaning toward the choice `index`, 0.35 to 1.65.
     static func leaning(_ index: Int, seed: UInt32) -> Float {
@@ -274,7 +294,8 @@ package struct DropActs {
         if !keeps {
             (kept, changes) = (nil, nil)
         } else if drop.found == .swell {
-            (kept, changes) = (count + Self.swellBeats, nil)
+            // `staysThroughSwells` keeps it.
+            (kept, changes) = (nil, nil)
         } else {
             let until = Self.keptBeats[Int(random.next() * 2.999)]
             (kept, changes) = (count + until, count + until)
@@ -358,12 +379,16 @@ extension Director {
         let seed = trackSeed
         var random = DropActs.stream(drop, seed: seed)
         let draw = random.next()
-        let keeps = DropActs.keeps(drop, draw: draw, lever: lever)
+        let isSwell = drop.found == .swell
+        let keeps =
+            isSwell
+            ? dropMoves.acts.keepsThroughSwell(at: clock.beats, random: &random)
+            : DropActs.keeps(drop, draw: draw, lever: lever)
         guard keeps || !drop.takesOver && draw < lever, !field.isActive, !macro.isActive,
             !macro.gathersIntoDrop
         else {
             dropMoves.acts.letGo(over: 2 * beat)
-            return false
+            return isSwell && keeps
         }
         let formation = looks.look.formation
         let started = dropMoves.acts.start(
@@ -379,5 +404,17 @@ extension Director {
         dropMoves.shocking = dropMoves.acts.act == .pull
         note("\(drop.description): \(keeps ? "keeps the look" : "acts"), \(started)")
         return keeps
+    }
+
+    /// Whether a track made of swells keeps the look it has from a change for `reason`: only a
+    /// swell changes it, once it has been through its own (`DropActs.keptSwells`). A takeover
+    /// still ends, and a cut still moves an axis that isn't the formation.
+    func staysThroughSwells(_ reason: LookDirector.Reason, base: TuningValues) -> Bool {
+        switch reason {
+        case .hand, .track, .gather, .cut: return false
+        case .section, .burst, .drift, .share, .recall:
+            return base.float(.dropActs) > 0
+                && dropMoves.acts.staysThroughSwells(at: clock.beats)
+        }
     }
 }

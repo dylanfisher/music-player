@@ -18,7 +18,9 @@ extension Director {
         outside: Bool = false, massed: Bool = false, mingle: Bool = false,
         recalling: Look? = nil, stream: SeededRandom? = nil, quick: Bool = false
     ) -> Bool {
-        if looks.middle != nil || looks.auditioned { return false }
+        if looks.middle != nil || looks.auditioned || staysThroughSwells(reason, base: base) {
+            return false
+        }
         var next = picker(looks, measured: character.isMeasured, base: base)
         var draws = stream ?? random
         let relay =

@@ -2051,6 +2051,51 @@ every landing, then leftovers by how much picture they buy, and the landing last
      - **Color over the song** (exploration 6): start near one color, gain colors as parts come in,
        and keep one for the peak. A chord's change spreads from one point instead of turning the
        whole picture.
+4ac. **A track that repeats, swells and rests** (peakgabber "Untitled59", the owner's own piece; the
+   owner, live, 2026-12-23, after 4z's swells: "this looks better"). The first point is built. The
+   order is in entry 22; the numbers are proposals.
+   - **What the track is**, read from its map: 18 minutes with no beat grid (every part reads "no
+     pulse"), about 60 swells, and under a quarter of its range for 46% of the time. From 2:40 to
+     13:50, 30 of the map's 32 section edges fall on a bar line of one steady cycle: four bars of
+     3.39 s, 13.56 s in all, 18 of them on the first bar and 12 on the second. Now and then a cycle
+     is skipped or a swell comes half a cycle early. The director knows none of this.
+   - **One shape plays out** ("more often than not, its more interesting to let a single shape play
+     out and evolve naturally, rather than just change shapes"). Built 2026-12-23: a look lives
+     through 5 to 9 swells, drawn, and only a swell changes it (ADR 0541's amendment).
+   - **A. The repeat, found.** With no grid, find a steady cycle from the map's own edges, its
+     falls and its rises, with its length, its phase and how sure it is, and let it drift, since the
+     first minutes sit off the later ones. It gives the director bars and a place in the cycle.
+     Tracks with a grid have their phrases; the same reading says whether they repeat one figure.
+   - **B. Big things wait for their bar** ("often theres a threshold of loudness or intensity that
+     does a pull apart or other behavior, when it would make more sense to do that ... on the 4th
+     bar"). Where a cycle is sure, a burst, a pull apart, a comet, a split or a chain set off by a
+     level in the bars before its turn is held, and what it would have spent goes into the one
+     that comes on the bar. Small answers go on. A swell that comes early or not at all is worth
+     showing too: the hold goes on longer, or lets go in a sigh.
+   - **C. A swell acts on the shape, each its own way** ("bursts into fragments, gets cut in two,
+     explodes, compresses and then comes apart, does a drastic color change, strobes, etc"). The
+     drop acts are four and mild for this. Draw among the split, the shatter, the compression, the
+     detonations, 4u's impacts as they land, a change of palette alone, and a short strobe. Never
+     the same twice running, by the swell's size. A strobe is rare and short (the owner has asked for
+     less of it before).
+   - **D. The calm before it** ("the swelling explosive moments are more exciting when paired with a
+     moment of calm"). In the quiet bars the flock slows to near rest, dims and draws in, with a few
+     particles still moving (never all), by 4y's local time where it is in. The longer and deeper
+     the calm, the larger the swell after it, against that calm and not the track's mean.
+   - **E. Momentum that carries over** ("a circular movement where it looks like the flock is chasing
+     itself ... one swell starts it moving, and the next moves it faster, and faster etc until
+     eventually it comes apart or explodes or does something else unique"). A look with a turn of its
+     own (torus, vortex, ring, swimmers circling) keeps a store of spin. Each swell adds to it by
+     its size, on forces alone; the calm bleeds a little. As it grows the ring widens, thins and
+     sheds particles, as a real one would. Past a limit drawn for each showing it lets go on a
+     swell: flung apart, torn into arms, collapsed inward, or the spin reversed. What is left
+     starts the next. For any track whose hits come in turns, not this one alone.
+   - **F. The shape remembers** (proposed to the owner, not asked for). Each swell leaves a mark that
+     stays: a dent, a tear half healed, a piece still drifting. Over 18 minutes of one figure
+     that history is what makes the tenth pass unlike the first.
+   - **G. The sound of the swell itself** (proposed). The noise's fast change of pitch drives how
+     fine and quick the turbulence is, and the slow wobble after it (4z) rocks the shape like a struck
+     thing settling.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -2799,9 +2844,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     moved ahead of landing; the second pass; then 23. Added 2026-12-23, in this order (the
     owner left it to the build): 4w's drums, bass, returns and track start first, then its drops
     with 4z's missed ones,
-    then the rest of 4u (its chain detonation was already being built), then the rest of 4w, its
+    then 4ac's A to E with 4y's slice 1, moved up for its calm (the owner, live, the same day), its
+    F and G once the owner has said yes, then the rest of 4u, then the rest of 4w, its
     bigger canvas and small forms together, then 4x's slices 2 to 4, which look at what that puts
-    round the body, then 4v, then 4y's slice 1 (local time, asked for later the same day), then
+    round the body, then the rest of 4v (its slices 1 and 2 are being built first, for 4u's slam and flyby), then
     4x's 5 and 6, then 4aa's A to D, then 4ab's A and its trial B (asked for last, the same day).
     4x's slice 1 goes with 4w's drops. The cursor orb and live keys are skipped for now, and the recorder, the bust, notes and
     stems wait until after landing. When all is done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new

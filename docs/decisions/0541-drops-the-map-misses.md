@@ -35,6 +35,11 @@ Drops before and after on the maps of round 13 and 14's tracks: Glob 2 and 3, Ha
 2, spectrums 8 and 10, Stealing Fat 0 and 1, Untitled59 0 and 61 (it had two arrivals), Voodoo
 Curse 3 and 4 in one mix and 1 and 1 in the other, ESP 1 and 1, Wake Me 0 and 1.
 
+**A look lives through 5 to 9 swells** (amended the same day). The owner, live: the swells often
+"change scenes/shapes, and i think this happens too often". Sections, phrases and the bands' caps
+changed it between swells too. Now only a swell does, once the look has been through its drawn count;
+a takeover still ends, and a cut may still move another axis than the formation.
+
 The switch is Missed Drops, on by default. Switching it lays the plan again.
 
 ## Alternatives considered

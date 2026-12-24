@@ -64,6 +64,36 @@ import Testing
         #expect(events.filter { $0.size == 1 }.count == 1)
     }
 
+    /// One shape lives through several swells: the look changes on few of them, and never
+    /// between.
+    @Test func aLookLivesThroughSwells() {
+        let long = Self.map(duration: 360) { seconds in
+            let at = seconds.truncatingRemainder(dividingBy: 12)
+            return at < 7 ? 0.02 : at < 10 ? Float(at - 7) / 3 : at < 11 ? 0.7 : 0.1
+        }
+        let swells = Self.plan(long).events.map(\.seconds)
+        for seed in UInt32(1)...3 {
+            var director = Director()
+            director.startTrack(nil, seed: seed)
+            director.useMap(long)
+            var changes: [Double] = []
+            for index in 0..<360 * 60 {
+                let seconds = Double(index) / 60
+                let frame = long.frame(at: seconds)
+                let before = director.looks.look.formation
+                _ = director.step(
+                    features: LiveFeatures(
+                        bands: SIMD16(repeating: 0.7 * frame.level), level: frame.level,
+                        onsets: .zero, isTapped: true), occupancy: nil, dt: 1 / 60,
+                    base: TuningValues(), position: seconds)
+                if director.looks.look.formation != before { changes.append(seconds) }
+            }
+            let after = changes.filter { $0 > swells[0] }
+            #expect((2...8).contains(after.count), "\(after)")
+            #expect(after.allSatisfy { at in swells.contains { at >= $0 - 0.1 && at < $0 + 6 } })
+        }
+    }
+
     @Test func theDirectorBurstsOnEachUnlessSwitchedOff() {
         func bursts(_ map: SongMap, _ isOn: Bool, _ span: Range<Int>) -> [Double] {
             var base = TuningValues()
