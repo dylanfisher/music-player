@@ -103,6 +103,9 @@ package struct Direction: Equatable {
     var compressionAim = SIMD2<Float>.zero
     /// The key, timbre and layers' color (ADR 0258).
     package var color = Colorist.Frame.neutral
+    /// The track's colors, nil for none, and how far they take the palettes' (ADR 0567).
+    package var scheme: ColorScheme?
+    package var schemeShare: Float = 0
     /// A piano's struck notes as glints (ADR 0253): four of x and y, -1 to 1 across and up
     /// the frame, and light, 0 for none, then 0.
     package var glints = SIMD16<Float>.zero

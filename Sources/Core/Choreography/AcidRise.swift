@@ -153,12 +153,12 @@ struct AcidRise {
         let gathered = max(swell.order, 0) * weights.swell
         if rise > 0 {
             direction.baseHue = KeyHue.pull(
-                direction.baseHue, toward: Colorist.hue(warmth: open),
+                direction.baseHue, toward: direction.color.hue(warmth: open),
                 share: Self.hueReach * rise * weights.acid)
         }
         if gathered > 0 {
             direction.baseHue = KeyHue.pull(
-                direction.baseHue, toward: Colorist.hue(warmth: swell.reading.level),
+                direction.baseHue, toward: direction.color.hue(warmth: swell.reading.level),
                 share: SwellAnswer.hueReach * gathered)
             direction.flowScale = Self.kept(
                 direction.flowScale * exp2(-SwellAnswer.broader * gathered), in: .flowScale)

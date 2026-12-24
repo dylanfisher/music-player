@@ -225,7 +225,7 @@ struct EvolvingStyle {
     /// `genes` with the number gene furthest from `home`, as a share of its band, moved
     /// `step` of its band toward it, or onto it where it is nearer than that.
     static func homeward(_ genes: LookGenes, _ home: LookGenes, step: Double) -> LookGenes {
-        let numbers = Tune.genes.filter { !Tune.lookAxes.contains($0) }
+        let numbers = Tune.styleGenes
         let gap = { (tune: Tune) in abs(place(home[tune], of: tune) - place(genes[tune], of: tune))
         }
         guard let tune = numbers.max(by: { gap($0) < gap($1) }), gap(tune) > 0 else { return genes }
@@ -243,7 +243,7 @@ struct EvolvingStyle {
     /// difference as a share of its band.
     static func distance(_ a: LookGenes, _ b: LookGenes) -> Double {
         var sum = 0.0
-        for tune in Tune.genes where !Tune.lookAxes.contains(tune) {
+        for tune in Tune.styleGenes {
             let gap = place(a[tune], of: tune) - place(b[tune], of: tune)
             sum += gap * gap
         }
@@ -261,7 +261,7 @@ struct EvolvingStyle {
     private static func mutated(
         _ genes: LookGenes, genes count: Int, step: Double, _ random: inout SeededRandom
     ) -> LookGenes {
-        var pool = Tune.genes.filter { !Tune.lookAxes.contains($0) }
+        var pool = Tune.styleGenes
         var next = genes
         for _ in 0..<count {
             let tune = pool.remove(at: min(Int(random.next() * Float(pool.count)), pool.count - 1))
@@ -317,7 +317,7 @@ extension Director {
     /// `base` with each number gene moved `weight` of the way to `genome`'s.
     static func laid(_ genome: LookGenes, over base: TuningValues, weight: Double) -> TuningValues {
         var values = base
-        for tune in Tune.genes where !Tune.lookAxes.contains(tune) {
+        for tune in Tune.styleGenes {
             values[tune] = base[tune] + weight * (genome[tune] - base[tune])
         }
         return values

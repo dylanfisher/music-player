@@ -582,6 +582,17 @@ extension Tune {
             "Colors the music's layers. A kick alone holds one hue, nearly black and white, "
                 + "and each element that comes in (hats, bass, synths and mids) unlocks an "
                 + "accent color of its own. Needs the director; 0 leaves the color as it is."
+        case .colorSchemes:
+            "How far each track's own few colors, a main one, a second and a rare accent, take the "
+                + "place of the palettes' and of the blue and orange the shading, the trails and the "
+                + "timbre lean to. Needs the director. 0 leaves the old colors."
+        case .schemeDraw:
+            "Holds one scheme of colors for every track: along the slider lie one hue, neighbors, "
+                + "neighbors with a spark of their opposite, two opposed, three spread and a pale "
+                + "one. 0 leaves each track its own."
+        case .schemeHue:
+            "Where on the color wheel the held scheme's main color sits. Does nothing while "
+                + "Scheme Held is 0."
         case .leadVoice:
             "How far the picture follows the one part of the music that leads each of its "
                 + "channels: the base hue (the piano's notes, the melody's, the key or the "

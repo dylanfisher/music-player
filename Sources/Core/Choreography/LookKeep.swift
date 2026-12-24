@@ -80,6 +80,17 @@ package struct LookKeep: Codable, Equatable, Sendable {
             default: text[tune.rawValue] = nil
             }
         }
+        // The track's own scheme, which the panel's values don't hold (ADR 0567).
+        if text[Tune.colorSchemes.rawValue] != nil,
+            (Double(text[Tune.schemeDraw.rawValue] ?? "") ?? 0) == 0
+        {
+            for (field, tune) in [
+                ("cast.scheme.draw", Tune.schemeDraw), ("cast.scheme.home", .schemeHue),
+            ] {
+                guard case .number(let value) = snapshot.frame.reading?[field] else { continue }
+                text[tune.rawValue] = TuningValues.text(value, of: tune)
+            }
+        }
         let genes = try LookGenes(text: text.filter { Tune(rawValue: $0.key)?.gene != nil })
         return LookKeep(verdict: verdict, genes: genes, snapshot: snapshot)
     }

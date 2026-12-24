@@ -169,6 +169,7 @@ final class FlockRenderer {
     /// Particle lightning propagating through the grid on a drop or big accent (ADR 0266).
     var lightning = ChainLightning(seed: 1)
     var lastLightningSeeks = 0
+    var schemeShow = ColorSchemeShow()
     /// The shocks, bursts and comets hitting the flock; the window's keys and the director
     /// start them (ADR 0246).
     var events = FlockEvents()

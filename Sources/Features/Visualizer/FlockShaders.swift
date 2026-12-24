@@ -126,6 +126,7 @@ enum FlockShaders {
             float4 flash, flashOrigin;
             float4 outline, outlineShape, outlineLobes, swimJoin, densityDrag, strands[8];
             float4 edgePatch, edgePatchWays[4], minglePatch[2], strandLine, swimMusic, riftPunch, rifts[16], wide[5];
+            float4 scheme[9];
         };
 
         struct Orb {
@@ -409,61 +410,7 @@ enum FlockShaders {
             return gamma * gamma * (0.5 + 0.5 * gamma);
         }
 
-        // A particle's color in palette `index` (`Palette`'s order past the director): the
-        // orbs' hues; black and white with a few in one saturated hue; tracer fire, dark with
-        // the fast hot; two hues by crowding; embers by speed; a hue by the way it heads; mono
-        // with the melody's hue.
-        // `rate` is its speed over the top speed, unclamped, since the soft limits and the
-        // hits let most of the flock past the top.
-        static float3 paletteColor(uint index, float3 orbHue, float rate, float crowd,
-                                   float3 velocity, float accent, constant FlockUniforms &u) {
-            float hue = u.stir.z;
-            float saturation = u.stir.w;
-            switch (index) {
-            case 1:
-                // The few in the hue bright enough to show as streaks against the gray.
-                return accent < u.stir.y ? hueColor(hue, 1.0) * 12.0 : float3(0.4);
-            case 2: {
-                // Dark, and only the fastest hot.
-                float hot = smoothstep(1.5, 2.1, rate + u.reach.w * accent);
-                return mix(float3(0.03), hueColor(hue, 1.0) * 2.0, hot * hot);
-            }
-            case 3:
-                return mix(hueColor(hue, saturation), hueColor(hue + 0.5, saturation),
-                           smoothstep(0.0, 1.0, crowd));
-            case 4: {
-                float t = saturate((rate - 0.9) / 1.1);
-                t = t * t * 3.0;
-                float3 ramp = saturate(float3(0.35 + t, t - 1.0, t - 2.0));
-                return ramp * ramp;
-            }
-            case 6:
-                // Mono's, the few in the melody's hue.
-                return accent < u.stir.y ? hueColor(u.tracer.w, 1.0) * 12.0 : float3(0.4);
-            case 7:
-                // Two hues opposite on the wheel, by the particle's own number.
-                return hueColor(accent < 0.5 ? hue : hue + 0.5, saturation);
-            case 8:
-                // Three hues a third apart.
-                return hueColor(hue + floor(accent * 3.0) * (1.0 / 3.0), saturation);
-            case 9: {
-                // A cool, dark blue for the slow and uncrowded, a warm orange for the fast
-                // and crowded.
-                float warm = smoothstep(0.3, 1.1, 0.7 * rate + 0.5 * crowd);
-                return mix(hueColor(0.62, saturation) * 0.6, hueColor(0.07, saturation) * 1.3,
-                           warm);
-            }
-            case 5: {
-                float heading = atan2(velocity.z, velocity.x) * (0.5 / M_PI_F)
-                    + 0.15 * velocity.y / (length(velocity) + 1e-4);
-                return hueColor(hue + heading, saturation);
-            }
-            default:
-                return orbHue;
-            }
-        }
-
-        // The color with its lowest channel taken out and the rest scaled to keep its highest:
+        \(PaletteShaders.source)// The color with its lowest channel taken out and the rest scaled to keep its highest:
         // the hue as saturated as it goes. A gray stays gray.
         static bool colored(float3 color) {
             float high = max(color.r, max(color.g, color.b));
@@ -549,18 +496,14 @@ enum FlockShaders {
                             u.palette.z);
             }
             // Warm near, cool far, along the depth fade (ADR 0258).
-            if (u.tint.y > 0.0) {
-                float cool = u.tint.y * (2.0 * far - 1.0);
-                color *= max(float3(1.0 - 0.45 * cool, 1.0, 1.0 + 0.45 * cool), 0.0);
-            }
+            if (u.tint.y > 0.0) color = depthToned(color, far, u);
             if (u.tint.w < 1.0 || u.layerShare.w > 0.0) color = layered(color, stored.w, u);
             // Each species takes a distinct tint while active; skipped when species are off.
             if (u.species.x > 0.0) {
                 uint species = speciesOf(stored.w, u);
-                float speciesHue = fract(u.stir.z + float(species) / max(u.species.y, 1.0));
                 float luma = max(max(color.r, max(color.g, color.b)), 0.05);
                 float share = saturate(u.species.x / 0.15) * 0.45;
-                color = mix(color, hueColor(speciesHue, max(u.stir.w, 0.7)) * luma, share);
+                color = mix(color, speciesColor(species, u) * luma, share);
             }
             // The brightness law: (k + 1) xᵏ of the particle's own number, whose mean is 1.
             float k = u.palette.w;

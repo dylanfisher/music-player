@@ -81,6 +81,7 @@ package enum Tune: String, CaseIterable {
     // Color.
     case baseHue, hueBand, hueDriftSeconds, hueStep, saturation
     case heatColor, trailCooling, depthHue, densityRamp, keyColor, timbreColor, elementColor
+    case colorSchemes, schemeDraw, schemeHue
     case leadVoice, melodyPath, voiceFigure
     // The camera.
     case orbitSpeed, cameraDistance, fieldOfView, cameraTurnCeiling, cameraRollCeiling
@@ -810,6 +811,11 @@ package enum Tune: String, CaseIterable {
         case .keyColor: Self.number("Key and chord hue", .color, 0...1, 0.4)
         case .timbreColor: Self.number("Timbre warmth", .color, 0...1, 0.4)
         case .elementColor: Self.number("Layered color", .color, 0...1, 0.6)
+        // How far the track's own colors take the palettes' (ADR 0567); 0 for the old ones. A
+        // draw over 0 holds the scheme it numbers, its dominant at the hue beside it.
+        case .colorSchemes: Self.number("Color schemes", .color, 0...1, 1)
+        case .schemeDraw: Self.number("Scheme held", .color, 0...1, 0)
+        case .schemeHue: Self.number("Held scheme's hue", .color, 0...1, 0)
         // How far the hue follows the one driver that leads it (99u2, ADR 0271).
         case .leadVoice: Self.number("Lead voice", .color, 0...1, 1)
         // How hard a few of the particles gather round the place's lead's note (99v-c).

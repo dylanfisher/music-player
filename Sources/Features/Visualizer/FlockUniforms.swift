@@ -480,4 +480,18 @@ struct FlockUniforms {
         SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero,
         SIMD4<Float>.zero
     )
+    /// The track's scheme (ADR 0567): the dominant with how far the scheme takes the colors, 0 for
+    /// not at all; the support and the accent, each with its share of the flock; the deep tone and
+    /// the color on the way; then the cool and warm ends that tone a body, and the low and high
+    /// ends of the density ramp, which without a scheme are blue and orange, and violet and orange.
+    /// The w of the fourth to the seventh: the dominant's, the support's, the accent's and the
+    /// way's hues.
+    typealias Scheme = (
+        SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>,
+        SIMD4<Float>, SIMD4<Float>, SIMD4<Float>
+    )
+    var scheme: Scheme = (
+        .zero, .zero, .zero, .zero, .zero, SIMD4(0.25, 0.5, 1, 0), SIMD4(1, 0.52, 0.2, 0),
+        SIMD4(0.45, 0.2, 1, 0), SIMD4(1, 0.5, 0.1, 0)
+    )
 }

@@ -196,6 +196,15 @@ package struct Orbs {
         orbs[index].screen = SIMD4(place, orbs[index].screen.w)
     }
 
+    /// The orbs' colors `share` of the way to a scheme's (ADR 0567).
+    package mutating func recolor(_ colors: ColorScheme.Colors, share: Float) {
+        for index in orbs.indices {
+            let own = orbs[index].color
+            let color = SIMD3(own.x, own.y, own.z)
+            orbs[index].color = SIMD4(color + (colors.orb(index) - color) * share, own.w)
+        }
+    }
+
     /// Clears the onset ripple ages on a track change so no ripple carries over.
     package mutating func resetRipples() {
         rawPulses = Array(repeating: 0, count: Self.most)

@@ -279,7 +279,8 @@ final class FlockFrames: RenderBody {
                     continue
                 }
                 let line = audition.press(
-                    press, base: tuning, look: renderer.director.lookStatus.look, seed: seed)
+                    press, base: tuning, look: renderer.director.lookStatus.look,
+                    scheme: renderer.direction?.scheme, seed: seed)
                 if let line { renderer.note(line) }
             case .capture(let done):
                 captures.append(done)

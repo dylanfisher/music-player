@@ -106,7 +106,7 @@ extension Director {
         let shares = looks.keptShown.shares(progress: looks.progress)
         guard !shares.isEmpty else { return base }
         var values = base
-        for tune in Tune.genes where !Tune.lookAxes.contains(tune) {
+        for tune in Tune.styleGenes {
             let own = base[tune]
             var moved = 0.0
             for (keep, share) in shares {

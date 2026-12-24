@@ -963,6 +963,7 @@ package struct Director {
         direction.color = colorist.step(
             features, dt: dt, calm: shown.calm, keyColor: base.float(.keyColor),
             timbreColor: base.float(.timbreColor), elementColor: base.float(.elementColor))
+        stepScheme(&direction, base: base)
         stepPiano(&direction, features: features, dt: dt, base: base)
         stepLeads(features, direction, planned, began, planning ? mappedPosition : nil, dt)
         direction.baseHue = leadHue(direction, base: base, dt: dt)

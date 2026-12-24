@@ -9,7 +9,7 @@ import Foundation
 /// last, of the kind the band asks for, free, the cells or neither. Two palettes, a home that
 /// takes all its color from the base hue, so the hue's lead shows in every particle, and a
 /// contrast, any palette, for the peaks and a quarter of the other changes;
-/// two camera moves, one at least outside the flock; and a home hue.
+/// two camera moves, one at least outside the flock; a home hue; and a scheme of colors.
 /// `LookDirector` picks inside it, but for the N key, the panel's fixed picks and a planned
 /// drop's move that the cast has nothing for. Values in, values out: a draw from the same seed
 /// and character gives the same cast.
@@ -31,6 +31,8 @@ package struct TrackCast: Equatable, Sendable {
     package private(set) var home: Palette
     package private(set) var contrast: Palette
     package private(set) var cameras: [CameraMove]
+    /// The track's colors (ADR 0567), in use with the rest of the cast or without.
+    package private(set) var scheme: ColorScheme
     /// The seed it was drawn from, which a redraw keeps, and from what.
     package private(set) var seed: UInt32
     package private(set) var source: Source
@@ -120,6 +122,8 @@ package struct TrackCast: Equatable, Sendable {
         hueTraits = last.map { $0.key == key ? $0.hueTraits : traits } ?? traits
         place = random.next()
         contrastScale = exp2(harmony)
+        scheme = ColorScheme(
+            traits: traits, home: random.next(), kind: random.next(), detail: random.next())
     }
 
     /// Whether a cast of `traits` takes hard members, and calm ones. A cast is drawn a few
@@ -219,7 +223,7 @@ package struct TrackCast: Equatable, Sendable {
     package var description: String {
         formations.map(\.rawValue).joined(separator: ", ") + " · \(home.rawValue), "
             + "\(contrast.rawValue) · " + cameras.map(\.rawValue).joined(separator: ", ")
-            + String(format: " · home %.0f°", homeHue * 360)
+            + String(format: " · home %.0f°", homeHue * 360) + " · \(scheme.description)"
     }
 
     /// The tuning panel's line.

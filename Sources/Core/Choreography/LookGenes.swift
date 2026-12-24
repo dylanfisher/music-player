@@ -67,6 +67,9 @@ extension Tune {
         case .saturation: .number(0.5...1)
         case .heatColor, .trailCooling: .number(0...1)
         case .depthHue, .densityRamp: .number(0...0.6)
+        // The scheme, from the first number that isn't the track's own.
+        case .schemeDraw: .number(0.01...1)
+        case .schemeHue: .number(0...1)
         // The mingle.
         case .mingleBars: .number(2...16)
         case .mingleChurn: .number(0.5...8)
@@ -84,7 +87,13 @@ extension Tune {
         allCases.filter { $0.gene != nil && !addedLast.contains($0) }
         + addedLast
 
-    private static let addedLast: [Tune] = [.strandLength, .ringSpread]
+    private static let addedLast: [Tune] = [.strandLength, .ringSpread, .schemeDraw, .schemeHue]
+
+    /// The genes the evolving style and the kept looks move: every number but the scheme, which is
+    /// the track's own and changes only by hand.
+    static let styleGenes = genes.filter {
+        !lookAxes.contains($0) && $0 != .schemeDraw && $0 != .schemeHue
+    }
 
     /// The genes that are the look's axes, which the director's hold of the panel's fixed look
     /// eases (`Director.holdFixedLook`); the audition eases the rest itself.
@@ -121,8 +130,11 @@ package struct LookGenes: Equatable, Sendable {
 
     package subscript(tune: Tune) -> Double { values[tune]! }
 
-    /// The look on screen: `base`'s numbers, and `look`'s axes, the director's pick.
-    package static func of(_ base: TuningValues, look: Look) -> LookGenes {
+    /// The look on screen: `base`'s numbers, `look`'s axes, the director's pick,
+    /// and the track's `scheme`, nil to leave it to the track.
+    package static func of(
+        _ base: TuningValues, look: Look, scheme: ColorScheme? = nil
+    ) -> LookGenes {
         var values: [Tune: Double] = [:]
         for tune in Tune.genes { values[tune] = base[tune] }
         values[.formation] = index(of: look.formation)
@@ -131,6 +143,10 @@ package struct LookGenes: Equatable, Sendable {
         values[.cameraMove] = index(of: look.camera)
         values[.orbArrangement] = index(of: look.arrangement)
         values[.orbCount] = Double(look.orbs)
+        if let scheme {
+            values[.schemeDraw] = TuningValues.snapped(Double(scheme.draw), for: .schemeDraw)
+            values[.schemeHue] = TuningValues.snapped(Double(scheme.home), for: .schemeHue)
+        }
         return LookGenes(values: values)
     }
 

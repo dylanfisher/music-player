@@ -137,7 +137,7 @@ extension Director {
                 case .melody: melodyHue
                 case .riff: riffHue
                 case .key: keyHue
-                case .timbre: Colorist.hue(warmth: color.warmth)
+                case .timbre: color.hue(warmth: color.warmth)
                 case .layers, .motif, .sweep, .accents, .surge: nil
                 }
             }, strength: base.float(.leadVoice), reach: leadChannels.register.hueReach, dt: dt)

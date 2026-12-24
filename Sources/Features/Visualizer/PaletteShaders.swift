@@ -1,0 +1,154 @@
+/// The particles' palettes in the shaders (ADR 0248), and the track's scheme over them (ADR 0567).
+enum PaletteShaders {
+    /// After `hueColor`.
+    static let source = """
+        // A particle's color in palette `index` (`Palette`'s order past the director): the
+        // orbs' hues; black and white with a few in one saturated hue; tracer fire, dark with
+        // the fast hot; two hues by crowding; embers by speed; a hue by the way it heads; mono
+        // with the melody's hue.
+        // `rate` is its speed over the top speed, unclamped, since the soft limits and the
+        // hits let most of the flock past the top.
+        static float3 ownColor(uint index, float3 orbHue, float rate, float crowd,
+                               float3 velocity, float accent, constant FlockUniforms &u) {
+            float hue = u.stir.z;
+            float saturation = u.stir.w;
+            switch (index) {
+            case 1:
+                // The few in the hue bright enough to show as streaks against the gray.
+                return accent < u.stir.y ? hueColor(hue, 1.0) * 12.0 : float3(0.4);
+            case 2: {
+                // Dark, and only the fastest hot.
+                float hot = smoothstep(1.5, 2.1, rate + u.reach.w * accent);
+                return mix(float3(0.03), hueColor(hue, 1.0) * 2.0, hot * hot);
+            }
+            case 3:
+                return mix(hueColor(hue, saturation), hueColor(hue + 0.5, saturation),
+                           smoothstep(0.0, 1.0, crowd));
+            case 4: {
+                float t = saturate((rate - 0.9) / 1.1);
+                t = t * t * 3.0;
+                float3 ramp = saturate(float3(0.35 + t, t - 1.0, t - 2.0));
+                return ramp * ramp;
+            }
+            case 6:
+                // Mono's, the few in the melody's hue.
+                return accent < u.stir.y ? hueColor(u.tracer.w, 1.0) * 12.0 : float3(0.4);
+            case 7:
+                // Two hues opposite on the wheel, by the particle's own number.
+                return hueColor(accent < 0.5 ? hue : hue + 0.5, saturation);
+            case 8:
+                // Three hues a third apart.
+                return hueColor(hue + floor(accent * 3.0) * (1.0 / 3.0), saturation);
+            case 9: {
+                // A cool, dark blue for the slow and uncrowded, a warm orange for the fast
+                // and crowded.
+                float warm = smoothstep(0.3, 1.1, 0.7 * rate + 0.5 * crowd);
+                return mix(hueColor(0.62, saturation) * 0.6, hueColor(0.07, saturation) * 1.3,
+                           warm);
+            }
+            case 5: {
+                float heading = atan2(velocity.z, velocity.x) * (0.5 / M_PI_F)
+                    + 0.15 * velocity.y / (length(velocity) + 1e-4);
+                return hueColor(hue + heading, saturation);
+            }
+            default:
+                return orbHue;
+            }
+        }
+
+        // The scheme's run of colors, its dominant at 0 and its support at 1, by the color on
+        // the way, so no particle takes the gray between two hues far apart.
+        static float3 schemeRun(float t, constant FlockUniforms &u) {
+            return t < 0.5 ? mix(u.scheme[0].rgb, u.scheme[4].rgb, 2.0 * t)
+                           : mix(u.scheme[4].rgb, u.scheme[1].rgb, 2.0 * t - 1.0);
+        }
+
+        // A particle's color in palette `index` with the track's scheme: the palette still says by
+        // what a color is given, the scheme which colors there are, in its own shares. The orbs
+        // carry the scheme's colors already, and the melody keeps its note's hue (rule 14).
+        // Those given by a particle's number give the support to few where it is crowded, since
+        // hues far apart side by side add up to gray there (ADR 0298).
+        static float3 schemeColor(uint index, float3 own, float rate, float crowd,
+                                  float3 velocity, float accent, constant FlockUniforms &u) {
+            float3 dominant = u.scheme[0].rgb;
+            float3 rare = u.scheme[2].rgb;
+            float support = u.scheme[1].w;
+            // The accent comes in over the last of its share, by a number of its own.
+            float pick = fract(accent * 613.0);
+            float isRare = smoothstep(u.scheme[2].w, 0.9 * u.scheme[2].w, pick);
+            switch (index) {
+            case 1:
+                return accent < u.stir.y ? rare * 12.0 : float3(0.4);
+            case 2: {
+                float hot = smoothstep(1.5, 2.1, rate + u.reach.w * accent);
+                return mix(0.08 * u.scheme[3].rgb, mix(dominant, rare, isRare) * 2.0, hot * hot);
+            }
+            case 3:
+                return mix(schemeRun(smoothstep(0.2, 1.0, crowd), u), rare, isRare);
+            case 4: {
+                float t = saturate((rate - 0.9) / 1.1);
+                float3 ember = mix(0.35 * u.scheme[3].rgb, dominant, smoothstep(0.0, 0.45, t));
+                return mix(ember, 1.3 * mix(u.scheme[1].rgb, rare, isRare),
+                           smoothstep(0.5, 1.0, t));
+            }
+            case 5: {
+                float heading = atan2(velocity.z, velocity.x)
+                    + 0.94 * velocity.y / (length(velocity) + 1e-4);
+                float t = 0.5 - 0.5 * cos(heading);
+                return mix(schemeRun(smoothstep(0.35, 0.95, t), u), rare, isRare);
+            }
+            case 7: {
+                float share = support * (1.0 - 0.8 * crowd);
+                float3 pair = mix(dominant, u.scheme[1].rgb,
+                                  smoothstep(share, 0.9 * share, accent));
+                return mix(pair, rare, isRare);
+            }
+            case 8: {
+                float share = support * (1.0 - 0.8 * crowd);
+                float3 three = mix(dominant, u.scheme[4].rgb,
+                                   smoothstep(2.0 * share, 1.9 * share, accent));
+                three = mix(three, u.scheme[1].rgb, smoothstep(share, 0.9 * share, accent));
+                return mix(three, rare, isRare);
+            }
+            case 9: {
+                float warm = smoothstep(0.3, 1.1, 0.7 * rate + 0.5 * crowd);
+                return mix(schemeRun(warm, u) * mix(0.6, 1.3, warm), rare, isRare * warm);
+            }
+            default:
+                return own;
+            }
+        }
+
+        static float3 paletteColor(uint index, float3 orbHue, float rate, float crowd,
+                                   float3 velocity, float accent, constant FlockUniforms &u) {
+            float3 own = ownColor(index, orbHue, rate, crowd, velocity, accent, u);
+            if (u.scheme[0].w <= 0.0) return own;
+            return mix(own, schemeColor(index, own, rate, crowd, velocity, accent, u),
+                       u.scheme[0].w);
+        }
+
+        // Warm near and cool far, `far` along the depth fade, or the scheme's two ends, each at the
+        // color's own brightest channel.
+        static float3 depthToned(float3 color, float far, constant FlockUniforms &u) {
+            float cool = u.tint.y * (2.0 * far - 1.0);
+            float3 toned = color * max(float3(1.0 - 0.45 * cool, 1.0, 1.0 + 0.45 * cool), 0.0);
+            if (u.scheme[0].w <= 0.0) return toned;
+            float bright = max(color.r, max(color.g, color.b));
+            float3 end = (cool > 0.0 ? u.scheme[5].rgb : u.scheme[6].rgb) * bright;
+            return mix(toned, mix(color, end, min(0.6 * abs(cool), 1.0)), u.scheme[0].w);
+        }
+
+        // The tint of one of the swarm's species: a step of the wheel each, or one of the
+        // scheme's colors.
+        static float3 speciesColor(uint species, constant FlockUniforms &u) {
+            float hue = fract(u.stir.z + float(species) / max(u.species.y, 1.0));
+            float3 own = hueColor(hue, max(u.stir.w, 0.7));
+            if (u.scheme[0].w <= 0.0) return own;
+            uint index = species % 4u;
+            float3 color = index == 0u ? u.scheme[0].rgb : index == 1u ? u.scheme[1].rgb
+                : index == 2u ? u.scheme[4].rgb : u.scheme[2].rgb;
+            return mix(own, color, u.scheme[0].w);
+        }
+
+        """
+}

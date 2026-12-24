@@ -743,7 +743,7 @@ enum FlockOrganicShaders {
             float3 view = u.noteShape.xyz;
             float3 aside = u.shapeLight.xyz - dot(u.shapeLight.xyz, view) * view;
             float side = dot(hold.normal, aside / max(length(aside), 1e-4));
-            float3 tone = mix(float3(0.25, 0.5, 1.0), float3(1.0, 0.52, 0.2),
+            float3 tone = mix(u.scheme[5].rgb, u.scheme[6].rgb,
                               smoothstep(-0.7, 0.7, side));
             float3 luma = float3(0.2126, 0.7152, 0.0722);
             float3 toned = tone * (dot(light, luma) / dot(tone, luma));

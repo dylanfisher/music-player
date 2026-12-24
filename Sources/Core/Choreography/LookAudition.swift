@@ -149,13 +149,13 @@ package struct LookAudition {
     /// the play's; returns a line for the director's log, nil for a scroll that moved the
     /// share. The first R, G or recall starts the mode, its rolls drawn from `seed`.
     package mutating func press(
-        _ press: Press, base: TuningValues, look: Look, seed: UInt32
+        _ press: Press, base: TuningValues, look: Look, scheme: ColorScheme? = nil, seed: UInt32
     ) -> String? {
         if case .scroll(let change) = press { return scroll(change) }
         saidScroll = false
         switch press {
         case .roll, .rollMajor:
-            if !isOn { enter(base: base, look: look, seed: seed) }
+            if !isOn { enter(base: base, look: look, scheme: scheme, seed: seed) }
             let major = press == .rollMajor
             // From the look on screen, a middle's too.
             let from = onScreen!
@@ -179,7 +179,7 @@ package struct LookAudition {
             tell(.step(roll: index, of: rolls.count - 1, genes: rolls[index]))
             return "audition: look \(index) of \(rolls.count - 1)"
         case .recall(let recalled):
-            if !isOn { enter(base: base, look: look, seed: seed) }
+            if !isOn { enter(base: base, look: look, scheme: scheme, seed: seed) }
             let slot = nextSlot
             (slots[slot], parents[slot], nextSlot) = (recalled, recalled.genes.look, 1 - slot)
             // The look recalled shows alone, eased in as a roll is, and the share waits at its
@@ -203,7 +203,7 @@ package struct LookAudition {
         case .scroll: preconditionFailure("taken above")
         case .toggle:
             guard isOn else {
-                enter(base: base, look: look, seed: seed)
+                enter(base: base, look: look, scheme: scheme, seed: seed)
                 tell(.on(look))
                 return "audition: on, holding the look on screen"
             }
@@ -233,8 +233,10 @@ package struct LookAudition {
     }
     package static let directorOff = "no audition: the director is off"
 
-    private mutating func enter(base: TuningValues, look: Look, seed: UInt32) {
-        let start = LookGenes.of(base, look: look)
+    private mutating func enter(
+        base: TuningValues, look: Look, scheme: ColorScheme?, seed: UInt32
+    ) {
+        let start = LookGenes.of(base, look: look, scheme: scheme)
         // Back before the last leave had eased out, the numbers ease on from where they are.
         if !leaving { shown = start.values }
         isOn = true
@@ -322,7 +324,8 @@ package struct LookAudition {
 
     /// `genes` rolled (ADR 0449): R, the minor roll, moves `rollGenes` of the numbers by up to
     /// `step` of each one's band and never an axis; G, the major roll, gives a new formation,
-    /// or palette, or both, and each other axis by its chance, and never moves a number. Each
+    /// or palette, or both, and each other axis by its chance, and never moves a number but the scheme's
+    /// two, which come with a palette. Each
     /// value stays in its gene's band; one outside it, as the panel may hold, comes into it.
     static func rolled(
         _ genes: LookGenes, major: Bool, step: Double, random: inout SeededRandom
@@ -333,6 +336,9 @@ package struct LookAudition {
             if draw >= majorPaletteOnlyShare { next = moved(next, .formation, step, &random) }
             if draw < majorPaletteOnlyShare + majorPaletteShare {
                 next = moved(next, .palette, step, &random)
+                // Another palette in other colors.
+                next = next.with(.schemeDraw, Double(0.01 + 0.99 * random.next()))
+                next = next.with(.schemeHue, Double(random.next()))
             }
             for (tune, share) in majorOthers where random.next() < share {
                 next = moved(next, tune, step, &random)

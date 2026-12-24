@@ -496,7 +496,8 @@ extension FlockShaders {
                 brightest *= gain;
             }
             // Where bright pixels stack up, the white is taken out and the pixel run along a
-            // curve from violet to orange, so an overlap reads as color (ADR 0258). The
+            // curve from violet to orange, or between a scheme's ends (ADR 0567), so an overlap
+            // reads as color (ADR 0258). The
             // accents stack with the flock's light here, and each keeps its share of the
             // result.
             bool accents = any(accent > 0.0);
@@ -509,7 +510,7 @@ extension FlockShaders {
             if (u.tint.z > 0.0 && stacked > knee) {
                 float t = smoothstep(knee, knee + 1.0, stacked);
                 all -= min(all.r, min(all.g, all.b)) * (0.85 * u.tint.z * t);
-                float3 ramp = mix(float3(0.45, 0.2, 1.0), float3(1.0, 0.5, 0.1), t);
+                float3 ramp = mix(u.scheme[7].rgb, u.scheme[8].rgb, t);
                 float kept = max(all.r, max(all.g, all.b));
                 all = mix(all, ramp * kept, 0.4 * u.tint.z * t);
                 if (accents) {
@@ -743,11 +744,12 @@ extension FlockShaders {
                 brightest *= gain;
             }
             // Where bright pixels stack up, the white is taken out and the pixel run along a
-            // curve from violet to orange, so an overlap reads as color (ADR 0258).
+            // curve from violet to orange, or between a scheme's ends (ADR 0567), so an overlap
+            // reads as color (ADR 0258).
             if (u.tint.z > 0.0 && brightest > knee) {
                 float t = smoothstep(knee, knee + 1.0, brightest);
                 light -= min(light.r, min(light.g, light.b)) * (0.85 * u.tint.z * t);
-                float3 ramp = mix(float3(0.45, 0.2, 1.0), float3(1.0, 0.5, 0.1), t);
+                float3 ramp = mix(u.scheme[7].rgb, u.scheme[8].rgb, t);
                 float kept = max(light.r, max(light.g, light.b));
                 light = mix(light, ramp * kept, 0.4 * u.tint.z * t);
                 brightest = max(light.r, max(light.g, light.b));

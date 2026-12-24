@@ -185,6 +185,7 @@ extension FlockRenderer {
             count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,
             pairing: look.pairing, atOnce: look.orbsAtOnce,
             lean: direction?.stereoPan ?? .zero, along: cameraRight)
+        stepScheme(t, dt: dt)
         orbs.widen(along: canvasAxis, by: canvas.stretch)
         events.advance(dt: dt, tuning: t)
         events.burstLight = FlockEvents.burstLight(on: look.shape.shapes)

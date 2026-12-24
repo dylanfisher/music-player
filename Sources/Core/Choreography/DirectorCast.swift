@@ -65,7 +65,8 @@ extension Director {
     /// The hue the key leads to (`HueLead`): with the cast, the home hue of the key heard now
     /// and its mode; without it, the key's own.
     func keyHue(_ color: Colorist.Frame, base: TuningValues) -> Float {
-        guard let cast = castInUse(base), let tonic = colorist.key.tonic else {
+        // A scheme's home is in the frame's already.
+        guard scheme(base) == nil, let cast = castInUse(base), let tonic = colorist.key.tonic else {
             return color.keyHue
         }
         return cast.homeHue(tonic: tonic, minorness: colorist.key.minorness)

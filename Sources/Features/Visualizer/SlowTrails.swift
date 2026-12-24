@@ -68,7 +68,7 @@ extension FlockRenderer {
     /// (ADR 0258), the slowest's 1: the panel's Trails Cool in Color, toward embers for warm
     /// music and toward blue and violet for cool.
     var trailScales: SIMD3<Float> {
-        TrailCooling.scales(
+        trailScales(
             amount: DirectedTuning(base: tuning, direction: direction).float(.trailCooling),
             warmth: (direction?.color ?? colors).warmth)
     }

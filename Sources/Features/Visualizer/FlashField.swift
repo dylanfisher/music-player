@@ -316,10 +316,16 @@ final class FlashField {
         static float3 flashLead(uint index, float turn, constant FlockUniforms &u) {
             float base = index == 6u ? u.tracer.w : u.stir.z;
             uint hues = index == 7u ? 2u : index == 8u ? 3u : 1u;
+            // The scheme's: its accent over a gray body, else its dominant, support and way.
+            bool schemed = u.scheme[0].w > 0.5 && index != 6u;
             float3 light = float3(0.0);
             float total = 0.0;
             for (uint i = 0; i < hues; i++) {
                 float hue = base + float(i) / float(hues);
+                if (schemed) {
+                    hue = index == 1u ? u.scheme[5].w : i == 0u ? u.scheme[3].w
+                        : i == 1u ? u.scheme[4].w : u.scheme[6].w;
+                }
                 float share = exp(30.0 * abs(fract(hue + 1.0 / 6.0) - 0.5));
                 light += share * hueColor(hue + turn, 1.0);
                 total += share;

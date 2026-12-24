@@ -90,7 +90,7 @@ extension EvolvingStyle {
         self.drift = nil
         guard let genome = shown(at: seconds) else { return }
         let gap =
-            Tune.genes.filter { !Tune.lookAxes.contains($0) }.map {
+            Tune.styleGenes.map {
                 abs(Self.place(from[$0], of: $0) - Self.place(genome[$0], of: $0))
             }.max() ?? 0
         snap = Snap(from: from, startedAt: seconds, length: max(least, Float(gap) * Snap.perBand))

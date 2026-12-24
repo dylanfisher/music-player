@@ -17,6 +17,9 @@ package struct Colorist {
         /// the base hue is pulled to the hue of that warmth.
         package var warmth: Float = 1
         var warmthPull: Float = 0
+        /// The hues a cool and a warm sound lean to: blue and orange, or the scheme's ends.
+        var coolHue = Colorist.coolHue
+        var warmHue = Colorist.warmHue
         /// What the saturation is multiplied by: a kick on its own holds nearly one hue.
         package var richness: Float = 1
         /// The share of particles recolored for each element that is in beyond the kick: the
@@ -29,7 +32,12 @@ package struct Colorist {
         /// `hue` pulled toward the key's, then toward the warmth's.
         func pulled(_ hue: Float) -> Float {
             let keyed = KeyHue.pull(hue, toward: keyHue, share: keyPull)
-            return KeyHue.pull(keyed, toward: Colorist.hue(warmth: warmth), share: warmthPull)
+            return KeyHue.pull(keyed, toward: self.hue(warmth: warmth), share: warmthPull)
+        }
+
+        /// The hue of a sound with `warmth`.
+        func hue(warmth: Float) -> Float {
+            KeyHue.glide(coolHue, toward: warmHue, share: min(max(warmth, 0), 1))
         }
 
         /// `share` of the way from `self` to `other`, the hues around the wheel.
