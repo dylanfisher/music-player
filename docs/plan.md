@@ -2052,6 +2052,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
    held notes. Where one leads, one part of the flock is its own: that part bends with the pitch,
    lengthens on a held note, rests between phrases, and the other answers leave it room. By degree, on
    any track. Check on this one and on a track with a sung lead, which it must not double.
+   **Built (2026-12-23, ADR 0557), unseen live**: `LeadLine` reads the course and `LeadPart` gives the
+   line a limb of its own, under Lead Line. The reading was tried on generated audio only, and the
+   limb on strips with a stand-in course; it is lost in a body that fills the frame. Left: judge both
+   on this track and on a sung lead once their maps are made again.
 4ad. **What the flock is made of** (the owner, 2026-12-23, asked what obvious, high-impact behavior is
    missing. Of the gaps proposed, on the small world: "lets queue up this in plan"; on the current:
    "lets also do a trial of 2"; on a solid flock: "add 1 as a maybe in the plan"). Not built. The

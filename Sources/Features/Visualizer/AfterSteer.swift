@@ -30,8 +30,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     static let detonation = AfterSteer(rawValue: 1 << 12)
     static let dropAct = AfterSteer(rawValue: 1 << 13)
     static let bass = AfterSteer(rawValue: 1 << 14)
+    /// The leading line's part (ADR 0557).
+    static let lead = AfterSteer(rawValue: 1 << 15)
     /// What a slowed particle's own time takes back of the step (ADR 0547), after every push.
-    static let localTime = AfterSteer(rawValue: 1 << 15)
+    static let localTime = AfterSteer(rawValue: 1 << 16)
 
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
@@ -41,7 +43,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.rings, .ringSpreadParticles), (.variety, .formVarietyParticles),
         (.light, .lightFormations), (.flash, .flashParticles), (.hardForms, .hardFormParticles),
         (.detonation, .detonateParticles), (.dropAct, .dropActParticles),
-        (.bass, .bassParticles), (.localTime, .localTimeParticles),
+        (.bass, .bassParticles), (.lead, .leadParticles), (.localTime, .localTimeParticles),
     ]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
@@ -167,7 +169,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterDetonation [[function_constant(\(constantsIndex + 12))]];
         constant bool afterDropAct [[function_constant(\(constantsIndex + 13))]];
         constant bool afterBass [[function_constant(\(constantsIndex + 14))]];
-        constant bool afterLocalTime [[function_constant(\(constantsIndex + 15))]];
+        constant bool afterLead [[function_constant(\(constantsIndex + 15))]];
+        constant bool afterLocalTime [[function_constant(\(constantsIndex + 16))]];
         constant bool afterReadsLight = afterEdges || afterRifts || afterLight || afterFlash;
         constant bool afterReadsPlace = afterEdges || afterLocalTime;
         constant bool afterWritesLight = afterRifts || afterLight || afterFlash;
@@ -278,6 +281,13 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         }
 
         __attribute__((noinline))
+        static ParticleStep leadStep(ParticleStep at, uint identity, constant FlockUniforms &u,
+                                     constant float4 *lead) {
+            leadLed(at.place, at.v, identity, u, lead);
+            return at;
+        }
+
+        __attribute__((noinline))
         static ParticleStep localTimeStep(ParticleStep at, float3 was, half4 held) {
             localTimed(at.place, at.v, was, held);
             return at;
@@ -309,6 +319,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 [[buffer(\(DropActShaders.index)), function_constant(afterDropAct)]],
             constant float4 *lumps
                 [[buffer(\(BassNoteShaders.index)), function_constant(afterBass)]],
+            constant float4 *lead
+                [[buffer(\(LeadPartShaders.index)), function_constant(afterLead)]],
             const device half4 *kept
                 [[buffer(\(LocalTimeShaders.index)), function_constant(afterLocalTime)]],
             device uint *held [[buffer(\(FlashField.heldIndex)), function_constant(afterFlash)]],
@@ -358,6 +370,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterDetonation) at = detonationStep(at, identity, u, pockets, places);
             if (afterDropAct) at = dropActStep(at, identity, u, act);
             if (afterBass && !swimmer) at = bassStep(at, identity, u, lumps);
+            if (afterLead && !swimmer) at = leadStep(at, identity, u, lead);
             if (afterLocalTime) at = localTimeStep(at, previous[id].xyz, kept[id]);
             positions[id] = float4(at.place, stored.w);
             velocities[id] = float4(at.v, moving.w);
@@ -379,7 +392,8 @@ extension FlockRenderer {
     /// (ADR 0511), a composition's growth (ADR 0525) or the bound's outline (ADR 0462), the rings'
     /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460), the
     /// hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543), the
-    /// bass's notes (ADR 0542) and the flock's own time (ADR 0547), in that order. Two or more run as
+    /// bass's notes (ADR 0542), the leading line's part (ADR 0557) and the flock's own time
+    /// (ADR 0547), in that order. Two or more run as
     /// one kernel once it is compiled, or as two where that is faster (`AfterSteer.ahead`), and one
     /// by one until then or if it failed, to the bit the same. The flash's field steps first: it
     /// reads the density alone, and steps by `whole`, the whole step's uniforms, where `steering`
@@ -440,6 +454,7 @@ extension FlockRenderer {
             passes.insert(.dropAct)
         }
         if BassNoteShaders.runs(direction?.bassNotes) { passes.insert(.bass) }
+        if LeadPartShaders.runs(direction?.leadPart) { passes.insert(.lead) }
         if localTime.runs(u, direction) { passes.insert(.localTime) }
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
             passes.remove(pass)
@@ -513,6 +528,10 @@ extension FlockRenderer {
         if passes.contains(.bass), let frame = direction?.bassNotes, let pose {
             bind(
                 BassNoteShaders.lanes(frame, steering, camera: pose.camera), BassNoteShaders.index)
+        }
+        if passes.contains(.lead), let frame = direction?.leadPart, let pose {
+            bind(
+                leadPartView.lanes(frame, steering, camera: pose.camera), LeadPartShaders.index)
         }
     }
 }

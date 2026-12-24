@@ -46,7 +46,7 @@ package enum Tune: String, CaseIterable {
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
         loudLead, dropRunUp, dropVerbs, momentum, swellStir, wobbleRock, shapeMemory,
-        bassNotes, catchRelease, quietRest, lineStrands
+        bassNotes, catchRelease, quietRest, lineStrands, leadLine
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -544,6 +544,8 @@ package enum Tune: String, CaseIterable {
         case .quietRest: Self.number("Settle in quiet", .director, 0...1, 1)
         // How far one synth line moves each strand of a look on its own (ADR 0554); 0 for none.
         case .lineStrands: Self.number("Strands follow a line", .director, 0...1, 1)
+        // How far a lead guitar, synth or horn has a part of the flock of its own (ADR 0557).
+        case .leadLine: Self.number("Lead line", .director, 0...1, 1)
         // How far a dense break of snares, rolls and fills reads as hard, as a drop's part does
         // (ADR 0489); 0 leaves the part's own hardness.
         case .breakIntensity: Self.number("Break intensity", .director, 0...1, 1)

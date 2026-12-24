@@ -226,6 +226,10 @@ extension Tune {
             "How far one synth line that leads moves a look's strands, its columns, rings, lines or "
                 + "sheets: each shifts in its own way and time as the line swells and climbs. Looks "
                 + "with such strands come likelier meanwhile. 0 leaves them to the swell alone."
+        case .leadLine:
+            "How far one line that leads for whole phrases, such as a lead guitar, gets a limb of the "
+                + "flock of its own, which bends with its pitch, lengthens on a held note and rests "
+                + "between phrases, while the other answers hold back. 0 for none."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "

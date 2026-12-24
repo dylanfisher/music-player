@@ -7,13 +7,13 @@ import Foundation
 /// phrases; a band's top notes jump about and none is held or bent. Each second keeps a few
 /// sums, and the course's value is what they say over the seconds around it. Values in, values
 /// out.
-struct LeadLine {
+package struct LeadLine {
     /// The confidence from which a hop sounds the line: under the one a voice must have to lead,
     /// since a note's start and a slide are never sure.
-    static let sounds: Float = 0.35
+    package static let sounds: Float = 0.35
     /// How far the pitch may move from one reading to the next inside a note, and from which it
     /// jumped rather than stepped, in semitones.
-    static let slides: Float = 0.7
+    package static let slides: Float = 0.7
     static let jumps: Float = 9
     /// The gap that ends a note, and the ones that are a rest between phrases, in seconds.
     static let gapSeconds = 0.2

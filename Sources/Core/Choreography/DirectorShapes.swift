@@ -83,7 +83,7 @@ extension Director {
             barBegan: began && clock.beats % Self.barBeats == 0,
             sectionStart: sectionStarts(entered: section, began: began),
             note: note.key, noteFast: note.fast,
-            lean: leadChannels.lean, leanPull: leadChannels.shape.pull)
+            lean: leadChannels.lean, leanPull: leadChannels.shape.pull * (1 - leadPart.leading))
         (moment.bodyCalm, moment.bodyPace) = (body.calm, body.motion)
         direction.accentPace = base.isOn(.softLimits) ? body.given : .zero
         (moment.clarity, moment.axis) = (base.float(.formClarity), looks.geometry.axis)
@@ -107,8 +107,14 @@ extension Director {
         // The ambience's give keeps the drift off a sparse calm frame; the lead's aim is the
         // music's and stays.
         direction.body.aim *= direction.ambience.aim
-        direction.body.aim = leadChannels.place.mixed(direction.body.aim, leadChannels.aim)
-        direction.body.held = leadChannels.place.pull
+        // A line with a part of its own moves that, not the whole form (ADR 0557).
+        let own = direction.body.aim
+        let given = 1 - leadPart.leading
+        direction.body.aim =
+            given == 1
+            ? leadChannels.place.mixed(own, leadChannels.aim)
+            : own + (leadChannels.aim - own) * (leadChannels.place.pull * given)
+        direction.body.held = leadChannels.place.pull * given
         direction.melodyPath = MelodyPath.target(leadChannels, seconds: trackSeconds)
         mingle(&direction, look, dt: dt, beat: beat, loud: loud, base: base)
     }

@@ -6,7 +6,7 @@ import Foundation
 /// is worse than none.
 package struct NoteCourses {
     /// The keys the register's 0 and 1 stand for: the five octaves the melody is read over.
-    static let keys = MelodyTracker.lowestKey...(MelodyTracker.lowestKey + 60)
+    package static let keys = MelodyTracker.lowestKey...(MelodyTracker.lowestKey + 60)
     /// The octaves of a sweep's extent its course's 1 stands for.
     package static let fullSweepOctaves: Float = 3
     /// The confidence from which a hop's melody is sure, as a voice must have to lead.

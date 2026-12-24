@@ -247,7 +247,7 @@ final class FlockRenderer {
     var formEased = FormationMeasures.Eased()
     var formVariety = FormVariety()
     var afterSteer = AfterSteer.Pick(), localTime = LocalTime()
-    var dropActView = DropActView()
+    var dropActView = DropActView(), leadPartView = LeadPartView()
     /// Whether a step steers half of the flock (`HalfSteer`), and which.
     var halfSteer = HalfSteer()
     /// The slow forces and trails, and the camera's cut, with the director off: none, unless a

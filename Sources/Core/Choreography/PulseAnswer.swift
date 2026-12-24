@@ -133,6 +133,7 @@ extension Director {
         acidRise.apply(to: &direction, swell: synthSwell, seconds: trackSeconds)
         synthSwell.apply(
             to: &direction, giveWay: max(heldShare(direction), leadIn.build.value))
+        stepLeadPart(&direction, features, at: position, base, dt)
         stepLineStrands(&direction, base, dt)
         spaceAnswer.step(
             plan?.map.deep, at: position, lever: base.float(.spaceAnswer),

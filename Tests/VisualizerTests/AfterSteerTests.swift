@@ -50,6 +50,11 @@ import simd
         var bass = BassNotes.Frame()
         (bass.lumps[0].place, bass.lumps[0].radius) = ([0.5, 0, 0.2], 0.5)
         (bass.lumps[0].push, bass.lumps[0].before, bass.lumps[0].seed) = (1, 0.8, 9)
+        var lead = LeadPart.Frame()
+        (lead.hold, lead.before, lead.share, lead.width) = (0.9, 0.7, 0.1, 0.2)
+        (lead.root, lead.length, lead.seed) = (SIMD3(0.4, 0, 0), 0.8, 9)
+        lead.strands = 5
+        lead.lifts = SIMD8(1, 0.9, 0.6, 0.4, 0.1, -0.1, -0.3, -0.5)
         var caught = CatchRelease.Frame()
         (caught.amount, caught.least, caught.movers) = (0.9, 0.1, 0.2)
         var spin = MomentumFrame()
@@ -64,13 +69,14 @@ import simd
             (memory.marks[index].radius, memory.marks[index].seed) = (0.5, Float(index + 3))
             (memory.marks[index].depth, memory.marks[index].before) = (0.9, 0.9)
         }
-        made.directing = { [bass, spin, caught, sound, memory] direction in
+        made.directing = { [bass, lead, spin, caught, sound, memory] direction in
             direction.shapeMemory = memory
             direction.momentum = spin
             direction.swellSound = sound
             direction.detonation = chain
             direction.dropAct = act
             direction.bassNotes = bass
+            direction.leadPart = lead
             direction.catching = caught
             direction.cellSplit = CellSplit.Frame(amount: 1, cuts: [cut], sorted: 0.3, seed: 5)
             direction.cannon = cannon

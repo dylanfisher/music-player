@@ -15,7 +15,9 @@ import simd
 /// its intensity. `_AT=<start>:<seconds>;...` names passages, `_EVERY` the seconds between stills,
 /// `_SEED` the play's seed, `_TUNE` levers as `name=value,...`, `_NAME` the sheets' name. With
 /// `_STANDS` the camera stands. Each still says the change's reason and share, the camera's turn,
-/// the light, and the swell. `_COST=1` times the steps instead (`theCost`). Measures only.
+/// the light, and the swell. `_COST=1` times the steps instead (`theCost`). `_LEAD=<0 to 1>` has a
+/// line lead by as much wherever the register is heard, in phrases with bends, held notes and
+/// rests (ADR 0557), since these maps hold no such course. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_SCENES"] != nil),
     .serialized, .largeStack)
@@ -24,6 +26,36 @@ struct SceneStrips {
     static func value(_ name: String) -> String? { environment["VISUALIZER_SCENES_\(name)"] }
     static let fps = 60.0
     static let (width, height) = (1280, 720)
+
+    /// Two phrases of a lead over 8 s, a rest after each: when a note starts and ends, its key
+    /// from the register's, and how far under it is bent from.
+    static let phrases: [(from: Double, to: Double, key: Float, bend: Float)] = [
+        (0, 0.3, -3, 0), (0.3, 0.6, 0, 0), (0.6, 1.5, 4, 2), (1.6, 1.85, 2, 0), (1.85, 2.1, 0, 0),
+        (2.1, 3.2, 2, 1), (4, 4.25, 4, 0), (4.25, 4.5, 7, 0), (4.5, 5.9, 9, 2), (6, 6.3, 7, 0),
+        (6.3, 7.2, 4, 1),
+    ]
+
+    /// The lead's pitch from the register's at `seconds`, nil in a rest.
+    static func lead(_ seconds: Double) -> Float? {
+        let at = seconds.truncatingRemainder(dividingBy: 8)
+        return phrases.first { $0.from <= at && at < $0.to }.map { note in
+            let since = Float(at - note.from)
+            let vibrato: Float = since > 0.35 ? 0.25 * sin(2 * .pi * 5.5 * since) : 0
+            return note.key - note.bend * max(0, 1 - since / 0.25) + vibrato
+        }
+    }
+
+    /// `map` with a line that leads by `lead` wherever its register is heard.
+    static func leading(_ map: SongMap, by lead: Float) throws -> SongMap {
+        var map = map
+        let register = try #require(map.deep?.register)
+        let seconds = 0..<register.values.count
+        map.deep?.lead = Course(
+            values: seconds.map { _ in lead },
+            heard: seconds.map { register.isPresent(at: Double($0)) }, heldSeconds: 4,
+            durationSeconds: map.durationSeconds)
+        return map
+    }
 
     static func music(_ map: SongMap, _ seconds: Double) -> LiveFeatures {
         var features = LocalTimeStrips.music(map, seconds)
@@ -37,6 +69,12 @@ struct SceneStrips {
         features.melody = MelodyReading(
             key: keys.lowerBound + (keys.upperBound - keys.lowerBound) * register,
             confidence: 0.8)
+        if map.deep?.lead?.isPresent(at: seconds) == true, let register = map.deep?.register {
+            let own = lead(seconds)
+            let middle = keys.lowerBound + (keys.upperBound - keys.lowerBound) * register.middle
+            features.melody =
+                own.map { MelodyReading(key: middle + $0, confidence: 0.8) } ?? .none
+        }
         return features
     }
 
@@ -44,7 +82,10 @@ struct SceneStrips {
         let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_SCENES"]))
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let path = URL(fileURLWithPath: try #require(Self.value("MAP")))
-        let map = try PropertyListDecoder().decode(SongMap.self, from: Data(contentsOf: path))
+        var map = try PropertyListDecoder().decode(SongMap.self, from: Data(contentsOf: path))
+        if let lead = Self.value("LEAD").flatMap(Float.init) {
+            map = try Self.leading(map, by: lead)
+        }
         let every = Self.value("EVERY").flatMap(Double.init) ?? 1
         let passages = (Self.value("AT") ?? "118:20").split(separator: ";").compactMap {
             let parts = $0.split(separator: ":").compactMap { Double($0) }
@@ -82,10 +123,12 @@ struct SceneStrips {
                     (
                         image,
                         String(
-                            format: "%.1f %@>%@ %.2f%@ cam %.1f light %.2f swell %.2f v %.2f",
+                            format:
+                                "%.1f %@>%@ %.2f%@ cam %.1f light %.2f swell %.2f v %.2f lead %.2f %+.2f",
                             seconds, looks.from.formation.rawValue, looks.look.formation.rawValue,
                             looks.eased, looks.mingles ? "m" : "", direction.camera.angle,
-                            direction.light, made.director.synthSwell.order, speeds.middle)
+                            direction.light, made.director.synthSwell.order, speeds.middle,
+                            direction.leadPart.hold, direction.leadPart.lifts[4])
                     ))
             })
         for line in made.director.log.lines { print("scene log \(line)") }
@@ -98,22 +141,26 @@ struct SceneStrips {
     }
 
     /// What the line and the assembling patches cost at 2M: the GPU's time for a step of the
-    /// rings mingling into the columns with neither, with the patches' leans, and with both, each
-    /// kind for a second in turn over one flock.
+    /// rings mingling into the columns with neither, with the patches' leans, with both, and with a
+    /// leading line's part alone (ADR 0557), each kind for a second in turn over one flock.
     @Test(.enabled(if: value("COST") != nil)) func theCost() async throws {
         try await FlockPipelines.accentsBuilt()
         let made = try FlockShapeTests.live(.rings, frames: 60, particles: 2_000_000)
-        let kinds = ["neither", "leans", "leans and line"]
+        let kinds = ["neither", "leans", "leans and line", "a lead's part"]
         nonisolated(unsafe) var kind = 0
         made.steerUniforms = { u in
             u.mingle = SIMD4(0.5, 1, 0.3, -1)
             u.form = SIMD4(0, 0.5, 0.5, 0)
-            let lean: Float = kind > 0 ? 1 : 0
+            let lean: Float = kind == 1 || kind == 2 ? 1 : 0
             u.minglePatch = (SIMD4(1, 1.2, lean, lean), SIMD4(3.1, 7.4, 1.9, 0))
-            u.strandLine = kind > 1 ? SIMD4(0.3, 0.2, 0.1, 0.05) : .zero
+            u.strandLine = kind == 2 ? SIMD4(0.3, 0.2, 0.1, 0.05) : .zero
         }
+        var part = LeadPart.Frame()
+        (part.hold, part.before, part.share, part.width) = (1, 1, 0.16, 0.2)
+        (part.root, part.length, part.strands) = (SIMD3(0.4, 0, 0), 1, 6)
+        made.directing = { [part] in $0.leadPart = kind == 3 ? part : LeadPart.Frame() }
         var times = [[Double]](repeating: [], count: kinds.count)
-        for frame in 0..<1800 {
+        for frame in 0..<2400 {
             kind = frame / 60 % kinds.count
             let commands = try #require(made.makeCommandBuffer())
             made.encodeStep(

@@ -68,14 +68,16 @@ package struct LineStrands: Equatable, Sendable {
 
 extension Director {
     /// Moves the strands by the line that leads the shape, after the swell's own answer, which it
-    /// reads; less the more the drums lead the part or a build or a takeover holds the flock.
+    /// reads; less the more the drums lead the part, the line has a part of its own (`LeadPart`) or
+    /// a build or a takeover holds the flock.
     @inline(never) mutating func stepLineStrands(
         _ direction: inout Direction, _ base: TuningValues, _ dt: Float
     ) {
         let shape = leadChannels.shape
         let isLine = leadVoice.lead(of: .shape)?.isFast == true
         lineStrands.step(
-            lead: isLine ? shape.pull * (1 - answerBudget.drumsLead) : 0,
+            lead: isLine
+                ? shape.pull * (1 - answerBudget.drumsLead) * (1 - leadPart.leading) : 0,
             swell: synthSwell.order, height: leadChannels.side(of: shape.value),
             open: 1 - min(max(heldShare(direction), leadIn.build.value, 0), 1),
             lever: base.float(.lineStrands), dt: dt)

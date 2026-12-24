@@ -6,12 +6,14 @@ import Analysis
 /// it is present in, from 0 at the track's low to 1 at its high, times the share of the part it
 /// is present for; one whose range is too narrow to tell (`CourseScale.wide`) stands at
 /// `steady`, so a kick that never changes gives way to a line at its top and holds over one
-/// that teases. The voice's is its layer's strength. A filter that sweeps in the part adds to
+/// that teases. The voice's is its layer's strength, a leading line's its course's mean. A filter that sweeps in the part adds to
 /// the acid line's, by the little its reading is trusted (`SweepReading.trust`, ADR 0507). Read when a plan is laid. Values in,
 /// values out.
 enum CourseLeads {
     /// The answers with a course, the first leading where two stand as strong.
-    static let answers: [AnswerBudget.Answer] = [.kick, .snare, .tomClap, .hats, .acid, .voice]
+    static let answers: [AnswerBudget.Answer] = [
+        .kick, .snare, .tomClap, .hats, .acid, .voice, .line,
+    ]
     static let steady: Float = 0.5
     /// The share of a part a reading must be present for to lead it.
     static let leastPresent: Float = 0.25
@@ -23,7 +25,7 @@ enum CourseLeads {
         guard let deep = map.deep else { return nil }
         let own = [deep.kick, deep.snare, deep.tomClap, deep.hats, deep.acid]
         guard own.contains(where: { $0 != nil }) else { return nil }
-        let courses = zip(answers, own + [map.layers?.voice?.course])
+        let courses = zip(answers, own + [map.layers?.voice?.course, nil])
         return map.sections.map { section in
             var strengths = [Float?](repeating: nil, count: AnswerBudget.Answer.allCases.count)
             for (answer, course) in courses {
@@ -33,6 +35,11 @@ enum CourseLeads {
                 let acid = strengths[AnswerBudget.Answer.acid.rawValue] ?? 0
                 strengths[AnswerBudget.Answer.acid.rawValue] =
                     acid + SweepReading.trust * swept * (1 - acid)
+            }
+            // The line's course says how far it leads already, so its own range says nothing.
+            if let lead = deep.lead, strength(of: lead, in: section) != nil {
+                strengths[AnswerBudget.Answer.line.rawValue] = lead.mean(
+                    from: section.startSeconds, to: section.endSeconds)
             }
             return strengths
         }

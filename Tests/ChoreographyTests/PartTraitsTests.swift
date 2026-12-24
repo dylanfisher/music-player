@@ -177,7 +177,7 @@ extension TuningValues {
             .replacing(", loudLead: 0.0, dropRunUp: 0.0,", with: ",")
             .replacing(", bassNotes: no bass notes,", with: ",")
             .replacing(", catching: no catch, resting: no rest,", with: ",")
-            .replacing(", lineStrands: no line,", with: ",")
+            .replacing(", lineStrands: no line, leadPart: no lead,", with: ",")
             .replacing(", hard: no hard view,", with: ",")
             .replacing(", hardForms: no hard forms,", with: ",")
             .replacing(", end: 0.0, offEnd: 0.9)", with: ")")
