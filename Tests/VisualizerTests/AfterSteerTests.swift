@@ -17,7 +17,7 @@ import simd
     ]
 
     /// A flock in loud music with swimmers among the rings, every pass after the steer on: a
-    /// crash's shell, an edge patch, a rift, a body part way divided, a cannon, two faces, a chain
+    /// crash's shell, a rift, a body part way divided, a cannon, two faces, a chain
     /// of detonations, a drop's act, a bass note and a region caught. With `grows`, a composition's body
     /// grows in place of the outline's pull.
     static func flock(
@@ -101,8 +101,6 @@ import simd
         }
         made.steerUniforms = { u in
             u.release.z = 0.6
-            u.edgePatch = SIMD4(1, 0.3, 0.2, 1)
-            u.edgePatchWays.0 = SIMD4(1, 0, 0, 1)
             (u.riftPunch.x, u.riftPunch.y) = (1, 4)
             (u.rifts.0, u.rifts.1) = (SIMD4(0.2, 0, 0, 2), SIMD4(0, 1, 0, 0.5))
             (u.rifts.2, u.rifts.3) = (SIMD4(0.1, 0, 0, 0), SIMD4(0.3, 3, 0.8, 0))
@@ -138,8 +136,12 @@ import simd
         }
     }
 
+    /// How far a step's particles may be apart by the compiler's sharing of the passes'
+    /// arithmetic (ADR 0569): in place, in speed, and in units of the lights' last place.
+    static let sharing: (place: Float, speed: Float, light: Float) = (1e-6, 1e-4, 2)
+
     /// Two flocks alike to the bit after `frames` steps with the passes one by one, then a step
-    /// each way. Fails if the kernel leaves out a pass, runs two the other way round or takes
+    /// each way, alike to `sharing`. Fails if the kernel leaves out a pass, runs two the other way round or takes
     /// one's place or speed from before another.
     @Test(arguments: [(30, false), (90, false), (60, true)])
     func oneKernelStepsAsThePassesOneByOne(_ frames: Int, grows: Bool) throws {
@@ -174,22 +176,31 @@ import simd
         let lights = OrganicShapeTests.lightPlaces(
             try made[0].readLights(), try made[1].readLights())
         let apart = "positions \(positions), velocities \(velocities), lights \(lights) units"
-        #expect(positions == 0 && velocities == 0 && lights == 0, "\(apart)")
+        #expect(
+            positions <= Self.sharing.place && velocities <= Self.sharing.speed
+                && lights <= Self.sharing.light, "\(apart)")
     }
 
-    /// A pass steps the same to the bit whichever others share its kernel: the formations' light,
-    /// which moves nothing, in or out of a set with every other pass. Fails if the compiler
-    /// fuses one pass's arithmetic with another's (`parted`), which a lever at 0 would show.
+    /// A pass steps the same to `sharing` whichever others share its kernel: the formations' light,
+    /// which moves nothing, in or out of a set with every other pass, for a step from the same
+    /// flock. Fails if a pass reads what another leaves in the kernel.
     @Test func aPassRoundsTheSameInEverySet() throws {
         let made = [try Self.flock(), try Self.flock()]
         let lit = made[1].steerUniforms
+        for flock in made { try Self.step(flock, 0..<59) }
+        #expect(try made[0].readPositions() == made[1].readPositions())
         made[1].steerUniforms = { u in
             lit?(&u)
             u.shapeLight.w = 0
         }
-        for flock in made { try Self.step(flock, 0..<60) }
-        #expect(try made[0].readVelocities() == made[1].readVelocities())
-        #expect(try made[0].readPositions() == made[1].readPositions())
+        for flock in made { try Self.step(flock, 59..<60) }
+        let positions = OrganicShapeTests.farthest(
+            try made[0].readPositions(), try made[1].readPositions())
+        let velocities = OrganicShapeTests.farthest(
+            try made[0].readVelocities(), try made[1].readVelocities())
+        #expect(
+            positions <= Self.sharing.place && velocities <= Self.sharing.speed,
+            "positions \(positions), velocities \(velocities)")
         #expect(try made[0].readLights() != made[1].readLights())
     }
 

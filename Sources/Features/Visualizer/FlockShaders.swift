@@ -804,8 +804,7 @@ enum FlockShaders {
             // and drags along it what its head and wake pass, the wake fading toward its end.
             // Either is a hit, which the particle keeps in its light's alpha, fading.
             float hit = glowed;
-            // A kick's wave, which moves where the particle is drawn, lights the band it
-            // compresses (ADR 0286).
+            float edge = edgePatchOf(from, r, u); // the share of a hit's push it keeps (ADR 0491)
             // The snare's throw casts particles across the frame, each its own way (ADR 0370): read
             // here, beside its light, so what the two share isn't held to the end (ADR 0505).
             float2 place = (steerDrums || steerSides) && hitPlaced(u) // a hit's (ADR 0516)
@@ -823,7 +822,7 @@ enum FlockShaders {
             }
             // A hat jolts a scattered share and lights it (ADR 0326).
             float sparkled = hatShare(identity, place.y, u);
-            acceleration += shockPush(p, identity, shocks, hit);
+            acceleration += edge * shockPush(p, identity, shocks, hit);
             #pragma clang loop unroll(disable)
             for (uint index = 0; index < cometCount; index++) {
                 Comet comet = comets[index];
@@ -861,14 +860,13 @@ enum FlockShaders {
             // from the center as it rises and back as it falls (ADR 0292): forces the flock's
             // own answer. Each adds speed, of which the allowance's share passes the top speed.
             float4 kicked = steerRare && u.kickTravel.x > 0.0 ? travelledWave : wavePush(p, u);
-            kicked.xyz += u.kick.y * p;
-            kicked.w += abs(u.kick.z) * length(p);
+            kicked = edge * (kicked + float4(u.kick.y * p, abs(u.kick.z) * length(p)));
             // The thrown body's centre's acceleration, so the flock goes with its bound (ADR 0334).
             kicked += u.thrownPull;
             // And the kick's, each its own way (`KickThrow`), or as its front comes (`KickTravel`).
-            float4 thrownKick = steerRare && u.kickTravel.x > 0.0
+            float4 thrownKick = edge * (steerRare && u.kickTravel.x > 0.0
                 ? kickTravelled(p, identity, gridAt(p, hitFront, u).xy, u, glow)
-                : kickThrow(p, identity, u);
+                : kickThrow(p, identity, u));
             acceleration += kicked.xyz + swept.xyz + thrownKick.xyz;
             // The build's rise, the drop's throw, the breath and the hat's jolt (ADR 0325-0357).
             float4 built = buildAndBreath(p, identity, sparkled, u, glow);
@@ -892,8 +890,8 @@ enum FlockShaders {
             float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top) + u.kick.w * kicked.w + u.snare.w * swept.w;
-            top += (sparkled > 0.0 ? u.hat.w : 0.0) + built.w + length(p * u.breath.y);
-            top += thrownKick.w;
+            float swelled = (sparkled > 0.0 ? u.hat.w : 0.0) + length(p * u.breath.y);
+            top += swelled + built.w + thrownKick.w;
 
             float3 banded = boundBand(from, r, v + acceleration * dt, wall, boundSoft, top,
                                       boundScale, stored.w, strand.y > 0.0, dt, u); // the last
@@ -912,6 +910,8 @@ enum FlockShaders {
                 else if (speed < floorSpeed) v = speed > 1e-6 ? v * (floorSpeed / speed)
                                                               : float3(0, 0, floorSpeed);
             }
+            if (edge < 1.0) v = edgeSlowed(v, edge * struck, speedFactor, thrownKick.w + u.kick.w
+                * (kicked.w - u.thrownPull.w), u.snare.w * swept.w + swelled, stored.w, u);
             p += v * (dt - u.dense.z);
             // A stream that re-entered moves its last position too, so nothing draws the jump.
             if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, stored.w);

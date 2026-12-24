@@ -11,7 +11,6 @@ enum FlockOptionalKernel: String, CaseIterable {
     case speciesField, populationField, swarmField, hitFrontEntry, hitFront
     case flashField, flashParticles, swimParticles, clearPacked, packFlock
     case ringSpreadParticles, formVarietyParticles, outlineParticles, growParticles
-    case edgePatchParticles
     case splitParticles, cannonParticles, hardFormParticles, riftParticles
     case releaseShellParticles, lightFormations, holdLevel
     case findPocket, detonateParticles, dropActParticles, bassParticles, leadParticles
@@ -31,7 +30,6 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .ringSpreadParticles: [.ringSpread]
         case .formVarietyParticles: [.formVariety]
         case .outlineParticles: [.boundOutline]
-        case .edgePatchParticles: [.edgePatches]
         case .releaseShellParticles, .growParticles: []
         case .splitParticles: [.cellSplit]
         case .holdLevel: [.selfHeld, .cellSplit]

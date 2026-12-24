@@ -305,7 +305,7 @@ final class FlockPipelines: @unchecked Sendable {
         switch stage {
         case .now:
             self.afterSteer = AfterSteer.kernels(
-                afterSteer ?? AfterSteer.compileNow(device, library))
+                waits: true, afterSteer ?? AfterSteer.compileNow(device, library))
             var made: [SteerKernel: MTLComputePipelineState] = [:]
             for kernel in SteerKernel.ordered where kernel != SteerKernel(.plain) {
                 made[kernel] = try steer(kernel)
@@ -315,7 +315,7 @@ final class FlockPipelines: @unchecked Sendable {
                 done(.success(compiled[kernel]!))
             }
             let libraries = (library, rebuiltLibrary)
-            leanSteers = FlockLeanSteers { kernel, idle, done in
+            leanSteers = FlockLeanSteers(waits: true) { kernel, idle, done in
                 let from = kernel.variant == .rebuilt ? libraries.1! : libraries.0
                 done(
                     Result {

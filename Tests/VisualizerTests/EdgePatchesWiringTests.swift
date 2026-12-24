@@ -7,10 +7,9 @@ import simd
 @testable import Choreography
 @testable import Visualizer
 
-/// Edge Patches (ADR 0491) on the GPU: with the lever at 1 the pass after the steer takes back
-/// a kick's push from the edge in most directions and little in others, other directions on
-/// another kick, so the edge's push is less than the whole outline's. At 0 the pass doesn't
-/// run (`LeverZeroPassesTests`) and the steer is the tip's bit for bit (`BoundOutlineHash`).
+/// Edge Patches (ADR 0491) on the GPU: with the lever at 1 the steer withholds a kick's push from
+/// the edge in most directions and little in others, other directions on another kick, so the
+/// edge's push is less than the whole outline's.
 @Suite(.serialized, .largeStack)
 struct EdgePatchesWiringTests {
     /// The equal-area bins of direction from the bound's centre: bands of z by turns round it.
@@ -22,11 +21,11 @@ struct EdgePatchesWiringTests {
     static let after = 4
 
     /// Two renderers on the generated hard music, the director on and Edge Patches 1, alike to
-    /// the frame before kick `kick`, from which the second runs the pass and the first doesn't
+    /// the frame before kick `kick`, from which the second has the patches and the first doesn't
     /// (the whole outline); each bin's mean speed of the particles in the outer half of the
     /// flock's reach, the first's less the second's over the first's, `after` frames after the
-    /// kick: the share the pass took back; the first's mean speed there; and the first cap the
-    /// pass drew. By bins, not particles, since the particles' sort may part the two's orders.
+    /// kick: the share the patches took; the first's mean speed there; and the first cap the
+    /// director drew. By bins, not particles, since the particles' sort may part the two's orders.
     static func takenBack(
         kick: Int
     ) throws -> (bins: [Double], whole: Double, firstCap: SIMD4<Float>) {
@@ -97,7 +96,7 @@ struct EdgePatchesWiringTests {
         return ab / max((aa * bb).squareRoot(), 1e-12)
     }
 
-    /// On each of two kicks the pass takes back much speed in some directions and little in
+    /// On each of two kicks the patches take much speed in some directions and little in
     /// others, the edge in all slower than the whole outline's; the two kicks' patches differ.
     @Test func aKickPushesPatchesOfTheEdgeEachKickOthers() throws {
         let (first, second) = (try Self.takenBack(kick: 9), try Self.takenBack(kick: 13))
@@ -116,5 +115,23 @@ struct EdgePatchesWiringTests {
         print(
             "edge patches: the two kicks' correlation \(Self.correlation(first.bins, second.bins))")
         #expect(first.firstCap != second.firstCap)
+    }
+
+    /// A lit particle that keeps less than the whole push is held to a top speed that a shape's
+    /// hold doesn't raise, so a sphere in loud music turns slowly. Fails without `edgeSlowed`: at
+    /// 2M particles its speeds were 1.8 times as high (ADR 0569).
+    @Test func theMaskHoldsAShapeToItsPace() throws {
+        let speeds = try [0.0, 1].map { lever in
+            let made = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: 16384)
+            made.tuning[.director] = 1
+            made.tuning[.edgePatches] = lever
+            made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .sphere)!)
+            try AfterSteerTests.step(made, 0..<360)
+            let all = try made.readVelocities().map { simd_length(SIMD3($0.x, $0.y, $0.z)) }
+            return all.sorted()[all.count / 2]
+        }
+        print("edge patches: a sphere's middle speed \(speeds[1]), \(speeds[0]) without")
+        #expect(speeds[1] < 0.8 * speeds[0], "\(speeds)")
     }
 }

@@ -1,17 +1,16 @@
 import Choreography
 import simd
 
-/// Edge Patches (ADR 0491): a pass after the steer that takes back, from each particle outside
-/// the patches, the share of a hit it doesn't keep: of the shocks' shells, the kick's wave and
-/// thump and the kick's throw, as the steer gave them at the particle's place before its step,
-/// and of the hit's lift of its top speed (rule 17: it only scales what exists). The share kept is a mask over the
-/// directions from the bound's centre: `count` soft caps drawn from the director's seed, each
-/// with its own strength, their edges bent by a slow warp of the direction so none reads as a
-/// circle; outside them a particle keeps `floor` of the push. The caps together cover about the
-/// director's share (`EdgePatches`); past its usual third the mask rises toward 1 everywhere,
-/// the whole outline. The light on a hit stays whole. A pass of its own, so the steer kernel is
-/// the one it was: scaling the pushes inside it, even by exactly 1, moved its rounding (ADR
-/// 0378). With Edge Patches 0, or the director off, every lane is 0 and the pass doesn't run.
+/// Edge Patches (ADR 0491): the share of a hit a particle on the flock's outline keeps, by which
+/// the steer scales the shocks' shells, the kick's wave and thump and the kick's throw, and the
+/// top speed it slows a particle that keeps less than the whole to (`edgeSlowed`; rule 17: it only
+/// scales what exists). The share is a mask over the directions from the bound's centre: `count`
+/// soft caps drawn from the director's seed, each with its own strength, their edges bent by a
+/// slow warp of the direction so none reads as a circle; outside them a particle keeps `floor` of
+/// the push. The caps together cover about the director's share (`EdgePatches`); past its usual
+/// third the mask rises toward 1 everywhere, the whole outline. The light on a hit stays whole. A
+/// pass of its own took the share back until ADR 0569: it worked every push out a second time.
+/// With Edge Patches 0, or the director off, every lane is 0 and the share is 1.
 enum EdgePatchShaders {
     /// How many caps a hit's mask has.
     static let count = 4
@@ -51,9 +50,6 @@ enum EdgePatchShaders {
         return (SIMD4(lever, 1 - 2 * each, whole, 2 * Float.pi * random.next()), ways)
     }
 
-    /// Whether the pass runs for the uniforms `u`.
-    static func runs(_ u: FlockUniforms) -> Bool { u.edgePatch.x > 0 }
-
     static let source = """
         constant float edgePatchFloor = \(floor);
         constant float edgePatchSoft = \(soft);
@@ -79,71 +75,25 @@ enum EdgePatchShaders {
             return mix(1.0, edgePatchFloor + (1.0 - edgePatchFloor) * lit, lever);
         }
 
-        // From a particle but a swimmer, at `stored` with the velocity `v` and `density` after
-        // the steer, the share of the hit's push it doesn't keep, a step of it, read where the
-        // steer read it, at the place before its step, `was`. The bound's centre is the
-        // steer's: a part's, thrown by a kick. A step taken back is never more than the
-        // particle's speed, where the steer's speed limit cut the push. The top speed is the
-        // steer's but for a shape's hold, a mingle and the build's rise. `struck` is the hit's
-        // light on it.
-        static void edgePatched(thread float3 &stored, thread float3 &v, float density,
-                                float4 was, float struck, uint identity,
-                                constant FlockUniforms &u, constant Shock *shocks,
-                                texture3d<float, access::sample> hitFront) {
-            float dt = u.motion.x;
-            if (dt <= 0.0) return;
-            float3 p = was.xyz;
-            float3 from = canvasIn(p, u) - u.thrown.xyz;
-            if (u.parts[0].w > 0.0) {
-                uint part = min(uint(fract(was.w * 3571.0) * u.parts[1].w), 2u);
-                from = p - u.parts[part].xyz;
+        // The velocity `v` of a particle numbered `number` that keeps less than the whole push,
+        // held to the top speed it keeps: `lit` is the hit's light on it, its kept share, `added`
+        // the speed the kick adds and `swelled` the snare, the hat and the breath. A shape's
+        // hold, a build's rise and a macro-event don't raise it, which holds a calm body and a
+        // shape to their slow pace. One no hit lights or lifts is left.
+        static float3 edgeSlowed(float3 v, float lit, float speedFactor, float added,
+                                 float swelled, float number, constant FlockUniforms &u) {
+            float lift = u.hits.y * lit;
+            if (lift <= 0.0 && added <= 0.0) return v;
+            float given = accentGiven(lit, u);
+            float factor = givenBack(speedFactor, u.densityDrag.y * given);
+            float top = u.motion.y * factor * (1.0 + lift) + added + swelled;
+            // Under the soft limits a fast share runs past it, as in the steer.
+            if (u.limits.y > 0.5) {
+                top *= softCeiling(number, (1.0 + lift) * u.softSpeed.w,
+                                   givenBack(u.softSpeed.y, u.densityDrag.z * given), u);
             }
-            float r = length(from);
-            if (u.thrown.w < 1.0) thrownBound(u.thrown, from, r);
-            float kept = edgePatchOf(from, r, u);
-            float left = 1.0 - kept;
-            if (left <= 0.0) return;
-            float hit = 0.0;
-            float glow = 0.0;
-            bool travels = u.kickTravel.x > 0.0;
-            float4 kicked = travels ? travelledWaves(p, hitFront, u, glow) : wavePush(p, u);
-            float4 thrown = travels
-                ? kickTravelled(p, identity, gridAt(p, hitFront, u).xy, u, glow)
-                : kickThrow(p, identity, u);
-            float3 push = shockPush(p, identity, shocks, hit) + kicked.xyz + u.kick.y * p
-                + thrown.xyz;
-            float3 change = -left * push * dt;
-            float most = length(v);
-            float size = length(change);
-            if (size > most) change *= most / size;
-            v += change;
-            // The hit's lift of the top speed, kept by the same share: `u.hits.y` times how
-            // hard it struck, and the kick's and its throw's added speed. A particle past the
-            // top it keeps is slowed to it; one under it is left.
-            float lift = u.hits.y * struck;
-            float added = u.kick.w * (kicked.w + abs(u.kick.z) * length(p)) + thrown.w;
-            if (lift > 0.0 || added > 0.0) {
-                float factor = densityDragOf(density, u);
-                if (u.macroAt.y > 0.0) {
-                    float phase = fract(was.w * 1973.0) * 6.2831853 + u.motion.w * 0.18;
-                    float trait = sin(phase) * 0.65 + sin(phase * 1.73 + was.w * 37.0) * 0.35;
-                    factor *= exp2(u.macroAt.y * trait);
-                }
-                float2 place = hitPlaceOf(p, u);
-                float given = accentGiven(struck * kept, u);
-                factor = givenBack(factor, u.densityDrag.y * given);
-                float top = u.motion.y * factor * (1.0 + lift * kept) + added * kept
-                    + u.snare.w * snareThrow(p, identity, place, u).w
-                    + (hatShare(identity, place.y, u) > 0.0 ? u.hat.w : 0.0)
-                    + length(p * u.breath.y);
-                // Under the soft limits a fast share runs past it, as in the steer.
-                float lifted = (1.0 + lift * kept) * u.softSpeed.w;
-                float pace = givenBack(u.softSpeed.y, u.densityDrag.z * given);
-                if (u.limits.y > 0.5) top *= softCeiling(was.w, lifted, pace, u);
-                float speed = length(v);
-                if (speed > top) v *= top / speed;
-            }
-            stored += change * (dt - u.dense.z);
+            float speed = length(v);
+            return speed > top ? v * (top / speed) : v;
         }
 
         """

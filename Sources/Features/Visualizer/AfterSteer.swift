@@ -8,42 +8,41 @@ private let logger = moduleLogger()
 /// 0526): each on its own reads and writes the whole flock, about 0.2 ms at 4M particles
 /// whatever it does. The kernel is specialized for the set by function constants, so the code
 /// of a pass that doesn't run is not in it. A pass alone is the same kernel with its set of one
-/// (`FlockOptionalPipelines`), so it steps the same to the bit whichever others run, on one
-/// kernel or each on its own.
+/// (`FlockOptionalPipelines`), so it steps the same to the rounding whichever others run, on one
+/// kernel or each on its own (ADR 0569).
 struct AfterSteer: OptionSet, Hashable, Sendable {
     var rawValue: UInt32
 
     static let shell = AfterSteer(rawValue: 1 << 0)
-    static let edges = AfterSteer(rawValue: 1 << 1)
-    static let rifts = AfterSteer(rawValue: 1 << 2)
-    static let split = AfterSteer(rawValue: 1 << 3)
-    static let cannon = AfterSteer(rawValue: 1 << 4)
+    static let rifts = AfterSteer(rawValue: 1 << 1)
+    static let split = AfterSteer(rawValue: 1 << 2)
+    static let cannon = AfterSteer(rawValue: 1 << 3)
     /// In place of the outline, whose change it takes over.
-    static let growth = AfterSteer(rawValue: 1 << 5)
-    static let outline = AfterSteer(rawValue: 1 << 6)
-    static let rings = AfterSteer(rawValue: 1 << 7)
-    static let variety = AfterSteer(rawValue: 1 << 8)
-    static let light = AfterSteer(rawValue: 1 << 9)
+    static let growth = AfterSteer(rawValue: 1 << 4)
+    static let outline = AfterSteer(rawValue: 1 << 5)
+    static let rings = AfterSteer(rawValue: 1 << 6)
+    static let variety = AfterSteer(rawValue: 1 << 7)
+    static let light = AfterSteer(rawValue: 1 << 8)
     /// The flash's light on the particles, over the field `FlashField.encode` steps.
-    static let flash = AfterSteer(rawValue: 1 << 10)
-    static let hardForms = AfterSteer(rawValue: 1 << 11)
-    static let detonation = AfterSteer(rawValue: 1 << 12)
-    static let dropAct = AfterSteer(rawValue: 1 << 13)
-    static let bass = AfterSteer(rawValue: 1 << 14)
+    static let flash = AfterSteer(rawValue: 1 << 9)
+    static let hardForms = AfterSteer(rawValue: 1 << 10)
+    static let detonation = AfterSteer(rawValue: 1 << 11)
+    static let dropAct = AfterSteer(rawValue: 1 << 12)
+    static let bass = AfterSteer(rawValue: 1 << 13)
     /// The leading line's part (ADR 0557).
-    static let lead = AfterSteer(rawValue: 1 << 15)
+    static let lead = AfterSteer(rawValue: 1 << 14)
     /// What a slowed particle's own time takes back of the step (ADR 0547), after every push.
-    static let localTime = AfterSteer(rawValue: 1 << 16)
+    static let localTime = AfterSteer(rawValue: 1 << 15)
     /// The slam (ADR 0562), before the flock's own time.
-    static let slam = AfterSteer(rawValue: 1 << 17)
+    static let slam = AfterSteer(rawValue: 1 << 16)
     /// The collision and the snap (ADR 0566), of which one runs at a time.
-    static let collision = AfterSteer(rawValue: 1 << 18)
-    static let snap = AfterSteer(rawValue: 1 << 19)
+    static let collision = AfterSteer(rawValue: 1 << 17)
+    static let snap = AfterSteer(rawValue: 1 << 18)
 
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
-        (.shell, .releaseShellParticles), (.edges, .edgePatchParticles), (.rifts, .riftParticles),
-        (.split, .splitParticles), (.cannon, .cannonParticles), (.growth, .growParticles),
+        (.shell, .releaseShellParticles), (.rifts, .riftParticles), (.split, .splitParticles),
+        (.cannon, .cannonParticles), (.growth, .growParticles),
         (.outline, .outlineParticles),
         (.rings, .ringSpreadParticles), (.variety, .formVarietyParticles),
         (.light, .lightFormations), (.flash, .flashParticles), (.hardForms, .hardFormParticles),
@@ -61,15 +60,15 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     var count: Int { rawValue.nonzeroBitCount }
 
     /// The passes of the set that run as a kernel of their own ahead of the rest, or none: the
-    /// ones up to the cannon, where the hit's patches share a frame with a rift, a split or a
-    /// cannon and with a composition or the rings (ADR 0534). One kernel then holds more values
+    /// ones up to the cannon, where a rift, a split or a cannon shares a frame with a composition
+    /// or the rings (ADR 0534). One kernel then holds more values
     /// that are the same for every particle than the GPU keeps, and each particle works the
     /// rest out again: at 4M particles two kernels take 0.1 to 0.4 ms less.
     var ahead: AfterSteer {
-        guard contains(.edges), !isDisjoint(with: [.rifts, .split, .cannon]),
+        guard !isDisjoint(with: [.rifts, .split, .cannon]),
             !isDisjoint(with: [.growth, .rings, .variety])
         else { return [] }
-        return intersection([.shell, .edges, .rifts, .split, .cannon])
+        return intersection([.shell, .rifts, .split, .cannon])
     }
 
     /// The kernel's function constants for the set, by index, a flag as 0 or 1.
@@ -97,10 +96,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
 
     /// The passes' kernels, each compiled the first time a frame has its set. `compile` as
     /// `KernelsOnAsk` takes it.
-    static func kernels(_ compile: @escaping KernelsOnAsk<AfterSteer>.Compile)
-        -> KernelsOnAsk<AfterSteer>
-    {
-        KernelsOnAsk(compile: compile) { passes, error in
+    static func kernels(
+        waits: Bool = false, _ compile: @escaping KernelsOnAsk<AfterSteer>.Compile
+    ) -> KernelsOnAsk<AfterSteer> {
+        KernelsOnAsk(waits: waits, compile: compile) { passes, error in
             logger.error(
                 """
                 the passes after the steer \(passes.rawValue, privacy: .public) didn't compile \
@@ -162,27 +161,25 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
 
     static let source = """
         constant bool afterShell [[function_constant(\(constantsIndex))]];
-        constant bool afterEdges [[function_constant(\(constantsIndex + 1))]];
-        constant bool afterRifts [[function_constant(\(constantsIndex + 2))]];
-        constant bool afterSplit [[function_constant(\(constantsIndex + 3))]];
-        constant bool afterCannon [[function_constant(\(constantsIndex + 4))]];
-        constant bool afterGrowth [[function_constant(\(constantsIndex + 5))]];
-        constant bool afterOutline [[function_constant(\(constantsIndex + 6))]];
-        constant bool afterRings [[function_constant(\(constantsIndex + 7))]];
-        constant bool afterVariety [[function_constant(\(constantsIndex + 8))]];
-        constant bool afterLight [[function_constant(\(constantsIndex + 9))]];
-        constant bool afterFlash [[function_constant(\(constantsIndex + 10))]];
-        constant bool afterHardForms [[function_constant(\(constantsIndex + 11))]];
-        constant bool afterDetonation [[function_constant(\(constantsIndex + 12))]];
-        constant bool afterDropAct [[function_constant(\(constantsIndex + 13))]];
-        constant bool afterBass [[function_constant(\(constantsIndex + 14))]];
-        constant bool afterLead [[function_constant(\(constantsIndex + 15))]];
-        constant bool afterSlam [[function_constant(\(constantsIndex + 16))]];
-        constant bool afterCollision [[function_constant(\(constantsIndex + 17))]];
-        constant bool afterSnap [[function_constant(\(constantsIndex + 18))]];
-        constant bool afterLocalTime [[function_constant(\(constantsIndex + 19))]];
-        constant bool afterReadsLight = afterEdges || afterRifts || afterLight || afterFlash;
-        constant bool afterReadsPlace = afterEdges || afterLocalTime;
+        constant bool afterRifts [[function_constant(\(constantsIndex + 1))]];
+        constant bool afterSplit [[function_constant(\(constantsIndex + 2))]];
+        constant bool afterCannon [[function_constant(\(constantsIndex + 3))]];
+        constant bool afterGrowth [[function_constant(\(constantsIndex + 4))]];
+        constant bool afterOutline [[function_constant(\(constantsIndex + 5))]];
+        constant bool afterRings [[function_constant(\(constantsIndex + 6))]];
+        constant bool afterVariety [[function_constant(\(constantsIndex + 7))]];
+        constant bool afterLight [[function_constant(\(constantsIndex + 8))]];
+        constant bool afterFlash [[function_constant(\(constantsIndex + 9))]];
+        constant bool afterHardForms [[function_constant(\(constantsIndex + 10))]];
+        constant bool afterDetonation [[function_constant(\(constantsIndex + 11))]];
+        constant bool afterDropAct [[function_constant(\(constantsIndex + 12))]];
+        constant bool afterBass [[function_constant(\(constantsIndex + 13))]];
+        constant bool afterLead [[function_constant(\(constantsIndex + 14))]];
+        constant bool afterSlam [[function_constant(\(constantsIndex + 15))]];
+        constant bool afterCollision [[function_constant(\(constantsIndex + 16))]];
+        constant bool afterSnap [[function_constant(\(constantsIndex + 17))]];
+        constant bool afterLocalTime [[function_constant(\(constantsIndex + 18))]];
+        constant bool afterReadsLight = afterRifts || afterLight || afterFlash;
         constant bool afterWritesLight = afterRifts || afterLight || afterFlash;
 
         // A particle's place and velocity, which each pass below takes and gives back by
@@ -196,30 +193,18 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             half4 light;
         };
 
-        __attribute__((noinline))
         static ParticleStep shellStep(ParticleStep at, uint identity, bool swimmer,
                                       constant FlockUniforms &u) {
             shellThrown(at.place, at.v, identity, swimmer, u);
             return at;
         }
 
-        __attribute__((noinline))
-        static ParticleStep edgeStep(ParticleStep at, float density, float4 was, float struck,
-                                     uint identity, constant FlockUniforms &u,
-                                     constant Shock *shocks,
-                                     texture3d<float, access::sample> hitFront) {
-            edgePatched(at.place, at.v, density, was, struck, identity, u, shocks, hitFront);
-            return at;
-        }
-
-        __attribute__((noinline))
         static RiftStep riftStep(ParticleStep at, half4 light, uint identity,
                                  constant FlockUniforms &u) {
             riftPushed(at.place, at.v, light, identity, u);
             return { at, light };
         }
 
-        __attribute__((noinline))
         static ParticleStep splitStep(ParticleStep at, float density, uint identity,
                                       constant FlockUniforms &u, constant float4 *split,
                                       texture3d<float, access::sample> holdField) {
@@ -227,33 +212,28 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep cannonStep(ParticleStep at, uint identity, bool swimmer,
                                        constant FlockUniforms &u, constant float4 *cannon) {
             cannonMoved(at.place, at.v, identity, swimmer, u, cannon);
             return at;
         }
 
-        __attribute__((noinline))
         static float3 growthStep(float4 stored, float3 v, constant FlockUniforms &u) {
             bodyGrown(stored, v, u);
             return v;
         }
 
-        __attribute__((noinline))
         static ParticleStep outlineStep(ParticleStep at, float number, constant FlockUniforms &u) {
             if (strandFrees(canvasIn(at.place, u) - u.thrown.xyz, number, u)) return at;
             outlined(at.place, at.v, number, u);
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep ringsStep(ParticleStep at, uint identity, constant FlockUniforms &u) {
             ringsSpread(at.place, at.v, identity, u);
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep varietyStep(ParticleStep at, float number, uint identity,
                                         constant FlockUniforms &u,
                                         constant FormVarietyUniforms &variety) {
@@ -261,14 +241,12 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep hardFormStep(ParticleStep at, uint identity,
                                          constant FlockUniforms &u, constant float4 *forms) {
             formHeld(at.place, at.v, identity, u, forms);
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep detonationStep(ParticleStep at, uint identity,
                                            constant FlockUniforms &u, constant float4 *pockets,
                                            const device uint *places) {
@@ -276,49 +254,42 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep dropActStep(ParticleStep at, uint identity,
                                         constant FlockUniforms &u, constant float4 *act) {
             dropActed(at.place, at.v, identity, u, act);
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep bassStep(ParticleStep at, uint identity, constant FlockUniforms &u,
                                      constant float4 *lumps) {
             bassHeaved(at.place, at.v, identity, u, lumps);
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep leadStep(ParticleStep at, uint identity, constant FlockUniforms &u,
                                      constant float4 *lead) {
             leadLed(at.place, at.v, identity, u, lead);
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep slamStep(ParticleStep at, uint identity, constant FlockUniforms &u,
                                      constant float4 *slam) {
             slammed(at.place, at.v, identity, u, slam);
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep collisionStep(ParticleStep at, uint identity,
                                           constant FlockUniforms &u, constant float4 *hit) {
             collided(at.place, at.v, identity, u, hit);
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep snapStep(ParticleStep at, uint identity, constant FlockUniforms &u,
                                      constant float4 *snap) {
             snapped(at.place, at.v, identity, u, snap);
             return at;
         }
 
-        __attribute__((noinline))
         static ParticleStep localTimeStep(ParticleStep at, float3 was, half4 held) {
             localTimed(at.place, at.v, was, held);
             return at;
@@ -326,14 +297,13 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
 
         // The passes after the steer that run in a frame, in their order. A swimmer takes the
         // shell's by the share of a burst it feels, the cannon's in a showing of theirs, the
-        // slam, the collision, the snap and the light. Each pass is a function kept out of line: inlined, the compiler
-        // shared arithmetic between passes, and a pass's last bit hung on which others ran.
+        // slam, the collision, the snap and the light. The compiler shares arithmetic between the
+        // passes, so a pass's last bit hangs on which others run (ADR 0569).
         kernel void \(name)(
             device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
             constant FlockUniforms &u [[buffer(2)]],
-            const device float4 *previous [[buffer(4), function_constant(afterReadsPlace)]],
+            const device float4 *previous [[buffer(4), function_constant(afterLocalTime)]],
             device half4 *lights [[buffer(5), function_constant(afterReadsLight)]],
-            constant Shock *shocks [[buffer(6), function_constant(afterEdges)]],
             constant FormVarietyUniforms &variety
                 [[buffer(\(FormVariety.uniformsIndex)), function_constant(afterVariety)]],
             constant float4 *split
@@ -361,8 +331,6 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             const device half4 *kept
                 [[buffer(\(LocalTimeShaders.index)), function_constant(afterLocalTime)]],
             device uint *held [[buffer(\(FlashField.heldIndex)), function_constant(afterFlash)]],
-            texture3d<float, access::sample> hitFront
-                [[texture(7), function_constant(afterEdges)]],
             texture3d<float, access::sample> holdField
                 [[texture(8), function_constant(afterSplit)]],
             texture3d<float, access::sample> flashGrid
@@ -381,10 +349,6 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterReadsLight) light = lights[id];
             ParticleStep at = { stored.xyz, moving.xyz };
             if (afterShell) at = shellStep(at, identity, swimmer, u);
-            if (afterEdges && !swimmer) {
-                at = edgeStep(at, moving.w, previous[id], float(light.a), identity, u, shocks,
-                              hitFront);
-            }
             if (afterRifts && !swimmer) {
                 RiftStep pushed = riftStep(at, light, identity, u);
                 at = pushed.at;
@@ -427,8 +391,8 @@ extension ReleaseShell {
 }
 
 extension FlockRenderer {
-    /// What runs on the steer's encoder after the steer: a crash's shell (ADR 0471), the hit's push
-    /// in patches (ADR 0491), the rifts (ADR 0499), a split body's forces (ADR 0509), the cannon's
+    /// What runs on the steer's encoder after the steer: a crash's shell (ADR 0471),
+    /// the rifts (ADR 0499), a split body's forces (ADR 0509), the cannon's
     /// (ADR 0511), a composition's growth (ADR 0525) or the bound's outline (ADR 0462), the rings'
     /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460), the
     /// hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543), the
@@ -473,7 +437,6 @@ extension FlockRenderer {
     func passesAfterSteer(_ u: FlockUniforms) -> AfterSteer {
         var passes: AfterSteer = []
         if ReleaseShell.runs(u) { passes.insert(.shell) }
-        if EdgePatchShaders.runs(u) { passes.insert(.edges) }
         if RiftPunchShaders.runs(u) { passes.insert(.rifts) }
         if splitsBody, swarmGrid.hold.field != nil { passes.insert(.split) }
         if CannonShaders.runs(direction?.cannon, u) { passes.insert(.cannon) }

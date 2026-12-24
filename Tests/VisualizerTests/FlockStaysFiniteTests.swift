@@ -140,18 +140,19 @@ import simd
         #expect(end.occupancy > 0, "occupancy \(end.occupancy)")
     }
 
-    /// One step whose kick has no number loses every particle, and the grid is empty at the
+    /// One step whose time has no number loses every particle, and the grid is empty at the
     /// next; the flock is back in it the step after, near where it was, and counted, whether or
     /// not a step sorted in between. Fails without the pass that puts them back
     /// (`FiniteFlock`): no particle is ever finite again, a picture black for good.
     @Test func aLostFlockIsBackAStepLater() throws {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 16384)
-        func step(kick: Float? = nil) throws {
+        func step(losing: Bool = false) throws {
             let commands = try #require(renderer.makeCommandBuffer())
             var uniforms = renderer.makeUniforms(
                 FlockRendererTests.quiet, dt: 1.0 / 60, headroom: 1, width: 64, height: 64)
-            if let kick { uniforms.kick.y = kick }
+            // The seconds taken off the way a particle moves (`HalfSteer`), its speed left whole.
+            if losing { uniforms.dense.z = .nan }
             renderer.encodeStep(&uniforms, on: commands)
             commands.commit()
             commands.waitUntilCompleted()
@@ -160,7 +161,7 @@ import simd
         let before = try renderer.readOccupancy()
         #expect(renderer.splat.finite.count == 0)
         for lost in 1...12 {
-            try step(kick: .nan)
+            try step(losing: true)
             #expect(try renderer.readPositions().allSatisfy { !$0.x.isFinite })
             try step()
             try step()

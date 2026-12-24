@@ -59,7 +59,9 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
 
 /// Kernels each compiled the first time a frame asks for it, by `Key`. A frame never waits: it
 /// does without until the kernel is ready, or for good if it doesn't compile, which is reported
-/// once.
+/// once. For tests and tools a set that `waits` holds a frame that asks while another thread
+/// compiles, or which kernel stepped a flock, and its last bits (ADR 0569), would hang on when
+/// another test asked.
 ///
 /// `lock` guards `slots`; the rest is immutable.
 final class KernelsOnAsk<Key: Hashable & Sendable>: @unchecked Sendable {
@@ -77,13 +79,19 @@ final class KernelsOnAsk<Key: Hashable & Sendable>: @unchecked Sendable {
         }
     }
 
-    private let lock = NSLock()
+    private let lock = NSCondition()
     private var slots: [Key: Slot] = [:]
     private let compile: Compile
     private let report: @Sendable (Key, Error) -> Void
 
+    private let waits: Bool
+
     /// `report` hears a kernel that didn't compile.
-    init(compile: @escaping Compile, report: @escaping @Sendable (Key, Error) -> Void) {
+    init(
+        waits: Bool = false, compile: @escaping Compile,
+        report: @escaping @Sendable (Key, Error) -> Void
+    ) {
+        self.waits = waits
         self.compile = compile
         self.report = report
     }
@@ -94,16 +102,28 @@ final class KernelsOnAsk<Key: Hashable & Sendable>: @unchecked Sendable {
             defer { if slots[key] == nil { slots[key] = .compiling } }
             return slots[key]
         }
-        if let known { return known.pipeline }
+        guard known == nil else {
+            return lock.withLock {
+                while waits, case .compiling = slots[key] { lock.wait() }
+                return slots[key]?.pipeline
+            }
+        }
         compile(key) { [self] made in
             switch made {
-            case .success(let pipeline): lock.withLock { slots[key] = .built(pipeline) }
+            case .success(let pipeline): set(key, .built(pipeline))
             case .failure(let error):
-                lock.withLock { slots[key] = .failed }
+                set(key, .failed)
                 report(key, error)
             }
         }
         return lock.withLock { slots[key]?.pipeline }
+    }
+
+    private func set(_ key: Key, _ slot: Slot) {
+        lock.withLock {
+            slots[key] = slot
+            lock.broadcast()
+        }
     }
 }
 
@@ -124,11 +144,11 @@ struct FlockLeanSteers: Sendable {
 
     /// `report` hears a kernel that didn't compile.
     init(
-        compile: @escaping Compile,
+        waits: Bool = false, compile: @escaping Compile,
         report: @escaping @Sendable (String) -> Void = { logger.error("\($0, privacy: .public)") }
     ) {
         kernels = KernelsOnAsk(
-            compile: { compile($0.kernel, $0.idle, $1) },
+            waits: waits, compile: { compile($0.kernel, $0.idle, $1) },
             report: { key, error in
                 report(
                     "the steer kernel \(key.kernel) without \(key.idle) didn't compile, so its "
