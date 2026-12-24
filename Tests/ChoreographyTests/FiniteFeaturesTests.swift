@@ -21,6 +21,7 @@ import Testing
                 \.synth.acidFrequency, \.synth.acidResonance, \.synth.acidSweepVelocity,
                 \.synth.motifConfidence, \.synth.motifFrequency, \.synth.motifResonance,
                 \.synth.motifChanged, \.melody.key, \.melody.confidence,
+                \.melody.share,
             ] + sweeps + hits
     }
 

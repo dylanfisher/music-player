@@ -72,7 +72,7 @@ extension SynthFeatures {
 }
 
 extension MelodyReading {
-    fileprivate var zeroed: Float { key * 0 + confidence * 0 }
+    fileprivate var zeroed: Float { key * 0 + confidence * 0 + share * 0 }
 }
 
 extension SweepReading {
