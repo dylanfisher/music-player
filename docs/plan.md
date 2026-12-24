@@ -1597,8 +1597,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      4. *Light bent, not blocked* ("a way to refract light that you see behind them, instead of
         always just blocking it"). First by what rule 17 allows: forces that swing passing grains
         round the sphere, and light behind it dimmed in part, tinted and gathered near the edge.
-        Moving where a grain is drawn would be a lens, which rule 17 and the round 3 fish bowl
-        speak against: only if the owner allows it, inside a sphere alone.
+        No true lens, which would move where a grain is drawn: rule 17 and the round 3 fish bowl
+        speak against it, and the owner agreed (2026-12-23, "we should wait"). Don't build it
+        until they ask.
    - **What is there now.** `Orbs` push inside a shell and pull outside it, but the push is a
      spring (`orbAcceleration` in `FlockShaders`), and at the defaults the shell is about 0.15
      units, so particles gather in a soft band and nothing stops. `HardForms` (ADR 0514) gathers
