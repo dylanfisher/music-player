@@ -2084,9 +2084,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
      the same twice running, by the swell's size. A strobe is rare and short (the owner has asked for
      less of it before).
    - **D. The calm before it** ("the swelling explosive moments are more exciting when paired with a
-     moment of calm"). In the quiet bars the flock slows to near rest, dims and draws in, with a few
-     particles still moving (never all), by 4y's local time where it is in. The longer and deeper
-     the calm, the larger the swell after it, against that calm and not the track's mean.
+     moment of calm"; and, the same day, that this is no rule either). Quiet music may let the flock
+     slow toward rest, dim and draw in, with a few particles still moving (never all), by 4y's
+     local time where it is in. How far it goes follows how quiet the music is and for how long,
+     with the look and chance in it, so some calms settle deep, some barely, and some keep
+     drifting. What has settled has more room to move, so a swell after a long calm tends to read
+     larger by itself. Nothing looks ahead for a swell to stage one, and any track's quiet parts
+     may bring it out.
    - **E. Momentum that carries over** ("a circular movement where it looks like the flock is chasing
      itself ... one swell starts it moving, and the next moves it faster, and faster etc until
      eventually it comes apart or explodes or does something else unique"). A look with a turn of its
