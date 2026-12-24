@@ -3114,6 +3114,18 @@ all marked reviewed, at c976e399e). Slow, calm and with no beat grid; the map re
   is so characteristic and distinct, it would be great if we could pick up on that".
 - The Dust Brothers "Stealing Fat" 1:01: "missed this drop, which is a big one".
 
+**The owner's snapshots, round 19** (2026-12-23 22:55 to 22:56, three notes, all marked reviewed, 2M
+particles, at 04ef05010 on `spike/sphere-definition`). With them: "mostly i think it just isn't
+working. we might need to scrap the idea". All peakgabber "Untitled12", on entry 4v's spheres.
+- 0:43: "i like the sphere on the right side, has a harder edge and more distinction. i'd like to try
+  slowing down the particles inside that get trapped, and.or make the movement of the particles inside
+  more interesting". It is small, with a thick band of landed grains nearly all round.
+- 1:06: "i don't like this sphere". Large, dark, with a thin line on one side for an edge.
+- 1:17: "i don't like the all black sphere on top". It hides what is behind it and little has landed.
+- Tried after them, on stills only: fewer and smaller spheres, hiding 0.35 at most, slow crossing
+  currents inside. The black discs went, and from a medium camera the spheres nearly went with them.
+  So hiding was most of what showed a sphere; the liked one is shown by what landed on it.
+
 **The owner's snapshots, round 18** (2026-12-23 22:37 to 22:39, three notes, all marked reviewed, 2M
 particles). All on the unseen spheres after ADR 0549; entry 4v takes them.
 - Royal Crown Of Sweden "Mälaren" 1:49: "some of the spheres aren't really reading properly. one looks
