@@ -17,7 +17,7 @@ enum SlowChange {
     static let paces: ClosedRange<Float> = 0.15...0.35
     /// How much less likely what takes the shape apart is on a gentle track, and how much less a
     /// swell's burst throws there.
-    static let spares: Float = 0.9
+    static let spares: Float = 0.97
     static let softens: Float = 0.45
     /// The seconds a drop's change of color takes on a gentle track.
     static let recolorSeconds: Float = 6
