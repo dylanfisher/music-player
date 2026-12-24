@@ -333,13 +333,18 @@ package struct ColorScheme: Equatable, Sendable {
 }
 
 /// The scheme's colors as the picture has them: a new scheme comes in over some seconds from the
-/// colors shown, while the hue's own moves, eased already, act at once.
+/// colors shown, while the hue's own moves, eased already, turn the dominant at once and the other
+/// colors after it. A drum turns the hue by a few degrees, which near green, passed by quickly,
+/// would swing the others through a sixth of the wheel and back.
 package struct ColorSchemeShow: Sendable {
+    /// The seconds the other colors take to follow the dominant.
+    static let followSeconds: Float = 0.8
     /// The seconds a new scheme takes.
     static let easeSeconds: Float = 4
     package private(set) var colors = ColorScheme.Colors()
     private var scheme: ColorScheme?
     private var from: ColorScheme.Colors?
+    private var followed: ColorScheme.Colors?
     private var since: Float = 0
 
     package init() {}
@@ -356,7 +361,14 @@ package struct ColorSchemeShow: Sendable {
             (from, since) = (colors, 0)
         }
         self.scheme = scheme
-        let goal = scheme.colors(hue: hue, saturation: saturation)
+        let turned = scheme.colors(hue: hue, saturation: saturation)
+        let followed = self.followed ?? turned
+        var goal = followed.mixed(
+            toward: turned, share: SongCues.share(dt, Self.followSeconds))
+        // A new scheme's own colors: `from` eases them in.
+        if from != nil, since == 0 { goal = turned }
+        goal.dominant = turned.dominant
+        self.followed = goal
         guard let from else {
             colors = goal
             return

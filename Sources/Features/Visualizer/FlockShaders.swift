@@ -530,8 +530,11 @@ enum FlockShaders {
             float heatWash = u.look.z * heat + u.limits.w;
             float wash = saturate(heatWash + calmWhite);
             float colorShare = u.tint.x * heatWash / max(heatWash + calmWhite, 1e-4);
-            return washed(color, wash, colorShare, washWhite(calmWhite, heatWash, u), true)
-                * (fade * law * (0.4 + 1.2 * speed));
+            // The constant white without a scheme, so the sum is the old one to the bit.
+            float3 pale = u.scheme[0].w > 0.0
+                ? washed(color, wash, colorShare, washWhite(calmWhite, heatWash, u), true)
+                : washed(color, wash, colorShare, float3(1.0), true);
+            return pale * (fade * law * (0.4 + 1.2 * speed));
         }
 
         // Two unit vectors square to the formations' axis `a` and to each other.

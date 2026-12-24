@@ -30,13 +30,15 @@ music to the pale. The home lies anywhere on the wheel.
   Light's tone, the density ramp, the trails' cooling, the timbre's warmth and the layers' accents. The
   shaded side of a body is darker too, since two of a scheme's tones may be close. The heat and loud
   parts wash to the lit tone's pale, and calm music's haze still to white.
-- **The hue turns it as a whole** (rule 12). Left alone, the base hue stays within 0.045 of the wheel of
+- **The hue turns it as a whole** (rule 12). Left alone, the hue stays within 0.045 of the wheel of
   the home. A note keeps its hue (rule 14) but turns the scheme a third as far, so a tune doesn't take
   a track through every color.
-- **It eases**: a new scheme comes in over 4 s, its place on the wheel over some 1.5.
-- **Two numbers hold a scheme**, Scheme Held and its hue, both genes. The audition's major roll draws
-  them with a palette, a bred look takes them from its parents, and a kept look brings them back. The
-  evolving style and the kept looks' lean leave them alone, as they are the track's.
+- **It eases**: a new scheme comes in over 4 s, its place on the wheel over some 1.5. A turn of the
+  hue moves the dominant at once and the other colors over some 0.8, since a drum's few degrees would
+  swing a color near green a sixth of the wheel.
+- **Two numbers hold a scheme**, Scheme Held and its hue, both genes: the audition's major roll draws
+  them, a bred look takes its parents' and a kept look brings them back. The evolving style and the
+  kept looks' lean leave them alone.
 
 Lever Color Schemes, default 1; at 0 the old colors.
 
@@ -48,12 +50,11 @@ Lever Color Schemes, default 1; at 0 the old colors.
 - **The home from the key, the mode and the tempo**, as `TrackCast.homeHue` has it — rejected for the
   scheme: it never gave a hue from yellow to cyan. The key still moves the home a little.
 - **The full turn for a note** — rejected: a tune would take each track through the whole wheel.
-- **Tones of the same light on both sides** — tried: a body in one hue was a flat disc.
 
 ## Consequences
 
 - The particles' color is worked out in the steer pass, as before. `paletteColor` moved out of
   `FlockShaders` into `PaletteShaders` unchanged, to stay under the file's length.
 - The flash takes its lead hue from the scheme and still keeps from green where it has a choice.
-- The lightning, the piano's glints and the tracers' own hue don't read the scheme.
-- With the director off there is no scheme.
+- The lightning, the piano's glints and the tracers' own hue don't read the scheme. With the
+  director off there is none.

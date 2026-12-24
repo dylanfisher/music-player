@@ -759,7 +759,8 @@ enum FlockOrganicShaders {
             if (!organicSkeletal(id, u)) bead *= min(1.0, organicFleshCrowd / max(crowd, 1e-3));
             // Among the strands the lens sees few of them whole, so each is lit brighter.
             bead *= 1.0 + organicAmongLight * u.organicE.z;
-            float3 lit = mix(light, toned, (0.65 - 0.2 * u.scheme[0].w) * weight) * soft * mix(1.0, bead, weight);
+            float take = (0.65 - 0.2 * u.scheme[0].w) * weight;
+            float3 lit = mix(light, toned, take) * soft * mix(1.0, bead, weight);
             return mix(dark, lit, hold.organic);
         }
 

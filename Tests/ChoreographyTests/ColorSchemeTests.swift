@@ -60,6 +60,22 @@ import simd
         #expect(show.colors == next.colors(hue: 0.5, saturation: 0.832))
     }
 
+    /// A drum's quick turn of the hue moves the dominant at once and barely swings the others,
+    /// here a support near green, which the hue passes by quickly.
+    @Test func aQuickTurnBarelySwingsTheOtherColors() {
+        let scheme = ColorScheme(home: 0.13, draw: 0.7)
+        var show = ColorSchemeShow()
+        show.step(scheme, hue: 0.12, saturation: 0.832, dt: 1.0 / 60)
+        let was = show.colors
+        for _ in 0..<6 { show.step(scheme, hue: 0.15, saturation: 0.832, dt: 1.0 / 60) }
+        let turned = scheme.colors(hue: 0.15, saturation: 0.832)
+        #expect(show.colors.dominant == turned.dominant)
+        for part in [\ColorScheme.Colors.way, \.support, \.lit, \.deep] {
+            let full = simd_length(turned[keyPath: part] - was[keyPath: part])
+            #expect(simd_length(show.colors[keyPath: part] - was[keyPath: part]) < 0.2 * full)
+        }
+    }
+
     /// The director gives the track's scheme, holds the wandering hue near its home, and gives the
     /// panel's where one is held; at Color Schemes 0, none.
     @Test func theDirectorGivesTheTracksScheme() throws {
