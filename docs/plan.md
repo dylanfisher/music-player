@@ -2247,8 +2247,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
        and not by links. `HardForms` (ADR 0514) is the nearest code: its grip had to be 70 a second
        to hold against the steer. Pieces the grid's cell size would look like blocks. Darkness must
        not be made up for by the exposure, nor add to frames that are mostly black already.
-4ah. **A drop that isn't one, and a camera that shakes in a drop** (round 17's notes, below the list). Not
-   built. Both are faults in what is there, and small, so they go before the next feature.
+4ah. **A drop that isn't one, and a camera that shakes in a drop** (round 17's notes, below the list). **Built
+   (2026-12-23), not yet judged live**: A as an all-or-nothing fall sized by its depth, with no lesser
+   answer beyond the section's own change of look; B as a glide, fast as the mass gathers and slow
+   after, with the framing and the aim eased in and out. Both are faults in what is there, and small, so they go before the next feature.
    - **A. A found stop must be a real one** (IFTODEX C0001). `FoundDrops` reads the intensity alone, which
      mixes in the onsets and is scaled to the track, so a bar or two of thinner drums reads as silence.
      Here it falls by 0.74 (0.72 is enough) from 52.0 to 55.2 s and a drop is planned at 54.6 s, size

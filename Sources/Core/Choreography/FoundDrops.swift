@@ -35,6 +35,12 @@ struct FoundDrops {
     static let leastHeld: Float = 0.75
     static let lowSeconds: ClosedRange<Double> = 0.8...8
     static let returnSeconds = 2.8
+    /// How far the level, and the low bands, fall in a real stop, from the least that counts to a
+    /// whole one. The intensity mixes in the onsets, so two bars of thinner drums read as silence:
+    /// on Roswell Return's C0001 the level fell by 0.06 and the low bands by 0.13, on Stealing Fat
+    /// by 0.39 and 0.67.
+    static let levelFalls: ClosedRange<Float> = 0.1...0.3
+    static let lowFalls: ClosedRange<Float> = 0.22...0.5
     static let most = 3
     static let apartBeats = 64.0
     /// A stop's drop's size, by how far past `leastFall` it falls.
@@ -69,12 +75,15 @@ struct FoundDrops {
     /// the map doesn't average.
     private let shape: [Float]
     private let strength: [Float]
+    private let level: [Float]
+    private let low: [Float]
     let median: Float
 
     init(map: SongMap) {
         self.map = map
         let frames = (0..<map.frameCount).map { map.frame($0) }
-        strength = frames.map { 0.5 * ($0.level + $0.low) }
+        (level, low) = (frames.map(\.level), frames.map(\.low))
+        strength = zip(level, low).map { 0.5 * ($0 + $1) }
         let smooth = centeredMean(frames.map(\.intensity), radius: Self.smoothFrames)
         let high = max(smooth.sorted()[smooth.count * 19 / 20], Self.leastHigh)
         shape = smooth.map { min($0 / high, 1) }
@@ -153,6 +162,25 @@ struct FoundDrops {
         return window.reduce(0, +) / Float(window.count)
     }
 
+    /// How real the stop before `rise` is, 0 to 1: how far the level or the low bands fall at their
+    /// lowest half second, from the quieter of the seconds before it and those once it is up.
+    func stopped(_ rise: Rise) -> Float {
+        func fall(_ values: [Float]) -> Float {
+            func mean(_ range: Range<Int>) -> Float {
+                let kept = range.clamped(to: 0..<values.count)
+                return kept.isEmpty ? 0 : kept.reduce(0) { $0 + values[$1] } / Float(kept.count)
+            }
+            let around = min(
+                mean(rise.fell - frames(Self.heldSeconds)..<rise.fell),
+                mean(rise.up..<rise.up + frames(Self.heldSeconds)))
+            let lowest = (rise.fell...max(rise.fell, rise.up)).map { mean($0..<$0 + Self.half) }
+            return around - (lowest.min() ?? around)
+        }
+        return max(
+            TrackCharacter.smooth(fall(level), Self.levelFalls),
+            TrackCharacter.smooth(fall(low), Self.lowFalls))
+    }
+
     /// Whether the track is made of `rises`.
     func isSwells(_ rises: [Rise]) -> Bool {
         let swells = rises.filter { $0.rise >= Self.leastSwell }.count
@@ -199,7 +227,7 @@ struct FoundDrops {
         let stops = rises.filter {
             min($0.fall, $0.rise) >= Self.leastFall && $0.held >= Self.leastHeld
                 && Self.lowSeconds.contains(seconds($0.start - $0.fell))
-                && seconds($0.up - $0.start) <= Self.returnSeconds
+                && seconds($0.up - $0.start) <= Self.returnSeconds && stopped($0) > 0
         }.sorted { ($0.fall + $0.rise, $1.start) > ($1.fall + $1.rise, $0.start) }
         for rise in stops where kept.count < Self.most {
             let at = arrival(of: rise)
@@ -207,7 +235,9 @@ struct FoundDrops {
             if !near.contains(where: { abs($0 - at) < apart }) { kept.append((rise, at)) }
         }
         return kept.enumerated().map { index, stop in
-            let sure = (min(stop.rise.fall, stop.rise.rise) - Self.leastFall) / (1 - Self.leastFall)
+            let sure =
+                (min(stop.rise.fall, stop.rise.rise) - Self.leastFall) / (1 - Self.leastFall)
+                * stopped(stop.rise)
             return event(
                 stop.rise, found: .stop, at: stop.seconds, rank: ranks + index + 1,
                 size: (Self.sizes.lowerBound

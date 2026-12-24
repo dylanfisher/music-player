@@ -47,7 +47,23 @@ import Testing
         #expect(abs(half - (0.6 + least) / 2) < 1e-5)
     }
 
-    /// A drop's compression frames the mass on the reach eased over `massSeconds`, not the
+    /// Kicks that change the reach twice a second hardly move a drop's camera, and it starts to
+    /// close in gently.
+    @Test func aDropsCameraDoesntPumpWithTheKicks() throws {
+        var floor = CameraFloor()
+        floor.follow(1, dt: 1 / 60)
+        floor.follow(0.5, dt: 1 / 60)
+        #expect(try #require(floor.massReach) > 0.9)
+        var seen: [Float] = []
+        for index in 0..<360 {
+            floor.follow(0.5 + 0.1 * sin(Float(index) / 60 * 4 * .pi), compression: 1, dt: 1 / 60)
+            if index > 180 { seen.append(try #require(floor.massReach)) }
+        }
+        let swing = try #require(seen.max()) - (try #require(seen.min()))
+        #expect(swing < 0.2 * 0.2, "\(swing)")
+    }
+
+    /// A drop's compression frames the mass on the reach gliding over `massSeconds`, not the
     /// floor's slow one, at `DropMoves.compressFill` of the half height whatever the floor
     /// says.
     @Test func aCompressionFramesTheMassAsMeasured() {

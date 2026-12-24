@@ -471,7 +471,8 @@ owner wants the drop to come back to something dense and hard.
 
 - **The compression frames the gathered mass, big and off center.** While the sphere's pull
   gathers and holds, the renderer frames the mass on the flock's reach as the GPU measures it,
-  eased over 0.03 s, so that it takes 1.15 of the frame's half height (`CameraFloor.framed`):
+  eased over 0.03 s (since 2026-12-23 over 0.05 s as it gathers and then 0.4 s, since each kick
+  pumped the camera), so that it takes 1.15 of the frame's half height (`CameraFloor.framed`):
   the top and bottom cut it, its limb and spikes show at the sides. The GPU counts the reach
   about twice a second, and on every frame while a compression is framed
   (`CameraFloor.counts`); a count costs 0.006 to 0.012 ms of GPU time at 500,000 and 2 million

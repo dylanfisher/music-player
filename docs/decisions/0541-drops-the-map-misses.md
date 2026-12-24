@@ -16,8 +16,9 @@ a track of swells reads as breakdowns, for their average.
 The map scales the intensity to the track's own quietest music; the finder takes the loudest
 twentieth as 1 and follows the turns of at least 0.45.
 
-**A stop** falls by at least 0.72 of that range, is low for 0.8 to 8 s, is back within 2.8 s and
-then stays at 0.75 or more for 4 s. The three largest are drops, 64 beats from another drop. The
+**A stop** falls by at least 0.72 of that range, in the level by over 0.1 or the low bands by over
+0.22 (amended 2026-12-23: C0001's drums thinned for two bars, and it read as a drop), is
+low for 0.8 to 8 s, is back within 2.8 s and then stays at 0.75 or more for 4 s. The three largest are drops, 64 beats from another drop. The
 averaged intensity is up to 1.5 s late, so the drop is where the level and the low bands, which
 the map doesn't average, reach 0.9 of their loudest, on the nearest beat. Its build is its stop.
 

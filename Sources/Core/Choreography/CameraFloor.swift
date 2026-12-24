@@ -24,9 +24,13 @@ package struct CameraFloor: Equatable {
         compression > 0 || since >= countSeconds
     }
 
-    /// How long the reach a drop's compression is framed on takes to follow a new count: the
-    /// gathered mass as it is, without a jump at a count.
-    static let massSeconds: Float = 0.03
+    /// How slowly the reach a drop's compression is framed on follows the counts, eased at both
+    /// ends (`Glide`): fast while the camera closes in with the gathering mass, and slow over
+    /// `settleSeconds` once it is there, so the front, the ringing and the kicks that change the reach
+    /// move the flock and hardly the camera. At 0.03 s throughout it pumped with each of them (the
+    /// owner: "unpleasant jerky camera movement during drop").
+    static let massSeconds: ClosedRange<Float> = 0.05...0.4
+    static let settleSeconds: ClosedRange<Float> = 0.5...1.1
 
     /// The fog the floor lets a calm frame show, as the count measures it
     /// (`fog(lit:spread:)`): the calm haze seen from inside, which the owner wants, measures
@@ -58,8 +62,11 @@ package struct CameraFloor: Equatable {
 
     /// The flock's reach, eased, in world units; nil before the first count.
     package private(set) var reach: Float?
-    /// The flock's reach eased over `massSeconds`, nil before the first count.
-    private(set) var massReach: Float?
+    /// The flock's reach gliding over `massSeconds`, nil before the first count.
+    var massReach: Float? { reach == nil ? nil : mass.value }
+    private var mass = Glide()
+    /// The seconds a drop has been framed.
+    private var framedSeconds: Float = 0
     /// How much of the floor applies, 0 to 1. On music that isn't calm it is all in, as quality
     /// round 1 set it. On calm music, which the owner wants seen from inside or close, it
     /// comes in only while the measured fog is over `fogAllowed` and gives way while it is
@@ -149,16 +156,20 @@ package struct CameraFloor: Equatable {
         return Float(bins.count) * width
     }
 
-    /// Eases toward `measured` over `dt`; the first count is taken at once.
-    package mutating func follow(_ measured: Float?, dt: Float) {
+    /// Eases toward `measured` over `dt`, with a drop framed by `compression`; the first count is
+    /// taken at once.
+    package mutating func follow(_ measured: Float?, compression: Float = 0, dt: Float) {
+        framedSeconds = compression > 0 ? framedSeconds + max(dt, 0) : 0
         guard let measured else { return }
         func eased(_ reach: Float?, over seconds: Float) -> Float {
             guard let reach else { return measured }
             return reach + (measured - reach) * (1 - exp(-max(dt, 0) / seconds))
         }
-        (reach, massReach) = (
-            eased(reach, over: Self.seconds), eased(massReach, over: Self.massSeconds)
-        )
+        if reach == nil { mass = Glide(value: measured) }
+        let (fast, slow) = (Self.massSeconds.lowerBound, Self.massSeconds.upperBound)
+        let settled = TrackCharacter.smooth(framedSeconds, Self.settleSeconds)
+        mass.step(to: measured, over: fast + (slow - fast) * settled, dt: dt)
+        reach = eased(reach, over: Self.seconds)
     }
 
     /// The least distance from the center at which a ball of `reach` takes `fill` of the frame's
@@ -251,7 +262,7 @@ package struct CameraFloor: Equatable {
 
     /// The camera's distance as the renderer frames it: `distance` floored
     /// (`distance(_:fieldOfView:outside:fill:)`), drawn by `compression`, 0 to 1, toward where
-    /// the flock's reach, eased over `massSeconds`, takes `DropMoves.compressFill` of the
+    /// the flock's reach, gliding over `massSeconds`, takes `DropMoves.compressFill` of the
     /// frame's half height: a drop's compression framed on the gathered mass as it is. A
     /// composition's `placed`, 0 to 1, frames the reach at `placedFill` first, wherever the
     /// look or the floor had the eye.
@@ -281,5 +292,24 @@ package struct CameraFloor: Equatable {
         let set = max(look, Float(Tune.cameraDistance.range.lowerBound))
         guard floored > set else { return 1 }
         return set * set / (floored * floored)
+    }
+}
+
+/// A value that follows its aim with an eased start and end and never overshoots: a critically
+/// damped spring, stepped exactly, so the frame rate doesn't change it.
+struct Glide: Equatable {
+    var value: Float = 0
+    private var speed: Float = 0
+
+    init(value: Float = 0) { self.value = value }
+
+    /// Moves toward `aim` over `dt`, `seconds` the spring's time.
+    mutating func step(to aim: Float, over seconds: Float, dt: Float) {
+        guard dt > 0, seconds > 0 else { return }
+        let off = value - aim
+        let push = (speed + off / seconds) * dt
+        let left = exp(-dt / seconds)
+        value = aim + (off + push) * left
+        speed = (speed - push / seconds) * left
     }
 }

@@ -53,6 +53,23 @@ import Testing
         #expect(Self.plan(Self.stopping(calm: 0.8)).events.allSatisfy { !$0.isDrop })
     }
 
+    /// Two bars of thinner drums fall as far in the intensity as a stop does, but not in the level
+    /// or the low bands, as on Roswell Return's C0001: no drop.
+    @Test func thinnerDrumsAreNoStop() {
+        let full = Self.stopping()
+        let frames = (0..<full.frameCount).map { index in
+            let seconds = Double(index) / SongMap.framesPerSecond
+            let isThin = (60..<62.5).contains(seconds)
+            return SongMap.Frame(
+                intensity: isThin ? 0.1 : 0.95, level: isThin ? 0.76 : 0.82,
+                low: isThin ? 0.53 : 0.66, onsetRate: isThin ? 1 : 7)
+        }
+        let thin = SongMap(
+            durationSeconds: 120, frames: frames, beats: full.beats, sections: full.sections,
+            character: full.character)
+        #expect(Self.plan(thin).events.isEmpty)
+    }
+
     @Test func eachSwellIsADropAtItsHeight() {
         let events = Self.plan(Self.swelling).events
         #expect(events.count == 10)

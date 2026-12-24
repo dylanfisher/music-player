@@ -233,7 +233,7 @@ extension FlockRenderer {
         // The takeover zooms into the field, the inside move goes into the flock, and the
         // push closes in on it (ADR 0248).
         let takeover = shape.takeover
-        cameraFloor.follow(flockReach, dt: dt)
+        cameraFloor.follow(flockReach, compression: direction?.compression ?? 0, dt: dt)
         cameraFloor.heed(fog: measuredFog, calm: ambience.calm, dt: dt, takeover: takeover)
         var camera = CameraRig.Inputs(
             dt: dt, t, orbits: base.isOn(.cameraOrbit), look: look, organic: organic,

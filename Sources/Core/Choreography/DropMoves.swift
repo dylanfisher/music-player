@@ -71,6 +71,9 @@ struct DropMoves {
     /// lets go.
     static let compressFill: Float = 1.15
     static let releaseBeats: Float = 1
+    /// The beats of the spring (`Glide`) that brings a drop's framing in, and out, as one move
+    /// with an eased start and end.
+    static let glideBeats: (into: Float, out: Float) = (0.1, 0.4)
     /// The beats a morph's form is framed for before the camera eases back: its ease and one.
     static let morphFramedBeats: Float = 2
     /// How far across the frame a compression puts the mass's center, in frame halves, drawn
@@ -127,6 +130,8 @@ struct DropMoves {
     /// held through the ease and a beat on and then eased back over `releaseBeats`.
     var morphLeft: Float = 0
     var framing: Float = 0
+    /// How far the camera frames the drop's mass, gliding after `closing`'s pull or `framing`.
+    var framed = Glide()
     /// Whether the drop this step plays a shockwave or a morph, whose burst starts no shock
     /// or scatter in the flock.
     var shocking = false
@@ -178,6 +183,7 @@ struct DropMoves {
     /// A seek: a morph's framing belongs to its drop's place, so it ends here.
     mutating func sought() {
         (morphLeft, framing) = (0, 0)
+        if closing <= 0.001 { framed = Glide() }
         acts.sought()
     }
 
@@ -327,7 +333,8 @@ extension Director {
     /// camera closing in on a compression with its sphere's pull, framing the gathered mass
     /// large and off center (`CameraFloor.framed`), and easing back out over
     /// `DropMoves.releaseBeats` once it lets go, a field form's treatment giving way meanwhile;
-    /// a morph's form framed the same way; a shockwave's or a morph's drop starting no burst
+    /// a morph's form framed the same way, since the look's own camera stood inside the flock or
+    /// at its edge for two beats on 06's two drops; a shockwave's or a morph's drop starting no burst
     /// shock of its own.
     mutating func stepDropMove(
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float
@@ -360,18 +367,27 @@ extension Director {
             dropMoves.closing -=
                 dropMoves.closing * SongCues.share(dt, DropMoves.releaseBeats * beat)
         }
+        let holds: Float =
+            macro.isCompressing ? direction.macro.weight : dropMoves.morphLeft > 0 ? 1 : 0
+        let glide = DropMoves.glideBeats
+        dropMoves.framed.step(
+            to: holds, over: (holds > dropMoves.framed.value ? glide.into : glide.out) * beat,
+            dt: dt)
+        let framed = dropMoves.framed.value
+        if framed > 0.001 {
+            direction.compression = framed
+            direction.compressionAim = dropMoves.aim * framed
+        }
         if dropMoves.closing > 0.001 {
             let wanted = DropMoves.compressDistance(fieldOfView: direction.fieldOfView)
             let now = CameraFraming.distance(of: direction, base: base)
             let nearer = min(wanted / max(now, 1e-3), 1)
-            direction.camera.distance *= 1 + (nearer - 1) * dropMoves.closing
+            direction.camera.distance *= 1 + (nearer - 1) * framed
             // The floor frames the flock's reach eased over seconds, so it would hold the
             // camera back to the spread flock's; it gives way as the formations seen from
             // inside make it, and the renderer frames the mass on its reach as measured.
             let within = direction.look.shape.within
-            direction.look.shape.within = within + (1 - within) * dropMoves.closing
-            direction.compression = dropMoves.closing
-            direction.compressionAim = dropMoves.aim * dropMoves.closing
+            direction.look.shape.within = within + (1 - within) * framed
             // A shape lights the particles it holds, or a field form the flock it doesn't, for
             // a share of the flock spread over it, and the sphere holds all of it: two stills
             // drew it dim. The look's shapes give way while it is compressed, and come back
@@ -380,11 +396,6 @@ extension Director {
             direction.shapeOrganic.a.x *= open
             direction.look.shape.shapes.first.weight *= open
             direction.look.shape.shapes.second.weight *= open
-        } else if dropMoves.framing > 0.001 {
-            // A morph's form, framed on its reach as measured: on 06's two drops the look's
-            // own camera stood inside the flock or at its edge for two beats.
-            direction.compression = dropMoves.framing
-            direction.compressionAim = dropMoves.aim * dropMoves.framing
         }
     }
 

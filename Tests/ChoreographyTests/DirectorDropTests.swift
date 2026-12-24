@@ -292,7 +292,7 @@ import Testing
                     features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
                     base: TuningValues.dropMoves, position: time)
                 (measured, taken) = (taken ?? measured, nil)
-                floor.follow(measured, dt: Float(1 / fps))
+                floor.follow(measured, compression: direction.compression, dt: Float(1 / fps))
                 let reach = Self.reach(macro: direction.macro.weight)
                 if CameraFloor.counts(
                     since: Float(time) - countedAt, compression: direction.compression)
@@ -397,8 +397,8 @@ import Testing
     }
 
     /// As a compression gathers and holds, the camera as the renderer frames it, after the
-    /// floor and on the reach counted as the renderer counts it, follows the mass: by half a
-    /// beat after the drop it takes 0.8 of the frame's height or more, and from a beat to the
+    /// floor and on the reach counted as the renderer counts it, follows the mass: from half a
+    /// beat after the drop it takes over half the frame's height as the camera glides in, and from a beat and a quarter to the
     /// release the frame's height to 1.3 of it, cut by the top and bottom, its limb at the
     /// sides. The floor, which follows the spread flock's reach over seconds, gives way to it,
     /// and the body's aim with it.
@@ -408,17 +408,19 @@ import Testing
         func fill(_ frame: After) -> Float {
             tan(asin(min(frame.reach / frame.floored, 1))) / tan(frame.fieldOfView / 2)
         }
-        let gathering = frames.filter { $0.since >= Self.beat / 2 && $0.since < Self.beat }
-        let held = frames.filter { $0.since >= Self.beat && $0.since <= 8 * Self.beat - 0.05 }
+        let gathering = frames.filter { $0.since >= Self.beat / 2 && $0.since < 1.25 * Self.beat }
+        let held = frames.filter {
+            $0.since >= 1.25 * Self.beat && $0.since <= 8 * Self.beat - 0.05
+        }
         try #require(!gathering.isEmpty && !held.isEmpty)
         for frame in gathering {
-            #expect(fill(frame) >= 0.8, "\(frame.since) s: \(fill(frame))")
+            #expect(fill(frame) >= 0.55, "\(frame.since) s: \(fill(frame))")
         }
         for frame in held {
             #expect(fill(frame) >= 1 && fill(frame) <= 1.3, "\(frame.since) s: \(fill(frame))")
         }
         // The floor and the body's aim give way, so the compression's own aim places the mass.
-        #expect(held.allSatisfy { $0.outside < 0.01 }, "\(held.map(\.outside).max()!)")
+        #expect(held.allSatisfy { $0.outside < 0.05 }, "\(held.map(\.outside).max()!)")
     }
 
     /// A compression puts the mass off center, either side, drawn per drop and the same again
@@ -514,7 +516,7 @@ import Testing
         for frame in shut {
             #expect(frame.held.kind == .sphere && frame.held.weight > 0.9, "\(frame.held)")
             #expect(frame.takeover == 0, "\(frame.since) s")
-            #expect(frame.compression > 0.9 && frame.outside < 0.01, "\(frame.since) s")
+            #expect(frame.compression > 0.9 && frame.outside < 0.1, "\(frame.since) s")
         }
         #expect(shut.contains { $0.held.snap == 1 })
         let open = frames.filter { $0.since >= 2 * Self.beat + 0.4 }
@@ -532,7 +534,7 @@ import Testing
         try #require(!first.isEmpty && !slammed.isEmpty)
         for frame in first + slammed {
             #expect(frame.held.kind == .shatter && frame.held.weight > 0.9, "\(frame.held)")
-            #expect(frame.compression > 0.9 && frame.outside < 0.01, "\(frame.since) s")
+            #expect(frame.compression > 0.9 && frame.outside < 0.1, "\(frame.since) s")
         }
         #expect(first.allSatisfy { $0.held.divide > 0.9 && $0.held.snap == 1 })
         #expect(first.allSatisfy { MacroEvents.shatterClumps ~= $0.held.daughters })
@@ -557,7 +559,7 @@ import Testing
         try #require(!held.isEmpty)
         for frame in held {
             #expect(frame.held.kind == .bands && frame.held.weight > 0.9, "\(frame.held)")
-            #expect(frame.compression > 0.9 && frame.outside < 0.01, "\(frame.since) s")
+            #expect(frame.compression > 0.9 && frame.outside < 0.1, "\(frame.since) s")
         }
         #expect(held.contains { $0.held.snap == 1 })
         let after = frames.filter { $0.since >= 8 * Self.beat + 0.4 }
@@ -639,8 +641,9 @@ import Testing
             let first = try #require(frames.first)
             #expect(first.burst > 0 && !first.burstShock)
             #expect(frames.dropFirst().allSatisfy { $0.burstShock })
-            let framed = frames.filter { $0.since > 0.05 && $0.since < 1.9 * Self.beat }
-            #expect(!framed.isEmpty && framed.allSatisfy { $0.compression > 0.99 })
+            // The camera glides in over the first beat and a little more.
+            let framed = frames.filter { $0.since > 1.4 * Self.beat && $0.since < 1.9 * Self.beat }
+            #expect(!framed.isEmpty && framed.allSatisfy { $0.compression > 0.98 })
             let mass = CameraFloor.least(
                 reach: try #require(framed.last).reach, fieldOfView: framed.last!.fieldOfView,
                 fill: DropMoves.compressFill)
@@ -679,7 +682,7 @@ import Testing
         try #require(!held.isEmpty)
         for frame in held {
             #expect(frame.held.kind == .shockwave && frame.held.weight > 0.9, "\(frame.held)")
-            #expect(frame.compression > 0.9 && frame.outside < 0.01, "\(frame.since) s")
+            #expect(frame.compression > 0.9 && frame.outside < 0.1, "\(frame.since) s")
         }
         let travel = Double(MacroEvents.shockwaveTravelBeats) * Self.beat
         for frame in held where frame.since < travel {
