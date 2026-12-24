@@ -58,7 +58,9 @@ import Testing
         print(
             "picks: \(perMinute) a minute, runs \(runs.sorted { $0.key < $1.key }), repeats \(repeats)"
                 + " of \(all.count), first \(firsts) of \(mean), \(aside) of \(first.count) aside")
-        for kind in ImpactPicks.Kind.allCases {
+        // A snap needs a riser or a build (ADR 0566).
+        #expect(!all.contains { $0.call.kind == .snap })
+        for kind in ImpactPicks.Kind.allCases where kind != .snap {
             #expect(all.filter { $0.call.kind == kind }.count > all.count / 12, "\(kind)")
         }
         #expect((0.4...2.5).contains(perMinute))

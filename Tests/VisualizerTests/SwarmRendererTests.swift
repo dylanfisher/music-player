@@ -34,7 +34,7 @@ extension TuningValues {
             .filamentTear, .ikebana, .hardViews, .chainDetonation, .dropActs, .bassNotes,
             .turnHold, .fierceParts, .dropVerbs, .momentum, .catchRelease,
             .quietRest, .lineStrands, .swellStir, .wobbleRock, .shapeMemory,
-            .leadLine, .loudLead, .dropRunUp, .slam, .collision,
+            .leadLine, .loudLead, .dropRunUp, .slam, .collision, .snap,
         ] {
             self[lever] = 0
         }

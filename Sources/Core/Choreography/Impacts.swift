@@ -2,7 +2,7 @@ import Analysis
 import Foundation
 
 /// The big impacts beside the bursts (plan entry 4u): when one may start, and those with no home of
-/// their own, the slam (ADR 0562), the collision (ADR 0566). The director answers a phrase's or a surge's comet, the moments
+/// their own, the slam (ADR 0562), the collision and the snap (ADR 0566). The director answers a phrase's or a surge's comet, the moments
 /// the map foretells (`ImpactMoments`), a stop and start heard live, and now and then a strong beat
 /// of an intense part, each with a pick among them (`ImpactPicks`, ADR 0563). None starts over
 /// another. A key starts one by hand. Values in, values out.
@@ -43,7 +43,7 @@ package struct Impacts {
 
     package init() {}
 
-    package enum ByHand: Sendable { case slam, collision }
+    package enum ByHand: Sendable { case slam, collision, snap }
 
     /// Lays the moments of `plan`.
     mutating func lay(_ plan: SongPlan) {
@@ -143,7 +143,7 @@ package struct Impacts {
         rest += (Self.rests.upperBound - Self.rests.lowerBound) * random.next()
     }
 
-    /// Starts a collision that lands `lead` seconds on, on the map's beat at `lands`.
+    /// Starts a collision or a snap that lands `lead` seconds on, on the map's beat at `lands`.
     mutating func stage(
         _ kind: StagedImpact.Kind, size: Float, lead: Float, lands: Double? = nil, seed: UInt32
     ) {
@@ -166,11 +166,15 @@ package struct Impacts {
     package struct Levers {
         var slam: Float = 1
         var collision: Float = 1
+        var snap: Float = 1
 
         package init(_ base: TuningValues) {
-            (slam, collision) = (base.float(.slam), base.float(.collision))
+            (slam, collision, snap) = (
+                base.float(.slam), base.float(.collision), base.float(.snap)
+            )
         }
         init() {}
+        func of(_ kind: StagedImpact.Kind) -> Float { kind == .collision ? collision : snap }
     }
 
     /// Steps what runs by `dt`, at the `levers`, at the map's `position`, nil with none, on a drum of
@@ -185,13 +189,17 @@ package struct Impacts {
                 if levers.collision > 0 {
                     stage(.collision, size: 0.9, lead: StagedImpact.handLead, seed: seed)
                 }
+            case .snap:
+                if levers.snap > 0 {
+                    stage(.snap, size: 0.9, lead: StagedImpact.handLead, seed: seed)
+                }
             }
         }
         asked = nil
         sinceLast = isRunning ? 0 : sinceLast + dt
         slam.step(lever: levers.slam, dt: dt)
         let toBeat = lands.flatMap { lands in position.map { Float(lands - $0) } }
-        staged.step(lever: levers.collision, toBeat: toBeat, hit: hit, dt: dt)
+        staged.step(lever: levers.of(staged.frame.kind), toBeat: toBeat, hit: hit, dt: dt)
     }
 }
 
@@ -333,7 +341,7 @@ extension Director {
         let levers = Impacts.Levers(base)
         // Without the others a comet is what it was before there was a pick.
         let picks =
-            max(levers.slam, levers.collision, base.float(.chainDetonation)) > 0
+            max(levers.slam, levers.collision, levers.snap, base.float(.chainDetonation)) > 0
         let asks = impacts.asks
         impacts.asks = nil
         guard picks || impacts.isRunning else { return }
@@ -432,7 +440,7 @@ extension Director {
         }
     }
 
-    /// Stages a collision where the map has a moment for one and nothing else has the
+    /// Stages a collision or a snap where the map has a moment for one and nothing else has the
     /// flock (`StagedMoments`), and returns whether it did. Never on a calm or a gentle track.
     @inline(never) private mutating func stageImpact(
         _ direction: Direction, settled: Bool, clear: Float, at position: Double?,
@@ -443,12 +451,12 @@ extension Director {
             hasFreeFlock(direction, clear: clear), shown.calm < LookDirector.calmLooks,
             gentle < StagedMoments.gentlest
         else { return false }
-        let kind = ImpactPicks.Kind.collision
+        let kind: ImpactPicks.Kind = due.kind == .collision ? .collision : .snap
         // A split is a body's; a sparse look still has two sides, but fewer of them get one.
         let fits = due.kind == .collision ? 0.7 + 0.3 * impactBody : 1
         guard
             due.draw(trackSeed) < due.chance * fits * min(impacts.picks.readiness(kind), 1.3)
-                * min(base.float(.collision), 1)
+                * min(Impacts.Levers(base).of(due.kind), 1)
         else { return false }
         let lead = Float(due.lands - position)
         impacts.stage(due.kind, size: due.size, lead: lead, lands: due.lands, seed: trackSeed)
@@ -457,7 +465,7 @@ extension Director {
         return true
     }
 
-    /// Whether `drop` is the one a collision lands on: that is its answer, on the look that
+    /// Whether `drop` is the one a collision or a snap lands on: that is its answer, on the look that
     /// is there, with no burst's shock over it, and the look changes bars later.
     mutating func landsOn(_ drop: SongPlan.Event) -> Bool {
         guard impacts.staged.isLanding else { return false }

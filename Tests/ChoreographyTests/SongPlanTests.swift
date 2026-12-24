@@ -525,7 +525,7 @@ import Testing
                 Part(start: 180, kind: .main, intensity: 0.95),
             ])
         var base = TuningValues()
-        for lever in [Tune.slam, .chainDetonation, .collision] { base[lever] = 0 }
+        for lever in [Tune.slam, .chainDetonation, .collision, .snap] { base[lever] = 0 }
         let run = Self.run(seconds: 240, map: map, base: base, source: DirectorTests.hard)
         let comets = run.frames.filter { $0.direction.comet > 0 }.map(\.time)
         let phrase = 16 * Self.beat

@@ -5,7 +5,7 @@ import Testing
 @testable import Choreography
 
 /// The impacts that begin before the beat they land on (ADR 0566): a collision on a track's largest
-/// drop, in some plays and not others, and never at its lever's 0.
+/// drop and a snap at a riser's end, in some plays and not others, and never at their levers' 0.
 @Suite(.largeStack) struct StagedImpactTests {
     static let drop = 60.0
     static let riser = 98.0...104.0
@@ -31,7 +31,7 @@ import Testing
     /// The seconds each kind landed at in a play of `seed`.
     static func landed(_ seed: UInt32, lever: Double = 1) -> [StagedImpact.Kind: [Double]] {
         var base = TuningValues()
-        base[.collision] = lever
+        (base[.collision], base[.snap]) = (lever, lever)
         var director = Director(seed: seed)
         director.startTrack(nil, seed: seed)
         director.useMap(map)
@@ -56,11 +56,14 @@ import Testing
         var director = Director(seed: 1)
         director.startTrack(nil, seed: 1)
         director.useMap(Self.map)
-        #expect(director.impacts.stages.map(\.kind) == [.collision])
+        #expect(director.impacts.stages.map(\.kind) == [.collision, .snap])
         let plays = (UInt32(1)...10).map { Self.landed($0) }
         print("staged: \(plays)")
         let drops = plays.filter { $0[.collision]?.contains { abs($0 - Self.drop) < 0.6 } == true }
-        #expect((2...9).contains(drops.count))
+        let risers = plays.filter {
+            $0[.snap]?.contains { abs($0 - Self.riser.upperBound) < 0.6 } == true
+        }
+        #expect((2...9).contains(drops.count) && (1...9).contains(risers.count))
         #expect(Self.landed(1, lever: 0).isEmpty)
     }
 

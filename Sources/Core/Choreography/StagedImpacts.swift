@@ -157,10 +157,14 @@ enum StagedMoments {
 
     /// The seconds from a start to its beat, at the least and the most.
     static let leads: ClosedRange<Float> = 1.6...12
-    /// The chance of one at the largest drop.
+    /// The chance of one at the largest drop, at a riser's or a roll's end and at a build's.
     static let collisionChance: Float = 0.85
+    static let riserChance: Float = 0.5
+    static let buildChance: Float = 0.4
     /// The track from which none is staged, by how gentle it is (`SlowChange.gentle`).
     static let gentlest: Float = 0.5
+    /// A drop this many seconds past a riser's end is what it rises to.
+    static let toDrop = 1.5
 
     static func laid(_ plan: SongPlan) -> [Moment] {
         let map = plan.map
@@ -178,6 +182,30 @@ enum StagedMoments {
                 Moment(
                     kind: .collision, from: from, lands: drop.seconds, size: 1,
                     chance: collisionChance))
+        }
+        func snap(_ from: Double, _ end: Double, chance: Float) {
+            let drop = drops.first { $0.seconds >= end - 0.3 && $0.seconds < end + toDrop }
+            let lands =
+                drop?.seconds ?? map.beat.grid(at: end).map {
+                    $0.seconds(ofBeat: $0.nearestBeat(to: end))
+                }
+                ?? end
+            guard lands - from >= Double(leads.lowerBound),
+                // One that would run on through a drop isn't that drop's build.
+                !drops.contains(where: { $0.seconds > from && $0.seconds < lands - 0.1 }),
+                !made.contains(where: { $0.kind == .snap && abs($0.lands - lands) < 2 })
+            else { return }
+            let intensity = map.frame(at: min(lands + 1, map.durationSeconds)).intensity
+            made.append(
+                Moment(
+                    kind: .snap, from: from, lands: lands,
+                    size: max(drop?.size ?? 0, 0.4 + 0.5 * intensity), chance: chance))
+        }
+        for moment in map.deep?.moments ?? [] where moment.kind == .riser || moment.kind == .roll {
+            if let end = moment.endSeconds { snap(moment.seconds, end, chance: riserChance) }
+        }
+        for section in map.sections where section.kind == .build {
+            snap(section.startSeconds, section.endSeconds, chance: buildChance)
         }
         return made
     }

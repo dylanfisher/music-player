@@ -173,6 +173,10 @@ extension Tune {
             "How often, and how hard, a track's largest drop parts the body in two through the build "
                 + "and throws the halves together on the beat, so a ragged sheet sprays out sideways. "
                 + "O throws them by hand; 0 for none."
+        case .snap:
+            "How often, and how hard, a riser or a long build draws the body out thin, tears parts of "
+                + "it on the drums and lets it snap at its end, so the pieces recoil. Z does it by "
+                + "hand; 0 for none."
         case .slam:
             "How often, and how hard, a single huge hit or the end of a stop throws the body at a "
                 + "surface that isn't drawn: it flattens, throws up an uneven crown and peels off. "

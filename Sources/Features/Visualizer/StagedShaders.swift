@@ -96,6 +96,89 @@ enum CollisionShaders {
         """
 }
 
+/// A snap in Metal (ADR 0566, `StagedImpact`): a pass after the steer that draws the body in across a
+/// line and out along it, toward the crests of a field of waves long along the line, so it thins into
+/// strands that join and part and that nothing counts; then it tears where another field is low, and
+/// each piece recoils to its own thick part. At an amount of 0 the pass doesn't run.
+enum SnapShaders {
+    static let index = 22
+    static let grip: Float = 14
+    static let recoil: Float = 6.5
+
+    static let source = """
+        // The slope of `organicWave` at a phase of 0.
+        static float3 waveSlope(float3 x, float seed) {
+            constexpr float3 a = float3(1.31, 0.67, -0.92);
+            constexpr float3 b = float3(-0.58, 1.19, 0.83);
+            constexpr float3 c = float3(0.79, -1.07, 1.23);
+            return 0.6 * (cos(dot(x, a) + seed) * a + cos(dot(x, b) + 1.7 * seed) * b
+                          + cos(dot(x, c) + 2.9 * seed) * c);
+        }
+
+        // A step of the snap on particle `identity`, at the place the steer moved it to.
+        static void snapped(thread float3 &place, thread float3 &v, uint identity,
+                            constant FlockUniforms &u, constant float4 *snap) {
+            float dt = u.motion.x;
+            if (dt <= 0.0 || snap[0].w <= 0.0) return;
+            float reach = max(u.reach.x, 1e-3);
+            float3 way = snap[0].xyz;
+            float t = snap[1].x;
+            float drawn = snap[1].y;
+            float size = snap[1].z;
+            float phase = snap[1].w * 0.0137;
+            float torn = snap[2].x;
+            uint key = identity * 53u + uint(snap[1].w) * 7919u;
+            float own = random01(key);
+            float turns = random01(key + 1u);
+            // A loose tenth stays out as a haze round it.
+            if (random01(key + 2u) > 0.82 + 0.1 * size) return;
+            float3 p = (canvasIn(place, u) - canvasIn(u.thrown.xyz, u)) / reach;
+            float3 now = canvasIn(v, u) / reach;
+            // The line bends, so the body is drawn along no straight one.
+            float along = dot(p, way);
+            float3 bend = organicWave3(1.3 * along * way + phase, 0.0);
+            bend -= dot(bend, way) * way;
+            float3 off = p - along * way - 0.22 * bend;
+            // Where along it, and on which side, it gives first.
+            float3 thick = 3.6 * along * way + 1.9 * off + 0.5 * organicWave3(2.9 * p + phase, 0.0);
+            float whole = organicWave(thick, 0.0, phase + 7.0)
+                + 0.3 * organicWave(2.6 * thick, 0.0, phase + 9.0);
+            float gives = t >= 0.0 ? 1.0
+                : smoothstep(1.8 - 2.4 * torn, 2.2 - 2.4 * torn, -whole + 0.4 * (turns - 0.5));
+            float3 want;
+            float take;
+            // Drawn out: in across the line, toward the strands, and out along it.
+            float3 strands = waveSlope(3.4 * off + 0.5 * along * way, phase + 3.0);
+            strands -= dot(strands, way) * way;
+            float wide = 0.1 + 0.3 * own * (1.0 + 0.6 * whole);
+            float across = length(off);
+            want = -3.6 * drawn * (0.5 + size) * smoothstep(wide, wide + 0.4, across) * off
+                    / max(across, 1e-3)
+                + 0.55 * drawn * strands
+                + 0.9 * drawn * (0.4 + size) * along * (0.4 + 1.1 * turns) * way;
+            want = shortOfBound(want, p, 0.7 + 0.55 * turns);
+            take = 0.9 * drawn * (0.4 + 0.6 * own);
+            if (gives > 0.0) {
+                // Torn: back along the line to the thick part of its own piece, and out across.
+                float3 toThick = waveSlope(thick, phase + 7.0);
+                float slope = dot(toThick, way);
+                float fresh = t < 0.0 ? 0.45 : exp(-t / 0.2);
+                float3 back = \(recoil) * (0.45 + 0.55 * size) * (0.35 + 0.95 * own) * fresh
+                        * clamp(1.1 * slope, -1.2, 1.2) * way
+                    + 1.3 * fresh * (toThick - slope * way)
+                    + 1.5 * fresh * off + 0.6 * fresh * strands;
+                want = mix(want, shortOfBound(back, p, 0.7 + 0.5 * turns), gives);
+                take = mix(take, t < 0.0 ? 0.8 : exp(-t / 0.7), gives);
+            }
+            float3 change = snap[0].w * take * (1.0 - exp(-\(grip) * dt)) * (want - now);
+            change = canvasOut(reach * change, u);
+            v += change;
+            place += change * (dt - u.dense.z);
+        }
+
+        """
+}
+
 /// The line a collision or a snap acts along, taken from the view as it starts and kept, so the
 /// camera's own move doesn't turn it.
 struct StagedView {

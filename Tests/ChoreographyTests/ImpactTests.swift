@@ -31,7 +31,7 @@ import Testing
 
     static func seen(_ seed: UInt32, lever: Double = 1, map: SongMap = map) -> Seen {
         var base = TuningValues()
-        (base[.slam], base[.collision]) = (lever, lever)
+        (base[.slam], base[.collision], base[.snap]) = (lever, lever, lever)
         var director = Director(seed: seed)
         director.startTrack(nil, seed: seed)
         director.useMap(map)

@@ -285,7 +285,7 @@ extension Tune {
             .loudLead, .dropRunUp, .dropVerbs,
             .momentum, .swellStir, .wobbleRock, .shapeMemory,
             .bassNotes, .catchRelease, .quietRest,
-            .lineStrands, .leadLine, .slam, .collision,
+            .lineStrands, .leadLine, .slam, .collision, .snap,
             .ambientHold, .hazeBanks, .filamentTear,
             .cameraCuts, .cameraTurnCeiling,
             .cameraRollCeiling, .cameraGlide, .cameraPace, .insideNeedsForm, .cameraExplore,

@@ -11,7 +11,7 @@ import QuartzCore
 /// only while the model says so, with the tuning panel's values (ADR 0245). Keys: I shows and hides
 /// the stats line, T the tuning panel; P pauses, period steps one frame while paused, and holding D
 /// shows the defaults; S, B and C fire a shock from the low orb, a burst and a comet (ADR 0246),
-/// E a chain of detonations (ADR 0540), L a slam (ADR 0562), O a collision (ADR 0566);
+/// E a chain of detonations (ADR 0540), L a slam (ADR 0562), O a collision and Z a snap (ADR 0566);
 /// N goes to the director's next look
 /// (ADR 0248); M marks where the owner heard the music change and U takes the last mark back (ADR 0274); K takes a
 /// snapshot (ADR 0377); A turns the audition of looks on, holding the look on screen, and off, back
@@ -38,6 +38,7 @@ final class VisualizerView: MTKView {
         case detonation = "e"
         case slam = "l"
         case collision = "o"
+        case snap = "z"
         case look = "n"
         case mark = "m"
         case unmark = "u"
@@ -281,6 +282,7 @@ final class VisualizerView: MTKView {
         case .detonation: post(.fire(.detonation))
         case .slam: post(.fire(.slam))
         case .collision: post(.fire(.collision))
+        case .snap: post(.fire(.snap))
         case .look: post(.nextLook)
         case .mark: mark()
         case .unmark: unmark()

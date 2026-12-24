@@ -1557,6 +1557,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      6. **Tension and snap**: the body is drawn out thin, tears unevenly and the pieces recoil. For
         risers and long builds, a few parts tearing early on snares. The tear read, the stretch was
         a soft blur. The most likely to look like drawn lines: no fixed count of strands or anchors.
+        Built: 2026-12-24 (ADR 0566), unseen live.
      7. **The director picks among them.** Best after two or more are in. The comet on an intense
         phrase's downbeat and on a surge becomes a pick from the impacts, never the same twice
         running. Each track draws two or three that suit it (rule 15). They start small and off to
