@@ -1,9 +1,9 @@
 import Foundation
 import simd
 
-/// A track's colors (ADR 0567): a dominant, a support and a rare accent, with a deep tone and the
-/// color on the way between the first two, drawn from the track's seed and character and kept with
-/// its cast. The palettes say how colors lie over the flock; the scheme says which. The angles are
+/// Colors that go together (ADR 0567): a dominant, a support and a rare accent, with a deep tone
+/// and the color on the way between the first two, drawn from the track's seed and character, and
+/// drawn again all through it (`SchemeWalk`). The palettes say how colors lie over the flock; the scheme says which. The angles are
 /// steps of hue in OKLab, where equal steps look equal, from the base hue, so the hue's lead turns
 /// the scheme as a whole (rule 12). Values in, values out.
 package struct ColorScheme: Equatable, Sendable {
@@ -90,9 +90,12 @@ package struct ColorScheme: Equatable, Sendable {
     }
 
     /// The scheme of a track of `traits`, drawn from three numbers of its seed: any home on the
-    /// wheel, the kind by the character's weights, and its details.
-    init(traits: TrackCharacter.Traits, home: Float, kind: Float, detail: Float) {
-        let weights = Kind.allCases.map { $0.weight(traits) }
+    /// wheel, the kind by the character's weights, seldom `last` again, and its details.
+    init(
+        traits: TrackCharacter.Traits, home: Float, kind: Float, detail: Float,
+        after last: Kind? = nil
+    ) {
+        let weights = Kind.allCases.map { $0.weight(traits) * ($0 == last ? Self.again : 1) }
         var left = kind * weights.reduce(0, +)
         var picked = 0
         while picked < weights.count - 1, left >= weights[picked] {
@@ -103,6 +106,9 @@ package struct ColorScheme: Equatable, Sendable {
             home: Self.home(atAngle: home * 360),
             draw: (Float(picked) + 0.98 * detail + 0.01) / Float(weights.count))
     }
+
+    /// How likely a kind is to be drawn after itself, as a share of its weight.
+    private static let again: Float = 0.2
 
     private var place: Float { min(max(draw, 0), 0.9999) * Float(Kind.allCases.count) }
     package var kind: Kind { Kind(rawValue: Int(place))! }
@@ -340,7 +346,7 @@ package struct ColorSchemeShow: Sendable {
     /// The seconds the other colors take to follow the dominant.
     static let followSeconds: Float = 0.8
     /// The seconds a new scheme takes.
-    static let easeSeconds: Float = 4
+    static let easeSeconds: Float = 6
     package private(set) var colors = ColorScheme.Colors()
     private var scheme: ColorScheme?
     private var from: ColorScheme.Colors?
@@ -353,10 +359,11 @@ package struct ColorSchemeShow: Sendable {
     package mutating func step(
         _ scheme: ColorScheme, hue: Float, saturation: Float, dt: Float
     ) {
-        // A gene easing in moves the scheme a little each frame; only a change of kind crosses.
+        // A gene easing in moves the scheme a little each frame; only another scheme crosses.
         if let was = self.scheme,
             was.kind != scheme.kind || was.side != scheme.side
                 || abs(was.draw - scheme.draw) > 0.02
+                || abs(KeyHue.wrapped(was.home - scheme.home)) > 0.02
         {
             (from, since) = (colors, 0)
         }
@@ -385,8 +392,8 @@ package struct ColorSchemeShow: Sendable {
 struct ColorSchemePlace: Sendable {
     static let glideSeconds: Float = 1.5
     /// How far the base hue, left to wander, may go from the home, in turns: the picture's colors
-    /// drift without leaving the track's own.
-    static let wander: Float = 0.045
+    /// drift without leaving the scheme.
+    static let wander: Float = 0.08
     /// The home, the key's place beside it, and the timbre's ends.
     private(set) var home: Float = 0
     private(set) var key: Float = 0
@@ -418,8 +425,8 @@ struct ColorSchemePlace: Sendable {
     }
 
     /// How far from the home a pitch turns the scheme, against its own hue's distance: a tune
-    /// carries the colors along with it and leaves them the track's.
-    static let pitchReach: Float = 0.35
+    /// carries the colors along with it and leaves them the scheme's.
+    static let pitchReach: Float = 0.6
 
     /// The hue a pitch's own `hue` leads to under a scheme.
     func led(_ hue: Float) -> Float {
@@ -437,15 +444,38 @@ struct ColorSchemePlace: Sendable {
 /// The scheme's side of `Director`.
 extension Director {
     /// The scheme on screen, nil at Color Schemes 0: the one the panel or the audition holds, or
-    /// the track's own.
+    /// the last drawn.
     func scheme(_ base: TuningValues) -> ColorScheme? {
         guard base.float(.colorSchemes) > 0 else { return nil }
         let draw = base.float(.schemeDraw)
-        return draw > 0 ? ColorScheme(home: base.float(.schemeHue), draw: draw) : cast?.scheme
+        return draw > 0
+            ? ColorScheme(home: base.float(.schemeHue), draw: draw)
+            : schemeWalk.scheme ?? cast?.scheme
+    }
+
+    /// Draws the next scheme where one is due, at the map's `position`, nil with none.
+    private mutating func walkSchemes(
+        at position: Double?, began: Bool, _ base: TuningValues, _ dt: Float
+    ) {
+        guard base.float(.colorSchemes) > 0, base.float(.schemeDraw) == 0,
+            let opening = cast?.scheme
+        else { return }
+        let changes = schemeWalk.changes
+        let next = schemeWalk.step(
+            SchemeWalk.Moment(
+                opening: opening, traits: character.traits, seed: trackSeed,
+                section: position.flatMap { at in plan.map { $0.map.section(at: at) } },
+                looks: looks.changes, bar: began && clock.beats % Self.barBeats == 0),
+            dt: dt)
+        if schemeWalk.changes > changes { note("colors: \(next.description)") }
     }
 
     /// Gives `direction` its scheme, and the timbre's two ends from it.
-    mutating func stepScheme(_ direction: inout Direction, base: TuningValues, dt: Float) {
+    mutating func stepScheme(
+        _ direction: inout Direction, at position: Double?, began: Bool, base: TuningValues,
+        dt: Float
+    ) {
+        walkSchemes(at: position, began: began, base, dt)
         guard let scheme = scheme(base) else {
             schemePlace = ColorSchemePlace()
             return

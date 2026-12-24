@@ -73,7 +73,7 @@ package struct Director {
     /// Who leads the hue, the shape, the orbs and the place (99u2), and the hue it leads.
     package internal(set) var leadVoice = LeadVoice()
     var hueLead = HueLead()
-    var schemePlace = ColorSchemePlace()
+    var schemePlace = ColorSchemePlace(), schemeWalk = SchemeWalk()
     var leadChannels = LeadChannels()
     /// The track's cast (99u2), nil before a track starts.
     package internal(set) var cast: TrackCast?
@@ -964,7 +964,8 @@ package struct Director {
         direction.color = colorist.step(
             features, dt: dt, calm: shown.calm, keyColor: base.float(.keyColor),
             timbreColor: base.float(.timbreColor), elementColor: base.float(.elementColor))
-        stepScheme(&direction, base: base, dt: dt)
+        stepScheme(
+            &direction, at: planning ? mappedPosition : nil, began: began, base: base, dt: dt)
         stepPiano(&direction, features: features, dt: dt, base: base)
         stepLeads(features, direction, planned, began, planning ? mappedPosition : nil, dt)
         direction.baseHue = leadHue(direction, base: base, dt: dt)

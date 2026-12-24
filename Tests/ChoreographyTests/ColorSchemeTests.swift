@@ -6,7 +6,7 @@ import simd
 @testable import Analysis
 @testable import Choreography
 
-/// Each track's own colors (ADR 0567).
+/// Colors drawn to go together, all through a track (ADR 0567).
 @Suite(.largeStack) struct ColorSchemeTests {
     /// Over many seeds the schemes' dominants reach every sixth of the wheel and every kind
     /// comes up, hard tracks take one hue more often than calm ones, and one seed gives one scheme.
@@ -52,7 +52,7 @@ import simd
         show.step(ColorScheme(home: 0, draw: 0.25), hue: 0, saturation: 0.832, dt: 1.0 / 60)
         let next = ColorScheme(home: 0.5, draw: 0.6)
         var last = show.colors
-        for _ in 0..<300 {
+        for _ in 0..<420 {
             show.step(next, hue: 0.5, saturation: 0.832, dt: 1.0 / 60)
             #expect(simd_reduce_max(abs(show.colors.dominant - last.dominant)) < 0.02)
             last = show.colors
@@ -76,7 +76,7 @@ import simd
         }
     }
 
-    /// The director gives the track's scheme, holds the wandering hue near its home, and gives the
+    /// The director opens in the cast's scheme and draws others by the seed, and gives the
     /// panel's where one is held; at Color Schemes 0, none.
     @Test func theDirectorGivesTheTracksScheme() throws {
         func play(_ change: (inout TuningValues) -> Void) -> (Director, Direction) {
@@ -95,11 +95,37 @@ import simd
         }
         let (director, on) = play { _ in }
         let scheme = try #require(on.scheme)
-        #expect(scheme == director.cast?.scheme && on.schemeShare == 1)
+        #expect(director.schemeWalk.scheme == scheme && on.schemeShare == 1)
+        #expect(play { _ in }.1.scheme == scheme)
         #expect(play { $0[.colorSchemes] = 0 }.1.scheme == nil)
         let held = play { ($0[.schemeDraw], $0[.schemeHue]) = (0.4, 0.7) }.1
         #expect(held.scheme == ColorScheme(home: 0.7, draw: 0.4))
         #expect(abs(KeyHue.wrapped(held.baseHue - 0.7)) < 0.2, "\(held.baseHue)")
+    }
+
+    /// Over four minutes of one track the colors keep changing, reach most of the wheel and most
+    /// kinds, never within the least time, and begin with the opening scheme; a bar of sections
+    /// that turn all the time draws no more than that.
+    @Test func aTrackGoesThroughManySchemes() throws {
+        for seed in UInt32(1)...12 {
+            var walk = SchemeWalk()
+            let traits = TrackCharacter.Traits(hardness: 0.8, pace: 0.6, drops: 0.5, calm: 0.1)
+            let opening = TrackCast(seed: seed, traits: traits, source: .sound).scheme
+            var (seen, last): ([ColorScheme], Float) = ([], 0)
+            for frame in 0..<14400 {
+                let time = Float(frame) / 60
+                let next = walk.step(
+                    SchemeWalk.Moment(
+                        opening: opening, traits: traits, seed: seed, section: Int(time / 5),
+                        looks: Int(time / 32), bar: frame % 120 == 0), dt: 1.0 / 60)
+                guard next != seen.last else { continue }
+                #expect(seen.isEmpty || time - last >= SchemeWalk.leastSeconds - 0.1)
+                (seen, last) = (seen + [next], time)
+            }
+            #expect(seen.first == opening && (8...20).contains(seen.count), "\(seen.count)")
+            #expect(Set(seen.map { Int($0.home * 6) }).count >= 4, "seed \(seed)")
+            #expect(Set(seen.map(\.kind)).count >= 3, "seed \(seed)")
+        }
     }
 
     /// A tune turns the scheme and leaves it near its home, wherever its notes lie on the wheel.
@@ -109,7 +135,7 @@ import simd
             director.startTrack(nil, seed: 3)
             LeadVoiceTests.play(&director, to: 20) { LeadVoiceTests.sung($0, note: note) }
             try #require(director.leadVoice.lead(of: .hue) == .melody)
-            let home = try #require(director.cast?.scheme.home)
+            let home = director.schemePlace.home
             let far = abs(KeyHue.wrapped(director.hueLead.hue - home))
             #expect(far < 0.5 * ColorSchemePlace.pitchReach + 0.02, "note \(note): \(far)")
         }

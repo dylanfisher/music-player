@@ -1,7 +1,7 @@
-# 0567. Each track's own colors
+# 0567. Colors that go together, drawn all through a track
 
 - **Date:** 2026-12-24
-- **Status:** accepted, judged on stills and one strip, unseen live
+- **Status:** accepted, changed the same day after the owner saw it live
 
 ## Context
 
@@ -13,11 +13,15 @@ hue at one saturation, and opposing hues side by side add up to gray where it is
 
 ## Decision
 
-**A track has a scheme** (`ColorScheme`): a dominant, a support and a rare accent, with a deep tone, a
-lit tone and the color halfway from the dominant to the support. It is drawn from the seed and kept in
-the cast, in use whether or not the looks keep to the cast. Six kinds: one hue, neighbors, neighbors
+**The colors are a scheme** (`ColorScheme`): a dominant, a support and a rare accent, with a deep
+tone, a lit tone and the color halfway from the dominant to the support, drawn from the seed. Six kinds: one hue, neighbors, neighbors
 with a spark of their opposite, two opposed, three spread, and pale. Hard music leans to one hue, calm
 music to the pale. The home lies anywhere on the wheel.
+
+**A track goes through many** (`SchemeWalk`). It was one a track at first; the owner: "i want to keep
+the variety, not set per track". Another is drawn where a section or the look turns, by chance, never
+within 12 s, or at a bar after 24 to 50 s, longer when calm. Two in five grow out of the one there, its
+support or accent taking the lead; the rest take the home furthest from the last three of four drawn.
 
 - **The colors are OKLab's.** Steps of hue look alike there. What the eye asks for is in one place
   (`pigment`): neon green is passed by quickly, a dominant avoids the greenish yellow whose faint parts
@@ -30,10 +34,10 @@ music to the pale. The home lies anywhere on the wheel.
   Light's tone, the density ramp, the trails' cooling, the timbre's warmth and the layers' accents. The
   shaded side of a body is darker too, since two of a scheme's tones may be close. The heat and loud
   parts wash to the lit tone's pale, and calm music's haze still to white.
-- **The hue turns it as a whole** (rule 12). Left alone, the hue stays within 0.045 of the wheel of
-  the home. A note keeps its hue (rule 14) but turns the scheme a third as far, so a tune doesn't take
-  a track through every color.
-- **It eases**: a new scheme comes in over 4 s, its place on the wheel over some 1.5. A turn of the
+- **The hue turns it as a whole** (rule 12). Left alone, the hue stays within 0.08 of the wheel of
+  the home. A note keeps its hue (rule 14) but turns the scheme 0.6 as far, so a tune doesn't take
+  it through every color.
+- **It eases**: a new scheme comes in over 6 s, its place on the wheel over some 1.5. A turn of the
   hue moves the dominant at once and the other colors over some 0.8, since a drum's few degrees would
   swing a color near green a sixth of the wheel.
 - **Two numbers hold a scheme**, Scheme Held and its hue, both genes: the audition's major roll draws
@@ -50,7 +54,8 @@ Lever Color Schemes, default 1; at 0 the old colors, but for the compiler's roun
 - **Remapping each pixel's hue in the last pass** — rejected: the grays are mixed by then.
 - **The home from the key, the mode and the tempo**, as `TrackCast.homeHue` has it — rejected for the
   scheme: it never gave a hue from yellow to cyan. The key still moves the home a little.
-- **The full turn for a note** — rejected: a tune would take each track through the whole wheel.
+- **The full turn for a note** — rejected: a tune would lose the scheme on the way round the wheel.
+- **One scheme a track** — landed, then dropped: it took variety from each track to give it between them.
 
 ## Consequences
 

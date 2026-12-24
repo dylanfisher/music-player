@@ -583,13 +583,13 @@ extension Tune {
                 + "and each element that comes in (hats, bass, synths and mids) unlocks an "
                 + "accent color of its own. Needs the director; 0 leaves the color as it is."
         case .colorSchemes:
-            "How far each track's own few colors, a main one, a second and a rare accent, take the "
-                + "place of the palettes' and of the blue and orange the shading, the trails and the "
-                + "timbre lean to. Needs the director. 0 leaves the old colors."
+            "How far a few colors that go together, a main one, a second and a rare accent, take the "
+                + "place of the palettes' and of the old blue and orange. New ones are drawn as the "
+                + "music and the look turn. Needs the director; 0 leaves the old colors."
         case .schemeDraw:
-            "Holds one scheme of colors for every track: along the slider lie one hue, neighbors, "
+            "Holds one scheme of colors all the time: along the slider lie one hue, neighbors, "
                 + "neighbors with a spark of their opposite, two opposed, three spread and a pale "
-                + "one. 0 leaves each track its own."
+                + "one. 0 lets them change."
         case .schemeHue:
             "Where on the color wheel the held scheme's main color sits. Does nothing while "
                 + "Scheme Held is 0."
