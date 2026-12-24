@@ -431,7 +431,8 @@ struct FlockUniforms {
     /// Density Drag (ADR 0477, `DensityDrag`): x the directed lever, how far each particle's
     /// speeds follow the density round it; 0 leaves them as they were. y and z: what a hit under
     /// Slow Body gives the top speed and the force scale back (`BodyPace.given`), as shares of
-    /// each past 1, 0 for none. w unused.
+    /// each past 1, 0 for none. w: one over the last step's seconds while particles run slower than
+    /// their velocities (ADR 0547), so they are drawn at the speed they move; 0 for none.
     var densityDrag = SIMD4<Float>.zero
     /// The escape field (ADR 0493, `EscapeStrandShaders`): the weight, the noise's threshold,
     /// the headroom over it and the noise's scale; the side's way and the reach past the edge

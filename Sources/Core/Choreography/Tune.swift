@@ -45,7 +45,7 @@ package enum Tune: String, CaseIterable {
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold,
-        dropVerbs, momentum, bassNotes, unseenSpheres, sphereHiding
+        dropVerbs, momentum, bassNotes, unseenSpheres, sphereHiding, catchRelease
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -531,6 +531,8 @@ package enum Tune: String, CaseIterable {
         // none, and whether they hide what is behind them.
         case .unseenSpheres: Self.number("Spheres", .director, 0...1, 1)
         case .sphereHiding: Self.choice("Sphere hiding", .director, SphereHiding.director)
+        // How far a region of the flock slows when it is caught (ADR 0547), 0 for none.
+        case .catchRelease: Self.number("Catch and release", .director, 0...1, 1)
         // How far a dense break of snares, rolls and fills reads as hard, as a drop's part does
         // (ADR 0489); 0 leaves the part's own hardness.
         case .breakIntensity: Self.number("Break intensity", .director, 0...1, 1)

@@ -92,6 +92,7 @@ extension FlockRenderer {
     func encodeBodyStep(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         splat.finite.encode(encoder)
         encodePacked(encoder, steering)
+        encodeLocalTime(encoder, steering)
         let held = steerKernel?(pipelines, steering).map { ($0, false) }
         let (kernel, isPacked) = held ?? pipelines.leanSteer(for: steering)
         encoder.setComputePipelineState(kernel)

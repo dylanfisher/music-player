@@ -246,7 +246,7 @@ final class FlockRenderer {
     var rig = CameraRig()
     var formEased = FormationMeasures.Eased()
     var formVariety = FormVariety()
-    var afterSteer = AfterSteer.Pick()
+    var afterSteer = AfterSteer.Pick(), localTime = LocalTime()
     var dropActView = DropActView(), sphereView = UnseenSphereView()
     /// Whether a step steers half of the flock (`HalfSteer`), and which.
     var halfSteer = HalfSteer()
@@ -808,6 +808,7 @@ final class FlockRenderer {
         }
         events.write(shocks: &shocks, comets: &comets)
         uniforms.kickWaves = FlockWaveShaders.uniform(shocks)
+        prepareLocalTime(&uniforms)
         var steering = uniforms
         steerUniforms?(&steering)
         encodeCellForces(steering, on: commands)

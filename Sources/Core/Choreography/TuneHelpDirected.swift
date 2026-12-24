@@ -196,6 +196,10 @@ extension Tune {
             "How hard spheres that are never drawn pull the flock in: it lands on their hard surface, "
                 + "slides round it, bounces or lets go, which is all that shows of them. O brings in "
                 + "a set and rolls the next; 0 for none."
+        case .catchRelease:
+            "How far an uneven part of the flock stops when the sound stops, a bass note holds, the "
+                + "drums are about to come in or, now and then, a snare lands. Some of it keeps moving, "
+                + "and a hit lets it go at the speed it had. 0 for none."
         case .sphereHiding:
             "Whether a sphere hides what is behind it: as each set draws it, always or never."
         case .escapeStrands:

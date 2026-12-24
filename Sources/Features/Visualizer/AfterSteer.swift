@@ -11,7 +11,7 @@ private let logger = moduleLogger()
 /// (`FlockOptionalPipelines`), so it steps the same to the bit whichever others run, on one
 /// kernel or each on its own.
 struct AfterSteer: OptionSet, Hashable, Sendable {
-    var rawValue: UInt16
+    var rawValue: UInt32
 
     static let shell = AfterSteer(rawValue: 1 << 0)
     static let edges = AfterSteer(rawValue: 1 << 1)
@@ -30,6 +30,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     static let detonation = AfterSteer(rawValue: 1 << 12)
     static let dropAct = AfterSteer(rawValue: 1 << 13)
     static let bass = AfterSteer(rawValue: 1 << 14)
+    /// What a slowed particle's own time takes back of the step (ADR 0547), after every push and
+    /// before the spheres.
+    static let localTime = AfterSteer(rawValue: 1 << 16)
     /// Last, so nothing moves a particle back inside a sphere, and after what writes the light.
     static let spheres = AfterSteer(rawValue: 1 << 15)
 
@@ -41,7 +44,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.rings, .ringSpreadParticles), (.variety, .formVarietyParticles),
         (.light, .lightFormations), (.flash, .flashParticles), (.hardForms, .hardFormParticles),
         (.detonation, .detonateParticles), (.dropAct, .dropActParticles),
-        (.bass, .bassParticles),
+        (.bass, .bassParticles), (.localTime, .localTimeParticles),
         (.spheres, .sphereParticles),
     ]
 
@@ -168,9 +171,11 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterDetonation [[function_constant(\(constantsIndex + 12))]];
         constant bool afterDropAct [[function_constant(\(constantsIndex + 13))]];
         constant bool afterBass [[function_constant(\(constantsIndex + 14))]];
-        constant bool afterSpheres [[function_constant(\(constantsIndex + 15))]];
+        constant bool afterLocalTime [[function_constant(\(constantsIndex + 15))]];
+        constant bool afterSpheres [[function_constant(\(constantsIndex + 16))]];
         constant bool afterReadsLight = afterEdges || afterRifts || afterLight || afterFlash
             || afterSpheres;
+        constant bool afterReadsPlace = afterEdges || afterLocalTime;
         constant bool afterWritesLight = afterRifts || afterLight || afterFlash || afterSpheres;
 
         // A particle's place and velocity, which each pass below takes and gives back by
@@ -279,6 +284,12 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         }
 
         __attribute__((noinline))
+        static ParticleStep localTimeStep(ParticleStep at, float3 was, half4 held) {
+            localTimed(at.place, at.v, was, held);
+            return at;
+        }
+
+        __attribute__((noinline))
         static RiftStep sphereStep(ParticleStep at, half4 light, uint identity,
                                    constant FlockUniforms &u, constant float4 *spheres) {
             sphered(at.place, at.v, light, identity, u, spheres);
@@ -292,7 +303,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         kernel void \(name)(
             device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
             constant FlockUniforms &u [[buffer(2)]],
-            const device float4 *previous [[buffer(4), function_constant(afterEdges)]],
+            const device float4 *previous [[buffer(4), function_constant(afterReadsPlace)]],
             device half4 *lights [[buffer(5), function_constant(afterReadsLight)]],
             constant Shock *shocks [[buffer(6), function_constant(afterEdges)]],
             constant FormVarietyUniforms &variety
@@ -311,6 +322,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 [[buffer(\(DropActShaders.index)), function_constant(afterDropAct)]],
             constant float4 *lumps
                 [[buffer(\(BassNoteShaders.index)), function_constant(afterBass)]],
+            const device half4 *kept
+                [[buffer(\(LocalTimeShaders.index)), function_constant(afterLocalTime)]],
             constant float4 *spheres
                 [[buffer(\(UnseenSphereShaders.index)), function_constant(afterSpheres)]],
             device uint *held [[buffer(\(FlashField.heldIndex)), function_constant(afterFlash)]],
@@ -360,6 +373,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterDetonation) at = detonationStep(at, identity, u, pockets, places);
             if (afterDropAct) at = dropActStep(at, identity, u, act);
             if (afterBass && !swimmer) at = bassStep(at, identity, u, lumps);
+            if (afterLocalTime) at = localTimeStep(at, previous[id].xyz, kept[id]);
             if (afterSpheres) {
                 RiftStep met = sphereStep(at, light, identity, u, spheres);
                 at = met.at;
@@ -385,7 +399,8 @@ extension FlockRenderer {
     /// (ADR 0511), a composition's growth (ADR 0525) or the bound's outline (ADR 0462), the rings'
     /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460), the
     /// hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543), the
-    /// bass's notes (ADR 0542) and the unseen spheres (ADR 0544), in that order. Two or more run as
+    /// bass's notes (ADR 0542), the flock's own time (ADR 0547) and the unseen spheres (ADR 0544), in
+    /// that order. Two or more run as
     /// one kernel once it is compiled, or as two where that is faster (`AfterSteer.ahead`), and one
     /// by one until then or if it failed, to the bit the same. The flash's field steps first: it
     /// reads the density alone, and steps by `whole`, the whole step's uniforms, where `steering`
@@ -443,6 +458,7 @@ extension FlockRenderer {
             passes.insert(.dropAct)
         }
         if BassNoteShaders.runs(direction?.bassNotes) { passes.insert(.bass) }
+        if localTime.runs(u, direction) { passes.insert(.localTime) }
         if UnseenSphereShaders.runs(unseenSpheres) { passes.insert(.spheres) }
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
             passes.remove(pass)

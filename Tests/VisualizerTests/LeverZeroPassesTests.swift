@@ -9,7 +9,8 @@ import Testing
 /// field, the bound's outline or the forms' variety, the swimmers' step reads no join and no
 /// music (ADR 0497), the steer reads no current and no edge patches (ADR 0491), no body splits
 /// (ADR 0509), no rings are a cannon (ADR 0511), no hard form stands (ADR 0514), the filaments'
-/// field stands (ADR 0520), no body grows (ADR 0525), no bass note moves it (ADR 0542), and no rift runs and the piano's pushes stay in the steer (ADR 0499).
+/// field stands (ADR 0520), no body grows (ADR 0525), no bass note moves it (ADR 0542), it keeps its
+/// own time (ADR 0547), and no rift runs and the piano's pushes stay in the steer (ADR 0499).
 /// Fails if one of them runs at its lever's 0, as a pass, a texture or a branch taken.
 @Suite(.largeStack) struct LeverZeroPassesTests {
     @Test func noPassRunsForALeverAtZero() throws {
@@ -17,7 +18,7 @@ import Testing
         for lever in [
             Tune.flashTravel, .boundOutline, .formVariety, .swimmersJoin, .flockOrder, .edgePatches,
             .swimmerMusic, .riftPunch, .cellSplit, .cannon, .hardForms, .filamentTear,
-            .ikebana, .bassNotes, .unseenSpheres, .momentum,
+            .ikebana, .bassNotes, .unseenSpheres, .momentum, .catchRelease,
         ] {
             made.tuning[lever] = 0
         }
@@ -61,6 +62,7 @@ import Testing
             #expect(made.direction?.hardForms == .init(), "frame \(frame)")
             #expect(!HardFormShaders.runs(made.direction?.hardForms), "frame \(frame)")
             #expect(!UnseenSphereShaders.runs(made.unseenSpheres), "frame \(frame)")
+            #expect(made.localTime.kept == nil && step.densityDrag.w == 0, "frame \(frame)")
             #expect(step.riftPunch == .zero && !RiftPunchShaders.runs(step), "frame \(frame)")
             steps += 1
             commands.waitUntilCompleted()

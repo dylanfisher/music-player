@@ -283,8 +283,8 @@ import Testing
         // and Cell Split's (ADR 0509), Grit Answer's (ADR 0512) and Cannon's (ADR 0511),
         // and Hard Forms' (ADR 0514), Ikebana's (ADR 0523), Chain Detonation's (ADR 0540),
         // Drops Act on Look's (ADR 0543), Bass Notes' (ADR 0542), Spheres' (ADR 0544), Wait for
-        // the Turn's (ADR 0545) and Momentum's (ADR 0546).
-        #expect(moved.count == 73 + ParameterOrchestrator.specs.count)
+        // the Turn's (ADR 0545), Momentum's (ADR 0546) and Catch and Release's (ADR 0547).
+        #expect(moved.count == 74 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -298,7 +298,10 @@ import Testing
             let steepest = Self.steepest(tune, frames, values: values)
             // A bass note is a hit, not a drift: its push rises as fast as it eases (ADR 0542).
             let note = 1 / BassNotes.riseSeconds
-            let smoothest = tune == .bassNotes ? note : Self.smoothest
+            // So is a catch, within a share of a beat (ADR 0547).
+            let caught = 1 / min(CatchRelease.leastInto.free, CatchRelease.letsGo.free)
+            let smoothest =
+                tune == .bassNotes ? note : tune == .catchRelease ? caught : Self.smoothest
             #expect(
                 steepest.outside <= smoothest * dt,
                 "\(tune.rawValue) stepped \(steepest.outside / dt) spans a second")
@@ -351,6 +354,7 @@ import Testing
                 && tune != .dropActs && tune != .bassNotes
                 && tune != .unseenSpheres
                 && tune != .turnHold && tune != .dropVerbs && tune != .momentum
+                && tune != .catchRelease
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

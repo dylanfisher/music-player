@@ -171,5 +171,6 @@ extension Director {
         stepMomentum(&direction, base, dt)
         stepEchoes(&direction)
         stepTracerShowing(&direction, base, dt)
+        stepLocalTime(&direction, features, at: position, base, dt)
     }
 }

@@ -176,6 +176,8 @@ import Testing
         base[.bassNotes] = 0
         // And the spin the flock keeps, and what a drop does to it (ADR 0546).
         (base[.momentum], base[.dropVerbs]) = (0, 0)
+        // Nor is the flock's own time (ADR 0547).
+        base[.catchRelease] = 0
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {

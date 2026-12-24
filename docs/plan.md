@@ -1881,7 +1881,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    down, almost to a pause, potentially very quickly, during parts of a song, while other
    particles remain at speed, or speed up. big difference in speed between particles. change in
    speed"; also mass that slows or speeds a body, trails tied to speed, and "a quick slow down
-   and speed up at some moments"). Not built. The owner liked every idea below; local time goes
+   and speed up at some moments"). Slice 1 is built, unseen live. The owner liked every idea below; local time goes
    first, the rest are potentials. The numbers and the slices are proposals.
    - **What is there already** sets speeds that last: Density Drag (dense slow, sparse fast,
      ADR 0477), Speed Spread (cell to cell, on a slow wander), Slow Body, and slow trails, which
@@ -1892,7 +1892,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      speed it had; a lower speed limit would make it speed up again from nothing. The owner
      allows it under rule 17 "at least to see how it looks".
    - **Slices**, each judged on a strip over time and then live:
-     1. **Catch and release** (queued; the order is in entry 22). A region nearly stops within a
+     1. **Catch and release** (built 2026-12-23, ADR 0547, Catch and Release 1; pushes kept and let
+        go at the release aren't). A region nearly stops within a
         beat, holds, and lets go on a hit. Behind a lever, at 1 by default once it looks right.
         - *How:* a pass after the steer (`AfterSteer`) that takes back a share of the step's
           change of place and velocity, so the steer kernel stays as it is. The regions are

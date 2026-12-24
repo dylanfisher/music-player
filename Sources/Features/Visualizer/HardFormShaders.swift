@@ -166,5 +166,6 @@ extension CellSplitShaders {
     /// and the unseen spheres' source, one piece of the steer pass's for the reason `withCannon` is.
     static let withHardForms =
         withCannon + HardFormShaders.source + DetonationShaders.source
-        + DropActShaders.source + BassNoteShaders.source + UnseenSphereShaders.source
+        + DropActShaders.source + BassNoteShaders.source + LocalTimeShaders.source
+        + UnseenSphereShaders.source
 }

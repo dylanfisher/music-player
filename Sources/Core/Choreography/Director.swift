@@ -155,6 +155,7 @@ package struct Director {
     /// The intensity's push on the spread, eased over two beats.
     private var spreadPush = Eased(0)
     var stereo = StereoVisuals(), bassWeight = BassWeight(), bassNotes = BassNotes()
+    var catching = CatchRelease()
     var voice = VoiceFigure(), gritAnswer = GritAnswer(), nearBreath = NearBreath()
     private var loosen = Eased(0)
     private var loosenFor: Float = 0
