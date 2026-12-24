@@ -73,6 +73,8 @@ import Testing
         (base[.lineStrands], base[.lookBlend]) = (0, 0)
         // Nor what it does with the picture, nor the run-up to a drop (ADR 0556).
         (base[.loudLead], base[.dropRunUp]) = (0, 0)
+        // Nor the track's own colors (ADR 0567).
+        base[.colorSchemes] = 0
         // Nor where the camera looks and goes (ADR 0561).
         base[.cameraExplore] = 0
         var director = Director()

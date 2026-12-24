@@ -134,7 +134,7 @@ extension TuningValues {
     /// (ADR 0497), the rift punches (ADR 0499), the tracer showing (ADR 0500), a note's chain
     /// (ADR 0460), the echoes (ADR 0506), the grit (ADR 0512), the bound along the tunnel's
     /// walls (ADR 0513), the hard view of the tunnel and its framing (ADR 0531), the composition
-    /// (ADR 0523) and the cannon with its framing (ADR 0511)
+    /// (ADR 0523), the cannon with its framing (ADR 0511) and the track's own colors (ADR 0567)
     /// left out while they are 0, so a run with them off spells what it did before they were
     /// added. The columns' pillars
     /// and the rings' hoops, deleted (ADR 0353, 0354), are spelled as before too: the names
@@ -175,6 +175,10 @@ extension TuningValues {
                 with: ","
             )
             .replacing(", loudLead: 0.0, dropRunUp: 0.0,", with: ",")
+            .replacing(
+                ", coolHue: \(Colorist.coolHue), warmHue: \(Colorist.warmHue),", with: ","
+            )
+            .replacing(", scheme: nil, schemeShare: 0.0,", with: ",")
             .replacing(", bassNotes: no bass notes,", with: ",")
             .replacing(", catching: no catch, resting: no rest,", with: ",")
             .replacing(", lineStrands: no line, leadPart: no lead,", with: ",")
@@ -241,6 +245,8 @@ extension TuningValues {
         (base[.catchRelease], base[.quietRest]) = (0, 0)
         // Nor strands that follow a line and looks that assemble (ADR 0553, 0554).
         (base[.lineStrands], base[.lookBlend]) = (0, 0)
+        // Nor the track's own colors (ADR 0567).
+        base[.colorSchemes] = 0
         // Nor where the camera looks and goes (ADR 0561).
         base[.cameraExplore] = 0
         base[.hardForms] = 0
