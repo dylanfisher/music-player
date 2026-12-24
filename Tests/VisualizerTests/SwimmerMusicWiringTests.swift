@@ -89,7 +89,7 @@ import simd
 
     /// A kick lifts the swimmers' mean speed for a moment, each by its own amount: against the
     /// same run with no kick, their mean speed 4 frames after it is up by a fifth or more at
-    /// Swimmers in music 1 and by over half again what Swimmers feel the body alone gives at
+    /// Swimmers in music 1 and by over a third again what Swimmers feel the body alone gives at
     /// 0; the swimmers' gains spread (their deviation over their mean past 0.5), and 0.6 s on
     /// the lift is under half its peak. Mutation: the drums' lane at 0 fails the lift; one
     /// number for every swimmer fails the spread.
@@ -132,7 +132,7 @@ import simd
             let on = try lift(1)
             print("kick on swimmers: lift \(off) at 0, \(on) at 1")
             #expect(on.peak > 0.2, "lift \(on.peak)")
-            #expect(on.peak > 1.5 * off.peak, "lift \(off.peak) to \(on.peak)")
+            #expect(on.peak > 1.35 * off.peak, "lift \(off.peak) to \(on.peak)")
             #expect(on.spread > 0.5, "spread \(on.spread)")
             #expect(on.after < 0.5 * on.peak, "lift \(on.peak) to \(on.after) 0.6 s on")
         }

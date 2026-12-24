@@ -58,6 +58,10 @@ import simd
             renderer.tuning[.swimmersFeel] = 0
             // The whole track's traits, which the brightness was measured on (ADR 0461).
             renderer.tuning[.partShare] = 0
+            // What the flock does over the whole frame as the music settles or stops is not a key's.
+            for lever: Tune in [.quietRest, .catchRelease, .momentum] {
+                renderer.tuning[lever] = 0
+            }
             // A field fills the frame, so the key's place has particles to light whatever
             // look the seed would pick.
             renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .field)!)
