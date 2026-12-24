@@ -2138,6 +2138,18 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - **G. The sound of the swell itself** (proposed; approved with F). How fast the noise changes
      pitch may drive how fine and quick the turbulence is, and the slow wobble after it (4z) may
      rock the shape like a struck thing settling.
+   - **H. Swells by degree, on any track** (the owner, 2026-12-23: "yes add the first one"). Whether a
+     track is made of swells is a cutoff now (`FoundDrops.isSwells`: low half the time, eight swells
+     or more, two a minute), so a track with a few big swells between ordinary parts gets none of
+     it. In its place:
+     1. Any swell on any track that is large on the track's own range, and builds long enough, may
+        act as one, beside the map's own drops and never twice for the same moment. How likely
+        and how large follow its rise and how far it stands out from what is round it.
+     2. How long a shape lives through swells follows how much the music around it swells, eased
+        from part to part, and not one answer for the track.
+     3. Look out for a track that rises all the time: spectrums turns 58 times and has 8 drops of
+        its own, so the more often a track rises the less each rise counts. Compare the events
+        before and after on the noted maps. Untitled59 should stay about as it is.
 4ad. **What the flock is made of** (the owner, 2026-12-23, asked what obvious, high-impact behavior is
    missing. Of the gaps proposed, on the small world: "lets queue up this in plan"; on the current:
    "lets also do a trial of 2"; on a solid flock: "add 1 as a maybe in the plan"). Not built. The
@@ -2945,7 +2957,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
     owner left it to the build): 4w's drums, bass, returns and track start first, then its drops
     with 4z's missed ones,
     then 4ac's A to E with 4y's slice 1, moved up for its calm (the owner, live, the same day), then its
-    F, and its G with 4z's wobble, then 4ad's trial A, the current, then the rest of 4u, then 4ad's B,
+    F, and its G with 4z's wobble, then its H, then 4ad's trial A, the current, then the rest of 4u, then 4ad's B,
     the larger world, then the rest of 4w, its
     bigger canvas and small forms together, then 4x's slices 2 to 4, which look at what that puts
     round the body, then the rest of 4v (its slices 1 and 2 are being built first, for 4u's slam and flyby), then
