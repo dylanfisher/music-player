@@ -1,0 +1,101 @@
+import Foundation
+import TestSupport
+import Testing
+import simd
+
+@testable import Analysis
+@testable import Choreography
+
+/// Each track's own colors (ADR 0567).
+@Suite(.largeStack) struct ColorSchemeTests {
+    /// Over many seeds the schemes' dominants reach every sixth of the wheel and every kind
+    /// comes up, hard tracks take one hue more often than calm ones, and one seed gives one scheme.
+    @Test func theSeedsReachTheWholeWheelAndEveryKind() {
+        func schemes(_ traits: TrackCharacter.Traits) -> [ColorScheme] {
+            (0..<400).map { TrackCast(seed: $0, traits: traits, source: .sound).scheme }
+        }
+        let hard = schemes(TrackCharacter.Traits(hardness: 0.95, pace: 0.7, drops: 0.5, calm: 0))
+        let calm = schemes(TrackCharacter.Traits(hardness: 0.05, pace: 0.2, drops: 0, calm: 0.9))
+        for all in [hard, calm] {
+            #expect(Set(all.map { Int($0.home * 6) }).count == 6)
+            #expect(Set(all.map(\.kind)).count == ColorScheme.Kind.allCases.count)
+        }
+        func ones(_ all: [ColorScheme]) -> Int { all.count { $0.kind == .one } }
+        #expect(ones(hard) > 2 * ones(calm), "\(ones(hard)) against \(ones(calm))")
+        #expect(schemes(.neutral) == schemes(.neutral))
+    }
+
+    /// No color of a scheme is gray, too dark or out of range at any hue, and a small turn of the
+    /// hue is a small change of each color. Fails where the wheel's lookup skips a step.
+    @Test func theColorsAreClearAndTurnSmoothly() {
+        for draw in stride(from: Float(0.02), to: 1, by: 0.049) {
+            let scheme = ColorScheme(home: 0, draw: draw)
+            var last = scheme.colors(hue: 0, saturation: 0.832)
+            for step in 1...720 {
+                let next = scheme.colors(hue: Float(step) / 720, saturation: 0.832)
+                for (was, now) in [
+                    (last.dominant, next.dominant), (last.support, next.support),
+                    (last.accent, next.accent), (last.deep, next.deep), (last.way, next.way),
+                ] {
+                    #expect(now.max() > 0.2 && now.max() < 2 && now.min() >= 0, "\(now)")
+                    #expect(now.min() < 0.75 * now.max(), "\(now) at \(draw)")
+                    #expect(simd_reduce_max(abs(now - was)) < 0.12, "\(draw) at \(step)")
+                }
+                last = next
+            }
+        }
+    }
+
+    /// A new scheme comes in over seconds, from the colors shown.
+    @Test func aNewSchemeEasesIn() {
+        var show = ColorSchemeShow()
+        show.step(ColorScheme(home: 0, draw: 0.25), hue: 0, saturation: 0.832, dt: 1.0 / 60)
+        let next = ColorScheme(home: 0.5, draw: 0.6)
+        var last = show.colors
+        for _ in 0..<300 {
+            show.step(next, hue: 0.5, saturation: 0.832, dt: 1.0 / 60)
+            #expect(simd_reduce_max(abs(show.colors.dominant - last.dominant)) < 0.02)
+            last = show.colors
+        }
+        #expect(show.colors == next.colors(hue: 0.5, saturation: 0.832))
+    }
+
+    /// The director gives the track's scheme, holds the wandering hue near its home, and gives the
+    /// panel's where one is held; at Color Schemes 0, none.
+    @Test func theDirectorGivesTheTracksScheme() throws {
+        func play(_ change: (inout TuningValues) -> Void) -> (Director, Direction) {
+            var director = Director(seed: 5)
+            director.startTrack(nil, seed: 5)
+            var base = TuningValues()
+            base[.leadVoice] = 0
+            change(&base)
+            var last = Direction(base: base)
+            for index in 0..<1200 {
+                last = director.step(
+                    features: DirectorTests.hard(Double(index) / 60), occupancy: nil, dt: 1.0 / 60,
+                    base: base)
+            }
+            return (director, last)
+        }
+        let (director, on) = play { _ in }
+        let scheme = try #require(on.scheme)
+        #expect(scheme == director.cast?.scheme && on.schemeShare == 1)
+        #expect(play { $0[.colorSchemes] = 0 }.1.scheme == nil)
+        let held = play { ($0[.schemeDraw], $0[.schemeHue]) = (0.4, 0.7) }.1
+        #expect(held.scheme == ColorScheme(home: 0.7, draw: 0.4))
+        #expect(abs(KeyHue.wrapped(held.baseHue - 0.7)) < 0.2, "\(held.baseHue)")
+    }
+
+    /// A tune turns the scheme and leaves it near its home, wherever its notes lie on the wheel.
+    @Test func aTuneLeavesTheSchemeNearItsHome() throws {
+        for note: Float in [64, 69, 75] {
+            var director = Director(seed: 3)
+            director.startTrack(nil, seed: 3)
+            LeadVoiceTests.play(&director, to: 20) { LeadVoiceTests.sung($0, note: note) }
+            try #require(director.leadVoice.lead(of: .hue) == .melody)
+            let home = try #require(director.cast?.scheme.home)
+            let far = abs(KeyHue.wrapped(director.hueLead.hue - home))
+            #expect(far < 0.5 * ColorSchemePlace.pitchReach + 0.02, "note \(note): \(far)")
+        }
+    }
+}

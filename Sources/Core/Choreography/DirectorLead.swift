@@ -127,8 +127,16 @@ extension Director {
     /// frame, at the panel's Lead voice in `base`; slower in a slow build (`QuietBuild`).
     mutating func leadHue(_ direction: Direction, base: TuningValues, dt: Float) -> Float {
         let color = direction.color
-        let (pianoHue, melodyHue, keyHue) = (piano.hue, melody.hue, keyHue(color, base: base))
-        let riffHue = riffSteps.key.map(PitchMap.hue(ofKey:))
+        // Under a scheme every pitch turns it the same way, less far.
+        func pitched(_ hue: Float) -> Float {
+            direction.scheme == nil
+                ? hue
+                : KeyHue.glide(
+                    hue, toward: schemePlace.led(hue), share: base.float(.colorSchemes))
+        }
+        let (pianoHue, melodyHue) = (pitched(piano.hue), pitched(melody.hue))
+        let keyHue = keyHue(color, base: base)
+        let riffHue = riffSteps.key.map { pitched(PitchMap.hue(ofKey: $0)) }
         let led = hueLead.step(
             wandered: direction.baseHue, color: color, voice: leadVoice,
             target: { driver in

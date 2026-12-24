@@ -743,10 +743,11 @@ enum FlockOrganicShaders {
             float3 view = u.noteShape.xyz;
             float3 aside = u.shapeLight.xyz - dot(u.shapeLight.xyz, view) * view;
             float side = dot(hold.normal, aside / max(length(aside), 1e-4));
-            float3 tone = mix(u.scheme[5].rgb, u.scheme[6].rgb,
-                              smoothstep(-0.7, 0.7, side));
+            float toLight = smoothstep(-0.7, 0.7, side);
+            float3 tone = mix(u.scheme[5].rgb, u.scheme[6].rgb, toLight);
             float3 luma = float3(0.2126, 0.7152, 0.0722);
             float3 toned = tone * (dot(light, luma) / dot(tone, luma));
+            toned *= mix(u.scheme[7].w, 1.0, toLight);
             // The filaments brighter than the flesh around them.
             float bead = organicNumber(id, 8u);
             bead = (0.45 + 2.75 * bead * bead * bead * bead)
@@ -758,7 +759,7 @@ enum FlockOrganicShaders {
             if (!organicSkeletal(id, u)) bead *= min(1.0, organicFleshCrowd / max(crowd, 1e-3));
             // Among the strands the lens sees few of them whole, so each is lit brighter.
             bead *= 1.0 + organicAmongLight * u.organicE.z;
-            float3 lit = mix(light, toned, 0.65 * weight) * soft * mix(1.0, bead, weight);
+            float3 lit = mix(light, toned, (0.65 - 0.2 * u.scheme[0].w) * weight) * soft * mix(1.0, bead, weight);
             return mix(dark, lit, hold.organic);
         }
 

@@ -40,6 +40,9 @@ extension FlockRenderer {
 
     /// How far the hue band swings a scheme, against the palettes' own hue.
     private static let schemeSwing: Float = 0.3
+    /// The light a body's shaded side keeps: blue and orange tell the sides apart by hue alone, two
+    /// tones of a scheme may be close.
+    private static let schemeShade: Float = 0.45
 
     /// Steps the scheme's colors a frame of `dt` and gives the orbs theirs. The hue band and the
     /// chord turn the scheme as they turn the palettes' own hue.
@@ -74,9 +77,11 @@ extension FlockRenderer {
             SIMD4(colors.accent, colors.shares.y), SIMD4(colors.deep, hues[0]),
             SIMD4(colors.way, hues[1]),
             end(own.5, ColorScheme.tone(colors.deep, least: 0.3), hues[2]),
-            end(own.6, ColorScheme.tone(colors.way, least: 0.42), hues[3]),
-            end(own.7, ColorScheme.tone(colors.dominant, least: 0.2), 0),
-            end(own.8, ColorScheme.tone(colors.way, least: 0.35), 0)
+            end(own.6, ColorScheme.tone(colors.lit, least: 0.42), hues[3]),
+            end(
+                own.7, ColorScheme.tone(colors.dominant, least: 0.2),
+                1 + (Self.schemeShade - 1) * share),
+            end(own.8, ColorScheme.tone(colors.lit, least: 0.35), colors.shows * share)
         )
         uniforms.stir.z = turned(uniforms.stir.z, hues[0])
         layerHues = SIMD3(
@@ -92,7 +97,7 @@ extension FlockRenderer {
         let schemed = TrailCooling.scales(
             amount: amount, warmth: warmth,
             cool: TrailCooling.cooling(into: schemeShow.colors.deep),
-            warm: TrailCooling.cooling(into: schemeShow.colors.way))
+            warm: TrailCooling.cooling(into: schemeShow.colors.lit))
         return own + (schemed - own) * direction.schemeShare
     }
 }

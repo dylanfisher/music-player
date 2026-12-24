@@ -38,7 +38,7 @@ package struct ColorScheme: Equatable, Sendable {
         /// far the draw takes it either way.
         fileprivate var turns: (support: SIMD2<Float>, accent: SIMD2<Float>) {
             switch self {
-            case .one: (SIMD2(24, 8), SIMD2(-26, 8))
+            case .one: (SIMD2(30, 8), SIMD2(-26, 8))
             case .neighbors: (SIMD2(52, 14), SIMD2(-48, 14))
             case .spark: (SIMD2(32, 12), SIMD2(178, 24))
             case .opposed: (SIMD2(150, 18), SIMD2(68, 14))
@@ -50,17 +50,27 @@ package struct ColorScheme: Equatable, Sendable {
         /// The dominant's, the support's and the accent's saturation, as a share of the most.
         fileprivate var vivid: SIMD3<Float> {
             switch self {
-            case .one: SIMD3(0.98, 0.72, 0.4)
-            case .neighbors, .wide: SIMD3(0.95, 0.95, 1)
-            case .spark, .opposed: SIMD3(0.95, 0.9, 1)
+            case .one: SIMD3(0.88, 0.95, 0.4)
+            case .neighbors, .wide: SIMD3(0.8, 0.92, 1)
+            case .spark, .opposed: SIMD3(0.84, 0.88, 1)
             case .pale: SIMD3(0.5, 0.95, 0.9)
             }
         }
 
+        /// The light of the support against the dominant's: one hue parts by light and dark.
+        fileprivate var supportLight: Float { self == .one ? 0.3 : 1 }
+
+        /// The lit tone's saturation: one hue goes from pale to deep across a body.
+        fileprivate var litVivid: Float { self == .one ? 0.4 : vivid.y }
+
+        /// How far the palettes' colors show through a body's tones: one hue has only its tones to
+        /// give a body depth.
+        fileprivate var shows: Float { self == .one ? 0 : 0.7 }
+
         /// The support's and the accent's shares of the flock; the dominant has the rest.
         fileprivate var shares: SIMD2<Float> {
             switch self {
-            case .one: SIMD2(0.3, 0.06)
+            case .one: SIMD2(0.4, 0.08)
             case .neighbors: SIMD2(0.3, 0.08)
             case .spark: SIMD2(0.26, 0.05)
             case .opposed: SIMD2(0.26, 0.05)
@@ -106,17 +116,8 @@ package struct ColorScheme: Equatable, Sendable {
         String(format: "\(kind) from %.0f°", home * 360)
     }
 
-    /// How far the base hue, left to wander, may go from the home, in turns: the picture's
-    /// colors drift without leaving the track's own.
-    static let wander: Float = 0.07
     /// How far the key moves the home, in turns, over the circle of fifths.
     static let keyArc: Float = 0.12
-
-    /// `hue` held near the home, by the sine of the gap, so it never jumps opposite.
-    func held(_ hue: Float) -> Float {
-        let near = home + Self.wander * sin(2 * .pi * (hue - home))
-        return near - near.rounded(.down)
-    }
 
     /// The home in the key of `tonic`, nil for none known.
     func home(tonic: Int?) -> Float {
@@ -124,11 +125,18 @@ package struct ColorScheme: Equatable, Sendable {
         return turned - turned.rounded(.down)
     }
 
-    /// The hues a cool and a warm sound lean to, in place of blue and orange: the deep tone's and
-    /// the one on the way to the support.
+    /// How far from the home to its deep tone's and its lit tone's hue the timbre's ends lie: the
+    /// base hue turns the whole scheme, so at the tones' own hues the scheme would leave its home.
+    static let endReach: Float = 0.35
+
+    /// The hues a cool and a warm sound lean to, in place of blue and orange: some of the way to
+    /// the deep tone and to the lit one.
     var ends: (cool: Float, warm: Float) {
         let colors = colors(hue: home, saturation: 1)
-        return (Self.wheelHue(colors.deep), Self.wheelHue(colors.way))
+        func end(_ color: SIMD3<Float>) -> Float {
+            KeyHue.glide(home, toward: Self.wheelHue(color), share: Self.endReach)
+        }
+        return (end(colors.deep), end(colors.lit))
     }
 
     // MARK: The colors
@@ -142,8 +150,13 @@ package struct ColorScheme: Equatable, Sendable {
         /// Halfway from the dominant to the support round the wheel, so a run from one to the
         /// other passes a color and not the gray between them.
         package var way = SIMD3<Float>.zero
+        /// The tone of a body's lit side, the deep one's opposite: the support, or as far toward
+        /// it as a light goes without graying what it falls on.
+        package var lit = SIMD3<Float>.zero
         /// The support's and the accent's shares.
         package var shares = SIMD2<Float>.zero
+        /// How far the palettes' colors show through a body's tones.
+        package var shows: Float = 0
 
         /// `share` of the way to `other`.
         package func mixed(toward other: Colors, share: Float) -> Colors {
@@ -151,7 +164,9 @@ package struct ColorScheme: Equatable, Sendable {
             return Colors(
                 dominant: mix(dominant, other.dominant), support: mix(support, other.support),
                 accent: mix(accent, other.accent), deep: mix(deep, other.deep),
-                way: mix(way, other.way), shares: shares + (other.shares - shares) * share)
+                way: mix(way, other.way), lit: mix(lit, other.lit),
+                shares: shares + (other.shares - shares) * share,
+                shows: shows + (other.shows - shows) * share)
         }
 
         /// The color orb `index` has, the dominant's most often.
@@ -159,6 +174,9 @@ package struct ColorScheme: Equatable, Sendable {
             [dominant, way, dominant, support, deep, dominant, accent, way][index % 8]
         }
     }
+
+    /// The most degrees the lit tone lies from the dominant.
+    private static let widestTone: Float = 72
 
     /// The scheme with its dominant at `hue`, 0 to 1 around the wheel, at `saturation`.
     package func colors(hue: Float, saturation: Float) -> Colors {
@@ -173,14 +191,18 @@ package struct ColorScheme: Equatable, Sendable {
         let accent = side * (kind.turns.accent.x + kind.turns.accent.y * roll(5, 0.4))
         let vivid = kind.vivid * min(saturation / Float(Tune.saturation.defaultValue), 1.05)
         let light = 1 + 0.12 * roll(4, 0.7)
+        let dominant = vivid.x * (1 + 0.1 * roll(2, 0.2))
         let deepAngle = Self.deepened(base)
         return Colors(
-            dominant: Self.pigment(base, vivid: vivid.x) * light,
-            support: Self.pigment(base + support, vivid: vivid.y),
+            dominant: Self.pigment(base, vivid: dominant) * light,
+            support: Self.pigment(base + support, vivid: vivid.y) * kind.supportLight,
             accent: Self.pigment(base + accent, vivid: vivid.z) * 1.25,
             deep: Self.pigment(deepAngle, vivid: max(vivid.x, 0.9)) * 0.5,
-            way: Self.pigment(base + support / 2, vivid: max(vivid.x, vivid.y)),
-            shares: kind.shares)
+            way: Self.pigment(base + support / 2, vivid: max(vivid.x, vivid.y))
+                * (0.5 + 0.5 * kind.supportLight),
+            lit: Self.pigment(
+                base + min(max(support, -Self.widestTone), Self.widestTone), vivid: kind.litVivid),
+            shares: kind.shares, shows: kind.shows)
     }
 
     // MARK: OKLab
@@ -346,6 +368,60 @@ package struct ColorSchemeShow: Sendable {
     }
 }
 
+/// Where the scheme sits on the wheel as the hue follows it, gliding to a new scheme's or a new
+/// key's, so no change of track or seek moves the hue in one frame.
+struct ColorSchemePlace: Sendable {
+    static let glideSeconds: Float = 1.5
+    /// How far the base hue, left to wander, may go from the home, in turns: the picture's colors
+    /// drift without leaving the track's own.
+    static let wander: Float = 0.045
+    /// The home, the key's place beside it, and the timbre's ends.
+    private(set) var home: Float = 0
+    private(set) var key: Float = 0
+    private(set) var cool: Float = 0
+    var warm: Float { cool + span }
+    /// From the cool end to the warm, eased as a way and not as two hues, whose shorter way round
+    /// would flip where they pass opposite.
+    private var span: Float = 0
+    private var started = false
+
+    /// The first scheme comes in over `glideSeconds` from the frame's `hue` and `color` with none.
+    private(set) var presence: Float = 0
+
+    mutating func step(
+        toward scheme: ColorScheme, tonic: Int?, from hue: Float, _ color: Colorist.Frame, dt: Float
+    ) {
+        if !started {
+            (home, key, cool) = (hue, color.keyHue, color.coolHue)
+            span = KeyHue.wrapped(color.warmHue - color.coolHue)
+            started = true
+        }
+        presence = min(presence + dt / Self.glideSeconds, 1)
+        let share = SongCues.share(dt, Self.glideSeconds)
+        let ends = scheme.ends
+        home = KeyHue.glide(home, toward: scheme.home, share: share)
+        key = KeyHue.glide(key, toward: scheme.home(tonic: tonic), share: share)
+        cool = KeyHue.glide(cool, toward: ends.cool, share: share)
+        span += (KeyHue.wrapped(ends.warm - ends.cool) - span) * share
+    }
+
+    /// How far from the home a pitch turns the scheme, against its own hue's distance: a tune
+    /// carries the colors along with it and leaves them the track's.
+    static let pitchReach: Float = 0.35
+
+    /// The hue a pitch's own `hue` leads to under a scheme.
+    func led(_ hue: Float) -> Float {
+        let share = (1 - Self.pitchReach) * presence
+        return KeyHue.glide(hue, toward: home, share: share)
+    }
+
+    /// `hue` held near the home, by the sine of the gap, so it never jumps opposite.
+    func held(_ hue: Float) -> Float {
+        let near = home + Self.wander * sin(2 * .pi * (hue - home))
+        return near - near.rounded(.down)
+    }
+}
+
 /// The scheme's side of `Director`.
 extension Director {
     /// The scheme on screen, nil at Color Schemes 0: the one the panel or the audition holds, or
@@ -357,24 +433,29 @@ extension Director {
     }
 
     /// Gives `direction` its scheme, and the timbre's two ends from it.
-    mutating func stepScheme(_ direction: inout Direction, base: TuningValues) {
-        guard let scheme = scheme(base) else { return }
-        let share = base.float(.colorSchemes)
+    mutating func stepScheme(_ direction: inout Direction, base: TuningValues, dt: Float) {
+        guard let scheme = scheme(base) else {
+            schemePlace = ColorSchemePlace()
+            return
+        }
+        schemePlace.step(
+            toward: scheme, tonic: colorist.key.tonic, from: direction.baseHue, direction.color,
+            dt: dt)
+        let share = base.float(.colorSchemes) * schemePlace.presence
         (direction.scheme, direction.schemeShare) = (scheme, share)
-        let (cool, warm) = scheme.ends
-        direction.color.coolHue = KeyHue.glide(Colorist.coolHue, toward: cool, share: share)
-        direction.color.warmHue = KeyHue.glide(Colorist.warmHue, toward: warm, share: share)
+        direction.color.coolHue = KeyHue.glide(
+            Colorist.coolHue, toward: schemePlace.cool, share: share)
+        direction.color.warmHue = KeyHue.glide(
+            Colorist.warmHue, toward: schemePlace.warm, share: share)
         // Mixed as points on the wheel, so the share never moves it the other way round.
-        let (from, to) = (
-            2 * Float.pi * direction.baseHue, 2 * Float.pi * scheme.held(direction.baseHue)
-        )
+        let from = 2 * Float.pi * direction.baseHue
+        let to = 2 * Float.pi * schemePlace.held(direction.baseHue)
         let mixed =
             atan2(
-                (1 - share) * sin(from) + share * sin(to), (1 - share) * cos(from) + share * cos(to)
-            )
-            / (2 * .pi)
+                (1 - share) * sin(from) + share * sin(to),
+                (1 - share) * cos(from) + share * cos(to)) / (2 * .pi)
         direction.baseHue = mixed - mixed.rounded(.down)
         direction.color.keyHue = KeyHue.glide(
-            direction.color.keyHue, toward: scheme.home(tonic: colorist.key.tonic), share: share)
+            direction.color.keyHue, toward: schemePlace.key, share: share)
     }
 }

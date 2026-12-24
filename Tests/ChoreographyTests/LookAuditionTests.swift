@@ -273,7 +273,7 @@ import Testing
         #expect(throws: LookGenes.Unknown(names: ["notAGene"])) { try LookGenes(text: text) }
     }
 
-    /// G, the major roll, always changes an axis and never a number; R, the minor roll, moves
+    /// G, the major roll, always changes an axis and never a number but the scheme's two; R, the minor roll, moves
     /// numbers and never an axis (ADR 0449); over a few seeds G reaches every axis and R every
     /// number. Fails if R moves a lesser axis, as before ADR 0449, or G never rolls one of
     /// the other axes.
@@ -290,8 +290,12 @@ import Testing
                 let changed = Set(Tune.genes.filter { before[$0] != after[$0] })
                 if major {
                     #expect(!changed.isDisjoint(with: Tune.lookAxes), "seed \(seed)")
-                    #expect(changed.isDisjoint(with: numbers), "\(changed)")
-                    majors.formUnion(changed)
+                    let scheme: Set<Tune> = [.schemeDraw, .schemeHue]
+                    #expect(
+                        changed.isDisjoint(with: numbers.subtracting(scheme))
+                            && (changed.contains(.palette) || changed.isDisjoint(with: scheme)),
+                        "\(changed)")
+                    majors.formUnion(changed.subtracting(scheme))
                 } else {
                     #expect(!changed.isEmpty && changed.count <= LookAudition.rollGenes)
                     #expect(changed.isDisjoint(with: Tune.lookAxes), "\(changed)")

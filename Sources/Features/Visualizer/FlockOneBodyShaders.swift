@@ -394,6 +394,9 @@ enum FlockOneBodyShaders {
             float layered = saturate(oneBodyGrayLayers * (1.0 - u.tint.w));
             float from = (u.palette.x == 7.0 || u.palette.x == 8.0) ? 1.0 - u.palette.z : 0.0;
             float to = (u.palette.y == 7.0 || u.palette.y == 8.0) ? u.palette.z : 0.0;
+            // A scheme's colors don't add up to gray, so they show through the tone.
+            from *= 1.0 - u.scheme[8].w;
+            to *= 1.0 - u.scheme[8].w;
             float plainFrom = (u.palette.x == 1.0 || u.palette.x == 6.0) ? 1.0 - u.palette.z : 0.0;
             float plainTo = (u.palette.y == 1.0 || u.palette.y == 6.0) ? u.palette.z : 0.0;
             float least = oneBodyGrayFloor * u.oneBody.y * (1.0 - plainFrom - plainTo);
@@ -421,10 +424,11 @@ enum FlockOneBodyShaders {
             float3 view = u.noteShape.xyz;
             float3 aside = u.shapeLight.xyz - dot(u.shapeLight.xyz, view) * view;
             float side = dot(p, aside / max(length(aside), 1e-4)) / R;
-            float3 tone = mix(u.scheme[5].rgb, u.scheme[6].rgb,
-                              smoothstep(-0.7, 0.7, side));
+            float toLight = smoothstep(-0.7, 0.7, side);
+            float3 tone = mix(u.scheme[5].rgb, u.scheme[6].rgb, toLight);
             float brightest = max(light.r, max(light.g, light.b));
             float3 toned = tone * (brightest / max(tone.r, max(tone.g, tone.b)));
+            toned *= mix(u.scheme[7].w, 1.0, toLight);
             float off = (depth - u.viewProjection[3].w) / (oneBodyFocus * R);
             float soft = 1.0 / (1.0 + off * off);
             float top = min(1.0, oneBodyLitCrowd / max(crowd, 1e-3));

@@ -86,8 +86,8 @@ enum PaletteShaders {
             case 3:
                 return mix(schemeRun(smoothstep(0.2, 1.0, crowd), u), rare, isRare);
             case 4: {
-                float t = saturate((rate - 0.9) / 1.1);
-                float3 ember = mix(0.35 * u.scheme[3].rgb, dominant, smoothstep(0.0, 0.45, t));
+                float t = saturate((rate - 0.7) / 1.1);
+                float3 ember = mix(0.6 * u.scheme[3].rgb, dominant, smoothstep(0.0, 0.45, t));
                 return mix(ember, 1.3 * mix(u.scheme[1].rgb, rare, isRare),
                            smoothstep(0.5, 1.0, t));
             }
@@ -136,6 +136,13 @@ enum PaletteShaders {
             float bright = max(color.r, max(color.g, color.b));
             float3 end = (cool > 0.0 ? u.scheme[5].rgb : u.scheme[6].rgb) * bright;
             return mix(toned, mix(color, end, min(0.6 * abs(cool), 1.0)), u.scheme[0].w);
+        }
+
+        // The white a particle is washed to: a scheme's lit tone, paler, for the heat's and the loud
+        // parts' share, and white for the calm haze's.
+        static float3 washWhite(float calm, float heat, constant FlockUniforms &u) {
+            float share = 0.7 * u.scheme[0].w * heat / max(heat + calm, 1e-4);
+            return mix(float3(1.0), u.scheme[6].rgb, share);
         }
 
         // The tint of one of the swarm's species: a step of the wheel each, or one of the

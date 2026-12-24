@@ -48,7 +48,7 @@ struct ColorSchemeStrips {
             particles: 500_000,
             track: VisualizedTrack(title: "Schemes", artist: "Test", genre: track.genre),
             seed: track.seed, map: map, width: width, height: height, tuning: tuning)
-        render.renderer.pinnedPose = ChainStrips.pose(at: 2.3, from: .zero)
+        render.renderer.pinnedPose = ChainStrips.pose(at: 1.7, from: .zero)
         return render
     }
 
@@ -140,7 +140,10 @@ struct ColorSchemeStrips {
                     (
                         try StillImage.image(
                             render.pixels(), width: Self.width, height: Self.height),
-                        "\(frame / 60) s \(look.formation.rawValue) \(look.palette.rawValue)"
+                        "\(frame / 60) s \(look.formation.rawValue) \(look.palette.rawValue) "
+                            + (render.renderer.director.leadVoice.lead(of: .hue)?.label ?? "none")
+                            + String(
+                                format: " %.0f°", (render.renderer.direction?.baseHue ?? 0) * 360)
                     ))
             },
             onStep: { _, _ in })

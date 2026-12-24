@@ -276,8 +276,10 @@ import Testing
             director.startTrack(nil, seed: seed)
             var base = TuningValues()
             base[.leadVoice] = strength
-            // Answer Budget slows the hue in quiet music before a peak (`QuietBuild`).
+            // Answer Budget slows the hue in quiet music before a peak (`QuietBuild`), and a track's
+            // own scheme takes a note's turn less far, from its own home (ADR 0567).
             base[.answerBudget] = 0
+            base[.colorSchemes] = 0
             var hues: [Float] = []
             Self.play(
                 &director, to: seconds, base: base, heard: { Self.sung($0) },
@@ -359,8 +361,9 @@ import Testing
     @Test func aHandoverOfTheHueHasNoJump() throws {
         var director = Director(seed: 3)
         director.startTrack(nil, seed: 3)
-        // The key leads to the cast's home hue only with the cast on.
-        let base = TrackCastTests.casting()
+        // The key leads to the cast's home hue only with the cast on and the scheme's off.
+        var base = TrackCastTests.casting()
+        base[.colorSchemes] = 0
         Self.play(&director, to: 12, base: base) { Self.sung($0, note: 64) }
         try #require(director.leadVoice.lead(of: .hue) == .melody)
         let from = director.melody.hue
@@ -522,6 +525,7 @@ import Testing
         var director = Director(seed: 3)
         director.startTrack(nil, seed: 3)
         var base = TuningValues.trackOnly
+        base[.colorSchemes] = 0
         base[.leadVoice] = 0
         Self.play(&director, to: 10, base: base) { Self.sung($0, note: 64) }
         base[.leadVoice] = 1
