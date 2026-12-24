@@ -94,7 +94,12 @@ import Testing
     /// there fails the cast off.
     @Test(arguments: [false, true]) func theDirectorStaysOnAShapeWithAnEdge(cast: Bool) async {
         typealias Result = (changed: Bool, held: Bool)
-        let base = cast ? TrackCastTests.casting() : TuningValues()
+        // A burst's look still mingling in puts the stay's own change off (ADR 0552).
+        let base = {
+            var base = cast ? TrackCastTests.casting() : TuningValues()
+            base[.lookBlend] = 0
+            return base
+        }()
         let results = await withTaskGroup(of: Result.self) { group in
             for seed in UInt32(1)...6 {
                 group.addTask {
