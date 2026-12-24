@@ -2054,6 +2054,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
 4ac. **A track that repeats, swells and rests** (peakgabber "Untitled59", the owner's own piece; the
    owner, live, 2026-12-23, after 4z's swells: "this looks better"). The first point is built. The
    order is in entry 22; the numbers are proposals.
+   - **None of this is a rule** (the owner, the same day, on the momentum: "just one potential impact
+     of a track, not a rule. we never set hard fast rules, we want to allow behaviors to happen. in
+     this particular track, that behavior would naturally emerge based on the structure"). Each
+     point is a property or a lean that any track may bring out or not. Nothing is keyed to "a
+     track of swells" as a mode, and the endings below are examples, not a menu.
    - **What the track is**, read from its map: 18 minutes with no beat grid (every part reads "no
      pulse"), about 60 swells, and under a quarter of its range for 46% of the time. From 2:40 to
      13:50, 30 of the map's 32 section edges fall on a bar line of one steady cycle: four bars of
@@ -2087,9 +2092,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      eventually it comes apart or explodes or does something else unique"). A look with a turn of its
      own (torus, vortex, ring, swimmers circling) keeps a store of spin. Each swell adds to it by
      its size, on forces alone; the calm bleeds a little. As it grows the ring widens, thins and
-     sheds particles, as a real one would. Past a limit drawn for each showing it lets go on a
+     sheds particles, as a real one would. How fast and thin it is, what hits it and chance may
+     bring it apart, with no count of swells and no sure finale: it might let go on a
      swell: flung apart, torn into arms, collapsed inward, or the spin reversed. What is left
-     starts the next. For any track whose hits come in turns, not this one alone.
+     starts the next. Or it never gets there and winds down: whatever hits a turning look adds to
+     its spin, and only the music's spacing decides whether that piles up.
    - **F. The shape remembers** (proposed to the owner, not asked for). Each swell leaves a mark that
      stays: a dent, a tear half healed, a piece still drifting. Over 18 minutes of one figure
      that history is what makes the tenth pass unlike the first.
