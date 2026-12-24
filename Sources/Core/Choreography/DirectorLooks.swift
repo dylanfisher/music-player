@@ -26,12 +26,14 @@ extension Director {
         let relay =
             hidden || quick ? nil : shapeRelay(reason, among: among, takeover: takeover, base: base)
         let steps = hidden ? nil : cameraOrbsRelay(reason, takeover: takeover, base: base)
-        let floored = !quick && !LookEase.keepsLength(reason, among: among)
+        let floored = !quick && (mingle || !LookEase.keepsLength(reason, among: among))
         let seconds = LookEase.comebackLength(
             quick
                 ? seconds
                 : changeSeconds(seconds, reason, among: among, mingle: mingle, base: base),
-            floored: floored, comeback: comebackAim > 0.5, beat: clock.beatSeconds,
+            // A burst that mingles (`SlowChange`) is the comeback's own, and as slow as drawn.
+            floored: floored, comeback: comebackAim > 0.5 && !(mingle && reason == .burst),
+            beat: clock.beatSeconds,
             lever: base.float(.lookEase))
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,

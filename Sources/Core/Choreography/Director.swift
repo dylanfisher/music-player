@@ -456,7 +456,8 @@ package struct Director {
         // A planned drop is sized by its rank, the largest drop the largest burst, and leaves
         // the plainly different look of its section at once, with its move (`DropMoves`).
         func burst(_ reason: BurstReason, planned: SongPlan.Event? = nil) {
-            let size = planned.map { $0.size * (dropLed ? Self.dropLedBurst : 1) } ?? 1
+            let soft = planned?.found == .swell ? 1 - SlowChange.softens * gentle : 1
+            let size = planned.map { $0.size * soft * (dropLed ? Self.dropLedBurst : 1) } ?? 1
             let heavy = planned?.heavy(heavy) ?? heavy
             direction.burst =
                 orchestratedNow.directorBurst * (reason == .drop ? 1 + heavy : 1) * size
@@ -476,9 +477,8 @@ package struct Director {
                 orbsAtOnce = true
             } else if clock.beats - lookBeat >= Self.barBeats {
                 // A macro-event's release keeps a look from starting under its fade.
-                if changeLook(
-                    .burst, over: orchestratedNow.burstSeconds, base: base,
-                    hidden: reason == .macro)
+                if changeForBurst(
+                    over: orchestratedNow.burstSeconds, base: base, hidden: reason == .macro)
                 {
                     orbsAtOnce = true
                 }

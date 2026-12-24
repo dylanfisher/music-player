@@ -793,13 +793,11 @@ extension Tune {
             "How slowly a change of look comes in: at 1 a change lasts at least 3 s and 8 "
                 + "beats and starts so gently that its first frames hardly move. 2 doubles the "
                 + "least length; 0 eases as before, a section's change in a bar and a hard "
-                + "track's in half of one. A drop's burst, its move and N keep their own length."
+                + "track's in half of one. A drop's move and N keep their own length."
         case .lookBlend:
-            "Now and then a change of look the director makes on its own blends over 4 to 8 "
-                + "bars, 10 to 24 seconds, in place of its own length: more often on calm music "
-                + "and in a track's first 45 seconds. The most chance it has, on the calmest "
-                + "music; a new track's first look, a drop's burst, a mingle and N keep their "
-                + "own length. 0 never does."
+            "How often a change of look the director makes on its own blends over many bars in "
+                + "place of its own length: more often on calm music and in a track's first 45 "
+                + "seconds, and at 0.5 or more for most of a burst's. 0 never does."
         case .monoAccents:
             "In the black and white palette, the share of particles drawn in a saturated hue."
         case .strobe:

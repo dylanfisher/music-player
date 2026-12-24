@@ -261,7 +261,7 @@ extension Director {
         guard drop.takesOver else {
             let why = drop.buildUp == nil ? "nothing built up to it" : "no sure bar"
             note("\(drop.description): no takeover, \(why)")
-            changeLook(.burst, over: seconds, base: base, takeover: false)
+            changeForBurst(over: seconds, base: base, takeover: false)
             return
         }
         let next = plan?.events.first { $0.isDrop && $0.seconds > drop.seconds }

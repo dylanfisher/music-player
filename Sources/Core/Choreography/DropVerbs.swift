@@ -38,6 +38,8 @@ struct DropVerbs {
         /// How much of the look is one compact body, and how calm the part is.
         var body: Float = 0
         var calm: Float = 0
+        /// How gentle the track is (`SlowChange.gentle`).
+        var gentle: Float = 0
         /// The verbs that can't run now.
         var closed: Set<Verb> = []
     }
@@ -70,11 +72,11 @@ struct DropVerbs {
             // One that waits for its turn leaves the large ones to it.
             return [.act: 0.5, .little: 1, .recolor: 0.3][verb] ?? 0
         }
-        // What takes the shape apart leans toward the turn.
-        let apart = 1 + turnLean * moment.side
+        // What takes the shape apart leans toward the turn, and away from a gentle track.
+        let apart = (1 + turnLean * moment.side) * (1 - SlowChange.spares * moment.gentle)
         switch verb {
         case .act: return 1.8
-        case .little: return 0.9 - 0.6 * size
+        case .little: return 0.9 - 0.6 * size * (1 - moment.gentle)
         case .shatter: return 0.9 * size * apart
         case .squeeze: return (0.3 + 0.4 * size) * apart
         case .cut: return (0.35 + 0.65 * min(moment.body, 1)) * apart
@@ -164,7 +166,7 @@ extension Director {
             drop,
             DropVerbs.Moment(
                 size: drop.size, isHeld: drop.isHeld, side: dropMoves.turns.side, body: body,
-                calm: shown.calm, closed: closed),
+                calm: shown.calm, gentle: gentle, closed: closed),
             seed: trackSeed)
         // Below 1 the lever leaves that share of drops their act.
         guard verb != .act, random.next() < lever else { return false }
@@ -191,7 +193,8 @@ extension Director {
             }
             looks.usePalette(
                 others[Int(random.next() * Float(others.count) * 0.999)],
-                over: DropVerbs.recolorSeconds)
+                over: DropVerbs.recolorSeconds
+                    + (SlowChange.recolorSeconds - DropVerbs.recolorSeconds) * gentle)
             let turn = DropVerbs.recolorTurn
             hueJump.target +=
                 (random.next() < 0.5 ? -1 : 1) * hueLead.free
