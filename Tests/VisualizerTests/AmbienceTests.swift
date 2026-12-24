@@ -184,9 +184,11 @@ import simd
         base[.cameraMove] = Double(CameraMove.allCases.firstIndex(of: .orbit)!)
         // The lit share and the haze's banks are measured alone: the levers that default to 1
         // since ADR 0483 gather the cloud and vary its form, and the swimmers' looks take
-        // particles out of the cloud the lit share counts.
+        // particles out of the cloud the lit share counts. The camera's own places (ADR 0561) stand
+        // it farther off some of the time.
         base.holdNewLevers()
         base[.swimmers] = 0
+        base[.cameraExplore] = 0
         let target = base.float(.litShare)
         var even = base
         even[.hazeBanks] = 0
