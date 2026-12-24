@@ -231,7 +231,7 @@ extension Director {
         }
         let open =
             (1 - min(max(heldShare(direction), 0), 1))
-            * (1 - BassNotes.chainCut * min(max(direction.detonation.amount, 0), 1))
+            * (1 - BassNotes.chainCut * min(max(direction.detonation.amount, impacts.amount), 1))
         let part = position.flatMap { at in plan.map { $0.map.section(at: at) } } ?? 0
         let range = map?.deep?.bassPitch?.range
         bassNotes.step(

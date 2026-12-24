@@ -211,17 +211,12 @@ extension Director {
             note("comet held back by the detonations")
         }
         sinceComet = direction.comet > 0 ? 0 : sinceComet + dt
-        let toDrop = position.flatMap { at in
-            plan?.events.first { $0.isDrop && $0.seconds > at }.map { Float($0.seconds - at) }
-        }
         let free =
-            !isIdle && !detonation.isBusy && shown.calm < LookDirector.calmLooks
-            && direction.burst == 0 && min(sinceBurst, sinceComet) >= clear
-            && toDrop ?? .infinity > clear + Detonation.settleSeconds
-            && max(leadIn.build.value, build.value) < 0.3 && heldShare(direction) < 0.2
-            && answerBudget.quiet.hold < QuietBuild.bars && !heardSnare.barrage.isRunning
-            && !dropMoves.turns.waits(seed: trackSeed)
-            && max(direction.cannon.amount, direction.cellSplit.amount) < 0.2
+            hasFreeFlock(direction, clear: clear) && !detonation.isBusy && !impacts.isBusy
+            && shown.calm < LookDirector.calmLooks
+            && secondsToDrop(position) > clear + Detonation.settleSeconds
+            && max(leadIn.build.value, build.value) < 0.3
+            && answerBudget.quiet.hold < QuietBuild.bars
         let feel = position.flatMap { at in plan?.map.deep.flatMap { RhythmAnswer.feel($0, at: at) }
         }
         let kind = position.flatMap { at in

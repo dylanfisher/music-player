@@ -169,6 +169,10 @@ extension Tune {
             "How often, and how hard, drums that come thick and loud set off dense pockets of "
                 + "the flock, one a hit: each draws together, bursts unevenly and presses on the "
                 + "next, their number and sizes new each time. E sets one off by hand; 0 for none."
+        case .slam:
+            "How often, and how hard, a single huge hit or the end of a stop throws the body at a "
+                + "surface that isn't drawn: it flattens, throws up an uneven crown and peels off. "
+                + "L throws it by hand; 0 for none."
         case .missedDrops:
             "Answers as drops the moments the song's map doesn't name: a short stop with a fast, full "
                 + "return, and the height of a swell. Where the music keeps swelling each one counts, "

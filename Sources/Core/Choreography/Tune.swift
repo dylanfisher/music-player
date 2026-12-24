@@ -46,7 +46,7 @@ package enum Tune: String, CaseIterable {
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
         loudLead, dropRunUp, dropVerbs, momentum, swellStir, wobbleRock, shapeMemory,
-        bassNotes, catchRelease, quietRest, lineStrands, leadLine
+        bassNotes, catchRelease, quietRest, lineStrands, leadLine, slam
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -514,6 +514,9 @@ package enum Tune: String, CaseIterable {
         // How often and how hard a fill, a roll or a run of drums sets off dense pockets of the
         // flock one after another (ADR 0540); 0 for none.
         case .chainDetonation: Self.number("Chain detonation", .director, 0...1, 1)
+        // How often and how hard a big hit throws the body at an unseen surface (ADR 0562); 0 for
+        // none.
+        case .slam: Self.number("Slam", .director, 0...1, 1)
         // Whether a stop with a full return, and a swell's height by how much the music round it
         // swells (ADR 0560), is a drop where the map's sections name none; off, only the map's are.
         case .missedDrops: Self.toggle("Missed drops", .director)

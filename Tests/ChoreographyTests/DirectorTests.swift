@@ -288,9 +288,9 @@ import Testing
         // the Turn's (ADR 0545), Momentum's (ADR 0546), Catch and Release's (ADR 0547), Settle
         // in Quiet's (ADR 0548), Swell Stirring's and Wobble Rocking's (ADR 0550) Shape
         // Memory's (ADR 0551) Strands Follow a Line's (ADR 0554), Loud
-        // Takes the Picture's and Run-up to a Drop's (ADR 0556) and Lead Line's (ADR 0557),
-        // whose course these maps lack.
-        #expect(moved.count == 81 + ParameterOrchestrator.specs.count)
+        // Takes the Picture's and Run-up to a Drop's (ADR 0556), Lead Line's (ADR 0557),
+        // whose course these maps lack, and Slam's (ADR 0562).
+        #expect(moved.count == 82 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -364,6 +364,7 @@ import Testing
                 && tune != .swellStir && tune != .wobbleRock
                 && tune != .shapeMemory
                 && tune != .lineStrands && tune != .leadLine
+                && tune != .slam
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

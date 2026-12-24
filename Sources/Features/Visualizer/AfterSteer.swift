@@ -34,6 +34,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     static let lead = AfterSteer(rawValue: 1 << 15)
     /// What a slowed particle's own time takes back of the step (ADR 0547), after every push.
     static let localTime = AfterSteer(rawValue: 1 << 16)
+    /// The slam (ADR 0562), before the flock's own time.
+    static let slam = AfterSteer(rawValue: 1 << 17)
 
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
@@ -43,7 +45,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.rings, .ringSpreadParticles), (.variety, .formVarietyParticles),
         (.light, .lightFormations), (.flash, .flashParticles), (.hardForms, .hardFormParticles),
         (.detonation, .detonateParticles), (.dropAct, .dropActParticles),
-        (.bass, .bassParticles), (.lead, .leadParticles), (.localTime, .localTimeParticles),
+        (.bass, .bassParticles), (.lead, .leadParticles), (.slam, .slamParticles),
+        (.localTime, .localTimeParticles),
     ]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
@@ -170,7 +173,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterDropAct [[function_constant(\(constantsIndex + 13))]];
         constant bool afterBass [[function_constant(\(constantsIndex + 14))]];
         constant bool afterLead [[function_constant(\(constantsIndex + 15))]];
-        constant bool afterLocalTime [[function_constant(\(constantsIndex + 16))]];
+        constant bool afterSlam [[function_constant(\(constantsIndex + 16))]];
+        constant bool afterLocalTime [[function_constant(\(constantsIndex + 17))]];
         constant bool afterReadsLight = afterEdges || afterRifts || afterLight || afterFlash;
         constant bool afterReadsPlace = afterEdges || afterLocalTime;
         constant bool afterWritesLight = afterRifts || afterLight || afterFlash;
@@ -288,15 +292,22 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         }
 
         __attribute__((noinline))
+        static ParticleStep slamStep(ParticleStep at, uint identity, constant FlockUniforms &u,
+                                     constant float4 *slam) {
+            slammed(at.place, at.v, identity, u, slam);
+            return at;
+        }
+
+        __attribute__((noinline))
         static ParticleStep localTimeStep(ParticleStep at, float3 was, half4 held) {
             localTimed(at.place, at.v, was, held);
             return at;
         }
 
         // The passes after the steer that run in a frame, in their order. A swimmer takes the
-        // shell's by the share of a burst it feels, the cannon's in a showing of theirs, and
-        // the light. Each pass is a function kept out of line: inlined, the compiler shared
-        // arithmetic between passes, and a pass's last bit hung on which others ran.
+        // shell's by the share of a burst it feels, the cannon's in a showing of theirs, the
+        // slam and the light. Each pass is a function kept out of line: inlined, the compiler
+        // shared arithmetic between passes, and a pass's last bit hung on which others ran.
         kernel void \(name)(
             device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
             constant FlockUniforms &u [[buffer(2)]],
@@ -321,6 +332,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 [[buffer(\(BassNoteShaders.index)), function_constant(afterBass)]],
             constant float4 *lead
                 [[buffer(\(LeadPartShaders.index)), function_constant(afterLead)]],
+            constant float4 *slam
+                [[buffer(\(SlamShaders.index)), function_constant(afterSlam)]],
             const device half4 *kept
                 [[buffer(\(LocalTimeShaders.index)), function_constant(afterLocalTime)]],
             device uint *held [[buffer(\(FlashField.heldIndex)), function_constant(afterFlash)]],
@@ -371,6 +384,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterDropAct) at = dropActStep(at, identity, u, act);
             if (afterBass && !swimmer) at = bassStep(at, identity, u, lumps);
             if (afterLead && !swimmer) at = leadStep(at, identity, u, lead);
+            if (afterSlam) at = slamStep(at, identity, u, slam);
             if (afterLocalTime) at = localTimeStep(at, previous[id].xyz, kept[id]);
             positions[id] = float4(at.place, stored.w);
             velocities[id] = float4(at.v, moving.w);
@@ -392,8 +406,8 @@ extension FlockRenderer {
     /// (ADR 0511), a composition's growth (ADR 0525) or the bound's outline (ADR 0462), the rings'
     /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460), the
     /// hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543), the
-    /// bass's notes (ADR 0542), the leading line's part (ADR 0557) and the flock's own time
-    /// (ADR 0547), in that order. Two or more run as
+    /// bass's notes (ADR 0542), the leading line's part (ADR 0557), a slam (ADR 0562) and the
+    /// flock's own time (ADR 0547), in that order. Two or more run as
     /// one kernel once it is compiled, or as two where that is faster (`AfterSteer.ahead`), and one
     /// by one until then or if it failed, to the bit the same. The flash's field steps first: it
     /// reads the density alone, and steps by `whole`, the whole step's uniforms, where `steering`
@@ -455,6 +469,7 @@ extension FlockRenderer {
         }
         if BassNoteShaders.runs(direction?.bassNotes) { passes.insert(.bass) }
         if LeadPartShaders.runs(direction?.leadPart) { passes.insert(.lead) }
+        if SlamShaders.runs(slamFrame) { passes.insert(.slam) }
         if localTime.runs(u, direction) { passes.insert(.localTime) }
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
             passes.remove(pass)
@@ -528,6 +543,11 @@ extension FlockRenderer {
         if passes.contains(.bass), let frame = direction?.bassNotes, let pose {
             bind(
                 BassNoteShaders.lanes(frame, steering, camera: pose.camera), BassNoteShaders.index)
+        }
+        if passes.contains(.slam) {
+            bind(
+                slamView.lanes(slamFrame, steering, facing: pose?.camera.facing),
+                SlamShaders.index)
         }
         if passes.contains(.lead), let frame = direction?.leadPart, let pose {
             bind(

@@ -215,6 +215,8 @@ package struct Direction: Equatable {
     package var swellSound = SwellSoundFrame()
     /// What hits have left in the flock (ADR 0551), none at Shape Memory 0.
     package var shapeMemory = ShapeMemoryFrame()
+    /// The body thrown at an unseen surface now (ADR 0562), none at Slam 0.
+    package var slam = Slam.Frame()
     /// How far the flock waits for its cycle's turn now (ADR 0545), at Wait for the Turn over 0.
     var turnWait: Float = 0
     /// How far a loud part's drums or its strain take the picture now, and how far a drop's run-up
@@ -399,6 +401,7 @@ package struct Direction: Equatable {
         case .cannon: cannon.amount
         case .hardForms: hardForms.amount
         case .chainDetonation: detonation.amount
+        case .slam: slam.amount
         case .dropActs: dropAct.amount
         case .turnHold: turnWait
         case .loudLead: loudLead

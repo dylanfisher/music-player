@@ -160,7 +160,8 @@ package struct Director {
     var voice = VoiceFigure(), gritAnswer = GritAnswer(), nearBreath = NearBreath()
     private var loosen = Eased(0)
     private var loosenFor: Float = 0
-    package var detonation = Detonation(), sinceComet = Float.infinity, accent: Float = 0
+    package var detonation = Detonation(), impacts = Impacts(), sinceComet = Float.infinity,
+        accent: Float = 0
     private var clumpedFor: Float = 0
     var sinceBurst: Float = .infinity
     private var sinceDrop: Float = .infinity
@@ -267,6 +268,7 @@ package struct Director {
         contrast.startTrack()
         sleep.trackChanged(seed: seed, hadTrack: seconds > 0)
         (pendingTrackLook, opening) = (true, nil)
+        impacts.startTrack()
         trackSeconds = 0
         (phraseAt, phraseSeconds) = (0, 0)
         restartMelody()

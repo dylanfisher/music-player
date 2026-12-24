@@ -58,6 +58,10 @@ import simd
         lead.homes = SIMD8(repeating: 0.3)
         lead.speeds = SIMD8(repeating: 0.8)
         lead.lifts = SIMD8(1, 0.9, 0.6, 0.4, 0.1, -0.1, -0.3, -0.5)
+        var random = SeededRandom(seed: 3)
+        var slam = Slam()
+        slam.start(1, random: &random)
+        for _ in 0..<20 { slam.step(lever: 1, dt: 1 / 60) }
         var caught = CatchRelease.Frame()
         (caught.amount, caught.least, caught.movers) = (0.9, 0.1, 0.2)
         var spin = MomentumFrame()
@@ -72,7 +76,8 @@ import simd
             (memory.marks[index].radius, memory.marks[index].seed) = (0.5, Float(index + 3))
             (memory.marks[index].depth, memory.marks[index].before) = (0.9, 0.9)
         }
-        made.directing = { [bass, lead, spin, caught, sound, memory] direction in
+        made.directing = { [bass, lead, spin, caught, sound, memory, slam] direction in
+            direction.slam = slam.frame
             direction.shapeMemory = memory
             direction.momentum = spin
             direction.swellSound = sound

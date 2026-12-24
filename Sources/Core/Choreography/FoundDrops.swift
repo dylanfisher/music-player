@@ -310,6 +310,7 @@ extension Director {
             noteScore(outcomes)
         }
         plan = made
+        impacts.moments = ImpactMoments.laid(made)
         useLayers(map)
     }
 
@@ -324,6 +325,8 @@ extension Director {
         guard base.isOn(.missedDrops) != findsDrops else { return }
         findsDrops.toggle()
         guard let plan else { return }
-        self.plan = laid(plan.map, following: plan.position == nil ? nil : plan)
+        let made = laid(plan.map, following: plan.position == nil ? nil : plan)
+        self.plan = made
+        impacts.moments = ImpactMoments.laid(made)
     }
 }

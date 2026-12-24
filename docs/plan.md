@@ -1512,8 +1512,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
 4u. **Six more big impacts beside the comet** (the owner, 2026-12-23: the comet "is one of the few
    big-impact effects we have, and is really exciting. i want to push this and use it in more ways,
    but i don't want just a comet style push"; on the sketches: "these are good, lets add each to the
-   plan - except for Collapse and jet"). The first is built. Rough stills of each, three moments,
-   from a simulation outside the app:
+   plan - except for Collapse and jet"). The first two are built, and the third was tried and left
+   out. Rough stills of each, three moments, from a simulation outside the app:
    [Big impact sketches](https://claude.ai/artifact/SAwxakwXoxykDRhSQvfwp9). The collapse and jet
    on that page is out. The order below is a proposal, by how well each read in the stills.
    - What they share with the comet: a place, a way and an aftermath of their own, where the burst,
@@ -1536,10 +1536,15 @@ every landing, then leftovers by how much picture they buy, and the landing last
         peels off. For crashes, single huge hits and stop-start moments. The surface's tilt and
         side are drawn, so it isn't always a floor. Hard Forms (ADR 0514) already gathers particles
         on unseen faces.
+        Built: 2026-12-24 (ADR 0562), key L, unseen live. It lands on a stop's end, the hardest hit
+        or a cymbal that opens a loud part, and may answer a stop and start heard live.
      3. **Heavy flyby**: an unseen mass passes outside the body and pulls; the near side draws out
         into a tail, some particles are carried off and the rest swing back. For bass slides, synth
         swells and a build's last bars, and very slowly in calm music. The pull falls off with
         distance, or the whole flock slides as one.
+        Tried and left out: 2026-12-24. The tail has to go where the flock's bound stops it: drawn
+        up to the bound it lined up as a clean arc, like an edge of a ball, and kept short of it the
+        body only bulged. Try it again after 4ad's B, which moves that edge out.
      4. **Collision**: two halves fall into each other and a ragged sheet sprays out sideways. For a
         track's largest drop: the split through the build, contact on the downbeat. Cell Split
         (ADR 0509) parts a body already. It must look unlike the drop's Shatter, which slams clumps

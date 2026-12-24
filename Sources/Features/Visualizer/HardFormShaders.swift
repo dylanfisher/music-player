@@ -163,10 +163,10 @@ enum HardFormShaders {
 
 extension CellSplitShaders {
     /// The split's, the cannon's, the hard forms', the detonations', the drop acts', the bass's,
-    /// the lead's and the local time's source, one piece of the steer pass's for the reason
-    /// `withCannon` is.
+    /// the lead's, the slam's and the local time's source, one piece of the steer pass's for the
+    /// reason `withCannon` is.
     static let withHardForms =
         withCannon + HardFormShaders.source + DetonationShaders.source
         + DropActShaders.source + BassNoteShaders.source + LeadPartShaders.source
-        + LocalTimeShaders.source
+        + SlamShaders.source + LocalTimeShaders.source
 }

@@ -229,6 +229,7 @@ extension Director {
                 calm: shown.calm, beat: beat,
                 isFree: !isIdle && held < 0.1 && nearDrop != true && direction.burst == 0
                     && direction.comet == 0 && direction.detonation.amount == 0
+                    && !impacts.isRunning
                     && max(leadIn.build.value, leadIn.stop.value, build.value) < 0.15
                     && sinceBurst >= CameraCuts.afterBurstBeats * beat,
                 giveWay: max(held, isIdle ? 1 : 0)), seed: trackSeed, dt: dt)

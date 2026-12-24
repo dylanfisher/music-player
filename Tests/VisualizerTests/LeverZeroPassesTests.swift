@@ -10,7 +10,8 @@ import Testing
 /// music (ADR 0497), the steer reads no current and no edge patches (ADR 0491), no body splits
 /// (ADR 0509), no rings are a cannon (ADR 0511), no hard form stands (ADR 0514), the filaments'
 /// field stands (ADR 0520), no body grows (ADR 0525), no bass note moves it (ADR 0542), it keeps its
-/// own time (ADR 0547), no line moves the strands (ADR 0554) or has a part of its own (ADR 0557), and no rift runs and the piano's pushes stay in the steer (ADR 0499).
+/// own time (ADR 0547), no line moves the strands (ADR 0554) or has a part of its own (ADR 0557), nothing slams
+/// it (ADR 0562), and no rift runs and the piano's pushes stay in the steer (ADR 0499).
 /// Fails if one of them runs at its lever's 0, as a pass, a texture or a branch taken.
 @Suite(.largeStack) struct LeverZeroPassesTests {
     @Test func noPassRunsForALeverAtZero() throws {
@@ -20,7 +21,7 @@ import Testing
             .swimmerMusic, .riftPunch, .cellSplit, .cannon, .hardForms, .filamentTear,
             .ikebana, .bassNotes, .momentum, .catchRelease,
             .quietRest, .lineStrands, .swellStir, .wobbleRock, .shapeMemory,
-            .leadLine, .loudLead,
+            .leadLine, .loudLead, .slam,
         ] {
             made.tuning[lever] = 0
         }
@@ -36,6 +37,8 @@ import Testing
                 made.director.hardForms.always = true
                 made.director.ikebana.always = true
             }
+            // A slam is asked for by hand (ADR 0562).
+            if frame % 60 == 30 { made.fire(.slam) }
             if frame == 240 {
                 made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
             }
@@ -64,6 +67,7 @@ import Testing
             #expect(!SwellSoundShaders.runs(made.direction?.swellSound), "frame \(frame)")
             #expect(!BassNoteShaders.runs(made.direction?.bassNotes), "frame \(frame)")
             #expect(!LeadPartShaders.runs(made.direction?.leadPart), "frame \(frame)")
+            #expect(!SlamShaders.runs(made.slamFrame), "frame \(frame)")
             #expect(made.direction?.hardForms == .init(), "frame \(frame)")
             #expect(!HardFormShaders.runs(made.direction?.hardForms), "frame \(frame)")
             #expect(made.localTime.kept == nil && step.densityDrag.w == 0, "frame \(frame)")

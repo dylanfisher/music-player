@@ -296,7 +296,7 @@ extension Director {
                 way: direction.snareWay * (direction.snareTwist < 0 ? -1 : 1),
                 onsets: features.isTapped ? features.onsets : .zero, harder: runUp.hardens,
                 dropped: sinceBurst < beat,
-                isFree: direction.burst == 0 && direction.comet == 0
+                isFree: direction.burst == 0 && direction.comet == 0 && !impacts.isRunning
                     && sinceBurst >= CameraCuts.afterBurstBeats * beat,
                 hasPush: hasPush, beat: beat), seed: trackSeed, dt: dt)
         loud.apply(
