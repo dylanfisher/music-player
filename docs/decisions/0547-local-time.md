@@ -49,6 +49,9 @@ The lever is Catch and Release, default 1; at 0 nothing runs.
 
 ## Consequences
 
-Neighbors still read a held particle's stored velocity. Pushes on a held particle that no hit's light
-marks (the bass's notes, a drop's act) mostly don't move it. Pushes kept and let go at the release,
-the plan's next step, aren't built.
+Neighbors still read a held particle's stored velocity. Pushes on a held particle that no hit's
+light marks (the bass's notes, a drop's act) mostly don't move it. Pushes kept and let go at the
+release, the plan's next step, aren't built.
+
+On an M1 Max at 2M, with a hold on against off, mean / p95: 7.2 / 9.8 against 6.8 / 9.5 ms at 60 Hz,
+4.7 / 7.1 against 4.2 / 5.9 at 120 Hz.

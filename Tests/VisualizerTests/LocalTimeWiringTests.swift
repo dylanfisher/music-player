@@ -30,7 +30,7 @@ import simd
     @Test(arguments: Way.allCases) func aHeldFlockStopsAndGoesOn(_ way: Way) async throws {
         try await FlockPipelines.accentsBuilt()
         let made = try DetonationWiringTests.flock(way)
-        made.tuning[.catchRelease] = 0
+        for lever in [Tune.catchRelease, .quietRest] { made.tuning[lever] = 0 }
         let fps = way == .halves ? 120.0 : 60
         let begins = Int((way == .wide ? 8 : 3) * fps)
         for frame in 0..<begins { try DetonationWiringTests.step(made, frame, fps: fps) }

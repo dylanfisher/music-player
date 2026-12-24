@@ -1881,8 +1881,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    down, almost to a pause, potentially very quickly, during parts of a song, while other
    particles remain at speed, or speed up. big difference in speed between particles. change in
    speed"; also mass that slows or speeds a body, trails tied to speed, and "a quick slow down
-   and speed up at some moments"). Slice 1 is built, unseen live. The owner liked every idea below; local time goes
-   first, the rest are potentials. The numbers and the slices are proposals.
+   and speed up at some moments"). Slice 1 is built, unseen live. The owner liked every
+   idea below; local time goes first, the rest are potentials. The numbers and the slices are proposals.
    - **What is there already** sets speeds that last: Density Drag (dense slow, sparse fast,
      ADR 0477), Speed Spread (cell to cell, on a slow wander), Slow Body, and slow trails, which
      only slow particles leave. What is missing is a sudden change of speed in one part of the
@@ -2121,7 +2121,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      with the look and chance in it, so some calms settle deep, some barely, and some keep
      drifting. What has settled has more room to move, so a swell after a long calm tends to read
      larger by itself. Nothing looks ahead for a swell to stage one, and any track's quiet parts
-     may bring it out.
+     may bring it out. Built 2026-12-23 (ADR 0548, Settle in Quiet 1), unseen live.
    - **E. Momentum that carries over** ("a circular movement where it looks like the flock is chasing
      itself ... one swell starts it moving, and the next moves it faster, and faster etc until
      eventually it comes apart or explodes or does something else unique"). A look with a turn of its

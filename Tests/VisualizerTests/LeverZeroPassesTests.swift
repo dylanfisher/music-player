@@ -19,6 +19,7 @@ import Testing
             Tune.flashTravel, .boundOutline, .formVariety, .swimmersJoin, .flockOrder, .edgePatches,
             .swimmerMusic, .riftPunch, .cellSplit, .cannon, .hardForms, .filamentTear,
             .ikebana, .bassNotes, .unseenSpheres, .momentum, .catchRelease,
+            .quietRest,
         ] {
             made.tuning[lever] = 0
         }

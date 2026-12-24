@@ -60,8 +60,8 @@ import Testing
         base[.bassNotes] = 0
         // And the spin the flock keeps, and what a drop does to it (ADR 0546).
         (base[.momentum], base[.dropVerbs]) = (0, 0)
-        // Nor is the flock's own time (ADR 0547).
-        base[.catchRelease] = 0
+        // Nor are the flock's own time and its rest (ADR 0547, 0548).
+        (base[.catchRelease], base[.quietRest]) = (0, 0)
         var director = Director()
         director.startTrack(nil, seed: 3)
         director.useMap(map)

@@ -3,8 +3,9 @@ import Testing
 @testable import Analysis
 @testable import Choreography
 
-/// What slows the flock's own time (ADR 0547): a stopped sound may catch a part of the
-/// flock, which a hit lets go; at the lever's 0 nothing does.
+/// What slows the flock's own time (ADRs 0547 and 0548): a stopped sound may catch a part of the
+/// flock, which a hit lets go; quiet music lets it settle, differently each time; and at their
+/// levers' 0 neither does anything.
 @Suite(.largeStack) struct LocalTimeTests {
     static let dt: Float = 1 / 60
 
@@ -28,12 +29,37 @@ import Testing
         #expect(freed == caught)
     }
 
-    @Test func itsLeverAtZeroLeavesTheFlockItsTime() {
+    @Test func quietSettlesTheFlockEachTimeItsOwnWay() {
+        var depths: [Float] = []
+        for seed in 1...80 as ClosedRange<UInt32> {
+            var resting = QuietRest()
+            for _ in 0..<300 {
+                resting.step(.init(loud: 0.9, isMapped: true), seed: seed, dt: Self.dt)
+            }
+            #expect(resting.frame == .init())
+            var most: Float = 0
+            for _ in 0..<900 {
+                resting.step(.init(loud: 0.05, isMapped: true), seed: seed, dt: Self.dt)
+                most = max(most, resting.frame.amount)
+                #expect(resting.frame.light >= QuietRest.leastLight)
+                #expect(resting.frame.reach >= QuietRest.leastReach)
+            }
+            depths.append(most)
+            for _ in 0..<120 {
+                resting.step(.init(loud: 0.9, isMapped: true), seed: seed, dt: Self.dt)
+            }
+            #expect(resting.frame.amount < 0.02)
+        }
+        #expect(depths.filter { $0 > 0.6 }.count > 12, "\(depths)")
+        #expect(depths.filter { $0 < 0.2 }.count > 12, "\(depths)")
+    }
+
+    @Test func theirLeversAtZeroLeaveTheFlockItsTime() {
         func run(_ lever: Double, seed: UInt32 = 5) -> [Direction] {
             var base = TuningValues()
             var director = Director()
             director.startTrack(nil, seed: seed)
-            base[.catchRelease] = lever
+            (base[.catchRelease], base[.quietRest]) = (lever, lever)
             return DirectorTests.run(
                 seconds: 40, base: base, director: director,
                 source: { seconds in
@@ -47,8 +73,9 @@ import Testing
                 }
             ).map(\.direction)
         }
-        #expect(run(0).allSatisfy { $0.catching == .init() })
+        #expect(run(0).allSatisfy { $0.catching == .init() && $0.resting == .init() })
         // Each comes by chance, so on some seed.
         #expect((1...8).contains { run(1, seed: $0).contains { $0.catching.amount > 0.5 } })
+        #expect((1...8).contains { run(1, seed: $0).contains { $0.resting.amount > 0.3 } })
     }
 }

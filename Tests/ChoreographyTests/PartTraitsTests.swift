@@ -173,7 +173,7 @@ extension TuningValues {
             .replacing(", momentum: no spin, turnWait: 0.0,", with: ",")
             .replacing(", bassNotes: no bass notes,", with: ",")
             .replacing(", unseenSpheres: no spheres,", with: ",")
-            .replacing(", catching: no catch,", with: ",")
+            .replacing(", catching: no catch, resting: no rest,", with: ",")
             .replacing(", hard: no hard view,", with: ",")
             .replacing(", hardForms: no hard forms,", with: ",")
             .replacing(", end: 0.0, offEnd: 0.9)", with: ")")
@@ -224,7 +224,7 @@ extension TuningValues {
         base[.dropVerbs] = 0
         base[.momentum] = 0
         base[.bassNotes] = 0
-        base[.catchRelease] = 0
+        (base[.catchRelease], base[.quietRest]) = (0, 0)
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0

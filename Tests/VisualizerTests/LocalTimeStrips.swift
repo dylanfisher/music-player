@@ -8,7 +8,7 @@ import simd
 @testable import Visualizer
 @testable import VisualizerCorpus
 
-/// The flock's own time (ADR 0547) as strips, opt-in: `VISUALIZER_LOCALTIME=<folder>
+/// The flock's own time (ADRs 0547 and 0548) as strips, opt-in: `VISUALIZER_LOCALTIME=<folder>
 /// ./scripts/test --filter '^VisualizerTests\.LocalTimeStrips/'`, 2M particles, the director on,
 /// its own camera. `_MAP=<a song map's plist>` plays a stand-in for that track's sound made from
 /// its map, else generated hard music. `_AT=<start>:<seconds>;...` names passages, `_EVERY` the
@@ -64,7 +64,7 @@ struct LocalTimeStrips {
             URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent
         }
         var tuning = TuningValues()
-        tuning[.catchRelease] = lever
+        (tuning[.catchRelease], tuning[.quietRest]) = (lever, lever)
         if let body = Self.value("BODY") {
             tuning[.formation] = Double(
                 try #require(Formation.allCases.firstIndex { $0.rawValue == body }))
@@ -121,9 +121,9 @@ struct LocalTimeStrips {
                     (
                         image,
                         String(
-                            format: "%.2f s i %.2f catch %.2f speed %.2f/%.2f light %.2f",
+                            format: "%.2f s i %.2f rest %.2f catch %.2f speed %.2f/%.2f light %.2f",
                             seconds, map?.frame(at: seconds).intensity ?? 0,
-                            direction?.catching.amount ?? 0,
+                            direction?.resting.amount ?? 0, direction?.catching.amount ?? 0,
                             speeds.middle, speeds.fast, made.direction?.light ?? 0)
                     ))
             }, onStep: { stepped, _ in frame = stepped + 1 })
@@ -154,15 +154,18 @@ struct LocalTimeStrips {
         made.halfSteer.tick = Float(1 / Self.fps)
         for held in [
             Tune.macroEvents, .directorComet, .cannon, .chainDetonation, .bassNotes, .catchRelease,
+            .quietRest,
         ] { made.tuning[held] = 0 }
-        var caught = CatchRelease.Frame()
+        var (caught, rest) = (CatchRelease.Frame(), QuietRest.Frame())
         (caught.amount, caught.movers, caught.least) = (1, 0.2, 0.05)
+        (rest.amount, rest.movers, rest.least) = (0.7, 0.1, 0.1)
         var times: [Bool: [Double]] = [:]
         let second = Int(Self.fps)
         for index in 0..<(24 * second) {
             let isOn = index / second % 2 == 1
-            made.directing = { [caught] in
+            made.directing = { [caught, rest] in
                 $0.catching = isOn ? caught : CatchRelease.Frame()
+                $0.resting = isOn ? rest : QuietRest.Frame()
             }
             let commands = try #require(made.makeCommandBuffer())
             made.encodeStep(
@@ -180,7 +183,8 @@ struct LocalTimeStrips {
                 "local time cost at \(second) Hz, runs \(runs): \(all.count) steps, mean "
                     + "\(all.reduce(0, +) / Double(all.count)) ms, median "
                     + "\(sorted[all.count / 2]), p95 \(sorted[all.count * 95 / 100]), worst "
-                    + "\(sorted[all.count - 1])")
+                    + "\(sorted[all.count - 1]) at step \(all.firstIndex(of: sorted[all.count - 1])!), next "
+                    + "\(sorted.suffix(5).dropLast())")
         }
         #expect(times.count == 2)
     }

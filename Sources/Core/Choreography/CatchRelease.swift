@@ -190,13 +190,14 @@ package struct CatchRelease {
 
 extension Director {
     /// Steps what slows the flock's own time at the map's `position`, nil with none: a region
-    /// caught and let go (`CatchRelease`), after everything that may hold the flock. Out of line,
-    /// so `step`'s frame stays small.
+    /// caught and let go (`CatchRelease`) and the rest quiet music brings (`QuietRest`), after
+    /// everything that may hold the flock. Out of line, so `step`'s frame stays small.
     @inline(never) mutating func stepLocalTime(
         _ direction: inout Direction, _ features: LiveFeatures, at position: Double?,
         _ base: TuningValues, _ dt: Float
     ) {
         stepCatch(&direction, features, at: position, base, dt)
+        stepQuietRest(&direction, at: position, base, dt)
     }
 
     private mutating func stepCatch(

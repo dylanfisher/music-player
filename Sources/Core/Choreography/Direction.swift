@@ -217,8 +217,10 @@ package struct Direction: Equatable {
     package var bassNotes = BassNotes.Frame()
     /// The unseen spheres now (ADR 0544), none at Spheres 0.
     package var unseenSpheres = UnseenSpheres.Frame()
-    /// The region of the flock caught now (ADR 0547), none at Catch and Release 0.
+    /// The region of the flock caught now (ADR 0547), none at Catch and Release 0, and how far
+    /// quiet music has the flock at rest (ADR 0548), none at Settle in Quiet 0.
     package var catching = CatchRelease.Frame()
+    package var resting = QuietRest.Frame()
     /// How far a composition holds the body off centre now (ADR 0523), 0 for none.
     var ikebana: Float = 0
     /// The break's density now (ADR 0489), times Break Intensity.
@@ -393,6 +395,7 @@ package struct Direction: Equatable {
         case .bassNotes: bassNotes.amount
         case .unseenSpheres: unseenSpheres.amount
         case .catchRelease: catching.amount
+        case .quietRest: resting.amount
         case .ikebana: ikebana
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight

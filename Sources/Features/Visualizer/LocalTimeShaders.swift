@@ -5,7 +5,8 @@ import simd
 /// The flock's own time (ADR 0547): some particles take only a share of each step, so they go on
 /// from where they were at the speed they had when it is whole again. Two passes round the steer
 /// and all after it. The first, before the steer, works out each particle's share from its place,
-/// its number and the region the director has caught (`CatchRelease`), and keeps it with the velocity it had. The second takes back the
+/// its number and the director's frames, the region caught (`CatchRelease`) and the rest quiet
+/// music brings (`QuietRest`), and keeps it with the velocity it had. The second takes back the
 /// rest of the step's change of place and velocity. A particle a hit lights takes its step whole,
 /// so a hit lands at full strength in a held region and frees it where it strikes. Where a step
 /// steers half of the flock, the half that only moves on is held back by the first pass. Runs only
@@ -19,10 +20,11 @@ enum LocalTimeShaders {
     /// The hit's light on a particle from which it starts to take its step whole, and does.
     static let struck: ClosedRange<Float> = 0.12...0.5
 
-    static func lanes(_ caught: CatchRelease.Frame) -> [SIMD4<Float>] {
+    static func lanes(_ caught: CatchRelease.Frame, _ rest: QuietRest.Frame) -> [SIMD4<Float>] {
         [
             SIMD4(caught.way, caught.amount),
             SIMD4(caught.edge, caught.least, caught.movers, caught.seed + caught.drifted),
+            SIMD4(rest.amount, rest.least, rest.movers, rest.seed + rest.drifted),
         ]
     }
 
@@ -41,6 +43,17 @@ enum LocalTimeShaders {
                 float inside = smoothstep(lanes[1].x - 0.16, lanes[1].x + 0.16, field);
                 float least = lanes[1].y * (0.4 + 1.2 * random01(identity * 43u + 5u));
                 share = 1.0 - caught * inside * (1.0 - least);
+            }
+            float rest = lanes[2].x;
+            if (rest > 0.0) {
+                float own = random01(identity * 59u + 548u);
+                if (own >= lanes[2].z) {
+                    // Each patch and each particle settles at a depth of its own.
+                    float wave = saturate(0.5 + 0.4 * organicWave(1.4 * q, 0.0, lanes[2].w));
+                    float own2 = random01(identity * 61u + 7u);
+                    float settled = smoothstep(0.0, 0.5, 1.4 * rest - 0.45 * own2 - 0.45 * wave);
+                    share *= 1.0 - settled * (1.0 - lanes[2].y * (0.5 + own2));
+                }
             }
             return share;
         }
@@ -94,7 +107,7 @@ struct LocalTime {
     }
 
     fileprivate static func holds(_ direction: Direction?) -> Bool {
-        direction.map { $0.catching.amount > 0 } == true
+        direction.map { $0.catching.amount > 0 || $0.resting.amount > 0 } == true
     }
 
     fileprivate mutating func make(_ device: MTLDevice, capacity: Int) {
@@ -128,7 +141,7 @@ extension FlockRenderer {
             return
         }
         encoder.setBuffer(localTime.kept, offset: 0, index: LocalTimeShaders.index)
-        LocalTimeShaders.lanes(direction.catching).withUnsafeBytes {
+        LocalTimeShaders.lanes(direction.catching, direction.resting).withUnsafeBytes {
             encoder.setBytes(
                 $0.baseAddress!, length: $0.count, index: LocalTimeShaders.lanesIndex)
         }
