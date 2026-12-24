@@ -2929,6 +2929,15 @@ every landing, then leftovers by how much picture they buy, and the landing last
        of their own, longer chunks of a spot's streak. Left: the after-steer passes on hard
        music, 1.0, spread evenly over them; the steer, 1.1; the crowded tiles split between
        threadgroups, 0.1 to 0.2; two entries a sprite in close views.
+    15. Built, 2026-12-24 (ADR 0568, ADR 0569): the parts that coast moved by the kernel that lists
+       their lines, the passes after the steer inlined, Edge Patches in the steer, fewer hashes.
+       At 2M, mean / p95: hard 4.5 / 5.3 to 3.7 / 4.5 at 120 Hz and 6.1 / 6.9 to 5.3 / 6.0 at 60,
+       zoom 5.5 / 5.9 to 4.8 / 5.2, calm 3.5 to 3.3. Tried and dropped: a parabola for the organic
+       wave, the palettes' hues worked out once a step, the whites counted from fewer pixels, the
+       coasting parts moved between the steer's groups. Left, by guessed ceiling: the steer's light,
+       0.2 at 120 Hz; torn filaments, 0.15, and the strands' noise, 0.05, read from a grid; the raster,
+       0.4, and the last pass, 0.2, not looked at. Open: `bothDisplaysStayLit` fails for calm music at
+       seed 19, a wide display's half dark for 6 s; seven other seeds stay lit, as all eight did before.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;
