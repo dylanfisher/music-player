@@ -486,13 +486,15 @@ struct FlockUniforms {
     /// ends of the density ramp, which without a scheme are blue and orange, and violet and orange.
     /// The w of the fourth to the seventh: the dominant's, the support's, the accent's and the
     /// way's hues. The w of the density ramp's low end: the light a toned body's cool side keeps;
-    /// of its high end: how far opposed colors show through the tone.
+    /// of its high end: how far opposed colors show through the tone. The x of the last: how far
+    /// the colors run round the whole wheel.
     typealias Scheme = (
         SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>,
-        SIMD4<Float>, SIMD4<Float>, SIMD4<Float>
+        SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>
     )
     var scheme: Scheme = (
         .zero, .zero, .zero, .zero, .zero, SIMD4(0.25, 0.5, 1, 0), SIMD4(1, 0.52, 0.2, 0),
-        SIMD4(0.45, 0.2, 1, 1), SIMD4(1, 0.5, 0.1, 0)
+        SIMD4(0.45, 0.2, 1, 1), SIMD4(1, 0.5, 0.1, 0),
+        .zero
     )
 }

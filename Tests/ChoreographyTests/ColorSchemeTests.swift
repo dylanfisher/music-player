@@ -107,6 +107,7 @@ import simd
     /// kinds, never within the least time, and begin with the opening scheme; a bar of sections
     /// that turn all the time draws no more than that.
     @Test func aTrackGoesThroughManySchemes() throws {
+        var (free, rainbows) = (0, 0)
         for seed in UInt32(1)...12 {
             var walk = SchemeWalk()
             let traits = TrackCharacter.Traits(hardness: 0.8, pace: 0.6, drops: 0.5, calm: 0.1)
@@ -121,11 +122,15 @@ import simd
                 guard next != seen.last else { continue }
                 #expect(seen.isEmpty || time - last >= SchemeWalk.leastSeconds - 0.1)
                 (seen, last) = (seen + [next], time)
+                if walk.isFree { free += 1 }
+                if next.kind == .rainbow { rainbows += 1 }
             }
             #expect(seen.first == opening && (8...20).contains(seen.count), "\(seen.count)")
             #expect(Set(seen.map { Int($0.home * 6) }).count >= 4, "seed \(seed)")
             #expect(Set(seen.map(\.kind)).count >= 3, "seed \(seed)")
         }
+        // Now and then, of some 150 draws.
+        #expect((8...40).contains(free) && (4...40).contains(rainbows), "\(free), \(rainbows)")
     }
 
     /// A tune turns the scheme and leaves it near its home, wherever its notes lie on the wheel.

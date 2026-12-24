@@ -14,14 +14,17 @@ hue at one saturation, and opposing hues side by side add up to gray where it is
 ## Decision
 
 **The colors are a scheme** (`ColorScheme`): a dominant, a support and a rare accent, with a deep
-tone, a lit tone and the color halfway from the dominant to the support, drawn from the seed. Six kinds: one hue, neighbors, neighbors
-with a spark of their opposite, two opposed, three spread, and pale. Hard music leans to one hue, calm
+tone, a lit tone and the color halfway from the dominant to the support, drawn from the seed. Seven kinds: one hue, neighbors, neighbors
+with a spark of their opposite, two opposed, three spread, pale, and now and then every hue, by the way
+each particle heads: the owner missed the rainbow the heading palette had been. Hard music leans to one hue, calm
 music to the pale. The home lies anywhere on the wheel.
 
 **A track goes through many** (`SchemeWalk`). It was one a track at first; the owner: "i want to keep
 the variety, not set per track". Another is drawn where a section or the look turns, by chance, never
 within 12 s, or at a bar after 24 to 50 s, longer when calm. Two in five grow out of the one there, its
 support or accent taking the lead; the rest take the home furthest from the last three of four drawn.
+About one draw in seven lets go of the scheme, and the palettes give their own colors until the next:
+"keep the new smarter colors without limiting it".
 
 - **The colors are OKLab's.** Steps of hue look alike there. What the eye asks for is in one place
   (`pigment`): neon green is passed by quickly, a dominant avoids the greenish yellow whose faint parts

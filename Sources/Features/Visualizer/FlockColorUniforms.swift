@@ -81,7 +81,8 @@ extension FlockRenderer {
             end(
                 own.7, ColorScheme.tone(colors.dominant, least: 0.2),
                 1 + (Self.schemeShade - 1) * share),
-            end(own.8, ColorScheme.tone(colors.lit, least: 0.35), colors.shows * share)
+            end(own.8, ColorScheme.tone(colors.lit, least: 0.35), colors.shows * share),
+            SIMD4(colors.rainbow, 0, 0, 0)
         )
         uniforms.stir.z = turned(uniforms.stir.z, hues[0])
         layerHues = SIMD3(

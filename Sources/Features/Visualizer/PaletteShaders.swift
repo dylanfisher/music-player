@@ -123,8 +123,14 @@ enum PaletteShaders {
                                    float3 velocity, float accent, constant FlockUniforms &u) {
             float3 own = ownColor(index, orbHue, rate, crowd, velocity, accent, u);
             if (u.scheme[0].w <= 0.0) return own;
-            return mix(own, schemeColor(index, own, rate, crowd, velocity, accent, u),
-                       u.scheme[0].w);
+            float3 schemed = schemeColor(index, own, rate, crowd, velocity, accent, u);
+            // Every hue by the way it heads, but in the palettes dark or gray for all but a few.
+            bool isDark = index == 1 || index == 2 || index == 4 || index == 6;
+            if (u.scheme[9].x > 0.0 && !isDark) {
+                schemed = mix(schemed, ownColor(5, orbHue, rate, crowd, velocity, accent, u),
+                              u.scheme[9].x);
+            }
+            return mix(own, schemed, u.scheme[0].w);
         }
 
         // Warm near and cool far, `far` along the depth fade, or the scheme's two ends, each at the

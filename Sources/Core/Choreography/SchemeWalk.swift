@@ -23,6 +23,10 @@ struct SchemeWalk: Sendable {
     /// How many homes a draw compares, and how many past ones it keeps away from.
     static let tries = 4
     static let kept = 3
+    /// The share of the draws that let go of the scheme, so the palettes give their own colors, and
+    /// the seconds that takes. The owner: "keep the new smarter colors without limiting it".
+    static let freeing: Float = 0.15
+    static let freeSeconds: Float = 3
     static let salt: UInt32 = 0x0567_3A1C
 
     /// What a step reads.
@@ -39,6 +43,9 @@ struct SchemeWalk: Sendable {
     }
 
     private(set) var scheme: ColorScheme?
+    /// Whether the palettes give their own colors for now, and how far the scheme holds, 0 to 1.
+    private(set) var isFree = false
+    private(set) var held: Float = 1
     /// How many have been drawn since the opening one.
     private(set) var changes = 0
     private var past: [Float] = []
@@ -59,6 +66,7 @@ struct SchemeWalk: Sendable {
             return moment.opening
         }
         since += dt
+        held += ((isFree ? 0 : 1) - held) * SongCues.share(dt, Self.freeSeconds)
         let entered = moment.section != nil && moment.section != section
         let looked = moment.looks != looks
         (section, looks) = (moment.section ?? section, moment.looks)
@@ -70,6 +78,7 @@ struct SchemeWalk: Sendable {
         guard since >= Self.leastSeconds, turns || isDue else { return scheme }
         let next = drawn(after: scheme, moment.traits)
         take(next, moment.traits)
+        isFree = !isFree && random.next() < Self.freeing
         changes += 1
         return next
     }

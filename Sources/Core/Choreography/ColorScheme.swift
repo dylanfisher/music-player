@@ -3,8 +3,8 @@ import simd
 
 /// Colors that go together (ADR 0567): a dominant, a support and a rare accent, with a deep tone
 /// and the color on the way between the first two, drawn from the track's seed and character, and
-/// drawn again all through it (`SchemeWalk`). The palettes say how colors lie over the flock; the scheme says which. The angles are
-/// steps of hue in OKLab, where equal steps look equal, from the base hue, so the hue's lead turns
+/// drawn again all through it (`SchemeWalk`). The palettes say how colors lie over the flock; the
+/// scheme says which. The angles are steps of hue in OKLab, where equal steps look equal, from the base hue, so the hue's lead turns
 /// the scheme as a whole (rule 12). Values in, values out.
 package struct ColorScheme: Equatable, Sendable {
     /// How the colors relate.
@@ -21,6 +21,8 @@ package struct ColorScheme: Equatable, Sendable {
         case wide
         /// A pale body with vivid edges.
         case pale
+        /// Every hue, by the way each particle heads.
+        case rainbow
 
         /// How readily a track of `traits` draws it: hard music few colors, calm music pale ones.
         func weight(_ traits: TrackCharacter.Traits) -> Float {
@@ -31,6 +33,7 @@ package struct ColorScheme: Equatable, Sendable {
             case .opposed: 0.9
             case .wide: 0.8 * (1.3 - traits.hardness)
             case .pale: 0.2 + 1.1 * traits.calm
+            case .rainbow: 0.7
             }
         }
 
@@ -44,6 +47,7 @@ package struct ColorScheme: Equatable, Sendable {
             case .opposed: (SIMD2(150, 18), SIMD2(68, 14))
             case .wide: (SIMD2(88, 16), SIMD2(-98, 16))
             case .pale: (SIMD2(56, 20), SIMD2(-64, 16))
+            case .rainbow: (SIMD2(120, 10), SIMD2(-120, 10))
             }
         }
 
@@ -51,7 +55,7 @@ package struct ColorScheme: Equatable, Sendable {
         fileprivate var vivid: SIMD3<Float> {
             switch self {
             case .one: SIMD3(0.88, 0.95, 0.4)
-            case .neighbors, .wide: SIMD3(0.8, 0.92, 1)
+            case .neighbors, .wide, .rainbow: SIMD3(0.8, 0.92, 1)
             case .spark, .opposed: SIMD3(0.84, 0.88, 1)
             case .pale: SIMD3(0.5, 0.95, 0.9)
             }
@@ -65,7 +69,7 @@ package struct ColorScheme: Equatable, Sendable {
 
         /// How far the palettes' colors show through a body's tones: one hue has only its tones to
         /// give a body depth.
-        fileprivate var shows: Float { self == .one ? 0 : 0.7 }
+        fileprivate var shows: Float { self == .one ? 0 : self == .rainbow ? 1 : 0.7 }
 
         /// The support's and the accent's shares of the flock; the dominant has the rest.
         fileprivate var shares: SIMD2<Float> {
@@ -76,6 +80,7 @@ package struct ColorScheme: Equatable, Sendable {
             case .opposed: SIMD2(0.26, 0.05)
             case .wide: SIMD2(0.28, 0.08)
             case .pale: SIMD2(0.32, 0.06)
+            case .rainbow: SIMD2(0.33, 0.1)
             }
         }
     }
@@ -163,6 +168,8 @@ package struct ColorScheme: Equatable, Sendable {
         package var shares = SIMD2<Float>.zero
         /// How far the palettes' colors show through a body's tones.
         package var shows: Float = 0
+        /// How far the colors run round the whole wheel, 0 to 1.
+        package var rainbow: Float = 0
 
         /// `share` of the way to `other`.
         package func mixed(toward other: Colors, share: Float) -> Colors {
@@ -172,7 +179,8 @@ package struct ColorScheme: Equatable, Sendable {
                 accent: mix(accent, other.accent), deep: mix(deep, other.deep),
                 way: mix(way, other.way), lit: mix(lit, other.lit),
                 shares: shares + (other.shares - shares) * share,
-                shows: shows + (other.shows - shows) * share)
+                shows: shows + (other.shows - shows) * share,
+                rainbow: rainbow + (other.rainbow - rainbow) * share)
         }
 
         /// The color orb `index` has, the dominant's most often.
@@ -208,7 +216,7 @@ package struct ColorScheme: Equatable, Sendable {
                 * (0.5 + 0.5 * kind.supportLight),
             lit: Self.pigment(
                 base + min(max(support, -Self.widestTone), Self.widestTone), vivid: kind.litVivid),
-            shares: kind.shares, shows: kind.shows)
+            shares: kind.shares, shows: kind.shows, rainbow: kind == .rainbow ? 1 : 0)
     }
 
     // MARK: OKLab
@@ -467,7 +475,9 @@ extension Director {
                 section: position.flatMap { at in plan.map { $0.map.section(at: at) } },
                 looks: looks.changes, bar: began && clock.beats % Self.barBeats == 0),
             dt: dt)
-        if schemeWalk.changes > changes { note("colors: \(next.description)") }
+        if schemeWalk.changes > changes {
+            note("colors: \(schemeWalk.isFree ? "the palettes' own" : next.description)")
+        }
     }
 
     /// Gives `direction` its scheme, and the timbre's two ends from it.
@@ -483,7 +493,8 @@ extension Director {
         schemePlace.step(
             toward: scheme, tonic: colorist.key.tonic, from: direction.baseHue, direction.color,
             dt: dt)
-        let share = base.float(.colorSchemes) * schemePlace.presence
+        let held = base.float(.schemeDraw) > 0 ? 1 : schemeWalk.held
+        let share = base.float(.colorSchemes) * schemePlace.presence * held
         (direction.scheme, direction.schemeShare) = (scheme, share)
         direction.color.coolHue = KeyHue.glide(
             Colorist.coolHue, toward: schemePlace.cool, share: share)

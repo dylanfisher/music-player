@@ -249,7 +249,7 @@ package struct Director {
         }
         macro.startTrack(seed: seed)
         dropMoves.startTrack(seed: seed)
-        recall = LookRecall()
+        (recall, schemeWalk) = (LookRecall(), SchemeWalk())
         leadIn.startTrack()
         layers.startTrack()
         shapes.startTrack(seed: seed)

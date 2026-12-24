@@ -41,6 +41,8 @@ struct ColorSchemeStrips {
     ) throws -> CorpusRender {
         var tuning = TuningValues()
         tuning[.colorSchemes] = lever
+        // `VISUALIZER_SCHEMES_DRAW` holds one, as 0.93 every hue.
+        tuning[.schemeDraw] = environment["VISUALIZER_SCHEMES_DRAW"].flatMap(Double.init) ?? 0
         tuning[.palette] = Double(Palette.allCases.firstIndex(of: track.palette)!)
         tuning[.formation] = Double(
             try #require(Formation.allCases.firstIndex { $0.rawValue == body }))
