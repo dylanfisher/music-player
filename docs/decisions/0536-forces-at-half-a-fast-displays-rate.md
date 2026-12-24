@@ -1,7 +1,7 @@
 # 0536. Forces at half a fast display's rate
 
 - **Date:** 2026-12-23
-- **Status:** accepted
+- **Status:** accepted, its rate changed by [0558](0558-forces-thirty-times-a-second.md)
 
 ## Context
 

@@ -624,7 +624,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(EscapeStrandShaders.membership)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(EscapeStrandShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.withGrowth)\(DensityDrag.source)\(EdgePatchShaders.source)\(RiftPunchShaders.source)\(CellSplitShaders.withHardForms)\(CellForces.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(EscapeStrandShaders.membership)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(EscapeStrandShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(DensityDrag.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.withGrowth)\(EdgePatchShaders.source)\(RiftPunchShaders.source)\(CellSplitShaders.withHardForms)\(CellForces.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -681,12 +681,13 @@ enum FlockShaders {
                 ? slowAt(clamp(densityCellOf(p, u), 0.0, u.grid.x - 1.0), cellHue, u) : 0.0;
             float3 cellAt = clamp(densityCellOf(q, u), 0.0, u.grid.x - 1.0);
             float3 flowing = slowAt(cellAt, cellFlow, u);
-            float4 here = densityAt(q, atlas, u);
+            bool balances = balancesEachStep(identity, u); // else the density halfway through its turn
+            float3 seen = u.dense.w > 0.0 && !balances ? q + 0.5 * dt * w : q;
+            float4 here = densityAt(seen, atlas, u);
             float density = here.a;
             float3 mean = here.rgb / max(density, 1e-4);
-            float4 slope = densityAt(q, field, u);
-            float3 gradient = slope.xyz;
-            float settle = u.steer.z;
+            float4 slope = densityAt(seen, field, u);
+            float3 gradient = slope.xyz; float settle = u.steer.z;
             float crowding = (settle - density) / max(settle, density);
 
             // Cohesion where the flock is sparser than it settles at, separation where denser;
@@ -695,9 +696,8 @@ enum FlockShaders {
             // columns (ADR 0291) give up both by their firmness: held to a line, the flock's
             // pull toward its density gathered it into beads.
             ShapeHold hold = canvasHeld(p, v, identity, density / settle, u);
-            float pull = (crowding > 0.0 ? u.steer.y
-                                         : u.flock.x * (1.0 - hold.bound * u.shapeLook.x))
-                * (1.0 - u.formFirm.w);
+            float pull = (1.0 - u.formFirm.w)
+                * (crowding > 0.0 ? u.steer.y : u.flock.x * (1.0 - hold.bound * u.shapeLook.x));
 
             float3 steered = u.steer.x * max(1.0 + u.order.y, 0.0) * (mean - w);
             if (u.order.x > 0.0) {
@@ -771,7 +771,8 @@ enum FlockShaders {
                 steered += u.species.x * u.speciesBand[kind]
                     * speciesPull(q, kind, speciesForces, u) / (density + 1.0);
             }
-            steered += pull * crowding * gradient / (density + 1.0);
+            steered += (balances ? 1.0 - u.dense.z / max(dt, 1e-6) : 1.0) * pull * crowding * gradient
+                / (density + 1.0);
             if (steerRare && u.selfHold.x > 0.0) steered += selfHeldPull(q, density, settle, holdField, u);
             // In a mingle (ADR 0281) the particle steers by its side's look: its own pace, spin,
             // flow, attraction and formations' and shape's pulls. Each term is scaled where the

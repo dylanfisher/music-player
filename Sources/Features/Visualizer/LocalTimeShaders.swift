@@ -9,7 +9,7 @@ import simd
 /// music brings (`QuietRest`), and keeps it with the velocity it had. The second takes back the
 /// rest of the step's change of place and velocity. A particle a hit lights takes its step whole,
 /// so a hit lands at full strength in a held region and frees it where it strikes. Where a step
-/// steers half of the flock, the half that only moves on is held back by the first pass. Runs only
+/// steers a part of the flock, the parts that only move on are held back by the first pass. Runs only
 /// while a frame holds something.
 enum LocalTimeShaders {
     /// Each particle's velocity before the step and its share, and the passes' lanes: slots no
@@ -59,7 +59,7 @@ enum LocalTimeShaders {
         }
 
         // Before the steer: keeps each particle's velocity and its share of the step, and holds
-        // back the half of the flock that has moved on with no forces (`packFlock`).
+        // back the parts of the flock that have moved on with no forces (`packFlock`).
         kernel void noteLocalTime(device float4 *positions [[buffer(0)]],
                                   const device float4 *velocities [[buffer(1)]],
                                   constant FlockUniforms &u [[buffer(2)]],
@@ -70,7 +70,7 @@ enum LocalTimeShaders {
                                   constant float4 *lanes [[buffer(\(lanesIndex))]],
                                   uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
-            bool coasts = u.dense.w > 0.0 && (id / 32u & 1u) + 1u != uint(u.dense.w);
+            bool coasts = \(HalfSteer.coasts);
             float4 stored = positions[id];
             float3 was = coasts ? previous[id].xyz : stored.xyz;
             float3 q = (canvasIn(was, u) - canvasIn(u.thrown.xyz, u)) / max(u.reach.x, 1e-3);
@@ -135,7 +135,7 @@ extension FlockRenderer {
     }
 
     /// Keeps each particle's velocity and share of the step on the steer's encoder, before the
-    /// steer and after the half that only moves on has moved.
+    /// steer and after the parts that only move on have moved.
     func encodeLocalTime(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         guard steering.densityDrag.w > 0, localTime.runs(steering, direction), let direction else {
             return

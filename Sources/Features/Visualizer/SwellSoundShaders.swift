@@ -19,8 +19,8 @@ enum SwellSoundShaders {
     static func runs(_ frame: SwellSoundFrame?) -> Bool { frame?.runs == true }
 
     /// The lanes for `frame`: the rocking's pace, its angle, how far apart its parts are and its
-    /// seed; then the stirring, how fine it is and how far it has turned. For the half of the
-    /// flock that `u` steers over two steps, each amount is the mean of theirs.
+    /// seed; then the stirring, how fine it is and how far it has turned. For a part of the
+    /// flock, steered over a few steps, each amount is between the last two's.
     static func lanes(_ frame: SwellSoundFrame?, _ u: FlockUniforms) -> [SIMD4<Float>] {
         guard let frame, frame.runs else { return [.zero, .zero] }
         let earlier = u.motion.x > 0 ? u.dense.z / u.motion.x : 0

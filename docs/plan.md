@@ -2885,6 +2885,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
        M1 Max at 2M, mean / p95: lightning 13.4 / 15.2 to 7.4 / 8.5, hard 11.6 / 14.6 to
        7.1 / 8.5, sphere 10.5 / 12.3 to 6.8 / 7.8. Left: a hit's passes, 2.9 ms at p95, and
        worst frames of 9 to 21 ms, their cause not found.
+    13. Built, 2026-12-24 (ADR 0558): the forces step 30 times a second, a part of the flock at a
+       time, at 60 Hz too. At 2M, mean / p95: hard 7.3 / 8.7 to 5.4 / 6.6 at 120 Hz and 10.5 / 12.0
+       to 7.0 / 7.7 at 60; calm 5.6 to 4.8. Left: drawing, 2.2 to 2.6 of what remains; the passes
+       after the steer reading their fields from a grid; the first use of a lean kernel.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

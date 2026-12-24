@@ -25,6 +25,8 @@ import Testing
 /// the first size with each named feature off in turn, and `VISUALIZER_PERF_WARM_OFF` keeps the
 /// named features off in it from the warm-up on.
 /// `VISUALIZER_PERF_SORT_STEPS` sorts the particles every that many steps, 0 for never.
+/// `VISUALIZER_PERF_FPS` steps at another rate than 120, and `VISUALIZER_PERF_FORCES=<Hz>` gives
+/// the forces theirs (`HalfSteer`): 60 for the halves of ADR 0536, whole at 60.
 /// `VISUALIZER_PERF_SWIMMERS=<share>` holds the director to a swimmers look of that share
 /// (ADR 0433).
 @Suite(
@@ -32,7 +34,7 @@ import Testing
     .largeStack)
 struct FlockPerfTests {
     static let environment = ProcessInfo.processInfo.environment
-    static let fps = 120.0
+    static let fps = environment["VISUALIZER_PERF_FPS"].flatMap(Double.init) ?? 120
     static let frames = 240
 
     static func list(_ key: String, _ all: [String]) -> [String] {
@@ -104,6 +106,10 @@ struct FlockPerfTests {
         }
         if let steps = environment["VISUALIZER_PERF_SORT_STEPS"] {
             renderer.sortSteps = try #require(Int(steps), "VISUALIZER_PERF_SORT_STEPS=\(steps)")
+        }
+        if let rate = environment["VISUALIZER_PERF_FORCES"] {
+            renderer.halfSteer.turn =
+                1 / (try #require(Float(rate), "VISUALIZER_PERF_FORCES=\(rate)"))
         }
         // Features kept off in the steer pass from the warm-up on, for a start state without them.
         let warmOff = try list("VISUALIZER_PERF_WARM_OFF", []).map {

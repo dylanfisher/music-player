@@ -20,9 +20,15 @@ final class GridSplat {
     /// the next cell only at a face and its separation sees nothing finer (ADR 0277).
     static let shiftStep = SIMD4<Float>(0.819_172_5, 0.671_043_6, 0.549_700_5, 0)
 
-    /// The grid's next shift after `shift`, in cells.
-    static func shifted(_ shift: SIMD4<Float>) -> SIMD4<Float> {
-        var next = shift + shiftStep
+    /// The whole cells added to a turn's shift before it is shared among its steps: they move a
+    /// block nowhere in its cell, and spread the steps of a turn over it.
+    static let shiftTurns = SIMD4<Float>(2, 1, 3, 0)
+
+    /// The grid's next shift after `shift`, in cells, for a flock stepped in `parts`
+    /// (`HalfSteer`): each of them sees every `parts`th shift, so those are `shiftStep` apart.
+    static func shifted(_ shift: SIMD4<Float>, parts: Int = 1) -> SIMD4<Float> {
+        var next =
+            shift + (parts > 1 ? (shiftStep + shiftTurns) / Float(parts) : shiftStep)
         next -= next.rounded(.down)
         return next
     }

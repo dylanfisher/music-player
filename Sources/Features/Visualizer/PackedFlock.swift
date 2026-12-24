@@ -6,8 +6,8 @@ import Metal
 /// picked by hash, so with a tenth of the flock released almost every group ran both kernels
 /// whole. A pass before the steer writes the particles' indices, the swimmers' from the front of
 /// the list and the body's from its back; the order within either changes nothing, since a
-/// particle's step reads only the grids and itself. Where a step takes half of the flock
-/// (`HalfSteer`), the list holds that half, and the pass moves the other half on.
+/// particle's step reads only the grids and itself. Where a step takes a part of the
+/// flock (`HalfSteer`), the list holds that part, and the pass moves the others on.
 enum PackedFlock {
     static let index = 23
     /// The list's first words: the swimmers and the body's particles written so far.
@@ -29,10 +29,10 @@ enum PackedFlock {
         return Int(min(count, share * count + 8 * (share * (1 - share) * count).squareRoot() + 1))
     }
 
-    /// The threads that cover a `share` of the particles a step of `u` takes, half of the flock
-    /// where it steps by halves (`HalfSteer`).
+    /// The threads that cover a `share` of the particles a step of `u` takes, one part
+    /// where the flock steps in parts (`HalfSteer`).
     static func threads(share: Float, of u: FlockUniforms) -> Int {
-        threads(share: u.dense.w > 0 ? share / 2 : share, of: Int(u.grid.w))
+        threads(share: share * HalfSteer.share(u), of: Int(u.grid.w))
     }
 
     static let source = """
@@ -49,23 +49,62 @@ enum PackedFlock {
             return back < packed[1] ? packed[\(header) + drawn - 1u - back] : drawn;
         }
 
+        // Whether particle `identity` takes the crowd's own balance on every step, not at its
+        // turn's: it is stiff over a few cells, and over a whole turn at once it overshot into
+        // knots in rows along the grid (ADR 0558). Not where a shape, a macro-event, the mirror
+        // or a mingle has a say in it, which the steer alone knows, nor for a swimmer, which
+        // has a balance of its own, or while a region's time is held.
+        static bool balancesEachStep(uint identity, constant FlockUniforms &u) {
+            bool shaped = u.shapeWeights.x + u.shapeWeights.y > 0.0
+                && (u.organicA.x > 0.0 || float(identity) < u.shapeWeights.w * u.grid.w);
+            return u.dense.w > 0.0 && !shaped && u.macro.x <= 0.0 && u.fold.x <= 0.0
+                && u.mingle.y <= 0.0 && u.densityDrag.w <= 0.0
+                && !(u.swim.x > 0.0 && swims(identity, u));
+        }
+
+        // A step of `dt` of that balance on a particle at `p` going at `v`, as the steer's own:
+        // cohesion where it is sparser than the flock settles at, separation where denser.
+        static float3 balanced(float3 p, float3 v, float dt,
+                               texture3d<float, access::sample> atlas,
+                               texture3d<float, access::sample> field, constant FlockUniforms &u) {
+            float density = densityAt(p, atlas, u).a;
+            float settle = u.steer.z;
+            float crowding = (settle - density) / max(settle, density);
+            float pull = (crowding > 0.0 ? u.steer.y : u.flock.x) * (1.0 - u.formFirm.w)
+                * (u.limits.y > 0.5 ? u.softSpeed.y : 1.0);
+            float3 gone = v + dt * pull * crowding * densityAt(p, field, u).xyz / (density + 1.0);
+            // Speed it adds past the cell's own pace eases off, as the steer's does.
+            float pace = max(length(v), u.motion.y * densityDragOf(density, u));
+            float speed = length(gone);
+            if (speed <= pace) return gone;
+            return gone * ((pace + (speed - pace) * exp(-softPaceRate * dt)) / speed);
+        }
+
         // Each SIMD group takes its swimmers' and its body's places in the list at once.
         kernel void packFlock(device atomic_uint *counts [[buffer(\(index))]],
                               constant FlockUniforms &u [[buffer(2)]],
                               const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                               device float4 *positions [[buffer(0)]],
-                              const device float4 *velocities [[buffer(1)]],
+                              device float4 *velocities [[buffer(1)]],
+                              texture3d<float, access::sample> atlas [[texture(0)]],
+                              texture3d<float, access::sample> field [[texture(1)]],
                               device float4 *previous [[buffer(4)]],
                               uint id [[thread_position_in_grid]]) {
             device uint *list = reinterpret_cast<device uint *>(counts) + \(header);
             uint drawn = uint(u.grid.w);
             bool held = id < drawn;
-            // The half that takes no forces this step moves on as it was going (`HalfSteer`).
-            if (held && u.dense.w > 0.0 && (id / 32u & 1u) + 1u != uint(u.dense.w)) {
+            // The parts that take no forces this step move on as they were going (`HalfSteer`).
+            if (held && \(HalfSteer.coasts)) {
                 held = false;
                 float4 stored = positions[id];
                 previous[id] = stored;
-                stored.xyz += velocities[id].xyz * (u.motion.x - u.dense.z);
+                float dt = u.motion.x - u.dense.z;
+                float4 moving = velocities[id];
+                if (balancesEachStep(identities[id], u)) {
+                    moving.xyz = balanced(stored.xyz, moving.xyz, dt, atlas, field, u);
+                    velocities[id] = moving;
+                }
+                stored.xyz += moving.xyz * dt;
                 positions[id] = stored;
             }
             bool swimmer = held && swims(identities[id], u);

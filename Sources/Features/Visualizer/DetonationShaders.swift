@@ -152,8 +152,8 @@ enum DetonationShaders {
     }
 
     /// The pass's lanes for `frame`: how many pockets, then two for each: its force and radius,
-    /// in body radii; its place among the cells found, and its seed. For the half of the flock
-    /// that `u` steers over two steps, the force is the mean of theirs.
+    /// in body radii; its place among the cells found, and its seed. For a part of the flock,
+    /// steered over a few steps, the force is between the last two's.
     static func lanes(_ frame: Detonation.Frame, _ u: FlockUniforms) -> [SIMD4<Float>] {
         let earlier = u.motion.x > 0 ? u.dense.z / u.motion.x : 0
         var lanes = [SIMD4(Float(frame.pockets.count), 0, 0, 0)]

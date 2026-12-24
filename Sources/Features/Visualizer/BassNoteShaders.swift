@@ -25,7 +25,7 @@ enum BassNoteShaders {
 
     /// The pass's lanes for `frame`, seen by `camera`: how many lumps, then three for each: its
     /// middle from the body's, in body radii, and its push; its way and its radius; its seed.
-    /// For the half of the flock that `u` steers over two steps, the push is the mean of theirs.
+    /// For a part of the flock, steered over a few steps, the push is between the last two's.
     static func lanes(_ frame: BassNotes.Frame, _ u: FlockUniforms, camera: FlockCamera)
         -> [SIMD4<Float>]
     {

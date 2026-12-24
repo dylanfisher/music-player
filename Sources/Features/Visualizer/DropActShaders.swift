@@ -89,8 +89,8 @@ struct DropActView {
 
     /// The pass's lanes for `frame`, the act's line and how hard it holds, then its kind and its
     /// seed, then the flock's `spin` and the swell's `sound` and
-    /// the `marks` hits left. For the half of the flock that `u`
-    /// steers over two steps, the hold is the mean of theirs. `facing` is the camera's right, up and back.
+    /// the `marks` hits left. For a part of the flock,
+    /// steered over a few steps, the hold is between the last two's. `facing` is the camera's right, up and back.
     mutating func lanes(
         _ frame: DropActs.Frame, spin: MomentumFrame? = nil, sound: SwellSoundFrame? = nil,
         marks: ShapeMemoryFrame? = nil, _ u: FlockUniforms, facing: simd_float3x3?

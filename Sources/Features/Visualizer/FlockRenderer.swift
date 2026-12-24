@@ -248,7 +248,7 @@ final class FlockRenderer {
     var formVariety = FormVariety()
     var afterSteer = AfterSteer.Pick(), localTime = LocalTime()
     var dropActView = DropActView(), leadPartView = LeadPartView()
-    /// Whether a step steers half of the flock (`HalfSteer`), and which.
+    /// Whether a step steers a part of the flock (`HalfSteer`), and which.
     var halfSteer = HalfSteer()
     /// The slow forces and trails, and the camera's cut, with the director off: none, unless a
     /// test sets them.
@@ -693,7 +693,10 @@ final class FlockRenderer {
     /// them and the orbs.
     func encodeStep(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
         encodeOrder(movesPrevious: !(uniforms.motion.x > 0), on: commands)
-        if uniforms.motion.x > 0 { gridShift = GridSplat.shifted(gridShift) }
+        if uniforms.motion.x > 0 {
+            let parts = halfSteer.parts(particles: uniforms.grid.w, seconds: uniforms.motion.x)
+            gridShift = GridSplat.shifted(gridShift, parts: parts)
+        }
         uniforms.gridShift = gridShift
         encodeField(&uniforms, on: commands)
         encodeSteer(&uniforms, on: commands)
@@ -815,7 +818,7 @@ final class FlockRenderer {
         steerUniforms?(&steering)
         encodeCellForces(steering, on: commands)
         let whole = steering
-        steering = half(of: whole) ?? whole
+        steering = part(of: whole) ?? whole
         pass("steer", commands) { commands in
             guard let encoder = commands.makeComputeCommandEncoder() else { return }
             encoder.setBuffer(positions, offset: 0, index: 0)

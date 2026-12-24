@@ -82,8 +82,8 @@ struct ShapeMemoryView {
     private var seen: [Int: (seed: Float, facing: simd_float3x3)] = [:]
 
     /// The lanes for `frame`: how many marks, then three for each: its middle and depth; its way
-    /// and radius; its kind and seed. For the half of the flock that `u` steers over two
-    /// steps, the depth is the mean of theirs. `facing` is the camera's right, up and back.
+    /// and radius; its kind and seed. For a part of the flock, steered over a few
+    /// steps, the depth is between the last two's. `facing` is the camera's right, up and back.
     mutating func lanes(
         _ frame: ShapeMemoryFrame?, _ u: FlockUniforms, facing: simd_float3x3?
     ) -> [SIMD4<Float>] {

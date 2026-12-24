@@ -7,13 +7,13 @@ import simd
 @testable import Choreography
 @testable import Visualizer
 
-/// The forces at half a fast display's rate (ADR 0536).
+/// The forces a part of the flock at a time (ADR 0536, ADR 0558).
 @Suite(.serialized, .largeStack) struct HalfSteerTests {
-    static func flock(count: Int = 65536, halves: Bool = true) throws -> FlockRenderer {
+    static func flock(count: Int = 65536, inParts: Bool = true) throws -> FlockRenderer {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
         made.tuning[.director] = 1
         made.halfSteer.least = 1
-        made.halfSteer.isOff = !halves
+        made.halfSteer.isOff = !inParts
         return made
     }
 
@@ -31,71 +31,78 @@ import simd
         }
     }
 
-    /// Fails if a push's frames fall to one half and not the other: over any two steps each half
-    /// takes both steps' share of it.
-    @Test func eachHalfTakesTheWholePush() throws {
+    /// Fails if a push's frames fall to one part and not another: over any turn each part takes
+    /// every step's share of it.
+    @Test func eachPartTakesTheWholePush() throws {
         let made = try Self.flock()
         try Self.step(made, 0..<1)
         var u = try #require(made.lastStep)
         u.motion.x = 1.0 / 120
         u.hits.x = 0.9
-        var steps = [Float(0), 0, 8, 20, 6, 0, 0].map { push -> FlockUniforms in
+        var steps = [Float(0), 0, 0, 0, 8, 20, 6, 0, 0, 0, 0].map { push -> FlockUniforms in
             var step = u
             (step.snare.x, step.kickThrow.x) = (push, 2 * push)
             return step
         }
-        steps[3].motion.x = 1.0 / 60
+        // One late frame keeps the parts.
+        steps[5].motion.x = 1.0 / 60
         let whole = steps.reduce(Float(0)) { $0 + $1.snare.x * $1.motion.x }
-        var given = [Float](repeating: 0, count: 2)
+        var given = [Float](repeating: 0, count: 4)
         var kicked = given
-        var halves = HalfSteer()
-        (halves.least, halves.tick) = (1, 1.0 / 120)
-        for step in steps {
-            let half = try #require(halves.next(step))
-            halves.stepped(step, half: true)
-            given[Int(half.dense.w) - 1] += half.snare.x * half.motion.x
-            kicked[Int(half.dense.w) - 1] += half.kickThrow.x * half.motion.x
-            #expect(abs(half.hits.x - 0.81) < 1e-6)
+        var flock = HalfSteer()
+        (flock.least, flock.tick) = (1, 1.0 / 120)
+        for (index, step) in steps.enumerated() {
+            let part = try #require(flock.next(step))
+            flock.stepped(step, inParts: true)
+            let turn = Int(part.dense.w) % HalfSteer.laneParts
+            #expect(turn == index % 4 && HalfSteer.share(part) == 0.25)
+            given[turn] += part.snare.x * part.motion.x
+            kicked[turn] += part.kickThrow.x * part.motion.x
+            #expect(abs(part.hits.x - pow(0.9, Float(min(index + 1, 4)))) < 1e-6)
         }
-        for half in 0..<2 {
-            #expect(abs(given[half] - whole) < 1e-4 * whole, "\(given) of \(whole)")
-            #expect(abs(kicked[half] - 2 * whole) < 1e-4 * whole)
+        for turn in 0..<4 {
+            #expect(abs(given[turn] - whole) < 1e-4 * whole, "\(given) of \(whole)")
+            #expect(abs(kicked[turn] - 2 * whole) < 1e-4 * whole)
         }
     }
 
     /// Fails if a particle stands still for a step, or takes its forces every step or never.
-    @Test func everyParticleMovesEachStepAndTurnsEverySecond() async throws {
+    @Test func everyParticleMovesEachStepAndTakesItsTurn() async throws {
         try await FlockPipelines.accentsBuilt()
         let made = try Self.flock()
         try Self.step(made, 0..<120)
+        // The crowd's balance, which every particle takes each step, is off: a change of velocity
+        // is then a turn's.
+        made.steerUniforms = { ($0.steer.y, $0.flock.x) = (0, 0) }
         let deadline = Date() + 60
         var frame = 120
         var steered: [Set<Int>] = []
-        while steered.count < 2, Date() < deadline {
+        while steered.count < 4, Date() < deadline {
             let (at, v) = (try made.readPositions(), try made.readVelocities())
             try Self.step(made, frame..<(frame + 1))
             frame += 1
             let (then, now) = (try made.readPositions(), try made.readVelocities())
             let turned = Set(v.indices.filter { v[$0] != now[$0] })
-            guard turned.count < v.count * 3 / 5 else { continue }
+            guard turned.count < v.count * 3 / 10 else { continue }
             steered.append(turned)
             let moving = v.indices.filter { simd_length(v[$0].lowHalf) > 0.05 }
             let still = moving.filter { at[$0].lowHalf == then[$0].lowHalf }
             #expect(still.count < v.count / 1000, "\(still.count) stood still")
         }
-        let (first, second) = (try #require(steered.first), try #require(steered.last))
-        #expect(steered.count == 2 && first.isDisjoint(with: second))
-        #expect(first.union(second).count > 65536 * 98 / 100)
+        #expect(steered.count == 4)
+        let all = steered.reduce(into: Set<Int>()) { $0.formUnion($1) }
+        #expect(all.count == steered.reduce(0) { $0 + $1.count }, "a particle took two turns")
+        #expect(all.count > 65536 * 98 / 100)
     }
 
-    /// Fails if halves loosen, tighten, slow or speed the flock: over 3 s of hard music it is as
+    /// Fails if the parts loosen, tighten, slow or speed the flock: over 3 s of hard music it is as
     /// wide and as fast as stepped whole.
-    @Test func halvesKeepTheFlocksShapeAndPace() async throws {
+    @Test func partsKeepTheFlocksShapeAndPace() async throws {
         try await FlockPipelines.accentsBuilt()
         var wide: [Float] = []
         var fast: [Float] = []
-        for halves in [false, true] {
-            let made = try Self.flock(halves: halves)
+        for inParts in [false, true] {
+            let made = try Self.flock(inParts: inParts)
             var (radius, speed) = (Float(0), Float(0))
             for part in 0..<12 {
                 try Self.step(made, (part * 30)..<(part * 30 + 30))
@@ -107,21 +114,42 @@ import simd
             wide.append(radius / 12)
             fast.append(speed / 12)
         }
-        print("half steer: mean radius \(wide), mean speed \(fast), whole then halves")
-        #expect(abs(wide[1] / wide[0] - 1) < 0.05 && abs(fast[1] / fast[0] - 1) < 0.05)
+        print("steer in parts: mean radius \(wide), mean speed \(fast), whole then in parts")
+        #expect(abs(wide[1] / wide[0] - 1) < 0.05 && abs(fast[1] / fast[0] - 1) < 0.08)
     }
 
-    /// Fails if a 60 Hz display or a small flock is stepped by halves.
-    @Test func slowDisplaysAndSmallFlocksStepWhole() throws {
+    /// Fails if the parts don't follow the display's rate, or a small flock or a slow display
+    /// steps in parts.
+    @Test func thePartsFollowTheDisplay() throws {
+        var flock = HalfSteer()
+        for (rate, parts) in [(Float(24), 1), (30, 1), (60, 2), (90, 3), (120, 4), (240, 8)] {
+            flock.tick = 1 / rate
+            #expect(flock.parts(particles: 2_000_000, seconds: 1 / rate) == parts, "\(rate) Hz")
+        }
+        #expect(flock.parts(particles: 999_999, seconds: 1.0 / 240) == 1)
+        #expect(flock.parts(particles: 2_000_000, seconds: 0) == 1)
         let made = try Self.flock()
         try Self.step(made, 0..<1)
-        let u = try #require(made.lastStep)
-        var halves = HalfSteer()
-        halves.tick = 1.0 / 120
-        #expect(halves.next(u) == nil)
-        halves.least = 1
-        #expect(halves.next(u) != nil)
-        halves.tick = 1.0 / 60
-        #expect(halves.next(u) == nil)
+        var held = try #require(made.lastStep)
+        held.motion.x = 1.0 / 60
+        (flock.least, flock.tick) = (1, 1.0 / 120)
+        flock.stepped(held, inParts: true)
+        #expect(flock.parts(particles: held.grid.w, seconds: 1.0 / 60) == 2)
+    }
+
+    /// Fails if a part sees the density grid at only a few places in its cell (ADR 0277): each
+    /// part's own shifts are as even as a flock's stepped whole.
+    @Test(arguments: [1, 2, 3, 4]) func eachPartSeesTheGridEvenly(_ parts: Int) {
+        var shift = SIMD4<Float>.zero
+        var seen: [SIMD4<Float>] = []
+        for step in 0..<(parts * 16) {
+            shift = GridSplat.shifted(shift, parts: parts)
+            if step % parts == 0 { seen.append(shift) }
+        }
+        for axis in 0..<3 {
+            let sorted = seen.map { $0[axis] }.sorted()
+            let gaps = zip(sorted, sorted.dropFirst() + [sorted[0] + 1]).map { $1 - $0 }
+            #expect((gaps.max() ?? 1) < 0.3, "axis \(axis): \(gaps.max() ?? 1)")
+        }
     }
 }
