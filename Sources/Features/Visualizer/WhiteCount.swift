@@ -13,6 +13,9 @@ final class WhiteCount: @unchecked Sendable {
     /// Every how many pixels a side one is counted, and the counters each value is spread over.
     static let stride = 4
     static let slots = 64
+    /// The least seconds from one count to the next: every fourth frame at 120 Hz, every second
+    /// at 60.
+    static let between: Float = 1.0 / 35
     /// The values counted, each `slots` long: the pixels counted, those near white, those the
     /// slow trails light past `trailLit`, and those past `HighlightRoom.bright`.
     static let values = 4

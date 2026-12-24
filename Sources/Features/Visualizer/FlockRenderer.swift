@@ -141,6 +141,8 @@ final class FlockRenderer {
     var trailFlush: Float = 0
     /// When the GPU last counted the occupancy, in `seconds`.
     private var countedAt = -Float.infinity
+    /// When it last counted the drawn light, which no figure needs at a fast display's rate.
+    private var whitesAt = -Float.infinity
     /// The uniforms of the last step, which `readOccupancy` counts with.
     private(set) var lastStep: FlockUniforms? { didSet { splat.finite.steps.keep(self) } }
     let atlas: MTLTexture
@@ -673,7 +675,8 @@ final class FlockRenderer {
             }
         }
         pass("whites", commands) { commands in
-            guard counts else { return }
+            guard counts, !(dt > 0) || seconds - whitesAt >= WhiteCount.between else { return }
+            whitesAt = seconds
             encodeWhites(
                 uniforms, scene: scene, tiled: tiled, accented: accented,
                 size: (width, height), on: commands)
