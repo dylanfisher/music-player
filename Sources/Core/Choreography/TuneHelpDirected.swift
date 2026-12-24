@@ -167,7 +167,7 @@ extension Tune {
         case .chainDetonation:
             "How often, and how hard, a fill, a roll or a breakbeat's run sets off dense pockets of "
                 + "the flock, one a hit: each draws together, bursts unevenly and presses on the "
-                + "next, and the last is the largest. E sets one off by hand; 0 for none."
+                + "next, their number and sizes new each time. E sets one off by hand; 0 for none."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "

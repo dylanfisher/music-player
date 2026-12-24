@@ -55,8 +55,10 @@ import simd
         }
         var seen: [Int: Seen] = [:]
         var order: [Int] = []
-        for frame in begins..<(begins + Int(2.6 * fps)) {
+        // Until the last has emptied: how many there are and how far apart is the chain's own.
+        for frame in begins..<(begins + Int(8 * fps)) {
             try Self.step(made, frame, fps: fps)
+            if !order.isEmpty, order.allSatisfy({ seen[$0]?.left != nil }) { break }
             let pockets = made.detonation.pockets
             let at = try made.readPositions().map { SIMD3($0.x, $0.y, $0.z) }
             func inside(_ one: Seen) -> Int {

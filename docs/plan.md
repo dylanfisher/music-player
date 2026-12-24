@@ -1525,10 +1525,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
      the director uses it.
    - Slices, each judged on a few stills and then live:
      1. **Chain detonation**: dense pockets go off one after another, each blast squeezing the next
-        and setting it off, the last the largest. For fills, rolls and breakbeats, a pocket a hit.
+        and setting it off. For fills, rolls and breakbeats, a pocket a hit.
         The pockets come from the flock's own density, not drawn places. It is a push through the
         body, where the flash is light.
-        Built: 2026-12-23 (ADR 0540), key E, judged on stills of two bodies; unjudged live.
+        Built: 2026-12-23 (ADR 0540), key E. The owner, live: "cool, but i want to make sure its not
+        always the same number of small pulses then big pulse. does it match the music
+        accordingly?". Now each chain draws its number and where its largest falls, a hit's
+        strength sizes its blast, and E follows the drums heard.
      2. **Slam**: the body is thrown at an unseen surface, flattens, throws up an uneven crown and
         peels off. For crashes, single huge hits and stop-start moments. The surface's tilt and
         side are drawn, so it isn't always a floor. Hard Forms (ADR 0514) already gathers particles

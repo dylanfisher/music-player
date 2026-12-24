@@ -3,9 +3,10 @@ import Foundation
 /// A chain of detonations (ADR 0540, plan entry 4u): dense pockets of the flock go off one after
 /// another. Each is drawn together first, then blown apart on a hit; the next pocket is found in
 /// the flock's density near the last as it goes, and gathers under its blast until the next hit.
-/// The last is the largest and leaves the longest hollow. This says when each pocket gathers and
-/// blows, how hard and how large; where they are, the GPU finds (`DensePockets`), and the push
-/// is each particle's own (`DetonationShaders`).
+/// Each chain draws its own course (`Course`): how many, where its largest falls and how far the
+/// others stand below it. This says when each pocket gathers and blows, how hard and how large;
+/// where they are, the GPU finds (`DensePockets`), and the push is each particle's own
+/// (`DetonationShaders`).
 ///
 /// A chain starts on the director's word (`DetonationCue`) or by hand (`fire`), and none starts
 /// while one runs or settles. Values in, values out.
@@ -15,28 +16,27 @@ package struct Detonation {
     package static let most = 8
     package static let places = 16
     /// The pockets of a chain with no known end.
-    static let counts: ClosedRange<Int> = 4...6
+    static let counts: ClosedRange<Int> = 2...most
     /// How long a pocket takes to gather whole, and the least it has gathered when a hit may
     /// blow it, in seconds; a hit sooner is the same blast's.
     static let gatherSeconds: Float = 0.2
     static let leastGather: Float = 0.14
-    /// The pockets' radius in body radii, drawn, and the last's.
+    /// The pockets' radius in body radii as they gather, drawn, and a blast's by its weight.
     static let radii: ClosedRange<Float> = 0.25...0.36
-    static let lastRadius: Float = 0.6
-    /// How fast a blast's push falls, the last's, and how long its hollow holds and closes over,
-    /// each a last's times `lastHold`, in seconds.
-    static let blastSeconds: Float = 0.11
-    static let lastBlastSeconds: Float = 0.19
+    static let blastRadii: ClosedRange<Float> = 0.22...0.62
+    /// How fast a blast's push falls by its weight, and how long its hollow holds and closes
+    /// over, each times up to `longestHold` for the heaviest, in seconds.
+    static let blastSeconds: ClosedRange<Float> = 0.1...0.19
     static let hollowSeconds: Float = 0.35
     static let closeSeconds: Float = 0.7
-    static let lastHold: Float = 2.2
-    /// The beats with no hit after which the last pocket goes off.
-    static let waitBeats: Float = 1
+    static let longestHold: Float = 2.2
+    /// The beats with no hit after which the drums have stopped: a chain with no known end is
+    /// over, as its last blast was the last hit's, and one by hand goes on at its own gaps.
+    static let waitBeats: Float = 1.25
     /// How long after the last blast the flock settles, when no other impact starts.
     static let settleSeconds: Float = 4
-    /// The seconds between blasts fired by hand, drawn from these, and before the last one.
-    static let handGaps: [Float] = [0.17, 0.24, 0.34]
-    static let handLastGap: Float = 0.42
+    /// The beats between blasts fired by hand where no drum is heard, drawn from these.
+    static let handGaps: [Float] = [0.25, 0.5, 0.5, 0.75, 1, 1.5]
     private static let salt: UInt32 = 0x0540_DE70
 
     /// How a pocket acts now, each 0 to 1: drawn together, blown apart, held hollow.
@@ -58,10 +58,40 @@ package struct Detonation {
         /// The force of the step before, for a flock steered by halves.
         package var before = Force()
         var size: Float = 0
+        /// How large it is of the largest a chain may have, 0 to 1, once blown.
+        var weight: Float = 0
         var isLast = false
         /// Seconds since it began to gather, and since it blew, nil before.
         var age: Float = 0
         var since: Float?
+    }
+
+    /// How a chain's blasts stand to one another, drawn anew for each.
+    struct Course: Equatable {
+        /// Where in the chain its largest falls, 0 its first and 1 its last.
+        var crest: Float = 1
+        /// How far either side of it the others are still large, in chain lengths.
+        var width: Float = 0.3
+        /// The weight of those far from it.
+        var least: Float = 0.2
+
+        /// The chance the largest is the last, with a known end, on whose beat it falls, and with
+        /// none; else it falls anywhere.
+        static let lastChance: (known: Float, unknown: Float) = (0.7, 0.35)
+
+        static func draw(_ random: inout SeededRandom, hasEnd: Bool) -> Course {
+            let isLast = random.next() < (hasEnd ? lastChance.known : lastChance.unknown)
+            let place = random.next()
+            return Course(
+                crest: isLast ? 1 : place, width: 0.12 + 0.6 * random.next(),
+                least: 0.05 + 0.6 * random.next())
+        }
+
+        /// The weight at `place`, 0 to 1, in the chain.
+        func weight(_ place: Float) -> Float {
+            let off = (place - crest) / width
+            return least + (1 - least) * exp(-off * off)
+        }
     }
 
     /// A pocket to find in the density this step.
@@ -98,11 +128,15 @@ package struct Detonation {
     private var count: Int?
     private(set) var isRunning = false
     private var sinceHit: Float = 0
+    /// Since a drum was heard, whether or not a chain runs, and since the chain began.
+    private var sinceDrum = Float.infinity
+    private var sinceStart: Float = 0
+    private(set) var course = Course()
     /// The lever, at most 1.
     private var strength: Float = 1
     private var sinceLast = Float.infinity
-    /// The gaps still to come of a chain by hand, the next last.
-    private var gaps: [Float] = []
+    /// The beats a chain by hand waits for its next blast where no drum is heard.
+    private var gap: Float = 0
     private var isByHand = false
     private var asked = false
 
@@ -120,26 +154,27 @@ package struct Detonation {
         guard !isBusy else { return }
         chains &+= 1
         random = SeededRandom(seed: seed ^ Self.salt ^ (chains &* 0x9E37_79B9))
-        let span = Float(Self.counts.count)
-        let drawn = Self.counts.lowerBound + Int(random.next() * span)
+        let drawn = Self.counts.lowerBound + Int(random.next() * Float(Self.counts.count))
         count = hasEnd ? nil : drawn
+        course = Course.draw(&random, hasEnd: hasEnd)
+        gap = Self.handGaps[0]
         (isRunning, begun, earlier, isByHand) = (true, 0, [], false)
-        sinceHit = 0
+        (sinceHit, sinceStart) = (0, 0)
         gather()
     }
 
     /// Lets the chain go, its next pocket unblown: for a burst.
     mutating func letGo() {
         guard isRunning else { return }
-        (isRunning, sinceLast, gaps) = (false, 0, [])
+        (isRunning, sinceLast) = (false, 0)
     }
 
     /// Steps `dt` at Chain Detonation `lever`: `starts` starts a chain, whose end is known if
-    /// `hasEnd`; a `hit` of 0 to 1 blows the pocket gathered, and `ends` or a wait of
-    /// `waitBeats` the last.
+    /// `hasEnd`, `left` seconds on; a `hit` of 0 to 1 blows the pocket gathered, and `ends` the
+    /// last. By hand the drums' hits blow them too, or `handGaps` where none is heard.
     package mutating func step(
-        starts: Bool = false, hasEnd: Bool = false, hit: Float, ends: Bool = false, seed: UInt32,
-        beat: Float, lever: Float, dt: Float
+        starts: Bool = false, hasEnd: Bool = false, hit: Float, ends: Bool = false,
+        left: Float? = nil, seed: UInt32, beat: Float, lever: Float, dt: Float
     ) {
         guard lever > 0 else {
             if frame != Frame() || isRunning || asked { self = Self() }
@@ -149,6 +184,7 @@ package struct Detonation {
         frame.find = nil
         strength = min(lever, 1)
         sinceLast += dt
+        sinceDrum = hit > 0 ? 0 : sinceDrum + dt
         for index in frame.pockets.indices { advance(index, dt) }
         let runs = isRunning
         frame.pockets.removeAll {
@@ -160,27 +196,32 @@ package struct Detonation {
             if !isBusy {
                 begin(seed: seed, hasEnd: false)
                 isByHand = true
-                gaps = (0..<(count ?? Self.counts.upperBound)).map { _ in
-                    Self.handGaps[Int(random.next() * Float(Self.handGaps.count))]
-                }
-                gaps[0] = Self.handLastGap
             }
         }
         if isRunning {
             sinceHit += dt
-            var (hit, ends) = (hit, ends)
-            if isByHand {
-                hit = gaps.last.map { sinceHit >= $0 } == true ? 1 : 0
-            } else if sinceHit >= Self.waitBeats * max(beat, 0.25) {
-                ends = true
+            sinceStart += dt
+            let beat = max(beat, 0.25)
+            var hit = hit
+            if sinceDrum >= Self.waitBeats * beat, count != nil {
+                if isByHand {
+                    hit = sinceHit >= gap * beat ? 0.55 + 0.45 * random.next() : 0
+                } else {
+                    letGo()
+                }
             }
-            if let last = frame.pockets.last, last.since == nil,
+            if isRunning, let last = frame.pockets.last, last.since == nil,
                 last.age >= Self.leastGather, hit > 0 || ends
             {
                 let isLast = ends || count.map { begun >= $0 } == true
                 // The most there may be, with an end to come: the last waits for it.
                 if isLast || begun < Self.most {
-                    blow(max(hit, isLast ? 0.8 : 0) * strength, last: isLast)
+                    let place =
+                        isLast
+                        ? 1
+                        : count.map { Float(begun - 1) / Float(max($0 - 1, 1)) }
+                            ?? sinceStart / max(sinceStart + (left ?? 0), 1e-3)
+                    blow(ends ? max(hit, 0.8) : hit, weight: course.weight(place), last: isLast)
                 }
             }
         }
@@ -205,16 +246,19 @@ package struct Detonation {
         begun += 1
     }
 
-    /// Blows the pocket gathered, and starts the next unless it is the `last`.
-    private mutating func blow(_ size: Float, last isLast: Bool) {
+    /// Blows the pocket gathered on a `hit`, at its `weight` in the chain, and starts the next
+    /// unless it is the `last`.
+    private mutating func blow(_ hit: Float, weight: Float, last isLast: Bool) {
         let index = frame.pockets.count - 1
-        frame.pockets[index].size = size
+        let weight = weight * (0.5 + 0.5 * hit)
+        frame.pockets[index].size = hit * (0.7 + 0.3 * weight) * strength
+        frame.pockets[index].weight = weight
+        frame.pockets[index].radius = Self.at(weight, Self.blastRadii)
         frame.pockets[index].since = 0
         frame.pockets[index].isLast = isLast
-        if isLast { frame.pockets[index].radius = Self.lastRadius }
         frame.pockets[index].force = Self.force(frame.pockets[index])
         sinceHit = 0
-        if !gaps.isEmpty { gaps.removeLast() }
+        gap = Self.handGaps[Int(random.next() * Float(Self.handGaps.count))]
         if isLast {
             (isRunning, sinceLast) = (false, 0)
         } else {
@@ -239,10 +283,14 @@ package struct Detonation {
         frame.pockets[index] = pocket
     }
 
+    private static func at(_ share: Float, _ range: ClosedRange<Float>) -> Float {
+        range.lowerBound + (range.upperBound - range.lowerBound) * share
+    }
+
     private static func force(_ pocket: Pocket) -> Force {
         let since = pocket.since ?? 0
-        let blast = exp(-since / (pocket.isLast ? lastBlastSeconds : blastSeconds))
-        let holds = pocket.isLast ? lastHold : 1
+        let blast = exp(-since / at(pocket.weight, blastSeconds))
+        let holds = 1 + (longestHold - 1) * pocket.weight
         let open = TrackCharacter.smooth(since, 0...0.08)
         let closes = TrackCharacter.smooth(
             since, (hollowSeconds * holds)...((hollowSeconds + closeSeconds) * holds))

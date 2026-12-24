@@ -42,6 +42,8 @@ struct DetonationCue {
         var starts = false
         var hasEnd = false
         var ends = false
+        /// The seconds to its known end.
+        var left: Float?
     }
 
     private var ages: [Float] = []
@@ -49,6 +51,8 @@ struct DetonationCue {
     private var random = SeededRandom(seed: 1)
     private var seed: UInt32?
     private var end: Double?
+    /// The seconds from the running chain's start to it.
+    private var length: Double = 0
     /// The last fill or roll drawn for, by its start, and whether it is a chain.
     private var drawn: (start: Double, isChain: Bool)?
 
@@ -77,15 +81,16 @@ struct DetonationCue {
         ages.removeAll { $0 > Self.runBeats * moment.beat }
         let size = Self.hit(moment.drums)
         if size > 0, ages.last.map({ $0 >= Self.againSeconds }) ?? true {
-            call.hit = 0.5 + 0.5 * size
+            call.hit = 0.35 + 0.65 * size
             ages.append(0)
         }
         if isRunning {
             if let end {
-                // A seek back leaves the end far off, so the wait for a hit ends the chain.
-                call.ends = moment.position.map { $0 >= end } ?? true
-                // The last pocket has time to gather before the end.
                 let left = moment.position.map { end - $0 } ?? 0
+                // Over at its end, or where a seek back leaves the end further than a chain runs.
+                call.ends = left <= 0 || left > length + 1
+                call.left = Float(max(left, 0))
+                // The last pocket has time to gather before the end.
                 if left < Double(Detonation.gatherSeconds) { call.hit = 0 }
             }
             return call
@@ -102,6 +107,8 @@ struct DetonationCue {
             // A fill nearly over has no room for a chain.
             if drawn?.isChain == true, fill.end - position >= Double(moment.beat) {
                 (call.starts, call.hasEnd, end) = (true, true, fill.end)
+                length = fill.end - position
+                call.left = Float(length)
             }
         } else if rest <= 0,
             ages.count >= (moment.isBreakbeat ? Self.breakbeatHits : Self.runHits)
@@ -179,7 +186,7 @@ extension Director {
         let share = max(answerBudget.share(.tomClap), answerBudget.share(.snare))
         detonation.step(
             starts: call.starts, hasEnd: call.hasEnd, hit: call.hit * share, ends: call.ends,
-            seed: trackSeed, beat: beat, lever: lever, dt: dt)
+            left: call.left, seed: trackSeed, beat: beat, lever: lever, dt: dt)
         direction.detonation = detonation.frame
         guard detonation.frame.amount > 0 else { return }
         let open = 1 - Detonation.held * detonation.frame.amount
