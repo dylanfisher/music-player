@@ -68,6 +68,9 @@ import Testing
         (base[.swellStir], base[.wobbleRock]) = (0, 0)
         // And what hits leave in the shape (ADR 0551).
         base[.shapeMemory] = 0
+        // Nor strands that follow a line and looks that assemble (ADR 0553, 0554); the
+        // hash is with Long Blend at 0 and with a section's turn answered (ADR 0553).
+        (base[.lineStrands], base[.lookBlend]) = (0, 0)
         var director = Director()
         director.startTrack(nil, seed: 3)
         director.useMap(map)
@@ -97,7 +100,7 @@ import Testing
                 }
             }
         }
-        #expect(String(print, radix: 16) == "62daf5d9f6972ac0")
+        #expect(String(print, radix: 16) == "1c0b5e78008a46b3")
     }
 
     /// The most of `value` from the return to `beats` after it.

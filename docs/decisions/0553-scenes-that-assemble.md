@@ -35,8 +35,8 @@ this is as before.
 **Where the music turns and the scene stays, one thing answers** (`SceneShift`): the light, the color,
 the density or the depth of focus, sized by how far the map's intensity turned into the new section.
 Which one is drawn by the track's leanings, never twice running, with a second under it on a large
-turn. It comes in over 1.2 to 3 s and ebbs over the bars after. Turn Answer is its lever, and at 0
-nothing answers.
+turn. It comes in over 1.2 to 3 s and ebbs over the bars after. Turn Answer is its lever, read without
+the answers' budget (ADR 0482), which left about a tenth of it on Untitled60; at 0 nothing answers.
 
 ## Alternatives considered
 

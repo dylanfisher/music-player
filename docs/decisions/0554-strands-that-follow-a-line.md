@@ -43,3 +43,4 @@ branch out and the picture is the old one.
 
 - Strands bunch and open where the wave turns; its height is kept under where two would meet.
 - A look with no strands of its own shows nothing of it but the likelier draw of one that has.
+- While a line leads on such a look a step costs about 0.3 ms more at 2M on `mbp2021`, 5.44 to 5.76.

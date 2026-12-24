@@ -74,8 +74,9 @@ extension Tune {
                 + "ones late, and a part with no beat lets the pulse go. It needs the track's map."
         case .turnAnswer:
             "Where the drums, bass or voice drop out or come back inside a part, the flock "
-                + "loosens, dims and drifts while they are gone and swells a little on the bar "
-                + "they return. It needs the track's map. 0 leaves these turns unanswered."
+                + "loosens, dims and drifts, then swells a little as they return. Where a section "
+                + "turns and the scene stays, the light, the color, the density or the focus "
+                + "answers. It needs the track's map; 0 leaves these turns unanswered."
         case .tomClapAnswer:
             "Each tom throws a piece of the body, turning with its pitch, so a tom run rolls "
                 + "round. A clap flicks light across the body's edge in place of the snare's."

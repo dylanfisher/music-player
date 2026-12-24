@@ -206,7 +206,7 @@ extension Director {
                 depth: FocalShell.depth(
                     of: direction.look.shape, sharp: looks.band.visits.reach),
                 beats: clock.beats, phraseAt: phraseAt, beat: clock.beatSeconds, dt: dt))
-        direction.focal = synthSwell.sharpened(focal)
+        direction.focal = sceneShift.deepened(synthSwell.sharpened(focal))
         return direction
     }
 }

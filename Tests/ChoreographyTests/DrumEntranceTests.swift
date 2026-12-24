@@ -184,12 +184,15 @@ import Testing
         (base[.swellStir], base[.wobbleRock]) = (0, 0)
         // And what hits leave in the shape (ADR 0551).
         base[.shapeMemory] = 0
+        // Nor are strands that follow a line and looks that assemble (ADR 0553, 0554); the
+        // hash is with Long Blend at 0 and with a section's turn answered (ADR 0553).
+        (base[.lineStrands], base[.lookBlend]) = (0, 0)
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {
                 print = (print ^ UInt64(byte)) &* 0x100_0000_01b3
             }
         }
-        #expect(String(print, radix: 16) == "8680c84d6ffd27a9")
+        #expect(String(print, radix: 16) == "79d0440c77ec3b6d")
     }
 }

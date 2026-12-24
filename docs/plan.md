@@ -2156,7 +2156,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
         its own, so the more often a track rises the less each rise counts. Compare the events
         before and after on the noted maps. Untitled59 should stay about as it is.
 4ae. **Scenes that grow into each other, and strands that sing** (round 15's notes, on "Untitled60").
-   The quick part is built (ADR 0552). Leans, none a rule.
+   The quick part is built (ADR 0552). **A to C built 2026-12-23** (ADRs 0553 and 0554), unseen live.
+   B is today's mingle, tuned: a section's look mingles in like a burst's, the camera starts no turn
+   meanwhile, and the dense places and whole strands go first. A's finding: nothing moved one strand
+   by the line, only the swell over all of them at once. Weak: the line shows most on columns and
+   little on rings seen whole; a drop still flings the body as a change starts. Leans, none a rule.
    - **A. Strands that follow a line.** Find what moved the strands at 2:05 (the rings look, by the
      timbre or the melody), and let it show more: looks with dense strands and columns come likelier
      where one synth line leads, and its pitch and swell move the strands harder there, each strand

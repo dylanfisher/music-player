@@ -148,7 +148,7 @@ package struct Director {
     /// Each eased toward its target: the hue jumps added up, the spin's and flow's signs, the
     /// spread a phrase added, and a clump's loosening.
     var hueJump = Eased(0)
-    var paced = Paced()
+    var paced = Paced(), sceneShift = SceneShift()
     var spin = Eased(1)
     var flow = Eased(1)
     var spreadShift = Eased(0)

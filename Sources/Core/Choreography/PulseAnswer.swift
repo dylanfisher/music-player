@@ -150,6 +150,7 @@ extension Director {
             to: &direction, light: heardSnare.verbs.crashLight, build: leadIn.build.value)
         stepMoments(&direction, at: position, base: base, beat: clock.beatSeconds)
         stepTurns(&direction, at: position, base, dt)
+        stepSceneShift(&direction, at: position, base, dt)
         stepEntrances(&direction, at: position, base, dt)
         stepBreaks(&direction, features, at: position, base, dt)
         stepEdgeHold(&direction, at: position, base, dt)
