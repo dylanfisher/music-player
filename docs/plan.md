@@ -2048,6 +2048,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
      through it, with no turn started by the change. Judge a change on a strip against today's mingle.
    - **C. A big shift shown another way.** Where the music turns and the scene stays, the light, the
      color, the density or the depth answers, sized by the turn, as the light did at 3:34.
+   - **D. Strands and columns that walk with the synth** (2026-12-24, the owner asked whether A had
+     encouraged it; it is too faint). At Untitled60 2:05 the dense columns stepped and rearranged to
+     the line, and kept on as they turned into the next shape. Make that plain to see on a dense body
+     of strands or columns: whole strands change place, a few at a time, each by its own share, on the
+     line's notes and swells, more on a line that leads, and on through a change of look. Moved by
+     forces only, never the body as one. A leaning, not a rule. Judge it in motion.
 4af. **Loud and fierce is not quiet** (round 16's notes, on Perc's "Tension" and "Can't Buy Love").
    The map's intensity mixes the level, the low bands and the onsets (`IntensityMix`), and a loud part
    short of one reads as a quiet one. "Tension"'s drum solo loses its bass (low 0.36 against a loudest
@@ -2943,7 +2949,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
     By 2026-12-24 4ah, 4af, 4ag, 4ac's H, 4x's slices 2 to 4 and 4u but for its flyby and its
     vortex ring are built, and 4ad's A was tried and dropped (`spike/lasting-current`). 4ab's A
     comes before 4ad's B, since a performance pass is rewriting the force and grid code that B
-    changes; then B, the flyby again, the rest of 4w, and on as above.
+    changes; then B, 4ae's D, the flyby again, the rest of 4w, and on as above.
     4x's slice 1 goes with 4w's drops. The cursor orb and live keys are skipped for now, and the recorder, the bust, notes and
     stems wait until after landing. When all is done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
