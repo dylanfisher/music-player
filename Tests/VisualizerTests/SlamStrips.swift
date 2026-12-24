@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
+import simd
 
 @testable import Analysis
 @testable import Choreography
@@ -12,7 +13,8 @@ import Testing
 /// and a formation held, one fired by hand after 10 s, 2M particles, seen by a camera that stands:
 /// `slam-<body>-<seed>.png`, and the same frames without it, `...-none.png`, which `_NONE=0` leaves
 /// out. `_BODIES` and `_SEEDS` name others, `_EVERY` spaces the frames and `_LAST` ends them, and
-/// `_DISTANCE` moves the camera. `_COST=1` times a step at 2M with and without one instead. Measures
+/// `_DISTANCE` moves the camera. `_KINDS` names what is fired in its place (`Kind`): the slam or a
+/// comet on a part of the body (ADR 0563). `_COST=1` times a step at 2M with and without one instead. Measures
 /// only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_SLAM"] != nil),
@@ -22,6 +24,9 @@ struct SlamStrips {
     static func value(_ name: String) -> String? { environment["VISUALIZER_SLAM_\(name)"] }
     static func list(_ name: String, _ usual: String) -> [String] {
         (value(name) ?? usual).split(separator: ",").map(String.init)
+    }
+    enum Kind: String {
+        case slam, slamPart, comet, cometPart
     }
     static let fps = 60.0
     static let (width, height) = (1280, 720)
@@ -36,48 +41,74 @@ struct SlamStrips {
         let every = Self.value("EVERY").flatMap(Int.init) ?? 9
         let last = Self.value("LAST").flatMap(Int.init) ?? 216
         for seed in Self.list("SEEDS", "7").compactMap({ UInt32($0) }) {
-            for fires in Self.value("NONE") == "0" ? [true] : [true, false] {
-                var tuning = TuningValues()
-                for held in [Tune.macroEvents, .fieldTakeovers, .cannon, .ikebana, .directorComet] {
-                    tuning[held] = 0
-                }
-                tuning[.formation] = Double(
-                    try #require(Formation.allCases.firstIndex { $0.rawValue == body }))
-                let render = try CorpusRender(
-                    particles: 2_000_000,
-                    track: VisualizedTrack(title: "Hard", artist: "Test", genre: "Techno"),
-                    seed: seed, map: nil, width: Self.width, height: Self.height, tuning: tuning)
-                let made = render.renderer
-                made.pinnedPose = ChainStrips.pose(
-                    at: Self.value("DISTANCE").flatMap(Float.init) ?? 3, from: .zero)
-                var stills: [(CGImage, String)] = []
-                func isHeld(_ frame: Int) -> Bool {
-                    let since = frame - Self.fires
-                    return since >= -1 && since <= last && (since + 1) % every == 0
-                }
-                _ = try render.run(
-                    features: (0...(Self.fires + last)).map {
-                        DirectorTests.hard(Double($0) / Self.fps)
-                    },
-                    framesPerSecond: Self.fps, last: Self.fires + last + 1, draws: isHeld,
-                    holds: isHeld,
-                    onHeld: { frame, _ in
-                        let image = try StillImage.image(
-                            try render.pixels(), width: Self.width, height: Self.height)
-                        let label = String(
-                            format: "slam %@ %d %+d ms %.2f", body, seed,
-                            (frame - Self.fires) * 1000 / 60, made.director.impacts.amount)
-                        stills.append((image, label))
-                    },
-                    onStep: { frame, _ in
-                        guard fires, frame == Self.fires - 1 else { return }
-                        made.fire(.slam)
-                    })
-                try DetonationStrips.write(
-                    stills,
-                    to: out.appendingPathComponent(
-                        "slam-\(body)-\(seed)\(fires ? "" : "-none").png"))
+            for kind in Self.list("KINDS", "slam").compactMap(Kind.init) {
+                try Self.draw(kind, body, seed, every: every, last: last, to: out)
             }
+        }
+    }
+
+    static func fire(_ kind: Kind, _ made: FlockRenderer, seed: UInt32) {
+        var random = SeededRandom(seed: seed)
+        let angle = 2 * Float.pi * random.next()
+        let place = 0.6 * SIMD3(cos(angle), sin(angle), 0.2)
+        switch kind {
+        case .slam: made.fire(.slam)
+        case .slamPart:
+            made.director.impacts.slam(
+                0.5, aside: ImpactPicks.Aside(place: place, span: 0.45), seed: seed)
+        case .comet: made.fire(.comet)
+        case .cometPart:
+            var aside = CometAside()
+            (aside.place, aside.width) = (place, 0.75)
+            aside.way = simd_normalize(SIMD3(-sin(angle), cos(angle), 0.4))
+            made.events.startComet(size: 0.95, aside: aside)
+        }
+    }
+
+    static func draw(
+        _ kind: Kind, _ body: String, _ seed: UInt32, every: Int, last: Int, to out: URL
+    ) throws {
+        for fires in Self.value("NONE") == "0" ? [true] : [true, false] {
+            var tuning = TuningValues()
+            for held in [Tune.macroEvents, .fieldTakeovers, .cannon, .ikebana, .directorComet] {
+                tuning[held] = 0
+            }
+            tuning[.formation] = Double(
+                try #require(Formation.allCases.firstIndex { $0.rawValue == body }))
+            let render = try CorpusRender(
+                particles: 2_000_000,
+                track: VisualizedTrack(title: "Hard", artist: "Test", genre: "Techno"),
+                seed: seed, map: nil, width: Self.width, height: Self.height, tuning: tuning)
+            let made = render.renderer
+            made.pinnedPose = ChainStrips.pose(
+                at: Self.value("DISTANCE").flatMap(Float.init) ?? 3, from: .zero)
+            var stills: [(CGImage, String)] = []
+            func isHeld(_ frame: Int) -> Bool {
+                let since = frame - Self.fires
+                return since >= -1 && since <= last && (since + 1) % every == 0
+            }
+            _ = try render.run(
+                features: (0...(Self.fires + last)).map {
+                    DirectorTests.hard(Double($0) / Self.fps)
+                },
+                framesPerSecond: Self.fps, last: Self.fires + last + 1, draws: isHeld,
+                holds: isHeld,
+                onHeld: { frame, _ in
+                    let image = try StillImage.image(
+                        try render.pixels(), width: Self.width, height: Self.height)
+                    let label = String(
+                        format: "%@ %@ %d %+d ms %.2f", kind.rawValue, body, seed,
+                        (frame - Self.fires) * 1000 / 60, made.director.impacts.amount)
+                    stills.append((image, label))
+                },
+                onStep: { frame, _ in
+                    guard fires, frame == Self.fires - 1 else { return }
+                    Self.fire(kind, made, seed: seed)
+                })
+            try DetonationStrips.write(
+                stills,
+                to: out.appendingPathComponent(
+                    "\(kind.rawValue)-\(body)-\(seed)\(fires ? "" : "-none").png"))
         }
     }
 

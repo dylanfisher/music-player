@@ -515,7 +515,7 @@ import Testing
     }
 
     /// With the map, hard music's comets land on the first phrase of a section, and on few
-    /// of them.
+    /// of them, where the levers of the impacts picked beside them are at 0 (ADR 0563).
     @Test func cometsLandOnTheFirstPhraseOfASection() {
         let map = Self.map(
             duration: 240,
@@ -524,7 +524,9 @@ import Testing
                 Part(start: 100, kind: .main, intensity: 0.92),
                 Part(start: 180, kind: .main, intensity: 0.95),
             ])
-        let run = Self.run(seconds: 240, map: map, source: DirectorTests.hard)
+        var base = TuningValues()
+        (base[.slam], base[.chainDetonation]) = (0, 0)
+        let run = Self.run(seconds: 240, map: map, base: base, source: DirectorTests.hard)
         let comets = run.frames.filter { $0.direction.comet > 0 }.map(\.time)
         let phrase = 16 * Self.beat
         #expect(!comets.isEmpty)

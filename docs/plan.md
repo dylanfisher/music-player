@@ -1560,6 +1560,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
         phrase's downbeat and on a surge becomes a pick from the impacts, never the same twice
         running. Each track draws two or three that suit it (rule 15). They start small and off to
         a side, and the full size is kept for the peak. The snare barrage keeps its comets.
+        Built: 2026-12-24 (ADR 0563), unseen live, with runs, by weights and a charge in place of
+        "never the same twice running" and "two or three" a track.
    - **Runs of them, not only single ones** (the owner, 2026-12-23, "The wipe" 6:39, round 13): a
      sequence of big hits "could be done more, in conjunction with the new big push features ...
      especially to break up the particle mass, change scenes, push small masses on the sides".

@@ -1,22 +1,29 @@
 import Analysis
 import Foundation
 
-/// The big impacts that aren't a comet, a burst or a chain (plan entry 4u): the slam (ADR 0562).
-/// None starts until the last has settled. The director starts one now and then
-/// (`Director.stepImpacts`), at moments the map foretells (`ImpactMoments`) or where the music stops
-/// and starts again; a key starts one by hand. The later impacts, picking among them, the comet and
-/// the chain, and runs of them go here (plan entry 4u, slice 7). Values in, values out.
+/// The big impacts beside the bursts (plan entry 4u): when one may start, and those with no home of
+/// their own, the slam (ADR 0562). The director answers a phrase's or a surge's comet, the moments
+/// the map foretells (`ImpactMoments`), a stop and start heard live, and now and then a strong beat
+/// of an intense part, each with a pick among them (`ImpactPicks`, ADR 0563). None starts over
+/// another. A key starts one by hand. Values in, values out.
 package struct Impacts {
     /// How long after one the flock settles before another impact.
     static let settleSeconds: Float = 4
-    /// The seconds from one the director starts to its next, drawn.
+    /// The seconds from one at a moment of its own to the next such, drawn.
     static let rests: ClosedRange<Float> = 28...80
+    /// The bars after a comet or an impact before a loose flock may take another.
+    static let runBars: Float = 1
     private static let salt: UInt32 = 0x0562_51A3
 
     package private(set) var slam = Slam()
-    private var sinceLast = Float.infinity
+    private(set) var sinceLast = Float.infinity
     private var rest: Float = 0
     private var isAsked = false
+    /// Which one, how large and where, and what charges a run of them.
+    var picks = ImpactPicks()
+    /// Why the director threw a comet this step that a pick may answer: a phrase or a surge.
+    var asks: String?
+    private var beat: Int?
     private var count: UInt32 = 0
     /// Where the map has one, laid with the plan, and how far the position has read them.
     var moments: [ImpactMoments.Moment] = []
@@ -34,6 +41,17 @@ package struct Impacts {
     /// Asks for one by hand, which starts at the next step unless one runs.
     package mutating func fire() { isAsked = true }
 
+    /// Throws the body, or a part of it, at an unseen surface.
+    mutating func slam(_ size: Float, aside: ImpactPicks.Aside?, seed: UInt32) {
+        start(size, aside: aside, seed: seed)
+    }
+
+    /// Whether the clock's `count` began a beat this step.
+    mutating func beganBeat(_ count: Int) -> Bool {
+        defer { beat = count }
+        return beat.map { $0 != count } ?? false
+    }
+
     /// Lets go of the one running, eased.
     mutating func letGo() { slam.letGo() }
 
@@ -41,14 +59,15 @@ package struct Impacts {
     mutating func startTrack() {
         letGo()
         (moments, position, rest, stopStart) = ([], nil, 0, StopStart())
+        (asks, beat) = (nil, nil)
     }
 
-    private mutating func start(_ size: Float, seed: UInt32) {
+    private mutating func start(
+        _ size: Float, aside: ImpactPicks.Aside? = nil, seed: UInt32
+    ) {
         count &+= 1
         var random = SeededRandom(seed: seed ^ Self.salt ^ (count &* 0x9E37_79B9))
-        rest = Self.rests.lowerBound
-        rest += (Self.rests.upperBound - Self.rests.lowerBound) * random.next()
-        slam.start(size, random: &random)
+        slam.start(size, aside: aside, random: &random)
     }
 
     /// What a step reads of the music.
@@ -67,8 +86,15 @@ package struct Impacts {
         var toDrop: Float
     }
 
-    /// Starts one where the music has a moment for it, by its chance, and returns it for the log.
-    mutating func hear(_ reading: Reading, slam: Float, seed: UInt32, dt: Float) -> String? {
+    /// A moment the music has for one, how much of one hard hit it is and its own size.
+    struct Heard {
+        var why: String
+        var sharp: Float
+        var size: Float
+    }
+
+    /// The moment the music has now, by its chance times `lever`, nil for none.
+    mutating func hear(_ reading: Reading, lever: Float, seed: UInt32, dt: Float) -> Heard? {
         guard dt > 0 else { return nil }
         rest = max(rest - dt, 0)
         let restarts = stopStart.step(reading, dt: dt)
@@ -79,20 +105,27 @@ package struct Impacts {
             && reading.toDrop > Self.settleSeconds
         if let from, let to = reading.position, to > from, to - from < 1 {
             for moment in moments where from < moment.starts && moment.starts <= to {
-                guard free, moment.draw(seed) < moment.chance * min(slam, 1) else { continue }
-                start(moment.size, seed: seed)
-                return "slam: \(moment.why.rawValue)"
+                guard free, moment.draw(seed) < moment.chance * lever else { continue }
+                rests(seed)
+                return Heard(why: moment.why.rawValue, sharp: moment.why.sharp, size: moment.size)
             }
         }
         guard let size = restarts, free else { return nil }
         var random = SeededRandom(seed: seed ^ ~Self.salt ^ (count &* 0x85EB_CA6B))
-        guard random.next() < StopStart.chance * min(slam, 1) else {
+        guard random.next() < StopStart.chance * lever else {
             // The next stop draws anew.
             count &+= 1
             return nil
         }
-        start(size, seed: seed)
-        return "slam: the music starts again"
+        rests(seed)
+        return Heard(why: "the music starts again", sharp: 0.7, size: size)
+    }
+
+    private mutating func rests(_ seed: UInt32) {
+        count &+= 1
+        var random = SeededRandom(seed: ~seed ^ Self.salt ^ (count &* 0x9E37_79B9))
+        rest = Self.rests.lowerBound
+        rest += (Self.rests.upperBound - Self.rests.lowerBound) * random.next()
     }
 
     /// Steps what runs by `dt`, at the lever's `slam`, first starting one asked for by hand.
@@ -146,6 +179,9 @@ enum ImpactMoments {
         case stop = "a stop ends"
         case hit = "the hardest hit"
         case crash = "a crash opens the part"
+
+        /// How much of one hard hit it is.
+        var sharp: Float { self == .hit ? 1 : 0.7 }
     }
 
     struct Moment: Equatable {
@@ -231,37 +267,25 @@ extension Director {
 
     /// Steps the big impacts (`Impacts`) on `direction` at the map's `position`, nil with none,
     /// before the chain of detonations, which waits for them. A burst, a takeover or a barrage lets
-    /// one go; a phrase's comet waits it out; the drums' other answers give way by it. No camera
-    /// move.
+    /// one go; a comet waits it out; the drums' other answers give way by it. No camera move.
     @inline(never) mutating func stepImpacts(
         _ direction: inout Direction, _ features: LiveFeatures, _ live: LiveFeatures,
         at position: Double?, _ base: TuningValues, _ dt: Float
     ) {
         let slam = base.float(.slam)
-        guard slam > 0 || impacts.isRunning else { return }
+        // Without the others a comet is what it was before there was a pick.
+        let picks = slam > 0 || base.float(.chainDetonation) > 0
+        let asks = impacts.asks
+        impacts.asks = nil
+        guard picks || impacts.isRunning else { return }
         if direction.burst > 0 || heldShare(direction) > 0.5 || heardSnare.barrage.isRunning {
             impacts.letGo()
         }
-        let clear = Detonation.clearBars * Float(Self.barBeats) * clock.beatSeconds
-        let isSettled =
-            !detonation.isBusy && dropMoves.acts.frame.amount == 0
-            && direction.comet == 0
-        let started = impacts.hear(
-            Impacts.Reading(
-                position: position, level: live.isTapped ? live.level : 0,
-                loudest: plan?.loudest ?? 0,
-                isHit: live.onsets.max() > 0.5
-                    || DetonationCue.hit(live.isTapped ? live.drums : .none) > 0,
-                free: isSettled && hasFreeFlock(direction, clear: clear),
-                isHard: shown.calm < LookDirector.calmLooks
-                    && max(leadIn.build.value, build.value) < 0.3
-                    && answerBudget.quiet.hold < QuietBuild.bars,
-                toDrop: secondsToDrop(position)), slam: slam, seed: trackSeed, dt: dt)
-        if let started { note(started) }
         if impacts.isRunning, direction.comet > 0 {
             direction.comet = 0
             note("comet held back by the slam")
         }
+        if picks { pickImpact(&direction, live, asks: asks, at: position, base, dt) }
         impacts.step(slam: slam, seed: trackSeed, dt: dt)
         direction.slam = impacts.slam.frame
         guard impacts.isRunning else { return }
@@ -270,5 +294,67 @@ extension Director {
         direction.kick *= open
         direction.snareTwist *= open
         direction.shock *= open
+    }
+
+    /// Answers a comet asked for, a moment of the music's or a beat of a charged flock with a pick
+    /// (`ImpactPicks`).
+    @inline(never) private mutating func pickImpact(
+        _ direction: inout Direction, _ live: LiveFeatures, asks: String?,
+        at position: Double?, _ base: TuningValues, _ dt: Float
+    ) {
+        let bar = Float(Self.barBeats) * clock.beatSeconds
+        let clear = Detonation.clearBars * bar
+        let isHit =
+            live.onsets.max() > 0.5
+            || DetonationCue.hit(live.isTapped ? live.drums : .none) > 0
+        let isHard =
+            shown.calm < LookDirector.calmLooks && max(leadIn.build.value, build.value) < 0.3
+            && answerBudget.quiet.hold < QuietBuild.bars
+        let toDrop = secondsToDrop(position)
+        let isBarrage = heardSnare.barrage.isRunning
+        impacts.picks.start(seed: trackSeed)
+        impacts.picks.step(
+            intense: isHard && !isIdle && !isBarrage && toDrop > 2 * bar
+                ? impactDrive(at: position) : 0, bar: bar, dt: dt)
+        if isBarrage { impacts.picks.spend(dt / bar) }
+        if direction.burst > 0 { impacts.picks.spend(0.5) }
+        let settled = !detonation.isRunning && dropMoves.acts.frame.amount == 0
+        let isFree =
+            settled && !detonation.isBusy && direction.comet == 0
+            && hasFreeFlock(direction, clear: clear)
+        let heard = impacts.hear(
+            Impacts.Reading(
+                position: position, level: live.isTapped ? live.level : 0,
+                loudest: plan?.loudest ?? 0, isHit: isHit, free: isFree, isHard: isHard,
+                toDrop: toDrop),
+            lever: min(max(base.float(.slam), base.float(.chainDetonation)), 1), seed: trackSeed,
+            dt: dt)
+        let began = impacts.beganBeat(clock.beats)
+        if let asks, direction.comet > 0, !isBarrage {
+            var moment = impactMoment(direction, at: position, sharp: 0.4, base)
+            // Where another has the flock, a comet still crosses it.
+            if !isHard || !settled || direction.burst > 0 || heldShare(direction) >= 0.2 {
+                (moment.open[.slam], moment.open[.chain]) = (0, 0)
+            }
+            if let call = impacts.picks.pick(moment) { run(call, why: asks, into: &direction) }
+        } else if let heard {
+            var moment = impactMoment(direction, at: position, sharp: heard.sharp, base)
+            moment.least = heard.size * max(0.6 + 0.4 * impacts.picks.grown, heard.sharp)
+            if let call = impacts.picks.pick(moment) {
+                run(call, why: heard.why, into: &direction)
+            }
+        } else if began, isHard, settled, direction.comet == 0, !impacts.isRunning,
+            toDrop > Impacts.settleSeconds, impacts.sinceLast >= Impacts.runBars * bar,
+            sinceComet >= Impacts.runBars * bar, sinceBurst >= clear,
+            hasFreeFlock(direction, clear: 0),
+            impacts.picks.strikes(isBar: clock.beats % Self.barBeats == 0)
+        {
+            let moment = impactMoment(direction, at: position, sharp: 0.35, base)
+            let loose = impacts.picks.loose
+            if let call = impacts.picks.pick(moment) {
+                run(call, why: "a charged flock", into: &direction)
+                breakUp(call, loose: loose, base: base)
+            }
+        }
     }
 }

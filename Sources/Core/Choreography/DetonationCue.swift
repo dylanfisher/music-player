@@ -234,6 +234,7 @@ extension Director {
                 seed: trackSeed, lever: lever),
             isRunning: detonation.isRunning, dt: dt)
         if call.starts {
+            impacts.picks.used(.chain, size: 0.6)
             note(call.hasEnd ? "detonations through the fill" : "detonations off the drums")
         }
         let share = max(answerBudget.share(.tomClap), answerBudget.share(.snare))

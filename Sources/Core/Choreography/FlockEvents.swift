@@ -13,6 +13,22 @@ package struct Shock: Equatable {
     package static let none = Shock(center: .zero, shape: .zero)
 }
 
+/// Where a comet the director's pick sent to one side passes (`ImpactPicks`, ADR 0563).
+package struct CometAside: Equatable, Sendable, CustomStringConvertible {
+    /// The point it passes, from the flock's middle in body radii, its way, a unit way, zero for
+    /// none, and its channel's width as a share of a whole comet's.
+    package var place = SIMD3<Float>.zero
+    package var way = SIMD3<Float>.zero
+    package var width: Float = 1
+
+    package init() {}
+
+    var isNone: Bool { way == .zero }
+    package var description: String {
+        isNone ? "to no side" : "at \(place) way \(way) width \(width)"
+    }
+}
+
 /// One comet as the shaders read it.
 package struct Comet: Equatable {
     /// xyz: its head, w: its radius, in world units.
@@ -217,13 +233,21 @@ package struct FlockEvents {
 
     /// Starts a comet across the volume through a point near the center, in a random
     /// direction, or on `path`, a point in the unit ball and a unit way, where the director
-    /// drew it (ADR 0501); `size` scales its kick and, up to 1, its light.
+    /// drew it (ADR 0501), or on `aside`, which the pick among the impacts drew (ADR 0563);
+    /// `size` scales its kick and, up to 1, its light.
     package mutating func startComet(
-        size: Float, path: (aim: SIMD3<Float>, way: SIMD3<Float>)? = nil
+        size: Float, path: (aim: SIMD3<Float>, way: SIMD3<Float>)? = nil,
+        aside: CometAside = CometAside()
     ) {
         guard size > 0 else { return }
+        // The aim is a share of Event Aim, and a comet to a side passes where it was sent.
+        let path =
+            path
+            ?? (aside.isNone
+                ? nil : (aside.place / max(tuning.float(.eventAim), 0.05), aside.way))
         let values = CometValues(
-            radius: tuning.float(.cometRadius), drag: tuning.float(.cometDrag),
+            radius: tuning.float(.cometRadius) * (aside.isNone ? 1 : aside.width),
+            drag: tuning.float(.cometDrag),
             aim: tuning.float(.eventAim), wake: tuning.float(.cometWake),
             glow: tuning.float(.cometGlow), flight: tuning.float(.cometSeconds),
             spin: tuning.float(.cometSpin), spinSeconds: tuning.float(.cometSpinSeconds),

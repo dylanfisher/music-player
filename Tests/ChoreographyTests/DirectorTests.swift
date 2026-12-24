@@ -306,8 +306,12 @@ import Testing
             let note = 1 / BassNotes.riseSeconds
             // So is a catch, within a share of a beat (ADR 0547).
             let caught = 1 / min(CatchRelease.leastInto.free, CatchRelease.letsGo.free)
+            // And a slam, which a loud part gets now and then (ADR 0563).
+            let slammed = 1.5 / Slam.inSeconds
             let smoothest =
-                tune == .bassNotes ? note : tune == .catchRelease ? caught : Self.smoothest
+                tune == .bassNotes
+                ? note
+                : tune == .catchRelease ? caught : tune == .slam ? slammed : Self.smoothest
             #expect(
                 steepest.outside <= smoothest * dt,
                 "\(tune.rawValue) stepped \(steepest.outside / dt) spans a second")

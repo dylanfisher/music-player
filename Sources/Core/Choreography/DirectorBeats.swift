@@ -6,6 +6,9 @@ extension Director {
     /// phrases (ADR 0502's amendment).
     static let heldPhrases = 3
 
+    /// Why a comet is thrown that loosens a clumped flock.
+    static let unclump = "unclump"
+
     /// What a beat's moves read of the step.
     struct BeatMoment {
         /// Whether the clock began a beat, and whether a phrase's downbeat began: the clock's
@@ -40,6 +43,8 @@ extension Director {
                 return
             }
             direction.comet = orchestrated.directorComet
+            // An unclump's comet is to stir the flock, which no other impact does.
+            impacts.asks = why == Self.unclump ? nil : why
         case .hueJump:
             hueJump.target +=
                 orchestrated.directorShift * (0.25 + 0.2 * random.next()) * hueLead.free

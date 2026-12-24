@@ -147,6 +147,8 @@ package struct Detonation {
     private var gap: Float = 0
     private var isByHand = false
     private var asked = false
+    /// A chain picked among the impacts (`ImpactPicks`): its force and how likely it spreads.
+    private var picked: (force: Float, spread: Float)?
 
     /// Whether a chain runs or its aftermath still settles.
     var isBusy: Bool { isRunning || sinceLast < Self.settleSeconds }
@@ -155,6 +157,10 @@ package struct Detonation {
 
     /// Asks for a chain by hand, which starts at the next step unless one is busy.
     package mutating func fire() { asked = true }
+
+    /// Asks for a chain of `force`, 0 to 1, each of whose blasts sets off another by the chance
+    /// `spread`, which starts at the next step unless one is busy.
+    mutating func pick(force: Float, spread: Float) { picked = (force, spread) }
 
     /// Starts a chain of the track's `seed`, of as many pockets as come before its known end, or
     /// drawn with none. Nothing while one is busy.
@@ -201,7 +207,7 @@ package struct Detonation {
         left: Float? = nil, spread: Float = 0.8, seed: UInt32, beat: Float, lever: Float, dt: Float
     ) {
         guard lever > 0 else {
-            if frame != Frame() || isRunning || asked { self = Self() }
+            if frame != Frame() || isRunning || asked || picked != nil { self = Self() }
             return
         }
         guard dt > 0 else { return }
@@ -215,6 +221,11 @@ package struct Detonation {
             $0.force.isNone && $0.before.isNone && !(runs && $0.since == nil)
         }
         if starts { begin(seed: seed, hasEnd: hasEnd, spread: spread) }
+        if let picked, !isBusy {
+            begin(seed: seed, hasEnd: false, spread: picked.spread)
+            force = picked.force
+        }
+        picked = nil
         if asked {
             asked = false
             if !isBusy {

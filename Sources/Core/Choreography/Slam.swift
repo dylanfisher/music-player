@@ -26,6 +26,10 @@ package struct Slam: Equatable, Sendable {
         /// How far off the middle the surface is, and how large the slam is, 0 to 1.
         package var depth: Float = 0
         package var size: Float = 0
+        /// The part of the body it takes: where, as seen like `way`, in body radii from its middle,
+        /// and how far round it reaches; 0 for the whole body.
+        package var place = SIMD3<Float>.zero
+        package var span: Float = 0
         /// The seed of its ground and its crown, a whole number a float holds, new with each.
         package var seed: Float = 0
 
@@ -33,7 +37,8 @@ package struct Slam: Equatable, Sendable {
 
         package var description: String {
             amount > 0 || before > 0
-                ? "slam \(amount) way \(way) since \(since) size \(size) seed \(seed)" : "no slam"
+                ? "slam \(amount) way \(way) since \(since) size \(size) "
+                    + "place \(place) span \(span) seed \(seed)" : "no slam"
         }
     }
 
@@ -58,8 +63,10 @@ package struct Slam: Equatable, Sendable {
 
     package var isRunning: Bool { length > 0 }
 
-    /// Starts one of `size`, 0 to 1, from `random`.
-    mutating func start(_ size: Float, random: inout SeededRandom) {
+    /// Starts one of `size`, 0 to 1, from `random`, on the whole body or a part `aside` of it.
+    mutating func start(
+        _ size: Float, aside: ImpactPicks.Aside? = nil, random: inout SeededRandom
+    ) {
         func drawn(_ range: ClosedRange<Float>) -> Float {
             range.lowerBound + (range.upperBound - range.lowerBound) * random.next()
         }
@@ -70,6 +77,13 @@ package struct Slam: Equatable, Sendable {
         let across = (1 - lean * lean).squareRoot()
         frame = Frame()
         frame.way = SIMD3(across * cos(angle), across * sin(angle), lean)
+        if let aside {
+            (frame.place, frame.span) = (aside.place, aside.span)
+            // Along the body's side and not out at the flock's bound or into its middle.
+            let out = simd_normalize(aside.place)
+            let along = frame.way - 0.8 * simd_dot(frame.way, out) * out
+            if simd_length(along) > 0.2 { frame.way = simd_normalize(along) }
+        }
         frame.peelWay = 2 * .pi * random.next()
         frame.size = min(max(size, Self.leastSize), 1)
         frame.depth = drawn(Self.depths)

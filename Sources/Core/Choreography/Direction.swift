@@ -217,6 +217,8 @@ package struct Direction: Equatable {
     package var shapeMemory = ShapeMemoryFrame()
     /// The body thrown at an unseen surface now (ADR 0562), none at Slam 0.
     package var slam = Slam.Frame()
+    /// Where this step's comet passes to one side of the body (ADR 0563), none for anywhere.
+    package var cometAside = CometAside()
     /// How far the flock waits for its cycle's turn now (ADR 0545), at Wait for the Turn over 0.
     var turnWait: Float = 0
     /// How far a loud part's drums or its strain take the picture now, and how far a drop's run-up

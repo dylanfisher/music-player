@@ -36,7 +36,9 @@ enum SlamShaders {
                             constant FlockUniforms &u, constant float4 *slam) {
             float dt = u.motion.x;
             if (dt <= 0.0 || slam[0].w <= 0.0) return;
-            float reach = max(u.reach.x, 1e-3);
+            // A slam of a part of the body is the same one, that much smaller, about its place.
+            float scale = slam[3].y > 0.0 ? slam[3].y : 1.0;
+            float reach = max(u.reach.x, 1e-3) * scale;
             float3 down = slam[0].xyz;
             float3 peelWay = slam[1].xyz;
             float t = slam[1].w;
@@ -50,6 +52,14 @@ enum SlamShaders {
             // A few are never taken, and hang where the body was.
             if (third > 0.72 + 0.24 * size) return;
             float3 p = (canvasIn(place, u) - canvasIn(u.thrown.xyz, u)) / reach;
+            float part = 1.0;
+            if (slam[3].y > 0.0) {
+                p -= slam[4].xyz / scale;
+                float rim = length(p) + 0.3 * organicWave(2.1 * p, 0.0, phase + 25.0)
+                    + 0.5 * (turns - 0.5);
+                part = 1.0 - smoothstep(0.95, 1.25, rim);
+                if (part <= 0.0) return;
+            }
             float3 flat = p - dot(p, down) * down;
             float round = length(flat);
             float3 out = flat / max(round, 1e-3);
@@ -90,7 +100,7 @@ enum SlamShaders {
                 float slows = max(1.0 - splash / airs, -0.6);
                 want = -rise * slows * down
                     + rise * max(slows, 0.0) * ((0.35 + 0.5 * turns) * out + 0.3 * leans);
-                want = shortOfBound(want, p, 0.62 + 0.4 * turns);
+                want = shortOfBound(want, scale * p + slam[4].xyz, 0.62 + 0.4 * turns);
                 take = 0.7 * smoothstep(0.0, 0.05, splash);
             } else {
                 float edge = 0.8 + 0.75 * own * own;
@@ -102,7 +112,7 @@ enum SlamShaders {
                 // What is on its way keeps some of its own speed across.
                 want += (0.75 - 0.65 * landed) * (now - fall * down);
             }
-            float3 change = slam[0].w * take * (1.0 - exp(-\(grip) * dt)) * (want - now);
+            float3 change = slam[0].w * part * take * (1.0 - exp(-\(grip) * dt)) * (want - now);
             change = canvasOut(reach * change, u);
             v += change;
             place += change * (dt - u.dense.z);
@@ -132,7 +142,7 @@ struct SlamView {
         return [
             SIMD4(down, hold), SIMD4(peel, frame.since),
             SIMD4(frame.depth, frame.size, Slam.flightSeconds + frame.sticks, frame.peels),
-            SIMD4(frame.seed, 0, 0, 0),
+            SIMD4(frame.seed, frame.span, 0, 0), SIMD4(self.facing * frame.place, 0),
         ]
     }
 }

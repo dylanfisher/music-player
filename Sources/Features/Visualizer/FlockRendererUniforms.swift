@@ -213,7 +213,9 @@ extension FlockRenderer {
                 minor, minor))
         if let direction {
             events.startBurst(size: direction.burstShock ? direction.burst : 0)
-            events.startComet(size: direction.comet, path: direction.snareBarrage.path)
+            events.startComet(
+                size: direction.comet, path: direction.snareBarrage.path,
+                aside: direction.cometAside)
             events.startShock(at: orbs.orbs[0].position, size: direction.shock)
             events.startPart(size: direction.field.part)
             events.startShake(size: direction.field.shake)

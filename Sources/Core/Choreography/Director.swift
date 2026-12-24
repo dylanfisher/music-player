@@ -693,7 +693,7 @@ package struct Director {
         if clumpedFor >= Self.clumpSeconds, began || isIdle {
             clumpedFor = 0
             if intense && !holdsLook {
-                fire(.comet, why: "unclump", into: &direction, orchestrated: orchestratedNow)
+                fire(.comet, why: Self.unclump, into: &direction, orchestrated: orchestratedNow)
                 event = .unclump(.comet)
             } else {
                 loosenFor = Self.loosenSeconds
