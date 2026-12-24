@@ -22,6 +22,8 @@ import Testing
             device: FlockRenderer.systemDevice(), particleCount: SwimmersWiringTests.particles)
         made.tuning[.director] = 1
         made.tuning[.formation] = index(.sheets)
+        // A kick at the drums' floor lights the flock by itself, in the frames measured.
+        made.tuning[.drumPresence] = 0
         made.tuning[.cameraMove] = Double(CameraMove.allCases.firstIndex(of: .push)!)
         try SwimmersWiringTests.steps(made, 0..<(settled - 10))
         let target = try made.makeTarget(width: 160, height: 90)
