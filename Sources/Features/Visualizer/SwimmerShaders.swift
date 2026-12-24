@@ -179,6 +179,7 @@ extension FreeFilaments {
     /// one more piece there is past what the compiler type-checks in time.
     static let withSwimmers =
         source + FiniteFlock.source + SwimmerFeel.source + SwimmerJoin.source + SwimmerShape.source
-        + SwimmerMusicShaders.source + SwimmerShaders.source + PackedFlock.source
+        + SwimmerMusicShaders.source + SwimmerShaders.source
+        + LargerWorldGrid.membership + PackedFlock.source
         + CarriedFlock.source
 }

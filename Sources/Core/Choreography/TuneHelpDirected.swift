@@ -248,6 +248,10 @@ extension Tune {
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "
                 + "on one side, so any number reach any length. They grow in, hold, and fall back "
                 + "as the field moves on; 0 draws none."
+        case .largerWorld:
+            "How many of the particles that hits, throws and escaping strands send out may leave the "
+                + "body, past the screen's edge, where they flock with each other and come home by "
+                + "turns. Each track and part leans to more or fewer. 0 stops them at the old edge."
         case .edgePatches:
             "How far a hit throws out only a few soft patches of the flock's edge, each at its "
                 + "own strength and new on each kick, about a third of the edge. Fast, hard music "

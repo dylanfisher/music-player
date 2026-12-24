@@ -80,20 +80,31 @@ enum PackedFlock {
             return gone * ((pace + (speed - pace) * exp(-softPaceRate * dt)) / speed);
         }
 
+        // The particle the thread `id` of a pass over one part of the flock takes: the threads run
+        // over the part's own blocks alone.
+        static uint turnsAt(uint id, constant FlockUniforms &u) {
+            if (u.dense.w <= 0.0) return id;
+            uint2 part = uint2(uint(u.dense.w)) / uint2(\(HalfSteer.laneParts)u, 1u);
+            return id + (id / \(HalfSteer.block)u * (part.x - 1u)
+                         + part.y % \(HalfSteer.laneParts)u) * \(HalfSteer.block)u;
+        }
+
         // Each SIMD group takes its swimmers' and its body's places in the list at once.
         kernel void packFlock(device atomic_uint *counts [[buffer(\(index))]],
                               constant FlockUniforms &u [[buffer(2)]],
                               const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
+                              const device float4 *positions [[buffer(0)]],
+                              const device float4 *velocities [[buffer(1)]],
+                              const device half4 *lights [[buffer(5)]],
                               uint id [[thread_position_in_grid]]) {
-            // The threads run over the part's own blocks alone.
-            if (u.dense.w > 0.0) {
-                uint2 part = uint2(uint(u.dense.w)) / uint2(\(HalfSteer.laneParts)u, 1u);
-                id += (id / \(HalfSteer.block)u * (part.x - 1u) + part.y % \(HalfSteer.laneParts)u)
-                    * \(HalfSteer.block)u;
-            }
+            id = turnsAt(id, u);
             device uint *list = reinterpret_cast<device uint *>(counts) + \(header);
             uint drawn = uint(u.grid.w);
             bool held = id < drawn;
+            // One out in the larger world steps in a kernel of its own (ADR 0573).
+            if (held && u.world.x > 0.0) {
+                held = !worldTakes(identities[id], positions, velocities, lights, id, u);
+            }
             bool swimmer = held && swims(identities[id], u);
             uint2 one = uint2(swimmer, held && !swimmer);
             uint2 before = uint2(simd_prefix_exclusive_sum(one.x), simd_prefix_exclusive_sum(one.y));
@@ -118,6 +129,7 @@ extension FlockRenderer {
     func encodeBodyStep(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         splat.finite.encode(encoder)
         encodePacked(encoder, steering)
+        encodeWorld(encoder, steering)
         encodeLocalTime(encoder, steering)
         let held = steerKernel?(pipelines, steering).map { ($0, false) }
         let (kernel, isPacked) = held ?? pipelines.leanSteer(for: steering)

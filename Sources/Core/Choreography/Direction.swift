@@ -246,6 +246,8 @@ package struct Direction: Equatable {
     var breakIntensity: Float = 0
     /// The strands escaping far out now (ADR 0490), each weight 0 for none.
     package var escapeStrands = EscapeStrands.Frame()
+    /// What lives past the old edge now (ADR 0573), its weight 0 for nothing.
+    package var largerWorld = LargerWorld.Frame()
     /// The share of the edge a hit pushes now (ADR 0491), and the seed its patches are drawn
     /// from, new on each kick; both 0 at Edge Patches 0.
     package var edgePatches: Float = 0
@@ -427,6 +429,7 @@ package struct Direction: Equatable {
         case .ikebana: ikebana
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight
+        case .largerWorld: largerWorld.weight * largerWorld.share
         case .edgePatches: edgePatches
         case .tracerShowings: tracerShowing.share
         case .snareBarrage: snareBarrage.share

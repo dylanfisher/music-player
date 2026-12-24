@@ -163,6 +163,7 @@ extension Director {
         stepIkebana(&direction, at: position, base, dt)
         stepCameraSubject(&direction, at: position, base, dt)
         stepEscapeStrands(&direction, at: position, base, dt)
+        stepLargerWorld(&direction, at: position, base, dt)
         stepRiftPunches(&direction, base, dt)
         stepNoteChain(&direction, base, dt)
         stepSnareBarrage(&direction, features, at: position, base, dt)

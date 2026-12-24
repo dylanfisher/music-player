@@ -507,6 +507,7 @@ extension FlockRenderer {
             path.w * (direction?.acidPath == true ? 1 : base.float(.melodyPath)))
         Self.encodeVoice(&uniforms, direction, lever: base.float(.voiceFigure))
         Self.encodeStrands(&uniforms, direction)
+        encodeWorldLane(&uniforms)
         BodyGrowthShaders.encode(
             &uniforms, shownBody.place.widened(by: canvas, look.shape), up: pose.camera.up)
         // The mirror's fold would show one half's body on the other display.

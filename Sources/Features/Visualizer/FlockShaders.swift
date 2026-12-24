@@ -125,7 +125,7 @@ enum FlockShaders {
             float4 population, populationHit, populationLight, populationRows[3], populationAt[3];
             float4 flash, flashOrigin;
             float4 outline, outlineShape, outlineLobes, swimJoin, densityDrag, strands[8];
-            float4 edgePatch, edgePatchWays[4], minglePatch[2], strandLine, swimMusic, riftPunch, rifts[16], wide[5];
+            float4 edgePatch, edgePatchWays[4], minglePatch[2], strandLine, swimMusic, riftPunch, rifts[16], wide[5], world;
             float4 scheme[10];
         };
 
@@ -606,6 +606,8 @@ enum FlockShaders {
             // A swimmer steps under the paused flock's balance alone, in `swimParticles` after
             // this (ADR 0433); the packed list holds none.
             if (!steerPacked && u.swim.x > 0.0 && swims(identity, u)) return;
+            if (!steerPacked && u.world.x > 0.0
+                && worldTakes(identity, positions, velocities, lights, id, u)) return; // ADR 0573
 
             // Under the mirror, a share of the particles that grows with its weight steer as
             // their image in the folded part would, so the halves become each other's image.

@@ -11,7 +11,7 @@ import Testing
 /// (ADR 0509), no rings are a cannon (ADR 0511), no hard form stands (ADR 0514), the filaments'
 /// field stands (ADR 0520), no body grows (ADR 0525), no bass note moves it (ADR 0542), it keeps its
 /// own time (ADR 0547), no line moves the strands (ADR 0554) or has a part of its own (ADR 0557), nothing slams
-/// it (ADR 0562), and no rift runs and the piano's pushes stay in the steer (ADR 0499).
+/// it (ADR 0562), nothing leaves the body (ADR 0573), and no rift runs and the piano's pushes stay in the steer (ADR 0499).
 /// Fails if one of them runs at its lever's 0, as a pass, a texture or a branch taken.
 @Suite(.largeStack) struct LeverZeroPassesTests {
     @Test func noPassRunsForALeverAtZero() throws {
@@ -21,7 +21,7 @@ import Testing
             .swimmerMusic, .riftPunch, .cellSplit, .cannon, .hardForms, .filamentTear,
             .ikebana, .bassNotes, .momentum, .catchRelease,
             .quietRest, .lineStrands, .swellStir, .wobbleRock, .shapeMemory,
-            .leadLine, .loudLead, .slam, .collision, .snap,
+            .leadLine, .loudLead, .slam, .collision, .snap, .largerWorld,
         ] {
             made.tuning[lever] = 0
         }
@@ -59,6 +59,7 @@ import Testing
             #expect(step.edgePatch == .zero, "frame \(frame)")
             #expect(step.swimMusic == .zero, "frame \(frame)")
             #expect(step.fine.w == 0, "frame \(frame)")
+            #expect(step.world == .zero, "frame \(frame)")
             #expect(!made.splitsBody && made.direction?.cellSplit == .init(), "frame \(frame)")
             #expect(made.direction?.cannon == .init(), "frame \(frame)")
             #expect(!CannonShaders.runs(made.direction?.cannon, step), "frame \(frame)")

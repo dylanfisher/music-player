@@ -345,6 +345,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             bool swimmer = u.swim.x > 0.0 && swims(identity, u);
             float4 stored = positions[id];
             float4 moving = velocities[id];
+            // One out in the larger world, or leaving for it, is left alone (ADR 0573).
+            if (u.world.x > 0.0 && worldGoes(identity, stored.xyz, moving.xyz, u)) return;
             half4 light = 0.0h;
             if (afterReadsLight) light = lights[id];
             ParticleStep at = { stored.xyz, moving.xyz };
@@ -387,7 +389,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
 extension ReleaseShell {
     /// The shell's source and the kernel of every pass after the steer, one piece of the steer
     /// pass's: one more there is past what the compiler type-checks in time.
-    static let withAfterSteer = source + AfterSteer.source
+    static let withAfterSteer = source + LargerWorldGrid.source + AfterSteer.source
 }
 
 extension FlockRenderer {

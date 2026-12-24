@@ -46,7 +46,8 @@ package enum Tune: String, CaseIterable {
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
         loudLead, dropRunUp, dropVerbs, momentum, swellStir, wobbleRock, shapeMemory,
-        bassNotes, catchRelease, quietRest, lineStrands, leadLine, slam, collision, snap
+        bassNotes, catchRelease, quietRest, lineStrands, leadLine, slam, collision, snap,
+        largerWorld
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -560,6 +561,9 @@ package enum Tune: String, CaseIterable {
         // How often, how far and how hard some showings pull thin strands of particles far
         // out of the body on one side (ADR 0490); 0 draws none.
         case .escapeStrands: Self.number("Escape strands", .director, 0...1, 1)
+        // How many of the particles a hit, a throw or an escape sends out may leave the body and
+        // live past the flock's old edge (ADR 0573); 0 stops them all there.
+        case .largerWorld: Self.number("Larger world", .director, 0...1, 1)
         // How far a hit pushes only seeded patches of the form's boundary, each at its own
         // strength, the whole outline only in short bursts on fast hard music (ADR 0491); 0
         // pushes the whole outline on every hit.

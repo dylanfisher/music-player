@@ -23,6 +23,7 @@ struct BoundOutlineHash {
         made.tuning[.director] = 1
         made.tuning[.boundOutline] = 0
         made.tuning[.escapeStrands] = 0
+        made.tuning[.largerWorld] = 0
         made.tuning[.edgePatches] = 0
         made.tuning[.riftPunch] = 0
         var shaping = AudioShaping()

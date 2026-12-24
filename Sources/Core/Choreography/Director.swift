@@ -73,7 +73,7 @@ package struct Director {
     /// Who leads the hue, the shape, the orbs and the place (99u2), and the hue it leads.
     package internal(set) var leadVoice = LeadVoice()
     var hueLead = HueLead()
-    var schemePlace = ColorSchemePlace(), schemeWalk = SchemeWalk()
+    var schemePlace = ColorSchemePlace(), schemeWalk = SchemeWalk(), largerWorld = LargerWorld()
     var quick: Float = 0, speedFall = SpeedFall()
     var leadChannels = LeadChannels()
     /// The track's cast (99u2), nil before a track starts.

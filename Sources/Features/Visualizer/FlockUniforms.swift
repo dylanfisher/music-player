@@ -480,6 +480,9 @@ struct FlockUniforms {
         SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero,
         SIMD4<Float>.zero
     )
+    /// The world past the old edge (ADR 0573, `LargerWorldGrid`): x its weight, y the share of the
+    /// particles that may leave that may be out now. All 0 for none, which leaves the steer alone.
+    var world = SIMD4<Float>.zero
     /// The track's scheme (ADR 0567): the dominant with how far the scheme takes the colors, 0 for
     /// not at all; the support and the accent, each with its share of the flock; the deep tone and
     /// the color on the way; then the cool and warm ends that tone a body, and the low and high

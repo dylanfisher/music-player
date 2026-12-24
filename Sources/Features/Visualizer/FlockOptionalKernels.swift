@@ -10,7 +10,7 @@ private let logger = moduleLogger()
 enum FlockOptionalKernel: String, CaseIterable {
     case speciesField, populationField, swarmField, hitFrontEntry, hitFront
     case flashField, flashParticles, swimParticles, clearPacked, packFlock
-    case carryFlock
+    case carryFlock, worldSettle, worldParticles
     case ringSpreadParticles, formVarietyParticles, outlineParticles, growParticles
     case splitParticles, cannonParticles, hardFormParticles, riftParticles
     case releaseShellParticles, lightFormations, holdLevel
@@ -33,6 +33,7 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .formVarietyParticles: [.formVariety]
         case .outlineParticles: [.boundOutline]
         case .releaseShellParticles, .growParticles, .carryFlock: []
+        case .worldSettle, .worldParticles: [.largerWorld]
         case .splitParticles: [.cellSplit]
         case .holdLevel: [.selfHeld, .cellSplit]
         case .cannonParticles: [.cannon]

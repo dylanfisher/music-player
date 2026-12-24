@@ -149,6 +149,7 @@ final class FlockRenderer {
     let atlas: MTLTexture
     /// The swarm's waves, slime and species (ADR 0259), made when first wanted.
     let swarmGrid: SwarmGrid
+    let largerWorld: LargerWorldGrid  // Past the old edge (ADR 0573).
     private(set) var packed: MTLBuffer  // `PackedFlock`'s list
     var carried = CarriedFlock()
     var directorSeconds = 0.0  // The last frame's director's CPU time, for the journal.
@@ -342,6 +343,7 @@ final class FlockRenderer {
         occupancyCount = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         whiteCount = try WhiteCount(device: device)
         swarmGrid = try SwarmGrid(device: device, pipelines: pipelines.optional)
+        largerWorld = LargerWorldGrid(device: device)
         packed = try PackedFlock.buffer(device, capacity: particleCount)
         let side = Self.gridCells * Self.atlasColumns
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
@@ -445,6 +447,7 @@ final class FlockRenderer {
             slowTrailsClear = true
             sinceTrail = .infinity
             swarmGrid.rest()
+            largerWorld.rest()
         } catch {
             // A failed rebuild leaves the particles it had, so the caller's count still fits.
             (

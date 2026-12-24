@@ -95,7 +95,8 @@ struct CarriedFlock {
                               texture3d<float, access::sample> field,
                               constant FlockUniforms &u) {
             float dt = u.motion.x - u.dense.z;
-            if (balancesEachStep(identities[id], u)) {
+            if (balancesEachStep(identities[id], u)
+                && !(u.world.x > 0.0 && worldFar(identities[id], stored.xyz, u))) {
                 moving.xyz = balanced(stored.xyz, moving.xyz, dt, atlas, field, u);
                 velocities[id] = moving;
             }
