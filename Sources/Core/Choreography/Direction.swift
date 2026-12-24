@@ -225,6 +225,8 @@ package struct Direction: Equatable {
     /// quiet music has the flock at rest (ADR 0548), none at Settle in Quiet 0.
     package var catching = CatchRelease.Frame()
     package var resting = QuietRest.Frame()
+    /// The line that moves the strands now (ADR 0554), none at Strands Follow a Line 0.
+    package var lineStrands = LineStrands.Frame()
     /// How far a composition holds the body off centre now (ADR 0523), 0 for none.
     var ikebana: Float = 0
     /// The break's density now (ADR 0489), times Break Intensity.
@@ -403,6 +405,7 @@ package struct Direction: Equatable {
         case .unseenSpheres: unseenSpheres.amount
         case .catchRelease: catching.amount
         case .quietRest: resting.amount
+        case .lineStrands: lineStrands.amount
         case .ikebana: ikebana
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight

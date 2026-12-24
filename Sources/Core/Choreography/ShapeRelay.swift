@@ -127,6 +127,7 @@ extension Director {
             (
                 formation,
                 LookDirector.weight(formation, traits)
+                    * LineStrands.weight(formation, leading: lineStrands.leading)
                     * (banded ? min(looks.band.weight(formation), 1) : 1)
             )
         }

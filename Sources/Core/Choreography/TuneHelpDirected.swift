@@ -218,6 +218,10 @@ extension Tune {
             "How far quiet music lets the flock slow toward rest, dim and draw in, with a few "
                 + "particles still moving. Each calm draws how deep it settles, so some barely do. 0 "
                 + "for none."
+        case .lineStrands:
+            "How far one synth line that leads moves a look's strands, its columns, rings, lines or "
+                + "sheets: each shifts in its own way and time as the line swells and climbs. Looks "
+                + "with such strands come likelier meanwhile. 0 leaves them to the swell alone."
         case .sphereHiding:
             "Whether a sphere hides what is behind it: as each set draws it, always or never."
         case .escapeStrands:

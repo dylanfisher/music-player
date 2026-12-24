@@ -494,6 +494,8 @@ extension FlockRenderer {
             firmer: ambience.formationPull(firm: FormVariety.Loops.firm)
                 / max(ambience.formationPull, 0.01))
         uniforms.form.z *= CannonShaders.rings(under: direction?.cannon)
+        uniforms.strandLine =
+            FlockOneBodyShaders.strandReach * (direction?.lineStrands.late ?? .zero)
         // The melody's path (99v-c) as far as the panel lets it, none with the director off; an
         // acid line's hold of it (`AcidRise`) is as far as Acid Rise lets it.
         let path = direction?.melodyPath ?? .zero

@@ -125,7 +125,7 @@ enum FlockShaders {
             float4 population, populationHit, populationLight, populationRows[3], populationAt[3];
             float4 flash, flashOrigin;
             float4 outline, outlineShape, outlineLobes, swimJoin, densityDrag, strands[8];
-            float4 edgePatch, edgePatchWays[4], minglePatch[2], swimMusic, riftPunch, rifts[16], wide[5];
+            float4 edgePatch, edgePatchWays[4], minglePatch[2], strandLine, swimMusic, riftPunch, rifts[16], wide[5];
         };
 
         struct Orb {

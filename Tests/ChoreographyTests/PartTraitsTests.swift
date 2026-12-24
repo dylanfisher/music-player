@@ -177,6 +177,7 @@ extension TuningValues {
             .replacing(", bassNotes: no bass notes,", with: ",")
             .replacing(", unseenSpheres: no spheres,", with: ",")
             .replacing(", catching: no catch, resting: no rest,", with: ",")
+            .replacing(", lineStrands: no line,", with: ",")
             .replacing(", hard: no hard view,", with: ",")
             .replacing(", hardForms: no hard forms,", with: ",")
             .replacing(", end: 0.0, offEnd: 0.9)", with: ")")
@@ -232,6 +233,8 @@ extension TuningValues {
         base[.shapeMemory] = 0
         base[.bassNotes] = 0
         (base[.catchRelease], base[.quietRest]) = (0, 0)
+        // Nor strands that follow a line and looks that assemble (ADR 0553, 0554).
+        (base[.lineStrands], base[.lookBlend]) = (0, 0)
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0

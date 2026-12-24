@@ -104,6 +104,7 @@ extension Director {
         next.steerReady = steerReady
         next.slowStart = lookEase(base) > 0
         next.kept = keptPull(base)
+        next.line = lineStrands.leading
         next.leansCuts = base.isOn(.praisedLeanings) && !wasPlanning
         // With the switch off the director is the live one, which knows no length; nor does
         // a partial map (ADR 0427).

@@ -6,7 +6,42 @@
 /// particle is, not by whether the form holds it. `u.oneBody.x`, the Form and Field lever,
 /// scales all of it: at 0 no caller runs it, and the forces are the old ones.
 enum FlockOneBodyShaders {
+    /// How far a line moves a strand off its place, in spacings, at the wave's mean height
+    /// (ADR 0554); and how many waves of it cross the body, few enough that no two strands meet.
+    static let strandReach: Float = 1.1
+    static let strandWaves: Float = 2.2
+
+    /// The place in the formations' frame `local` with what the line that leads moves the strand
+    /// there taken away, for the passes that hold particles to a strand (`oneBodyFrameOf` too): a
+    /// slow wave over the strands and not along them, so a column, a ring or a sheet moves whole,
+    /// its neighbors nearly with it and the far side the other way, each at its own time behind the
+    /// line.
+    static let lined = """
+        static float3 oneBodyLined(float3 local, constant FlockUniforms &u) {
+            float4 form = u.form;
+            float r = length(local.yz);
+            bool rings = form.z > max(form.x, form.y + form.w);
+            bool sheets = !rings && form.x > form.y + form.w;
+            float3 across = rings ? float3(local.x, r, 0.0)
+                : sheets ? float3(local.x, 0.25 * local.yz) : float3(0.2 * local.x, local.yz);
+            across = \(strandWaves) * across + 17.0 * u.oneBody.w;
+            float t = 0.25 * u.motion.w;
+            float3 wave = sin(1.4 * across + 0.9 * across.yzx + t)
+                + 0.7 * sin(1.1 * across.zxy - 0.8 * across - 2.0 * t + 2.1);
+            // The wave's part no strand moves by, along them, says how far behind each is.
+            float behind = clamp(1.5 + 1.2 * (rings || sheets ? wave.z : wave.x), 0.0, 3.0);
+            float late = behind < 1.0 ? mix(u.strandLine.x, u.strandLine.y, behind)
+                : behind < 2.0 ? mix(u.strandLine.y, u.strandLine.z, behind - 1.0)
+                : mix(u.strandLine.z, u.strandLine.w, behind - 2.0);
+            float3 moved = u.fold.w * late * wave;
+            if (rings) moved.yz = moved.y * local.yz / max(r, 1e-4);
+            return local - moved;
+        }
+
+        """
+
     static let source = """
+        \(lined)
         // How far a form's reach goes, in shape radii: a particle that far from its guide
         // feels half of it, and one three times as far a tenth.
         constant float oneBodyReach = 1.2;
@@ -231,6 +266,7 @@ enum FlockOneBodyShaders {
             float3 shift = shown * spacing
                 * float3(fract(13.7 * drawn), fract(29.3 * drawn), fract(41.9 * drawn));
             float3 local = float3(dot(p, a), dot(p, b), dot(p, c)) + shift;
+            if (any(u.strandLine != 0.0)) local = oneBodyLined(local, u);
             float3 vl = float3(dot(v, a), dot(v, b), dot(v, c));
             // Strongest around a point off the flock's center, weaker on its far side.
             float height = 2.0 * fract(11.9 * drawn) - 1.0;

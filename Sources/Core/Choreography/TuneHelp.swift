@@ -284,6 +284,7 @@ extension Tune {
             .chainDetonation, .missedDrops, .dropActs, .turnHold, .fierceParts, .dropVerbs,
             .momentum, .swellStir, .wobbleRock, .shapeMemory,
             .bassNotes, .unseenSpheres, .sphereHiding, .catchRelease, .quietRest,
+            .lineStrands,
             .ambientHold, .hazeBanks, .filamentTear,
             .cameraCuts, .cameraTurnCeiling,
             .cameraRollCeiling, .cameraGlide, .cameraPace, .insideNeedsForm, .cameraExplore,

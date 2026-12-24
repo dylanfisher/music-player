@@ -133,6 +133,7 @@ extension Director {
         acidRise.apply(to: &direction, swell: synthSwell, seconds: trackSeconds)
         synthSwell.apply(
             to: &direction, giveWay: max(heldShare(direction), leadIn.build.value))
+        stepLineStrands(&direction, base, dt)
         spaceAnswer.step(
             plan?.map.deep, at: position, lever: base.float(.spaceAnswer),
             barSeconds: Float(Director.barBeats) * clock.beatSeconds, dt: dt)

@@ -136,6 +136,8 @@ package struct LookDirector {
     /// looks' numbers on screen.
     var promoted = PromotedLook.read
     var kept = KeptPull()
+    /// How far one line leads the strands (`LineStrands.leading`).
+    var line: Float = 0
     /// Whether a cut's axis leans toward the palette and the camera (`cutAxis`).
     var leansCuts = false
     private(set) var keptShown = KeptMix()
@@ -320,7 +322,7 @@ package struct LookDirector {
             func weight(_ formation: Formation) -> Float {
                 Self.weight(formation, traits) * ambient.weight(formation, calm: traits.calm)
                     * unmeasured(formation) * Self.moodWeight(formation, mood)
-                    * kept.formation(formation)
+                    * kept.formation(formation) * LineStrands.weight(formation, leading: line)
             }
             let casted =
                 formationCast.map { cast in open.filter(cast.formations.contains) } ?? open

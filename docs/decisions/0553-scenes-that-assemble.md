@@ -14,6 +14,8 @@ showed what a mingle still lacked:
   and a drop that changed the look pulled back or plunged on the same beat.
 - A section's change had no such blend on many draws: 3 to 4 s, on slow music too.
 - The patches took the new look by place alone, so a thin fringe turned as early as the middle.
+- A burst's mingle out of a free look past its cap ended on the beat it started, a jump to the new
+  look at once: the cap was read against the look it left. That is fixed.
 
 ## Decision
 
