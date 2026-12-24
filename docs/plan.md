@@ -2111,6 +2111,64 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - **G. The sound of the swell itself** (proposed; approved with F). How fast the noise changes
      pitch may drive how fine and quick the turbulence is, and the slow wobble after it (4z) may
      rock the shape like a struck thing settling.
+4ad. **What the flock is made of** (the owner, 2026-12-23, asked what obvious, high-impact behavior is
+   missing. Of the gaps proposed, on the small world: "lets queue up this in plan"; on the current:
+   "lets also do a trial of 2"; on a solid flock: "add 1 as a maybe in the plan"). Not built. The
+   order of A and B is in entry 22. The numbers and slices are proposals. Each has a lever that at 0
+   is the old picture to the bit (rule 2), and what comes of it is a lean, never a rule.
+   - **A. A trial: a current that lasts.** The grid's mean velocity is made again from the particles
+     each step, so when a push ends no current is left but what the particles still carry. The
+     comet's swirl and the flock's fed-back curl (`stir`) are the nearest things now. This is the
+     momentum grid that entry 7 left as a maybe.
+     1. The trial: a second velocity grid that keeps most of its last step, takes some of the
+        flock's motion, is carried along by itself, and pushes the particles near it. Judge a comet,
+        two kicks from two sides and the minute after a drop, on strips over time, at 0 and at 1. The
+        question: does a hit leave eddies that go on by themselves, and does a body leave a wake?
+     2. If it only smears, try once more with the current kept from piling up (a few pressure passes
+        over the grid), which is what makes a fluid roll. If it still doesn't show, drop it.
+     3. If it reads, the director leans how long it lasts and how hard it pulls by the part: long in
+        the calm after a drop, short in fast music.
+     - Look out for: `spike/memory-in-space` failed as a slow slime trail, so the current must move
+       and not only fade. One that carries the whole flock slides it as a sheet, so each particle
+       takes it by its own strength (rule 17). A grid that feeds itself can lock the whole scene, as
+       entry 7's step 4 found. Eddies under a few cells (0.05 units each) can't form. The splat's
+       sums are whole numbers (ADR 0251). The steer pass is full (ADR 0505), so it is a pass of its
+       own; measure it at 2M.
+     - With 4u: do this before its vortex ring, whose roll may not show without a current.
+   - **B. A world larger than one box.** The grid reaches 1.6 units from the center
+     (`FlockSpace.gridHalfWidth`), the body's sphere is 1, and a particle is braked from 0.75 of the
+     grid's reach and stopped at 0.98. Nothing can be far away. 4w's bigger canvas, 4x's travelling
+     camera and 4u's flyby all meet that edge.
+     1. A second, coarser grid round the first, same count of cells or fewer, over about 4 times the
+        reach. A particle reads the fine one inside and the coarse one outside, eased across the
+        border. The brake and the guard move out to the new edge. Judge a few strands and loose
+        particles let go past the old one: do they flock, or drift as dust?
+     2. What lives out there: sparse particles, a far small mass, a piece that left and may return.
+        4w's bigger canvas decides what and how much, so it is built on this.
+     3. The camera may go out among it, with 4x.
+     - Look out for: the camera frames the reach of most of the light, so what is far must not move
+       that reach (ADR 0276), or the camera backs off and all of it shrinks. No seam at the border.
+       The bound still holds the body: only what is let go leaves. Two displays stretch the space
+       (ADR 0538), and that must cover both grids. ADR 0538 rejected a wider grid for its cells; a
+       coarse one costs far fewer. Measure at 2M.
+   - **C. Maybe, not queued: a flock that turns solid.** Particles only add light and pass through
+     each other, so nothing is ever in front of anything, frozen or able to break. Two halves, which
+     could be tried apart:
+     - *Ice* (the owner's idea: "harder songs (techo, etc) could have more likelihood of triggering
+       it (think ice), and when something hits a stuck item hard enough it shatters"). Particles
+       that touch a stuck one may stick too, so a hard, uneven mass grows from a few places. Likelier
+       on hard music, never certain. A hit over the mass's strength breaks it where it lands: cracks
+       run from there, shards fly off as pieces and may stick again; a weaker hit only chips it.
+       What can break it is whatever hits it, a kick, a comet, a detonation or another mass.
+     - *Blocking light:* dense parts, read from the density grid, dim what is behind them and shade
+       what is away from the light, for dark cores, silhouettes and lit edges. It may help the light
+       that looks painted on (4w, Glob 1:52). It also makes ice look like a thing and not a glow.
+     - Look out for: ice must not become a static drawing or round 5's web of walls, so it always
+       grows, creaks, drifts or melts, and part of the flock stays loose. Bonds between neighbors
+       were built and showed nothing (`worktree-agent-a0a6c06b13ad010da`); this holds by place
+       and not by links. `HardForms` (ADR 0514) is the nearest code: its grip had to be 70 a second
+       to hold against the steer. Pieces the grid's cell size would look like blocks. Darkness must
+       not be made up for by the exposure, nor add to frames that are mostly black already.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -2362,7 +2420,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    Not built, maybes for a later spike: the top speed falling with the density around a
    particle, so clusters form and evaporate with no attraction; and a momentum grid that keeps
    a share of the last step's, so a hit leaves a current and a moving body a wake (a second
-   atlas, and care with the splat's whole-number sums, ADR 0251).
+   atlas, and care with the splat's whole-number sums, ADR 0251). The second is now 4ad's A.
    Built, the first (ADR 0477): Density Drag, default 1, scales each particle's top and
    lowest speed by its cell's density, 1.5 times when sparse to 0.3 times when dense, in the
    steer kernel; the director raises it on hard music and in a drop. On generated hard music
@@ -2860,7 +2918,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     owner left it to the build): 4w's drums, bass, returns and track start first, then its drops
     with 4z's missed ones,
     then 4ac's A to E with 4y's slice 1, moved up for its calm (the owner, live, the same day), then its
-    F, and its G with 4z's wobble, then the rest of 4u, then the rest of 4w, its
+    F, and its G with 4z's wobble, then 4ad's trial A, the current, then the rest of 4u, then 4ad's B,
+    the larger world, then the rest of 4w, its
     bigger canvas and small forms together, then 4x's slices 2 to 4, which look at what that puts
     round the body, then the rest of 4v (its slices 1 and 2 are being built first, for 4u's slam and flyby), then
     4x's 5 and 6, then 4aa's A to D, then 4ab's A and its trial B (asked for last, the same day).
