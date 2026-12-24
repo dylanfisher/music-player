@@ -3,10 +3,11 @@ import Metal
 
 private let logger = moduleLogger()
 
-/// Lines drawn in compute, tile by tile, on Apple GPUs (ADR 0251): worked out once a line,
-/// listed in the scene's tiles, and added up a tile at a time in threadgroup memory. The
-/// particles' lines go into `scene`, which the last pass reads in place of the drawn lines;
-/// the slow trails' segments into the trails' counts, faded and added to in place.
+/// Lines drawn in compute, tile by tile, on Apple GPUs (ADR 0251): worked out once a line and
+/// listed in the scene's tiles at once, each tile with the room its last frame's lines ask for
+/// (ADR 0564), then added up a tile at a time in threadgroup memory. The particles' lines go
+/// into `scene`, which the last pass reads in place of the drawn lines; the slow trails'
+/// segments into the trails' counts, faded and added to in place.
 final class LineTiles {
     /// What the lines are: the particles' streaks, or the slow trails' segments.
     enum Kind {
@@ -19,21 +20,27 @@ final class LineTiles {
     static let tileThreads = 256
     /// A sprite's capsule is listed in a tile once a chunk of this many steps along its
     /// streak, so the threads that take a tile's entries draw about as many pixels each (ADR
-    /// 0251); an entry keeps its line's index in `lineIndexBits` bits, the chunk's above.
+    /// 0251).
     static let spriteChunk = 8
-    static let lineIndexBits = 24
     /// The threads of the one threadgroup that scans the tiles' counts.
     static let scanThreads = 256
-    /// A line as the shaders' `TileLine` holds it: two float2 ends and a half4 light.
-    static let lineBytes = 24
+    /// A listed line as the shaders' `TileEntry` holds it, and as `SpilledEntry` does.
+    static let entryBytes = 16
+    static let spilledBytes = 24
+    /// The entries of room a tile gets past a share of what it and those beside it hold.
+    static let margin = 64
+    /// The most entries that found no room in their tiles a frame draws from its spill: past it
+    /// the lines are listed again, in room of their own.
+    static let mostSpilled = 32_768
+    /// The buffer indices the scan writes the lines wanted at and the next frame's room.
+    static let totalIndex = 19
+    static let nextIndex = 20
     /// The buffer index the shaders read the trails' bare tiles at.
     static let bareIndex = 18
-    /// The list's room, in entries a line, when made: a streak up to 48 pixels long crosses
-    /// up to 16 tiles and a fast flock's average is 3 to 6; a slow trail's segment is short.
-    /// `mostEntriesALine` bounds the memory a growing list may take; past it an over-full
-    /// frame thins evenly across the tiles instead.
-    static func entriesALine(_ kind: Kind) -> Int { kind == .particles ? 8 : 4 }
-    static let mostEntriesALine = 16
+    /// The list's room, in entries a line, when made. `mostEntriesALine` bounds the memory a
+    /// growing list may take; past it an over-full frame thins evenly across the tiles instead.
+    static func entriesALine(_ kind: Kind) -> Int { kind == .particles ? 3 : 1 }
+    static let mostEntriesALine = 12
     /// How much more than a frame's whole the list is grown to once a frame's lines overflow
     /// it, at least `minimumGrowth` times its size.
     static let headroom = 1.25
@@ -43,19 +50,20 @@ final class LineTiles {
     private let kind: Kind
     private let linePipeline: MTLComputePipelineState
     private let scanPipeline: MTLComputePipelineState
-    private let scatterPipeline: MTLComputePipelineState
     private let rasterPipeline: MTLComputePipelineState
     private let aroundPipeline: MTLComputePipelineState?
-    private var lines: MTLBuffer
     private var list: MTLBuffer
+    /// The entries whose tile had no room for them, and which it was.
+    private let spilled: MTLBuffer
     private var particles: Int
     /// The entries the list has to be grown to, when the GPU's last total didn't fit it.
     private var wanted = 0
-    /// The lines wanted in the lists at the last frame the GPU finished, which the list is
-    /// grown to hold.
+    /// The entries wanted at the last frame the GPU finished, and those with the tiles' room to
+    /// spare, which the list is grown to hold.
     private var total: MTLBuffer
-    /// The trails' list's threadgroups, which the scan writes for the lines the bin packed.
-    private let packed: MTLBuffer
+    /// The threadgroups that list the lines again, which the scan writes: none unless the spill
+    /// overflowed.
+    private let again: MTLBuffer
     /// Set while the list couldn't be grown or the tiles couldn't be made, so the caller draws
     /// the lines as lines; for the status line.
     private(set) var problem: String?
@@ -63,12 +71,18 @@ final class LineTiles {
     var failsToGrow = false
     private var reportedOverflow = false
     private var counts: MTLBuffer?
+    /// Where each tile's list starts, by the last frame's counts, and where in the next frame.
     private var starts: MTLBuffer?
+    private var next: MTLBuffer?
     /// The planes each tile of the slow trails holds nothing in, a bit each, so the raster and
-    /// the last pass skip them (ADR 0530); nil for the particles. 0, not known to be bare, until
-    /// the raster has seen the tile, so trails cleared or made anew, all 0, leave it right.
+    /// the last pass skip them (ADR 0530); for the particles whether the tile holds nothing, and
+    /// nothing around it (`darkTile`). 0, not known to be bare, until the raster has seen the
+    /// tile, so trails cleared or made anew, all 0, leave it right.
     private(set) var bare: MTLBuffer?
-    private var bareIsNew = false
+    /// The lists made at a size of their own, and which of them `starts` gives room in: none of a
+    /// new one's, which may be shorter.
+    private var lists = 0
+    private var listed = -1
     /// False reads and writes every tile of the trails in every plane, for a test to hold the
     /// skip to.
     var skipsBare = true
@@ -85,7 +99,6 @@ final class LineTiles {
     struct Pipelines: @unchecked Sendable {
         let line: MTLComputePipelineState
         let scan: MTLComputePipelineState
-        let scatter: MTLComputePipelineState
         let raster: MTLComputePipelineState
         let around: MTLComputePipelineState?
 
@@ -96,7 +109,6 @@ final class LineTiles {
             }
             line = try pipeline(kind == .particles ? "tileLines" : "trailLines")
             scan = try pipeline("tileScan")
-            scatter = try pipeline("tileScatter")
             raster = try pipeline(kind == .particles ? "tileRaster" : "trailRaster")
             around = kind == .particles ? try pipeline("lookAround") : nil
         }
@@ -132,61 +144,60 @@ final class LineTiles {
         self.kind = kind
         linePipeline = pipelines.line
         scanPipeline = pipelines.scan
-        scatterPipeline = pipelines.scatter
         rasterPipeline = pipelines.raster
         aroundPipeline = pipelines.around
-        guard let total = device.makeBuffer(length: 4, options: .storageModeShared) else {
-            throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.")
-        }
-        total.contents().storeBytes(of: 0, as: UInt32.self)
-        self.total = total
-        guard let packed = device.makeBuffer(length: 12, options: .storageModePrivate) else {
-            throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.")
-        }
-        self.packed = packed
+        guard let total = Self.total(device),
+            let again = device.makeBuffer(length: 12, options: .storageModePrivate),
+            let spilled = device.makeBuffer(
+                length: Self.mostSpilled * Self.spilledBytes, options: .storageModePrivate)
+        else { throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.") }
+        (self.total, self.again, self.spilled) = (total, again, spilled)
         self.particles = particles
-        (lines, list) = try Self.buffers(device, particles, entriesALine: Self.entriesALine(kind))
+        list = try Self.list(device, entries: particles * Self.entriesALine(kind))
     }
 
-    private static func buffers(_ device: MTLDevice, _ particles: Int, entriesALine: Int) throws
-        -> (MTLBuffer, MTLBuffer)
-    {
+    private static func total(_ device: MTLDevice) -> MTLBuffer? {
+        let made = device.makeBuffer(length: 8, options: .storageModeShared)
+        made?.contents().storeBytes(of: 0, as: UInt64.self)
+        return made
+    }
+
+    private static func list(_ device: MTLDevice, entries: Int) throws -> MTLBuffer {
         guard
-            let lines = device.makeBuffer(
-                length: particles * lineBytes, options: .storageModePrivate),
-            let list = device.makeBuffer(
-                length: particles * entriesALine * 4, options: .storageModePrivate)
+            let list = device.makeBuffer(length: entries * entryBytes, options: .storageModePrivate)
         else { throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.") }
-        return (lines, list)
+        return list
     }
 
     /// Makes the buffers again for `particles`, for a change of the count.
     func rebuild(particles: Int) throws {
-        (lines, list) = try Self.buffers(device, particles, entriesALine: Self.entriesALine(kind))
+        list = try Self.list(device, entries: particles * Self.entriesALine(kind))
+        lists += 1
         self.particles = particles
         wanted = 0
         problem = nil
         reportedOverflow = false
-        total.contents().storeBytes(of: 0, as: UInt32.self)
+        total.contents().storeBytes(of: 0, as: UInt64.self)
     }
 
     /// The entries the list holds.
-    var capacity: Int { list.length / 4 }
+    var capacity: Int { list.length / Self.entryBytes }
+    /// The spilled entries a frame draws: an eighth of a short list's.
+    private var spillRoom: Int { min(Self.mostSpilled, capacity / 8) }
     /// The entries the last finished frame wanted in the list.
     var lastListed: Int { Int(total.contents().load(as: UInt32.self)) }
 
     /// Makes the list `entries` long, for a test of an over-full frame.
     func resizeList(entries: Int) throws {
-        guard let made = device.makeBuffer(length: entries * 4, options: .storageModePrivate)
-        else { throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.") }
-        list = made
+        list = try Self.list(device, entries: entries)
+        lists += 1
         wanted = 0
     }
 
     /// Grows the list when the last finished frame wanted more entries than it holds, noting
     /// it once; false while the list it needs can't be made, when the lines are drawn as lines.
     private func growList() -> Bool {
-        let listed = Int(total.contents().load(as: UInt32.self))
+        let listed = Int(total.contents().load(fromByteOffset: 4, as: UInt32.self))
         if listed > capacity {
             let most = particles * Self.mostEntriesALine
             let target = min(
@@ -213,7 +224,7 @@ final class LineTiles {
             return true
         }
         guard !failsToGrow,
-            let grown = device.makeBuffer(length: wanted * 4, options: .storageModePrivate)
+            let grown = try? Self.list(device, entries: wanted)
         else {
             if problem == nil {
                 logger.error("the lines' tiles couldn't grow to \(self.wanted) entries")
@@ -235,7 +246,7 @@ final class LineTiles {
     /// those whose identity is under `range`'s first as sprites of the radius whose float bits
     /// are its second; the trails', the trailing share from `range`'s first particle, into
     /// `trails`. The kernels share one encoder on `commands`, or with `stages` each goes through
-    /// it, named "bin", "scan", "list" and "raster", and for the particles "around"
+    /// it, named "bin", "scan", "again" and "raster", and for the particles "around"
     /// (`LookAround`). With `accented`, the particles' bin and raster carry the HDR accents into
     /// the scene's alpha. False when the GPU couldn't make what it needs.
     func encode(
@@ -253,8 +264,9 @@ final class LineTiles {
             precondition(
                 trails.length >= wanted, "trails of \(trails.length) bytes, \(wanted) wanted")
         }
-        precondition(count < 1 << Self.lineIndexBits, "\(count) lines, past a list entry's index")
-        guard prepare(width: width, height: height), let counts, let starts else { return false }
+        guard prepare(width: width, height: height), let counts, let starts, let next else {
+            return false
+        }
         // A frame whose lines overflowed the list drew a share of each tile's, evenly; the
         // list is grown to hold the next.
         guard growList() else { return false }
@@ -262,7 +274,8 @@ final class LineTiles {
         let tiles = MTLSize(
             width: (width + side - 1) / side, height: (height + side - 1) / side, depth: 1)
         var tileCount = UInt32(tiles.width * tiles.height)
-        var capacity = UInt32(list.length / 4)
+        var capacity = UInt32(self.capacity)
+        var spillRoom = UInt32(self.spillRoom)
         var lineCount = UInt32(count)
         var range = range
         var lineUniforms = uniforms
@@ -276,16 +289,18 @@ final class LineTiles {
             encoder.setBytes(&range, length: MemoryLayout<SIMD2<UInt32>>.size, index: 3)
             encoder.setBuffer(particles.previous, offset: 0, index: 4)
             encoder.setBuffer(particles.lights, offset: 0, index: 5)
-            encoder.setBuffer(lines, offset: 0, index: 6)
+            encoder.setBuffer(spilled, offset: 0, index: 6)
             encoder.setBuffer(counts, offset: 0, index: 7)
             encoder.setBuffer(list, offset: 0, index: 8)
-            encoder.setBytes(&capacity, length: 4, index: 9)
+            encoder.setBytes(&spillRoom, length: 4, index: 9)
             encoder.setBuffer(starts, offset: 0, index: 10)
             encoder.setBytes(&tileCount, length: 4, index: 11)
-            encoder.setBuffer(total, offset: 0, index: 12)
+            encoder.setBytes(&capacity, length: 4, index: 12)
             encoder.setBytes(&lineCount, length: 4, index: 13)
             encoder.setBuffer(trails, offset: 0, index: 14)
-            encoder.setBuffer(packed, offset: 0, index: 16)
+            encoder.setBuffer(again, offset: 0, index: 16)
+            encoder.setBuffer(total, offset: 0, index: Self.totalIndex)
+            encoder.setBuffer(next, offset: 0, index: Self.nextIndex)
             encoder.setBuffer(bare, offset: 0, index: Self.bareIndex)
             encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
             encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
@@ -296,10 +311,11 @@ final class LineTiles {
         func zeroCounts(_ commands: MTLCommandBuffer) -> Bool {
             guard let blit = commands.makeBlitCommandEncoder() else { return false }
             blit.fill(buffer: counts, range: 0..<(Int(tileCount) + 1) * 4, value: 0)
-            if bareIsNew || !skipsBare, let bare {
+            if listed != lists { blit.fill(buffer: starts, range: 0..<starts.length, value: 0) }
+            if listed != lists || !skipsBare, let bare {
                 blit.fill(buffer: bare, range: 0..<bare.length, value: 0)
             }
-            bareIsNew = false
+            listed = lists
             blit.endEncoding()
             return true
         }
@@ -310,7 +326,7 @@ final class LineTiles {
                 count > 0 ? perLine : MTLSize(width: 0, height: 1, depth: 1)
             ),
             ("scan", scanPipeline, MTLSize(width: 1, height: 1, depth: 1)),
-            ("list", scatterPipeline, count > 0 ? perLine : MTLSize(width: 0, height: 1, depth: 1)),
+            ("again", accented?.line ?? linePipeline, perLine),
             ("raster", accented?.raster ?? rasterPipeline, tiles),
         ]
         if let aroundPipeline = accented?.around ?? aroundPipeline {
@@ -323,13 +339,10 @@ final class LineTiles {
             guard kernel.groups.width > 0 else { return }
             encoder.setComputePipelineState(kernel.pipeline)
             let threads = kernel.name == "scan" ? Self.scanThreads : Self.tileThreads
-            if kind == .trails && kernel.name == "list" {
-                // Only the lines the bin packed, as many as it counted past the tiles'.
-                encoder.setBuffer(counts, offset: Int(tileCount) * 4, index: 13)
+            if kernel.name == "again" {
                 encoder.dispatchThreadgroups(
-                    indirectBuffer: packed, indirectBufferOffset: 0,
+                    indirectBuffer: again, indirectBufferOffset: 0,
                     threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
-                encoder.setBytes(&lineCount, length: 4, index: 13)
                 return
             }
             if kernel.name == "around" {
@@ -342,6 +355,8 @@ final class LineTiles {
             encoder.dispatchThreadgroups(
                 kernel.groups, threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
         }
+        // The room the scan gave is the next frame's.
+        defer { (self.starts, self.next) = (next, starts) }
         guard let stages else {
             guard zeroCounts(commands), let encoder = commands.makeComputeCommandEncoder() else {
                 return false
@@ -369,34 +384,34 @@ final class LineTiles {
     }
 
     /// What is made for one size of scene, for a display besides the one the tiles were made for
-    /// (ADR 0533): the lines and the list hold a view's only until the next is drawn.
+    /// (ADR 0533): the list and the spill hold a view's only until the next is drawn.
     struct Sized {
         fileprivate var size = (width: 0, height: 0)
         fileprivate var counts: MTLBuffer?
         fileprivate var starts: MTLBuffer?
+        fileprivate var next: MTLBuffer?
         fileprivate var scene: MTLTexture?
         fileprivate var blocks: MTLTexture?
         fileprivate var around: MTLTexture?
         fileprivate var bare: MTLBuffer?
-        fileprivate var bareIsNew = false
+        fileprivate var listed = -1
         fileprivate var total: MTLBuffer?
     }
 
     /// Puts `sized` in the place of what the tiles hold, and that in `sized`.
     func exchange(_ sized: inout Sized) {
-        let total = sized.total ?? device.makeBuffer(length: 4, options: .storageModeShared)
-        guard let total else { return }
-        if sized.total == nil { total.contents().storeBytes(of: 0, as: UInt32.self) }
+        guard let total = sized.total ?? Self.total(device) else { return }
         sized.total = self.total
         self.total = total
         swap(&size, &sized.size)
         swap(&counts, &sized.counts)
         swap(&starts, &sized.starts)
+        swap(&next, &sized.next)
         swap(&scene, &sized.scene)
         swap(&blocks, &sized.blocks)
         swap(&around, &sized.around)
         swap(&bare, &sized.bare)
-        swap(&bareIsNew, &sized.bareIsNew)
+        swap(&listed, &sized.listed)
     }
 
     /// The tiles' counts for a `width` by `height` scene, and the particles' lines' scene,
@@ -407,6 +422,9 @@ final class LineTiles {
         let tiles = ((width + side - 1) / side) * ((height + side - 1) / side)
         counts = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
         starts = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
+        next = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
+        bare = device.makeBuffer(length: tiles * 4, options: .storageModePrivate)
+        listed = -1
         if kind == .particles {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: FlockRenderer.pixelFormat, width: width, height: height,
@@ -421,12 +439,7 @@ final class LineTiles {
             around = device.makeTexture(descriptor: descriptor)
             guard scene != nil, blocks != nil, around != nil else { return false }
         }
-        if kind == .trails {
-            bare = device.makeBuffer(length: tiles * 4, options: .storageModePrivate)
-            bareIsNew = true
-            guard bare != nil else { return false }
-        }
-        guard counts != nil, starts != nil else { return false }
+        guard counts != nil, starts != nil, next != nil, bare != nil else { return false }
         size = (width, height)
         return true
     }

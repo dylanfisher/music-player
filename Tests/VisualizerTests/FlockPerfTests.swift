@@ -244,7 +244,7 @@ struct FlockPerfTests {
         "slow trails", "particles", "sprites", "whites", "tone",
     ]
     /// The tiles' kernels; the trails have all but the last.
-    static let tileKernels = ["bin", "scan", "list", "raster", "around"]
+    static let tileKernels = ["bin", "scan", "again", "raster", "around"]
 
     /// `passes` with each tiled pass's kernels added up, frame by frame, under the pass's name.
     static func totaled(_ passes: [String: [Double]]) -> [String: [Double]] {

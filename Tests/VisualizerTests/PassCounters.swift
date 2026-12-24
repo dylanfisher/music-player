@@ -75,7 +75,6 @@ final class PassCounters {
                     "particleTiles": "particles", "tiles": "particles", "trailTiles": "slow trails",
                     "line": "bin", "accents": "", "built": "", "some": "", "state": "", ".0": "",
                 ][step] ?? step
-            if step == "scatter", path != "sort" { step = "list" }
             name(
                 child.value, [path, step].filter { !$0.isEmpty }.joined(separator: " "),
                 &names, depth: depth + 1)
