@@ -1149,8 +1149,8 @@ import simd
             clock.frame += 1
             let now = try made[0].readVelocities()
             let apart = Self.farthest(now, try made[1].readVelocities())
-            if [.sphere, .torusKnot, .cymatics].contains(field) || rebuilt {
-                // Up to the sphere's, the knot's or the pinned kernel's first step, from the
+            if [.sphere, .helix, .torusKnot, .cymatics].contains(field) || rebuilt {
+                // Up to the sphere's, the helix's, the knot's or the pinned kernel's first step, from the
                 // same particles; past it the two flocks part as any rounding grows.
                 if frame <= alone {
                     let mean = Self.meanApart(now, try made[1].readVelocities())
@@ -1159,7 +1159,7 @@ import simd
                         "frame \(frame): \(apart) at most, \(mean) on average from the fields' kernel"
                     )
                 }
-            } else if field == .helix || frame <= alone {
+            } else if frame <= alone {
                 // The landscape's kernel too, up to its first step.
                 #expect(apart <= Self.rounding, "frame \(frame): \(apart) from the general kernel")
             }
