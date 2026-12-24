@@ -1988,6 +1988,60 @@ every landing, then leftovers by how much picture they buy, and the landing last
      them back. Two praised moments were mixtures: pillars with swimmers in a sand field
      (Windowlicker 1:31), and hard columns in a cloud with a build's order (Lover's Acid 3:05).
      It would make them genes, then have the director draw a few that go together.
+4ab. **Color that emerges** (the owner, 2026-12-23, asked for gaps in the use of color, "so that we
+   always see new and exciting things"; of six explorations: "queue up 3 and 2 together in the plan,
+   and trial 1", the rest kept for later). Queued: A, then the trial B; the order is in entry 22.
+   Not built. The numbers and slices are proposals.
+   - **Why**, read from the code and 184 snapshots (moments the owner chose, not a sample; hues
+     measured on small copies, so roughly):
+     - Rose through orange is 57% of the colored light, yellow through cyan 11%, though the base
+       hue is spread about evenly.
+     - Many layers share one axis, blue or violet to orange, each with its own constants: the
+       shadows palette, Depth Hue Shift, the Formation Light's tone, the density ramp, the trails'
+       cooling and the timbre's warmth. The flash's lead hue avoids green (`flashLead`).
+     - `TrackCast.homeHue` goes from blue to orange through magenta, so no home lies between about
+       60 and 175 degrees.
+     - Most palettes turn one hue at one saturation and full value. The complement and the triad
+       color neighbors in opposing hues, which add up to gray where it is dense (ADR 0298).
+     - `paletteColor` works a particle's color out again each frame. Only a caught flash is kept
+       (ADR 0539), so the palette's color is never carried, passed on or mixed.
+   - Each part has a lever, default 1, that at 0 is the old picture to the bit. Each is judged on a
+     few stills or a strip, then live. Mono stays, and the warm and cool look stays as one scheme
+     among many: the owner praised a shadows frame (2026-12-20 19:41, "love this look of colors").
+   - **A. Schemes drawn per track, and no fixed axis** (explorations 3 and 2, built together).
+     1. A scheme: 3 to 5 related colors drawn from the track's seed and character in a perceptual
+        color space, with their own lightness and saturation and uneven shares: a dominant, a
+        support and a rare accent. One place defines it, for the director and the shaders.
+     2. The layers above take their two ends from the scheme, in place of their constants, and the
+        home hue may lie anywhere on the wheel.
+     3. Palettes that read the scheme, by the particle's number, crowding or speed, beside those
+        there are. Neighbors' colors must not add up to gray in a dense body.
+     4. The scheme as genes, so the audition rolls and breeds it and a kept look brings it back.
+     - Judge on 3 to 5 tracks: the hue shares above measured again, and whether two tracks of one
+       character differ in color.
+     - Look out for: the hue's lead turns the scheme as a whole (rule 12), and pitch keeps its one
+       meaning (rule 14). The cast holds the scheme (rule 15). The flash avoids green because a
+       green light on a warm or white body looked laid on, so check it on stills before changing it.
+   - **B. A trial: inherited color** (exploration 1), after A, whose colors are its pigments. Each
+     particle carries a pigment, takes on its neighbors' slowly, and gets a new one from a hit, a
+     note or an orb. Streams could marble, bodies that meet keep a border, and a drop scatter colors
+     that took a minute to form.
+     1. The trial: a pigment kept by identity, as the flash's is (`FlashField.held`, 4 bytes a
+        particle), and passed on through a grid channel, with no neighbor search (rule 9). Look at
+        a flow, two bodies merging and a drop, over a minute or more.
+     2. If it reads, the director draws how fast it spreads and what gives new pigment, by the part.
+        Drop it if it settles to one color or to noise.
+     - Look out for: an average of pigments turns to mud, so let them compete, a particle taking one
+       neighbor's or keeping its own, and ease the change (rule 4). Measure the pass at 2M.
+   - **Maybe later, not queued:**
+     - **Color from structure** (exploration 4): the edge against the core, the way it swirls, the
+       time since a hit, stretched against pressed regions, and the angle of view, for a sheen like
+       oil on water.
+     - **Color by place** (exploration 5): two schemes in one flock, in uneven patches that drift,
+       and a third color only where they meet. It could share the patches of 4aa's A.
+     - **Color over the song** (exploration 6): start near one color, gain colors as parts come in,
+       and keep one for the peak. A chord's change spreads from one point instead of turning the
+       whole picture.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -2739,8 +2793,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     then the rest of 4u (its chain detonation was already being built), then the rest of 4w, its
     bigger canvas and small forms together, then 4x's slices 2 to 4, which look at what that puts
     round the body, then 4v, then 4y's slice 1 (local time, asked for later the same day), then
-    4x's 5 and 6, then 4aa's A to D (asked for last, the same day). 4x's slice 1 goes with 4w's
-    drops. The cursor orb and live keys are skipped for now, and the recorder, the bust, notes and
+    4x's 5 and 6, then 4aa's A to D, then 4ab's A and its trial B (asked for last, the same day).
+    4x's slice 1 goes with 4w's drops. The cursor orb and live keys are skipped for now, and the recorder, the bust, notes and
     stems wait until after landing. When all is done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
 23. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
