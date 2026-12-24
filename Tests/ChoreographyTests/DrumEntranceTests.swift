@@ -178,6 +178,8 @@ import Testing
         (base[.momentum], base[.dropVerbs]) = (0, 0)
         // Nor are the flock's own time and its rest (ADR 0547, 0548).
         (base[.catchRelease], base[.quietRest]) = (0, 0)
+        // Nor is how loud a part is against its intensity (ADR 0555).
+        base[.fierceParts] = 0
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {

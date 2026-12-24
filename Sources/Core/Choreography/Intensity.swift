@@ -174,6 +174,7 @@ struct Intensity {
                 // The followers start from the map's averages here, or else from the first
                 // sound, so none is still climbing from 0.
                 heard = true
+                lift = aim
                 self.level = mapped?.heard.level ?? level
                 self.low = mapped?.heard.low ?? low
                 let first = IntensityMix.mix(level: self.level, low: self.low, onsetRate: 0)

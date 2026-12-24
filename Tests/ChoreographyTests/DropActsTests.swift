@@ -11,6 +11,8 @@ extension TuningValues {
     static var dropMoves: TuningValues {
         var values = TuningValues()
         values[.dropActs] = 0
+        // These maps are as loud all through, which would lift their parts (ADR 0555).
+        values[.fierceParts] = 0
         return values
     }
 }

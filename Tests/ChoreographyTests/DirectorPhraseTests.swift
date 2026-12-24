@@ -210,6 +210,9 @@ import Testing
             (1...40 as ClosedRange<UInt32>).first {
                 Formation.free.contains(Self.director(map, seed: $0, at: from).looks.look.formation)
             })
+        var base = TuningValues()
+        // The map is loud where the music here is ambient (ADR 0555).
+        base[.fierceParts] = 0
         var director = Self.director(map, seed: seed, at: from)
         director.looks.step(
             dt: FreeTime.longest - 3 * Float(Self.beat) - director.looks.band.freeStretch)
@@ -221,7 +224,7 @@ import Testing
             if time < released { director.sinceLook = 0 }
             _ = director.step(
                 features: DirectorTests.ambient(time), occupancy: nil, dt: 0.05,
-                base: TuningValues(), position: time)
+                base: base, position: time)
             if first == nil, director.looks.changes != count, director.looks.lastReason == .share {
                 first = time
             }

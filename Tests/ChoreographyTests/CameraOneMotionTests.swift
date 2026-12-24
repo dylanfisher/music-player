@@ -102,6 +102,9 @@ import simd
         var base = TuningValues()
         // The swing over the top is the plain rings', so the first case holds the cannon at 0.
         base[.cannon] = cannon
+        // As loud all through, its intro would count as a hard part and draw another camera
+        // (ADR 0555).
+        base[.fierceParts] = 0
         var director = Director()
         director.startTrack(nil, seed: 5)
         director.useMap(map)

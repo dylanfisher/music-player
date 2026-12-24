@@ -209,16 +209,7 @@ import Testing
         #expect(
             view.captionShown?.contains("roll 1 · minor: ") == true, "\(view.captionShown ?? "")")
         try harness.press("y", in: view)
-        let keeps = harness.folder.deletingLastPathComponent().appendingPathComponent(
-            "visualizer-keeps", isDirectory: true)
-        let deadline = Date().addingTimeInterval(Self.waitSeconds)
-        var folders: [URL] = []
-        while folders.isEmpty, Date() < deadline {
-            try await harness.tick(1)
-            folders =
-                (try? FileManager.default.contentsOfDirectory(
-                    at: keeps, includingPropertiesForKeys: nil)) ?? []
-        }
+        let folders = try await keepFolders(harness, count: 1)
         let folder = try #require(folders.first)
         let keep = try LookKeep.decoded(
             Data(contentsOf: folder.appendingPathComponent(VisualizerSnapshots.keepName)))
@@ -245,9 +236,14 @@ import Testing
         var folders: [URL] = []
         while folders.count < count, Date() < deadline {
             try await harness.tick(1)
-            folders =
+            let made =
                 (try? FileManager.default.contentsOfDirectory(
                     at: keeps, includingPropertiesForKeys: nil)) ?? []
+            // A keep's folder is there before the file in it.
+            folders = made.filter {
+                let file = $0.appendingPathComponent(VisualizerSnapshots.keepName)
+                return FileManager.default.fileExists(atPath: file.path)
+            }
         }
         return folders.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }

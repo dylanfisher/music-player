@@ -62,6 +62,8 @@ import Testing
         (base[.momentum], base[.dropVerbs]) = (0, 0)
         // Nor are the flock's own time and its rest (ADR 0547, 0548).
         (base[.catchRelease], base[.quietRest]) = (0, 0)
+        // Nor is how loud a part is against its intensity (ADR 0555).
+        base[.fierceParts] = 0
         var director = Director()
         director.startTrack(nil, seed: 3)
         director.useMap(map)
