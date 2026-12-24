@@ -2096,6 +2096,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
        sums are whole numbers (ADR 0251). The steer pass is full (ADR 0505), so it is a pass of its
        own; measure it at 2M.
      - With 4u: do this before its vortex ring, whose roll may not show without a current.
+     - **Tried (2026-12-24) and not kept.** A grid of 48 cells a side, stepped 30 times a second. With
+       no pressure passes, at a high threshold, it changed nothing visible. With them, what a hit left
+       died in about a second. Fed by the flock it draws along, it lasted, but as one steady wheel
+       that never ended. Made to die away, it rolled a dense body into lobes and streams for 1 to 3 s
+       after a comet or a drop, but dissolved a body of strands into haze; weak enough to spare the
+       strands, it hardly showed. Three minutes of hits neither locked, heated nor moved the flock. It
+       cost 0.6 ms a step at 2M. For another try: on dense bodies alone.
    - **B. A world larger than one box.** The grid reaches 1.6 units from the center
      (`FlockSpace.gridHalfWidth`), the body's sphere is 1, and a particle is braked from 0.75 of the
      grid's reach and stopped at 0.98. Nothing can be far away. 4w's bigger canvas, 4x's travelling
