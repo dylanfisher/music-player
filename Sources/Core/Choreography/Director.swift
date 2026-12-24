@@ -74,6 +74,7 @@ package struct Director {
     package internal(set) var leadVoice = LeadVoice()
     var hueLead = HueLead()
     var schemePlace = ColorSchemePlace(), schemeWalk = SchemeWalk()
+    var quick: Float = 0, speedFall = SpeedFall()
     var leadChannels = LeadChannels()
     /// The track's cast (99u2), nil before a track starts.
     package internal(set) var cast: TrackCast?
@@ -249,7 +250,7 @@ package struct Director {
         }
         macro.startTrack(seed: seed)
         dropMoves.startTrack(seed: seed)
-        (recall, schemeWalk) = (LookRecall(), SchemeWalk())
+        (recall, schemeWalk, speedFall) = (LookRecall(), SchemeWalk(), SpeedFall())
         leadIn.startTrack()
         layers.startTrack()
         shapes.startTrack(seed: seed)
@@ -713,7 +714,10 @@ package struct Director {
 
         // What the dynamics read: the swell, or after a comeback the fast intensity.
         drive = intensity.swell + (max(fast, intensity.swell) - intensity.swell) * comeback
-        let (drifting, pace, bodyCalm) = stepBody(outlook?.kind, base: base, dt: dt, beat: beat)
+        stepQuick(dt: dt)
+        let (drifting, own, bodyCalm) = stepBody(outlook?.kind, base: base, dt: dt, beat: beat)
+        let pace = own * (1 + QuickFeel.faster * quick)
+        let speedDrive = max(speedFall.step(drive, dt: dt) - Self.calmField * bodyCalm, 0)
 
         // The drift.
         let quiet: Float = cues.isBreakdown ? 0.4 : 1
@@ -823,7 +827,7 @@ package struct Director {
         direction.topSpeed = clamped(
             .topSpeed,
             base.float(.topSpeed) * shaped.pace * octaves(1, 0.5)
-                * exp2(base.float(.dynamicSpeed) * (2 * fieldDrive - 1) * fade)
+                * exp2(base.float(.dynamicSpeed) * (2 * speedDrive - 1) * fade)
                 * pace * (1 - Self.buildSlow * build.value) * exp2(Self.swellSpeed * swell)
                 * (1 - Self.windDownSpeed * wind)
                 * exp2(DynamicContrast.surgeSpeedStops * contrastFrame.surge))
@@ -910,7 +914,7 @@ package struct Director {
                 isGestural: gesturalPassage, sectionKind: outlook?.kind))
         direction.orbitSpeed = clamped(
             .orbitSpeed,
-            base.float(.orbitSpeed) * octaves(10, 1.2) * pace * direction.ambience.orbitSpeed)
+            base.float(.orbitSpeed) * octaves(10, 1.2) * own * direction.ambience.orbitSpeed)
         let calmStops = min(
             max(
                 Self.calmLight * TrackCharacter.smooth(shown.calm, TrackCharacter.slowing) * fade
@@ -935,6 +939,7 @@ package struct Director {
         // The hardest kick is kept for the strongest section.
         direction.kick = max(
             drive * drive.squareRoot() * (0.6 + 0.6 * shown.hardness) * soft
+                * (1 + QuickFeel.harder * quick)
                 * (heldBack ? Self.heldKick : 1), afterDrop.kick, 0.5 * contrastFrame.surge)
         direction.orbCount =
             base.isOn(.directorOrbs) ? Float(looks.look.orbs) : base.float(.orbCount)

@@ -3041,6 +3041,20 @@ a direction, not a rule.
   day (ADR 0560): three or four burst a play, slowly. On every track 45 to 120 s now pass between
   two big impacts, not 28 to 80 (ADR 0562).
 
+**The owner's snapshots, round 21** (2026-12-24 11:46 to 11:58, three notes, all marked reviewed, 2M
+particles). All on movement, all fixed the same day
+([ADR 0574](decisions/0574-movement-fits-the-music.md)), not yet seen live.
+
+- **Scarlatti, Sonata in A, K. 212, 0:13** (solo piano): "large bulges move one way, then another bulge
+  close by moves another way. i don't like how jerky it feels. lets try and smooth it out and make sure
+  the movement logic is appropriate to the music". The left hand's notes no longer count as a bass line,
+  and one lump glides on from note to note.
+- **Underfire vs. Negative "Bios-Fear", 0:41**: "overall movement and vibe so far on this track feels way
+  too slow and soft for a drum n bass with high bpm". It was counted at 93 BPM, half its own; such music
+  now moves faster and hits harder.
+- **Daft Punk "One More Time", 1:00.7**: "we went from some big hits to slowing way down all of a sudden,
+  felt odd here". A three-second break before the drop; the speed now falls over seconds.
+
 **The owner's snapshots, round 19** (2026-12-23 22:55 to 22:56, three notes, all marked reviewed, 2M
 particles, at 04ef05010 on `spike/sphere-definition`). With them: "mostly i think it just isn't
 working. we might need to scrap the idea". All peakgabber "Untitled12", on entry 4v's spheres, since removed.

@@ -55,10 +55,43 @@ import simd
         #expect(high.y - low.y > 0.3, "\(low) \(high)")
         let lows = held.filter { simd_distance($0, low) < 0.1 }.count
         let highs = held.filter { simd_distance($0, high) < 0.1 }.count
-        #expect(lows + highs == held.count, "\(Set(held))")
+        // The rest are on their way from one to the other.
+        #expect(Double(lows + highs) > 0.7 * Double(held.count), "\(lows) \(highs) \(held.count)")
         #expect(Double(highs) > 1.7 * Double(lows), "\(lows) \(highs)")
         let sides = (0..<8).map { Self.pushes(bars: 3, part: $0).map(\.x).reduce(0, +) > 0 }
         #expect(Set(sides).count == 2, "\(sides)")
+    }
+
+    /// Notes close together move one lump on from place to place, slower in soft music; two never
+    /// push side by side.
+    @Test func notesCloseTogetherMoveOneLump() {
+        func run(hardness: Float) -> (together: Int, fastest: Float) {
+            var notes = BassNotes()
+            var (together, fastest, before) = (0, Float(0), SIMD3<Float>())
+            for index in 0..<Int(6 * Self.fps) {
+                let at = Double(index) / Self.fps / 0.33
+                let sounds = at - at.rounded(.down) < 0.75
+                var features = LiveFeatures(
+                    bands: SIMD16(repeating: 0.4), level: 0.75, onsets: .zero, isTapped: true)
+                if sounds {
+                    let low = Int(at) % 2 == 0
+                    features.bands[low ? 1 : 3] = 0.75
+                    features.sweep.bassHz = low ? 55 : 110
+                }
+                var moment = Self.moment()
+                moment.hardness = hardness
+                notes.step(features, moment, dt: Float(1 / Self.fps))
+                guard index > Int(2 * Self.fps) else { continue }
+                if notes.frame.lumps.count(where: { $0.push > 0.15 }) > 1 { together += 1 }
+                let push = notes.frame.lumps.reduce(SIMD3<Float>()) { $0 + $1.push * $1.way }
+                if before != .zero { fastest = max(fastest, simd_distance(push, before)) }
+                before = push
+            }
+            return (together, fastest)
+        }
+        let (hard, soft) = (run(hardness: 1), run(hardness: 0))
+        #expect(hard.together == 0 && soft.together == 0)
+        #expect(soft.fastest > 0 && soft.fastest < 0.6 * hard.fastest, "\(soft) \(hard)")
     }
 
     /// Under the director the notes push, and the kicks' way in keeps to the other side; at Bass

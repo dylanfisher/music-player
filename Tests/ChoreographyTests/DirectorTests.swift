@@ -355,6 +355,8 @@ import Testing
             // They have a beat, so no cycle's turn to wait for (ADR 0545), and a look may not turn
             // (ADR 0546). Nor has one a slow wobble or a swell of noise (ADR 0550).
             // These maps have no course of the distortion (ADR 0512).
+            // The slow trails' light follows how long the flock is slow, which a speed that falls
+            // over seconds may never let it be on this loud pattern (ADR 0574).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
                 && tune != .boundOutline && tune != .pulseAnswer && tune != .acidRise
@@ -376,6 +378,7 @@ import Testing
                 && tune != .shapeMemory
                 && tune != .lineStrands && tune != .leadLine
                 && tune != .slam && tune != .collision && tune != .snap
+                && tune != .slowTrailLight
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

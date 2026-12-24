@@ -200,6 +200,6 @@ import Testing
                 print = (print ^ UInt64(byte)) &* 0x100_0000_01b3
             }
         }
-        #expect(String(print, radix: 16) == "6aacd477581ad806")
+        #expect(String(print, radix: 16) == "43a108d2643897e1")
     }
 }

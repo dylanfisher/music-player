@@ -36,9 +36,18 @@ package struct BassNotes {
     static let rangeSeconds: Float = 20
     /// The seconds a push rises and falls over, and rises over in calm music; and what a long
     /// note's push falls to, and over how long.
-    static let riseSeconds: Float = 0.07
-    static let calmRise: Float = 0.35
-    static let fallSeconds: Float = 0.22
+    static let riseSeconds: Float = 0.1
+    static let calmRise: Float = 0.45
+    static let fallSeconds: Float = 0.32
+    /// A lump still out this far, of its size, when the next note comes goes on to that note's
+    /// place over `slides`, in soft music and in hard, and no second one starts beside it: two side
+    /// by side, one going each way, read as strange and jerky (the owner, Scarlatti K. 212 at 0:13).
+    static let carries: Float = 0.2
+    static let slides: (soft: Float, hard: Float) = (0.6, 0.2)
+    /// The drums' usual strength from which the lows are a bass line's and not a piano's left
+    /// hand, or the hardness.
+    static let drummed: ClosedRange<Float> = 0.04...0.2
+    static let driven: ClosedRange<Float> = 0.08...0.3
     static let heldShare: Float = 0.6
     static let heldSeconds: Float = 0.5
     /// A note's size where the voice stands over the bass, and how far the bass stands over the
@@ -93,6 +102,7 @@ package struct BassNotes {
         /// A new note's size, 0 to 1: the lever, the part and what gives it way.
         var size: Float
         var calm: Float
+        var hardness: Float = 1
         /// Whether a note may start.
         var isFree: Bool
     }
@@ -102,6 +112,8 @@ package struct BassNotes {
     private var live: ClosedRange<Float>?
     /// The slot of the note sounding.
     private var sounding: Int?
+    /// Where that note's lump goes: its place, its way and its radius.
+    private var goal: Lump?
     /// The side the last note's part draws: the way from the body's middle its lumps lie round.
     private(set) var side: SIMD2<Float>?
 
@@ -143,7 +155,18 @@ package struct BassNotes {
             sounding = nil
         }
         guard dt > 0 else { return }
-        let rise = Self.riseSeconds + (Self.calmRise - Self.riseSeconds) * moment.calm
+        let soft = max(moment.calm, 1 - TrackCharacter.smooth(moment.hardness, Self.driven))
+        let rise = Self.riseSeconds + (Self.calmRise - Self.riseSeconds) * soft
+        if let sounding, let goal {
+            let share = SongCues.share(
+                dt, Self.slides.hard + (Self.slides.soft - Self.slides.hard) * soft)
+            var lump = frame.lumps[sounding]
+            lump.place += (goal.place - lump.place) * share
+            let way = lump.way + (goal.way - lump.way) * share
+            if simd_length(way) > 0.1 { lump.way = simd_normalize(way) }
+            lump.radius += (goal.radius - lump.radius) * share
+            frame.lumps[sounding] = lump
+        }
         for index in frame.lumps.indices where frame.lumps[index].size > 0 {
             var lump = frame.lumps[index]
             lump.before = lump.push
@@ -184,13 +207,18 @@ package struct BassNotes {
         lump.size = moment.size
         // The note to a semitone or so, under 2^10 so the shader's float holds it.
         lump.seed = Float(moment.part % 16) * 40 + (pitch * 36).rounded()
-        // The same note again takes its own lump up from where it is.
-        let slot =
-            frame.lumps.firstIndex { $0.size > 0 && $0.seed == lump.seed }
-            ?? frame.lumps.indices.min { frame.lumps[$0].push < frame.lumps[$1].push }!
-        if frame.lumps[slot].seed == lump.seed { lump.push = frame.lumps[slot].push }
-        frame.lumps[slot] = lump
-        sounding = slot
+        goal = lump
+        // The largest lump out goes on to this note's place, keeping its torn edge; with none, a
+        // new one starts there.
+        let largest = frame.lumps.indices.max { frame.lumps[$0].push < frame.lumps[$1].push }!
+        if frame.lumps[largest].push > Self.carries * moment.size {
+            (frame.lumps[largest].size, frame.lumps[largest].seconds) = (lump.size, 0)
+            sounding = largest
+        } else {
+            let slot = frame.lumps.indices.min { frame.lumps[$0].push < frame.lumps[$1].push }!
+            frame.lumps[slot] = lump
+            sounding = slot
+        }
         let middle = draw.angle(0.5)
         side = SIMD2(cos(middle), sin(middle))
     }
@@ -219,12 +247,20 @@ extension Director {
             return
         }
         let map = position == nil ? nil : plan?.map
-        var size = BassNotes.unmapped
-        if let position, let map, let plan, let bass = map.layers?.bass, plan.usualBass > 0 {
+        var size =
+            BassNotes.unmapped * TrackCharacter.smooth(shown.hardness, BassNotes.driven)
+        if let position, let map, let plan, let bass = map.layers?.bass {
             let strength = bass.strength(at: position)
             let voice = map.layers?.voice?.strength(at: position) ?? 0
+            // A map that hears no bass line over the track, as in a solo piano, says there is
+            // none, and one with neither drums nor drive that its low notes are no bass line's.
+            let line = max(
+                TrackCharacter.smooth(plan.usualDrums ?? 0, BassNotes.drummed),
+                TrackCharacter.smooth(map.character.hardness, BassNotes.driven))
             size =
-                TrackCharacter.smooth(strength / plan.usualBass, BassNotes.present)
+                (plan.usualBass > 0
+                    ? TrackCharacter.smooth(strength / plan.usualBass, BassNotes.present) : 0)
+                * line
                 * (BassNotes.least
                     + (1 - BassNotes.least)
                         * TrackCharacter.smooth(strength - voice, BassNotes.leads))
@@ -243,7 +279,7 @@ extension Director {
                     ? 0
                     : min(lever, 1) * size * open * (1 - BassNotes.calmCut * shown.calm)
                         * (1 - BassNotes.buildCut * answerBudget.quiet.hold),
-                calm: shown.calm,
+                calm: shown.calm, hardness: shown.hardness,
                 isFree: direction.burst == 0 && direction.comet == 0
                     && sinceBurst >= CameraCuts.afterBurstBeats * clock.beatSeconds), dt: dt)
         direction.bassNotes = bassNotes.frame

@@ -226,7 +226,8 @@ extension Director {
     ) -> Float? {
         let bars = mingleValues(base).bars
         let seconds = MingleLength.stretched(
-            bars * Float(Self.barBeats) * beat, lever: base.float(.mingleLength),
+            bars * Float(Self.barBeats) * beat * (1 - QuickFeel.shorter * quick),
+            lever: base.float(.mingleLength),
             traits: part.mixed(character.traits), seed: trackSeed, change: looks.changes, beat: beat
         )
         guard bars > 0 else { return nil }

@@ -79,6 +79,8 @@ package struct LeadPart: Equatable, Sendable {
     /// The seconds the pitch is eased over, and each place follows the one before.
     static let pitchSeconds: Float = 0.05
     static let lagSeconds: Float = 0.06
+    /// How much longer both are in soft music: on a piano's runs the limb jerked from note to note.
+    static let softer: Float = 3
     /// How far the pitch's place in the track's own range lifts the limb, the fewest semitones either
     /// side of the middle that range is; how far each semitone off the phrase's own middle, the
     /// pitch over `phraseSeconds`, does; and off where the pitch was `slideSeconds` ago, so that a
@@ -141,6 +143,8 @@ package struct LeadPart: Equatable, Sendable {
         /// The share nothing else holds the flock.
         var open: Float
         var calm: Float
+        /// How soft the music is, 0 to 1, where the limb follows a run of notes more slowly.
+        var soft: Float = 0
         var seed: UInt32
     }
 
@@ -252,7 +256,8 @@ package struct LeadPart: Equatable, Sendable {
             called = frame.homes[index]
         }
         guard frame.hold > 0 || frame.before > 0, let heard, var key else { return }
-        key += (heard - key) * SongCues.share(dt, Self.pitchSeconds)
+        let slower = 1 + Self.softer * moment.soft
+        key += (heard - key) * SongCues.share(dt, Self.pitchSeconds * slower)
         lately += (key - lately) * SongCues.share(dt, Self.slideSeconds)
         self.key = key
         let keys = moment.keys ?? NoteCourses.keys
@@ -263,7 +268,7 @@ package struct LeadPart: Equatable, Sendable {
         let lift =
             Self.ranged * place + Self.phrased * (key - middle) + Self.slid * (key - lately)
         var next = min(max(lift, -Self.highest), Self.highest)
-        let lag = SongCues.share(dt, Self.lagSeconds)
+        let lag = SongCues.share(dt, Self.lagSeconds * slower)
         for index in 0..<Self.places {
             let moved = (next - frame.lifts[index]) * lag
             frame.lifts[index] += moved
@@ -303,7 +308,9 @@ extension Director {
                 keys: range.map { key($0.low)...key($0.high) },
                 melody: features.isTapped ? features.melody : .none,
                 open: holds ? 0 : 1 - min(max(held, 0), 1),
-                calm: shown.calm, seed: trackSeed),
+                calm: shown.calm,
+                soft: 1 - TrackCharacter.smooth(shown.hardness, BassNotes.driven),
+                seed: trackSeed),
             lever: min(base.float(.leadLine), 1), dt: dt)
         direction.leadPart = leadPart.frame
         direction.melodyPath.w *= 1 - leadPart.leading
