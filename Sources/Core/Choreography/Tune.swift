@@ -45,8 +45,8 @@ package enum Tune: String, CaseIterable {
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
-        dropVerbs, momentum, swellStir, wobbleRock, bassNotes, unseenSpheres, sphereHiding,
-        catchRelease, quietRest
+        dropVerbs, momentum, swellStir, wobbleRock, shapeMemory, bassNotes, unseenSpheres,
+        sphereHiding, catchRelease, quietRest
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -530,6 +530,8 @@ package enum Tune: String, CaseIterable {
         // How hard a swell's noise stirs the flock, and its wobble rocks it (ADR 0550); 0 for none.
         case .swellStir: Self.number("Swell stirring", .director, 0...1, 1)
         case .wobbleRock: Self.number("Wobble rocking", .director, 0...1, 1)
+        // How deep the marks hits leave in the shape are (ADR 0551); 0 for none.
+        case .shapeMemory: Self.number("Shape memory", .director, 0...1, 1)
         // How hard each bass note heaves its own part of the body (ADR 0542); 0 for none.
         case .bassNotes: Self.number("Bass notes", .director, 0...1, 1)
         // How hard spheres nothing draws pull the flock onto their surface (ADR 0544), 0 for

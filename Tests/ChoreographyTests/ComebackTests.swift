@@ -66,6 +66,8 @@ import Testing
         base[.fierceParts] = 0
         // And what a swell sounds like (ADR 0550).
         (base[.swellStir], base[.wobbleRock]) = (0, 0)
+        // And what hits leave in the shape (ADR 0551).
+        base[.shapeMemory] = 0
         var director = Director()
         director.startTrack(nil, seed: 3)
         director.useMap(map)

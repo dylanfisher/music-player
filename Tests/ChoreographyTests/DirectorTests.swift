@@ -285,10 +285,10 @@ import Testing
         // and Cell Split's (ADR 0509), Grit Answer's (ADR 0512) and Cannon's (ADR 0511),
         // and Hard Forms' (ADR 0514), Ikebana's (ADR 0523), Chain Detonation's (ADR 0540),
         // Drops Act on Look's (ADR 0543), Bass Notes' (ADR 0542), Spheres' (ADR 0544), Wait for
-        // the Turn's (ADR 0545), Momentum's (ADR 0546), Catch and Release's (ADR 0547) and Settle
-        // in Quiet's (ADR 0548), and Swell Stirring's and Wobble
-        // Rocking's (ADR 0550).
-        #expect(moved.count == 77 + ParameterOrchestrator.specs.count)
+        // the Turn's (ADR 0545), Momentum's (ADR 0546), Catch and Release's (ADR 0547), Settle
+        // in Quiet's (ADR 0548), Swell Stirring's and Wobble Rocking's (ADR 0550) and Shape
+        // Memory's (ADR 0551).
+        #expect(moved.count == 78 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -361,6 +361,7 @@ import Testing
                 && tune != .momentum
                 && tune != .catchRelease && tune != .quietRest
                 && tune != .swellStir && tune != .wobbleRock
+                && tune != .shapeMemory
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

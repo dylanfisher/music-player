@@ -30,6 +30,7 @@ import simd
         made.tuning[.dropActs] = 0
         made.tuning[.momentum] = 0
         (made.tuning[.swellStir], made.tuning[.wobbleRock]) = (0, 0)
+        made.tuning[.shapeMemory] = 0
         if way == .wide { (made.canvas.compilesNow, made.drawnSize) = (true, (5120, 1498)) }
         return made
     }

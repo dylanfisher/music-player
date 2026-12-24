@@ -19,7 +19,7 @@ import Testing
             Tune.flashTravel, .boundOutline, .formVariety, .swimmersJoin, .flockOrder, .edgePatches,
             .swimmerMusic, .riftPunch, .cellSplit, .cannon, .hardForms, .filamentTear,
             .ikebana, .bassNotes, .unseenSpheres, .momentum, .catchRelease,
-            .quietRest, .swellStir, .wobbleRock,
+            .quietRest, .swellStir, .wobbleRock, .shapeMemory,
         ] {
             made.tuning[lever] = 0
         }
@@ -59,6 +59,7 @@ import Testing
             #expect(made.direction?.cannon == .init(), "frame \(frame)")
             #expect(!CannonShaders.runs(made.direction?.cannon, step), "frame \(frame)")
             #expect(!MomentumShaders.runs(made.direction?.momentum), "frame \(frame)")
+            #expect(!ShapeMemoryShaders.runs(made.direction?.shapeMemory), "frame \(frame)")
             #expect(!SwellSoundShaders.runs(made.direction?.swellSound), "frame \(frame)")
             #expect(!BassNoteShaders.runs(made.direction?.bassNotes), "frame \(frame)")
             #expect(made.direction?.hardForms == .init(), "frame \(frame)")

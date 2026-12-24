@@ -171,7 +171,8 @@ extension TuningValues {
             .replacing(", detonation: no detonation,", with: ",")
             .replacing(", dropAct: no act,", with: ",")
             .replacing(
-                ", momentum: no spin, swellSound: no swell's sound, turnWait: 0.0,", with: ","
+                ", momentum: no spin, swellSound: no swell's sound, shapeMemory: no marks, turnWait: 0.0,",
+                with: ","
             )
             .replacing(", bassNotes: no bass notes,", with: ",")
             .replacing(", unseenSpheres: no spheres,", with: ",")
@@ -228,6 +229,7 @@ extension TuningValues {
         base[.momentum] = 0
         base[.swellStir] = 0
         base[.wobbleRock] = 0
+        base[.shapeMemory] = 0
         base[.bassNotes] = 0
         (base[.catchRelease], base[.quietRest]) = (0, 0)
         base[.hardForms] = 0

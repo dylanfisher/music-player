@@ -144,6 +144,8 @@ struct DropMoves {
     var momentum = Momentum()
     /// What the swell sounds like (ADR 0550).
     var sound = SwellSound()
+    /// What hits leave in the shape (ADR 0551).
+    var memory = ShapeMemory()
     /// What one does to it in place of an act (ADR 0546).
     var verbs = DropVerbs()
     /// How far answers wait for the turn of the track's cycle (ADR 0545).
@@ -180,6 +182,7 @@ struct DropMoves {
         verbs.startTrack()
         momentum.startTrack(seed: self.seed)
         sound.startTrack(seed: self.seed)
+        memory.startTrack(seed: self.seed)
         sought()
     }
 

@@ -213,6 +213,8 @@ package struct Direction: Equatable {
     package var momentum = MomentumFrame()
     /// What a swell's sound does to the flock now (ADR 0550), none at its two levers' 0.
     package var swellSound = SwellSoundFrame()
+    /// What hits have left in the flock (ADR 0551), none at Shape Memory 0.
+    package var shapeMemory = ShapeMemoryFrame()
     /// How far the flock waits for its cycle's turn now (ADR 0545), at Wait for the Turn over 0.
     var turnWait: Float = 0
     /// The lumps of the body the bass's notes move now (ADR 0542), none at Bass Notes 0.
@@ -396,6 +398,7 @@ package struct Direction: Equatable {
         case .momentum: abs(momentum.spin) / Momentum.most
         case .swellStir: swellSound.stir
         case .wobbleRock: swellSound.rock
+        case .shapeMemory: shapeMemory.amount
         case .bassNotes: bassNotes.amount
         case .unseenSpheres: unseenSpheres.amount
         case .catchRelease: catching.amount

@@ -57,9 +57,12 @@ enum SwellSoundShaders {
                 // Some parts swing far and some stand nearly still.
                 float takes = clamp(0.45 + 0.6 * organicWave(1.3 * p, 0.0, phase + 9.0)
                                         + 0.3 * torn, 0.04, 1.4) * (0.35 + 0.95 * own);
-                float late = (1.1 + 1.6 * rock.z) * part + 0.5 * torn + 0.7 * (own - 0.5);
-                float3 way = organicWave3(1.2 * p + phase, 0.0) + 1e-3;
-                way = normalize(way);
+                float late = (1.4 + 1.6 * rock.z) * part + 0.25 * torn + 0.9 * (own - 0.5);
+                // Out and in, and to a side that turns through the body: opposite sides go
+                // opposite ways, so it isn't carried along as one.
+                float3 out = p / max(length(p), 0.05);
+                float3 way = normalize(out + 0.9 * cross(out, organicWave3(1.6 * p + phase, 0.0))
+                                       + 1e-3);
                 float pace = reach * room * rock.x * takes * cos(rock.y - late);
                 float along = dot(v, way);
                 float more = pace > 0.0 ? max(pace - along, 0.0) : min(pace - along, 0.0);
@@ -75,6 +78,8 @@ enum SwellSoundShaders {
                 if (large > 0.0) eddy += large * organicWave3(2.2 * p, t);
                 if (middling > 0.0) eddy += middling * organicWave3(5.2 * p.zxy, t);
                 if (small > 0.0) eddy += small * organicWave3(11.0 * p.yzx, t);
+                // Across the way out for the most part, so they roll over the body and don't shift it.
+                eddy = 1.2 * cross(p / max(length(p), 0.05), eddy) + 0.3 * eddy;
                 float where = clamp(0.55 + 0.6 * organicWave(1.6 * p, t, 5.0), 0.05, 1.3);
                 float3 flow = \(eddies) * reach * room * where * (0.4 + 0.8 * own) * eddy;
                 change += stir.x * (1.0 - exp(-\(stirGrip) * dt)) * (flow - 0.35 * v);

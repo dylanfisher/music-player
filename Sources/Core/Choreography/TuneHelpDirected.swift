@@ -194,6 +194,9 @@ extension Tune {
             "How far a slow wobble in the sound, of one to six a second and not the beat's own, rocks the "
                 + "shape: each part its own way and out of step, dying away as the sound does. "
                 + "0 for none."
+        case .shapeMemory:
+            "How deep a dent, a tear or a loose piece a hit may leave in the shape. Each heals at its own "
+                + "pace, and a later hit may deepen or close it; often one leaves nothing. 0 for none."
         case .turnHold:
             "On a track with no beat whose swells keep to a steady four-bar cycle, how likely a big "
                 + "answer off the turn is to stay small and leave its force for the one on it, the flock "

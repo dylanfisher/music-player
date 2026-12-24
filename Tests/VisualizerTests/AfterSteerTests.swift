@@ -60,7 +60,15 @@ import simd
         var sound = SwellSoundFrame()
         (sound.rock, sound.rocked, sound.rate, sound.phase) = (0.8, 0.8, 2.4, 1)
         (sound.stir, sound.stirred, sound.fine, sound.seed) = (0.8, 0.8, 0.5, 7)
-        made.directing = { [bass, spin, caught, sound] direction in
+        var memory = ShapeMemoryFrame()
+        for (index, kind) in [ShapeMemoryFrame.Kind.dent, .tear, .piece].enumerated() {
+            memory.marks[index].kind = kind
+            memory.marks[index].place = [0.3 - 0.3 * Float(index), 0.2, 0]
+            (memory.marks[index].radius, memory.marks[index].seed) = (0.5, Float(index + 3))
+            (memory.marks[index].depth, memory.marks[index].before) = (0.9, 0.9)
+        }
+        made.directing = { [bass, spin, caught, sound, memory] direction in
+            direction.shapeMemory = memory
             direction.momentum = spin
             direction.swellSound = sound
             direction.detonation = chain
