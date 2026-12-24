@@ -2151,6 +2151,43 @@ every landing, then leftovers by how much picture they buy, and the landing last
      3. Look out for a track that rises all the time: spectrums turns 58 times and has 8 drops of
         its own, so the more often a track rises the less each rise counts. Compare the events
         before and after on the noted maps. Untitled59 should stay about as it is.
+4ae. **Scenes that grow into each other, and strands that sing** (round 15's notes, on "Untitled60").
+   The quick part is built (ADR 0552). Leans, none a rule.
+   - **A. Strands that follow a line.** Find what moved the strands at 2:05 (the rings look, by the
+     timbre or the melody), and let it show more: looks with dense strands and columns come likelier
+     where one synth line leads, and its pitch and swell move the strands harder there, each strand
+     by its own share and a little apart in time, never the body as one.
+   - **B. A new scene assembles.** The next look gathers strand by strand out of the one there, from
+     where it is already dense, over bars, while the old one thins; the camera keeps its slow move
+     through it, with no turn started by the change. Judge a change on a strip against today's mingle.
+   - **C. A big shift shown another way.** Where the music turns and the scene stays, the light, the
+     color, the density or the depth answers, sized by the turn, as the light did at 3:34.
+4af. **Loud and fierce is not quiet** (round 16's notes, on Perc's "Tension" and "Can't Buy Love").
+   The map's intensity mixes the level, the low bands and the onsets (`IntensityMix`), and a loud part
+   short of one reads as a quiet one. "Tension"'s drum solo loses its bass (low 0.36 against a loudest
+   0.89) with its onsets as thick as ever (0.43 of 0.49). "Can't Buy Love"'s guitar keeps its bass (0.65
+   of 0.73) and its level (0.78 of 0.82), but a fast distorted guitar has few onsets the count hears
+   (0.15 to 0.22 of 0.38). The level alone can't say it: Untitled60 is calm at 0.80 to 0.88 of 0.89
+   throughout, and ADR 0248 weighs the onsets for that. Leans, no modes.
+   - **A. Tell them apart**, by degree: how near the level is to the track's loudest, the less the
+     calmer the whole track is (its calm is 0.03 and 0.00 here, and 0.58 on Untitled60). The two
+     passages must rise and Untitled60 must not. The distortion's course (ADR 0512) can't say it: it is
+     lowest in both passages (13 to 26 of 141, 3 to 11 of 188). What a quiet part does (rest, dimmer light, smaller
+     answers, quiet's settling) gives way by it.
+   - **B. What is loud takes the picture.** The rest of the flock's motion steps back, and each drum
+     moves it plainly by its own force: the kick a hard throw, the snare a cut across, the toms a place
+     each, with room between hits for the shape to be still. A fast guitar strains and shears it. In
+     hard, dark music: hard edges, few colors, black.
+   - **C. The hits before a drop, and the hush.** The last bars' hits may land harder toward the drop,
+     and now and then flash the whole light, at most three times a second and seldom, as the strobe of
+     ADR 0546 does. A fall to near silence just before the drop empties the picture as far as the build
+     filled it. The drop must still be the largest.
+4ag. **One line that leads** (round 16's note on "Standing, Looking Up"). A lead guitar, a solo synth or
+   a horn that stands out for whole phrases is found over the whole track as the acid line is (`Course`,
+   ADR 0496): how sure the melody is, how far over the rest it stands and how it phrases, its bends and
+   held notes. Where one leads, one part of the flock is its own: that part bends with the pitch,
+   lengthens on a held note, rests between phrases, and the other answers leave it room. By degree, on
+   any track. Check on this one and on a track with a sung lead, which it must not double.
 4ad. **What the flock is made of** (the owner, 2026-12-23, asked what obvious, high-impact behavior is
    missing. Of the gaps proposed, on the small world: "lets queue up this in plan"; on the current:
    "lets also do a trial of 2"; on a solid flock: "add 1 as a maybe in the plan"). Not built. The
@@ -2981,11 +3018,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
     owner left it to the build): 4w's drums, bass, returns and track start first, then its drops
     with 4z's missed ones,
     then 4ac's A to E with 4y's slice 1, moved up for its calm (the owner, live, the same day), then its
-    F, and its G with 4z's wobble, then its H, then 4ad's trial A, the current, then the rest of 4u, then 4ad's B,
+    F, and its G with 4z's wobble, then its H, 4ae's A to C, 4af and 4ag before both of those (the owner's own notes, the same day), then 4ad's trial A, the current, then the rest of 4u, then 4ad's B,
     the larger world, then the rest of 4w, its
     bigger canvas and small forms together, then 4x's slices 2 to 4, which look at what that puts
     round the body, then the rest of 4v (its slices 1 and 2 are being built first, for 4u's slam and flyby), then
     4x's 5 and 6, then 4aa's A to D, then 4ab's A and its trial B (asked for last, the same day).
+    Round 17 (2026-12-23) moves three up: 4ah's two fixes are next, A then B, then 4af, then 4ag, before
+    the rest of what isn't built, which keeps the order above.
     4x's slice 1 goes with 4w's drops. The cursor orb and live keys are skipped for now, and the recorder, the bust, notes and
     stems wait until after landing. When all is done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
@@ -2995,6 +3034,52 @@ every landing, then leftovers by how much picture they buy, and the landing last
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
+
+**The owner's snapshots, round 16** (2026-12-23 19:49 to 20:05, six notes, all marked reviewed, at
+c976e399e).
+- Roger Fisher "Can't Buy Love" 0:46: "this super aggressive build before the drop should be reflected
+  better. this is a guitar being played so quickly with a really dark sound. the visualization should
+  reflect the intensity, and just as much after this and before the real drop completely cool down
+  before the drop". Read as quiet, as "Tension" is, for another reason: the map's intensity is 0.19 to 0.57 from 0:40 to 0:56,
+  and the reading 0.14 there, while the level, 0.76 to 0.80, is the drop's own (0:62, 0.74 to 0.78). It
+  then falls to 0.0 at 1:00, 2 s before the drop, and nothing marks that. Entry 4af.
+- Roger Fisher "Standing, Looking Up" 0:24: "there's on very distinct lead guitar doing a standout set
+  of notes, kind of a "Vocal Phrasing" with the guiar, the director should understand and pick that up.
+  its kind of like an acid tb303 bass line, where it's a very distinct type of sound that leads thte
+  sound. we want to be able to pick out the same for tracks like this." The hue and the form's place
+  followed the melody there, and the notes lit places; no reading says one line leads. Entry 4ag.
+- Perc "Tension" 3:12: "drum breakdown and change (about 6 seconds ago), that could be reflected better.
+  more focus on obvious drum physics after change, other ways of showing drum hits, etc." And 3:39:
+  "a loud drum fill and drum solo right before a drop. those pre-drop drum hits could hit a lot hard and
+  be more impactful, could strobe, could do something to match the vibe at this point better. this is a
+  hard, dark, minimal techno song and should reflect that." The map calls 3:14 to 3:37 two
+  breakdowns, for an intensity that falls from 0.97 to 0.27, while the level stays at 0.80 to 0.94 of
+  a loudest 0.96: a loud drum solo, answered as a quiet part. Entry 4af.
+- Richard Harvey "User (01) - B2" 0:35: "love the way this small and desnse shape shoots out the
+  particles here. in our later work when we add the much larger canvas to draw on, i could imagine this
+  type of small desnse shape shooting particles way further, and even off the screen". The mirror look,
+  tracer palette, seen from above. For 4w's bigger canvas, on 4ad's B.
+- Roger Fisher "Love Alive" 1:23: the chain "felt out of place. it looks too scripted ... it hsould
+  emerge naturally when appropriate, and either be very subtle or not appear when inappropriate. here it
+  was too quiet and in a build up still". **Built the same day** (ADR 0540's second amendment): the
+  drums heat the flock and a hit may set it off, in place of five drums in two beats.
+
+**The owner's snapshots, round 15** (2026-12-23 19:40 to 19:45, four notes on peakgabber "Untitled60",
+all marked reviewed, at c976e399e). Slow, calm and with no beat grid; the map reads as swells.
+- 2:05, the most to act on. Liked: "the movement of the swelling/changing/adjusting of these strands
+  ... seems to follow the higher pitched synth sound. this is excellent and i want to encourage this
+  more when appropriate. its' particluarly effective when the shape has the dense strands and colunms
+  that are easy to see moving and rearranging. the way they pulse in time as the synth swells is
+  perfect." Disliked: "how much the scene changes when the camera/shape does a big movement/change ...
+  across all looks in most tracks, i want to prefer an organic and emergent change between scenes, and
+  represent big shifts in the track in other ways ... i'd much rather see the scene slowly assemble and
+  morph shapes, rather than spin and change into a new shape quickly". The snapshot is the rings look
+  with the flock pressed into a ball by a squeeze (ADR 0546). **Built the same day** (ADR 0552): a
+  burst's new look mostly mingles in over bars, and a gentle track seldom has its shape taken apart.
+- 2:47: "same thing here, the big jump to new shape/style doesn't make sense in this track". The look
+  had not changed for a while and nothing held the flock; which act made the jump isn't in the snapshot.
+- 3:10: "that was a better shift". Five seconds after a burst changed the sheets to the lattice in 1 s.
+- 3:34: "representing this change in intensity/synth via the light is excellent".
 
 **The owner's snapshots, round 14** (2026-12-23 15:13 to 15:43, four notes, all marked reviewed, at
 5dcab258, 2M particles, every lever at its default). Entry 4z takes them.
