@@ -1580,6 +1580,25 @@ every landing, then leftovers by how much picture they buy, and the landing last
      gives some of it back. It is never drawn: its edge is the particles that land, slide round or
      bounce. The seven sketches are seven settings of the same few values, and the director draws
      between them.
+   - **Seen live, too drawn** (the owner, 2026-12-23, on slices 1 and 2: "they look too obvious"). The
+     cause: every grain rests within 1.2% of the radius, so the skin is a thin line all round. The
+     owner's ideas, in the proposed order, each a value the draw sets and none a rule:
+     1. *A fuzzy surface* ("like orbs with very small and strong pushing forces"). In place of one
+        hard stop, a short, steep push whose reach is each grain's own, about 2 to 20% of the
+        radius, and uneven round the sphere, so the edge is firm in places and frays in others.
+        How firm is drawn for each sphere, so a crisp one stays possible but rare.
+     2. *Trapped inside* ("like a mini black hole we can see inside"). A few of the fast grains get
+        through and are held in by the same push from within. In there the sphere's own values
+        rule: a hard spin, a strong pull, a time of its own (4y). Some leak out, and a hit may
+        spill them.
+     3. *A universe inside* ("its own simulation matching the parent simulation"). The trapped
+        grains read the parent's flow at a small scale and another pace, so no second simulation
+        runs. It wants enough grains inside and a large or near sphere to be seen.
+     4. *Light bent, not blocked* ("a way to refract light that you see behind them, instead of
+        always just blocking it"). First by what rule 17 allows: forces that swing passing grains
+        round the sphere, and light behind it dimmed in part, tinted and gathered near the edge.
+        Moving where a grain is drawn would be a lens, which rule 17 and the round 3 fish bowl
+        speak against: only if the owner allows it, inside a sphere alone.
    - **What is there now.** `Orbs` push inside a shell and pull outside it, but the push is a
      spring (`orbAcceleration` in `FlockShaders`), and at the defaults the shell is about 0.15
      units, so particles gather in a soft band and nothing stops. `HardForms` (ADR 0514) gathers
