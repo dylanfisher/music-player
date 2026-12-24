@@ -141,26 +141,22 @@ struct SceneStrips {
     }
 
     /// What the line and the assembling patches cost at 2M: the GPU's time for a step of the
-    /// rings mingling into the columns with neither, with the patches' leans, with both, and with a
-    /// leading line's part alone (ADR 0557), each kind for a second in turn over one flock.
+    /// rings mingling into the columns with neither, with the patches' leans, and with both, each
+    /// kind for a second in turn over one flock.
     @Test(.enabled(if: value("COST") != nil)) func theCost() async throws {
         try await FlockPipelines.accentsBuilt()
         let made = try FlockShapeTests.live(.rings, frames: 60, particles: 2_000_000)
-        let kinds = ["neither", "leans", "leans and line", "a lead's part"]
+        let kinds = ["neither", "leans", "leans and line"]
         nonisolated(unsafe) var kind = 0
         made.steerUniforms = { u in
             u.mingle = SIMD4(0.5, 1, 0.3, -1)
             u.form = SIMD4(0, 0.5, 0.5, 0)
-            let lean: Float = kind == 1 || kind == 2 ? 1 : 0
+            let lean: Float = kind > 0 ? 1 : 0
             u.minglePatch = (SIMD4(1, 1.2, lean, lean), SIMD4(3.1, 7.4, 1.9, 0))
-            u.strandLine = kind == 2 ? SIMD4(0.3, 0.2, 0.1, 0.05) : .zero
+            u.strandLine = kind > 1 ? SIMD4(0.3, 0.2, 0.1, 0.05) : .zero
         }
-        var part = LeadPart.Frame()
-        (part.hold, part.before, part.share, part.width) = (1, 1, 0.16, 0.2)
-        (part.root, part.length, part.strands) = (SIMD3(0.4, 0, 0), 1, 6)
-        made.directing = { [part] in $0.leadPart = kind == 3 ? part : LeadPart.Frame() }
         var times = [[Double]](repeating: [], count: kinds.count)
-        for frame in 0..<2400 {
+        for frame in 0..<1800 {
             kind = frame / 60 % kinds.count
             let commands = try #require(made.makeCommandBuffer())
             made.encodeStep(
@@ -171,6 +167,10 @@ struct SceneStrips {
             guard frame % 60 >= 5 else { continue }
             times[kind].append((commands.gpuEndTime - commands.gpuStartTime) * 1000)
         }
+        Self.tell(kinds, times)
+    }
+
+    static func tell(_ kinds: [String], _ times: [[Double]]) {
         for (name, all) in zip(kinds, times.map { $0.sorted() }) {
             print(
                 String(
@@ -178,5 +178,36 @@ struct SceneStrips {
                     all.count, all.reduce(0, +) / Double(all.count), all[all.count * 95 / 100],
                     all[all.count - 1]))
         }
+    }
+
+    /// What a step at 2,000,000 particles costs without and with a leading line's part at its
+    /// largest (ADR 0557), under the director, half a second each in turn over one flock.
+    @Test(.enabled(if: value("COST") != nil)) func theLeadsCost() async throws {
+        try await FlockPipelines.accentsBuilt()
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 2_000_000)
+        for held in [Tune.macroEvents, .fieldTakeovers, .cannon, .directorComet] {
+            made.tuning[held] = 0
+        }
+        made.follow(track: VisualizedTrack(title: "Hard", artist: nil, genre: "Techno"), seed: 7)
+        var part = LeadPart.Frame()
+        (part.hold, part.before, part.share, part.width) = (1, 1, 0.16, 0.2)
+        (part.root, part.length, part.strands) = (SIMD3(0.4, 0, 0), 1, 6)
+        nonisolated(unsafe) var leads = false
+        made.directing = { [part] in $0.leadPart = leads ? part : LeadPart.Frame() }
+        var times: [[Double]] = [[], []]
+        for frame in 0..<3000 {
+            leads = frame / 30 % 2 == 1
+            let commands = try #require(made.makeCommandBuffer())
+            made.encodeStep(
+                features: DirectorTests.hard(Double(frame) / Self.fps), dt: Float(1 / Self.fps),
+                on: commands)
+            commands.commit()
+            await commands.completed()
+            guard frame >= 300, frame % 30 >= 5 else { continue }
+            #expect(made.passesAfterSteer(try #require(made.lastStep)).contains(.lead) == leads)
+            times[leads ? 1 : 0].append((commands.gpuEndTime - commands.gpuStartTime) * 1000)
+        }
+        Self.tell(["no lead", "a lead's part"], times)
     }
 }

@@ -31,7 +31,8 @@ driven toward places of their own along a loose limb of 3 to 10 strands out of t
 (`LeadPartShaders`, a pass after the steer, forces only). The live pitch lifts it, a slide more than
 its size, and runs out along it in half a second; a held note draws it out; in a rest it lets go. The
 seed draws its side, root, length, thickness and strength, and a rest may draw again. When it starts,
-it takes the side of the frame the body leaves empty. **With no map there is none**: a few
+it takes the side of the frame the body leaves empty. At 2,000,000 particles on the M1 Max a step
+costs 0.23 ms more on the mean and 0.2 at p95. **With no map there is none**: a few
 live seconds can't tell a phrase that leads from a band's top notes.
 
 **One owner a channel** (rule 12), each by as much as the line leads: the budget (ADR 0482) holds the
@@ -54,7 +55,6 @@ reads 0.9.
 ## Consequences
 
 - A line with no bends, as a piano's, reads about half as strong or less, and fast steps not at all.
-- A sung lead the voice's layer misses gets the limb.
 - On strips with a stand-in course it reads on a sparse body, is faint beside a bright one and is
   lost in a body that fills the frame.
 - The constants are guesses until a real map holds the course.
