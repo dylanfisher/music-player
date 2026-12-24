@@ -23,6 +23,9 @@ struct CalmPath: Equatable {
         var whole: Bool
         /// How a waypoint's height leans to the melody's register (`CameraCuts.registerLean`).
         var lean: Float = 0
+        /// The track's own leanings (`CameraCourse`), and how far the path follows them, 0 to 1.
+        var leanings: CameraCourse.Leanings?
+        var roams: Float = 0
     }
 
     /// The legs' lengths in seconds: about `shortLeg` at the calm tier's edge, `longLeg` at full
@@ -37,6 +40,13 @@ struct CalmPath: Equatable {
     static let elevationReach: Float = 0.12
     static let distances: ClosedRange<Float> = 1...1.1
     static let rollReach: Float = 0.06
+    /// How much farther the elevation reaches where the path follows the track's leanings, and how
+    /// far their height moves it; the farthest the distance's factor goes either way of 1, and how far
+    /// their nearness moves it.
+    static let roamsHigher: Float = 0.16
+    static let leansHigher: Float = 0.3
+    static let roamsOut: Float = 0.16
+    static let leansNear: Float = 0.1
     /// A leg's mean speed is a third of its ceiling at most, so its fastest stays under it.
     static let peak: Float = 3
 
@@ -124,16 +134,27 @@ struct CalmPath: Equatable {
             max(mean * (0.7 + 0.6 * random.next()), Self.legs.lowerBound), Self.legs.upperBound)
         let speed =
             (Self.fastTurn + (Self.slowTurn - Self.fastTurn) * calm) * (0.8 + 0.4 * random.next())
-        var turn = SIMD2(
-            sign * speed * length,
-            CameraCuts.leaned(random.next() * 2 - 1, to: drawing.lean) * Self.elevationReach
-                - point.y)
+        let (roams, leanings) = (drawing.roams, drawing.leanings)
+        let height =
+            CameraCuts.leaned(random.next() * 2 - 1, to: drawing.lean)
+            * (Self.elevationReach + Self.roamsHigher * roams)
+            + Self.leansHigher * roams * (leanings?.height ?? 0)
+        var turn = SIMD2(sign * speed * length, height - point.y)
         let most = drawing.turnCeiling * length / Self.peak
         if simd_length(turn) > most { turn *= most / simd_length(turn) }
         let range = Self.distances
-        let distance =
+        var distance =
             drawing.whole
             ? 1 : range.lowerBound + (range.upperBound - range.lowerBound) * random.next()
+        if roams > 0, !drawing.whole {
+            // Of two, the one farther from where the path stands.
+            let drawn = (0..<2).map { _ in
+                1 + Self.roamsOut * (2 * random.next() - 1)
+                    - Self.leansNear * (leanings?.near ?? 0)
+            }
+            let farther = abs(drawn[0] - point.z) > abs(drawn[1] - point.z) ? drawn[0] : drawn[1]
+            distance += (farther - distance) * roams
+        }
         let rolled = (random.next() * 2 - 1) * Self.rollReach - point.w
         let rollMost = max(drawing.rollCeiling, 0) * length / Self.peak
         let roll = point.w + min(max(rolled, -rollMost), rollMost)

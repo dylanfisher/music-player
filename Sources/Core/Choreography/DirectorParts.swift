@@ -287,13 +287,17 @@ extension Director {
                             hardness: trackHardness(at: position), intensity: intensity.value),
                     shapes.organic.hardView.whole)
         ).expecting(clock, dt: dt)
+        let energy = PartReading(plan: plan, position: position, live: intensity.value).energy
+        // A track opens on its first look's own way, and the course has it from there.
+        let settled = cuts.tierSeconds >= CameraCuts.settleSeconds
+        cuts.course.share = settled ? min(base.float(.cameraExplore), 1) : 0
+        cuts.course.energy = energy
         cuts.explore.step(
             dt: dt, moment: moment, tier: ikebana.holds ? nil : cuts.tier,
             depth: base.float(.cameraExplore),
             lean: CameraExplore.lean(
-                pace: shown.pace, calm: shown.calm,
-                partEnergy: PartReading(plan: plan, position: position, live: intensity.value)
-                    .energy, leanings: base.float(.praisedLeanings)))
+                pace: shown.pace, calm: shown.calm, partEnergy: energy,
+                leanings: base.float(.praisedLeanings)))
         direction.camera = cuts.explore.applied(
             to: cuts.step(dt: dt, moment: moment, rate: base.float(.cameraCuts)))
         // The lens's wander lets go with the push: narrowed, it magnifies the figure as well.

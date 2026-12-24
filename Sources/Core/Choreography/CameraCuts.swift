@@ -307,6 +307,8 @@ package struct CameraCuts {
     var explore: CameraExplore
     /// What the camera looks at, stepped by the director once the frame's shape is known.
     var subject: CameraSubject
+    /// Where it goes next, which the director says how far to follow.
+    var course: CameraCourse
 
     /// The medium tier's draws, apart from the hard tier's so a track that reads medium for a
     /// while doesn't change the sequences it draws once it reads hard.
@@ -340,6 +342,7 @@ package struct CameraCuts {
         openingMoves = OpeningMoves(seed: seed)
         explore = CameraExplore(seed: seed)
         subject = CameraSubject(seed: seed)
+        course = CameraCourse(seed: seed)
     }
 
     private static func random(_ seed: UInt32) -> SeededRandom {
@@ -355,6 +358,7 @@ package struct CameraCuts {
         openingMoves = OpeningMoves(seed: seed)
         explore = CameraExplore(seed: seed)
         subject = CameraSubject(seed: seed)
+        course = CameraCourse(seed: seed)
         (tier, tierSeconds, sawSection, paths, sectionJump) = (nil, 0, false, 0, false)
         waiting = false
         standsFar = false
@@ -411,6 +415,7 @@ package struct CameraCuts {
     /// The frame for a step of `dt` at `moment`, cutting or tweening by `rate`, 0 for off.
     package mutating func step(dt: Float, moment: Moment, rate: Float) -> Frame {
         seconds += dt
+        course.since += dt
         (started, riffTurned) = (nil, false)
         if moment.leads.riffChanged { riffChanged = true }
         let jumping = dropJumps
@@ -593,7 +598,7 @@ package struct CameraCuts {
     /// sequence, a turn or the calm path has taken it.
     private mutating func returnFromFar() {
         standsFar = false
-        if activeSequence == nil, tween == nil, path == nil { startReturnTween() }
+        if activeSequence == nil, tween == nil, path == nil { startReturnTween(mayStay: false) }
     }
 
     /// How far the push has quickened toward the planned drop `moment` prepares for, 0 to 1:
@@ -796,12 +801,17 @@ package struct CameraCuts {
         frame.cut = true
         sinceCut = 0
         tween = nil
-        let turn = (1 + random.next()) / 3 * 2 * .pi
-        frame.angle = Self.wrapAngle(frame.angle + (random.next() < 0.5 ? turn : -turn))
-        frame.elevation = (random.next() * 2 - 1) * Self.maxElevation
-        cutDistance =
-            Self.distances.lowerBound
-            + (Self.distances.upperBound - Self.distances.lowerBound) * random.next()
+        func drawn(_ random: inout SeededRandom) -> CameraCourse.Place {
+            let turn = (1 + random.next()) / 3 * 2 * .pi
+            return CameraCourse.Place(
+                angle: frame.angle + (random.next() < 0.5 ? turn : -turn),
+                elevation: (random.next() * 2 - 1) * Self.maxElevation,
+                distance: BoundOutline.within(Self.distances, random.next()))
+        }
+        let place = course.jumped(or: drawn(&random), from: standing, drawn)
+        (frame.angle, frame.elevation) = (Self.wrapAngle(place.angle), place.elevation)
+        cutDistance = place.distance
+        course.went(standing)
     }
 
     /// Jumps to a shot of `views` drawn after the one the camera shows (`drawShot`): its way
@@ -816,25 +826,32 @@ package struct CameraCuts {
         sinceCut = 0
         cutDistance = drawn.distance
         shot = drawn
+        course.went(standing)
     }
 
     /// A shot of `views` drawn after the one the camera shows, the frame's angles turned back
     /// into a shot about the axis. A figure read whole keeps its one distance (ADR 0302). An
-    /// `eased` move's sizes lean to the view that suits an instrument that came in (`viewLean`).
+    /// `eased` move, of that many seconds, leans its sizes to the view that suits an instrument that
+    /// came in (`viewLean`).
     mutating func drawShot(
-        _ views: [ShapeView], moment: Moment, jumpCut: Bool, turning: Float, eased: Bool = false
+        _ views: [ShapeView], moment: Moment, jumpCut: Bool, turning: Float, eased: Float? = nil
     ) -> CameraShot {
         let sizes = moment.planned?.sizes ?? moment.sizes
         let whole = moment.formation.shapeKind.organicWhole
         let shown = FlockCamera(azimuth: frame.angle, elevation: frame.elevation, distance: 1)
         let from = CameraShot(way: shown.back, axis: moment.axis, size: shot.size)
         (shot.offAxis, shot.around) = (from.offAxis, from.around)
-        return CameraShot.next(
-            after: shot,
-            views: whole ? views.map { ShapeView(offAxis: $0.offAxis, side: $0.side) } : views,
-            axis: moment.axis, random: &random, jumpCut: jumpCut,
-            sizes: whole ? [.full] : eased ? Self.leaned(sizes, to: viewLean) : sizes,
-            turning: turning)
+        let read = whole ? views.map { ShapeView(offAxis: $0.offAxis, side: $0.side) } : views
+        let taken = whole ? [.full] : eased != nil ? Self.leaned(sizes, to: viewLean) : sizes
+        let drawn = CameraShot.next(
+            after: shot, views: read, axis: moment.axis, random: &random, jumpCut: jumpCut,
+            sizes: taken, turning: turning)
+        guard !jumpCut, course.takes() else { return drawn }
+        // Where to is the course's; the old draw is still made, so the others keep their order.
+        return coursed(
+            CameraShot.shots(
+                of: read, after: shot, axis: moment.axis, sizes: taken, turning: turning),
+            axis: moment.axis, over: eased)
     }
 
     /// The distance's factor across a build: it closes in by `buildPush` with the director's
@@ -885,19 +902,35 @@ package struct CameraCuts {
         let targetElevation =
             Self.leaned(random.next() * 2 - 1, to: registerLean) * Self.gentleElevation
         let targetDistance = gentleDistance(random.next())
+        guard
+            let move = roamed(
+                or: CameraCourse.Move(
+                    turn: turn, elevation: targetElevation, distance: targetDistance),
+                calm: calm, mayStay: true)
+        else { return }
         startTween(
-            turn: turn, toElevation: targetElevation, toDistance: targetDistance,
-            seconds: duration,
+            turn: move.turn, toElevation: move.elevation,
+            toDistance: move.distance,
+            seconds: unhurried(duration, turn: move.turn, to: move.elevation),
             least: Self.tweenSeconds.lowerBound * (1 + (Self.calmTweenStretch - 1) * gate),
             paced: true)
     }
 
-    private mutating func startReturnTween() {
+    /// Eases on from a sequence's or a drop's last view: back to the front one, or where the course
+    /// goes next, which may be nowhere where it `mayStay`.
+    private mutating func startReturnTween(mayStay: Bool = true) {
         let duration = CameraPace.lengthened(
             (Self.tweenSeconds.lowerBound + Self.tweenSeconds.upperBound) * 0.5,
             pace: timing.pace)
+        guard
+            let move = roamed(
+                or: CameraCourse.Move(turn: 0, elevation: 0, distance: 1),
+                calm: timing.calm, mayStay: mayStay)
+        else { return }
         startTween(
-            turn: 0, toElevation: 0, toDistance: 1, seconds: duration,
+            turn: move.turn, toElevation: move.elevation,
+            toDistance: move.distance,
+            seconds: unhurried(duration, turn: move.turn, to: move.elevation),
             least: Self.tweenSeconds.lowerBound, paced: true)
     }
 
@@ -934,6 +967,7 @@ package struct CameraCuts {
             fromAngle: frame.angle, deltaAngle: turn, fromElevation: frame.elevation,
             toElevation: toElevation, fromDistance: cutDistance, toDistance: toDistance,
             duration: duration, speeds: speeds ?? tween?.velocity ?? .zero)
+        setsOff(turn: turn, to: toElevation, toDistance)
         return true
     }
 

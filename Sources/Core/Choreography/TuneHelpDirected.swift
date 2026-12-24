@@ -308,9 +308,9 @@ extension Tune {
                 + "and a view from outside is left to the fog count, so the haze can fill the "
                 + "frame. 0 lets the camera in as before."
         case .cameraExplore:
-            "The camera looks at more than the flock's middle: a dense knot, a part, a second "
-                + "mass, the swimmers, a line's reach, a hard edge or the space beside it, drawn "
-                + "from what is there and each track's own leanings. Now and then, outside hard "
+            "The camera looks at more than the flock's middle, such as a dense knot, a part or a "
+                + "hard edge, and picks where it goes next from what it hasn't shown lately, the "
+                + "part, and each track's own leanings, or stays. Now and then, outside hard "
                 + "music's runs of cuts, it also glides into the middle of the shape and turns "
                 + "slowly about it for 16 to 32 seconds. 0 does neither."
         case .melodyColor:

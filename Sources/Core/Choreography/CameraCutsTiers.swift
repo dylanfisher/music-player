@@ -82,7 +82,8 @@ extension CameraCuts {
             startRotation(
                 views, moment: moment, beats: ShotMove.row(.rotation).beats, paced: true)
         } else if tween == nil, views.isEmpty {
-            let share = SongCues.share(dt, Self.cuttingSeconds)
+            // Where the course chose to stand, it stands.
+            let share = SongCues.share(dt, Self.cuttingSeconds) * (1 - min(course.share, 1))
             cutDistance += (1 - cutDistance) * share
             frame.elevation -= frame.elevation * share
         }
@@ -105,20 +106,32 @@ extension CameraCuts {
         let least = Self.tweenSeconds.lowerBound
         if views.isEmpty {
             let turn = (0.35 + 0.5 * random.next()) * .pi * (random.next() < 0.5 ? 1 : -1)
-            startTween(
+            let old = CameraCourse.Move(
                 turn: turn,
-                toElevation: Self.leaned(random.next() * 2 - 1, to: registerLean)
-                    * Self.gentleElevation,
-                toDistance: gentleDistance(random.next()), seconds: seconds, least: least,
-                paced: paced, shortest: shortest)
+                elevation: Self.leaned(random.next() * 2 - 1, to: registerLean)
+                    * Self.gentleElevation, distance: gentleDistance(random.next()))
+            guard
+                let move = roamed(
+                    or: old, calm: moment.calm, mayStay: paced,
+                    over: paced ? CameraPace.most : seconds)
+            else { return }
+            startTween(
+                turn: move.turn, toElevation: move.elevation, toDistance: move.distance,
+                seconds: paced
+                    ? unhurried(seconds, turn: move.turn, to: move.elevation) : seconds,
+                least: least, paced: paced, shortest: shortest)
             return
         }
-        let drawn = drawShot(views, moment: moment, jumpCut: false, turning: 0, eased: true)
+        if paced, course.takes(), course.stays(good: goodView) { return }
+        let drawn = drawShot(
+            views, moment: moment, jumpCut: false, turning: 0,
+            eased: paced ? CameraPace.most : seconds)
         let (angle, elevation) = Self.angles(drawn, axis: moment.axis)
+        let turn = Self.wrapAngle(angle - frame.angle)
         let started = startTween(
-            turn: Self.wrapAngle(angle - frame.angle), toElevation: elevation,
-            toDistance: drawn.distance, seconds: seconds, least: least, paced: paced,
-            shortest: shortest)
+            turn: turn, toElevation: elevation, toDistance: drawn.distance,
+            seconds: paced ? unhurried(seconds, turn: turn, to: elevation) : seconds,
+            least: least, paced: paced, shortest: shortest)
         if started { shot = drawn }
     }
 
@@ -131,7 +144,8 @@ extension CameraCuts {
         }
         let drawing = CalmPath.Drawing(
             calm: moment.calm, turnCeiling: moment.turnCeiling, rollCeiling: moment.rollCeiling,
-            whole: moment.formation.shapeKind.organicWhole, lean: registerLean)
+            whole: moment.formation.shapeKind.organicWhole, lean: registerLean,
+            leanings: course.leanings, roams: min(course.share, 1))
         if path == nil {
             let speeds = tween?.velocity ?? .zero
             paths += 1

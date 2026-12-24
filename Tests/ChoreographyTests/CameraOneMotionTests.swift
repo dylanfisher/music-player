@@ -105,6 +105,9 @@ import simd
         // As loud all through, its intro would count as a hard part and draw another camera
         // (ADR 0555).
         base[.fierceParts] = 0
+        // The last track leaves the camera at the front: from the height the course left it at (ADR
+        // 0561) the opening's speed dips by 4% on its way up.
+        base[.cameraExplore] = 0
         var director = Director()
         director.startTrack(nil, seed: 5)
         director.useMap(map)

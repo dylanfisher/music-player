@@ -94,7 +94,9 @@ struct CameraShot: Equatable {
             return shot
         }
         var candidates: [CameraShot] = []
-        if views.isEmpty {
+        if !views.isEmpty {
+            candidates = shots(of: views, after: last, axis: axis, sizes: sizes, turning: turning)
+        } else {
             for _ in 0..<4 {
                 let range = freeOffAxis
                 let offAxis =
@@ -104,26 +106,41 @@ struct CameraShot: Equatable {
                     candidates.append(CameraShot(size: size, offAxis: offAxis, around: around))
                 }
             }
-        } else {
-            for view in views {
-                for flip: Float in [0, .pi] {
-                    for size in sizes {
-                        candidates.append(
-                            CameraShot(
-                                size: size, offAxis: view.offAxis,
-                                around: last.around + view.side + flip,
-                                viewDistance: view.distance))
-                    }
+            candidates = reading(candidates, after: last, axis: axis, turning: turning)
+        }
+        precondition(!candidates.isEmpty, "no shot reads as a cut after \(last)")
+        return candidates[min(Int(random.next() * Float(candidates.count)), candidates.count - 1)]
+    }
+
+    /// The shots of `views` that read as a cut after `last`, each from its side of where the
+    /// camera is or the opposite one, at one of `sizes`.
+    static func shots(
+        of views: [ShapeView], after last: CameraShot, axis: SIMD3<Float>, sizes: [Size],
+        turning: Float
+    ) -> [CameraShot] {
+        var candidates: [CameraShot] = []
+        for view in views {
+            for flip: Float in [0, .pi] {
+                for size in sizes {
+                    candidates.append(
+                        CameraShot(
+                            size: size, offAxis: view.offAxis,
+                            around: last.around + view.side + flip, viewDistance: view.distance))
                 }
             }
         }
-        // A change of size always reads, so some candidate does; with one size, a view's
-        // other side turns by twice its way off the axis.
-        var reading = candidates.filter { reads($0, after: last, axis: axis) }
+        return reading(candidates, after: last, axis: axis, turning: turning)
+    }
+
+    /// Those of `candidates` that read as a cut after `last`, and of them the ones that turn by
+    /// `turning` or more where some do. A change of size always reads, so some candidate does;
+    /// with one size, a view's other side turns by twice its way off the axis.
+    private static func reading(
+        _ candidates: [CameraShot], after last: CameraShot, axis: SIMD3<Float>, turning: Float
+    ) -> [CameraShot] {
+        let reading = candidates.filter { reads($0, after: last, axis: axis) }
         let turned = reading.filter { turn(last, $0, axis: axis) >= turning }
-        if !turned.isEmpty { reading = turned }
-        precondition(!reading.isEmpty, "no shot reads as a cut after \(last)")
-        return reading[min(Int(random.next() * Float(reading.count)), reading.count - 1)]
+        return turned.isEmpty ? reading : turned
     }
 }
 
