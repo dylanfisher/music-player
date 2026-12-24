@@ -21,6 +21,8 @@ import simd
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 32768)
         made.steerKernel = steerKernel
         made.tuning[.cannon] = lever
+        // The rings with no cannon hold still to be measured against; a cannon eases the spin off.
+        if lever == 0 { made.tuning[.momentum] = 0 }
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
         // Nothing that holds the whole flock, which lets a cannon go.
         made.tuning[.macroEvents] = 0

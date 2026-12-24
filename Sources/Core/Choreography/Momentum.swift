@@ -126,7 +126,8 @@ package struct MomentumFrame: Equatable, Sendable, CustomStringConvertible {
 
 extension Director {
     /// Steps the flock's spin (`Momentum`) on what hits it this frame: a burst, a comet, or
-    /// the kick as it is drawn. A compression holds the flock still and it hits nothing.
+    /// the kick as it is drawn. A compression holds the flock still and it hits nothing, and a
+    /// cannon shapes the rings itself, so the spin eases off while one is up.
     @inline(never) mutating func stepMomentum(
         _ direction: inout Direction, _ base: TuningValues, _ dt: Float
     ) {
@@ -142,7 +143,8 @@ extension Director {
         dropMoves.momentum.step(
             hit: hit,
             turns: lever * Momentum.turning(looks.look.formation)
-                * (1 - min(heldShare(direction), 1)),
+                * (1 - min(heldShare(direction), 1))
+                * (1 - min(direction.cannon.amount, 1)),
             level: drive, dt: dt)
         let now = dropMoves.momentum
         if now.slip > wasSlipping {

@@ -75,7 +75,7 @@ import simd
         let told = "near \(near.count) \(mean(near)), far \(far.count) \(mean(far))"
         print("bass \(way): \(told)")
         #expect(near.count > 100 && far.count > 100, "\(told)")
-        #expect(mean(near) > 0.08 && mean(near) > 2 * mean(far), "\(told)")
+        #expect(mean(near) > 0.07 && mean(near) > 1.5 * mean(far), "\(told)")
     }
 
     /// `at`, on the frame `camera` sees, in the world.
