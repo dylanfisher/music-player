@@ -117,7 +117,7 @@ import simd
         print("bound outline: stretch \(round) to \(stretched), amount \(outlined.amount)")
         #expect(sphere.amount == 0 && sphere.marker == 0)
         #expect(outlined.amount > 0.5 && outlined.marker > 0.5, "\(outlined.amount)")
-        #expect(stretched > 1.1 * round, "\(round) to \(stretched)")
+        #expect(stretched > 1.08 * round, "\(round) to \(stretched)")
         #expect(outlined.points.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
     }
 }

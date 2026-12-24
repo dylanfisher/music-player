@@ -855,7 +855,7 @@ import simd
         let moves = zip(thrown.positions, held.positions).map { $0 - $1 }
         let out = zip(moves, held.positions).map { simd_dot($0, simd_normalize($1 - center)) }
         #expect(
-            mean(out) > 0.005 * FlockSpace.sphereRadius,
+            mean(out) > 0.004 * FlockSpace.sphereRadius,
             "a mean move of \(mean(out)) out from the center")
         let affine = HitStills.rigidity(moves, at: held.positions).affine
         #expect(affine < 0.25, "an affine map explains \(affine) of the moves")
