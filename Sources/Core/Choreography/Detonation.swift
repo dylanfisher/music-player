@@ -37,6 +37,11 @@ package struct Detonation {
     static let settleSeconds: Float = 4
     /// The beats between blasts fired by hand where no drum is heard, drawn from these.
     static let handGaps: [Float] = [0.25, 0.5, 0.5, 0.75, 1, 1.5]
+    /// How hard the first chain of a set is, drawn, and how much harder each next one is, drawn
+    /// for the set, up to 1. A set ends `setSeconds` after its last chain, or on a burst.
+    static let firstForce: ClosedRange<Float> = 0.45...1
+    static let rise: ClosedRange<Float> = 0.05...0.3
+    static let setSeconds: Float = 45
     private static let salt: UInt32 = 0x0540_DE70
 
     /// How a pocket acts now, each 0 to 1: drawn together, blown apart, held hollow.
@@ -132,6 +137,9 @@ package struct Detonation {
     private var sinceDrum = Float.infinity
     private var sinceStart: Float = 0
     private(set) var course = Course()
+    /// How hard this chain is, and how much harder the set's next is; 0 before a set's first.
+    private(set) var force: Float = 0
+    private var rises: Float = 0
     /// The lever, at most 1.
     private var strength: Float = 1
     private var sinceLast = Float.infinity
@@ -158,13 +166,24 @@ package struct Detonation {
         count = hasEnd ? nil : drawn
         course = Course.draw(&random, hasEnd: hasEnd)
         gap = Self.handGaps[0]
+        if force <= 0 || sinceLast > Self.setSeconds {
+            force = Self.at(random.next(), Self.firstForce)
+            rises = Self.at(random.next(), Self.rise)
+        } else {
+            force = min(force + rises, 1)
+        }
         (isRunning, begun, earlier, isByHand) = (true, 0, [], false)
         (sinceHit, sinceStart) = (0, 0)
         gather()
     }
 
-    /// Lets the chain go, its next pocket unblown: for a burst.
-    mutating func letGo() {
+    /// Lets the chain go, its next pocket unblown, and starts the set over: for a burst.
+    mutating func giveWay() {
+        letGo()
+        force = 0
+    }
+
+    private mutating func letGo() {
         guard isRunning else { return }
         (isRunning, sinceLast) = (false, 0)
     }
@@ -250,7 +269,8 @@ package struct Detonation {
     /// unless it is the `last`.
     private mutating func blow(_ hit: Float, weight: Float, last isLast: Bool) {
         let index = frame.pockets.count - 1
-        let weight = weight * (0.5 + 0.5 * hit)
+        let hit = hit * force
+        let weight = weight * (0.3 + 0.7 * hit)
         frame.pockets[index].size = hit * (0.7 + 0.3 * weight) * strength
         frame.pockets[index].weight = weight
         frame.pockets[index].radius = Self.at(weight, Self.blastRadii)

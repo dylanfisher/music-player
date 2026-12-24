@@ -46,6 +46,8 @@ impact on top of another. A snare barrage keeps its comets, and no chain starts 
 the owner saw one sequence every time. Now where the largest falls, how sharply it stands out and
 how small the rest are is drawn, and a hit's strength scales its blast. So a chain may swell, die
 away or stay level. The largest leans to the last on a known end.
+A drum's loudness against the track's loudest scales it too, since the tracker's strength is only
+how sharply it rises; and the chains of a set, under 45 s apart, each hit harder than the last.
 
 The lever is Chain Detonation, default 1. E fires a chain by hand, on the drums heard, or at drawn
 parts of the beat where none are.

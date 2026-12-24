@@ -14,6 +14,14 @@ struct DetonationCue {
     static let breakbeatHits = 4
     /// A hit this soon after another is the same one, a kick with its snare.
     static let againSeconds: Float = 0.07
+    /// How far under the track's loudest drums, on the level's dB scale, a hit is softest: 14 dB.
+    /// The tracker's strength says how sharply a drum rises over what is round it, which a quiet
+    /// fill does as well as a loud one.
+    static let softest: Float = 0.2
+    /// The size of the softest hit, and how fast the loudest is forgotten, in the level's scale a
+    /// second: 7 dB a minute.
+    static let leastForce: Float = 0.3
+    static let forgets: Float = 0.1 / 60
     /// The chance a mapped fill is a chain, the bars of a roll before its end that are one, and
     /// the bars from one chain to the next, drawn.
     static let fillChance: Float = 0.75
@@ -24,6 +32,8 @@ struct DetonationCue {
     /// What a step reads of the music.
     struct Moment {
         var drums: DrumReading
+        /// How loud the music is (`LiveFeatures.level`).
+        var level: Float = 1
         /// The fills and rolls of the map, and where in it the music is, nil with none.
         var moments: [DeepMap.Moment] = []
         var position: Double?
@@ -47,6 +57,8 @@ struct DetonationCue {
     }
 
     private var ages: [Float] = []
+    /// The loudest level a drum has been heard at, forgotten slowly.
+    private var loudest: Float = 0
     private var rest: Float = 0
     private var random = SeededRandom(seed: 1)
     private var seed: UInt32?
@@ -77,11 +89,13 @@ struct DetonationCue {
         }
         guard dt > 0, moment.lever > 0 else { return call }
         rest = max(rest - dt, 0)
+        loudest = max(loudest - Self.forgets * dt, 0)
         for index in ages.indices { ages[index] += dt }
         ages.removeAll { $0 > Self.runBeats * moment.beat }
         let size = Self.hit(moment.drums)
         if size > 0, ages.last.map({ $0 >= Self.againSeconds }) ?? true {
-            call.hit = 0.35 + 0.65 * size
+            loudest = max(loudest, moment.level)
+            call.hit = (0.35 + 0.65 * size) * force(moment.level)
             ages.append(0)
         }
         if isRunning {
@@ -124,6 +138,12 @@ struct DetonationCue {
         return call
     }
 
+    /// How hard a drum at `level` hits against the track's loudest, `leastForce` to 1.
+    private func force(_ level: Float) -> Float {
+        let soft = min(max((loudest - level) / Self.softest, 0), 1)
+        return 1 - (1 - Self.leastForce) * soft
+    }
+
     /// The strongest drum heard, 0 for none.
     static func hit(_ drums: DrumReading) -> Float {
         var size = max(drums.tom, drums.clap)
@@ -153,7 +173,7 @@ extension Director {
     ) {
         let (beat, lever) = (clock.beatSeconds, base.float(.chainDetonation))
         let clear = Detonation.clearBars * Float(Self.barBeats) * beat
-        if detonation.isBusy, direction.burst > 0 { detonation.letGo() }
+        if direction.burst > 0 { detonation.giveWay() }
         if detonation.isRunning || direction.detonation.amount > 0.5, direction.comet > 0,
             !heardSnare.barrage.isRunning
         {
@@ -175,7 +195,7 @@ extension Director {
         }
         let call = detonationCue.step(
             DetonationCue.Moment(
-                drums: features.isTapped ? features.drums : .none,
+                drums: features.isTapped ? features.drums : .none, level: features.level,
                 moments: plan?.map.deep?.moments ?? [], position: position,
                 isBreakbeat: feel?.rhythm == .breakbeat, free: free, beat: beat,
                 seed: trackSeed, lever: lever),

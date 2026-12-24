@@ -108,6 +108,31 @@ import Testing
         }
     }
 
+    /// A quiet drum blows softer than a loud one the tracker is as sure of, and the chains of a
+    /// set grow harder until a burst.
+    @Test func quietDrumsAndASetsFirstChainAreSofter() {
+        var cue = DetonationCue()
+        var drums = DrumReading.none
+        (drums.snare, drums.snareConfidence) = (1, 0.5)
+        let hits = [Float(0.8), 0.7, 0.6].map { level in
+            cue.step(
+                DetonationCue.Moment(
+                    drums: drums, level: level, free: false, beat: 0.5, seed: 1, lever: 1),
+                isRunning: false, dt: 0.2
+            ).hit
+        }
+        #expect(hits[0] == 1 && hits[1] < 0.8 && hits[2] < 0.4, "\(hits)")
+        var chain = Detonation()
+        var forces: [Float] = []
+        for _ in 0..<8 {
+            _ = Self.byHand(&chain)
+            forces.append(chain.force)
+        }
+        #expect(zip(forces, forces.dropFirst()).allSatisfy { $0 < $1 || $1 == 1 }, "\(forces)")
+        chain.giveWay()
+        #expect(chain.force == 0)
+    }
+
     /// A mapped fill's chain ends on the beat after it, however many hits it has.
     @Test func aFillsLastBlastIsItsEnd() {
         let fill = DeepMap.Moment(kind: .fill, seconds: 10, endSeconds: 12, confidence: 1)
