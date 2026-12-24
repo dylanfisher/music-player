@@ -169,6 +169,7 @@ extension TuningValues {
             .replacing(", cellSplit: no split,", with: ",")
             .replacing(", cannon: no cannon,", with: ",")
             .replacing(", detonation: no detonation,", with: ",")
+            .replacing(", dropAct: no act,", with: ",")
             .replacing(", hard: no hard view,", with: ",")
             .replacing(", hardForms: no hard forms,", with: ",")
             .replacing(", end: 0.0, offEnd: 0.9)", with: ")")
@@ -213,6 +214,8 @@ extension TuningValues {
         base[.cellSplit] = 0
         base[.cannon] = 0
         base[.chainDetonation] = 0
+        base[.missedDrops] = 0
+        base[.dropActs] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0

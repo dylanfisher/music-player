@@ -81,10 +81,16 @@ extension Director {
                 .gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base,
                 among: bounded ? DropMoves.dense : nil)
             event = event ?? .look(looks.look.formation)
+        } else if dropMoves.acts.holdsLook(at: count) {
+            // A drop that acted on the look keeps it for its bars.
         } else if holdsLookNow || looks.mingle != nil {
             // A look that hasn't shown long enough to count is kept, and a mingle runs to its
             // end; and below, none starts under a macro-event or a field takeover, which
             // would break its showing at once.
+        } else if dropMoves.acts.changesLook(at: count, since: lookBeat), !hidden,
+            changeLook(.section, over: mingle ?? lookEase, base: base, mingle: mingle != nil)
+        {
+            event = event ?? .look(looks.look.formation)
         } else if cuts.stay.holdsLook, LookFrame.fixedLook(base).formation == .director {
             // After a run of cuts the look stays while the camera does (ADR 0428). A formation
             // the panel fixes stays anyway, and the hold would only skip the changes of the

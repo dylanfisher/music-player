@@ -18,7 +18,8 @@ import Testing
             said += "\(plan.advance(to: at, dt: 0.05, leadBeats: 16)) \(plan.beat(at: at) ?? -1)"
             said += "\(plan.opensSection(at: at)) \(plan.isFirstBeat(at: at))"
         }
-        return said
+        // What a found drop adds to an event (ADR 0541), which these maps have none of.
+        return said.replacingOccurrences(of: ", found: nil, from: nil", with: "")
     }
 
     /// A map with a drop and no deep map, and one with sure bars and the drums' courses. The

@@ -260,7 +260,9 @@ package struct SongPlan {
         kick = KickPattern(map: map)
         kits = DrumEntrance.entrances(in: map, events: events + score.fakes)
         entering = Self.entering(
-            Self.comebacks(of: map, events: events, fakes: score.fakes), kits: kits ?? [], bar: bar)
+            Self.comebacks(
+                of: map, events: FoundDrops.opening(events, in: map), fakes: score.fakes),
+            kits: kits ?? [], bar: bar)
         courseLeads = CourseLeads.strengths(in: map)
         breakPeak = BreakIntensity.peak(in: map, events: events + score.fakes)
         firstPeak = QuietBuild.firstPeak(in: map, events: events)

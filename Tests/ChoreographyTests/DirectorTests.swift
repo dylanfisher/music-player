@@ -281,9 +281,9 @@ import Testing
         // default of 1 (ADR 0483) adds no row: the director moves its rows at any default.
         // Snare Barrage's marker adds one (ADR 0501), and Echo Answer's (ADR 0506),
         // and Cell Split's (ADR 0509), Grit Answer's (ADR 0512) and Cannon's (ADR 0511),
-        // and Hard Forms' (ADR 0514), Ikebana's (ADR 0523) and Chain Detonation's
-        // (ADR 0540).
-        #expect(moved.count == 68 + ParameterOrchestrator.specs.count)
+        // and Hard Forms' (ADR 0514), Ikebana's (ADR 0523), Chain Detonation's (ADR 0540)
+        // and Drops Act on Look's (ADR 0543).
+        #expect(moved.count == 69 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -342,6 +342,7 @@ import Testing
                 && tune != .snareBarrage && tune != .echoAnswer && tune != .cellSplit
                 && tune != .gritAnswer && tune != .cannon && tune != .hardForms
                 && tune != .ikebana && tune != .chainDetonation
+                && tune != .dropActs
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

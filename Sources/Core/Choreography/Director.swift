@@ -646,6 +646,7 @@ package struct Director {
         let lookDue = plan?.sectionLooks != nil ? planned.sectionLook : planned.entered
         if let index = lookDue, plan?.opensWithDrop(index) != true,
             sinceLook >= Float(Self.barBeats) * beat, !holdsLook,
+            !dropMoves.acts.holdsLook(at: clock.beats),
             changeSectionLook(index, over: lookEase, base: base, hidden: takenOver)
         {
             event = event ?? .look(looks.look.formation)

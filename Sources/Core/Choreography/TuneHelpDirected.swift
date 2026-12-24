@@ -172,6 +172,10 @@ extension Tune {
             "Answers as drops the moments the song's map doesn't name: a short stop with a fast, full "
                 + "return, and, on a track made of swells, the height of each one. Off, only the map's "
                 + "own drops are answered."
+        case .dropActs:
+            "How many drops keep the look that is there and act on it: the flock is pulled in, drawn "
+                + "out, pushed or turned while the camera plunges, backs off, rises or swings to the "
+                + "far side, and a new look comes bars later. 0 gives each drop a new look at once."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "

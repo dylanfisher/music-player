@@ -265,6 +265,16 @@ extension SongPlan.Event {
     var key: Int { found == nil ? section : 1 << 20 + Int(seconds * 10) }
 }
 
+extension FoundDrops {
+    /// `events` less the found drops well inside their sections, whose starts they don't answer.
+    static func opening(_ events: [SongPlan.Event], in map: SongMap) -> [SongPlan.Event] {
+        events.filter {
+            $0.found == nil
+                || abs($0.seconds - map.sections[$0.section].startSeconds) <= swellsApart
+        }
+    }
+}
+
 extension SongPlan {
     /// How near two plans' times for one found drop are.
     static let sameFound = 2.0

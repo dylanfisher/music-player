@@ -45,7 +45,7 @@ import Testing
             let time = at - 2 + Double(index) / fps
             let direction = director.step(
                 features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
-                base: TuningValues(), position: time)
+                base: TuningValues.dropMoves, position: time)
             if burst == nil, direction.burst > 0 { burst = time }
             if let burst, time >= burst + beat { break }
         }
@@ -106,7 +106,7 @@ import Testing
         let back = 33 * Self.beat + 0.1
         let silence = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true)
         // A section's start always starts the camera's moves.
-        var base = TuningValues()
+        var base = TuningValues.dropMoves
         base[.cameraCuts] = 1
         for rest in [2.5, 4, 8] {
             let stop = DeepMap.Moment(
@@ -153,7 +153,7 @@ import Testing
             let time = from + Double(index) / fps
             let direction = director.step(
                 features: time >= back - rest && time < back ? held : DirectorTests.hard(time),
-                occupancy: nil, dt: Float(1 / fps), base: TuningValues(), position: time)
+                occupancy: nil, dt: Float(1 / fps), base: TuningValues.dropMoves, position: time)
             if direction.burst > 0 { bursts.append(time) }
         }
         let onTime = 33 * Self.beat
@@ -192,7 +192,7 @@ import Testing
             }
             let direction = director.step(
                 features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
-                base: TuningValues(), position: time)
+                base: TuningValues.dropMoves, position: time)
             if abs(time - arrives) < 1e-9 { beats.after = director.clock.beats }
             if direction.burst > 0 { bursts.append(time) }
             if director.phraseAt != phraseAt, time > arrives { phrases.append(time) }
@@ -290,7 +290,7 @@ import Testing
                 let time = 10 - lead + Double(index) / fps
                 let direction = director.step(
                     features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
-                    base: TuningValues(), position: time)
+                    base: TuningValues.dropMoves, position: time)
                 (measured, taken) = (taken ?? measured, nil)
                 floor.follow(measured, dt: Float(1 / fps))
                 let reach = Self.reach(macro: direction.macro.weight)
@@ -299,7 +299,7 @@ import Testing
                 {
                     (taken, countedAt) = (reach, Float(time))
                 }
-                let distance = CameraFraming.distance(of: direction, base: TuningValues())
+                let distance = CameraFraming.distance(of: direction, base: TuningValues.dropMoves)
                 let outside = CameraFloor.outside(
                     direction.look.shape, organic: direction.shapeOrganic)
                 let floored = floor.framed(
@@ -386,7 +386,7 @@ import Testing
     /// them.
     @Test func aCompressionsCameraClosesInWithItAndBacksOut() throws {
         let frames = try Self.played(.compress)
-        let fieldOfView = TuningValues().float(.fieldOfView)
+        let fieldOfView = TuningValues.dropMoves.float(.fieldOfView)
         let wanted =
             MacroEvents.sphereRadius / sin(atan(DropMoves.compressFill * tan(fieldOfView / 2)))
         let held = frames.filter { $0.since >= 3 * Self.beat && $0.since <= 8 * Self.beat }
@@ -427,7 +427,8 @@ import Testing
         var (_, _, director, time) = try Self.seeded(.compress, beats: 3)
         time += 0.05
         let direction = director.step(
-            features: DirectorTests.hard(time), occupancy: nil, dt: 0.05, base: TuningValues(),
+            features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
+            base: TuningValues.dropMoves,
             position: time)
         try #require(director.macro.isCompressing)
         let aim = direction.compressionAim
@@ -459,13 +460,13 @@ import Testing
         director.dropMoves.forced = .cut
         director.playDrop(
             SongPlan.Event(kind: .drop(rank: 2), seconds: time, section: 99, size: 1),
-            over: 0, base: TuningValues())
+            over: 0, base: TuningValues.dropMoves)
         #expect(director.dropMoves.last != .compress && !director.macro.isCompressing)
         for _ in 1...Int(2 * Self.beat * 20) {
             time += 0.05
             _ = director.step(
                 features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
-                base: TuningValues(), position: time)
+                base: TuningValues.dropMoves, position: time)
         }
         #expect(director.dropMoves.closing < 0.2, "\(director.dropMoves.closing)")
     }
@@ -479,7 +480,7 @@ import Testing
             time += 0.05
             return director.step(
                 features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
-                base: TuningValues(), position: time)
+                base: TuningValues.dropMoves, position: time)
         }
         #expect(step().compression > 0.8)
         for _ in 1...Int(3 * Self.beat * 20) { _ = step() }
@@ -491,12 +492,13 @@ import Testing
     @Test func aLooksShapesGiveWayToACompression() {
         var director = DirectorPhraseTests.director(Self.map(before: .breakdown), at: 5)
         var direction = director.step(
-            features: DirectorTests.hard(5), occupancy: nil, dt: 0.05, base: TuningValues(),
+            features: DirectorTests.hard(5), occupancy: nil, dt: 0.05, base: TuningValues.dropMoves,
             position: 5)
         direction.shapeOrganic.a.x = 0.8
         direction.look.shape.shapes = ShapeMix(.galaxy)
         director.dropMoves.closing = 1
-        director.stepDropMove(&direction, base: TuningValues(), dt: 1e-4, beat: Float(Self.beat))
+        director.stepDropMove(
+            &direction, base: TuningValues.dropMoves, dt: 1e-4, beat: Float(Self.beat))
         #expect(direction.shapeOrganic.a.x < 0.01, "\(direction.shapeOrganic.a.x)")
         let weights = direction.look.shape.shapes.weights
         #expect(weights.sum() < 0.01, "\(weights)")
@@ -659,7 +661,7 @@ import Testing
             if newTrack { director.startTrack(nil, seed: played.seed) }
             let direction = director.step(
                 features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
-                base: TuningValues(), position: time, seeks: newTrack ? 0 : 1)
+                base: TuningValues.dropMoves, position: time, seeks: newTrack ? 0 : 1)
             #expect(direction.compression == 0, "\(newTrack ? "new track" : "seek")")
         }
     }
@@ -771,7 +773,7 @@ import Testing
                 let time = from + Double(index) / 20
                 _ = director.step(
                     features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
-                    base: TuningValues(), position: time)
+                    base: TuningValues.dropMoves, position: time)
             }
             let lets = director.log.lines.contains { $0.contains("let go on the drop") }
             #expect(lets, "\(seed)")
@@ -790,7 +792,7 @@ import Testing
                     let time = 9 + Double(index) / 20
                     _ = director.step(
                         features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
-                        base: TuningValues(), position: time)
+                        base: TuningValues.dropMoves, position: time)
                 }
                 return director.dropMoves.last
             }
@@ -827,7 +829,7 @@ extension DirectorDropTests {
         frames: [CameraCuts.Frame], at: Int
     ) {
         let fps = 30.0
-        var base = TuningValues()
+        var base = TuningValues.dropMoves
         base[.cameraCuts] = cuts
         var director = DirectorPhraseTests.director(map(before: .breakdown), seed: seed, at: 5)
         director.dropMoves.forced = .cut

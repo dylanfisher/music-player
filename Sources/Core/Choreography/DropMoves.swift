@@ -133,6 +133,8 @@ struct DropMoves {
     /// A move every drop plays instead of its pick, for the stills that show one move on the
     /// corpus's drops; nil, as the app always has it, to pick.
     var forced: DropMove?
+    /// What a drop does to the look on screen where it keeps it (ADR 0543).
+    var acts = DropActs()
     private var seed: UInt32
 
     init(seed: UInt32) {
@@ -160,12 +162,14 @@ struct DropMoves {
     mutating func startTrack(seed: UInt32?) {
         if let seed { self.seed = seed }
         (picked, last, zoomFrom, zoomOpens) = ([:], nil, nil, false)
+        acts.startTrack()
         sought()
     }
 
     /// A seek: a morph's framing belongs to its drop's place, so it ends here.
     mutating func sought() {
         (morphLeft, framing) = (0, 0)
+        acts.sought()
     }
 
     /// Draws where `drop`'s compression puts the mass, from its own stream, so the moves'
@@ -244,6 +248,7 @@ extension Director {
     /// nothing built up to or on bars that aren't sure, which bursts into a look that isn't
     /// a takeover (`SongPlan.takesOver`).
     mutating func playDrop(_ drop: SongPlan.Event, over seconds: Float, base: TuningValues) {
+        if actOnLook(drop, base: base) { return }
         guard drop.takesOver else {
             let why = drop.buildUp == nil ? "nothing built up to it" : "no sure bar"
             note("\(drop.description): no takeover, \(why)")
@@ -318,6 +323,7 @@ extension Director {
     mutating func stepDropMove(
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float
     ) {
+        dropMoves.acts.step(&direction, dt: dt)
         if dropMoves.shocking {
             direction.burstShock = false
             dropMoves.shocking = false

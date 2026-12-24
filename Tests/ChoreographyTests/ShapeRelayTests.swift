@@ -31,7 +31,8 @@ import Testing
         var director = Director()
         director.startTrack(nil, seed: seed)
         director.useMap(EvolvingStyleTests.sections)
-        var base = TuningValues()
+        // A drop that keeps its look can leave a takeover on screen, which the relay leaves alone.
+        var base = TuningValues.dropMoves
         base[.evolvingStyle] = weight
         var run = Run()
         var formation = director.looks.look.formation

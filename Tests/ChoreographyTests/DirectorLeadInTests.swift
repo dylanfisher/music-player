@@ -50,7 +50,7 @@ import Testing
             let time = 8 + Double(index) / fps
             let direction = director.step(
                 features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
-                base: TuningValues(), position: time)
+                base: TuningValues.dropMoves, position: time)
             if direction.burst > 0 { bursts.append(time) }
             let changed = director.looks.changes != changes
             changes = director.looks.changes
@@ -192,9 +192,9 @@ import Testing
             let time = from + Double(index) / fps
             let direction = director.step(
                 features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
-                base: TuningValues(), position: time)
+                base: TuningValues.dropMoves, position: time)
             if times.contains(where: { abs($0 - time) < 0.5 / fps }) {
-                let tuning = DirectedTuning(base: TuningValues(), direction: direction)
+                let tuning = DirectedTuning(base: TuningValues.dropMoves, direction: direction)
                 read.append(tunes.map { tuning.float($0) })
             }
         }

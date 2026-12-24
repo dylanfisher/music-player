@@ -45,8 +45,11 @@ import simd
         (blows.radius, blows.force.blast, blows.force.hollow, blows.seed) = (0.4, 1, 1, 9)
         chain.pockets = [gathers, blows]
         chain.find = Detonation.Find(place: 0, earlier: [], seed: 3)
+        var act = DropActs.Frame()
+        (act.amount, act.before, act.act, act.seed) = (0.8, 0.8, .stretch, 11)
         made.directing = { direction in
             direction.detonation = chain
+            direction.dropAct = act
             direction.cellSplit = CellSplit.Frame(amount: 1, cuts: [cut], sorted: 0.3, seed: 5)
             direction.cannon = cannon
             direction.hardForms = forms

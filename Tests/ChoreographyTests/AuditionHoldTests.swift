@@ -44,7 +44,7 @@ import Testing
     /// The panel's values with macro-events and field takeovers at their most, so the director
     /// off starts some.
     static var base: TuningValues {
-        var base = TuningValues()
+        var base = TuningValues.dropMoves
         base[.macroEvents] = 1
         base[.fieldTakeovers] = 2
         return base

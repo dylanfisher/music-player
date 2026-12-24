@@ -1740,7 +1740,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      eased in from a vortex. To build: some drops keep the look and act on it (pull, stretch, push,
      a turn or a zoom of the camera), and any look change comes bars later. Never the
      same action twice running. A drop with no build-up gets a move too. The camera's part is 4x's
-     slice 1.
+     slice 1. **Built** (ADR 0543, lever Drops Act on Look), unseen live.
    - **Impacts for drum solos and breaks** (Hardcore Raver 2:56): entry 4u, asked for again, so
      its chain detonation goes first. Each drum its own kind and size of impact, as one
      thing that can happen, not a rule. The breaks' reading (`BreakIntensity`) was 0 at 2:56, so
@@ -1825,6 +1825,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
         pull back, a swing to the far side, a rise, or none where the flock's own move is enough.
         Its size and way come from the scene and the drop, never the same twice running. It is
         the drop's own event, so rule 8 allows it, as it does the far jump.
+        **Built** (ADR 0543), unseen live.
      2. **Something to look at besides the center.** Candidates come from what is counted or known
         already: the coarse grid's density, the second mass, the swimmers, the lead's place. Read
         late without waiting, as `OccupancyCount` is. The aim follows slowly and lets go when its
@@ -1904,8 +1905,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      - *Slowing into a climax:* through a build the body gets heavier while a few particles get
        faster.
      - *One survivor:* nearly everything hangs while one strand moves on through it.
-4z. **Returns and swells the map doesn't call drops** (round 14's notes, below the list). Not built.
-   It goes with 4w's drops: finding them first, then what a drop does.
+4z. **Returns and swells the map doesn't call drops** (round 14's notes, below the list).
+   It goes with 4w's drops: finding them first, then what a drop does. The first two are **built**
+   (ADR 0541, switch Missed Drops), unseen live; the wobble and the bulges aren't.
    - **A stop and a full return is a drop** (Stealing Fat 0:56, "missed this drop, which is a big
      one"). The map lists no drop in the track: the intensity falls from full to a sixth for about
      2.5 s and comes back whole at 55.8 s, too short for a breakdown, inside one long main section.
