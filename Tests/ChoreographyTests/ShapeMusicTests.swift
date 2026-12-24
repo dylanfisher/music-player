@@ -397,6 +397,8 @@ import simd
             var director = Director()
             var base = TuningValues()
             base[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+            // Which big impact a moment gets goes by the look (ADR 0563).
+            for lever in [Tune.slam, .chainDetonation, .collision, .snap] { base[lever] = 0 }
             var shaping = AudioShaping()
             var events: [SIMD3<Float>] = []
             var shell: Float = 0
