@@ -14,7 +14,7 @@ enum FlockOptionalKernel: String, CaseIterable {
     case edgePatchParticles
     case splitParticles, cannonParticles, hardFormParticles, riftParticles
     case releaseShellParticles, lightFormations, holdLevel
-    case findPocket, detonateParticles, dropActParticles
+    case findPocket, detonateParticles, dropActParticles, bassParticles
 
     /// The levers held at 0 without the kernel. None for a crash's shell, whose release throws the
     /// whole body, and for a composition's growth, whose body keeps the bound's outline.
@@ -38,6 +38,7 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .riftParticles: [.riftPunch]
         case .findPocket, .detonateParticles: [.chainDetonation]
         case .dropActParticles: [.dropActs]
+        case .bassParticles: [.bassNotes]
         case .lightFormations: [.formationLight]
         }
     }

@@ -176,6 +176,10 @@ extension Tune {
             "How many drops keep the look that is there and act on it: the flock is pulled in, drawn "
                 + "out, pushed or turned while the camera plunges, backs off, rises or swings to the "
                 + "far side, and a new look comes bars later. 0 gives each drop a new look at once."
+        case .bassNotes:
+            "How hard each bass note moves its own part of the body, apart from where the kicks "
+                + "land: low notes low on it and high ones high, for as long as they sound. A part "
+                + "of the track keeps its side, so the same note moves the same place. 0 for none."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "

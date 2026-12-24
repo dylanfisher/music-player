@@ -281,9 +281,9 @@ import Testing
         // default of 1 (ADR 0483) adds no row: the director moves its rows at any default.
         // Snare Barrage's marker adds one (ADR 0501), and Echo Answer's (ADR 0506),
         // and Cell Split's (ADR 0509), Grit Answer's (ADR 0512) and Cannon's (ADR 0511),
-        // and Hard Forms' (ADR 0514), Ikebana's (ADR 0523), Chain Detonation's (ADR 0540)
-        // and Drops Act on Look's (ADR 0543).
-        #expect(moved.count == 69 + ParameterOrchestrator.specs.count)
+        // and Hard Forms' (ADR 0514), Ikebana's (ADR 0523), Chain Detonation's (ADR 0540),
+        // Drops Act on Look's (ADR 0543) and Bass Notes' (ADR 0542).
+        #expect(moved.count == 70 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -295,11 +295,14 @@ import Testing
                     "\(tune.rawValue) at \(value)")
             }
             let steepest = Self.steepest(tune, frames, values: values)
+            // A bass note is a hit, not a drift: its push rises as fast as it eases (ADR 0542).
+            let note = 1 / BassNotes.riseSeconds
+            let smoothest = tune == .bassNotes ? note : Self.smoothest
             #expect(
-                steepest.outside <= Self.smoothest * dt,
+                steepest.outside <= smoothest * dt,
                 "\(tune.rawValue) stepped \(steepest.outside / dt) spans a second")
             // The comeback's values may move faster in the window after it, not outside it.
-            let limit = Self.comebackValues.contains(tune) ? Self.comebackSmoothest : Self.smoothest
+            let limit = Self.comebackValues.contains(tune) ? Self.comebackSmoothest : smoothest
             #expect(
                 steepest.within <= limit * dt,
                 "\(tune.rawValue) stepped \(steepest.within / dt) spans a second in a comeback")
@@ -342,7 +345,7 @@ import Testing
                 && tune != .snareBarrage && tune != .echoAnswer && tune != .cellSplit
                 && tune != .gritAnswer && tune != .cannon && tune != .hardForms
                 && tune != .ikebana && tune != .chainDetonation
-                && tune != .dropActs
+                && tune != .dropActs && tune != .bassNotes
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

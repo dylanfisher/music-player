@@ -56,6 +56,8 @@ import Testing
         base[.ikebana] = 0
         // A drop that acts on the look lets the body out another way (ADR 0543).
         base[.dropActs] = 0
+        // The bass's notes are no part of a return (ADR 0542).
+        base[.bassNotes] = 0
         var director = Director()
         director.startTrack(nil, seed: 3)
         director.useMap(map)

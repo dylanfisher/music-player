@@ -209,6 +209,8 @@ package struct Direction: Equatable {
     package var detonation = Detonation.Frame()
     /// What a drop does to the flock now (ADR 0543), none at Drops Act on Look 0.
     package var dropAct = DropActs.Frame()
+    /// The lumps of the body the bass's notes move now (ADR 0542), none at Bass Notes 0.
+    package var bassNotes = BassNotes.Frame()
     /// How far a composition holds the body off centre now (ADR 0523), 0 for none.
     var ikebana: Float = 0
     /// The break's density now (ADR 0489), times Break Intensity.
@@ -378,6 +380,7 @@ package struct Direction: Equatable {
         case .hardForms: hardForms.amount
         case .chainDetonation: detonation.amount
         case .dropActs: dropAct.amount
+        case .bassNotes: bassNotes.amount
         case .ikebana: ikebana
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight

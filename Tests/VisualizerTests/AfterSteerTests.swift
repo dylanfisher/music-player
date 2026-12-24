@@ -13,8 +13,8 @@ import simd
     static let every = AfterSteer(AfterSteer.passes.map(\.pass)).subtracting(.growth)
 
     /// A flock in loud music with swimmers among the rings, every pass after the steer on: a
-    /// crash's shell, an edge patch, a rift, a body part way divided, a cannon, two faces and a
-    /// chain of detonations. With `grows`, a composition's body grows in place of the outline's
+    /// crash's shell, an edge patch, a rift, a body part way divided, a cannon, two faces, a
+    /// chain of detonations and a bass note. With `grows`, a composition's body grows in place of the outline's
     /// pull.
     static func flock(_ pipelines: FlockPipelines? = nil, grows: Bool = false) throws
         -> FlockRenderer
@@ -47,9 +47,13 @@ import simd
         chain.find = Detonation.Find(place: 0, earlier: [], seed: 3)
         var act = DropActs.Frame()
         (act.amount, act.before, act.act, act.seed) = (0.8, 0.8, .stretch, 11)
-        made.directing = { direction in
+        var bass = BassNotes.Frame()
+        (bass.lumps[0].place, bass.lumps[0].radius) = ([0.5, 0, 0.2], 0.5)
+        (bass.lumps[0].push, bass.lumps[0].before, bass.lumps[0].seed) = (1, 0.8, 9)
+        made.directing = { [bass] direction in
             direction.detonation = chain
             direction.dropAct = act
+            direction.bassNotes = bass
             direction.cellSplit = CellSplit.Frame(amount: 1, cuts: [cut], sorted: 0.3, seed: 5)
             direction.cannon = cannon
             direction.hardForms = forms

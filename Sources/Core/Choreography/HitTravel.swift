@@ -53,7 +53,7 @@ package struct HitTravel {
     /// The director's count of changes of look when this last drew a pace.
     private var changes = 0
     /// The last kick's way, and whether it entered at the edge.
-    private(set) var way = SIMD3<Float>(1, 0, 0)
+    var way = SIMD3<Float>(1, 0, 0)
     private(set) var out: Float = 0
 
     /// Follows the director: a new `seed` starts the stream over from it; a new count of
@@ -100,7 +100,12 @@ extension Director {
     mutating func stepHitTravel(_ direction: inout Direction, beat: Float, base: TuningValues) {
         heardSnare.travel.follow(seed: trackSeed, changes: looks.changes)
         let share = base.float(.hitsTravel)
-        if direction.kickWave > 0, share > 0 { _ = heardSnare.travel.drawWay() }
+        if direction.kickWave > 0, share > 0 {
+            _ = heardSnare.travel.drawWay()
+            if bassNotes.frame.amount > 0, let side = bassNotes.side {
+                heardSnare.travel.keepClear(of: side)
+            }
+        }
         direction.hitTravel = heardSnare.travel.frame(
             share: share, widths: base.float(.hitTravelSpeed), beat: beat)
     }

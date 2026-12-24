@@ -215,6 +215,8 @@ import simd
             // The throw measured across the whole body: Edge Patches (ADR 0491) would take most
             // of it back outside its patches.
             made.tuning[.edgePatches] = 0
+            // The kick's way in as it was drawn, not turned from a bass note's side (ADR 0542).
+            made.tuning[.bassNotes] = 0
             made.tuning[.hitsTravel] = travels
             made.tuning[.hitTravelSpeed] = 1
             var first: Int?

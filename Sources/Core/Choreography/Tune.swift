@@ -44,7 +44,8 @@ package enum Tune: String, CaseIterable {
         entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
-        ikebana, wideCanvas, chainDetonation, missedDrops, dropActs
+        ikebana, wideCanvas, chainDetonation, missedDrops, dropActs,
+        bassNotes
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -518,6 +519,8 @@ package enum Tune: String, CaseIterable {
         // The share of drops that keep the look on screen and act on it with the flock and the
         // camera (ADR 0543); 0 changes the look on each.
         case .dropActs: Self.number("Drops act on look", .director, 0...1, 1)
+        // How hard each bass note heaves its own part of the body (ADR 0542); 0 for none.
+        case .bassNotes: Self.number("Bass notes", .director, 0...1, 1)
         // How far a dense break of snares, rolls and fills reads as hard, as a drop's part does
         // (ADR 0489); 0 leaves the part's own hardness.
         case .breakIntensity: Self.number("Break intensity", .director, 0...1, 1)

@@ -29,6 +29,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     static let hardForms = AfterSteer(rawValue: 1 << 11)
     static let detonation = AfterSteer(rawValue: 1 << 12)
     static let dropAct = AfterSteer(rawValue: 1 << 13)
+    static let bass = AfterSteer(rawValue: 1 << 14)
 
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
@@ -38,6 +39,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.rings, .ringSpreadParticles), (.variety, .formVarietyParticles),
         (.light, .lightFormations), (.flash, .flashParticles), (.hardForms, .hardFormParticles),
         (.detonation, .detonateParticles), (.dropAct, .dropActParticles),
+        (.bass, .bassParticles),
     ]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
@@ -162,6 +164,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterHardForms [[function_constant(\(constantsIndex + 11))]];
         constant bool afterDetonation [[function_constant(\(constantsIndex + 12))]];
         constant bool afterDropAct [[function_constant(\(constantsIndex + 13))]];
+        constant bool afterBass [[function_constant(\(constantsIndex + 14))]];
         constant bool afterReadsLight = afterEdges || afterRifts || afterLight || afterFlash;
         constant bool afterWritesLight = afterRifts || afterLight || afterFlash;
 
@@ -263,6 +266,13 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
+        __attribute__((noinline))
+        static ParticleStep bassStep(ParticleStep at, uint identity, constant FlockUniforms &u,
+                                     constant float4 *lumps) {
+            bassHeaved(at.place, at.v, identity, u, lumps);
+            return at;
+        }
+
         // The passes after the steer that run in a frame, in their order. A swimmer takes the
         // shell's by the share of a burst it feels, the cannon's in a showing of theirs, and
         // the light. Each pass is a function kept out of line: inlined, the compiler shared
@@ -287,6 +297,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 [[buffer(\(DensePockets.index)), function_constant(afterDetonation)]],
             constant float4 *act
                 [[buffer(\(DropActShaders.index)), function_constant(afterDropAct)]],
+            constant float4 *lumps
+                [[buffer(\(BassNoteShaders.index)), function_constant(afterBass)]],
             device uint *held [[buffer(\(FlashField.heldIndex)), function_constant(afterFlash)]],
             texture3d<float, access::sample> hitFront
                 [[texture(7), function_constant(afterEdges)]],
@@ -333,6 +345,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             }
             if (afterDetonation) at = detonationStep(at, identity, u, pockets, places);
             if (afterDropAct) at = dropActStep(at, identity, u, act);
+            if (afterBass && !swimmer) at = bassStep(at, identity, u, lumps);
             positions[id] = float4(at.place, stored.w);
             velocities[id] = float4(at.v, moving.w);
             if (afterWritesLight) lights[id] = light;
@@ -352,11 +365,11 @@ extension FlockRenderer {
     /// in patches (ADR 0491), the rifts (ADR 0499), a split body's forces (ADR 0509), the cannon's
     /// (ADR 0511), a composition's growth (ADR 0525) or the bound's outline (ADR 0462), the rings'
     /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460),
-    /// the hard forms (ADR 0514), a chain of detonations (ADR 0540) and a drop's act (ADR 0543), in
-    /// that order. Two or more run as one kernel once it is compiled, or as two where that is faster (`AfterSteer.ahead`),
-    /// and one by one until then or if it failed, to the bit the same. The flash's field steps
-    /// first: it reads the density alone, and steps by `whole`, the whole step's uniforms, where
-    /// `steering` is a half's.
+    /// the hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543) and the
+    /// bass's notes (ADR 0542), in that order. Two or more run as one kernel once it is compiled, or
+    /// as two where that is faster (`AfterSteer.ahead`), and one by one until then or if it failed,
+    /// to the bit the same. The flash's field steps first: it reads the density alone, and steps by
+    /// `whole`, the whole step's uniforms, where `steering` is a half's.
     func encodeAfterSteer(
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, whole: FlockUniforms
     ) {
@@ -407,6 +420,7 @@ extension FlockRenderer {
         if HardFormShaders.runs(direction?.hardForms) { passes.insert(.hardForms) }
         if DetonationShaders.runs(detonation) { passes.insert(.detonation) }
         if DropActShaders.runs(direction?.dropAct) { passes.insert(.dropAct) }
+        if BassNoteShaders.runs(direction?.bassNotes) { passes.insert(.bass) }
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
             passes.remove(pass)
         }
@@ -473,6 +487,10 @@ extension FlockRenderer {
             bind(
                 dropActView.lanes(frame, steering, facing: pose?.camera.facing),
                 DropActShaders.index)
+        }
+        if passes.contains(.bass), let frame = direction?.bassNotes, let pose {
+            bind(
+                BassNoteShaders.lanes(frame, steering, camera: pose.camera), BassNoteShaders.index)
         }
     }
 }
