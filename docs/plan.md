@@ -1937,7 +1937,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      - *One survivor:* nearly everything hangs while one strand moves on through it.
 4z. **Returns and swells the map doesn't call drops** (round 14's notes, below the list).
    It goes with 4w's drops: finding them first, then what a drop does. The first two are **built**
-   (ADR 0541, switch Missed Drops), unseen live; the wobble and the bulges aren't.
+   (ADR 0541, switch Missed Drops), unseen live, and so is the wobble (ADR 0550); the bulges aren't.
    - **A stop and a full return is a drop** (Stealing Fat 0:56, "missed this drop, which is a big
      one"). The map lists no drop in the track: the intensity falls from full to a sixth for about
      2.5 s and comes back whole at 55.8 s, too short for a breakdown, inside one long main section.
@@ -1956,7 +1956,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      could pick up on that and visualize it"). `DeepMap.pulses` finds one tremolo in that track (2.7
      Hz, 13 dB, at 360 s) and misses the rest: its windows are 16 s and a wobble there is shorter
      and changes rate. To build: follow the level's wobble as it happens, its rate and its depth,
-     and let the body sway, swell or ripple at that rate, one part at a time.
+     and let the body sway, swell or ripple at that rate, one part at a time. **Built 2026-12-23**
+     with 4ac's G.
    - **The small bulges from the body's middle are too weak** (spectrums 3:09). In a drop section
      of 0.68 the kick read 0.01 and the intensity 0.35, so everything a kick sizes was nearly
      nothing. The drums' floor (4w) may cure it; look again with it on before raising the pushes.
@@ -2075,8 +2076,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
        and keep one for the peak. A chord's change spreads from one point instead of turning the
        whole picture.
 4ac. **A track that repeats, swells and rests** (peakgabber "Untitled59", the owner's own piece; the
-   owner, live, 2026-12-23, after 4z's swells: "this looks better"). The first point and A, B, C and E are
-   built, unseen live; D, F and G are left. The order is in entry 22; the numbers are proposals.
+   owner, live, 2026-12-23, after 4z's swells: "this looks better"). The first point and A to G are
+   built, unseen live. The order is in entry 22; the numbers are proposals.
    - **None of this is a rule** (the owner, the same day, on the momentum: "just one potential impact
      of a track, not a rule. we never set hard fast rules, we want to allow behaviors to happen. in
      this particular track, that behavior would naturally emerge based on the structure"). Each
@@ -2136,10 +2137,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
      **Built 2026-12-23 (ADR 0546)** as a property and no sequence, with no limit and no list of endings.
    - **F. The shape remembers** (proposed; the owner: "i like your other recommendations, do this").
      A swell may leave a mark that stays a while: a dent, a tear half healed, a piece still drifting. Over 18 minutes of one figure
-     that history is what makes the tenth pass unlike the first.
+     that history is what makes the tenth pass unlike the first. **Built 2026-12-23 (ADR 0551)**, on any
+     track, by chance and bounded; unseen live.
    - **G. The sound of the swell itself** (proposed; approved with F). How fast the noise changes
      pitch may drive how fine and quick the turbulence is, and the slow wobble after it (4z) may
-     rock the shape like a struck thing settling.
+     rock the shape like a struck thing settling. **Built 2026-12-23 (ADR 0550)**, read from the live
+     bands with no map; tried on made-up sound only, unseen live.
    - **H. Swells by degree, on any track** (the owner, 2026-12-23: "yes add the first one"). Whether a
      track is made of swells is a cutoff now (`FoundDrops.isSwells`: low half the time, eight swells
      or more, two a minute), so a track with a few big swells between ordinary parts gets none of

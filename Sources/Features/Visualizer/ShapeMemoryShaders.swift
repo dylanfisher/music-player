@@ -53,10 +53,10 @@ enum ShapeMemoryShaders {
                         * (0.55 + 0.45 * at.w);
                     pace = clamp(7.0 * (rest - off), 0.0, 2.0);
                 } else if (kind == \(ShapeMemoryFrame.Kind.tear.rawValue)u) {
-                    float3 across = normalize(way.xyz + 0.5 * organicWave3(1.5 * p + phase, 0.0));
+                    float3 across = normalize(way.xyz + 0.7 * organicWave3(1.9 * p + phase, 0.0));
                     float off = dot(o, across) + 0.12 * torn;
                     float gap = (0.05 + 0.2 * at.w) * (0.45 + 0.9 * own) * (1.0 + 0.4 * fine)
-                        * (1.0 - smoothstep(0.55, 1.05 + 0.25 * torn, far));
+                        * (1.0 - smoothstep(0.45, 1.05 + 0.25 * torn, far * (0.85 + 0.4 * own)));
                     to = off < 0.0 ? -across : across;
                     pace = clamp(8.0 * (gap - abs(off)), 0.0, 1.5);
                 } else {
