@@ -1889,7 +1889,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
 4ab. **Color that emerges** (the owner, 2026-12-23, asked for gaps in the use of color, "so that we
    always see new and exciting things"; of six explorations: "queue up 3 and 2 together in the plan,
    and trial 1", the rest kept for later). Queued: A, then the trial B; the order is in entry 22.
-   Not built. The numbers and slices are proposals.
+   A is built ([ADR 0567](decisions/0567-each-tracks-own-colors.md)); B isn't, and its numbers and
+   slices are proposals.
    - **Why**, read from the code and 184 snapshots (moments the owner chose, not a sample; hues
      measured on small copies, so roughly):
      - Rose through orange is 57% of the colored light, yellow through cyan 11%, though the base
@@ -1915,6 +1916,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      3. Palettes that read the scheme, by the particle's number, crowding or speed, beside those
         there are. Neighbors' colors must not add up to gray in a dense body.
      4. The scheme as genes, so the audition rolls and breeds it and a kept look brings it back.
+     - **Built**, all four, unseen live. The old palettes read the scheme; none was added. On 8
+       seeds, a dense body and one of strands, rose through orange went from 59 to 26% of the colored
+       light and yellow through cyan from 11 to 32%. No cost shows at 2M. A scheme of one hue is the
+       flattest (seed 7), and two greenish ones on strands look alike (16 and 27). Not measured: the
+       shares on real tracks.
      - Judge on 3 to 5 tracks: the hue shares above measured again, and whether two tracks of one
        character differ in color.
      - Look out for: the hue's lead turns the scheme as a whole (rule 12), and pitch keeps its one

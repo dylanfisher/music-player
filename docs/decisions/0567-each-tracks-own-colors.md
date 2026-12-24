@@ -40,7 +40,8 @@ music to the pale. The home lies anywhere on the wheel.
   them, a bred look takes its parents' and a kept look brings them back. The evolving style and the
   kept looks' lean leave them alone.
 
-Lever Color Schemes, default 1; at 0 the old colors.
+Lever Color Schemes, default 1; at 0 the old colors, but for the compiler's rounding: in 24 frames of
+16k particles one channel of one light was a half-float step off.
 
 ## Alternatives considered
 
