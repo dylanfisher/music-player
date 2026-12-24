@@ -18,6 +18,8 @@ package struct UnseenSpheres {
     static let among: ClosedRange<Float> = 0.2...0.36
     /// The least a sphere of a set may be.
     static let least: Float = 0.07
+    /// The share of the flock that falls to the largest there may be.
+    static let draws: ClosedRange<Float> = 0.1...0.3
     /// How far off the body's middle one may stand, in body radii.
     static let reach: Float = 0.8
     /// How long one takes to come in and to go, and how long a set by hand stands, in seconds.
@@ -35,6 +37,8 @@ package struct UnseenSpheres {
     /// How fast a pair falls together, in seconds.
     static let meets: Float = 14
     private static let salt: UInt32 = 0x0544_BA11
+    /// The surface's own, so a set keeps its other values whatever this draws.
+    private static let softSalt: UInt32 = 0x0549_50F7
 
     /// One sphere as the pass takes it, in body radii and seconds.
     package struct Sphere: Equatable, Sendable {
@@ -52,6 +56,10 @@ package struct UnseenSpheres {
         package var spin = SIMD3<Float>.zero
         /// How much of the light behind it it takes away, 0 to 1.
         package var hiding: Float = 0
+        /// How soft its surface is: 0 for one crisp all round, 1 for one that frays.
+        package var soft: Float = 0
+        /// The share of the flock that falls to it, 0 to 1.
+        package var draws: Float = 0
     }
 
     /// How many a set has and how they stand, for its label.
@@ -169,6 +177,14 @@ package struct UnseenSpheres {
             one.stand = at(random.next(), stands)
             one.fall = at(random.next(), falls)
             made.spheres.append(one)
+        }
+        var surface = SeededRandom(seed: seed ^ softSalt ^ (count &* 0x9E37_79B9))
+        for index in made.spheres.indices {
+            // One in about fifteen is near crisp.
+            made.spheres[index].sphere.soft = 1 - 0.95 * pow(surface.next(), 7)
+            // A larger sphere draws more, and none most of the flock.
+            made.spheres[index].sphere.draws =
+                at(surface.next(), draws) * (made.spheres[index].sphere.radius / alone.upperBound)
         }
         if made.arrangement == .meeting { meet(&made.spheres, about: turn * axis) }
         return made

@@ -6,8 +6,9 @@ import simd
 @testable import Choreography
 @testable import Visualizer
 
-/// The unseen spheres (ADR 0544) on this Mac's GPU, brought in by hand: no particle is inside one
-/// in any step, whole, by halves or over the wide canvas, and many are on its surface; one a sphere
+/// The unseen spheres (ADR 0544, 0549) on this Mac's GPU, brought in by hand: next to no particle is
+/// inside one, whole, by halves or over the wide canvas, and many are on its surface, thin on a
+/// crisp one and spread on a soft one; one a sphere
 /// appears round gets out without a jump; spheres that overlap leave the flock finite; and at the
 /// lever's 0 the flock is the same to the bit as with none asked for.
 @Suite(.serialized, .largeStack) struct UnseenSphereWiringTests {
@@ -33,48 +34,56 @@ import simd
             (sphere.id, sphere.place) = (Float(index + 1), SIMD3(ball.x, ball.y, ball.z))
             (sphere.radius, sphere.pull, sphere.bounce) = (ball.w, 1.8, 0.7)
             (sphere.hold, sphere.spin, sphere.hiding) = (5, SIMD3(0, 1, 0), 1)
+            (sphere.soft, sphere.draws) = (1, 0.3)
             return sphere
         }
         return frame
     }
 
-    @Test(arguments: Way.allCases) func theSurfaceIsHard(_ way: Way) async throws {
+    /// How the flock lies about `ball`, by hundredths of its radius out from its middle to twice it.
+    static func lie(_ made: FlockRenderer, _ ball: SIMD4<Float>) throws -> [Int] {
+        var lie = [Int](repeating: 0, count: 200)
+        for place in try places(made) {
+            let far = simd_distance(place, SIMD3(ball.x, ball.y, ball.z)) / ball.w
+            if far < 2 { lie[Int(far * 100)] += 1 }
+        }
+        return lie
+    }
+
+    @Test(arguments: Way.allCases, [Float(0), 1]) func theSurfaceHolds(
+        _ way: Way, soft: Float
+    ) async throws {
         try await FlockPipelines.accentsBuilt()
         let fps = way == .halves ? 120.0 : 60
         let made = try Self.flock(way)
-        let begins = Int((way == .wide ? 8 : 4) * fps)
+        let begins = Int(4 * fps)
         for frame in 0..<begins { try DetonationWiringTests.step(made, frame, fps: fps) }
-        // The track's thirteenth set, of five that circle.
-        for _ in 0..<13 { made.fire(.spheres) }
-        var deepest: Float = 0
-        var on: Float = 0
-        var sunk: Float = 0
+        var amount: Float = 0
+        made.directing = { direction in
+            // Two that grow in and circle, as a drawn set does.
+            amount = min(amount + 1 / Float(3 * fps), 1)
+            let turn = 0.3 * amount
+            var frame = Self.standing([
+                SIMD4(0.35 * cos(turn), 0, 0.35 * sin(turn), 0.3 * amount),
+                SIMD4(-0.4 * cos(turn), 0.1, -0.4 * sin(turn), 0.15 * amount),
+            ])
+            for index in frame.spheres.indices { frame.spheres[index].soft = soft }
+            direction.unseenSpheres = frame
+        }
         for frame in begins..<(begins + Int(8 * fps)) {
             try DetonationWiringTests.step(made, frame, fps: fps)
-            guard frame % 7 == 0 else { continue }
-            let at = try Self.places(made)
-            on = 0
-            for ball in made.sphereView.last.values {
-                let middle = SIMD3(ball.x, ball.y, ball.z)
-                var (near, under) = (0, 0)
-                for place in at {
-                    let far = simd_distance(place, middle) / ball.w
-                    deepest = max(deepest, 1 - far)
-                    if far < 1.05 { near += 1 }
-                    if far < 0.996 { under += 1 }
-                }
-                // Over what an even ball of the flock's reach has there.
-                sunk = max(sunk, Float(under) / Float(max(near, 100)))
-                on = max(on, Float(near) / Float(at.count) / (0.158 * pow(ball.w, 3)))
-            }
         }
-        let count = made.sphereView.last.count
-        print(
-            "spheres \(way): \(count), deepest \(deepest) of a radius, sunk \(sunk), "
-                + "on one \(on) of even")
-        #expect(count > 1 && on > 3)
-        // By halves, a sphere's own turn of speed over the coast is not in the contact.
-        #expect(deepest < (way == .halves ? 0.02 : 0.004))
+        let ball = try #require(made.sphereView.last[1])
+        let lie = try Self.lie(made, ball)
+        let under = lie[..<(soft > 0 ? 82 : 98)].reduce(0, +)
+        let skin = lie[82..<130].reduce(0, +)
+        let thinnest =
+            Float((82..<128).map { lie[$0..<($0 + 2)].reduce(0, +) }.max() ?? 0)
+            / Float(max(skin, 1))
+        print("spheres \(way) soft \(soft): under \(under), skin \(skin), thinnest \(thinnest)")
+        #expect(skin > 300 && under < skin / 100)
+        // A crisp one's skin is thin; a soft one's is spread through its push.
+        if soft > 0 { #expect(thinnest < 0.15) } else { #expect(thinnest > 0.15) }
     }
 
     @Test func whatIsInsideGetsOutWithoutAJump() async throws {
@@ -100,7 +109,7 @@ import simd
         let ball = try #require(made.sphereView.last[1])
         let least = before.map { simd_distance($0, SIMD3(ball.x, ball.y, ball.z)) }.min() ?? 0
         print("spheres: moved out by \(furthest) in the first step, nearest \(least / ball.w)")
-        #expect(furthest < 0.1 && least > 0.996 * ball.w)
+        #expect(furthest < 0.1 && least > 0.82 * ball.w)
     }
 
     @Test func overlappingSpheresLeaveTheFlockFinite() async throws {

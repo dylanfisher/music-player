@@ -1,7 +1,7 @@
 # 0544. Unseen spheres
 
 - **Date:** 2026-12-23
-- **Status:** accepted for the key, unseen live; the director doesn't use them yet
+- **Status:** accepted for the key; its hard surface is softened by [0549](0549-softer-spheres.md)
 
 ## Context
 

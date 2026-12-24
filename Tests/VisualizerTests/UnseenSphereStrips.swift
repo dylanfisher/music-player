@@ -14,7 +14,7 @@ import simd
 /// through its coming in and one of a frame every 100 ms once it stands, each from a medium
 /// camera and from a close one on the largest sphere. `VISUALIZER_SPHERES_BODIES` holds other
 /// formations, `_SETS` names which of the track's sets, by count, and `_FPS` steps at another
-/// rate. Measures only.
+/// rate. Each still prints how the flock lies about the largest sphere. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_SPHERES"] != nil),
     .serialized, .largeStack)
@@ -73,6 +73,7 @@ struct UnseenSphereStrips {
             onHeld: { frame, _ in
                 try keep("medium", frame)
                 let ball = made.sphereView.last.values.max { $0.w < $1.w } ?? SIMD4(0, 0, 0, 0.3)
+                if slow.contains(frame) { print("\(body)-\(set) \(try Self.lie(made, ball))") }
                 made.pinnedPose = ChainStrips.pose(
                     at: max(4.5 * ball.w, 0.6), from: SIMD3(ball.x, ball.y, ball.z))
                 let commands = try #require(made.makeCommandBuffer())
@@ -92,6 +93,24 @@ struct UnseenSphereStrips {
         for (name, stills) in sheets {
             try DetonationStrips.write(stills, to: out.appendingPathComponent("\(name).png"))
         }
+    }
+
+    /// The share of the flock, in thousandths, in each tenth of the radius out from the middle of
+    /// `ball` to twice it, and the most any hundredth of it holds near the surface.
+    private static func lie(_ made: FlockRenderer, _ ball: SIMD4<Float>) throws -> String {
+        var hundredths = [Int](repeating: 0, count: 200)
+        let places = try made.readPositions()
+        for place in places {
+            let far = simd_distance(place, SIMD4(ball.x, ball.y, ball.z, place.w)) / ball.w
+            if far < 2 { hundredths[Int(far * 100)] += 1 }
+        }
+        let tenths = (0..<20).map { tenth in
+            let held = hundredths[(10 * tenth)..<(10 * tenth + 10)].reduce(0, +)
+            return String(format: "%.1f", Double(held) * 1000 / Double(places.count))
+        }
+        let most = Double(hundredths[90..<130].max() ?? 0) * 1000 / Double(places.count)
+        return String(format: "lie r %.2f most %.1f: ", ball.w, most)
+            + tenths.joined(separator: " ")
     }
 
     /// What spheres cost at 2M: the GPU's time for a step with none, 1, 4 and 12 standing, whole

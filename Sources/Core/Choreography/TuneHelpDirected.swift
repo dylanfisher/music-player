@@ -193,9 +193,10 @@ extension Tune {
                 + "land: low notes low on it and high ones high, for as long as they sound. A part "
                 + "of the track keeps its side, so the same note moves the same place. 0 for none."
         case .unseenSpheres:
-            "How hard spheres that are never drawn pull the flock in: it lands on their hard surface, "
-                + "slides round it, bounces or lets go, which is all that shows of them. O brings in "
-                + "a set and rolls the next; 0 for none."
+            "How hard spheres that are never drawn pull the flock in: some of it lands on their "
+                + "surface, firm in places and frayed in others, slides round it, bounces or lets "
+                + "go, which is all that shows of them. O brings in a set and rolls the next; 0 "
+                + "for none."
         case .catchRelease:
             "How far an uneven part of the flock stops when the sound stops, a bass note holds, the "
                 + "drums are about to come in or, now and then, a snare lands. Some of it keeps moving, "
