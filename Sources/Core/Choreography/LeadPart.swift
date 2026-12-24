@@ -6,10 +6,10 @@ import simd
 /// guitar with "kind of a "Vocal Phrasing"": "the director should understand and pick that up. its
 /// kind of like an acid tb303 bass line, where it's a very distinct type of sound".
 ///
-/// Where the map says one line leads (`DeepMap.lead`), a share of the particles leans out of the
-/// body as a loose limb, and is the line's alone: it rises and falls with the pitch, each part of it a
-/// little behind the one nearer the body, so a bend runs out along it; it lengthens on a held
-/// note; and in the rest between phrases it lets go and its particles drift home. How far, by how
+/// Where the map says one line leads (`DeepMap.lead`), the body reaches out on one side, in
+/// uneven strands, and that reach is the line's alone: it rises and falls with the pitch, each part
+/// of it a little behind the one nearer the body, so a bend runs out along it; it lengthens on a
+/// held note; and in the rest between phrases it lets go and its particles come home. How far, by how
 /// much the line leads there; less while the drums lead, a voice's own figure is out
 /// (`VoiceFigure`, which it must not double) or something else holds the flock. The others leave it
 /// room as far (rule 12): the budget holds their answers back, and the note no longer moves the
@@ -25,21 +25,27 @@ package struct LeadPart: Equatable, Sendable {
 
     /// What the renderer takes, in the frame's right, up and toward the eye, in body radii.
     package struct Frame: Equatable, Sendable, CustomStringConvertible {
-        /// How hard its particles are held to it now and a step before, 0 to 1; 0 for none.
+        /// How hard it is drawn out now, 0 to 1; how hard at each step behind, which its later
+        /// strands take; and the most of any of those, or of `homes`, a step before. 0 for none.
         package var hold: Float = 0
+        package var holds = SIMD8<Float>.zero
         package var before: Float = 0
+        /// How far what strayed past the body is called home in a rest, at each step behind.
+        package var homes = SIMD8<Float>.zero
         /// Where it leaves the body from the body's middle, the unit way it goes, and how long and
-        /// thick it is.
+        /// wide its base is.
         package var root = SIMD3<Float>.zero
         package var way = SIMD3<Float>(1, 0, 0)
         package var length: Float = 0
         package var width: Float = 0
-        /// How many strands it is.
+        /// How fine its strands are: about how many the base has.
         package var strands = 0
-        /// The share of the particles that are its own.
+        /// The share of the particles there that it takes.
         package var share: Float = 0
         /// How high the pitch lifts it at each place, from the body out, -1 to 1 or a little past.
         package var lifts = SIMD8<Float>.zero
+        /// How fast each of those moves, a second.
+        package var speeds = SIMD8<Float>.zero
         /// The seed of its own bends, under 2^10 so the shader's float holds it.
         package var seed: Float = 0
 
@@ -63,8 +69,13 @@ package struct LeadPart: Equatable, Sendable {
     /// The seconds the limb takes to follow a note, in calm music and not, and to let go in a rest;
     /// and those over which how far a line leads is eased.
     static let riseSeconds: ClosedRange<Float> = 0.15...0.6
-    static let fallSeconds: Float = 0.5
+    static let fallSeconds: Float = 0.25
     static let leadSeconds: Float = 1.5
+    /// How far behind the first strands the last are, about.
+    static let lateSeconds: Float = 0.45
+    /// How long into a rest it calls its particles home, and the seconds it takes to.
+    static let homeSeconds: Float = 1.5
+    static let callSeconds: Float = 0.15
     /// The seconds the pitch is eased over, and each place follows the one before.
     static let pitchSeconds: Float = 0.05
     static let lagSeconds: Float = 0.06
@@ -113,12 +124,12 @@ package struct LeadPart: Equatable, Sendable {
     /// What a draw may give.
     static let strengths: ClosedRange<Float> = 0.55...1
     static let tilts: ClosedRange<Float> = -0.7...0.7
-    static let outs: ClosedRange<Float> = 0.2...0.55
+    static let outs: ClosedRange<Float> = 0.05...0.3
     static let depths: ClosedRange<Float> = -0.3...0.4
-    static let lengths: ClosedRange<Float> = 0.9...1.6
-    static let widths: ClosedRange<Float> = 0.1...0.2
-    static let strands: ClosedRange<Float> = 3...10
-    static let shares: ClosedRange<Float> = 0.08...0.16
+    static let lengths: ClosedRange<Float> = 0.9...1.5
+    static let widths: ClosedRange<Float> = 0.6...0.95
+    static let strands: ClosedRange<Float> = 3...9
+    static let shares: ClosedRange<Float> = 0.7...1.1
 
     /// What a step reads of the music.
     struct Moment {
@@ -150,6 +161,7 @@ package struct LeadPart: Equatable, Sendable {
     private var wasSounding = false
     private var sinceDraw: Float = .infinity
     private var strength: Float = 0
+    private var calling: Float = 0
     private var fullLength: Float = 0
 
     /// The number, 0 to 1, that says whether the `count`th phrase draws again.
@@ -212,12 +224,12 @@ package struct LeadPart: Equatable, Sendable {
         hear(moment.melody, dt: dt)
         let sounding = gap <= Self.gapSeconds && leading > 0
         // Once let go, a phrase that begins may draw again; one still going keeps its limb.
-        if sounding, !wasSounding, frame.hold < Self.letGo {
+        if sounding, !wasSounding, frame.holds.max() < Self.letGo {
             rests &+= 1
             if roll(moment.seed, rests) > exp(-sinceDraw / Self.drawSeconds) { draw(moment.seed) }
         }
         wasSounding = sounding
-        frame.before = frame.hold
+        frame.before = max(frame.hold, frame.holds.max(), frame.homes.max())
         let aim = sounding ? leading * strength * moment.open : 0
         let rise =
             Self.riseSeconds.lowerBound
@@ -225,6 +237,20 @@ package struct LeadPart: Equatable, Sendable {
         frame.hold +=
             (aim - frame.hold) * SongCues.share(dt, aim > frame.hold ? rise : Self.fallSeconds)
         if aim == 0, frame.hold < 1e-3 { frame.hold = 0 }
+        let calls = !sounding && gap < Self.homeSeconds ? min(leading * strength * 1.5, 1) : 0
+        calling += (calls - calling) * SongCues.share(dt, Self.callSeconds)
+        if calls == 0, calling < 1e-3 { calling = 0 }
+        var ahead = frame.hold
+        var called = calling
+        let late = SongCues.share(dt, Self.lateSeconds / Float(Self.places))
+        for index in 0..<Self.places {
+            frame.holds[index] += (ahead - frame.holds[index]) * late
+            if ahead == 0, frame.holds[index] < 1e-3 { frame.holds[index] = 0 }
+            ahead = frame.holds[index]
+            frame.homes[index] += (called - frame.homes[index]) * late
+            if called == 0, frame.homes[index] < 1e-3 { frame.homes[index] = 0 }
+            called = frame.homes[index]
+        }
         guard frame.hold > 0 || frame.before > 0, let heard, var key else { return }
         key += (heard - key) * SongCues.share(dt, Self.pitchSeconds)
         lately += (key - lately) * SongCues.share(dt, Self.slideSeconds)
@@ -239,7 +265,9 @@ package struct LeadPart: Equatable, Sendable {
         var next = min(max(lift, -Self.highest), Self.highest)
         let lag = SongCues.share(dt, Self.lagSeconds)
         for index in 0..<Self.places {
-            frame.lifts[index] += (next - frame.lifts[index]) * lag
+            let moved = (next - frame.lifts[index]) * lag
+            frame.lifts[index] += moved
+            frame.speeds[index] = moved / max(dt, 1e-4)
             next = frame.lifts[index]
         }
         let drawnOut = Self.short + (1 - Self.short) * (1 - exp(-held / Self.holdSeconds))

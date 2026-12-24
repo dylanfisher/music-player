@@ -23,9 +23,10 @@ import simd
         }
         if let lift {
             var frame = LeadPart.Frame()
-            (frame.hold, frame.before, frame.share) = (1, 1, 0.1)
+            (frame.hold, frame.before, frame.share) = (1, 1, 1)
+            frame.holds = SIMD8(repeating: 1)
             (frame.root, frame.way) = (SIMD3(0.4, 0, 0), SIMD3(1, 0, 0))
-            (frame.length, frame.width, frame.strands) = (1, 0.12, 5)
+            (frame.length, frame.width, frame.strands) = (1.2, 0.7, 5)
             frame.lifts = SIMD8(repeating: lift)
             made.directing = { [frame] in $0.leadPart = frame }
         }
@@ -33,6 +34,18 @@ import simd
             try DetonationWiringTests.step(made, frame, fps: fps)
         }
         return made
+    }
+
+    /// Where the particles are after a second of rest.
+    static func rest(_ made: FlockRenderer) throws -> [SIMD3<Float>] {
+        let led = try #require(made.direction?.leadPart)
+        made.directing = {
+            var frame = led
+            (frame.hold, frame.holds, frame.homes) = (0, .zero, SIMD8(repeating: 1))
+            $0.leadPart = frame
+        }
+        for frame in 240..<300 { try DetonationWiringTests.step(made, frame, fps: 60) }
+        return try BassNoteWiringTests.places(made)
     }
 
     @Test(arguments: Way.allCases) func theLinesOwnFollowThePitch(_ way: Way) async throws {
@@ -54,6 +67,20 @@ import simd
             "over \(near(up, 1)) \(near(low, 1)) \(near(none, 1)), under \(near(up, -1)) \(near(low, -1)) \(near(none, -1)) of \(none.count)"
         print("lead part \(way): \(told)")
         #expect(near(up, 1) > near(low, 1) && near(low, -1) > near(up, -1), "\(told)")
-        #expect(near(up, 1) > near(none, 1) + none.count / 200, "\(told)")
+        // The wide canvas spreads the same particles too thin to gather more there than the body has.
+        #expect(
+            way == .wide
+                ? near(up, 1) > 2 * near(low, 1)
+                : near(up, 1) > near(none, 1) + none.count / 200, "\(told)")
+        guard way == .whole else { return }
+        // Let go, most of it is home a second later. Fails if it hangs where it was led.
+        func out(_ places: [SIMD3<Float>]) -> Int {
+            places.filter { simd_dot($0, camera.right) > 1.1 }.count
+        }
+        let rested = try Self.rest(high)
+        print("lead part out: led \(out(up)), rested \(out(rested)), none \(out(none))")
+        #expect(
+            out(rested) - out(none) < (out(up) - out(none)) / 2,
+            "\(out(up)) \(out(rested)) \(out(none))")
     }
 }

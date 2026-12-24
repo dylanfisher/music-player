@@ -531,7 +531,9 @@ extension FlockRenderer {
         }
         if passes.contains(.lead), let frame = direction?.leadPart, let pose {
             bind(
-                leadPartView.lanes(frame, steering, camera: pose.camera), LeadPartShaders.index)
+                leadPartView.lanes(
+                    frame, steering, camera: pose.camera, middle: occupancyCount.middle),
+                LeadPartShaders.index)
         }
     }
 }

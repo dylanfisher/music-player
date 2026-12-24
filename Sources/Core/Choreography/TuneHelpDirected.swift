@@ -227,8 +227,8 @@ extension Tune {
                 + "sheets: each shifts in its own way and time as the line swells and climbs. Looks "
                 + "with such strands come likelier meanwhile. 0 leaves them to the swell alone."
         case .leadLine:
-            "How far one line that leads for whole phrases, such as a lead guitar, gets a limb of the "
-                + "flock of its own, which bends with its pitch, lengthens on a held note and rests "
+            "How far one line that leads for whole phrases, such as a lead guitar, draws one "
+                + "side of the body out, bent by its pitch, longer on a held note and home in the rests "
                 + "between phrases, while the other answers hold back. 0 for none."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "

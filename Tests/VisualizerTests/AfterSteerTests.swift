@@ -51,9 +51,12 @@ import simd
         (bass.lumps[0].place, bass.lumps[0].radius) = ([0.5, 0, 0.2], 0.5)
         (bass.lumps[0].push, bass.lumps[0].before, bass.lumps[0].seed) = (1, 0.8, 9)
         var lead = LeadPart.Frame()
-        (lead.hold, lead.before, lead.share, lead.width) = (0.9, 0.7, 0.1, 0.2)
+        (lead.hold, lead.before, lead.share, lead.width) = (0.9, 0.7, 0.9, 0.6)
         (lead.root, lead.length, lead.seed) = (SIMD3(0.4, 0, 0), 0.8, 9)
         lead.strands = 5
+        lead.holds = SIMD8(0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2)
+        lead.homes = SIMD8(repeating: 0.3)
+        lead.speeds = SIMD8(repeating: 0.8)
         lead.lifts = SIMD8(1, 0.9, 0.6, 0.4, 0.1, -0.1, -0.3, -0.5)
         var caught = CatchRelease.Frame()
         (caught.amount, caught.least, caught.movers) = (0.9, 0.1, 0.2)

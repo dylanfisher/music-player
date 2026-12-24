@@ -38,6 +38,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var last: Float?
     private var lastLit: Float?
     private var lastSides: SIMD2<Float>?
+    private var lastMiddle: SIMD3<Float>?
     private var lastContrast: Float?
     private var lastReach: Float?
     private var lastFog: Float?
@@ -114,6 +115,14 @@ final class OccupancyCount: @unchecked Sendable {
                 halves.y += 1
             }
         }
+        var middle = SIMD2<Float>.zero
+        for index in 0..<Self.screenCells {
+            middle +=
+                Float(flags[index])
+                * SIMD2(
+                    (Float(index % Self.screenColumns) + 0.5) / Float(Self.screenColumns) * 2 - 1,
+                    (Float(index / Self.screenColumns) + 0.5) / Float(Self.screenRows) * 2 - 1)
+        }
         // The contrast: the frame cells' spread over their mean.
         let mean = Float(total) / Float(Self.screenCells)
         var squares: Float = 0
@@ -143,6 +152,13 @@ final class OccupancyCount: @unchecked Sendable {
         last = Float(occupied) / Float(sphereCells)
         lastLit = Float(lit) / Float(Self.screenCells)
         lastSides = 2 * halves / Float(Self.screenCells)
+        lastMiddle =
+            total > 0
+            ? SIMD3(
+                middle / Float(total),
+                depthBins.indices.reduce(0) { $0 + depthBins[$1] * (Float($1) + 0.5) }
+                    / Float(total) / Float(depthBins.count) * 2 * FocalShell.depthReach
+                    - FocalShell.depthReach) : nil
         lastContrast = contrast
         lastFog = CameraFloor.fog(lit: Float(lit) / Float(Self.screenCells), spread: rootSpread)
         lastReach = reach
@@ -194,6 +210,15 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return lastSides
+    }
+
+    /// The middle of the particles in the frame, right and up in frame halves from its own, and
+    /// how much further from the eye than the world's middle it is; or nil before the first is
+    /// read or for an empty frame.
+    var middle: SIMD3<Float>? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastMiddle
     }
 
     /// The last count's lit share of the frame, or nil before the first is read.

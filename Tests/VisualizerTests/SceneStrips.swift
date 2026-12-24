@@ -191,7 +191,8 @@ struct SceneStrips {
         }
         made.follow(track: VisualizedTrack(title: "Hard", artist: nil, genre: "Techno"), seed: 7)
         var part = LeadPart.Frame()
-        (part.hold, part.before, part.share, part.width) = (1, 1, 0.16, 0.2)
+        (part.hold, part.before, part.share, part.width) = (1, 1, 1.1, 0.8)
+        part.holds = SIMD8(repeating: 1)
         (part.root, part.length, part.strands) = (SIMD3(0.4, 0, 0), 1, 6)
         nonisolated(unsafe) var leads = false
         made.directing = { [part] in $0.leadPart = leads ? part : LeadPart.Frame() }
