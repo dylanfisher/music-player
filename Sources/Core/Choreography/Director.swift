@@ -158,7 +158,8 @@ package struct Director {
     var voice = VoiceFigure(), gritAnswer = GritAnswer(), nearBreath = NearBreath()
     private var loosen = Eased(0)
     private var loosenFor: Float = 0
-    package var detonation = Detonation(), sinceComet = Float.infinity, accent: Float = 0
+    package var detonation = Detonation(), unseenSpheres = UnseenSpheres(),
+        sinceComet = Float.infinity, accent: Float = 0
     private var clumpedFor: Float = 0
     var sinceBurst: Float = .infinity
     private var sinceDrop: Float = .infinity

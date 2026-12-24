@@ -180,6 +180,12 @@ extension Tune {
             "How hard each bass note moves its own part of the body, apart from where the kicks "
                 + "land: low notes low on it and high ones high, for as long as they sound. A part "
                 + "of the track keeps its side, so the same note moves the same place. 0 for none."
+        case .unseenSpheres:
+            "How hard spheres that are never drawn pull the flock in: it lands on their hard surface, "
+                + "slides round it, bounces or lets go, which is all that shows of them. O brings in "
+                + "a set and rolls the next; 0 for none."
+        case .sphereHiding:
+            "Whether a sphere hides what is behind it: as each set draws it, always or never."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "

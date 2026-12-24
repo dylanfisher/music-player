@@ -247,7 +247,7 @@ final class FlockRenderer {
     var formEased = FormationMeasures.Eased()
     var formVariety = FormVariety()
     var afterSteer = AfterSteer.Pick()
-    var dropActView = DropActView()
+    var dropActView = DropActView(), sphereView = UnseenSphereView()
     /// Whether a step steers half of the flock (`HalfSteer`), and which.
     var halfSteer = HalfSteer()
     /// The slow forces and trails, and the camera's cut, with the director off: none, unless a
@@ -503,7 +503,7 @@ final class FlockRenderer {
 
     /// An event fired from the window's keys, noted in the director's log.
     enum HandEvent: String {
-        case shock, burst, comet, detonation
+        case shock, burst, comet, detonation, spheres
     }
 
     func fire(_ event: HandEvent) {
@@ -512,6 +512,7 @@ final class FlockRenderer {
         case .burst: events.startBurst(size: 1)
         case .comet: events.startComet(size: 1)
         case .detonation: director.detonation.fire()
+        case .spheres: director.unseenSpheres.roll(seed: trackSeed ?? 1)
         }
         director.note("by hand: \(event.rawValue)")
     }

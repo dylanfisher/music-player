@@ -1,0 +1,286 @@
+import Choreography
+import simd
+
+/// The unseen spheres in Metal (ADR 0544, `UnseenSpheres`): the last pass after the steer. Each
+/// pulls the particles near it, stops them at its surface along the path they take, and holds a
+/// share of them there, each for a time of its own, while they slide round it. What the camera
+/// sees behind it loses its light. Nothing of a sphere is drawn: its edge is the particles on it,
+/// a thin skin seen along its depth.
+///
+/// Every change is to the velocity, which the step then carries (rule 17). The contact holds
+/// until the particle's next forces, so where the flock is steered by halves (ADR 0536) it holds
+/// through the step it coasts. It is worked out in the world's space, or the wide canvas (ADR
+/// 0538) would make eggs of them. The pull and the contact are functions of a middle, a radius
+/// and a velocity alone, for other masses and surfaces to use.
+enum UnseenSphereShaders {
+    /// The pass's buffer, free on the steer's encoder.
+    static let index = 13
+    /// How far a sphere pulls, in its radii: whole to the first, none from the second.
+    static let pulls: ClosedRange<Float> = 1.8...4
+    /// How far past its radius a particle rests at most, in radii.
+    static let rest: Float = 0.012
+    /// How far off its surface a held particle is drawn onto it, in radii.
+    static let skin: Float = 0.3
+    /// How fast a held particle takes the speed onto the surface, and its turn round it, a second.
+    static let grip: Float = 60
+    static let turnGrip: Float = 5
+    /// How fast the speed along the surface is lost, a second.
+    static let drag: Float = 0.5
+    /// The most a particle inside is moved out, in world units a second.
+    static let out: Float = 1.6
+    /// The light a hit leaves, from which a falling particle takes its raised top speed.
+    static let falls: Float = 0.22
+
+    static func runs(_ frame: UnseenSpheres.Frame) -> Bool { !frame.spheres.isEmpty }
+
+    static let source = """
+        // The velocity, relative to a ball's middle, of a particle that starts a step of `T`
+        // seconds at `d` from it moving at `v`, so that it ends the step no nearer than `rest`:
+        // stopped where its path meets the ball, its speed along the surface kept and `bounce` of
+        // its speed into it turned back. `landed` is how fast it met it, 0 for not at all. One
+        // already inside is moved out no faster than `out`.
+        static float3 ballContact(float3 d, float3 v, float T, float rest, float bounce,
+                                  float out, thread float &landed) {
+            float speed2 = dot(v, v);
+            float near = speed2 > 1e-12 ? clamp(-dot(d, v) / speed2, 0.0, T) : 0.0;
+            float3 nearest = d + near * v;
+            if (dot(nearest, nearest) >= rest * rest) return v;
+            float far = length(d);
+            if (far < rest) {
+                float3 n = far > 1e-5 ? d / far : float3(0.0, 1.0, 0.0);
+                float into = dot(v, n);
+                float wanted = max(min((rest - far) / T, out), -bounce * into);
+                landed = max(landed, -into);
+                return into < wanted ? v + (wanted - into) * n : v;
+            }
+            float b = dot(d, v);
+            float met = clamp((-b - sqrt(max(b * b - speed2 * (far * far - rest * rest), 0.0)))
+                              / speed2, 0.0, T);
+            float3 n = normalize(d + met * v);
+            float into = dot(v, n);
+            landed = max(landed, -into);
+            float3 along = v - into * n;
+            // One that bounces turns where it is; one that lands ends the step on the surface.
+            if (bounce > 0.12) return along - bounce * into * n;
+            return (met * v + (T - met) * along) / T;
+        }
+
+        // The pull of a mass at `d` from a particle, `at` a radius: `pull` squared over twice the
+        // radius at its surface, falling off as the square of the distance and gone by the far
+        // end of its reach, so no pull moves the whole flock.
+        static float3 massPull(float3 d, float radius, float pull) {
+            float far2 = dot(d, d);
+            float far = sqrt(far2);
+            float share = 1.0 - smoothstep(\(pulls.lowerBound), \(pulls.upperBound), far / radius);
+            return -0.9 * pull * pull * radius * share / ((far2 + 0.1 * radius * radius)
+                                                          * max(far, 1e-4)) * d;
+        }
+
+        // How much of the light of a particle at `place` the ball at `middle` stands before, as
+        // the eye sees it: whole behind it, with an edge a fiftieth of it soft.
+        static float ballCovers(float3 place, float3 middle, float radius, float3 eye) {
+            float3 to = middle - eye;
+            float3 ray = place - eye;
+            float far = length(ray);
+            float along = dot(to, ray) / max(far, 1e-4);
+            if (far <= along) return 0.0;
+            float past = sqrt(max(dot(to, to) - along * along, 0.0));
+            return 1.0 - smoothstep(0.978 * radius, 0.998 * radius, past);
+        }
+
+        // How far the side `n` of the sphere of `seed` takes hold of what lands, over 0 where it
+        // does, at the spheres' clock.
+        static float sphereLobe(float3 n, float clock, float seed) {
+            // As much under 0 on one side as over it on the other, so none takes hold all round.
+            float2 far = seed + 0.05 * clock * float2(1.0, 0.7);
+            float broad = 0.5 * (organicWave(1.7 * n, 0.09 * clock, seed)
+                                 - organicWave(-1.7 * n, 0.09 * clock, seed));
+            return broad + 0.5 * dot(n, float3(sin(far.x), cos(far.x) * sin(far.y),
+                                               cos(far.x) * cos(far.y)))
+                + 0.4 * organicWave(4.9 * n, 0.06 * clock, seed + 3.0);
+        }
+
+        // A step of every sphere's forces on particle `identity` at the place the steer moved it
+        // to, and the light they leave it.
+        static void sphered(thread float3 &place, thread float3 &v, thread half4 &light,
+                            uint identity, constant FlockUniforms &u, constant float4 *spheres) {
+            float dt = u.motion.x;
+            float moved = dt - u.dense.z;
+            uint count = uint(spheres[0].x);
+            float3 was = v;
+            if (dt > 0.0) {
+                float own = random01(identity * 31u + 5407u);
+                float slip = random01(identity * 37u + 5409u);
+                float when = random01(identity * 41u + 5413u);
+                float lively = random01(identity * 43u + 5417u);
+                float falling = 0.0;
+                bool close = false;
+                for (uint index = 0u; index < count; index++) {
+                    constant float4 *lane = spheres + 2u + 4u * index;
+                    float radius = lane[0].w;
+                    float3 d = place - lane[0].xyz;
+                    float far = length(d);
+                    if (far > \(pulls.upperBound) * radius) continue;
+                    close = close || far < 1.5 * radius + length(v) * dt;
+                    float feels = 1.7 * smoothstep(0.25, 1.0, own);
+                    if (feels <= 0.0 && far > (1.02 + \(skin)) * radius) continue;
+                    float3 n = d / max(far, 1e-4);
+                    float seed = lane[3].w * 1.37;
+                    // Its time on the surface, let go and falling again, a turn of its own.
+                    float turn = fract(spheres[0].y / max(lane[3].z * (0.4 + 1.2 * slip), 0.2)
+                                       + when + 0.17 * lane[3].w);
+                    bool holds = lane[3].z > 0.0;
+                    float held = holds ? smoothstep(0.0, 0.06, turn)
+                        * (1.0 - smoothstep(0.8, 0.83, turn)) : 0.0;
+                    // Which sides take hold, in broad lobes that wander: the others stay bare,
+                    // or the skin closes into a ring.
+                    float lobe = sphereLobe(n, spheres[0].y, seed);
+                    float takes = smoothstep(-0.25, 0.45, lobe + 0.5 * (own - 0.5));
+                    // The pull, by its own strength, uneven round the sphere, and gone while it
+                    // is let go; it is turned aside about the axis, so what falls circles in.
+                    float room = 1.0 - smoothstep(1.02, 1.6, far / radius);
+                    feels *= mix(0.3 + 0.7 * smoothstep(-0.6, 0.7, lobe),
+                                 smoothstep(-0.3, 0.3, lobe), room);
+                    feels *= turn > 0.8 && holds ? 0.15 : 1.0;
+                    float3 pull = feels * massPull(d, radius, lane[2].w);
+                    float3 axis = lane[2].xyz / max(length(lane[2].xyz), 1e-3);
+                    pull += (0.55 * (1.0 - room)) * length(pull) * cross(axis, n);
+                    v += dt * pull;
+                    falling = max(falling, saturate(length(pull) * 0.4) * (1.0 - room));
+                    float3 rel = v - lane[1].xyz;
+                    float into = dot(rel, n);
+                    float gap = far - radius * (1.0 + \(rest) * lively * lively);
+                    float skin = 1.0 - smoothstep(0.35 * \(skin), \(skin), gap / radius);
+                    if (skin > 0.0) {
+                        float stays = held * takes * skin;
+                        float aim = -min(9.0 * max(gap, 0.0), 0.9);
+                        v += stays * (1.0 - exp(-\(grip) * dt)) * min(aim - into, 0.0) * n;
+                        // Round the axis with the sphere, each at a pace of its own and turned
+                        // aside by a slow noise, so the skin runs in streams.
+                        float3 aside = organicWave3(3.1 * n + seed, 0.2 * spheres[0].y);
+                        float3 round = cross(lane[2].xyz, n) * radius * (0.3 + 1.2 * slip)
+                            + 0.12 * radius * (0.3 + length(lane[2].xyz))
+                                * (aside - dot(aside, n) * n);
+                        // It slides off the bare sides to those that take hold.
+                        float3 way = normalize(cross(n, float3(0.31, 0.9, 0.3)));
+                        float3 side = cross(n, way);
+                        float2 rises = float2(sphereLobe(n + 0.1 * way, spheres[0].y, seed),
+                                              sphereLobe(n + 0.1 * side, spheres[0].y, seed));
+                        rises = clamp((rises - lobe) * 10.0, -1.5, 1.5);
+                        round += (0.3 + 0.4 * lively) * (radius + 0.12 * lane[2].w) * (1.0 - takes)
+                            * (rises.x * way + rises.y * side);
+                        float3 along = rel - into * n;
+                        v += (skin * max(held * takes, 0.6 * (1.0 - takes)))
+                            * (1.0 - exp(-\(turnGrip) * dt)) * (round - along);
+                        // Let go, it leaves at a speed of its own, most of them slowly.
+                        float leaves = holds && turn > 0.8 && turn < 0.88 ? 1.0
+                            : 0.6 * (1.0 - takes);
+                        float pace = lane[2].w * (0.12 + 0.75 * lively * lively * lively);
+                        v += leaves * skin * (1.0 - exp(-18.0 * dt)) * max(pace - into, 0.0) * n;
+                    }
+                }
+                // The contact, after every pull; twice, for one between two spheres.
+                // By halves it holds a step longer than the coast: the sort may hand a particle to
+                // the other half, which coasts it twice.
+                float landed = 0.0;
+                float span = dt + u.dense.z;
+                for (uint again = 0u; close && again < 2u; again++) {
+                    uint met = 0u;
+                    for (uint index = 0u; index < count; index++) {
+                        constant float4 *lane = spheres + 2u + 4u * index;
+                        float grows = lane[1].w;
+                        float rest = lane[0].w * (1.0 + \(rest) * lively * lively);
+                        float3 from = place - was * moved - (lane[0].xyz - lane[1].xyz * moved);
+                        float3 rel = v - lane[1].xyz;
+                        float touch = 0.0;
+                        float bounce = lane[3].y * lively * lively * lively;
+                        float3 turned = ballContact(from, rel, span, rest + grows * (span - moved),
+                                                    bounce, \(out) + max(grows, 0.0), touch);
+                        if (any(turned != rel)) {
+                            v = lane[1].xyz + turned * exp(-\(drag) * dt);
+                            landed = max(landed, touch);
+                            met++;
+                        }
+                    }
+                    if (met < 2u) break;
+                }
+                place += (v - was) * moved;
+                // What falls may pass the top speed as what a hit throws does, and a hard
+                // landing lights it.
+                float lit = max(\(falls) * falling, 0.5 * saturate(0.6 * landed - 0.25));
+                light.a = max(light.a, half(lit));
+            }
+            float covered = 0.0;
+            for (uint index = 0u; index < count; index++) {
+                constant float4 *lane = spheres + 2u + 4u * index;
+                if (lane[3].x <= 0.0) continue;
+                covered = max(covered, lane[3].x * ballCovers(place, lane[0].xyz, lane[0].w,
+                                                              spheres[1].xyz));
+            }
+            light.rgb *= half(1.0 - covered);
+        }
+
+        """
+}
+
+/// The spheres in the world, with what the pass needs of the step before: how fast each moves and
+/// grows there, whatever moves it.
+struct UnseenSphereView {
+    /// How long the spheres take to follow the flock's reach, which the music moves, in seconds.
+    static let reachSeconds: Float = 1.5
+    /// A sphere that would move faster than this, in world units a second, was moved, not moving:
+    /// it carries nothing along.
+    static let fastest: Float = 4
+
+    /// Each sphere's middle and radius in the last step, by its number.
+    private(set) var last: [Float: SIMD4<Float>] = [:]
+    private var reach: Float?
+
+    /// The pass's lanes for `frame` in the step of `u`: how many, the clock; the eye; then each
+    /// sphere's middle and radius, its velocity and how fast it grows, its spin and pull, and its
+    /// hiding, bounce, hold and own number.
+    mutating func lanes(
+        _ frame: UnseenSpheres.Frame, _ u: FlockUniforms, eye: SIMD3<Float>?
+    ) -> [SIMD4<Float>] {
+        let moved = u.motion.x - u.dense.z
+        let wanted = max(u.reach.x, 1e-3)
+        let reach =
+            wanted + ((self.reach ?? wanted) - wanted) * exp(-max(moved, 0) / Self.reachSeconds)
+        self.reach = frame.spheres.isEmpty ? nil : reach
+        let axis = SIMD3(u.wide.0.x, u.wide.0.y, u.wide.0.z)
+        var lanes = [
+            SIMD4(Float(frame.spheres.count), frame.clock, 0, 0), SIMD4(eye ?? .zero, 0),
+        ]
+        var now: [Float: SIMD4<Float>] = [:]
+        for sphere in frame.spheres.prefix(UnseenSpheres.most) {
+            let place = reach * sphere.place
+            let middle = place + u.wide.1.x * simd_dot(place, axis) * axis
+            let ball = SIMD4(middle, reach * sphere.radius)
+            now[sphere.id] = ball
+            var velocity = SIMD4<Float>.zero
+            if moved > 0, let before = last[sphere.id] {
+                velocity = (ball - before) / moved
+                if simd_length(SIMD3(velocity.x, velocity.y, velocity.z)) > Self.fastest {
+                    velocity = .zero
+                }
+            }
+            // From inside or against it, all the frame is behind it.
+            let away =
+                eye.map { simd_distance($0, middle) / max(ball.w, 1e-3) } ?? 0
+            let hiding = sphere.hiding * min(max((away - 1.3) / 0.9, 0), 1)
+            lanes += [
+                ball, velocity, SIMD4(sphere.spin, reach * sphere.pull),
+                SIMD4(hiding, sphere.bounce, sphere.hold, sphere.id),
+            ]
+        }
+        last = now
+        return lanes
+    }
+}
+
+extension FlockRenderer {
+    /// The unseen spheres now: the director's, or by hand with it off.
+    var unseenSpheres: UnseenSpheres.Frame {
+        direction?.unseenSpheres ?? director.unseenSpheres.frame
+    }
+}

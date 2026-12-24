@@ -30,6 +30,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     static let detonation = AfterSteer(rawValue: 1 << 12)
     static let dropAct = AfterSteer(rawValue: 1 << 13)
     static let bass = AfterSteer(rawValue: 1 << 14)
+    /// Last, so nothing moves a particle back inside a sphere, and after what writes the light.
+    static let spheres = AfterSteer(rawValue: 1 << 15)
 
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
@@ -40,6 +42,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.light, .lightFormations), (.flash, .flashParticles), (.hardForms, .hardFormParticles),
         (.detonation, .detonateParticles), (.dropAct, .dropActParticles),
         (.bass, .bassParticles),
+        (.spheres, .sphereParticles),
     ]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
@@ -165,8 +168,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterDetonation [[function_constant(\(constantsIndex + 12))]];
         constant bool afterDropAct [[function_constant(\(constantsIndex + 13))]];
         constant bool afterBass [[function_constant(\(constantsIndex + 14))]];
-        constant bool afterReadsLight = afterEdges || afterRifts || afterLight || afterFlash;
-        constant bool afterWritesLight = afterRifts || afterLight || afterFlash;
+        constant bool afterSpheres [[function_constant(\(constantsIndex + 15))]];
+        constant bool afterReadsLight = afterEdges || afterRifts || afterLight || afterFlash
+            || afterSpheres;
+        constant bool afterWritesLight = afterRifts || afterLight || afterFlash || afterSpheres;
 
         // A particle's place and velocity, which each pass below takes and gives back by
         // value: by reference, every call wrote them to memory and read them again.
@@ -273,6 +278,13 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
+        __attribute__((noinline))
+        static RiftStep sphereStep(ParticleStep at, half4 light, uint identity,
+                                   constant FlockUniforms &u, constant float4 *spheres) {
+            sphered(at.place, at.v, light, identity, u, spheres);
+            return { at, light };
+        }
+
         // The passes after the steer that run in a frame, in their order. A swimmer takes the
         // shell's by the share of a burst it feels, the cannon's in a showing of theirs, and
         // the light. Each pass is a function kept out of line: inlined, the compiler shared
@@ -299,6 +311,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 [[buffer(\(DropActShaders.index)), function_constant(afterDropAct)]],
             constant float4 *lumps
                 [[buffer(\(BassNoteShaders.index)), function_constant(afterBass)]],
+            constant float4 *spheres
+                [[buffer(\(UnseenSphereShaders.index)), function_constant(afterSpheres)]],
             device uint *held [[buffer(\(FlashField.heldIndex)), function_constant(afterFlash)]],
             texture3d<float, access::sample> hitFront
                 [[texture(7), function_constant(afterEdges)]],
@@ -346,6 +360,11 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterDetonation) at = detonationStep(at, identity, u, pockets, places);
             if (afterDropAct) at = dropActStep(at, identity, u, act);
             if (afterBass && !swimmer) at = bassStep(at, identity, u, lumps);
+            if (afterSpheres) {
+                RiftStep met = sphereStep(at, light, identity, u, spheres);
+                at = met.at;
+                light = met.light;
+            }
             positions[id] = float4(at.place, stored.w);
             velocities[id] = float4(at.v, moving.w);
             if (afterWritesLight) lights[id] = light;
@@ -364,12 +383,13 @@ extension FlockRenderer {
     /// What runs on the steer's encoder after the steer: a crash's shell (ADR 0471), the hit's push
     /// in patches (ADR 0491), the rifts (ADR 0499), a split body's forces (ADR 0509), the cannon's
     /// (ADR 0511), a composition's growth (ADR 0525) or the bound's outline (ADR 0462), the rings'
-    /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460),
-    /// the hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543) and the
-    /// bass's notes (ADR 0542), in that order. Two or more run as one kernel once it is compiled, or
-    /// as two where that is faster (`AfterSteer.ahead`), and one by one until then or if it failed,
-    /// to the bit the same. The flash's field steps first: it reads the density alone, and steps by
-    /// `whole`, the whole step's uniforms, where `steering` is a half's.
+    /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460), the
+    /// hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543), the
+    /// bass's notes (ADR 0542) and the unseen spheres (ADR 0544), in that order. Two or more run as
+    /// one kernel once it is compiled, or as two where that is faster (`AfterSteer.ahead`), and one
+    /// by one until then or if it failed, to the bit the same. The flash's field steps first: it
+    /// reads the density alone, and steps by `whole`, the whole step's uniforms, where `steering`
+    /// is a half's.
     func encodeAfterSteer(
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, whole: FlockUniforms
     ) {
@@ -421,6 +441,7 @@ extension FlockRenderer {
         if DetonationShaders.runs(detonation) { passes.insert(.detonation) }
         if DropActShaders.runs(direction?.dropAct) { passes.insert(.dropAct) }
         if BassNoteShaders.runs(direction?.bassNotes) { passes.insert(.bass) }
+        if UnseenSphereShaders.runs(unseenSpheres) { passes.insert(.spheres) }
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
             passes.remove(pass)
         }
@@ -491,6 +512,11 @@ extension FlockRenderer {
         if passes.contains(.bass), let frame = direction?.bassNotes, let pose {
             bind(
                 BassNoteShaders.lanes(frame, steering, camera: pose.camera), BassNoteShaders.index)
+        }
+        if passes.contains(.spheres) {
+            bind(
+                sphereView.lanes(unseenSpheres, steering, eye: pose?.camera.eye),
+                UnseenSphereShaders.index)
         }
     }
 }

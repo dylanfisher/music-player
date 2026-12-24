@@ -211,6 +211,8 @@ package struct Direction: Equatable {
     package var dropAct = DropActs.Frame()
     /// The lumps of the body the bass's notes move now (ADR 0542), none at Bass Notes 0.
     package var bassNotes = BassNotes.Frame()
+    /// The unseen spheres now (ADR 0544), none at Spheres 0.
+    package var unseenSpheres = UnseenSpheres.Frame()
     /// How far a composition holds the body off centre now (ADR 0523), 0 for none.
     var ikebana: Float = 0
     /// The break's density now (ADR 0489), times Break Intensity.
@@ -381,6 +383,7 @@ package struct Direction: Equatable {
         case .chainDetonation: detonation.amount
         case .dropActs: dropAct.amount
         case .bassNotes: bassNotes.amount
+        case .unseenSpheres: unseenSpheres.amount
         case .ikebana: ikebana
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight

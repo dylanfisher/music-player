@@ -1572,9 +1572,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
    sphere, but only because of the particles hitting it ... emergent behavior, any number of
    spheres of varying size and force"; on the sketches: "i like the sphere having the option to
    hide or show it, and i like having all of these be emergent and interchangable in different ways
-   if possible, so we always see new things and have new potential for arrangements"). Not built.
-   Seven rough stills, three moments each, from a simulation outside the app: [Unseen sphere
-   sketches](https://claude.ai/artifact/JUmXXM7WA6c2VQUDQEgKmP). The numbers and the order below
+   if possible, so we always see new things and have new potential for arrangements"). Slices 1
+   and 2 are built. Seven rough stills, three moments each, from a simulation outside the app:
+   [Unseen sphere sketches](https://claude.ai/artifact/JUmXXM7WA6c2VQUDQEgKmP). The numbers and the order below
    are proposals.
    - **One system, not seven effects.** A sphere pulls the flock in, stops it at a hard surface and
      gives some of it back. It is never drawn: its edge is the particles that land, slide round or
@@ -1627,9 +1627,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
        `HardForms.swift` is the neighbor to copy: its draw, its rise, stand and fall, its yielding.
      - `Sources/Features/Visualizer/UnseenSphereShaders.swift`, a pass in `AfterSteer`, since the
        steer pass is full (ADR 0505). **Last in `AfterSteer.passes`**, after the hard forms, so
-       nothing moves a particle back inside. It runs only while a sphere is up. Its lanes need a
-       buffer slot of their own: 28 to 30 are the hard forms', the cannon's and the split's; 26 and
-       27 look free.
+       nothing moves a particle back inside. It runs only while a sphere is up. Its lanes have
+       buffer slot 13; 14 and 23 to 30 are taken.
      - The lever in `Tune`, `TuneHelp` and `TuneHelpDirected`, a share in `Direction` for its
        marker, and its cases in `LeverZeroPassesTests`, `AfterSteerTests` and
        `FlockStaysFiniteTests`.
@@ -1687,7 +1686,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
        no cut. Remembers the last few draws and keeps away from them.
      - Starts under rule 8, and gives way to a takeover, a split, a rest or a cannon until slice 3
        lets the cannon share the frame. Rests between showings; not in every look.
-   - **Slices**, each judged on a few stills and then live, by the key first:
+   - **Slices**, each judged on a few stills and then live, by the key first. Slices 1 and 2 are
+     built (2026-12-23, ADR 0544), key O, unseen live. At 2M on mbp2021 a step of 6.2 ms takes 0.9 ms
+     more with one sphere, 1.9 with four and 3.0 with twelve.
      1. **One sphere**: the pull, the contact, the hold and hiding, on the key. The question is
         whether the edge stays hard in motion, at 60 and 120 Hz. If it doesn't, stop here.
      2. **Any number**: sizes, forces, spin and arrangements, rolled by the key. The cost is

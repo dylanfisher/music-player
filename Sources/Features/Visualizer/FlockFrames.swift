@@ -267,7 +267,9 @@ final class FlockFrames: RenderBody {
                 renderer.useLayers(map)
                 journal.record(.layers(seconds: CACurrentMediaTime() - start), at: start)
             case .note(let text): renderer.note(text)
-            case .fire(let event): renderer.fire(event)
+            case .fire(let event):
+                renderer.fire(event)
+                if event == .spheres { audition.tell(renderer.director.unseenSpheres.caption) }
             case .nextLook: renderer.nextLook()
             case .audition(let press):
                 // The mode holds the director's pick; with the director off there's none, and

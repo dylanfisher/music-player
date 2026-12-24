@@ -129,6 +129,9 @@ extension FlockRenderer {
             director.detonation.step(
                 hit: 0, seed: trackSeed ?? 1, beat: 0.5, lever: base.float(.chainDetonation), dt: dt
             )
+            director.unseenSpheres.step(
+                hides: base.choice(.sphereHiding, as: SphereHiding.self),
+                lever: base.float(.unseenSpheres), dt: dt)
         }
         wasDirected = base.isOn(.director)
         // Locked on a kick, the low onset is the director's, on the beat (ADR 0248).

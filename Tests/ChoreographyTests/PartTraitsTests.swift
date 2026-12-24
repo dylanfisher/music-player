@@ -171,6 +171,7 @@ extension TuningValues {
             .replacing(", detonation: no detonation,", with: ",")
             .replacing(", dropAct: no act,", with: ",")
             .replacing(", bassNotes: no bass notes,", with: ",")
+            .replacing(", unseenSpheres: no spheres,", with: ",")
             .replacing(", hard: no hard view,", with: ",")
             .replacing(", hardForms: no hard forms,", with: ",")
             .replacing(", end: 0.0, offEnd: 0.9)", with: ")")
