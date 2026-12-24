@@ -184,6 +184,9 @@ extension Tune {
             "How much spin a look that turns takes from the drops, swells and kicks that hit it, and "
                 + "keeps. Quiet lets it run down; fast, the form widens and sheds, and a hit may "
                 + "make it slip. 0 for none."
+        case .fierceParts:
+            "How far a loud part that lost its bass, or whose fast guitar the onsets miss, counts as "
+                + "intense and not as a rest. Calm tracks aren't touched. 0 for none."
         case .turnHold:
             "On a track with no beat whose swells keep to a steady four-bar cycle, how likely a big "
                 + "answer off the turn is to stay small and leave its force for the one on it, the flock "

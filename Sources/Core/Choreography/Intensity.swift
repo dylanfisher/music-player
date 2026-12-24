@@ -20,6 +20,8 @@ struct Intensity {
     struct Mapped {
         var range: (lowest: Float, highest: Float)
         var heard: SongMap.Frame
+        /// How far it is lifted toward whole here, where the music is loud (`FierceParts`).
+        var lift: Float = 0
     }
 
     static let swellSeconds: Float = 1
@@ -77,6 +79,9 @@ struct Intensity {
     private var highest: Float?
     /// The whole track's range from its map, which replaces the one heard so far.
     private var mapRange: (lowest: Float, highest: Float)?
+    /// How far the shown values are lifted, eased (`Mapped.lift`).
+    private var lift: Float = 0
+    static let liftSeconds: Float = 0.4
     /// Seconds left over which the shown values ease toward the new measure.
     private var settling: Float = 0
     /// Whether a silence with nothing tapped let the measures fall, which sound after it
@@ -142,6 +147,9 @@ struct Intensity {
         let level = isTapped ? level : 0
         let low = isTapped ? low : 0
         let onsets = isTapped ? onsets : 0
+        let aim = isTapped ? mapped?.lift ?? 0 : 0
+        lift += (aim - lift) * SongCues.share(dt, Self.liftSeconds)
+        if aim == 0, lift < 1e-3 { lift = 0 }
         let step = silence.step(level: level, dt: dt)
         if step == .waiting { return }
         if step == .silent {
@@ -276,6 +284,11 @@ struct Intensity {
     /// `mix` between the track's lowest and highest, leaning on the absolute mix while the
     /// range is narrow, then capped by the absolute mix.
     private func scaled(_ mix: Float) -> Float {
+        let measured = measured(mix)
+        return measured + lift * (1 - measured)
+    }
+
+    private func measured(_ mix: Float) -> Float {
         if let mapRange {
             return IntensityMix.scaled(mix, lowest: mapRange.lowest, highest: mapRange.highest)
         }

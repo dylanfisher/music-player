@@ -158,6 +158,9 @@ package struct SongPlan {
     let cycle: SongCycle?
     /// How loud the track gets: the level only a twentieth of it is over.
     let loudest: Float
+    /// Where it is loud and its intensity reads quiet, and the lever that counts by.
+    let fierce: FierceParts
+    var fierceLever: Float = 0
     /// The deep map's phrases, where its bars are sure, one for each span on a track of spans;
     /// empty where the director counts its own (`phrases(at:)`).
     let everyPhrases: [Phrases]
@@ -226,6 +229,7 @@ package struct SongPlan {
         cycle = beat.isKnown ? nil : SongCycle.find(in: map)
         let levels = (0..<map.frameCount).map { map.frame($0).level }.sorted()
         loudest = levels.isEmpty ? 0 : levels[levels.count * 19 / 20]
+        fierce = FierceParts(map: map)
         let grid = beat.grid
         reading = TrackReading(map: map, families: families)
         dropLed = Self.leadsWithDrops(families: families, reading: reading)
@@ -294,7 +298,9 @@ package struct SongPlan {
 
     /// What the map gives the intensity at `seconds`: the track's range and its averages there.
     func intensity(at seconds: Double) -> Intensity.Mapped {
-        Intensity.Mapped(range: range, heard: map.heard(at: seconds))
+        Intensity.Mapped(
+            range: range, heard: map.heard(at: seconds),
+            lift: fierce.lift(at: seconds, lever: fierceLever))
     }
 
     /// "127 BPM, 6 sections, 2 drops", for the log.

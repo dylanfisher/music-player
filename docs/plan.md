@@ -2175,6 +2175,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      passages must rise and Untitled60 must not. The distortion's course (ADR 0512) can't say it: it is
      lowest in both passages (13 to 26 of 141, 3 to 11 of 188). What a quiet part does (rest, dimmer light, smaller
      answers, quiet's settling) gives way by it.
+     **Built (2026-12-23, ADR 0555), unseen live**: the solo reads about 0.6 where it read 0.28, the
+     guitar 0.65 to 0.8 where it read 0.14 to 0.57, and Untitled60 is as it was.
    - **B. What is loud takes the picture.** The rest of the flock's motion steps back, and each drum
      moves it plainly by its own force: the kick a hard throw, the snare a cut across, the toms a place
      each, with room between hits for the shape to be still. A fast guitar strains and shears it. In

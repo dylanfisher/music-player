@@ -221,6 +221,7 @@ extension TuningValues {
         base[.missedDrops] = 0
         base[.dropActs] = 0
         base[.turnHold] = 0
+        base[.fierceParts] = 0
         base[.dropVerbs] = 0
         base[.momentum] = 0
         base[.bassNotes] = 0

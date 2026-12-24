@@ -44,7 +44,7 @@ package enum Tune: String, CaseIterable {
         entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
-        ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold,
+        ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
         dropVerbs, momentum, bassNotes, unseenSpheres, sphereHiding, catchRelease,
         quietRest
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
@@ -522,6 +522,7 @@ package enum Tune: String, CaseIterable {
         case .dropActs: Self.number("Drops act on look", .director, 0...1, 1)
         // How far big answers wait for the turn of a track's steady cycle (ADR 0545); 0 for none.
         case .turnHold: Self.number("Wait for the turn", .director, 0...1, 1)
+        case .fierceParts: Self.number("Fierce parts", .director, 0...1, 1)
         // How often a drop that keeps the look does more to it than its four acts (ADR 0546).
         case .dropVerbs: Self.number("Drop variety", .director, 0...1, 1)
         // How much spin a look that turns takes from what hits it, and keeps (ADR 0546).

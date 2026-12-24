@@ -1,0 +1,55 @@
+import Analysis
+
+/// Loud parts the map's intensity reads as quiet (ADR 0555, plan entry 4af). The intensity mixes the
+/// level, the low bands and the onsets, so a drum solo with no bass, or a fast distorted guitar whose
+/// strokes the onsets miss, reads as a rest though it is as loud as the drop. How fierce a moment is
+/// follows how near its level is to the track's loudest, further from it where the onsets are as thick
+/// as the track's thickest, and less the calmer the track. A track that would be lifted for much of
+/// its length is as loud all the time, and its level says little: there it counts for less. Values
+/// in, values out.
+struct FierceParts {
+    /// How far under the track's loudest level a moment is as fierce as it gets, and not at all, on
+    /// the level's scale (0.1 is 7 dB), and how much further with thick onsets.
+    static let under: ClosedRange<Float> = 0.05...0.2
+    static let thickReach: Float = 0.12
+    static let thick: ClosedRange<Float> = 0.6...0.9
+    static let calms: ClosedRange<Float> = 0.2...0.5
+    /// How far the fiercest moment's intensity is lifted toward whole, which leaves its own rises
+    /// and falls to show, and the lift that counts as one, for the share of the track over which
+    /// they count for less.
+    static let most: Float = 0.6
+    static let counts: Float = 0.15
+    static let commonShare: Float = 0.2
+    static let smoothFrames = 10
+
+    /// 0 to 1 for each of the map's frames.
+    private(set) var values: [Float] = []
+
+    init(map: SongMap) {
+        let frames = (0..<map.frameCount).map { map.frame($0) }
+        let calm = 1 - TrackCharacter.smooth(map.character.calm, Self.calms)
+        guard calm > 0, !frames.isEmpty else { return }
+        let level = centeredMean(frames.map(\.level), radius: Self.smoothFrames)
+        let loudest = level.sorted()[level.count * 19 / 20]
+        let thickest = max(frames.map(\.onsetRate).sorted()[frames.count * 19 / 20], 1)
+        values = frames.indices.map { index in
+            guard frames[index].level >= IntensityMix.silentLevel else { return 0 }
+            let thick = TrackCharacter.smooth(frames[index].onsetRate / thickest, Self.thick)
+            let reach = Self.under.lowerBound...Self.under.upperBound + Self.thickReach * thick
+            return calm * (1 - TrackCharacter.smooth(loudest - level[index], reach))
+        }
+        let lifted = frames.indices.filter {
+            Self.most * values[$0] * (1 - frames[$0].intensity) > Self.counts
+        }
+        let share = Float(lifted.count) / Float(frames.count)
+        guard share > Self.commonShare else { return }
+        values = values.map { $0 * Self.commonShare / share }
+    }
+
+    /// How far the intensity at `seconds` is lifted toward whole, at Fierce Parts `lever`.
+    func lift(at seconds: Double, lever: Float) -> Float {
+        guard lever > 0, !values.isEmpty else { return 0 }
+        let index = Int(min(max(seconds * SongMap.framesPerSecond, 0), Double(values.count - 1)))
+        return Self.most * values[index] * min(lever, 1)
+    }
+}

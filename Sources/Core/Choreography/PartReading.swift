@@ -43,7 +43,8 @@ struct PartReading {
                 let strength = plan.map.layers?.drums?.strength(at: position) ?? usual
                 return TrackCharacter.smooth(strength / usual, Self.drumsRange)
             } ?? 1
-        energy = section.intensity * drums
+        let heard = section.intensity * drums
+        energy = heard + plan.fierce.lift(at: position, lever: plan.fierceLever) * (1 - heard)
     }
 
     /// How far the drums are the most present thing at `position` of `plan`, 0 to 1: at their

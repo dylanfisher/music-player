@@ -264,6 +264,8 @@ import Testing
         var base = TuningValues.trackOnly
         base[.driftDepth] = 1
         base[.driftRate] = 4
+        // The map is loud throughout, which lifts its intensity past the slow trails (ADR 0555).
+        base[.fierceParts] = 0
         // A lever whose default is 0 gives the director nothing to move (ADR 0330).
         base[.edgeSwing] = 0.8
         base[.coilFamily] = 0.8
@@ -354,7 +356,8 @@ import Testing
                 && tune != .ikebana && tune != .chainDetonation
                 && tune != .dropActs && tune != .bassNotes
                 && tune != .unseenSpheres
-                && tune != .turnHold && tune != .dropVerbs && tune != .momentum
+                && tune != .turnHold && tune != .fierceParts && tune != .dropVerbs
+                && tune != .momentum
                 && tune != .catchRelease && tune != .quietRest
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {

@@ -398,6 +398,7 @@ package struct Director {
         let cue = cues.advance(
             low: low, level: features.level, lowOnset: lowRose, isTapped: tapped,
             beatSeconds: beat, dt: dt)
+        plan?.fierceLever = base.float(.fierceParts)
         intensity.advance(
             level: features.level, low: low, onsets: rises, isTapped: tapped, beatSeconds: beat,
             mapped: knownIntensity(mappedPosition, planning, base), dt: dt)
