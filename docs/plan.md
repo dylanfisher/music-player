@@ -1922,7 +1922,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
        flattest (seed 7), and two greenish ones on strands look alike (16 and 27). Not measured: the
        shares on real tracks. It gave each track one scheme; the owner, live (2026-12-24): "i want to
        keep the variety, not set per track". So a track now draws another where a section or the look
-       turns, or after 24 to 50 s, about one every 30 s (`SchemeWalk`).
+       turns, or after 20 to 42 s (`SchemeWalk`), now and then every
+       hue, or the palettes' own. Within a scheme the hue roams up to 54 degrees and a note takes it 0.8
+       of the way: "i want something in between" that and the old hue's steady travel.
      - Judge on 3 to 5 tracks: the hue shares above measured again, and whether two tracks of one
        character differ in color.
      - Look out for: the hue's lead turns the scheme as a whole (rule 12), and pitch keeps its one

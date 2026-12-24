@@ -21,7 +21,7 @@ music to the pale. The home lies anywhere on the wheel.
 
 **A track goes through many** (`SchemeWalk`). It was one a track at first; the owner: "i want to keep
 the variety, not set per track". Another is drawn where a section or the look turns, by chance, never
-within 12 s, or at a bar after 24 to 50 s, longer when calm. Two in five grow out of the one there, its
+within 12 s, or at a bar after 20 to 42 s, longer when calm. Two in five grow out of the one there, its
 support or accent taking the lead; the rest take the home furthest from the last three of four drawn.
 About one draw in seven lets go of the scheme, and the palettes give their own colors until the next:
 "keep the new smarter colors without limiting it".
@@ -37,8 +37,8 @@ About one draw in seven lets go of the scheme, and the palettes give their own c
   Light's tone, the density ramp, the trails' cooling, the timbre's warmth and the layers' accents. The
   shaded side of a body is darker too, since two of a scheme's tones may be close. The heat and loud
   parts wash to the lit tone's pale, and calm music's haze still to white.
-- **The hue turns it as a whole** (rule 12). Left alone, the hue stays within 0.08 of the wheel of
-  the home. A note keeps its hue (rule 14) but turns the scheme 0.6 as far, so a tune doesn't take
+- **The hue turns it as a whole** (rule 12). Left alone, the hue stays within 0.15 of the wheel of
+  the home. A note keeps its hue (rule 14) but turns the scheme 0.8 as far, so a tune doesn't take
   it through every color.
 - **It eases**: a new scheme comes in over 6 s, its place on the wheel over some 1.5. A turn of the
   hue moves the dominant at once and the other colors over some 0.8, since a drum's few degrees would

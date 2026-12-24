@@ -12,7 +12,7 @@ struct SchemeWalk: Sendable {
     static let leastSeconds: Float = 12
     static let sectionChance: Float = 0.8
     static let lookChance: Float = 0.6
-    static let holds: ClosedRange<Float> = 24...50
+    static let holds: ClosedRange<Float> = 20...42
     static let calmHold: Float = 1.6
     /// How long a due change waits for a bar where no beat is heard.
     static let barWait: Float = 6

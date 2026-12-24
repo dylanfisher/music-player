@@ -401,7 +401,7 @@ struct ColorSchemePlace: Sendable {
     static let glideSeconds: Float = 1.5
     /// How far the base hue, left to wander, may go from the home, in turns: the picture's colors
     /// drift without leaving the scheme.
-    static let wander: Float = 0.08
+    static let wander: Float = 0.15
     /// The home, the key's place beside it, and the timbre's ends.
     private(set) var home: Float = 0
     private(set) var key: Float = 0
@@ -434,7 +434,7 @@ struct ColorSchemePlace: Sendable {
 
     /// How far from the home a pitch turns the scheme, against its own hue's distance: a tune
     /// carries the colors along with it and leaves them the scheme's.
-    static let pitchReach: Float = 0.6
+    static let pitchReach: Float = 0.8
 
     /// The hue a pitch's own `hue` leads to under a scheme.
     func led(_ hue: Float) -> Float {
