@@ -172,7 +172,7 @@ struct LocalTimeStrips {
         made.halfSteer.tick = Float(1 / Self.fps)
         for held in [
             Tune.macroEvents, .directorComet, .cannon, .chainDetonation, .bassNotes, .catchRelease,
-            .quietRest, .dropActs, .loudLead, .dropRunUp, .momentum, .unseenSpheres,
+            .quietRest, .dropActs, .loudLead, .dropRunUp, .momentum,
         ] { made.tuning[held] = 0 }
         var (caught, rest) = (CatchRelease.Frame(), QuietRest.Frame())
         (caught.amount, caught.movers, caught.least) = (1, 0.2, 0.05)
