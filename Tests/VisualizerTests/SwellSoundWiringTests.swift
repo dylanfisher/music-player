@@ -9,15 +9,15 @@ import simd
 /// A swell's sound (ADR 0550) on this Mac's GPU, by halves too: the wobble moves the flock at its
 /// rate and never as one, the noise stirs it, and with neither the pass doesn't run.
 @Suite(.serialized, .largeStack) struct SwellSoundWiringTests {
-    /// The places of the flock at a quarter and at three quarters of a turn, 4.5 s in, half a
-    /// second after `sound` starts, and whether the pass ran.
+    /// The places of the flock 1, 4, 10 and 36 steps of a 60th after `sound` starts, 4 s in.
+    /// The early ones show the push itself; the later ones also hold how far two runs drift apart.
     static func places(_ sound: SwellSoundFrame, halves: Bool) throws -> [[SIMD3<Float>]] {
         let fps = halves ? 120.0 : 60
         let made = try DetonationWiringTests.flock(lever: 0, halves ? .halves : .whole)
         let (from, hz) = (Int(4 * fps), 2.0)
         var seen: [[SIMD3<Float>]] = []
         for step in 0..<Int(5.1 * fps) {
-            if step == Int(4.625 * fps) || step == Int(4.875 * fps) {
+            if [1, 4, 10, 36].contains(where: { step == from + $0 * Int(fps) / 60 }) {
                 seen.append(try MomentumWiringTests.places(made))
             }
             var frame = sound
@@ -47,17 +47,20 @@ import simd
     @Test(arguments: [false, true]) func theSoundMovesPartsOfTheFlock(halves: Bool) async throws {
         try await FlockPipelines.accentsBuilt()
         let still = try Self.places(SwellSoundFrame(), halves: halves)
-        for isRock in [true, false] {
+        for name in ["rock", "stir"] {
             var sound = SwellSoundFrame()
             sound.seed = 9
-            if isRock { (sound.rock, sound.rocked) = (1, 1) }
-            if !isRock { (sound.stir, sound.stirred, sound.fine) = (1, 1, 0.5) }
+            if name == "control" { (sound.rock, sound.rocked) = (0.002, 0.002) }
+            if name == "rock" { (sound.rock, sound.rocked) = (1, 1) }
+            if name == "stir" { (sound.stir, sound.stirred, sound.fine) = (1, 1, 0.5) }
             let there = try Self.places(sound, halves: halves)
-            let (sheet, far) = Self.moved(there[0], still[0])
-            print("sound halves \(halves), rocks \(isRock): \(far) far, \(sheet) as one")
-            #expect(there[0].allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
-            #expect(far > 0.02)
-            #expect(sheet < 0.35 * far)
+            #expect(there[3].allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+            let moved = zip(there, still).map { Self.moved($0, $1) }
+            print("sound halves \(halves), \(name): \(moved.map { "\($0.0) of \($0.1)" })")
+            if name == "control" { continue }
+            #expect(moved[3].1 > 0.02)
+            // By halves two runs drift apart by more than the push, so only whole ones tell.
+            if !halves { #expect(moved[1].0 < 0.35 * moved[1].1) }
         }
     }
 

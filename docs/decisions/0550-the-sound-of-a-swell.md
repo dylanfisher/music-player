@@ -30,8 +30,11 @@ on. The noise's eddies are of three fixed sizes, faded over to the smaller, so n
 A wobble at a simple share of a sure beat is left to Pulse Answer, which has it (rule 12). The levers are
 Swell Stirring and Wobble Rocking, 1 by default.
 
+The pushes take no notice of a particle's speed: held to a pace, they braked the body's own travel and
+so moved it as one. A few steps in, the flock's middle moves an eighth as far as its particles do.
+
 Fed the map's 10 readings a second of Untitled59 as if live, it rocks through much of the track
-at 0.6 to 0.8 a second, and on Spectrums almost never. The bands themselves say more; there was no
+at 0.6 to 0.8 a second, and on Spectrums less, in short stretches. The bands themselves say more; there was no
 audio to try.
 
 ## Alternatives considered
@@ -46,4 +49,6 @@ audio to try.
 ## Consequences
 
 - It takes one to two cycles to be sure, so a wobble shorter than that rocks nothing.
+- After half a second the middle has moved 0.5 to 0.7 of a mean particle's way from where it would
+  have been, though the pushes hardly move it; why isn't known.
 - With no sure beat, a kick at a steady rate can read as a wobble.
