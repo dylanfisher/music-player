@@ -31,11 +31,16 @@ extension FlockRenderer {
     }
 
     private func encode(_ tone: Tone, into target: MTLTexture, on commands: MTLCommandBuffer) {
+        // The tiles nothing lights are left the black the target is cleared to.
+        let darks =
+            tone.tiled != nil && tone.uniforms.raster.y < 0.5 ? lineTiles?.bare : nil
         tonePass.colorAttachments[0].texture = target
+        tonePass.colorAttachments[0].loadAction = darks == nil ? .dontCare : .clear
         defer { tonePass.colorAttachments[0].texture = nil }
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) else { return }
         encoder.setRenderPipelineState(
-            Self.accentTone(tone.uniforms, tone.accented) ?? tonePipeline)
+            Self.accentTone(tone.uniforms, tone.accented, tiled: darks != nil)
+                ?? (darks == nil ? tonePipeline : pipelines.tiledTonePipeline))
         encoder.setFragmentTexture(tone.scene, index: 0)
         encoder.setFragmentTexture(slowTrails ?? tone.scene, index: 1)
         var toned = tone.uniforms
@@ -47,7 +52,18 @@ extension FlockRenderer {
         encoder.setFragmentTexture(lineTiles?.around ?? tone.scene, index: 3)
         encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
         encoder.setFragmentBuffer(trailTiles?.bare ?? positions, offset: 0, index: 7)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        if let darks {
+            setOrbReaches(encoder.setVertexBytes, &toned, index: 5)
+            encoder.setVertexBytes(&toned, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            setOrbs(encoder.setVertexBytes, index: 1)
+            encoder.setVertexBuffer(darks, offset: 0, index: 6)
+            encoder.setVertexBuffer(trailTiles?.bare ?? positions, offset: 0, index: 7)
+            encoder.drawPrimitives(
+                type: .triangleStrip, vertexStart: 0, vertexCount: 4,
+                instanceCount: LineTiles.tiles(width: target.width, height: target.height))
+        } else {
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
         encoder.endEncoding()
     }
 }

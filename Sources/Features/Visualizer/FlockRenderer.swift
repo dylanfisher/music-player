@@ -137,6 +137,7 @@ final class FlockRenderer {
     let whiteCount: WhiteCount
     var lightCeiling = LightCeiling()
     var ceilingFrame = LightCeiling.Frame()
+    var trailTurns = TrailTurns()
     /// Seconds left of the quick fade a change of track gives the trails.
     var trailFlush: Float = 0
     /// When the GPU last counted the occupancy, in `seconds`.
@@ -362,7 +363,8 @@ final class FlockRenderer {
         scenePass.colorAttachments[0].clearColor = MTLClearColor(
             red: 0, green: 0, blue: 0, alpha: 0)
         scenePass.colorAttachments[0].storeAction = .store
-        tonePass.colorAttachments[0].loadAction = .dontCare
+        tonePass.colorAttachments[0].clearColor = MTLClearColor(
+            red: 0, green: 0, blue: 0, alpha: 1)
         tonePass.colorAttachments[0].storeAction = .store
         seedPipeline = pipelines.seedPipeline
         pipelines.optional.holdOff(&tuning)
@@ -704,6 +706,7 @@ final class FlockRenderer {
             let parts = halfSteer.parts(particles: uniforms.grid.w, seconds: uniforms.motion.x)
             gridShift = GridSplat.shifted(gridShift, parts: parts)
         }
+        trailTurns.step(uniforms.motion.x, takes: particleCount >= halfSteer.least)
         uniforms.gridShift = gridShift
         encodeField(&uniforms, on: commands)
         encodeSteer(&uniforms, on: commands)

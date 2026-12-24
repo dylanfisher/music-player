@@ -17,6 +17,8 @@ final class FlockPipelines: @unchecked Sendable {
     let fadePipeline: MTLRenderPipelineState
     let trailPipeline: MTLRenderPipelineState
     let tonePipeline: MTLRenderPipelineState
+    /// The last pass over the tiles something lights alone.
+    let tiledTonePipeline: MTLRenderPipelineState
     /// The last pass's light counted (`WhiteCount`).
     let whitesPipeline: MTLComputePipelineState
     /// The draw, sprite, tone and tile pipelines with the HDR accents' code (99t6), compiled
@@ -245,8 +247,9 @@ final class FlockPipelines: @unchecked Sendable {
             try Self.pipeline(vertex, fragment, blend: blend, in: library, device: device)
         }
 
-        (drawPipeline, spritePipeline, tonePipeline, whitesPipeline) = try Self.lit(
-            in: library, device: device)
+        (drawPipeline, spritePipeline, tonePipeline, tiledTonePipeline, whitesPipeline) =
+            try Self.lit(
+                in: library, device: device)
         fadePipeline = try Self.fade(in: library, device: device)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
         let source = written(compiledTiles ? FlockShaders.tileSource : FlockShaders.source)
@@ -340,13 +343,14 @@ final class FlockPipelines: @unchecked Sendable {
     /// change.
     static func lit(in library: MTLLibrary, device: MTLDevice) throws -> (
         draw: MTLRenderPipelineState, sprite: MTLRenderPipelineState, tone: MTLRenderPipelineState,
-        whites: MTLComputePipelineState
+        tiledTone: MTLRenderPipelineState, whites: MTLComputePipelineState
     ) {
         (
             try pipeline("drawVertex", "drawFragment", blend: .one, in: library, device: device),
             try pipeline(
                 "spriteVertex", "spriteFragment", blend: .one, in: library, device: device),
             try pipeline("screenVertex", "toneFragment", blend: nil, in: library, device: device),
+            try pipeline("litTileVertex", "toneFragment", blend: nil, in: library, device: device),
             try device.makeComputePipelineState(
                 function: FlockRenderer.function("countWhites", in: library))
         )

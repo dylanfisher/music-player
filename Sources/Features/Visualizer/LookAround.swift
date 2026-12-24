@@ -67,8 +67,30 @@ enum LookAround {
         kernel void lookAround(texture2d<float, access::sample> blocks [[texture(1)]],
                                texture2d<float, access::write> around [[texture(2)]],
                                constant FlockUniforms &u [[buffer(2)]],
+                               device uint *bare [[buffer(\(LineTiles.bareIndex))]],
                                uint2 at [[thread_position_in_grid]]) {
             if (any(at >= uint2(around.get_width(), around.get_height()))) return;
+            // Read only in a lit tile, or a pixel into one beside it: a tile with none but dark ones
+            // round it is 0 once and then left.
+            uint2 tiles = tilesOf(u);
+            uint2 tile = at / (tileSide / blockSide);
+            uint number = tile.y * tiles.x + tile.x;
+            uint2 low = max(tile, 1u) - 1u;
+            uint2 high = min(tile + 1u, tiles - 1u);
+            uint dark = darkTile;
+            for (uint y = low.y; y <= high.y; y++) {
+                for (uint x = low.x; x <= high.x; x++) dark &= bare[y * tiles.x + x];
+            }
+            bool known = (bare[number] & darkAround) != 0u;
+            threadgroup_barrier(mem_flags::mem_device);
+            if (dark != 0u && known) return;
+            if (all(at % (tileSide / blockSide) == 0u)) {
+                bare[number] = (bare[number] & darkTile) | (dark != 0u ? darkAround : 0u);
+            }
+            if (dark != 0u) {
+                around.write(float4(0.0), at);
+                return;
+            }
             float2 pixel = (float2(at) + 0.5) * float(blockSide);
             float reach = max(denseReach * u.view.y, 1.0);
             float2 rings = float2(0.0);

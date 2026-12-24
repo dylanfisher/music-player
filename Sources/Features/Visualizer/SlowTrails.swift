@@ -1,6 +1,29 @@
 import Choreography
 import Metal
 
+/// Whose turn it is of the slow trails' tiles at a fast display's rate, for a big flock: every
+/// other tile, as a checkerboard, is faded and added to in one frame and the rest in the next, each
+/// over both frames' seconds (ADR 0564). The last pass fades a tile that rests by its step.
+struct TrailTurns {
+    /// The longest step that takes them, between those of a 60 and a 120 Hz display.
+    static let longest: Float = 1.0 / 90
+    /// 1 or 2 for the half whose turn it is, 0 for all at once.
+    private(set) var turn: UInt32 = 0
+    /// The seconds of the frame before, in which this turn's tiles rested; 0 after a frame that
+    /// took them all.
+    private(set) var earlier: Float = 0
+    private var last: Float = 0
+
+    /// Moves on by a step of `seconds`, which `takes` turns or doesn't.
+    mutating func step(_ seconds: Float, takes: Bool) {
+        guard seconds > 0 else { return }
+        let before = turn
+        turn = takes && seconds < Self.longest ? (before == 1 ? 2 : 1) : 0
+        earlier = turn != 0 && before != 0 ? last : 0
+        last = seconds
+    }
+}
+
 /// The slow trails (ADR 0248, 99i3), drawn into their own picture or the rasterizer's planes
 /// and faded there; and the ceiling on white, the tails' fade and the dark trails that keep
 /// them from filling the frame (ADR 0252).
@@ -141,18 +164,23 @@ extension FlockRenderer {
         let range = SIMD2<UInt32>(
             UInt32(min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)),
             UInt32(count))
+        let turn = trailTiles.skipsBare ? trailTurns.turn : 0
+        let earlier = turn != 0 ? trailTurns.earlier : 0
+        uniforms.fadeKeep = TrailCooling.keeps(
+            dt: dt, seconds: fadeSeconds(ambience), scales: trailScales)
         var trailUniforms = uniforms
         trailUniforms.fadeKeep = TrailCooling.keeps(
-            dt: dt, seconds: fadeSeconds(ambience), scales: trailScales)
+            dt: dt + earlier, seconds: fadeSeconds(ambience), scales: trailScales)
+        (trailUniforms.motion.x, trailUniforms.dense.z) = (dt + earlier, earlier)
         let encoded = trailTiles.encode(
             on: commands, uniforms: &trailUniforms,
             particles: (positions, velocities, previous, lights), slots: slots,
             identities: identities,
             count: count > 0 ? particleCount : 0, width: scene.width, height: scene.height,
-            range: range, trails: trailRaster,
+            range: range, trails: trailRaster, turn: turn,
             stages: tileStages("slow trails", commands))
         // A trail the tiles couldn't add to would freeze, stale, in the last pass.
-        if encoded { uniforms.raster.w = trailTiles.skipsBare ? 2 : 1 }
+        if encoded { uniforms.raster.w = trailTiles.skipsBare ? 2 + Float(turn) : 1 }
         return encoded
     }
 

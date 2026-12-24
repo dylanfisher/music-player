@@ -121,7 +121,9 @@ extension FlockShaders {
                                const device half4 *lights, constant FlockUniforms &u) {
             Streak out;
             float4 stored = positions[id];
-            float4 velocity = velocities[id];
+            // Read only by the streaks along it: 32 MB a frame at 2M particles.
+            float4 velocity = 0.0;
+            if (u.draw.x < 0.5) velocity = velocities[id];
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             StreakScale scale = streakScale(lights[id].rgb, stored.w, head.w, u);
             float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u, scale.frames);
@@ -186,6 +188,12 @@ extension FlockShaders {
         }
 
         constant float rasterScale = \(FlockRenderer.rasterScale);
+        // Whether the slow trails' tile at `tile` rests in the frame of `turn`, 1 or 2 where every
+        // other tile is faded and added to at a time (`TrailTurns`), 0 for all at once.
+        static bool trailRests(uint2 tile, uint turn) {
+            return turn != 0u && ((tile.x + tile.y + turn) & 1u) != 0u;
+        }
+
         // A tile of the slow trails that holds nothing in any plane (`trailRaster`).
         constant uint barePlanes = (1u << \(FlockRenderer.trailPlanes)u) - 1u;
 
@@ -370,6 +378,8 @@ extension FlockShaders {
 
         struct ScreenPoint {
             float4 position [[position]];
+            // The orbs that may reach the pixel, a bit each, those past the 32nd by the last.
+            uint orbs [[flat]];
         };
 
         // One triangle that covers the target.
@@ -377,6 +387,38 @@ extension FlockShaders {
             float2 corner = float2(float((id << 1) & 2u), float(id & 2u));
             ScreenPoint out;
             out.position = float4(corner * 2.0 - 1.0, 0.0, 1.0);
+            out.orbs = ~0u;
+            return out;
+        }
+
+        // A tile of the frame for the last pass, two triangles, with the orbs that reach it; none
+        // where nothing lights it, neither orbs nor the particles' scene nor the slow trails, whose
+        // bare tiles `bares` and `darks` tell: such a tile stays the black the pass clears to.
+        vertex ScreenPoint litTileVertex(constant FlockUniforms &u [[buffer(0)]],
+                                         constant Orb *orbs [[buffer(1)]],
+                                         constant float *reaches [[buffer(5)]],
+                                         const device uint *darks [[buffer(6)]],
+                                         const device uint *bares [[buffer(7)]],
+                                         uint corner [[vertex_id]],
+                                         uint number [[instance_id]]) {
+            uint across = (uint(u.view.x) + \(LineTiles.tileSide - 1)u) / \(LineTiles.tileSide)u;
+            float2 low = float2(uint2(number % across, number / across) * \(LineTiles.tileSide)u);
+            float2 high = min(low + \(LineTiles.tileSide).0, u.view.xy);
+            ScreenPoint out;
+            out.orbs = 0u;
+            for (uint index = 0; index < uint(u.orbShape.z); index++) {
+                Orb orb = orbs[index];
+                if (orb.screen.z <= 0.0) continue;
+                float2 offset = clamp(orb.screen.xy, low, high) - orb.screen.xy;
+                float drawn = max(orb.screen.z, 1.0) * reaches[index];
+                if (dot(offset, offset) <= drawn * drawn) out.orbs |= 1u << min(index, 31u);
+            }
+            bool trailed = u.trail.w > 0.5
+                && (u.raster.w < 1.5 || bares[number] != barePlanes);
+            bool lit = out.orbs != 0u || trailed || u.raster.y > 0.5 || (darks[number] & 1u) == 0u;
+            float2 at = lit ? mix(low, high, float2(corner & 1u, corner >> 1u)) : low;
+            out.position = float4(at / u.view.xy * 2.0 - 1.0, 0.0, 1.0);
+            out.position.y = -out.position.y;
             return out;
         }
 
@@ -554,8 +596,8 @@ extension FlockShaders {
         // for them, the accents, the light hits add (the scene's alpha) and the orbs', go on a
         // curve of their own (`accented`); elsewhere they go with the flock's.
         // `pixel` is the target's, from its top left; `dense` whether Dense Light acts; `trailed`
-        // takes the slow trails' light there.
-        static float3 tonedPixel(float2 pixel, bool dense,
+        // takes the slow trails' light there; `near` has the orbs that may reach it.
+        static float3 tonedPixel(float2 pixel, bool dense, uint near,
                                  texture2d<float, access::sample> scene,
                                  texture2d<float, access::sample> trail,
                                  texture2d<float, access::read> tiled,
@@ -565,7 +607,8 @@ extension FlockShaders {
                                  constant float *reaches,
                                  thread float4 &trailed) {
             float3 orbLight = float3(0.0);
-            for (uint index = 0; index < uint(u.orbShape.z); index++) {
+            for (uint index = 0; near != 0u && index < uint(u.orbShape.z); index++) {
+                if (((near >> min(index, 31u)) & 1u) == 0u) continue;
                 Orb orb = orbs[index];
                 // An orb closer than the near plane has no place on the target.
                 if (orb.screen.z <= 0.0) continue;
@@ -639,6 +682,10 @@ extension FlockShaders {
                     }
                     if ((bare & 8u) == 0u) {
                         trailed.w = float(trails[3u * plane + index]) * (1.0 / rasterScale);
+                    }
+                    // A tile that rests this frame fades by its step all the same.
+                    if (u.raster.w > 2.5 && trailRests(tile, uint(u.raster.w) - 2u)) {
+                        trailed *= u.fadeKeep;
                     }
                 } else if (u.trail.w > 0.5) {
                     trailed = u.draw.z > 0.5 ? trail.sample(sharpSampler, at)
@@ -728,7 +775,7 @@ extension FlockShaders {
                                      const device uint *bares [[buffer(7)]],
                                      constant float *reaches [[buffer(5)]]) {
             float4 trailed;
-            return float4(tonedPixel(in.position.xy, true, scene, trail, tiled, looked, u,
+            return float4(tonedPixel(in.position.xy, true, in.orbs, scene, trail, tiled, looked, u,
                                      orbs, trails, bares, reaches, trailed), 1.0);
         }
 
@@ -753,7 +800,7 @@ extension FlockShaders {
             uint2 place = index * whiteStride;
             if (any(place >= target)) return;
             float4 trailed;
-            float3 light = tonedPixel(float2(place) + 0.5, false, scene, trail, tiled,
+            float3 light = tonedPixel(float2(place) + 0.5, false, ~0u, scene, trail, tiled,
                                       looked, u, orbs, trails, bares, reaches, trailed);
             uint slot = (index.x + index.y) % whiteSlots;
             atomic_fetch_add_explicit(&whites[slot], 1u, memory_order_relaxed);

@@ -175,13 +175,21 @@ extension FlockShaders {
             return float2(uint2(run.tile % across, run.tile / across) * tileSide);
         }
 
-        // Lists `line`, where `drawn`, in every tile it can fall in. The lanes of a run in one tile
-        // take their places there at once, by its last.
+        // Lists `line`, where `drawn`, in every tile it can fall in that takes lines in the frame of
+        // `turn` (`trailRests`). The lanes of a run in one tile take their places there at once, by
+        // its last.
         static void placeLine(TileLine line, bool drawn, float pad, ushort lane,
                               device atomic_uint *counts, const device uint *starts,
                               device TileEntry *list, device SpilledEntry *spilled,
-                              uint tileCount, uint spillRoom, constant FlockUniforms &u) {
-            TileRun run = tileRun(oneTile(line, drawn, pad, u), lane);
+                              uint tileCount, uint spillRoom, uint turn,
+                              constant FlockUniforms &u) {
+            uint2 tiles = tilesOf(u);
+            uint one = oneTile(line, drawn, pad, u);
+            if (one != noTile && trailRests(uint2(one % tiles.x, one / tiles.x), turn)) {
+                one = noTile;
+                drawn = false;
+            }
+            TileRun run = tileRun(one, lane);
             uint entries = run.tile != noTile ? lineEntries(line, pad, runOrigin(run, u)) : 0u;
             uint before = simd_prefix_exclusive_sum(entries);
             uint runBefore = simd_shuffle(before, ushort(run.first));
@@ -197,10 +205,10 @@ extension FlockShaders {
                 return;
             }
             if (!drawn) return;
-            uint2 tiles = tilesOf(u);
             int4 span = tileSpan(line, tiles, pad);
             for (int y = span.y; y <= span.w; y++) {
                 for (int x = span.x; x <= span.z; x++) {
+                    if (trailRests(uint2(int2(x, y)), turn)) continue;
                     uint tile = uint(y) * tiles.x + uint(x);
                     uint chunks = lineEntries(line, pad, float2(int2(x, y) * int(tileSide)));
                     uint slot = atomic_fetch_add_explicit(&counts[tile], chunks,
@@ -302,11 +310,11 @@ extension FlockShaders {
                 }
             }
             placeLine(line, drawn, linePad(line, range), lane, counts, starts, list, spilled,
-                      tileCount, spillRoom, u);
+                      tileCount, spillRoom, 0u, u);
         }
 
         // A slow trail's segment, as `trailVertex` draws it, from where the particle was last
-        // frame, no longer than a streak: `trailLight`'s light spread over the pixels it passes,
+        // frame, or over the seconds `u.dense.z` before it too as it was going, no longer than a streak: `trailLight`'s light spread over the pixels it passes,
         // or on its head's pixel, as a still line, when it passes none. `range` is the trailing
         // share: its first identity and count, taken in the order the particles lie in, which
         // the sums don't depend on. A dark one (ADR 0252) carries its darkness as a negative
@@ -324,6 +332,7 @@ extension FlockShaders {
                                const device uint *starts [[buffer(10)]],
                                constant uint &tileCount [[buffer(11)]],
                                constant uint &lineCount [[buffer(13)]],
+                               constant uint &turn [[buffer(\(LineTiles.turnIndex))]],
                                const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                uint index [[thread_position_in_grid]],
                                ushort lane [[thread_index_in_simdgroup]]) {
@@ -342,7 +351,10 @@ extension FlockShaders {
                     // would draw each particle the field slows as a hair.
                     * (1.0 - saturate(5.0 * u.organicD.w));
                 float4 head = u.viewProjection * float4(stored.xyz, 1.0);
-                float4 tail = u.viewProjection * float4(previous[id].xyz, 1.0);
+                float earlier = u.dense.z / max(u.motion.x - u.dense.z, 1e-6);
+                float3 from = previous[id].xyz;
+                from -= earlier * (stored.xyz - from);
+                float4 tail = u.viewProjection * float4(from, 1.0);
                 if (weight > 1e-3 && head.w > 0.0 && tail.w > 0.0) {
                     float pixels = length(scenePixel(head, u) - scenePixel(tail, u));
                     // A segment longer than a streak is a jump, a respawn or a takeover, not a
@@ -365,7 +377,7 @@ extension FlockShaders {
                 }
             }
             placeLine(line, line.color.w != 0.0h, 0.0, lane, counts, starts, list, spilled,
-                      tileCount, spillRoom, u);
+                      tileCount, spillRoom, turn, u);
         }
 
         // How much room past its count a tile gets: a part of its own and of the fullest beside it,
@@ -395,6 +407,7 @@ extension FlockShaders {
                              device uint *starts [[buffer(10)]],
                              constant uint &tileCount [[buffer(11)]],
                              constant uint &lineCount [[buffer(13)]],
+                             constant uint &turn [[buffer(\(LineTiles.turnIndex))]],
                              device uint *total [[buffer(\(LineTiles.totalIndex))]],
                              device uint *again [[buffer(16)]],
                              device uint *next [[buffer(\(LineTiles.nextIndex))]],
@@ -440,15 +453,17 @@ extension FlockShaders {
                     + uint(float(tileSpare(tile, counts, tiles)) * spared);
             }
             threadgroup_barrier(mem_flags::mem_device);
-            if (redo) {
-                for (uint tile = first; tile < last; tile++) counts[tile] = 0u;
+            // The tiles that rest take the next frame's lines, so their counts, read above, start
+            // over; the others' are the raster's yet.
+            for (uint tile = first; (redo || turn != 0u) && tile < last; tile++) {
+                bool rests = trailRests(uint2(tile % tiles.x, tile / tiles.x), turn);
+                if (rests || redo) counts[tile] = 0u;
             }
             if (lane == \(LineTiles.scanThreads)u - 1u) {
                 next[tileCount] = sums[lane];
-                if (redo) {
-                    starts[tileCount] = sums[lane];
-                    counts[tileCount] = 0u;
-                }
+                if (redo) starts[tileCount] = sums[lane];
+                counts[tileCount + 1u] = redo ? 0u : counts[tileCount];
+                counts[tileCount] = 0u;
                 total[0] = whole;
                 total[1] = whole + room;
                 again[0] = redo ? (lineCount + tileThreads - 1u) / tileThreads : 0u;
@@ -679,7 +694,7 @@ extension FlockShaders {
                                uint lane [[thread_index_in_threadgroup]]) {
             threadgroup atomic_uint light[tilePlanes * tileSide * tileSide];
             rasterTile<tilePlanes>(light, range, spilled, counts, list, starts, bare,
-                                   min(counts[tileCount], spillRoom), scene, blocks, tile, tiles,
+                                   min(counts[tileCount + 1u], spillRoom), scene, blocks, tile, tiles,
                                    lane);
         }
 
@@ -707,6 +722,7 @@ extension FlockShaders {
                                 const device uint *starts [[buffer(10)]],
                                 constant uint &tileCount [[buffer(11)]],
                                 constant FlockUniforms &u [[buffer(2)]],
+                                constant uint &turn [[buffer(\(LineTiles.turnIndex))]],
                                 device uint *trails [[buffer(14)]],
                                 device uint *bare [[buffer(\(LineTiles.bareIndex))]],
                                 uint2 tile [[threadgroup_position_in_grid]],
@@ -717,7 +733,7 @@ extension FlockShaders {
             uint number = tile.y * tiles.x + tile.x;
             uint count = counts[number];
             uint empty = bare[number];
-            if (empty == barePlanes && count == 0u) return;
+            if (trailRests(tile, turn) || (empty == barePlanes && count == 0u)) return;
             if (lane == 0u) atomic_store_explicit(&filled, 0u, memory_order_relaxed);
             uint2 size = uint2(u.view.xy);
             uint plane = size.x * size.y;
@@ -735,7 +751,7 @@ extension FlockShaders {
                 atomic_store_explicit(&light[index], held, memory_order_relaxed);
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
-            addTileLines(light, list, starts, spilled, min(counts[tileCount], spillRoom), number,
+            addTileLines(light, list, starts, spilled, min(counts[tileCount + 1u], spillRoom), number,
                          count, lane, true);
             threadgroup_barrier(mem_flags::mem_threadgroup);
             uint lit = 0u;

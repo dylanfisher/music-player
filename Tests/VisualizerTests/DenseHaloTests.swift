@@ -81,6 +81,11 @@ struct DenseHaloTests {
         let blocks = try #require(scene.device.makeTexture(descriptor: descriptor))
         let around = try #require(scene.device.makeTexture(descriptor: descriptor))
         var uniforms = uniforms
+        // No tile known to be dark.
+        let bare = try #require(
+            scene.device.makeBuffer(
+                length: 4 * LineTiles.tiles(width: width, height: height),
+                options: .storageModeShared))
         for name in ["probeBlocks", "lookAround"] {
             let encoder = try #require(commands.makeComputeCommandEncoder())
             encoder.setComputePipelineState(
@@ -91,6 +96,7 @@ struct DenseHaloTests {
             encoder.setTexture(around, index: 2)
             encoder.setBytes(
                 &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+            encoder.setBuffer(bare, offset: 0, index: LineTiles.bareIndex)
             encoder.dispatchThreadgroups(
                 MTLSize(width: blocks.width, height: blocks.height, depth: 1),
                 threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))

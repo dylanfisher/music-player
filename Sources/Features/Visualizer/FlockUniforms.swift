@@ -99,7 +99,8 @@ struct FlockUniforms {
     /// x: 1 when the lines were drawn in tiles (ADR 0251), which the last pass reads; y: 1 when
     /// the scene's texture holds a picture to add, z: the accents' margin under the headroom
     /// (99t6, `Tune.accentMargin`), w: 1 when the slow trails are in tiles, 2 when their
-    /// bare ones are known (`LineTiles.bare`), 0 when drawn as lines or not at all.
+    /// bare ones are known (`LineTiles.bare`), more by whose turn it is (`TrailTurns`), 0 when
+    /// drawn as lines or not at all.
     var raster: SIMD4<Float> = .zero
     /// The ceiling on white (ADR 0252): x what the slow trails' light is multiplied by, y what
     /// the picture's is, z how far the flock's cap rises over the knee plus `highlightRoom`
@@ -108,8 +109,9 @@ struct FlockUniforms {
     var ceiling = SIMD4<Float>(1, 1, 0, 0)
     /// Dense light (ADR 0285): x the Dense Light strength, 0 for the old tone exactly; y the
     /// Cymatics Bands value (ADR 0332), how far the bands weight its standing waves; z the
-    /// seconds of `motion.x` a particle's place has already moved on for, and w which half of the
-    /// flock the step steers, 1 or 2, 0 for all of it, in which z is 0 (`HalfSteer`).
+    /// seconds of `motion.x` a particle's place has already moved on for, and w which part of the
+    /// flock the step steers (`HalfSteer.laneParts`), 0 for all of it, in which z is 0. For the
+    /// trails' tiles z is the seconds a segment takes in before the frame's (`TrailTurns`).
     var dense = SIMD4<Float>.zero
     /// A piano's struck notes (ADR 0253): xyz where each lights and pushes the flock, in
     /// world units, w its light, 0 for none.

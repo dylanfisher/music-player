@@ -673,6 +673,11 @@ import Testing
         let queue = try #require(device.makeCommandQueue())
         let commands = try #require(queue.makeCommandBuffer())
         let grid = MTLSize(width: blocks.width, height: blocks.height, depth: 1)
+        // No tile known to be dark.
+        let bare = try #require(
+            device.makeBuffer(
+                length: 4 * LineTiles.tiles(width: size.width, height: size.height),
+                options: .storageModeShared))
         for (name, threads) in [
             ("probeAccentBlocks", grid), ("lookAround", grid),
             ("probeTiledHeld", MTLSize(width: pixels.count, height: 1, depth: 1)),
@@ -688,6 +693,7 @@ import Testing
                 pixels, length: pixels.count * MemoryLayout<SIMD2<Float>>.stride, index: 0)
             encoder.setBuffer(output, offset: 0, index: 1)
             encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+            encoder.setBuffer(bare, offset: 0, index: LineTiles.bareIndex)
             encoder.dispatchThreadgroups(
                 threads, threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
             encoder.endEncoding()

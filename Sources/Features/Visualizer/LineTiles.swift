@@ -5,9 +5,8 @@ private let logger = moduleLogger()
 
 /// Lines drawn in compute, tile by tile, on Apple GPUs (ADR 0251): worked out once a line and
 /// listed in the scene's tiles at once, each tile with the room its last frame's lines ask for
-/// (ADR 0564), then added up a tile at a time in threadgroup memory. The particles' lines go
-/// into `scene`, which the last pass reads in place of the drawn lines; the slow trails'
-/// segments into the trails' counts, faded and added to in place.
+/// (ADR 0564), then added up a tile at a time in threadgroup memory. The particles' lines go into `scene`, which the last pass reads in place of the drawn lines;
+/// the slow trails' segments into the trails' counts, faded and added to in place.
 final class LineTiles {
     /// What the lines are: the particles' streaks, or the slow trails' segments.
     enum Kind {
@@ -35,6 +34,8 @@ final class LineTiles {
     /// The buffer indices the scan writes the lines wanted at and the next frame's room.
     static let totalIndex = 19
     static let nextIndex = 20
+    /// The buffer index the trails' kernels read whose turn it is at (`TrailTurns`).
+    static let turnIndex = 21
     /// The buffer index the shaders read the trails' bare tiles at.
     static let bareIndex = 18
     /// The list's room, in entries a line, when made. `mostEntriesALine` bounds the memory a
@@ -83,6 +84,8 @@ final class LineTiles {
     /// new one's, which may be shorter.
     private var lists = 0
     private var listed = -1
+    /// The turn of the last frame that listed lines (`TrailTurns`).
+    private var lastTurn: UInt32 = 0
     /// False reads and writes every tile of the trails in every plane, for a test to hold the
     /// skip to.
     var skipsBare = true
@@ -248,13 +251,15 @@ final class LineTiles {
     /// `trails`. The kernels share one encoder on `commands`, or with `stages` each goes through
     /// it, named "bin", "scan", "again" and "raster", and for the particles "around"
     /// (`LookAround`). With `accented`, the particles' bin and raster carry the HDR accents into
-    /// the scene's alpha. False when the GPU couldn't make what it needs.
+    /// the scene's alpha. `turn` says which of the trails' tiles the frame takes (`TrailTurns`), 0
+    /// for all. False when the GPU couldn't make what it needs.
     func encode(
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
         particles: (
             positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
         ), slots: MTLBuffer, identities: MTLBuffer, count: Int, width: Int, height: Int,
-        range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, accented: Accented? = nil,
+        range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, turn: UInt32 = 0,
+        accented: Accented? = nil,
         stages: Stage? = nil
     ) -> Bool {
         // `trailRaster` reads and writes every plane of every pixel: a shorter buffer is
@@ -277,7 +282,10 @@ final class LineTiles {
         var capacity = UInt32(self.capacity)
         var spillRoom = UInt32(self.spillRoom)
         var lineCount = UInt32(count)
-        var range = range
+        var (range, turn) = (range, turn)
+        // The last frame's scan started the counts of this turn's tiles over; the others' stand.
+        let keepsCounts = turn != 0 && lastTurn != 0 && lastTurn != turn && listed == lists
+        lastTurn = turn
         var lineUniforms = uniforms
         let perLine = MTLSize(
             width: (count + Self.tileThreads - 1) / Self.tileThreads, height: 1, depth: 1)
@@ -301,6 +309,7 @@ final class LineTiles {
             encoder.setBuffer(again, offset: 0, index: 16)
             encoder.setBuffer(total, offset: 0, index: Self.totalIndex)
             encoder.setBuffer(next, offset: 0, index: Self.nextIndex)
+            encoder.setBytes(&turn, length: 4, index: Self.turnIndex)
             encoder.setBuffer(bare, offset: 0, index: Self.bareIndex)
             encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
             encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
@@ -309,8 +318,11 @@ final class LineTiles {
             encoder.setTexture(around, index: 2)
         }
         func zeroCounts(_ commands: MTLCommandBuffer) -> Bool {
+            if keepsCounts && skipsBare { return true }
             guard let blit = commands.makeBlitCommandEncoder() else { return false }
-            blit.fill(buffer: counts, range: 0..<(Int(tileCount) + 1) * 4, value: 0)
+            if !keepsCounts {
+                blit.fill(buffer: counts, range: 0..<counts.length, value: 0)
+            }
             if listed != lists { blit.fill(buffer: starts, range: 0..<starts.length, value: 0) }
             if listed != lists || !skipsBare, let bare {
                 blit.fill(buffer: bare, range: 0..<bare.length, value: 0)
@@ -395,6 +407,7 @@ final class LineTiles {
         fileprivate var around: MTLTexture?
         fileprivate var bare: MTLBuffer?
         fileprivate var listed = -1
+        fileprivate var lastTurn: UInt32 = 0
         fileprivate var total: MTLBuffer?
     }
 
@@ -412,15 +425,20 @@ final class LineTiles {
         swap(&around, &sized.around)
         swap(&bare, &sized.bare)
         swap(&listed, &sized.listed)
+        swap(&lastTurn, &sized.lastTurn)
+    }
+
+    /// How many tiles cover a `width` by `height` scene.
+    static func tiles(width: Int, height: Int) -> Int {
+        ((width + tileSide - 1) / tileSide) * ((height + tileSide - 1) / tileSide)
     }
 
     /// The tiles' counts for a `width` by `height` scene, and the particles' lines' scene,
     /// made again only when the size changes; false when the GPU couldn't make them.
     private func prepare(width: Int, height: Int) -> Bool {
         if size == (width, height) { return true }
-        let side = Self.tileSide
-        let tiles = ((width + side - 1) / side) * ((height + side - 1) / side)
-        counts = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
+        let tiles = Self.tiles(width: width, height: height)
+        counts = device.makeBuffer(length: (tiles + 2) * 4, options: .storageModePrivate)
         starts = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
         next = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
         bare = device.makeBuffer(length: tiles * 4, options: .storageModePrivate)
