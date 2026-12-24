@@ -24,6 +24,8 @@ struct DropActStrips {
     static let fires = 600
     static let bodies = (environment["VISUALIZER_DROPACT_BODIES"] ?? "sphere,ribbons")
         .split(separator: ",").map(String.init)
+    /// How gentle the track is that the act comes on, 0 to 1 (`VISUALIZER_DROPACT_GENTLE`).
+    static let gentle = environment["VISUALIZER_DROPACT_GENTLE"].flatMap(Float.init) ?? 0
     static let shown: [(DropActs.Act, DropActs.View?)] = [
         (.pull, nil), (.stretch, nil), (.push, nil), (.turn, nil), (.pull, .plunge),
         (.stretch, .pullBack), (.push, .swing), (.turn, .rise),
@@ -37,7 +39,8 @@ struct DropActStrips {
         for seed in 1...4000 as ClosedRange<UInt32> {
             var (acts, random) = (DropActs(), SeededRandom(seed: seed))
             _ = acts.start(
-                drop, DropActs.Moment(size: 1, spread: 0.5, calm: 0, beat: 0.43), at: 0,
+                drop, DropActs.Moment(size: 1, spread: 0.5, calm: 0, gentle: gentle, beat: 0.43),
+                at: 0,
                 seed: seed, random: &random)
             if acts.act == act, acts.view == view { return acts }
         }
@@ -66,7 +69,11 @@ struct DropActStrips {
         made.directing = { direction in
             acts?.step(&direction, dt: Float(1 / Self.fps))
             // The drop's burst, of the size a largest one has.
-            if bursts { (direction.burst, direction.burstShock) = (1.6, act != .pull) }
+            if bursts {
+                (direction.burst, direction.burstShock) = (
+                    1.6, act != .pull && Self.gentle < DropActs.unshocked
+                )
+            }
             bursts = false
         }
         var stills: [(CGImage, String)] = []

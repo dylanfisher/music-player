@@ -93,6 +93,8 @@ package struct DropActs {
         var stands = false
         /// How much less likely a move of the camera is (`SlowChange.steadies`), 0 to 1.
         var steady: Float = 0
+        /// How gentle the track is (`SlowChange.gentle`), where the act comes slowly.
+        var gentle: Float = 0
         /// The fastest the camera may turn over a bar, in radians a second, and a beat's
         /// seconds.
         var turnCeiling: Float = 2.5
@@ -119,6 +121,14 @@ package struct DropActs {
     static let inSeconds: Float = 0.06
     static let holdBeats: [Act: Float] = [.pull: 1.5, .stretch: 2, .push: 1.4, .turn: 3]
     static let outBeats: Float = 2
+    /// On a gentle track: the seconds it comes in over, how much longer it holds and goes, and how
+    /// much less hard it is, since it lasts; and from how gentle no drop starts a burst's shock,
+    /// which throws the body apart in one frame. The owner, on Untitled60: "the pull apart should be
+    /// slower and appropriate to the vibe of the music".
+    static let gentleIn: Float = 1.8
+    static let gentleLonger: Float = 1.5
+    static let gentleSofter: Float = 0.5
+    static let unshocked: Float = 0.5
     /// How near a plunge comes and how far a pull back goes, as shares of the distance, how far
     /// round a swing takes the camera and how high a rise, in radians: at the smallest drop and
     /// the largest.
@@ -149,6 +159,7 @@ package struct DropActs {
     private var since: Float = .infinity
     private var length = (hold: Float(0), out: Float(0))
     private var strength: Float = 0
+    private var into = inSeconds
     /// The clock's beats up to which the look is kept, and on which it changes.
     private var kept: Int?
     private var changes: Int?
@@ -296,11 +307,13 @@ package struct DropActs {
         frame.way = SIMD3(across * cos(angle), across * sin(angle), depth)
         frame.seed = Float(Int(random.next() * 4095) + 1)
         since = 0
-        strength = 0.55 + 0.45 * size
+        strength = (0.55 + 0.45 * size) * (1 - Self.gentleSofter * moment.gentle)
+        into = Self.inSeconds + (Self.gentleIn - Self.inSeconds) * moment.gentle
+        let longer = 1 + Self.gentleLonger * moment.gentle
         let own = 0.8 + 0.4 * random.next()
         length = (
-            Self.holdBeats[next]! * own * (0.6 + 0.4 * size) * moment.beat,
-            Self.outBeats * moment.beat
+            into + Self.holdBeats[next]! * own * (0.6 + 0.4 * size) * moment.beat * longer,
+            Self.outBeats * moment.beat * longer
         )
         move(seen, moment, size: size, random: &random)
         (kept, changes) = (nil, nil)
@@ -364,7 +377,7 @@ package struct DropActs {
         let whole = length.hold + length.out
         frame.amount =
             since < whole
-            ? strength * TrackCharacter.smooth(since, 0...Self.inSeconds)
+            ? strength * TrackCharacter.smooth(since, 0...into)
                 * (1 - TrackCharacter.smooth(since, length.hold...whole)) : 0
         direction.dropAct = frame.amount > 0 || frame.before > 0 ? frame : Frame()
         // A cut composes its own view, and hides that this one goes.
@@ -424,6 +437,7 @@ extension Director {
                     ? max(
                         SlowChange.steadies.gentle * gentle,
                         keeps ? 0 : SlowChange.steadies.changing) : 0,
+                gentle: base.float(.lookBlend) > 0 ? gentle : 0,
                 turnCeiling: base.float(.cameraTurnCeiling), beat: beat),
             at: clock.beats, seed: seed, keeps: keeps, random: &random)
         // The burst's shock would throw apart what a pull draws together.

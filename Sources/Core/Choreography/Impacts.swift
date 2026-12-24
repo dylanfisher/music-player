@@ -10,7 +10,7 @@ package struct Impacts {
     /// How long after one the flock settles before another impact.
     static let settleSeconds: Float = 4
     /// The seconds from one at a moment of its own to the next such, drawn.
-    static let rests: ClosedRange<Float> = 28...80
+    static let rests: ClosedRange<Float> = 45...120
     /// The bars after a comet or an impact before a loose flock may take another.
     static let runBars: Float = 1
     private static let salt: UInt32 = 0x0562_51A3

@@ -31,7 +31,7 @@ particle to ease toward, as the cannon's does, since the steer cuts any speed ov
 **When** (`ImpactMoments`, `StopStart`). From the map: a stop's end, the track's hardest hit, and a
 loud section opened by a cymbal, thrown 0.16 s early so the body lands on the beat. Live, with or
 without a map: the level falling under 0.45 of what it was for 0.2 to 3 s and coming back on a hit.
-Each has a chance, its loudness sizes it, and 28 to 80 s pass between two impacts.
+Each has a chance, its loudness sizes it, and 45 to 120 s pass between two impacts.
 
 **One impact at a time** (`Impacts`). None starts within two bars of a burst or a comet, during a
 chain, a drop's act, a takeover, a macro-event, a cannon, a split or a barrage, in a build, in calm

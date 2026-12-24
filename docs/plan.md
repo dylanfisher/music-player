@@ -1907,7 +1907,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Each part has a lever, default 1, that at 0 is the old picture to the bit. Each is judged on a
      few stills or a strip, then live. Mono stays, and the warm and cool look stays as one scheme
      among many: the owner praised a shadows frame (2026-12-20 19:41, "love this look of colors").
-   - **A. Schemes drawn per track, and no fixed axis** (explorations 3 and 2, built together).
+   - **A. Schemes drawn all through a track, and no fixed axis** (explorations 3 and 2, built together).
      1. A scheme: 3 to 5 related colors drawn from the track's seed and character in a perceptual
         color space, with their own lightness and saturation and uneven shares: a dominant, a
         support and a rare accent. One place defines it, for the director and the shaders.
@@ -1920,11 +1920,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
        seeds, a dense body and one of strands, rose through orange went from 59 to 26% of the colored
        light and yellow through cyan from 11 to 32%. No cost shows at 2M. A scheme of one hue is the
        flattest (seed 7), and two greenish ones on strands look alike (16 and 27). Not measured: the
-       shares on real tracks.
+       shares on real tracks. It gave each track one scheme; the owner, live (2026-12-24): "i want to
+       keep the variety, not set per track". So a track now draws another where a section or the look
+       turns, or after 24 to 50 s, about one every 30 s (`SchemeWalk`).
      - Judge on 3 to 5 tracks: the hue shares above measured again, and whether two tracks of one
        character differ in color.
      - Look out for: the hue's lead turns the scheme as a whole (rule 12), and pitch keeps its one
-       meaning (rule 14). The cast holds the scheme (rule 15). The flash avoids green because a
+       meaning (rule 14). The cast holds the opening scheme (rule 15). The flash avoids green because a
        green light on a warm or white body looked laid on, so check it on stills before changing it.
    - **B. A trial: inherited color** (exploration 1), after A, whose colors are its pigments. Each
      particle carries a pigment, takes on its neighbors' slowly, and gets a new one from a hit, a
@@ -3010,6 +3012,15 @@ all marked reviewed, at c976e399e). Slow, calm and with no beat grid; the map re
   ... the visualizer should reflect that each time. then, the wobble of the slower parts of soudn
   is so characteristic and distinct, it would be great if we could pick up on that".
 - The Dust Brothers "Stealing Fat" 1:01: "missed this drop, which is a big one".
+
+**The owner's snapshots, round 20** (2026-12-24 10:40, one note, marked reviewed, 2M particles). Each is
+a direction, not a rule.
+
+- **Untitled60 5:03** (calm 0.58, pace 0.18, a breakdown, 4.4 s after a burst): "this big pull apart type
+  of effect is happening too often now, and on a slower track like this one the pull apart should be
+  slower and appropriate to the vibe of the music". Every one of its 24 swells burst. Fixed the same
+  day (ADR 0560): three or four burst a play, slowly. On every track 45 to 120 s now pass between
+  two big impacts, not 28 to 80 (ADR 0562).
 
 **The owner's snapshots, round 19** (2026-12-23 22:55 to 22:56, three notes, all marked reviewed, 2M
 particles, at 04ef05010 on `spike/sphere-definition`). With them: "mostly i think it just isn't

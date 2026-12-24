@@ -32,6 +32,13 @@ with no burst.
 **A look's life through swells** follows the same number: where the music swells less, each uses up
 more of the life drawn, and holds the look for 24 beats rather than 96.
 
+**On a gentle track most swells are the field's alone** (added 2026-12-24). The owner, live, on
+Untitled60: "this big pull apart type of effect is happening too often now, and on a slower track like
+this one the pull apart should be slower". It had 24 bursts in nine minutes. `SlowChange.gentle` reads
+0.91 there and 0.05 on Untitled59, which keeps its 61. Now three or four of the larger burst in a play,
+75 s apart or more, and the rest widen and brighten the field. A drop's act comes in over about 1.7 s
+there, not 0.06, holds and goes 2.4 times as long at half the force, and no burst's shock starts.
+
 The switch stays Missed Drops: off, only the map's own drops, as before.
 
 ## Alternatives considered

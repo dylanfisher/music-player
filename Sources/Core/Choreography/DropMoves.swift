@@ -269,6 +269,8 @@ extension Director {
     /// nothing built up to or on bars that aren't sure, which bursts into a look that isn't
     /// a takeover (`SongPlan.takesOver`).
     mutating func playDrop(_ drop: SongPlan.Event, over seconds: Float, base: TuningValues) {
+        let slowly = base.float(.lookBlend) > 0 && gentle >= DropActs.unshocked
+        defer { if slowly { dropMoves.shocking = true } }
         if landsOn(drop) || actOnLook(drop, base: base) { return }
         guard drop.takesOver else {
             let why = drop.buildUp == nil ? "nothing built up to it" : "no sure bar"

@@ -55,6 +55,13 @@ extension FoundDrops {
     /// over.
     static let loneSizes: ClosedRange<Float> = 0.35...0.7
     static let leastTakeover: Float = 0.8
+    /// On a gentle track (`SlowChange.gentle`, from where to where it counts) most swells are of the
+    /// field alone: the share that is, of the largest and of the smallest, and the seconds between
+    /// two that take the body apart. Untitled60 had one every 23 s; the owner: "this big pull apart
+    /// type of effect is happening too often now", "on a slower track like this one".
+    static let gentles: ClosedRange<Float> = 0.2...0.8
+    static let fieldOnly: ClosedRange<Float> = 0.5...1
+    static let gentleApart = 75.0
     /// The seconds one draw covers, so a plan made again draws the same for a swell it moved.
     static let drawSeconds = 4.0
     private static let salt: UInt32 = 0x0560_5E11
@@ -225,6 +232,7 @@ extension FoundDrops {
         let order = acting.indices.sorted {
             (acting[$0].rise, acting[$1].seconds) > (acting[$1].rise, acting[$0].seconds)
         }
+        let bursting = bursting(acting, largest: order, seed: seed)
         let shifts = acting.isEmpty ? [] : PartReading.shifts(in: map)
         let fierce = FierceParts(map: map)
         return acting.indices.map { index in
@@ -243,6 +251,7 @@ extension FoundDrops {
                     ? 1 : swell.swelling == 1 ? among : lone + (among - lone) * swell.swelling)
                     * (ranks > 0 ? Self.besideDrops : 1), from: swell.from)
             made.swelling = swell.swelling
+            if !bursting.contains(index) { made.kind = .arrival(rank: ranks + place + 1) }
             guard !isAmong else { return made }
             // One among other music never takes the frame unless it was all but sure, and is no
             // shock in a calm part or one that is quiet at its height (rule 6).
@@ -258,5 +267,36 @@ extension FoundDrops {
             }
             return made
         }
+    }
+
+    /// Which of `swells`, by their places in `order`, the largest first, take the body apart: all
+    /// but on a gentle track, where a few of the larger do, by a draw each, well apart.
+    private func bursting(_ swells: [Swell], largest order: [Int], seed: UInt32) -> Set<Int> {
+        let character = map.character
+        let gentle = TrackCharacter.smooth(
+            SlowChange.gentle(
+                TrackCharacter.Traits(
+                    hardness: character.hardness, pace: character.pace, drops: character.drops,
+                    calm: character.calm)), Self.gentles)
+        guard gentle > 0 else { return Set(swells.indices) }
+        var kept: Set<Int> = []
+        for (place, index) in order.enumerated() {
+            let at = swells[index].seconds
+            var random = SeededRandom(
+                seed: seed ^ ~Self.salt
+                    ^ (UInt32(Int(at / Self.drawSeconds)) &* 0x9E37_79B9))
+            let small = Float(place) / Float(max(order.count - 1, 1))
+            let spared =
+                gentle
+                * (Self.fieldOnly.lowerBound
+                    + (Self.fieldOnly.upperBound - Self.fieldOnly.lowerBound) * small)
+            guard random.next() >= spared,
+                !kept.contains(where: {
+                    abs(swells[$0].seconds - at) < Double(gentle) * Self.gentleApart
+                })
+            else { continue }
+            kept.insert(index)
+        }
+        return kept
     }
 }

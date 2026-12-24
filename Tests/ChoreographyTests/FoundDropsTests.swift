@@ -9,7 +9,9 @@ import Testing
 /// maps: a short stop with a full return, and a track made of swells.
 @Suite(.largeStack) struct FoundDropsTests {
     /// A map of `duration` seconds at the intensity and strength `curve` gives, in one main part.
-    static func map(duration: Double, calm: Float = 0.1, _ curve: (Double) -> Float) -> SongMap {
+    static func map(
+        duration: Double, calm: Float = 0.1, pace: Float = 0.7, _ curve: (Double) -> Float
+    ) -> SongMap {
         let frames = (0..<SongMap.frameCount(durationSeconds: duration)).map { index in
             let x = curve(Double(index) / SongMap.framesPerSecond)
             return SongMap.Frame(intensity: x, level: 0.3 + 0.6 * x, low: 0.8 * x, onsetRate: 8 * x)
@@ -23,7 +25,7 @@ import Testing
                     startSeconds: 0, endSeconds: duration, kind: .main, intensity: 0.8, rise: 0,
                     dropRank: nil, arrivalRank: nil)
             ],
-            character: SongCharacter(calm: calm, hardness: 0.6, drops: 0, pace: 0.7))
+            character: SongCharacter(calm: calm, hardness: 0.6, drops: 0, pace: pace))
     }
 
     /// Full music that stops for 2.5 s at 60 s.
@@ -138,6 +140,26 @@ import Testing
             durationSeconds: 120, frames: frames, beats: full.beats, sections: full.sections,
             character: full.character)
         #expect(Self.plan(thin).events.isEmpty)
+    }
+
+    /// On a gentle track made of swells every one is still answered, but a few alone burst, well
+    /// apart; on a driving one with the same swells, each does.
+    @Test func aGentleTracksSwellsSeldomBurst() {
+        func events(calm: Float, pace: Float, seed: UInt32) -> [SongPlan.Event] {
+            Self.plan(
+                Self.map(duration: 600, calm: calm, pace: pace) { seconds in
+                    let at = seconds.truncatingRemainder(dividingBy: 20)
+                    return at < 13 ? 0.02 : at < 17 ? Float(at - 13) / 4 : at < 18 ? 0.7 : 0.1
+                }, seed: seed
+            ).events
+        }
+        #expect(events(calm: 0.37, pace: 0.31, seed: 1).filter(\.isDrop).count >= 28)
+        for seed in UInt32(1)...8 {
+            let gentle = events(calm: 0.58, pace: 0.17, seed: seed)
+            let bursts = gentle.filter(\.isDrop).map(\.seconds)
+            #expect(gentle.count >= 28 && (1...8).contains(bursts.count), "\(bursts)")
+            #expect(zip(bursts, bursts.dropFirst()).allSatisfy { $1 - $0 >= 70 }, "\(bursts)")
+        }
     }
 
     @Test func eachSwellIsADropAtItsHeight() {
