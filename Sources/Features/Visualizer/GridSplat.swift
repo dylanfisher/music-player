@@ -71,12 +71,12 @@ final class GridSplat {
 
     /// Encodes the splat of the first `drawn` identities of the particles, by `uniforms`, into
     /// `atlas`, and with `species` their weights into it, on `commands`, with `sort` binding
-    /// the sort the splat makes on its way (`ParticleSort.bindSplat`), over `threads`
-    /// particles. Gives whether it was encoded.
+    /// the sort the splat makes on its way (`ParticleSort.bindSplat`), of `moved` particles, all
+    /// the buffers hold, or nil where it sorts none. Gives whether it was encoded.
     @discardableResult
     func encode(
         positions: MTLBuffer, velocities: MTLBuffer, identities: MTLBuffer, drawn: Int,
-        threads: Int, uniforms: inout FlockUniforms, atlas: MTLTexture, species: MTLTexture?,
+        moved: Int?, uniforms: inout FlockUniforms, atlas: MTLTexture, species: MTLTexture?,
         sort: (MTLComputeCommandEncoder) -> Void, on commands: MTLCommandBuffer
     ) -> Bool {
         guard let blit = commands.makeBlitCommandEncoder() else { return false }
@@ -95,6 +95,8 @@ final class GridSplat {
         encoder.setBuffer(finite.lost, offset: 0, index: FiniteFlock.index)
         encoder.setTexture(atlas, index: 0)
         encoder.setTexture(species ?? atlas, index: 1)
+        let stride = max(Int(uniforms.tone.w), 1)
+        let threads = max(moved ?? 0, (drawn + stride - 1) / stride)
         let width = min(256, pipelines.add.maxTotalThreadsPerThreadgroup)
         encoder.setComputePipelineState(pipelines.add)
         encoder.dispatchThreadgroups(
@@ -119,16 +121,16 @@ extension GridSplat {
         constant uint splatCells = \(ParticleSort.cells);
         constant uint splatEmpty = 0xFFFFFFFFu;
 
-        // Each particle of the sample, every u.tone.w-th identity drawn, adds its velocity
+        // Each particle of the sample, every u.tone.w-th drawn as they lie, adds its velocity
         // times its weight and its weight to the sums of its cell's atlas pixel, and with
         // `kinds` its species' one-hot weight and its weight, as whole numbers of
         // 1/splatScale, each rounded alone, so they sum the same in any order. A particle
         // outside the grid adds nothing. Each run of a SIMD group's particles in the same cell,
         // as the sort lays them, adds up first, so the run's last takes the one atomic a value;
-        // a particle outside the sample adds nothing but stays in its cell's run, so the sample
-        // doesn't break the runs into lone particles. On a sort's step each thread also fills
-        // its place of the sort with the particle the ranks give it (`ParticleSort.bindSplat`),
-        // the steer then reading them sorted, and with `sizes.w` 2 writes its slot.
+        // sorted, the sample is as even over the cells as it can be, and only its threads run
+        // (ADR 0564). On a sort's step each thread also fills its place of the sort with the
+        // particle the ranks give it (`ParticleSort.bindSplat`), the steer then reading them
+        // sorted, and with `sizes.w` 2 writes its slot.
         kernel void splatAdd(const device float4 *positions [[buffer(0)]],
                              const device float4 *velocities [[buffer(1)]],
                              constant FlockUniforms &u [[buffer(2)]],
@@ -154,18 +156,23 @@ extension GridSplat {
                               toVelocities, toPrevious, toLights, slots, identities,
                               toIdentities, sources);
             }
+            // A place not finite outside the sample is found on a sort's step.
+            if (sizes.w != 0u && id < uint(u.grid.w) && notFinite(positions[id].xyz)) {
+                noteLost(lost, uint(u.grid.w));
+            }
+            id *= uint(u.tone.w);
             uint pixel = splatEmpty;
             int4 add = int4(0);
             int4 species = int4(0);
             if (id < uint(u.grid.w)) {
                 float4 stored = positions[id];
-                if (notFinite(stored.xyz)) noteLost(lost, uint(u.grid.w));
+                if (sizes.w == 0u && notFinite(stored.xyz)) noteLost(lost, uint(u.grid.w));
                 float3 cell = round(densityCellOf(stored.xyz, u));
                 if (all(cell >= 0.0) && all(cell <= u.grid.x - 1.0)) {
                     float2 at = atlasPixel(cell.xy, cell.z, u) - 0.5;
                     pixel = uint(at.y) * uint(u.grid.x * u.grid.y) + uint(at.x);
                 }
-                if (pixel != splatEmpty && identities[id] % uint(u.tone.w) == 0u) {
+                if (pixel != splatEmpty) {
                     add = int4(rint(float4(velocities[id].xyz, 1.0) * u.bounds.z * splatScale));
                     if (kinds != 0u) {
                         uint kind = speciesOf(stored.w, u);

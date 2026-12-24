@@ -770,7 +770,7 @@ final class FlockRenderer {
             let writesSlots = drawsBySlot(uniforms)
             let encoded = splat.encode(
                 positions: positions, velocities: velocities, identities: identities,
-                drawn: particleCount, threads: scatters == nil ? particleCount : capacity,
+                drawn: particleCount, moved: scatters == nil ? nil : capacity,
                 uniforms: &uniforms, atlas: atlas, species: kinds ? swarmGrid.speciesAtlas : nil,
                 sort: { [sorter] encoder in
                     sorter.bindSplat(

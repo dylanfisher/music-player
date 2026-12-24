@@ -74,7 +74,7 @@ import Testing
     /// value rounded to whole numbers of 1/scale alone, summed, then made a half float.
     static func expected(_ flock: [Particle]) throws -> (atlas: [Float], species: [Float]) {
         var sums = [Int32](repeating: 0, count: side * side * 8)
-        for particle in flock where particle.identity % stride == 0 {
+        for (at, particle) in flock.enumerated() where at % stride == 0 {
             guard all(particle.cell .>= 0) && all(particle.cell .< cells) else { continue }
             let column = particle.cell.z % FlockRenderer.atlasColumns
             let row = particle.cell.z / FlockRenderer.atlasColumns
@@ -164,7 +164,7 @@ import Testing
         let commands = try #require(renderer.makeCommandBuffer())
         splat.encode(
             positions: positions, velocities: velocities, identities: identities,
-            drawn: flock.count, threads: flock.count, uniforms: &uniforms, atlas: grid,
+            drawn: flock.count, moved: nil, uniforms: &uniforms, atlas: grid,
             species: kinds ? species : nil,
             sort: {
                 sort.bindSplat(
@@ -194,8 +194,6 @@ import Testing
         // The grid unmoved, as `expected` lays out the cells.
         uniforms.gridShift = .zero
         let flock = Self.flock()
-        let expected = try Self.expected(flock)
-        #expect(expected.atlas.contains { $0 != 0 })
         // Bit for bit alike in one compare, which keeps the test inside its GPU budget; the
         // values are counted one by one only when they aren't.
         func wrong(_ a: [Float], _ b: [Float]) -> Int {
@@ -207,6 +205,8 @@ import Testing
             return alike ? 0 : zip(a, b).filter { $0.bitPattern != $1.bitPattern }.count
         }
         for (name, order) in [("in runs", flock), ("shuffled", flock.shuffled())] {
+            let expected = try Self.expected(order)
+            #expect(expected.atlas.contains { $0 != 0 })
             for species in [true, false] {
                 let made = try Self.splat(
                     order, renderer: renderer, uniforms: uniforms, species: species)
