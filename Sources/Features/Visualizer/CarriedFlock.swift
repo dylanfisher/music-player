@@ -1,0 +1,262 @@
+import Choreography
+import Metal
+
+/// The parts of a big flock that take no forces in a step (`HalfSteer`), carried on at their
+/// velocity where they are drawn (ADR 0568). Reading and writing the flock's memory is most of
+/// what such a particle costs, so the pass that lists its line moves it on the way: one visit
+/// where there were two. The same visit writes the density splat's sample out in a row, which
+/// the next step reads in place of every eighth of the flock.
+///
+/// A frame that draws no tiles moves them in a pass of its own instead (`settleCarried`).
+struct CarriedFlock {
+    /// Moves them in a pass of their own in every step, for the tests and the perf lane to hold
+    /// the two apart.
+    var isOff = false
+    /// The steer's uniforms of the last step in parts; nil where every particle has moved and
+    /// `previous` holds where it was.
+    fileprivate(set) var step: FlockUniforms?
+    /// Whether the tiles have moved that step's other parts. `previous` isn't written there: where
+    /// such a particle was is its place less its velocity over the step.
+    fileprivate(set) var moved = false
+    /// Whether that step's other parts are still to move.
+    var waits: Bool { step != nil && !moved }
+    /// The splat's sample, and what it was taken by; nil for none.
+    private var sample: MTLBuffer?
+    private var taken: (stride: Int, count: Int)?
+
+    static let sampleBytes = 20
+    /// The buffer indices of the steer's uniforms and `carry` in the lines' kernel, of the sample
+    /// there, of the sample in the splat, and of `moved` in `carryFlock`, one the steer's kernels
+    /// on the same encoder leave free.
+    static let steeredIndex = 22
+    static let carryIndex = 23
+    static let sampleIndex = 24
+    static let splatIndex = 23
+    static let movedIndex = 24
+
+    /// Notes a step of `u`'s forces: `waits` where its other parts are still to move.
+    mutating func stepped(_ u: FlockUniforms, waits: Bool) {
+        guard u.motion.x > 0 else { return }
+        (step, moved, taken) = (waits ? u : nil, false, nil)
+    }
+
+    /// The sample for a splat of every `stride`th of `count` particles, or nil without one.
+    func sample(stride: Int, of count: Int) -> MTLBuffer? {
+        guard let taken, taken.stride == stride, taken.count == count else { return nil }
+        return sample
+    }
+
+    /// What the tiles take on for a frame of `count` particles whose splat takes every
+    /// `stride`th, nil where `previous` holds where each was.
+    fileprivate mutating func tiles(_ device: MTLDevice, stride: Int, of count: Int)
+        -> LineTiles.Carry?
+    {
+        guard let step else { return nil }
+        let length = (count + stride - 1) / stride * Self.sampleBytes
+        if sample.map({ $0.length < length }) ?? true {
+            sample = device.makeBuffer(length: length, options: .storageModePrivate)
+        }
+        return LineTiles.Carry(
+            steered: step, moves: !moved, sample: sample,
+            stride: !moved && sample != nil ? stride : 0)
+    }
+
+    /// What a pass after the tiles takes to tell where each particle was; nil where `previous`
+    /// holds it.
+    func drawn() -> LineTiles.Carry? {
+        step.map { LineTiles.Carry(steered: $0, moves: false, sample: nil, stride: 0) }
+    }
+
+    /// Notes that the tiles moved the flock and took the sample as `carry` says.
+    fileprivate mutating func drew(_ carry: LineTiles.Carry, of count: Int) {
+        guard carry.moves else { return }
+        moved = true
+        taken = carry.stride > 0 ? (carry.stride, count) : nil
+    }
+
+    static let source = """
+        // A particle of the splat's sample: its place, its velocity and its number.
+        struct SampledParticle {
+            packed_float3 place;
+            packed_half3 v;
+            half number;
+        };
+
+        static bool partCoasts(uint id, constant FlockUniforms &u) {
+            return \(HalfSteer.coasts);
+        }
+
+        // Moves particle `id`, which takes no forces this step, on as it was going, with the
+        // crowd's own balance: `stored` is its place and `moving` its velocity and density.
+        static void carriedOn(uint id, thread float4 &stored, thread float4 &moving,
+                              device float4 *positions, device float4 *velocities,
+                              const device uint *identities,
+                              texture3d<float, access::sample> atlas,
+                              texture3d<float, access::sample> field,
+                              constant FlockUniforms &u) {
+            float dt = u.motion.x - u.dense.z;
+            if (balancesEachStep(identities[id], u)) {
+                moving.xyz = balanced(stored.xyz, moving.xyz, dt, atlas, field, u);
+                velocities[id] = moving;
+            }
+            stored.xyz += moving.xyz * dt;
+            positions[id] = stored;
+        }
+
+        // The parts of the flock that take no forces this step, moved on in a pass of their own;
+        // or with `moved`, where they were before the tiles moved them, for a pass that reads it.
+        kernel void carryFlock(device float4 *positions [[buffer(0)]],
+                               device float4 *velocities [[buffer(1)]],
+                               constant FlockUniforms &u [[buffer(2)]],
+                               constant uint &moved [[buffer(\(movedIndex))]],
+                               device float4 *previous [[buffer(4)]],
+                               const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
+                               texture3d<float, access::sample> atlas [[texture(0)]],
+                               texture3d<float, access::sample> field [[texture(1)]],
+                               uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w) || !\(HalfSteer.coasts)) return;
+            float4 stored = positions[id];
+            float4 moving = velocities[id];
+            previous[id] = stored;
+            if (moved != 0u) {
+                previous[id].xyz -= moving.xyz * (u.motion.x - u.dense.z);
+                return;
+            }
+            carriedOn(id, stored, moving, positions, velocities, identities, atlas, field, u);
+        }
+
+        """
+
+    /// The lines' kernel that carries the flock on, a part of the tiles' source.
+    static let tiles = """
+        // `tileLines` where the flock steps in parts: with `carry.x` it first moves the parts that
+        // took no forces in the step of `steered`, and every `carry.y`th particle goes to the
+        // splat's sample. Where one of those parts was is its place less its velocity over the
+        // step. The lines listed again after an overflow move nothing.
+        kernel void tileLinesCarried(device float4 *positions [[buffer(0)]],
+                                     device float4 *velocities [[buffer(1)]],
+                                     constant FlockUniforms &u [[buffer(2)]],
+                                     constant uint2 &range [[buffer(3)]],
+                                     const device float4 *previous [[buffer(4)]],
+                                     const device half4 *lights [[buffer(5)]],
+                                     device SpilledEntry *spilled [[buffer(6)]],
+                                     device atomic_uint *counts [[buffer(7)]],
+                                     device TileEntry *list [[buffer(8)]],
+                                     constant uint &spillRoom [[buffer(9)]],
+                                     const device uint *starts [[buffer(10)]],
+                                     constant uint &tileCount [[buffer(11)]],
+                                     constant uint &lineCount [[buffer(13)]],
+                                     const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
+                                     constant FlockUniforms &steered [[buffer(\(steeredIndex))]],
+                                     constant uint2 &carry [[buffer(\(carryIndex))]],
+                                     device SampledParticle *sample [[buffer(\(sampleIndex))]],
+                                     texture3d<float, access::sample> atlas [[texture(3)]],
+                                     texture3d<float, access::sample> field [[texture(4)]],
+                                     uint id [[thread_position_in_grid]],
+                                     ushort lane [[thread_index_in_simdgroup]]) {
+            TileLine line = noLine();
+            bool drawn = false;
+            if (id < lineCount) {
+                float4 stored = positions[id];
+                float4 moving = velocities[id];
+                float3 before = stored.xyz;
+                if (partCoasts(id, steered)) {
+                    if (carry.x != 0u) {
+                        carriedOn(id, stored, moving, positions, velocities, identities, atlas,
+                                  field, steered);
+                    } else {
+                        before -= moving.xyz * (steered.motion.x - steered.dense.z);
+                    }
+                } else {
+                    before = previous[id].xyz;
+                }
+                if (carry.y > 0u && id % carry.y == 0u) {
+                    device SampledParticle &taken = sample[id / carry.y];
+                    taken.place = stored.xyz;
+                    taken.v = half3(moving.xyz);
+                    taken.number = half(stored.w);
+                }
+                bool sprite = range.x != 0u && identities[id] < range.x;
+                drawn = particleLine(line, stored, moving, before, lights[id], sprite, range, u);
+            }
+            placeLine(line, drawn, linePad(line, range), lane, counts, starts, list, spilled,
+                      tileCount, spillRoom, 0u, u);
+        }
+
+        """
+}
+
+extension LineTiles {
+    /// What the particles' lines carry on with them (`CarriedFlock`).
+    struct Carry {
+        /// The steer's uniforms of the step, and whether its other parts are still to move.
+        var steered: FlockUniforms
+        var moves: Bool
+        /// The splat's sample and its stride, 0 for none.
+        var sample: MTLBuffer?
+        var stride: Int
+        /// The density grid and its slope, which the balance reads.
+        var grid: MTLTexture?
+        var field: MTLTexture?
+
+        /// Binds it on the lines' encoder; the lines listed `again` move nothing.
+        func bind(_ encoder: MTLComputeCommandEncoder, again: Bool) {
+            var steered = steered
+            encoder.setBytes(
+                &steered, length: MemoryLayout<FlockUniforms>.stride,
+                index: CarriedFlock.steeredIndex)
+            var lanes = moves && !again ? SIMD2(1, UInt32(stride)) : .zero
+            encoder.setBytes(
+                &lanes, length: MemoryLayout<SIMD2<UInt32>>.size, index: CarriedFlock.carryIndex)
+            encoder.setBuffer(sample, offset: 0, index: CarriedFlock.sampleIndex)
+            encoder.setTexture(grid, index: 3)
+            encoder.setTexture(field, index: 4)
+        }
+    }
+}
+
+extension FlockRenderer {
+    /// What the tiles of a frame with `uniforms` carry on; nil where they needn't, or where the
+    /// hardware draws the lines, which reads the places settled first.
+    func carryInTiles(_ uniforms: FlockUniforms, on commands: MTLCommandBuffer) -> LineTiles.Carry?
+    {
+        guard lineTiles != nil, canRaster(uniforms), !tuning.isOn(.trails) else {
+            settleCarried(on: commands)
+            return nil
+        }
+        var made = carried.tiles(
+            device, stride: max(Int(uniforms.tone.w), 1), of: particleCount)
+        made?.grid = grid
+        made?.field = field
+        return made
+    }
+
+    /// Notes that the tiles drew with `carry`.
+    func drewCarried(_ carry: LineTiles.Carry?) {
+        if let carry { carried.drew(carry, of: particleCount) }
+    }
+
+    /// Moves the parts of the flock still to move in the last step, and where the tiles moved
+    /// them, writes where each was, for a pass that reads either; nothing otherwise.
+    func settleCarried(on commands: MTLCommandBuffer) {
+        guard var step = carried.step, let encoder = commands.makeComputeCommandEncoder()
+        else { return }
+        encoder.setBuffer(positions, offset: 0, index: 0)
+        encoder.setBuffer(velocities, offset: 0, index: 1)
+        encoder.setBuffer(previous, offset: 0, index: 4)
+        encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
+        encoder.setTexture(grid, index: 0)
+        encoder.setTexture(field, index: 1)
+        encoder.setBytes(&step, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+        encodeCarry(encoder, moved: carried.moved)
+        encoder.endEncoding()
+        (carried.step, carried.moved) = (nil, false)
+    }
+
+    /// The pass on an encoder with the flock's buffers and the step's uniforms bound.
+    func encodeCarry(_ encoder: MTLComputeCommandEncoder, moved: Bool = false) {
+        var moved: UInt32 = moved ? 1 : 0
+        encoder.setBytes(&moved, length: 4, index: CarriedFlock.movedIndex)
+        encodePass(.carryFlock, encoder)
+    }
+}

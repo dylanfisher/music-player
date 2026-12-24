@@ -55,6 +55,7 @@ final class LineTiles {
     private let device: MTLDevice
     private let kind: Kind
     private let linePipeline: MTLComputePipelineState
+    private let carriedPipeline: MTLComputePipelineState?
     private let scanPipeline: MTLComputePipelineState
     private let rasterPipeline: MTLComputePipelineState
     private let spotsPipeline: MTLComputePipelineState?
@@ -107,6 +108,7 @@ final class LineTiles {
     /// in `FlockPipelines`. Metal compute pipeline states are immutable once created.
     struct Pipelines: @unchecked Sendable {
         let line: MTLComputePipelineState
+        let carried: MTLComputePipelineState?
         let scan: MTLComputePipelineState
         let raster: MTLComputePipelineState
         let spots: MTLComputePipelineState?
@@ -118,6 +120,7 @@ final class LineTiles {
                     function: FlockRenderer.function(name, in: library))
             }
             line = try pipeline(kind == .particles ? "tileLines" : "trailLines")
+            carried = kind == .particles ? try pipeline("tileLinesCarried") : nil
             scan = try pipeline("tileScan")
             raster = try pipeline(kind == .particles ? "tileRaster" : "trailRaster")
             spots = kind == .particles ? try pipeline("tileSpots") : nil
@@ -130,6 +133,7 @@ final class LineTiles {
     /// pipeline states are immutable once created.
     struct Accented: @unchecked Sendable {
         let line: MTLComputePipelineState
+        let carried: MTLComputePipelineState
         let raster: MTLComputePipelineState
         let spots: MTLComputePipelineState
         let around: MTLComputePipelineState
@@ -137,6 +141,8 @@ final class LineTiles {
         init(device: MTLDevice, library: MTLLibrary) throws {
             line = try device.makeComputePipelineState(
                 function: FlockRenderer.function("tileLines", in: library))
+            carried = try device.makeComputePipelineState(
+                function: FlockRenderer.function("tileLinesCarried", in: library))
             raster = try device.makeComputePipelineState(
                 function: FlockRenderer.function("tileRaster", in: library))
             spots = try device.makeComputePipelineState(
@@ -157,6 +163,7 @@ final class LineTiles {
         self.device = device
         self.kind = kind
         linePipeline = pipelines.line
+        carriedPipeline = pipelines.carried
         scanPipeline = pipelines.scan
         rasterPipeline = pipelines.raster
         spotsPipeline = pipelines.spots
@@ -264,14 +271,15 @@ final class LineTiles {
     /// it, named "bin", "scan", "again" and "raster", and for the particles "around"
     /// (`LookAround`). With `accented`, the particles' bin and raster carry the HDR accents into
     /// the scene's alpha. `turn` says which of the trails' tiles the frame takes (`TrailTurns`), 0
-    /// for all. False when the GPU couldn't make what it needs.
+    /// for all, and `carry` what the particles' lines move on their way. False when the GPU
+    /// couldn't make what it needs.
     func encode(
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
         particles: (
             positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
         ), slots: MTLBuffer, identities: MTLBuffer, count: Int, width: Int, height: Int,
         range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, turn: UInt32 = 0,
-        accented: Accented? = nil,
+        accented: Accented? = nil, carry: Carry? = nil,
         stages: Stage? = nil
     ) -> Bool {
         // `trailRaster` reads and writes every plane of every pixel: a shorter buffer is
@@ -350,13 +358,17 @@ final class LineTiles {
             range.x > 0 && count >= leastSpots && spots != nil
             && Float(bitPattern: range.y) == Self.spotRadius
         let raster = (isSpots ? spots : nil) ?? accented?.raster ?? rasterPipeline
+        let line =
+            carry == nil
+            ? accented?.line ?? linePipeline
+            : accented?.carried ?? carriedPipeline ?? linePipeline
         var kernels: [(name: String, pipeline: MTLComputePipelineState, groups: MTLSize)] = [
             (
-                "bin", accented?.line ?? linePipeline,
+                "bin", line,
                 count > 0 ? perLine : MTLSize(width: 0, height: 1, depth: 1)
             ),
             ("scan", scanPipeline, MTLSize(width: 1, height: 1, depth: 1)),
-            ("again", accented?.line ?? linePipeline, perLine),
+            ("again", line, perLine),
             ("raster", raster, tiles),
         ]
         if let aroundPipeline = accented?.around ?? aroundPipeline {
@@ -369,6 +381,18 @@ final class LineTiles {
             guard kernel.groups.width > 0 else { return }
             encoder.setComputePipelineState(kernel.pipeline)
             let threads = kernel.name == "scan" ? Self.scanThreads : Self.tileThreads
+            if ["bin", "again"].contains(kernel.name) {
+                if let carry {
+                    carry.bind(encoder, again: kernel.name == "again")
+                } else {
+                    // The trails' kernel asks which parts the step carried on: none.
+                    var whole = uniforms
+                    whole.dense.w = 0
+                    encoder.setBytes(
+                        &whole, length: MemoryLayout<FlockUniforms>.stride,
+                        index: CarriedFlock.steeredIndex)
+                }
+            }
             if kernel.name == "again" {
                 encoder.dispatchThreadgroups(
                     indirectBuffer: again, indirectBufferOffset: 0,

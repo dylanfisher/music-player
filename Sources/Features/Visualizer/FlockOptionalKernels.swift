@@ -10,6 +10,7 @@ private let logger = moduleLogger()
 enum FlockOptionalKernel: String, CaseIterable {
     case speciesField, populationField, swarmField, hitFrontEntry, hitFront
     case flashField, flashParticles, swimParticles, clearPacked, packFlock
+    case carryFlock
     case ringSpreadParticles, formVarietyParticles, outlineParticles, growParticles
     case splitParticles, cannonParticles, hardFormParticles, riftParticles
     case releaseShellParticles, lightFormations, holdLevel
@@ -18,7 +19,8 @@ enum FlockOptionalKernel: String, CaseIterable {
     case noteLocalTime, localTimeParticles
 
     /// The levers held at 0 without the kernel. None for a crash's shell, whose release throws the
-    /// whole body, and for a composition's growth, whose body keeps the bound's outline.
+    /// whole body, for a composition's growth, whose body keeps the bound's outline, and for the
+    /// parts carried on, without which the flock steps whole.
     var levers: [Tune] {
         switch self {
         case .speciesField: [.speciesLife]
@@ -30,7 +32,7 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .ringSpreadParticles: [.ringSpread]
         case .formVarietyParticles: [.formVariety]
         case .outlineParticles: [.boundOutline]
-        case .releaseShellParticles, .growParticles: []
+        case .releaseShellParticles, .growParticles, .carryFlock: []
         case .splitParticles: [.cellSplit]
         case .holdLevel: [.selfHeld, .cellSplit]
         case .cannonParticles: [.cannon]

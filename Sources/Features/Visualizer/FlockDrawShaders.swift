@@ -116,17 +116,12 @@ extension FlockShaders {
             bool drawn;
         };
 
-        static Streak streakOf(uint id, const device float4 *positions,
-                               const device float4 *velocities, const device float4 *previous,
-                               const device half4 *lights, constant FlockUniforms &u) {
+        static Streak streakOf(float4 stored, float4 velocity, float3 before, half4 light,
+                               constant FlockUniforms &u) {
             Streak out;
-            float4 stored = positions[id];
-            // Read only by the streaks along it: 32 MB a frame at 2M particles.
-            float4 velocity = 0.0;
-            if (u.draw.x < 0.5) velocity = velocities[id];
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
-            StreakScale scale = streakScale(lights[id].rgb, stored.w, head.w, u);
-            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u, scale.frames);
+            StreakScale scale = streakScale(light.rgb, stored.w, head.w, u);
+            float3 back = streakTail(stored.xyz, velocity, before, u, scale.frames);
             float4 tail = u.viewProjection * float4(back, 1.0);
             // A streak with one end behind the eye is clipped to `nearW`, so the tiles and the
             // lines agree. Clip coordinates are linear in the world's, so the same fraction
@@ -159,10 +154,10 @@ extension FlockShaders {
             }
             out.head = head;
             out.tail = tail;
-            out.color = half3(float3(tracerTint(lights[id].rgb, stored.w, u))
+            out.color = half3(float3(tracerTint(light.rgb, stored.w, u))
                               * (u.look.x * scale.light / pixelsLit(head, tail, out.still, u)));
         #if \(accentMacro)
-            out.accent = accentOf(out.color, lights[id].a, u);
+            out.accent = accentOf(out.color, light.a, u);
         #endif
             return out;
         }
@@ -177,7 +172,8 @@ extension FlockShaders {
                                     const device uint *slots [[buffer(\(ParticleSort.slotsIndex))]],
                                     uint corner [[vertex_id]]) {
             DrawPoint out;
-            Streak streak = streakOf(slots[corner >> 1], positions, velocities, previous, lights,
+            uint id = slots[corner >> 1];
+            Streak streak = streakOf(positions[id], velocities[id], previous[id].xyz, lights[id],
                                      u);
             out.position = (corner & 1u) ? streak.tail : streak.head;
             out.color = streak.color;

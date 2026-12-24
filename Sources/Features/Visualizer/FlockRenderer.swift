@@ -150,10 +150,11 @@ final class FlockRenderer {
     /// The swarm's waves, slime and species (ADR 0259), made when first wanted.
     let swarmGrid: SwarmGrid
     private(set) var packed: MTLBuffer  // `PackedFlock`'s list
+    var carried = CarriedFlock()
     var directorSeconds = 0.0  // The last frame's director's CPU time, for the journal.
     /// `atlas` as a 3D texture, which the steer pass reads with a cell's slices close in
     /// memory, where the atlas lays them a tile apart.
-    private let grid: MTLTexture
+    let grid: MTLTexture
     /// The density gradient at each cell, a 3D texture as `grid` is.
     let field: MTLTexture
     /// The curl of the flock's mean velocity, a 3D texture as `grid` is, for its self-stir.
@@ -434,7 +435,7 @@ final class FlockRenderer {
             (positions, velocities, previous, lights) = try Self.particleBuffers(device, count)
             sorter = try sorter.remade(capacity: count)
             packed = try PackedFlock.buffer(device, capacity: count)
-            (sinceSort, sortDue) = (0, false)
+            (sinceSort, sortDue, carried) = (0, false, CarriedFlock(isOff: carried.isOff))
             (capacity, particleCount) = (count, count)
             trailWeight = 0
             try seed()
@@ -593,7 +594,7 @@ final class FlockRenderer {
         // the weight that keeps the average's light the same, all of it for the first frame.
         // A step of zero draws the same flock again, and adding it to the average would only
         // grow the average's weight, so it starts the average over with this one frame.
-        encodeSlowTrails(&uniforms, dt: dt, on: commands)
+        let carry = carryInTiles(uniforms, on: commands)
         let keep =
             tuning.isOn(.trails) && dt > 0
             ? exp(-dt / flushed(tuning.float(.trailSeconds))) : 0
@@ -628,12 +629,15 @@ final class FlockRenderer {
                 identities: identities, count: particleCount, width: scene.width,
                 height: scene.height,
                 range: SIMD2(UInt32(spriteCount), spriteRadius.bitPattern),
-                accented: accented?.tiles,
+                accented: accented?.tiles, carry: carry,
                 stages: tileStages("particles", commands))
             {
                 tiled = lineTiles.scene
+                drewCarried(carry)
             }
         }
+        if tiled == nil { settleCarried(on: commands) }
+        encodeSlowTrails(&uniforms, dt: dt, on: commands)
         let drawsScene = held > 0 || tiled == nil && (spriteCount > 0 || lines)
         uniforms.raster.x = tiled == nil ? 0 : 1
         uniforms.raster.y = drawsScene ? 1 : 0
@@ -695,6 +699,7 @@ final class FlockRenderer {
         var uniforms = makeUniforms(
             features, dt: dt, headroom: 1, width: drawnSize.width, height: drawnSize.height)
         encodeStep(&uniforms, on: commands)
+        settleCarried(on: commands)
         trailWeight = 0
         slowTrailsClear = true
     }
@@ -702,6 +707,7 @@ final class FlockRenderer {
     /// Splats the particles into the grid, takes its gradient, then steers each particle by
     /// them and the orbs.
     func encodeStep(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
+        if carried.waits || !(uniforms.motion.x > 0) { settleCarried(on: commands) }
         encodeOrder(movesPrevious: !(uniforms.motion.x > 0), on: commands)
         if uniforms.motion.x > 0 {
             let parts = halfSteer.parts(particles: uniforms.grid.w, seconds: uniforms.motion.x)
@@ -778,6 +784,8 @@ final class FlockRenderer {
             let encoded = splat.encode(
                 positions: positions, velocities: velocities, identities: identities,
                 drawn: particleCount, moved: scatters == nil ? nil : capacity,
+                sample: carried.sample(
+                    stride: max(Int(uniforms.tone.w), 1), of: particleCount),
                 uniforms: &uniforms, atlas: atlas, species: kinds ? swarmGrid.speciesAtlas : nil,
                 sort: { [sorter] encoder in
                     sorter.bindSplat(

@@ -7,7 +7,7 @@ import Metal
 /// whole. A pass before the steer writes the particles' indices, the swimmers' from the front of
 /// the list and the body's from its back; the order within either changes nothing, since a
 /// particle's step reads only the grids and itself. Where a step takes a part of the
-/// flock (`HalfSteer`), the list holds that part, and the pass moves the others on.
+/// flock (`HalfSteer`), the list holds that part (`CarriedFlock` moves the others on).
 enum PackedFlock {
     static let index = 23
     /// The list's first words: the swimmers and the body's particles written so far.
@@ -84,29 +84,16 @@ enum PackedFlock {
         kernel void packFlock(device atomic_uint *counts [[buffer(\(index))]],
                               constant FlockUniforms &u [[buffer(2)]],
                               const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-                              device float4 *positions [[buffer(0)]],
-                              device float4 *velocities [[buffer(1)]],
-                              texture3d<float, access::sample> atlas [[texture(0)]],
-                              texture3d<float, access::sample> field [[texture(1)]],
-                              device float4 *previous [[buffer(4)]],
                               uint id [[thread_position_in_grid]]) {
+            // The threads run over the part's own blocks alone.
+            if (u.dense.w > 0.0) {
+                uint2 part = uint2(uint(u.dense.w)) / uint2(\(HalfSteer.laneParts)u, 1u);
+                id += (id / \(HalfSteer.block)u * (part.x - 1u) + part.y % \(HalfSteer.laneParts)u)
+                    * \(HalfSteer.block)u;
+            }
             device uint *list = reinterpret_cast<device uint *>(counts) + \(header);
             uint drawn = uint(u.grid.w);
             bool held = id < drawn;
-            // The parts that take no forces this step move on as they were going (`HalfSteer`).
-            if (held && \(HalfSteer.coasts)) {
-                held = false;
-                float4 stored = positions[id];
-                previous[id] = stored;
-                float dt = u.motion.x - u.dense.z;
-                float4 moving = velocities[id];
-                if (balancesEachStep(identities[id], u)) {
-                    moving.xyz = balanced(stored.xyz, moving.xyz, dt, atlas, field, u);
-                    velocities[id] = moving;
-                }
-                stored.xyz += moving.xyz * dt;
-                positions[id] = stored;
-            }
             bool swimmer = held && swims(identities[id], u);
             uint2 one = uint2(swimmer, held && !swimmer);
             uint2 before = uint2(simd_prefix_exclusive_sum(one.x), simd_prefix_exclusive_sum(one.y));
@@ -143,8 +130,12 @@ extension FlockRenderer {
 
     private func encodePacked(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         encoder.setBuffer(packed, offset: 0, index: PackedFlock.index)
+        // The flock's own time reads where the parts that take no forces moved to.
+        let waits = !carried.isOff && steering.dense.w > 0 && !localTime.runs(steering, direction)
+        carried.stepped(steering, waits: waits)
         guard steering.swim.x > 0 || steering.dense.w > 0 else { return }
         encodePass(.clearPacked, encoder, threads: PackedFlock.header)
-        encodePass(.packFlock, encoder)
+        encodePass(.packFlock, encoder, threads: HalfSteer.partThreads(steering))
+        if steering.dense.w > 0, !waits { encodeCarry(encoder) }
     }
 }

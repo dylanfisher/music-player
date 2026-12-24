@@ -27,6 +27,15 @@ extension FlockShaders {
             half4 color;
         };
 
+        // A line that lists nothing.
+        static TileLine noLine() {
+            TileLine line;
+            line.color = half4(0.0h);
+            line.head = float2(-1.0);
+            line.tail = float2(-1.0);
+            return line;
+        }
+
         // A line in a tile's list: its ends from the tile's corner in `endSteps`ths of a pixel, 15
         // bits a coordinate, a sprite's chunk in the bits left over, and its light. The steps
         // are the same in every tile a line crosses, so its pixels meet at their borders. No
@@ -233,19 +242,13 @@ extension FlockShaders {
         // A sprite's capsule as `spriteVertex` draws it, `radius` pixels round its streak: its
         // ends in pixels from the scene's top left, its light at the center already divided
         // by the falloff's integral. No light for one behind the eye, dark or off the scene.
-        static TileLine spriteLine(uint id, const device float4 *positions,
-                                   const device float4 *velocities,
-                                   const device float4 *previous, const device half4 *lights,
+        static TileLine spriteLine(float4 stored, float4 velocity, float3 before, half4 light,
                                    float radius, constant FlockUniforms &u) {
-            TileLine line;
-            line.color = half4(0.0h);
-            line.head = float2(-1.0);
-            line.tail = float2(-1.0);
-            float4 stored = positions[id];
-            float3 back = streakTail(stored.xyz, velocities[id], previous[id].xyz, u);
+            TileLine line = noLine();
+            float3 back = streakTail(stored.xyz, velocity, before, u);
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
-            if (head.w < nearW || tail.w < nearW || all(lights[id].rgb == 0.0h)) return line;
+            if (head.w < nearW || tail.w < nearW || all(light.rgb == 0.0h)) return line;
             float2 headPixel = (head.xy / head.w * 0.5 + 0.5) * u.view.xy;
             float2 tailPixel = (tail.xy / tail.w * 0.5 + 0.5) * u.view.xy;
             float2 span = headPixel - tailPixel;
@@ -257,12 +260,32 @@ extension FlockShaders {
             float2 hi = max(headPixel, tailPixel) + radius;
             if (hi.x < 0.0 || hi.y < 0.0 || lo.x > u.view.x || lo.y > u.view.y) return line;
             float area = streak * 16.0 * radius / 15.0 + 1.0471976 * radius * radius;
-            line.color = half4(half3(float3(lights[id].rgb) * (u.look.x / area)),
-                               spriteAlpha + half(accentShare(lights[id].a, u)));
+            line.color = half4(half3(float3(light.rgb) * (u.look.x / area)),
+                               spriteAlpha + half(accentShare(light.a, u)));
             // The quad's clip space has y up; the scene's rows run down.
             line.head = float2(headPixel.x, u.view.y - headPixel.y);
             line.tail = float2(tailPixel.x, u.view.y - tailPixel.y);
             return line;
+        }
+
+        // A particle's line into `line`, a `sprite`'s capsule or its streak; false for none.
+        static bool particleLine(thread TileLine &line, float4 stored, float4 velocity,
+                                 float3 before, half4 light, bool sprite, uint2 range,
+                                 constant FlockUniforms &u) {
+            if (sprite) {
+                line = spriteLine(stored, velocity, before, light, as_type<float>(range.y), u);
+                return isSprite(line);
+            }
+            Streak streak = streakOf(stored, velocity, before, light, u);
+            if (!streak.drawn || all(streak.color == 0.0h)) return false;
+            line.head = stepped(scenePixel(streak.head, u));
+            line.tail = streak.still ? line.head : stepped(scenePixel(streak.tail, u));
+            // A short line that passes no pixel's center lights its head's pixel, as the
+            // hardware's does.
+            int2 passed = centersPassed(line);
+            if (passed.y < passed.x) line.tail = line.head;
+            line.color = half4(streak.color, half(1.0 + accentShare(light.a, u)));
+            return true;
         }
 
         // Works out each particle's line, as `drawVertex` draws it, and lists it in every tile it
@@ -287,34 +310,21 @@ extension FlockShaders {
                               uint index [[thread_position_in_grid]],
                               ushort lane [[thread_index_in_simdgroup]]) {
             uint id = index;
-            TileLine line;
-            line.color = half4(0.0h);
-            line.head = float2(-1.0);
-            line.tail = float2(-1.0);
+            TileLine line = noLine();
             bool drawn = false;
-            bool sprite = index < lineCount && range.x != 0u && identities[id] < range.x;
-            if (sprite) {
-                line = spriteLine(id, positions, velocities, previous, lights,
-                                  as_type<float>(range.y), u);
-                drawn = isSprite(line);
-            } else if (index < lineCount) {
-                Streak streak = streakOf(id, positions, velocities, previous, lights, u);
-                if (streak.drawn && any(streak.color != 0.0h)) {
-                    line.head = stepped(scenePixel(streak.head, u));
-                    line.tail = streak.still ? line.head : stepped(scenePixel(streak.tail, u));
-                    // A short line that passes no pixel's center lights its head's pixel, as
-                    // the hardware's does.
-                    int2 passed = centersPassed(line);
-                    if (passed.y < passed.x) line.tail = line.head;
-                    line.color = half4(streak.color, half(1.0 + accentShare(lights[id].a, u)));
-                    drawn = true;
-                }
+            if (index < lineCount) {
+                bool sprite = range.x != 0u && identities[id] < range.x;
+                // Read only by the streaks along it: 32 MB a frame at 2M particles.
+                float4 velocity = 0.0;
+                if (sprite || u.draw.x < 0.5) velocity = velocities[id];
+                drawn = particleLine(line, positions[id], velocity, previous[id].xyz, lights[id],
+                                     sprite, range, u);
             }
             placeLine(line, drawn, linePad(line, range), lane, counts, starts, list, spilled,
                       tileCount, spillRoom, 0u, u);
         }
 
-        // A slow trail's segment, as `trailVertex` draws it, from where the particle was last
+        \(CarriedFlock.tiles)// A slow trail's segment, as `trailVertex` draws it, from where the particle was last
         // frame, or over the seconds `u.dense.z` before it too as it was going, no longer than
         // a streak: `trailLight`'s light spread over the pixels it passes, or on its head's
         // pixel, as a still line, when it passes none. `range` is the trailing
@@ -336,17 +346,16 @@ extension FlockShaders {
                                constant uint &lineCount [[buffer(13)]],
                                constant uint &turn [[buffer(\(LineTiles.turnIndex))]],
                                const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
+                               constant FlockUniforms &steered [[buffer(\(CarriedFlock.steeredIndex))]],
                                uint index [[thread_position_in_grid]],
                                ushort lane [[thread_index_in_simdgroup]]) {
             uint id = index;
             uint drawn = uint(u.grid.w);
-            TileLine line;
-            line.color = half4(0.0h);
-            line.head = float2(-1.0);
-            line.tail = float2(-1.0);
+            TileLine line = noLine();
             if (index < lineCount && (identities[id] + drawn - range.x) % drawn < range.y) {
                 float4 stored = positions[id];
-                float speed = length(velocities[id].xyz);
+                float3 moving = velocities[id].xyz;
+                float speed = length(moving);
                 float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
                     * exp2(-u.trail.z * fract(stored.w * 6151.0))
                     // Out as a field form comes in (ADR 0276): drawn for slow particles, the trails
@@ -354,7 +363,9 @@ extension FlockShaders {
                     * (1.0 - saturate(5.0 * u.organicD.w));
                 float4 head = u.viewProjection * float4(stored.xyz, 1.0);
                 float earlier = u.dense.z / max(u.motion.x - u.dense.z, 1e-6);
-                float3 from = previous[id].xyz;
+                float3 from = partCoasts(id, steered)
+                    ? stored.xyz - moving * (steered.motion.x - steered.dense.z)
+                    : previous[id].xyz;
                 from -= earlier * (stored.xyz - from);
                 float4 tail = u.viewProjection * float4(from, 1.0);
                 if (weight > 1e-3 && head.w > 0.0 && tail.w > 0.0) {

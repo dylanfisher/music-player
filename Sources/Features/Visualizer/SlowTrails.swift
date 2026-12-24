@@ -117,6 +117,7 @@ extension FlockRenderer {
             }
         }
         trailRaster = nil
+        settleCarried(on: commands)
         if slowTrails?.width != scene.width || slowTrails?.height != scene.height {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: Self.pixelFormat, width: scene.width, height: scene.height,
@@ -177,7 +178,7 @@ extension FlockRenderer {
             particles: (positions, velocities, previous, lights), slots: slots,
             identities: identities,
             count: count > 0 ? particleCount : 0, width: scene.width, height: scene.height,
-            range: range, trails: trailRaster, turn: turn,
+            range: range, trails: trailRaster, turn: turn, carry: carried.drawn(),
             stages: tileStages("slow trails", commands))
         // A trail the tiles couldn't add to would freeze, stale, in the last pass.
         if encoded { uniforms.raster.w = trailTiles.skipsBare ? 2 + Float(turn) : 1 }

@@ -4,7 +4,8 @@ import simd
 /// The flock's forces at about 30 steps a second, whatever the display's rate (ADR 0536, ADR
 /// 0558). A big flock's steer and the passes after it take most of the frame, and the forces
 /// change little from one frame to the next. So the flock takes turns: each step steers one part of
-/// it, with the seconds of every part's step, and moves the others on at the velocity they have.
+/// it, with the seconds of every part's step, and moves the others on at the velocity they have
+/// (`CarriedFlock`).
 /// Every particle still moves each step. The parts are blocks of particles in the sort's order,
 /// four at 120 Hz and two at 60. Only a flock of `least` or more takes it; a smaller one steps
 /// whole.
@@ -120,6 +121,13 @@ struct HalfSteer {
         u.dense.w > 0 ? 1 / Float(Int(u.dense.w) / laneParts) : 1
     }
 
+    /// The threads that cover the part a step of `u` steers: whole blocks.
+    static func partThreads(_ u: FlockUniforms) -> Int {
+        guard u.dense.w > 0 else { return Int(u.grid.w) }
+        let turn = Int(u.dense.w) / laneParts * block
+        return (Int(u.grid.w) + turn - 1) / turn * block
+    }
+
     /// Whether particle `id` moves on with no forces this step, for the shaders.
     static let coasts = """
         (u.dense.w > 0.0 && id / \(block)u % (uint(u.dense.w) / \(laneParts)u) \
@@ -137,6 +145,7 @@ extension FlockRenderer {
         if let part = joined,
             steerKernel != nil || pipelines.optional[.packFlock] == nil
                 || pipelines.optional[.clearPacked] == nil
+                || pipelines.optional[.carryFlock] == nil
                 || !pipelines.leanSteer(for: part).isPacked
         {
             joined = nil

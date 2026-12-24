@@ -72,11 +72,13 @@ final class GridSplat {
     /// Encodes the splat of the first `drawn` identities of the particles, by `uniforms`, into
     /// `atlas`, and with `species` their weights into it, on `commands`, with `sort` binding
     /// the sort the splat makes on its way (`ParticleSort.bindSplat`), of `moved` particles, all
-    /// the buffers hold, or nil where it sorts none. Gives whether it was encoded.
+    /// the buffers hold, or nil where it sorts none. With `sample`, it reads the splat's sample
+    /// there, as `CarriedFlock` laid it out. Gives whether it was encoded.
     @discardableResult
     func encode(
         positions: MTLBuffer, velocities: MTLBuffer, identities: MTLBuffer, drawn: Int,
-        moved: Int?, uniforms: inout FlockUniforms, atlas: MTLTexture, species: MTLTexture?,
+        moved: Int?, sample: MTLBuffer? = nil, uniforms: inout FlockUniforms, atlas: MTLTexture,
+        species: MTLTexture?,
         sort: (MTLComputeCommandEncoder) -> Void, on commands: MTLCommandBuffer
     ) -> Bool {
         guard let blit = commands.makeBlitCommandEncoder() else { return false }
@@ -85,13 +87,14 @@ final class GridSplat {
         blit.endEncoding()
         guard let encoder = commands.makeComputeCommandEncoder() else { return false }
         sort(encoder)
-        var kinds: UInt32 = species == nil ? 0 : 1
+        var kinds: UInt32 = (species == nil ? 0 : 1) + (sample == nil ? 0 : 2)
         encoder.setBuffer(positions, offset: 0, index: 0)
         encoder.setBuffer(velocities, offset: 0, index: 1)
         encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
         encoder.setBytes(&kinds, length: MemoryLayout<UInt32>.size, index: 3)
         encoder.setBuffer(identities, offset: 0, index: 4)
         encoder.setBuffer(sums, offset: 0, index: 5)
+        encoder.setBuffer(sample ?? sums, offset: 0, index: CarriedFlock.splatIndex)
         encoder.setBuffer(finite.lost, offset: 0, index: FiniteFlock.index)
         encoder.setTexture(atlas, index: 0)
         encoder.setTexture(species ?? atlas, index: 1)
@@ -123,14 +126,15 @@ extension GridSplat {
 
         // Each particle of the sample, every u.tone.w-th drawn as they lie, adds its velocity
         // times its weight and its weight to the sums of its cell's atlas pixel, and with
-        // `kinds` its species' one-hot weight and its weight, as whole numbers of
+        // `kinds` & 1 its species' one-hot weight and its weight, as whole numbers of
         // 1/splatScale, each rounded alone, so they sum the same in any order. A particle
         // outside the grid adds nothing. Each run of a SIMD group's particles in the same cell,
         // as the sort lays them, adds up first, so the run's last takes the one atomic a value;
         // sorted, the sample is as even over the cells as it can be, and only its threads run
         // (ADR 0564). On a sort's step each thread also fills its place of the sort with the
         // particle the ranks give it (`ParticleSort.bindSplat`), the steer then reading them
-        // sorted, and with `sizes.w` 2 writes its slot.
+        // sorted, and with `sizes.w` 2 writes its slot. With `kinds` & 2 the sample is read from
+        // `sample`.
         kernel void splatAdd(const device float4 *positions [[buffer(0)]],
                              const device float4 *velocities [[buffer(1)]],
                              constant FlockUniforms &u [[buffer(2)]],
@@ -148,6 +152,8 @@ extension GridSplat {
                              device uint *toIdentities [[buffer(\(ParticleSort.spareIdentitiesIndex))]],
                              const device uint *sources [[buffer(\(ParticleSort.sourcesIndex))]],
                              device atomic_uint *lost [[buffer(\(FiniteFlock.index))]],
+                             const device SampledParticle *sample
+                                 [[buffer(\(CarriedFlock.splatIndex))]],
                              uint id [[thread_position_in_grid]],
                              ushort lane [[thread_index_in_simdgroup]],
                              ushort width [[threads_per_simdgroup]]) {
@@ -160,12 +166,22 @@ extension GridSplat {
             if (sizes.w != 0u && id < uint(u.grid.w) && notFinite(positions[id].xyz)) {
                 noteLost(lost, uint(u.grid.w));
             }
+            uint place = id;
             id *= uint(u.tone.w);
             uint pixel = splatEmpty;
             int4 add = int4(0);
             int4 species = int4(0);
             if (id < uint(u.grid.w)) {
-                float4 stored = positions[id];
+                float4 stored;
+                float3 velocity;
+                if ((kinds & 2u) != 0u) {
+                    SampledParticle taken = sample[place];
+                    stored = float4(taken.place, taken.number);
+                    velocity = float3(taken.v);
+                } else {
+                    stored = positions[id];
+                    velocity = velocities[id].xyz;
+                }
                 if (sizes.w == 0u && notFinite(stored.xyz)) noteLost(lost, uint(u.grid.w));
                 float3 cell = round(densityCellOf(stored.xyz, u));
                 if (all(cell >= 0.0) && all(cell <= u.grid.x - 1.0)) {
@@ -173,8 +189,8 @@ extension GridSplat {
                     pixel = uint(at.y) * uint(u.grid.x * u.grid.y) + uint(at.x);
                 }
                 if (pixel != splatEmpty) {
-                    add = int4(rint(float4(velocities[id].xyz, 1.0) * u.bounds.z * splatScale));
-                    if (kinds != 0u) {
+                    add = int4(rint(float4(velocity, 1.0) * u.bounds.z * splatScale));
+                    if ((kinds & 1u) != 0u) {
                         uint kind = speciesOf(stored.w, u);
                         int weight = int(rint(u.bounds.z * splatScale));
                         species = int4(kind == 0u ? weight : 0, kind == 1u ? weight : 0,
@@ -189,7 +205,7 @@ extension GridSplat {
                 int4 more = simd_shuffle_up(add, reach);
                 bool same = lane >= reach && simd_shuffle_up(run, reach) == run;
                 if (same) add += more;
-                if (kinds != 0u) {
+                if ((kinds & 1u) != 0u) {
                     int4 moreSpecies = simd_shuffle_up(species, reach);
                     if (same) species += moreSpecies;
                 }
@@ -217,7 +233,7 @@ extension GridSplat {
                                uint2 at [[thread_position_in_grid]]) {
             uint pixel = at.y * atlas.get_width() + at.x;
             atlas.write(half4(float4(sums[pixel]) * (1.0 / splatScale)), at);
-            if (kinds != 0u) {
+            if ((kinds & 1u) != 0u) {
                 species.write(half4(float4(sums[splatCells + pixel]) * (1.0 / splatScale)), at);
             }
         }

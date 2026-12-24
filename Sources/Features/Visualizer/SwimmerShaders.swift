@@ -180,4 +180,5 @@ extension FreeFilaments {
     static let withSwimmers =
         source + FiniteFlock.source + SwimmerFeel.source + SwimmerJoin.source + SwimmerShape.source
         + SwimmerMusicShaders.source + SwimmerShaders.source + PackedFlock.source
+        + CarriedFlock.source
 }
