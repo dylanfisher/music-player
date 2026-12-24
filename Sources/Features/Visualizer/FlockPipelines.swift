@@ -512,20 +512,27 @@ final class FlockPipelines: @unchecked Sendable {
     /// idle in `u` (ADR 0505) once that one is ready, and with it until then or if it failed.
     /// It is compiled the first time a frame asks, and only once every kernel of `steers` is
     /// done, so it holds none of those up. `isPacked` is whether it steps `PackedFlock`'s list
-    /// of the body, which it does while any swim or the flock steps in parts, or the whole flock.
+    /// of the body, which it does where `PackedFlock.runs`, or the whole flock.
     func leanSteer(for u: FlockUniforms) -> (kernel: MTLComputePipelineState, isPacked: Bool) {
         guard steers.isSettled, let whole = steer(for: u) else {
             return (steerOrPlain(for: u), false)
         }
         var idle = SteerIdle(u)
-        let isPacked = u.swim.x > 0 || u.dense.w > 0
+        let isPacked = PackedFlock.runs(u)
         if isPacked { idle.insert(.packed) }
         guard !idle.isEmpty else { return (whole, false) }
         let kernel = Self.kernel(for: u)
         if let lean = leanSteers.pipeline(kernel, idle) { return (lean, isPacked) }
         // Over the list with all its code, rather than over the whole flock.
         if isPacked, let packed = leanSteers.pipeline(kernel, .packed) { return (packed, true) }
+        // The whole flock's kernel would step what is out in the larger world a second time.
+        if FlockRenderer.hasWorld(u), let plain = plainPacked { return (plain, true) }
         return (whole, false)
+    }
+
+    /// The plain kernel over the list, nil until it is ready: the larger world opens with it.
+    var plainPacked: MTLComputePipelineState? {
+        steers.isSettled ? leanSteers.pipeline(SteerKernel(.plain), .packed) : nil
     }
 
     /// `steer(for:)`'s kernel, or while it compiles the plain one, with which the frame steps

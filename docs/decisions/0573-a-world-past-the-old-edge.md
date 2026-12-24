@@ -27,15 +27,15 @@ to the first's 64, over 4 times its reach.
 - **The coarse grid is summed a part at a time.** Each step adds the part of the flock it steps
   (ADR 0558), and older sums fade over 0.2 s. A particle counts in one of the cells round it, drawn
   by its nearness: counted in its own, the flocks took straight edges.
-- **The other passes leave these particles out** of the list of the flock, and of the passes after
-  the steer by a function constant. An `if` on a uniform there, though never taken, changed hard
-  music's last bits at lever 0.
+- **The other passes leave these particles out.** A step with the world open always runs over the
+  list of the flock, which doesn't hold them, and the passes after the steer skip them by a function
+  constant. An `if` on a uniform, though never taken, changed the last bits at lever 0 in both.
 
 At 2M, 3456x2234, on the M1 Max at 120 Hz the two kernels take 0.06 ms on hard music and none on
 calm. Two runs each, the frame's mean went from 3.67 and 3.60 to 3.70 and 3.72 ms on hard music and
 from 3.25 and 3.26 to 3.29 and 3.34 on calm; the p95 stayed near 4.4 on hard and went from 3.6 and
-3.7 to 3.9 and 4.1 on calm, which no pass of this explains. Over three minutes of hits the body kept at least 1.89M of 2M, but where a look
-itself reached past 1.2 radii.
+3.7 to 3.9 and 4.1 on calm, which no pass of this explains. Over three minutes of hits
+the body kept at least 1.89M of 2M, but where a look itself reached past 1.2 radii.
 
 ## Alternatives considered
 

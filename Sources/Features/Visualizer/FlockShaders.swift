@@ -606,8 +606,6 @@ enum FlockShaders {
             // A swimmer steps under the paused flock's balance alone, in `swimParticles` after
             // this (ADR 0433); the packed list holds none.
             if (!steerPacked && u.swim.x > 0.0 && swims(identity, u)) return;
-            if (!steerPacked && u.world.x > 0.0
-                && worldTakes(identity, positions, velocities, lights, id, u)) return; // ADR 0573
 
             // Under the mirror, a share of the particles that grows with its weight steer as
             // their image in the folded part would, so the halves become each other's image.

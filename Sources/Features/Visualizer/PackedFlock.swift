@@ -35,6 +35,12 @@ enum PackedFlock {
         threads(share: share * HalfSteer.share(u), of: Int(u.grid.w))
     }
 
+    /// Whether a step of `u` runs over the list: any swim, the flock steps in parts, or some are out
+    /// in the larger world (ADR 0573), whom only the list leaves out of the steer.
+    static func runs(_ u: FlockUniforms) -> Bool {
+        u.swim.x > 0 || u.dense.w > 0 || FlockRenderer.hasWorld(u)
+    }
+
     static let source = """
         kernel void clearPacked(device uint *packed [[buffer(\(index))]],
                                 uint id [[thread_position_in_grid]]) {
@@ -145,7 +151,7 @@ extension FlockRenderer {
         // The flock's own time reads where the parts that take no forces moved to.
         let waits = !carried.isOff && steering.dense.w > 0 && !localTime.runs(steering, direction)
         carried.stepped(steering, waits: waits)
-        guard steering.swim.x > 0 || steering.dense.w > 0 else { return }
+        guard PackedFlock.runs(steering) else { return }
         encodePass(.clearPacked, encoder, threads: PackedFlock.header)
         encodePass(.packFlock, encoder, threads: HalfSteer.partThreads(steering))
         if steering.dense.w > 0, !waits { encodeCarry(encoder) }

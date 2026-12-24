@@ -325,12 +325,14 @@ extension FlockRenderer {
     /// Whether a step of the uniforms `u` has a world past the old edge.
     static func hasWorld(_ u: FlockUniforms) -> Bool { u.world.x > 0 }
 
-    /// The world's lane from the direction, none with the director off, or without its kernels or
-    /// its grid: x its weight, y the share that may be out now, zw unused.
+    /// The world's lane from the direction, none with the director off, or without its kernels, the
+    /// list's or its grid, or with the steer's kernel held to one over the whole flock: x its
+    /// weight, y the share that may be out now, zw unused.
     func encodeWorldLane(_ uniforms: inout FlockUniforms) {
         guard let world = direction?.largerWorld, world.weight > 0,
             pipelines.optional[.worldSettle] != nil, pipelines.optional[.worldParticles] != nil,
-            largerWorld.make()
+            pipelines.optional[.packFlock] != nil, pipelines.optional[.clearPacked] != nil,
+            steerKernel == nil, pipelines.plainPacked != nil, largerWorld.make()
         else { return largerWorld.rest() }
         uniforms.world = SIMD4(world.weight, world.share, 0, 0)
     }
