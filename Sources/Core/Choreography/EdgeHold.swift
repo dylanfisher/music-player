@@ -107,7 +107,7 @@ extension Director {
             lever: base.float(.edgeHold), beat: clock.beatSeconds, dt: dt)
         edgeHold.apply(
             to: &direction.body,
-            entrance: entranceAnswer.kit.edge * base.float(.entranceAnswer))
+            entrance: max(entranceAnswer.kit.edge * base.float(.entranceAnswer), loud.edge))
         direction.edgeHold = edgeHold.share * base.float(.edgeHold)
     }
 }

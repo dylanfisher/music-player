@@ -287,8 +287,9 @@ import Testing
         // Drops Act on Look's (ADR 0543), Bass Notes' (ADR 0542), Wait for
         // the Turn's (ADR 0545), Momentum's (ADR 0546), Catch and Release's (ADR 0547), Settle
         // in Quiet's (ADR 0548), Swell Stirring's and Wobble Rocking's (ADR 0550) Shape
-        // Memory's (ADR 0551) and Strands Follow a Line's (ADR 0554).
-        #expect(moved.count == 78 + ParameterOrchestrator.specs.count)
+        // Memory's (ADR 0551) Strands Follow a Line's (ADR 0554) and Loud
+        // Takes the Picture's (ADR 0556).
+        #expect(moved.count == 79 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -357,7 +358,7 @@ import Testing
                 && tune != .ikebana && tune != .chainDetonation
                 && tune != .dropActs && tune != .bassNotes
                 && tune != .turnHold && tune != .fierceParts && tune != .dropVerbs
-                && tune != .momentum
+                && tune != .momentum && tune != .loudLead
                 && tune != .catchRelease && tune != .quietRest
                 && tune != .swellStir && tune != .wobbleRock
                 && tune != .shapeMemory

@@ -20,6 +20,7 @@ import Testing
             .swimmerMusic, .riftPunch, .cellSplit, .cannon, .hardForms, .filamentTear,
             .ikebana, .bassNotes, .momentum, .catchRelease,
             .quietRest, .lineStrands, .swellStir, .wobbleRock, .shapeMemory,
+            .loudLead,
         ] {
             made.tuning[lever] = 0
         }

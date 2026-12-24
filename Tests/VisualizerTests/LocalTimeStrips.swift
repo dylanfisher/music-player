@@ -13,7 +13,8 @@ import simd
 /// its own camera. `_MAP=<a song map's plist>` plays a stand-in for that track's sound made from
 /// its map, else generated hard music. `_AT=<start>:<seconds>;...` names passages, `_EVERY` the
 /// seconds between stills and `_FPS` the rate. `_CATCH=<seconds>` holds a drawn region for that
-/// long a second into each passage. `_LEVERS` sets both levers. Each still says how fast the
+/// long a second into each passage. `_LEVERS` sets both levers, or those `_TUNES` names, as
+/// `loudLead` (ADR 0556). Each still says how fast the
 /// flock goes, as the median and the 95th percentile of its particles' speeds, in body radii a
 /// second. Measures only.
 @Suite(
@@ -25,6 +26,9 @@ struct LocalTimeStrips {
     static let fps = value("FPS").flatMap(Double.init) ?? 60
     static let every = value("EVERY").flatMap(Double.init) ?? 0.1
     static let levers = (value("LEVERS") ?? "1").split(separator: ",").compactMap { Double($0) }
+    static let tunes = (value("TUNES") ?? "catchRelease,quietRest").split(separator: ",").map {
+        Tune(rawValue: String($0))!
+    }
     static let passages = (value("AT") ?? "9:3").split(separator: ";").compactMap {
         let parts = $0.split(separator: ":").compactMap { Double($0) }
         return parts.count == 2 ? (at: parts[0], seconds: parts[1]) : nil
@@ -32,13 +36,25 @@ struct LocalTimeStrips {
     static let (width, height) = (1280, 720)
 
     /// A stand-in for the sound of `map`'s track at `seconds`: its level and low band, with a kick
-    /// on each beat and a snare on every other where it has a grid and lows.
+    /// on each beat and a snare on every other where it has a grid and lows, or, where its drums
+    /// stand alone, a tom or an unnamed hit on each half beat.
     static func music(_ map: SongMap, _ seconds: Double) -> LiveFeatures {
         let frame = map.frame(at: seconds)
         var bands = SIMD16<Float>(repeating: 0.8 * frame.level)
         for band in Orbs.lowBands { bands[band] = frame.low }
         var features = LiveFeatures(
             bands: bands, level: frame.level, onsets: .zero, isTapped: true)
+        let kit = map.layers?.drums?.strength(at: seconds) ?? 0
+        if kit - (map.layers?.bass?.strength(at: seconds) ?? 0) > 0.1 {
+            let half = (map.beat.beatSeconds ?? 0.5) / 2
+            let since = Float(seconds.truncatingRemainder(dividingBy: half))
+            features.onsets = SIMD3(0, exp(-since / 0.08), 0.6 * exp(-since / 0.05))
+            if since < Float(1 / fps), (map.deep?.tomClap?.value(at: seconds) ?? 0) > 0 {
+                features.drums.tom = 0.8
+                features.drums.tomStep = Int(seconds / half) % 3 == 0 ? 3 : -2
+            }
+            return features
+        }
         guard frame.low > 0.35, let grid = map.beat.grid(at: seconds) else { return features }
         let at = (seconds - grid.seconds(ofBeat: 0)) / grid.beatSeconds
         let since = Float((at - at.rounded(.down)) * grid.beatSeconds)
@@ -64,7 +80,7 @@ struct LocalTimeStrips {
             URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent
         }
         var tuning = TuningValues()
-        (tuning[.catchRelease], tuning[.quietRest]) = (lever, lever)
+        for tune in Self.tunes { tuning[tune] = lever }
         if let body = Self.value("BODY") {
             tuning[.formation] = Double(
                 try #require(Formation.allCases.firstIndex { $0.rawValue == body }))
@@ -121,10 +137,12 @@ struct LocalTimeStrips {
                     (
                         image,
                         String(
-                            format: "%.2f s i %.2f rest %.2f catch %.2f speed %.2f/%.2f light %.2f",
+                            format:
+                                "%.2f s i %.2f rest %.2f catch %.2f act %.2f speed %.2f/%.2f light %.2f",
                             seconds, map?.frame(at: seconds).intensity ?? 0,
                             direction?.resting.amount ?? 0, direction?.catching.amount ?? 0,
-                            speeds.middle, speeds.fast, made.direction?.light ?? 0)
+                            direction?.dropAct.amount ?? 0, speeds.middle, speeds.fast,
+                            made.direction?.light ?? 0)
                     ))
             }, onStep: { stepped, _ in frame = stepped + 1 })
         for (index, stills) in sheets {
@@ -154,16 +172,24 @@ struct LocalTimeStrips {
         made.halfSteer.tick = Float(1 / Self.fps)
         for held in [
             Tune.macroEvents, .directorComet, .cannon, .chainDetonation, .bassNotes, .catchRelease,
-            .quietRest,
+            .quietRest, .dropActs, .loudLead, .momentum, .unseenSpheres,
         ] { made.tuning[held] = 0 }
         var (caught, rest) = (CatchRelease.Frame(), QuietRest.Frame())
         (caught.amount, caught.movers, caught.least) = (1, 0.2, 0.05)
         (rest.amount, rest.movers, rest.least) = (0.7, 0.1, 0.1)
+        // `_COST=act` times the pass a drop's act and a loud part's hits run in instead.
+        let act = Self.value("COST") == "act"
+        var push = DropActs.Frame()
+        (push.amount, push.before, push.act, push.seed) = (0.6, 0.6, .push, 9)
         var times: [Bool: [Double]] = [:]
         let second = Int(Self.fps)
         for index in 0..<(24 * second) {
             let isOn = index / second % 2 == 1
-            made.directing = { [caught, rest] in
+            made.directing = { [caught, rest, push] in
+                guard !act else {
+                    $0.dropAct = isOn ? push : DropActs.Frame()
+                    return
+                }
                 $0.catching = isOn ? caught : CatchRelease.Frame()
                 $0.resting = isOn ? rest : QuietRest.Frame()
             }
@@ -174,13 +200,14 @@ struct LocalTimeStrips {
             commands.commit()
             await commands.completed()
             guard index >= 4 * second else { continue }
-            let runs = made.passesAfterSteer(try #require(made.lastStep)).contains(.localTime)
+            let runs = made.passesAfterSteer(try #require(made.lastStep)).contains(
+                act ? .dropAct : .localTime)
             times[runs, default: []].append((commands.gpuEndTime - commands.gpuStartTime) * 1000)
         }
         for (runs, all) in times {
             let sorted = all.sorted()
             print(
-                "local time cost at \(second) Hz, runs \(runs): \(all.count) steps, mean "
+                "\(act ? "act" : "local time") cost at \(second) Hz, runs \(runs): \(all.count) steps, mean "
                     + "\(all.reduce(0, +) / Double(all.count)) ms, median "
                     + "\(sorted[all.count / 2]), p95 \(sorted[all.count * 95 / 100]), worst "
                     + "\(sorted[all.count - 1]) at step \(all.firstIndex(of: sorted[all.count - 1])!), next "

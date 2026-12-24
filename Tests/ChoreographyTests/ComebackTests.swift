@@ -71,6 +71,8 @@ import Testing
         // Nor strands that follow a line and looks that assemble (ADR 0553, 0554); the
         // hash is with Long Blend at 0 and with a section's turn answered (ADR 0553).
         (base[.lineStrands], base[.lookBlend]) = (0, 0)
+        // Nor what it does with the picture (ADR 0556).
+        base[.loudLead] = 0
         var director = Director()
         director.startTrack(nil, seed: 3)
         director.useMap(map)

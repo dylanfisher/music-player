@@ -174,6 +174,7 @@ extension Director {
         stepShapeMemory(&direction, base, dt)
         stepEchoes(&direction)
         stepTracerShowing(&direction, base, dt)
+        stepLoudLead(&direction, features, at: position, base, dt)
         stepLocalTime(&direction, features, at: position, base, dt)
     }
 }

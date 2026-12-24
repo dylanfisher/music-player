@@ -161,6 +161,8 @@ package struct SongPlan {
     /// Where it is loud and its intensity reads quiet, and the lever that counts by.
     let fierce: FierceParts
     var fierceLever: Float = 0
+    /// Where a loud part is led by its drums, or strains with none (`LoudLead`).
+    let loudLeads: LoudLeads
     /// The deep map's phrases, where its bars are sure, one for each span on a track of spans;
     /// empty where the director counts its own (`phrases(at:)`).
     let everyPhrases: [Phrases]
@@ -263,6 +265,7 @@ package struct SongPlan {
             })
         range = map.mixRange
         usualDrums = PartReading.usualDrums(in: map)
+        loudLeads = LoudLeads(map: map, fierce: fierce, usualDrums: usualDrums)
         usualBass =
             map.layers?.bass.map { PartReading.usual($0, over: map.durationSeconds) } ?? 0
         let bar = beat.barSeconds

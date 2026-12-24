@@ -159,7 +159,13 @@ extension Director {
             if resting.frame != .init() { resting = QuietRest() }
             return
         }
-        let mapped = position.flatMap { plan?.map.frame(at: $0).intensity }
+        // A loud part that reads quiet is no rest (ADR 0555).
+        let mapped = position.flatMap { at in
+            plan.map { plan in
+                let heard = plan.map.frame(at: at).intensity
+                return heard + plan.fierce.lift(at: at, lever: plan.fierceLever) * (1 - heard)
+            }
+        }
         resting.step(
             QuietRest.Moment(
                 loud: mapped ?? intensity.fast, isMapped: mapped != nil,

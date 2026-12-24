@@ -198,6 +198,10 @@ extension Tune {
         case .shapeMemory:
             "How deep a dent, a tear or a loose piece a hit may leave in the shape. Each heals at its own "
                 + "pace, and a later hit may deepen or close it; often one leaves nothing. 0 for none."
+        case .loudLead:
+            "How far a loud part's own drums take the picture: the flock stands still between hits, a "
+                + "kick throws it, a snare cuts across it and each tom hits a side of its own. A loud "
+                + "part with no drums, as a fast guitar's, strains and shears it. 0 for none."
         case .turnHold:
             "On a track with no beat whose swells keep to a steady four-bar cycle, how likely a big "
                 + "answer off the turn is to stay small and leave its force for the one on it, the flock "

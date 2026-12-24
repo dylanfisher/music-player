@@ -217,6 +217,8 @@ package struct Direction: Equatable {
     package var shapeMemory = ShapeMemoryFrame()
     /// How far the flock waits for its cycle's turn now (ADR 0545), at Wait for the Turn over 0.
     var turnWait: Float = 0
+    /// How far a loud part's drums or its strain take the picture now (ADR 0556), times its lever.
+    var loudLead: Float = 0
     /// The lumps of the body the bass's notes move now (ADR 0542), none at Bass Notes 0.
     package var bassNotes = BassNotes.Frame()
     /// The region of the flock caught now (ADR 0547), none at Catch and Release 0, and how far
@@ -395,6 +397,7 @@ package struct Direction: Equatable {
         case .chainDetonation: detonation.amount
         case .dropActs: dropAct.amount
         case .turnHold: turnWait
+        case .loudLead: loudLead
         case .momentum: abs(momentum.spin) / Momentum.most
         case .swellStir: swellSound.stir
         case .wobbleRock: swellSound.rock

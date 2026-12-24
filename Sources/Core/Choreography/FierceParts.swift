@@ -19,15 +19,20 @@ struct FierceParts {
     /// they count for less.
     static let most: Float = 0.6
     static let counts: Float = 0.15
+    /// The intensity under which a loud moment is only ringing out, from not fierce at all.
+    static let rings: ClosedRange<Float> = 0.01...0.08
     static let commonShare: Float = 0.2
     static let smoothFrames = 10
 
+    /// 1 for a track that isn't calm, 0 for a calm one, which has no fierce parts.
+    private(set) var free: Float = 0
     /// 0 to 1 for each of the map's frames.
     private(set) var values: [Float] = []
 
     init(map: SongMap) {
         let frames = (0..<map.frameCount).map { map.frame($0) }
         let calm = 1 - TrackCharacter.smooth(map.character.calm, Self.calms)
+        free = calm
         guard calm > 0, !frames.isEmpty else { return }
         let level = centeredMean(frames.map(\.level), radius: Self.smoothFrames)
         let loudest = level.sorted()[level.count * 19 / 20]
@@ -36,7 +41,9 @@ struct FierceParts {
             guard frames[index].level >= IntensityMix.silentLevel else { return 0 }
             let thick = TrackCharacter.smooth(frames[index].onsetRate / thickest, Self.thick)
             let reach = Self.under.lowerBound...Self.under.upperBound + Self.thickReach * thick
+            // What rings out toward nothing is no longer fierce, however loud its tail.
             return calm * (1 - TrackCharacter.smooth(loudest - level[index], reach))
+                * TrackCharacter.smooth(frames[index].intensity, Self.rings)
         }
         let lifted = frames.indices.filter {
             Self.most * values[$0] * (1 - frames[$0].intensity) > Self.counts
@@ -46,10 +53,14 @@ struct FierceParts {
         values = values.map { $0 * Self.commonShare / share }
     }
 
+    /// How fierce `seconds` is, 0 to 1.
+    func value(at seconds: Double) -> Float {
+        guard !values.isEmpty else { return 0 }
+        return values[Int(min(max(seconds * SongMap.framesPerSecond, 0), Double(values.count - 1)))]
+    }
+
     /// How far the intensity at `seconds` is lifted toward whole, at Fierce Parts `lever`.
     func lift(at seconds: Double, lever: Float) -> Float {
-        guard lever > 0, !values.isEmpty else { return 0 }
-        let index = Int(min(max(seconds * SongMap.framesPerSecond, 0), Double(values.count - 1)))
-        return Self.most * values[index] * min(lever, 1)
+        lever > 0 ? Self.most * value(at: seconds) * min(lever, 1) : 0
     }
 }
