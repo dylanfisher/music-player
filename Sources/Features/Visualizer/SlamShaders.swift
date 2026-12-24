@@ -117,8 +117,8 @@ struct SlamView {
     private var seed: Float = 0
     private var facing = matrix_identity_float3x3
 
-    /// The slam's lanes for `frame`, the camera's `facing` its right, up and back. For the half of the flock `u` steers over two steps the hold is
-    /// the mean of theirs.
+    /// The slam's lanes for `frame`, the camera's `facing` its right, up and back. For a part of
+    /// the flock, steered over a few steps, the hold is between the last two's.
     mutating func lanes(_ frame: Slam.Frame, _ u: FlockUniforms, facing: simd_float3x3?)
         -> [SIMD4<Float>]
     {
