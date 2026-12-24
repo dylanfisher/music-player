@@ -57,5 +57,4 @@ Lever Color Schemes, default 1; at 0 the old colors, but for the compiler's roun
 - The particles' color is worked out in the steer pass, as before. `paletteColor` moved out of
   `FlockShaders` into `PaletteShaders` unchanged, to stay under the file's length.
 - The flash takes its lead hue from the scheme and still keeps from green where it has a choice.
-- The lightning, the piano's glints and the tracers' own hue don't read the scheme. With the
-  director off there is none.
+- The lightning, the glints and the tracers' hue don't read it. With the director off it is none.
