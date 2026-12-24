@@ -88,7 +88,7 @@ import Testing
         #expect(key("y", []) == .keep)
         #expect(key("x", []) == .reject)
         #expect(key("A", [.shift]) == .audition)
-        #expect(key("l", []) == nil)
+        #expect(key("j", []) == nil)
         #expect(key("\u{F702}", [.function, .numericPad]) == .back)
         #expect(key("\u{F703}", [.function, .numericPad]) == .forward)
         #expect(key("\u{F703}", [.function, .command]) == nil)
