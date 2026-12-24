@@ -42,5 +42,7 @@ branch out and the picture is the old one.
 ## Consequences
 
 - Strands bunch and open where the wave turns; its height is kept under where two would meet.
+- On strips at 2:05 the difference from the lever at 0 is slight, on rings and on columns, which come
+  apart into dots there with it or without. Whether it reads in motion is for the owner to say.
 - A look with no strands of its own shows nothing of it but the likelier draw of one that has.
 - While a line leads on such a look a step costs about 0.3 ms more at 2M on `mbp2021`, 5.44 to 5.76.
