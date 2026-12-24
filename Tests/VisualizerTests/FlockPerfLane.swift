@@ -382,7 +382,8 @@ enum FlockPerfLane {
 /// percentile by more than the margin, on this Mac's model. Runs only with `VISUALIZER_PERF_RATCHET` set, alone
 /// on a quiet GPU: 1 checks, `record` writes this model's rows into
 /// `.build/visualizer-perf/perf-lane.tsv`, which `scripts/perf-lane record` copies over the
-/// checked-in baseline.
+/// checked-in baseline. A state with a slow row is timed once more at the end, and the second time
+/// counts: something else on the Mac slowed two states by 40% once, and an hour went to it.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF_RATCHET"] != nil),
     .serialized, .largeStack)
@@ -405,8 +406,10 @@ struct FlockPerfRatchet {
         let matrix = FlockPerfLane.matrix
         var measured: [(key: String, ms: FlockPerfLane.Frames)] = []
         var gains: [String] = []
-        for count in matrix.counts {
-            for state in matrix.states {
+        let all = matrix.counts.flatMap { count in matrix.states.map { (count, $0) } }
+        var again: [(Int, String)] = []
+        for isAgain in [false, true] {
+            for (count, state) in isAgain ? again : all {
                 let (renderer, source) = try FlockPerfTests.warmed(state, count: count)
                 var time = 20.0
                 var shaping = AudioShaping()
@@ -433,6 +436,13 @@ struct FlockPerfRatchet {
                         key, ms, p95, base.ms, base.p95, try #require(row.gpu.max()) * 1000,
                         FlockPerfTests.over(row.gpu))
                     print(line)
+                    if !isAgain, ms > base.ms + allowed || p95 > base.p95 + p95Allowed {
+                        print("slow, to be timed again: \(key)")
+                        if again.last.map({ $0 != (count, state) }) ?? true {
+                            again.append((count, state))
+                        }
+                        continue
+                    }
                     #expect(ms <= base.ms + allowed, "\(line), mean more than \(allowed) ms slower")
                     #expect(
                         p95 <= base.p95 + p95Allowed,

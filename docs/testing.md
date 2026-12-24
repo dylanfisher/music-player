@@ -97,6 +97,24 @@ minutes runs `./scripts/remote --start <host> <command…>` (or `./scripts/perf-
 run|ratchet …`), then `./scripts/remote --wait` each time it exits 75, as with `scripts/check`,
 and writes no polling loop of its own: on 2026-12-12 a hung one left mbp2021 idle for 40 minutes.
 
+### What a landing waits for
+
+On 2026-12-24 a finished performance pass waited three hours on a speed check that was a fluke and on
+a test that failed without it too. For a branch that lands on a phase branch:
+
+- **It waits for** its static checks, the suites of what it changed, and a look at its strips.
+- **It doesn't wait for** the full visualizer run or the speed check. Both run on the landed branch in
+  the background; what they find is fixed by a commit of its own, or the landing is reverted.
+- **One failure, one question first:** does it fail on the landing branch too? Run that suite there,
+  alone, before looking for a cause. If it does, note it in the plan, land, and fix it by itself.
+- **A slow row is timed again before anyone looks into it.** `perf-lane ratchet` does so itself.
+- **Leave a worktree alone while a job of its waits to start.** `scripts/remote` copies it when it is
+  run, not before, so a half-made edit goes along. Put a trace in a worktree of its own.
+- **`scripts/perf-lane` goes to the other Mac by itself:** never run it through `scripts/remote`.
+- **Keep the GPU's queue short.** Ask for the few suites the question needs, in one command.
+
+Landing on main still takes the full gate.
+
 **The visualizer's passes, timed.** On a quiet Mac, this writes
 `.build/visualizer-perf/passes-<label>.txt`, a table for each particle count and look:
 
