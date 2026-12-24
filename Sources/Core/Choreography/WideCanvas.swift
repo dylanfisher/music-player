@@ -27,7 +27,8 @@ package struct WideCanvas {
         package var layers: Float = 0
         /// How much of the stretch the field's noise keeps, 0 for round lumps to 1.
         package var streaks: Float = 0
-        /// How hard the field leans along the axis, toward the emptier half, -1 to 1.
+        /// How hard the field leans along the axis, toward the emptier half: -1 to 1, and
+        /// further each way toward one that stays empty.
         package var lean: Float = 0
         /// A drop's throw along the width, 1 at its start and fading.
         package var thrown: Float = 0
@@ -89,6 +90,11 @@ package struct WideCanvas {
     /// and how long the lean takes.
     static let empty: ClosedRange<Float> = 0.1...0.35
     static let leanSeconds: Float = 1.5
+    /// The lit share under which a half is dark, and how much harder the field leans toward one
+    /// that stays under `empty`, and how long it takes to.
+    package static let dark: Float = 0.1
+    static let insistence: Float = 1.5
+    static let insistSeconds: Float = 2
     /// How long a drop's throw rises and fades over.
     static let throwRise: Float = 0.12
     static let throwFade: Float = 1.8
@@ -102,6 +108,7 @@ package struct WideCanvas {
     private var drift = SIMD3<Float>.zero
     private var clock: Float = 0
     private var throwing: Float = 0
+    private var insisting: Float = 0
     private var opens = false
     private var random = SeededRandom(seed: 1)
     private var seed: UInt32?
@@ -125,7 +132,7 @@ package struct WideCanvas {
         frame.share += (reached - frame.share) * eased
         if target == 0, frame.share < 2e-3 {
             (reached, frame) = (0, .none)
-            (seed, throwing, opens) = (nil, 0, false)
+            (seed, throwing, insisting, opens) = (nil, 0, 0, false)
             return
         }
         let starts = seed == nil
@@ -162,7 +169,9 @@ package struct WideCanvas {
         let least = min(sides.x, sides.y)
         let need = 1 - TrackCharacter.smooth(least, Self.empty)
         let off = (sides.x - sides.y) / max(sides.x + sides.y, 0.05)
-        let target = need * min(max(2.5 * off, -1), 1)
+        insisting += (need - insisting) * SongCues.share(dt, Self.insistSeconds)
+        let target =
+            need * min(max(2.5 * off, -1), 1) * (1 + Self.insistence * insisting * insisting)
         frame.lean += (target - frame.lean) * SongCues.share(dt, Self.leanSeconds)
     }
 

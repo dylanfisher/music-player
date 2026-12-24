@@ -38,7 +38,7 @@ import simd
 
     /// Over 40 s at the owner's shape neither display is nearly empty for more than 3 s, once the
     /// canvas is in.
-    @Test(arguments: ["ambient", "hard"], [UInt32(7), 19])
+    @Test(arguments: ["ambient", "hard"], [UInt32(7), 19, 42])
     func bothDisplaysStayLit(_ music: String, seed: UInt32) throws {
         let renderer = try Self.renderer(100_000, wide: 1, seed: seed)
         renderer.drawnSize = (5120, 1498)
@@ -55,7 +55,7 @@ import simd
                 if frame % 30 == 0 { commands.waitUntilCompleted() }
             }
             guard frame > 600, let sides = renderer.occupancyCount.sides else { continue }
-            dark = min(sides.x, sides.y) < WideCanvas.empty.lowerBound ? dark + 1 / 60 : 0
+            dark = min(sides.x, sides.y) < WideCanvas.dark ? dark + 1 / 60 : 0
             longest = max(longest, dark)
         }
         print("wide \(music) seed \(seed): a display dark for \(longest) s at most")

@@ -2936,8 +2936,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
        wave, the palettes' hues worked out once a step, the whites counted from fewer pixels, the
        coasting parts moved between the steer's groups. Left, by guessed ceiling: the steer's light,
        0.2 at 120 Hz; torn filaments, 0.15, and the strands' noise, 0.05, read from a grid; the raster,
-       0.4, and the last pass, 0.2, not looked at. Open: `bothDisplaysStayLit` fails for calm music at
-       seed 19, a wide display's half dark for 6 s; seven other seeds stay lit, as all eight did before.
+       0.4, and the last pass, 0.2, not looked at. On a wide canvas
+       a display could stay dark for 6 s in calm music, and for 3.3 s before this pass; the pull
+       toward one that stays empty now builds (ADR 0538), at most 2.8 s on 32 seeds.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

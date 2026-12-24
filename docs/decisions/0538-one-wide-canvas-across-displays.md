@@ -27,7 +27,8 @@ there. The grid's cells are longer along the width by the stretch.
   noise breaks them up, and streams in layers run along the width. Each look draws its own. A
   terrain, a landscape and the small flocks are stretched too; other shapes keep their form.
 - **No empty display.** The count of lit cells on each half leans the field, and a push, toward a
-  half under 0.35 lit.
+  half under 0.35 lit. Since 2026-12-24 the lean goes on building, to 2.5 times
+  as hard, toward a half that stays empty.
 - **Hits cross.** Two kicks in three enter at one end of the body. A drop throws each particle
   along the width by its own number.
 - **The view** turns at 0.16 rad/s at most and takes no cut, since the body must turn with it. The
