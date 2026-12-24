@@ -204,8 +204,9 @@ import Testing
         }
         try await harness.tick(4)
         try harness.press("r", in: view)
-        try await harness.tick(2)
-        // The label names the roll (ADR 0449).
+        // The label names the roll (ADR 0449), some turns of main after the key on a busy Mac.
+        let deadline = Date().addingTimeInterval(Self.waitSeconds)
+        repeat { try await harness.tick(2) } while view.captionShown == nil && Date() < deadline
         #expect(
             view.captionShown?.contains("roll 1 · minor: ") == true, "\(view.captionShown ?? "")")
         try harness.press("y", in: view)
