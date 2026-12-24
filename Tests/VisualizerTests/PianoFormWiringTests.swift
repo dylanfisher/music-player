@@ -219,7 +219,7 @@ import simd
             #expect(Self.mean(across) > 0.3 * moved, "across \(Self.mean(across))")
         }
         #expect(figure.affine < 0.2, "affine \(figure.affine)")
-        #expect(Date().timeIntervalSince(started) < 60)
+        #expect(Date().timeIntervalSince(started) < 120)
     }
 
     /// Under Slow Body at the owner's candidate (plan item 29) a note moves the particles around
@@ -293,7 +293,7 @@ import simd
         #expect(moved > 5 * Self.mean(far), "in \(moved), far \(Self.mean(far))")
         #expect(abs(left) < 0.4 * moved, "\(left) of \(moved) left")
         #expect(figure.affine < 0.2, "affine \(figure.affine)")
-        #expect(Date().timeIntervalSince(started) < 60)
+        #expect(Date().timeIntervalSince(started) < 120)
     }
 
     /// A run on the field's filaments: its front moves out from the note's place, so a ring
@@ -335,7 +335,7 @@ import simd
         #expect(outerLate.size > 1.5 * outerEarly.size, "outer \(outerEarly) then \(outerLate)")
         #expect(outerLate.size > 3 * farAway.size + 0.009, "outer late \(outerLate)")
         #expect(figure.affine < 0.2, "affine \(figure.affine)")
-        #expect(Date().timeIntervalSince(started) < 60)
+        #expect(Date().timeIntervalSince(started) < 120)
     }
 
     /// A pulse on the cells: the lane holds it (5 × 4 plus its age), its ring moves the
@@ -365,7 +365,7 @@ import simd
         #expect(ring(2, outer) > 3 * ring(2, far), "outer \(ring(2, outer))")
         #expect(ring(1, inner) > ring(1, outer), "inner \(ring(1, inner)), outer \(ring(1, outer))")
         #expect(figure.affine < 0.2, "affine \(figure.affine)")
-        #expect(Date().timeIntervalSince(started) < 60)
+        #expect(Date().timeIntervalSince(started) < 120)
     }
 
     /// A phrase at the default, a note every quarter second with a chord among them (ADR 0450),

@@ -167,9 +167,12 @@ import Testing
     static func answer(_ map: SongMap, seed: UInt32) throws -> String? {
         let fps = 60.0
         var recorder = MoveRecorder(framesPerSecond: fps)
+        // A drop that acts on the look showing (ADR 0543) has no move of these.
+        var base = TuningValues()
+        base[.dropActs] = 0
         let run = DirectorTimeline.run(
             track: VisualizedTrack(title: "generated", artist: nil, genre: "Drum & Bass"),
-            seed: seed, map: map, framesPerSecond: fps,
+            seed: seed, map: map, framesPerSecond: fps, base: base,
             observe: { recorder.record(seconds: $0, direction: $1, trace: $2) },
             features: { frame in
                 frame > Int(40 * fps) ? nil : Self.hard(Double(frame) / fps, lull: 12..<24)
