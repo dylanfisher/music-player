@@ -2,7 +2,7 @@ import Analysis
 import Foundation
 
 /// The big impacts beside the bursts (plan entry 4u): when one may start, and those with no home of
-/// their own, the slam (ADR 0562). The director answers a phrase's or a surge's comet, the moments
+/// their own, the slam (ADR 0562), the collision (ADR 0566). The director answers a phrase's or a surge's comet, the moments
 /// the map foretells (`ImpactMoments`), a stop and start heard live, and now and then a strong beat
 /// of an intense part, each with a pick among them (`ImpactPicks`, ADR 0563). None starts over
 /// another. A key starts one by hand. Values in, values out.
@@ -16,9 +16,14 @@ package struct Impacts {
     private static let salt: UInt32 = 0x0562_51A3
 
     package private(set) var slam = Slam()
+    package private(set) var staged = StagedImpact()
+    /// The beat the staged one lands on by the map, nil by the clock alone.
+    private var lands: Double?
+    /// Where the map may stage one, laid with the plan.
+    var stages: [StagedMoments.Moment] = []
     private(set) var sinceLast = Float.infinity
     private var rest: Float = 0
-    private var isAsked = false
+    private var asked: ByHand?
     /// Which one, how large and where, and what charges a run of them.
     var picks = ImpactPicks()
     /// Why the director threw a comet this step that a pick may answer: a phrase or a surge.
@@ -30,16 +35,23 @@ package struct Impacts {
     private var position: Double?
     private var stopStart = StopStart()
 
-    package var isRunning: Bool { slam.isRunning }
+    package var isRunning: Bool { slam.isRunning || staged.isRunning }
     /// Whether one runs or its aftermath still settles.
     var isBusy: Bool { isRunning || sinceLast < Self.settleSeconds }
     /// How far one has the flock now, 0 to 1.
-    var amount: Float { slam.frame.amount }
+    var amount: Float { max(slam.frame.amount, staged.strike) }
 
     package init() {}
 
+    package enum ByHand: Sendable { case slam, collision }
+
+    /// Lays the moments of `plan`.
+    mutating func lay(_ plan: SongPlan) {
+        (moments, stages) = (ImpactMoments.laid(plan), StagedMoments.laid(plan))
+    }
+
     /// Asks for one by hand, which starts at the next step unless one runs.
-    package mutating func fire() { isAsked = true }
+    package mutating func fire(_ kind: ByHand = .slam) { asked = kind }
 
     /// Throws the body, or a part of it, at an unseen surface.
     mutating func slam(_ size: Float, aside: ImpactPicks.Aside?, seed: UInt32) {
@@ -53,13 +65,16 @@ package struct Impacts {
     }
 
     /// Lets go of the one running, eased.
-    mutating func letGo() { slam.letGo() }
+    mutating func letGo() {
+        slam.letGo()
+        staged.letGo()
+    }
 
     /// A new track: its own moments are laid with its plan.
     mutating func startTrack() {
         letGo()
         (moments, position, rest, stopStart) = ([], nil, 0, StopStart())
-        (asks, beat) = (nil, nil)
+        (asks, beat, stages, lands) = (nil, nil, [], nil)
     }
 
     private mutating func start(
@@ -128,12 +143,55 @@ package struct Impacts {
         rest += (Self.rests.upperBound - Self.rests.lowerBound) * random.next()
     }
 
-    /// Steps what runs by `dt`, at the lever's `slam`, first starting one asked for by hand.
-    package mutating func step(slam lever: Float, seed: UInt32, dt: Float) {
-        if isAsked, !isRunning, lever > 0 { start(0.9, seed: seed) }
-        isAsked = false
+    /// Starts a collision that lands `lead` seconds on, on the map's beat at `lands`.
+    mutating func stage(
+        _ kind: StagedImpact.Kind, size: Float, lead: Float, lands: Double? = nil, seed: UInt32
+    ) {
+        count &+= 1
+        var random = SeededRandom(seed: seed ^ 0x0566_C011 ^ (count &* 0x9E37_79B9))
+        staged.start(kind, size: size, lead: lead, random: &random)
+        self.lands = lands
+    }
+
+    /// The moment whose build the map's `position` is in, past its own start and with room left
+    /// before its beat, unless it has had its one.
+    func stageDue(at position: Double, seed: UInt32) -> StagedMoments.Moment? {
+        stages.first {
+            position >= $0.from && $0.lands - position >= Double(StagedMoments.leads.lowerBound)
+                && $0.lands != lands && position >= $0.starts(seed)
+        }
+    }
+
+    /// How far each impact's lever lets it run.
+    package struct Levers {
+        var slam: Float = 1
+        var collision: Float = 1
+
+        package init(_ base: TuningValues) {
+            (slam, collision) = (base.float(.slam), base.float(.collision))
+        }
+        init() {}
+    }
+
+    /// Steps what runs by `dt`, at the `levers`, at the map's `position`, nil with none, on a drum of
+    /// size `hit`, first starting one asked for by hand.
+    package mutating func step(
+        _ levers: Levers, at position: Double? = nil, hit: Float = 0, seed: UInt32, dt: Float
+    ) {
+        if let asked, !isRunning {
+            switch asked {
+            case .slam: if levers.slam > 0 { start(0.9, seed: seed) }
+            case .collision:
+                if levers.collision > 0 {
+                    stage(.collision, size: 0.9, lead: StagedImpact.handLead, seed: seed)
+                }
+            }
+        }
+        asked = nil
         sinceLast = isRunning ? 0 : sinceLast + dt
-        slam.step(lever: lever, dt: dt)
+        slam.step(lever: levers.slam, dt: dt)
+        let toBeat = lands.flatMap { lands in position.map { Float(lands - $0) } }
+        staged.step(lever: levers.collision, toBeat: toBeat, hit: hit, dt: dt)
     }
 }
 
@@ -245,7 +303,7 @@ enum ImpactMoments {
 }
 
 extension Director {
-    /// How far the other drums' answers give way to a whole slam.
+    /// How far the other drums' answers give way to a whole slam or a staged impact's landing.
     static let slamHeld: Float = 0.75
 
     /// Whether nothing else has the flock, so that a big impact may start: no takeover,
@@ -272,24 +330,32 @@ extension Director {
         _ direction: inout Direction, _ features: LiveFeatures, _ live: LiveFeatures,
         at position: Double?, _ base: TuningValues, _ dt: Float
     ) {
-        let slam = base.float(.slam)
+        let levers = Impacts.Levers(base)
         // Without the others a comet is what it was before there was a pick.
-        let picks = slam > 0 || base.float(.chainDetonation) > 0
+        let picks =
+            max(levers.slam, levers.collision, base.float(.chainDetonation)) > 0
         let asks = impacts.asks
         impacts.asks = nil
         guard picks || impacts.isRunning else { return }
-        if direction.burst > 0 || heldShare(direction) > 0.5 || heardSnare.barrage.isRunning {
+        // A drop's burst on the beat a staged one lands on is its own (`landsOn`).
+        if direction.burst > 0 && !impacts.staged.isLanding || heldShare(direction) > 0.5
+            || heardSnare.barrage.isRunning
+        {
             impacts.letGo()
         }
         if impacts.isRunning, direction.comet > 0 {
             direction.comet = 0
-            note("comet held back by the slam")
+            note("comet held back by an impact")
         }
         if picks { pickImpact(&direction, live, asks: asks, at: position, base, dt) }
-        impacts.step(slam: slam, seed: trackSeed, dt: dt)
+        impacts.step(
+            levers, at: position,
+            hit: DetonationCue.hit(features.isTapped ? features.drums : .none), seed: trackSeed,
+            dt: dt)
         direction.slam = impacts.slam.frame
+        direction.staged = impacts.staged.frame
         guard impacts.isRunning else { return }
-        let open = 1 - Self.slamHeld * direction.slam.amount
+        let open = 1 - Self.slamHeld * impacts.amount
         direction.kickWave *= open
         direction.kick *= open
         direction.snareTwist *= open
@@ -330,6 +396,8 @@ extension Director {
             lever: min(max(base.float(.slam), base.float(.chainDetonation)), 1), seed: trackSeed,
             dt: dt)
         let began = impacts.beganBeat(clock.beats)
+        let isBar = clock.beats % Self.barBeats == 0
+        if stageImpact(direction, settled: settled, clear: clear, at: position, base) { return }
         if let asks, direction.comet > 0, !isBarrage {
             var moment = impactMoment(direction, at: position, sharp: 0.4, base)
             // Where another has the flock, a comet still crosses it.
@@ -349,14 +417,55 @@ extension Director {
             toDrop > Impacts.settleSeconds, impacts.sinceLast >= Impacts.runBars * bar,
             sinceComet >= Impacts.runBars * bar, sinceBurst >= clear,
             hasFreeFlock(direction, clear: 0),
-            impacts.picks.strikes(isBar: clock.beats % Self.barBeats == 0)
+            impacts.picks.strikes(isBar: isBar)
         {
-            let moment = impactMoment(direction, at: position, sharp: 0.35, base)
+            var moment = impactMoment(direction, at: position, sharp: 0.35, base)
+            // Its halves part from one bar's first beat and meet on the next's.
+            moment.open[.collision] =
+                isBar && bar >= StagedImpact.leastLead && toDrop > 2 * bar
+                ? min(base.float(.collision), 1) : 0
             let loose = impacts.picks.loose
             if let call = impacts.picks.pick(moment) {
                 run(call, why: "a charged flock", into: &direction)
                 breakUp(call, loose: loose, base: base)
             }
         }
+    }
+
+    /// Stages a collision where the map has a moment for one and nothing else has the
+    /// flock (`StagedMoments`), and returns whether it did. Never on a calm or a gentle track.
+    @inline(never) private mutating func stageImpact(
+        _ direction: Direction, settled: Bool, clear: Float, at position: Double?,
+        _ base: TuningValues
+    ) -> Bool {
+        guard let position, let due = impacts.stageDue(at: position, seed: trackSeed),
+            settled, direction.comet == 0, !impacts.isBusy, !macro.gathersIntoDrop,
+            hasFreeFlock(direction, clear: clear), shown.calm < LookDirector.calmLooks,
+            gentle < StagedMoments.gentlest
+        else { return false }
+        let kind = ImpactPicks.Kind.collision
+        // A split is a body's; a sparse look still has two sides, but fewer of them get one.
+        let fits = due.kind == .collision ? 0.7 + 0.3 * impactBody : 1
+        guard
+            due.draw(trackSeed) < due.chance * fits * min(impacts.picks.readiness(kind), 1.3)
+                * min(base.float(.collision), 1)
+        else { return false }
+        let lead = Float(due.lands - position)
+        impacts.stage(due.kind, size: due.size, lead: lead, lands: due.lands, seed: trackSeed)
+        impacts.picks.used(kind, size: due.size)
+        note(String(format: "\(kind) %.2f, lands in %.1f s", due.size, lead))
+        return true
+    }
+
+    /// Whether `drop` is the one a collision lands on: that is its answer, on the look that
+    /// is there, with no burst's shock over it, and the look changes bars later.
+    mutating func landsOn(_ drop: SongPlan.Event) -> Bool {
+        guard impacts.staged.isLanding else { return false }
+        note("\(drop.description): the \(impacts.staged.frame.kind) lands on it")
+        dropMoves.shocking = true
+        dropMoves.acts.letGo(over: Float(Self.barBeats) * clock.beatSeconds)
+        var random = DropActs.stream(drop, seed: trackSeed)
+        dropMoves.acts.keepLook(drop, at: clock.beats, random: &random)
+        return true
     }
 }

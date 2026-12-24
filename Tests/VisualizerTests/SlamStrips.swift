@@ -14,7 +14,7 @@ import simd
 /// `slam-<body>-<seed>.png`, and the same frames without it, `...-none.png`, which `_NONE=0` leaves
 /// out. `_BODIES` and `_SEEDS` name others, `_EVERY` spaces the frames and `_LAST` ends them, and
 /// `_DISTANCE` moves the camera. `_KINDS` names what is fired in its place (`Kind`): the slam or a
-/// comet on a part of the body (ADR 0563). `_COST=1` times a step at 2M with and without one instead. Measures
+/// comet on a part of the body (ADR 0563), a collision, which lands 2 s on (ADR 0566). `_COST=1` times a step at 2M with and without one instead. Measures
 /// only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_SLAM"] != nil),
@@ -26,7 +26,7 @@ struct SlamStrips {
         (value(name) ?? usual).split(separator: ",").map(String.init)
     }
     enum Kind: String {
-        case slam, slamPart, comet, cometPart
+        case slam, slamPart, comet, cometPart, collision
     }
     static let fps = 60.0
     static let (width, height) = (1280, 720)
@@ -57,6 +57,7 @@ struct SlamStrips {
             made.director.impacts.slam(
                 0.5, aside: ImpactPicks.Aside(place: place, span: 0.7), seed: seed)
         case .comet: made.fire(.comet)
+        case .collision: made.fire(.collision)
         case .cometPart:
             var aside = CometAside()
             (aside.place, aside.width) = (place, 0.75)
@@ -126,10 +127,18 @@ struct SlamStrips {
         var slam = Slam()
         slam.start(1, random: &random)
         for _ in 0..<10 { slam.step(lever: 1, dt: 1 / 60) }
-        let kinds = ["none", "slam"]
+        func staged(_ kind: StagedImpact.Kind) -> StagedImpact.Frame {
+            var made = StagedImpact()
+            made.start(kind, size: 1, lead: 2, random: &random)
+            for _ in 0..<130 { made.step(lever: 1, toBeat: nil, hit: 0, dt: 1 / 60) }
+            return made.frame
+        }
+        let collision = staged(.collision)
+        let kinds = ["none", "slam", "collision"]
         nonisolated(unsafe) var kind = 0
         made.directing = { [slam] in
             $0.slam = kind == 1 ? slam.frame : .init()
+            $0.staged = kind == 2 ? collision : .init()
         }
         var times = [[Double]](repeating: [], count: kinds.count)
         for frame in 0..<3000 {

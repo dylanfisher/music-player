@@ -48,6 +48,8 @@ import simd
         base[.evolvingStyle] = 0
         base[.mingleLength] = 0
         base[.mingleHold] = 0
+        // No collision answers the drop (ADR 0566).
+        base[.collision] = 0
         return base
     }
 

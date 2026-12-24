@@ -310,7 +310,7 @@ extension Director {
             noteScore(outcomes)
         }
         plan = made
-        impacts.moments = ImpactMoments.laid(made)
+        impacts.lay(made)
         useLayers(map)
     }
 
@@ -327,6 +327,6 @@ extension Director {
         guard let plan else { return }
         let made = laid(plan.map, following: plan.position == nil ? nil : plan)
         self.plan = made
-        impacts.moments = ImpactMoments.laid(made)
+        impacts.lay(made)
     }
 }

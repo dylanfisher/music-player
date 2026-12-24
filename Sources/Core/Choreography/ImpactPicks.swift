@@ -12,7 +12,7 @@ import simd
 /// one may end after a single impact. Values in, values out.
 struct ImpactPicks {
     enum Kind: Int, CaseIterable {
-        case comet, slam, chain
+        case comet, slam, chain, collision
     }
 
     /// Where an impact on a part of the body is: from its middle, as seen, right, up and toward the
@@ -129,18 +129,18 @@ struct ImpactPicks {
         case .comet: (0.6 + 0.5 * moment.drive) * (1 - 0.35 * moment.body)
         case .slam: (0.35 + 1.1 * moment.sharp) * (0.7 + 0.6 * moment.body)
         case .chain: (0.1 + 1.1 * moment.drums) * (0.75 + 0.5 * moment.body)
+        // The whole body's, so for a part near the track's most intense.
+        case .collision: 0.9 * moment.peak * moment.peak * (0.5 + 0.8 * moment.body)
         }
     }
 
     /// The impact of `moment`, nil where none may run, and what it leaves behind.
     mutating func pick(_ moment: Moment) -> Call? {
-        let seed = seed ?? 0
         let choices = Kind.allCases.map { kind in
             (
                 kind,
                 Self.weight(kind, moment) * (moment.open[kind] ?? 0)
-                    * DropActs.leaning(100 + kind.rawValue, seed: seed)
-                    * (1 - Self.tires * (recent[kind] ?? 0))
+                    * readiness(kind)
             )
         }
         var left = random.next() * choices.reduce(0) { $0 + $1.1 }
@@ -155,12 +155,18 @@ struct ImpactPicks {
         let size = min(
             max(Self.leastSize + (1 - Self.leastSize) * own, moment.least), 1)
         // The smaller, the likelier on a part of the body than on all of it.
-        let isAside = random.next() < 1.05 - size
+        let isAside = random.next() < 1.05 - size && kind != .collision
         let call = Call(
             kind: kind, size: size, aside: isAside ? aside(size) : nil,
             spread: 0.35 + 0.5 * size * drawn(0.5...1))
         used(kind, size: size)
         return call
+    }
+
+    /// How readily the track goes to `kind` now: its leaning, less how lately it was used.
+    func readiness(_ kind: Kind) -> Float {
+        DropActs.leaning(100 + kind.rawValue, seed: seed ?? 0)
+            * (1 - Self.tires * (recent[kind] ?? 0))
     }
 
     private mutating func aside(_ size: Float) -> Aside {
@@ -266,6 +272,11 @@ extension Director {
             }
         case .slam: impacts.slam(call.size, aside: call.aside, seed: trackSeed)
         case .chain: detonation.pick(force: call.size, spread: call.spread)
+        case .collision:
+            // It parts over a bar and lands on the next bar's first beat.
+            impacts.stage(
+                .collision, size: call.size, lead: Float(Self.barBeats) * clock.beatSeconds,
+                seed: trackSeed)
         }
         note(
             "\(why): \(call.kind)"

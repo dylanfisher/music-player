@@ -171,7 +171,7 @@ extension TuningValues {
             .replacing(", detonation: no detonation,", with: ",")
             .replacing(", dropAct: no act,", with: ",")
             .replacing(
-                ", momentum: no spin, swellSound: no swell's sound, shapeMemory: no marks, slam: no slam, cometAside: to no side, turnWait: 0.0,",
+                ", momentum: no spin, swellSound: no swell's sound, shapeMemory: no marks, slam: no slam, staged: nothing staged, cometAside: to no side, turnWait: 0.0,",
                 with: ","
             )
             .replacing(", loudLead: 0.0, dropRunUp: 0.0,", with: ",")
@@ -226,7 +226,7 @@ extension TuningValues {
         base[.cellSplit] = 0
         base[.cannon] = 0
         base[.chainDetonation] = 0
-        base[.slam] = 0
+        (base[.slam], base[.collision]) = (0, 0)
         base[.missedDrops] = 0
         base[.dropActs] = 0
         base[.turnHold] = 0

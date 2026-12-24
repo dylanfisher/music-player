@@ -16,7 +16,9 @@ import simd
     /// crash's shell, an edge patch, a rift, a body part way divided, a cannon, two faces, a chain
     /// of detonations, a drop's act, a bass note and a region caught. With `grows`, a composition's body
     /// grows in place of the outline's pull.
-    static func flock(_ pipelines: FlockPipelines? = nil, grows: Bool = false) throws
+    static func flock(
+        _ pipelines: FlockPipelines? = nil, grows: Bool = false
+    ) throws
         -> FlockRenderer
     {
         let made = try FlockRenderer(
@@ -62,6 +64,9 @@ import simd
         var slam = Slam()
         slam.start(1, random: &random)
         for _ in 0..<20 { slam.step(lever: 1, dt: 1 / 60) }
+        var staged = StagedImpact()
+        staged.start(.collision, size: 1, lead: 1, random: &random)
+        for _ in 0..<70 { staged.step(lever: 1, dt: 1 / 60) }
         var caught = CatchRelease.Frame()
         (caught.amount, caught.least, caught.movers) = (0.9, 0.1, 0.2)
         var spin = MomentumFrame()
@@ -76,7 +81,8 @@ import simd
             (memory.marks[index].radius, memory.marks[index].seed) = (0.5, Float(index + 3))
             (memory.marks[index].depth, memory.marks[index].before) = (0.9, 0.9)
         }
-        made.directing = { [bass, lead, spin, caught, sound, memory, slam] direction in
+        made.directing = { [bass, lead, spin, caught, sound, memory, slam, staged] direction in
+            direction.staged = staged.frame
             direction.slam = slam.frame
             direction.shapeMemory = memory
             direction.momentum = spin
@@ -134,7 +140,7 @@ import simd
     /// one's place or speed from before another.
     @Test(arguments: [(30, false), (90, false), (60, true)])
     func oneKernelStepsAsThePassesOneByOne(_ frames: Int, grows: Bool) throws {
-        let made = [try Self.flock(grows: grows), try Self.flock(grows: grows)]
+        let made = try (0..<2).map { _ in try Self.flock(grows: grows) }
         for flock in made {
             flock.afterSteer.isOff = true
             try Self.step(flock, 0..<frames)
@@ -142,8 +148,7 @@ import simd
         #expect(try made[0].readVelocities() == made[1].readVelocities())
         #expect(try made[0].readPositions() == made[1].readPositions())
         made[1].afterSteer.isOff = false
-        let wanted =
-            grows ? Self.every.subtracting(.outline).union(.growth) : Self.every
+        let wanted = Self.every.subtracting(grows ? .outline : []).union(grows ? .growth : [])
         let deadline = Date() + 60
         for part in [wanted.ahead, wanted.subtracting(wanted.ahead)] {
             while made[1].pipelines.afterSteer.pipeline(part) == nil, Date() < deadline {

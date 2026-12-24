@@ -49,7 +49,7 @@ import simd
             // The unhit flock is read along the same way.
             var slam = Impacts()
             slam.fire()
-            slam.step(slam: 1, seed: 7, dt: 1 / 60)
+            slam.step(Impacts.Levers(), seed: 7, dt: 1 / 60)
             let places = try Self.along(slam.slam.frame.way, made)
             deep.append(places[places.count * 4 / 5] - places[places.count / 5])
         }

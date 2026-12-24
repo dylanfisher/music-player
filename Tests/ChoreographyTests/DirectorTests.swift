@@ -289,8 +289,9 @@ import Testing
         // in Quiet's (ADR 0548), Swell Stirring's and Wobble Rocking's (ADR 0550) Shape
         // Memory's (ADR 0551) Strands Follow a Line's (ADR 0554), Loud
         // Takes the Picture's and Run-up to a Drop's (ADR 0556), Lead Line's (ADR 0557),
-        // whose course these maps lack, and Slam's (ADR 0562).
-        #expect(moved.count == 82 + ParameterOrchestrator.specs.count)
+        // whose course these maps lack, Slam's (ADR 0562) and Collision's
+        // (ADR 0566).
+        #expect(moved.count == 83 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -308,10 +309,16 @@ import Testing
             let caught = 1 / min(CatchRelease.leastInto.free, CatchRelease.letsGo.free)
             // And a slam, which a loud part gets now and then (ADR 0563).
             let slammed = 1.5 / Slam.inSeconds
+            // A collision let go as it gathers (ADR 0566).
+            let staged = 2 * 1.5 / StagedImpact.outSeconds
             let smoothest =
                 tune == .bassNotes
                 ? note
-                : tune == .catchRelease ? caught : tune == .slam ? slammed : Self.smoothest
+                : tune == .catchRelease
+                    ? caught
+                    : tune == .slam
+                        ? slammed
+                        : tune == .collision ? staged : Self.smoothest
             #expect(
                 steepest.outside <= smoothest * dt,
                 "\(tune.rawValue) stepped \(steepest.outside / dt) spans a second")
@@ -368,7 +375,7 @@ import Testing
                 && tune != .swellStir && tune != .wobbleRock
                 && tune != .shapeMemory
                 && tune != .lineStrands && tune != .leadLine
-                && tune != .slam
+                && tune != .slam && tune != .collision
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

@@ -129,7 +129,7 @@ extension FlockRenderer {
             director.detonation.step(
                 hit: 0, seed: trackSeed ?? 1, beat: 0.5, lever: base.float(.chainDetonation), dt: dt
             )
-            director.impacts.step(slam: base.float(.slam), seed: trackSeed ?? 1, dt: dt)
+            director.impacts.step(Impacts.Levers(base), seed: trackSeed ?? 1, dt: dt)
         }
         wasDirected = base.isOn(.director)
         // Locked on a kick, the low onset is the director's, on the beat (ADR 0248).

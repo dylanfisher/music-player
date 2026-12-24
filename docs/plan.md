@@ -1549,6 +1549,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
         track's largest drop: the split through the build, contact on the downbeat. Cell Split
         (ADR 0509) parts a body already. It must look unlike the drop's Shatter, which slams clumps
         together; the sideways sheet is the difference, and it was too smooth in the sketch.
+        Built: 2026-12-24 (ADR 0566), unseen live.
      5. **Vortex ring**: a rolling ring drives through the body, then wobbles and breaks up. For
         half-time and dub kicks, lone kicks and bass returns; two in a row on a kick pair. In stills
         it read as a plain hoop, so judge it by hand in motion first, and drop it if the roll

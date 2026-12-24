@@ -621,7 +621,8 @@ package struct Director {
             MacroEvents.Moment(
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
                 trackSeconds: trackSeconds, outlook: outlook, beatsSinceBurst: sinceBurst / beat,
-                fieldActive: field.isActive, isIdle: isIdle, jumped: jumped, dt: dt,
+                fieldActive: field.isActive || impacts.staged.isRunning, isIdle: isIdle,
+                jumped: jumped, dt: dt,
                 phraseDownbeat: phrases != nil ? phrased : nil),
             chance: shown.calm >= LookDirector.calmLooks || holdsLook || looks.auditioned
                 ? 0 : orchestratedNow.macroEvents * answerBudget.quiet.rare)

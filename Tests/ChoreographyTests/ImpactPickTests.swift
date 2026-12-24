@@ -66,7 +66,8 @@ import Testing
         // Alone more often than not, and runs of at least three lengths.
         #expect(runs[1, default: 0] > runs[2, default: 0] && runs.count >= 4)
         #expect(firsts < mean - 0.08)
-        #expect(aside > first.count / 2)
+        // A collision is the whole body's at any size.
+        #expect(aside > first.count * 2 / 5)
     }
 
     /// One hard hit leans to the slam, thick drums to the chain, and one whose lever is at 0 never

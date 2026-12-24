@@ -13,6 +13,8 @@ extension TuningValues {
         values[.dropActs] = 0
         // These maps are as loud all through, which would lift their parts (ADR 0555).
         values[.fierceParts] = 0
+        // Nor does a collision answer the drop (ADR 0566).
+        values[.collision] = 0
         return values
     }
 }

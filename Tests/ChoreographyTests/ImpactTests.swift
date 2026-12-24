@@ -31,7 +31,7 @@ import Testing
 
     static func seen(_ seed: UInt32, lever: Double = 1, map: SongMap = map) -> Seen {
         var base = TuningValues()
-        base[.slam] = lever
+        (base[.slam], base[.collision]) = (lever, lever)
         var director = Director(seed: seed)
         director.startTrack(nil, seed: seed)
         director.useMap(map)
@@ -49,7 +49,7 @@ import Testing
                 #expect(!director.detonation.isBusy)
             }
             let running = [
-                direction.slam.amount > 0, direction.comet > 0,
+                direction.slam.amount > 0, direction.staged.amount > 0, direction.comet > 0,
                 direction.detonation.amount > 0.5,
             ]
             if running.filter({ $0 }).count > 1 { seen.overlaps += 1 }
@@ -70,7 +70,7 @@ import Testing
         var (impacts, last, frames) = (Impacts(), Float(0), 0)
         impacts.fire()
         for frame in 0..<1200 {
-            impacts.step(slam: 1, seed: 3, dt: 1 / 60)
+            impacts.step(Impacts.Levers(), seed: 3, dt: 1 / 60)
             if frame > 3 { #expect(abs(impacts.amount - last) < 0.2) }
             last = impacts.amount
             if impacts.isRunning { frames += 1 }
