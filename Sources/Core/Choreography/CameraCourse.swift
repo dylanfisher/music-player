@@ -195,6 +195,21 @@ struct CameraCourse {
 }
 
 extension CameraCuts {
+    /// The distances over which a shot counts as close, and the seconds an eased one takes to.
+    static let closeDistances: ClosedRange<Float> = 0.72...0.92
+    static let closeSeconds: Float = 1.5
+
+    /// Follows whether the shot is a close one of a hard edge, which a cut lands on at once; a look
+    /// still new or mingling (no `edge` yet) counts as the last one did.
+    mutating func stepClose(edge: Bool?, dt: Float) {
+        if let edge { hasEdge = edge }
+        let near = 1 - TrackCharacter.smooth(cutDistance, Self.closeDistances)
+        let wanted = hasEdge ? near * min(course.share, 1) : 0
+        let share = frame.cut ? 1 : SongCues.share(dt, Self.closeSeconds)
+        frame.close += (wanted - frame.close) * share
+        if wanted == 0, frame.close < 1e-4 { frame.close = 0 }
+    }
+
     /// Where the move layer stands now.
     var standing: CameraCourse.Place {
         CameraCourse.Place(

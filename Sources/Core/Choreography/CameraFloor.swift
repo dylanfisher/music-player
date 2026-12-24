@@ -130,6 +130,21 @@ package struct CameraFloor: Equatable {
         return fill + (SwimmerShowing.wideFill - fill) * min(wider, 1)
     }
 
+    /// The fill of the reach a close shot of the hardest edge may stand at (ADR 0561): from there
+    /// the body runs off the frame, and its edge is what is seen. At `fill` such a shot and a full one
+    /// landed at one distance.
+    static let closeFill: Float = 2
+    /// How much of the way there the softest showing of a hard shape goes.
+    static let closeLeast: Float = 0.4
+
+    /// `fill` taken toward `closeFill` by how far the shot is `close`, 0 to 1, on a showing whose edge
+    /// is of `hardness`.
+    static func closer(_ fill: Float, close: Float, hardness: Float) -> Float {
+        guard close > 0 else { return fill }
+        let way = close * (closeLeast + (1 - closeLeast) * min(max(hardness, 0), 1))
+        return fill + max(closeFill - fill, 0) * way
+    }
+
     /// The fill a composition frames the reach at (`Ikebana.Placement`), of its drawn `fill`: a
     /// body larger than the whole ball's `fill` gives back what the counted fog has taken, and a
     /// swimmer showing's `wider` holds it no nearer than that showing asks (ADR 0488).

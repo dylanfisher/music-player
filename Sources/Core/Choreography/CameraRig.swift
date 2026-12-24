@@ -20,6 +20,10 @@ package struct CameraRig {
     private var overhead = OverheadView()
     /// The point looked at off the flock's middle (ADR 0561).
     private(set) var look = CameraLook()
+    /// How close to a hard edge the floor lets the eye stand (`CameraFloor.closer`), which the
+    /// counted fog takes back.
+    private var closeness = Glide()
+    static let closeSeconds: Float = 0.8
     /// The view's glide toward the way the parts give (ADR 0446).
     private(set) var glide = CameraGlide()
     /// The way the last frame looked, which the next turns from by at most `turnCeiling`;
@@ -202,15 +206,23 @@ package struct CameraRig {
         let placed =
             body.place.share * CameraFloor.placeable(shape, organic: organic) * (1 - move.explore)
         let placedFill = inputs.floor.placed(body.place.fill, wider: body.wider)
+        let close = move.close * (1 - inputs.floor.heldBack)
+        if move.cut {
+            closeness = Glide(value: close)
+        } else if close != closeness.value {
+            closeness.step(to: close, over: Self.closeSeconds, dt: inputs.dt)
+        }
+        let fill = CameraFloor.closer(
+            inputs.floor.fill(
+                nearer: body.nearer, calm: inputs.calm, hardness: body.hardness,
+                wider: body.wider),
+            close: closeness.value, hardness: body.hardness)
         // A build's push (ADR 0318, ADR 0344) acts after the floor, which on hard music
         // otherwise holds the eye where the push would close in.
         var floored =
             inputs.floor.framed(
                 framed.distance, fieldOfView: inputs.fieldOfView, outside: outside,
-                fill: inputs.floor.fill(
-                    nearer: body.nearer, calm: inputs.calm, hardness: body.hardness,
-                    wider: body.wider),
-                loose: inputs.loose, calm: inputs.calm, explored: explored,
+                fill: fill, loose: inputs.loose, calm: inputs.calm, explored: explored,
                 placed: placed, placedFill: placedFill,
                 compression: inputs.compression) * move.push
         var way = framed.orientation

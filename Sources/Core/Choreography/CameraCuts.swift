@@ -39,6 +39,8 @@ package struct CameraCuts {
         var exploreTurn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
         /// What it looks at besides the flock's middle (`CameraSubject`).
         var subject = CameraSubject.Frame()
+        /// How far it stands close on a hard edge, 0 to 1, where the floor lets it (`stepClose`).
+        var close: Float = 0
 
         package init(angle: Float = 0, elevation: Float = 0, distance: Float = 1, cut: Bool = false)
         {
@@ -309,6 +311,8 @@ package struct CameraCuts {
     var subject: CameraSubject
     /// Where it goes next, which the director says how far to follow.
     var course: CameraCourse
+    /// Whether the last look that had settled has a hard edge.
+    var hasEdge = false
 
     /// The medium tier's draws, apart from the hard tier's so a track that reads medium for a
     /// while doesn't change the sequences it draws once it reads hard.
@@ -576,6 +580,7 @@ package struct CameraCuts {
             * (1 + (CameraShot.Size.far.distance - 1) * moment.pull)
         quickening +=
             (Self.quickened(moment) - quickening) * SongCues.share(dt, moment.beatSeconds)
+        stepClose(edge: moment.edge, dt: dt)
         frame.push = pushesOnBuilds ? Self.built(moment) - Self.quickenPush * quickening : 1
         return frame
     }
