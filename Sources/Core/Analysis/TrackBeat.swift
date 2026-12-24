@@ -66,7 +66,7 @@ package struct TrackBeat {
     }
 
     /// The beat nearest `seconds`, where a beat plays then, half a beat either end of a grid.
-    func nearest(to seconds: Double) -> Double? {
+    package func nearest(to seconds: Double) -> Double? {
         guard let grid = grid(at: seconds),
             seconds >= grid.firstSeconds - grid.beatSeconds / 2,
             seconds <= grid.seconds(ofBeat: grid.count - 1) + grid.beatSeconds / 2

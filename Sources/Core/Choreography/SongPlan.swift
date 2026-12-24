@@ -35,12 +35,16 @@ package struct SongPlan {
         /// For a drop, the riser, roll or filter sweep its preparation starts from, where the
         /// deep map hears one before it (`Score.cue(before:after:in:)`).
         var cue: Double? = nil
+        /// How a drop the map's sections miss was found (`FoundDrops`), nil for the map's own,
+        /// and where its build starts.
+        var found: Found? = nil
+        var from: Double? = nil
 
         var isDrop: Bool { if case .drop = kind { true } else { false } }
 
         package var description: String {
             switch kind {
-            case .drop(let rank): "drop #\(rank)"
+            case .drop(let rank): "\(found?.rawValue ?? "drop") #\(rank)"
             case .arrival(let rank): "arrival #\(rank)"
             }
         }
@@ -204,7 +208,7 @@ package struct SongPlan {
     /// sections draw their looks from.
     init(
         map: SongMap, families: [GenreFamily], phraseBeats: Int, seed: UInt32 = 1,
-        following old: SongPlan? = nil
+        findsDrops: Bool = true, following old: SongPlan? = nil
     ) {
         self.phraseBeats = phraseBeats
         self.map = map
@@ -214,7 +218,8 @@ package struct SongPlan {
         let grid = beat.grid
         reading = TrackReading(map: map, families: families)
         dropLed = Self.leadsWithDrops(families: families, reading: reading)
-        score = Score.lay(map: map, reading: reading, dropLed: dropLed, seed: seed)
+        score = Score.lay(
+            map: map, reading: reading, dropLed: dropLed, seed: seed, findsDrops: findsDrops)
         camera = CameraPlan.lay(score: score, beatSeconds: beat.beatSeconds ?? 0.5)
         evenCamera = CameraPlan.lay(
             score: score, beatSeconds: beat.beatSeconds ?? 0.5, leanings: false)
@@ -316,9 +321,11 @@ package struct SongPlan {
     }
 
     /// The preparation's length before `event`, for a lead of `leadBeats`, or from its tension
-    /// cue where that comes earlier: the build rises from the cue to the drop.
+    /// cue where that comes earlier: the build rises from the cue to the drop. A found drop's is
+    /// its stop, or its swell from where it begins.
     func lead(_ event: Event, leadBeats: Float) -> Double {
-        max(
+        if let from = event.from { return event.seconds - from }
+        return max(
             seconds(ofBeats: Double(leadBeats) * (dropLed && event.isDrop ? 2 : 1)),
             event.cue.map { event.seconds - $0 } ?? 0)
     }
@@ -333,7 +340,7 @@ package struct SongPlan {
 
     /// Whether the section `index` opens with a drop, a fake one too, whose look it keeps.
     func opensWithDrop(_ index: Int) -> Bool {
-        (events + fakes).contains { $0.section == index && $0.isDrop }
+        (events + fakes).contains { $0.section == index && $0.isDrop && $0.found == nil }
     }
 
     func sectionIndex(at seconds: Double) -> Int {
@@ -396,8 +403,7 @@ package struct SongPlan {
         if seconds > reached {
             if now != section { (step.entered, enteredSection) = (now, now) }
             step.fired = events.last {
-                $0.seconds > reached && $0.seconds <= seconds
-                    && !firedBefore.contains(start(of: $0))
+                $0.seconds > reached && $0.seconds <= seconds && !hasFired($0)
             }
             if let fired = step.fired { firedBefore.insert(start(of: fired)) }
             step.fake = fakes.last {
@@ -445,7 +451,7 @@ package struct SongPlan {
         guard section.intensity >= Self.liveBurstIntensity,
             !(events + fakes).contains(where: { abs($0.seconds - seconds) < away })
         else { return false }
-        guard events.contains(where: \.isDrop) else {
+        guard events.contains(where: { $0.isDrop && $0.found == nil }) else {
             let calm = traits.mixed(with: traits.shifted(partShifts[index]), part).calm
             return calm < LookDirector.calmLooks && fast >= Self.strongReturn
         }

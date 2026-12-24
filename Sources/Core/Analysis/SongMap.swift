@@ -149,9 +149,9 @@ public struct SongMap: Sendable, Equatable, Codable {
         max(1, Int((durationSeconds * framesPerSecond).rounded(.up)))
     }
 
-    var frameCount: Int { intensityCodes.count }
+    package var frameCount: Int { intensityCodes.count }
 
-    func frame(_ index: Int) -> Frame {
+    package func frame(_ index: Int) -> Frame {
         Frame(
             intensity: Self.value(intensityCodes[index]), level: Self.value(levelCodes[index]),
             low: Self.value(lowCodes[index]),

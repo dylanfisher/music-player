@@ -355,7 +355,7 @@ extension SongMapBuilder {
 }
 
 /// Each value averaged with those up to `radius` on either side, fewer at the ends.
-func centeredMean(_ values: [Float], radius: Int) -> [Float] {
+package func centeredMean(_ values: [Float], radius: Int) -> [Float] {
     var sums = [Double](repeating: 0, count: values.count + 1)
     for (index, value) in values.enumerated() { sums[index + 1] = sums[index] + Double(value) }
     return values.indices.map { index in

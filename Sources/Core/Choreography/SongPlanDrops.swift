@@ -14,6 +14,8 @@ extension SongPlan {
         var kind: Kind
         var seconds: Double
 
+        init(kind: Kind, seconds: Double) { (self.kind, self.seconds) = (kind, seconds) }
+
         /// The build-up to `drop` from the section `before` it, or else from the rest `stop`
         /// or the map's rest before the drop; nil with none.
         init?(before: SongSection?, drop: SongSection, stop: DeepMap.Moment?) {

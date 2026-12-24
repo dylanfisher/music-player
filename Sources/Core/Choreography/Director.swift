@@ -90,7 +90,9 @@ package struct Director {
     /// The palette the melody's took over from, to go back to.
     var beforeMelody = Palette.hues
     /// The plan from the song's map, once the app hands it over, for this track only.
-    package private(set) var plan: SongPlan?
+    package internal(set) var plan: SongPlan?
+    /// Whether the plan finds the drops the map's sections miss (`FoundDrops`).
+    var findsDrops = true
     /// Whether the last step planned from the map, for the log.
     private(set) var wasPlanning = false
     /// Whether the takeover is held back for the strongest section, this step.
@@ -110,7 +112,7 @@ package struct Director {
     private(set) var lastEvent: Event?
     /// The phrase length the last step used, for the readouts, and the panel's, for a plan.
     private(set) var phraseBeats = PhraseLength.beats16.beats
-    private var tunedPhraseBeats = PhraseLength.beats16.beats
+    var tunedPhraseBeats = PhraseLength.beats16.beats
     /// What the dynamics read, the swell or after a comeback the fast intensity.
     private(set) var drive: Float = 0.5
     /// The beat of the last change of look.
@@ -280,24 +282,6 @@ package struct Director {
         drawCast(seed: seed)
     }
 
-    /// The song's map for the track now (ADR 0249): from the next step with a position, the
-    /// director plans from it. A map with its deep map, after one without, plans again from
-    /// where the track has played (`SongPlan.init(map:families:phraseBeats:following:)`), as
-    /// does one whose sound layers bring SoundAnalysis's names, which the reading reads. Its
-    /// sound layers, where it has them, are answered as `useLayers(_:)` answers them.
-    package mutating func useMap(_ map: SongMap) {
-        let made = SongPlan(
-            map: map, families: character.families, phraseBeats: tunedPhraseBeats,
-            seed: trackSeed, following: plan)
-        note(SongPlan.news(map, after: plan) + made.summary)
-        note("reading: " + made.reading.summary)
-        if let plan, let outcomes = SongPlan.summary(made.outcomes(from: plan)) {
-            noteScore(outcomes)
-        }
-        plan = made
-        useLayers(map)
-    }
-
     /// The step for a frame of `dt` seconds with `features`, the last `occupancy`, `lit` share
     /// of the frame counted, a new count's `focus` figure, and the panel's values `base`; `position`, the seconds into the track played now, lets it
     /// plan from the map, and `seeks`, the seeks counted, says when it jumped. The position is
@@ -308,6 +292,7 @@ package struct Director {
         base: TuningValues, focus: FocusFigure? = nil, position reported: Double? = nil,
         seeks: Int = 0
     ) -> Direction {
+        findDrops(base)
         let base = arcAnswer.step(base, plan: plan, at: reported, dt: dt)  // ADR 0476
         let position = reported.map { $0 - Double(base.float(.mapLead)) }
         if let position, lookArrival?.change != looks.changes {
@@ -470,6 +455,7 @@ package struct Director {
         // the plainly different look of its section at once, with its move (`DropMoves`).
         func burst(_ reason: BurstReason, planned: SongPlan.Event? = nil) {
             let size = planned.map { $0.size * (dropLed ? Self.dropLedBurst : 1) } ?? 1
+            let heavy = planned?.heavy(heavy) ?? heavy
             direction.burst =
                 orchestratedNow.directorBurst * (reason == .drop ? 1 + heavy : 1) * size
             afterDrop.burst(reason == .drop ? heavy * min(size, 1) : nil)

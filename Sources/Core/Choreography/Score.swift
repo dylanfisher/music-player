@@ -44,7 +44,10 @@ struct Score: Equatable {
 
     /// The score of `map`, read as `reading`, for a track seeded `seed`, whose drops lead
     /// where `dropLed` (`SongPlan.leadsWithDrops`).
-    static func lay(map: SongMap, reading: TrackReading, dropLed: Bool, seed: UInt32) -> Score {
+    static func lay(
+        map: SongMap, reading: TrackReading, dropLed: Bool, seed: UInt32,
+        findsDrops: Bool = true
+    ) -> Score {
         let sections = map.sections
         let beat = map.beat
         let starts = sections.indices.map { index in
@@ -55,11 +58,13 @@ struct Score: Equatable {
         let looks =
             SongPlan.Phrases.every(of: beat).isEmpty
             ? nil : SongPlan.looks(at: starts, deep: map.deep)
-        let (planned, fakes) = Self.events(of: map, dropLed: dropLed)
+        let (planned, read) = Self.events(of: map, dropLed: dropLed)
         // The arrival after a breakdown joins after the budget, which sizes the drops alone.
-        let events =
+        let mapped =
             (budget(planned, map: map, reading: reading)
             + arrivalAfterBreakdown(of: map, planned: planned)).sorted { $0.seconds < $1.seconds }
+        let (events, fakes) =
+            findsDrops ? FoundDrops(map: map).joined(mapped, fakes: read) : (mapped, read)
         let roots = SongPlan.roots(of: sections, at: looks ?? starts, deep: map.deep)
         let streams = sections.map { stream(seed: seed, start: $0.startSeconds) }
         let roles = roles(

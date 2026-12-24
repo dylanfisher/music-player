@@ -171,7 +171,7 @@ struct DropMoves {
     /// Draws where `drop`'s compression puts the mass, from its own stream, so the moves'
     /// picks don't change with it, and then the shatter's or the bands' variant.
     mutating func drawAim(for drop: SongPlan.Event) {
-        let section = UInt32(truncatingIfNeeded: drop.section)
+        let section = UInt32(truncatingIfNeeded: drop.key)
         var random = SeededRandom(seed: seed ^ (section &* 0x9E37_79B1))
         let (least, most) = (Self.compressAim.lowerBound, Self.compressAim.upperBound)
         let size = least + (most - least) * random.next()
@@ -207,14 +207,14 @@ struct DropMoves {
     /// The move for `drop` at `moment`: the one its section has, else a new pick, never the
     /// last drop's.
     mutating func pick(for drop: SongPlan.Event, at moment: Moment) -> DropMove {
-        if let kept = picked[drop.section] { return kept }
+        if let kept = picked[drop.key] { return kept }
         if let forced {
-            picked[drop.section] = forced
+            picked[drop.key] = forced
             (last, count) = (forced, count + 1)
             return forced
         }
         let choices = DropMove.allCases.filter { $0 != last }.map { ($0, Self.weight($0, moment)) }
-        var left = draw(drop.section) * choices.reduce(0) { $0 + $1.1 }
+        var left = draw(drop.key) * choices.reduce(0) { $0 + $1.1 }
         // With every other move unable to run, the cut comes again.
         var move = choices.last { $0.1 > 0 }?.0 ?? .cut
         for (choice, weight) in choices where weight > 0 {
@@ -224,7 +224,7 @@ struct DropMoves {
             }
             left -= weight
         }
-        picked[drop.section] = move
+        picked[drop.key] = move
         (last, count) = (move, count + 1)
         return move
     }
@@ -297,7 +297,7 @@ extension Director {
             // traits are still easing back to it.
             let traits = character.traits
             cuts.dropJumps =
-                dropMoves.opensFar(drop.section)
+                dropMoves.opensFar(drop.key)
                 && CameraCuts.cuts(hardness: traits.hardness, calm: traits.calm)
         case .morph:
             changeLook(

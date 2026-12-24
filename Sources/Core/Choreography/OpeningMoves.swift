@@ -33,7 +33,9 @@ struct OpeningMoves {
     /// position, no plan or no drop.
     static func left(at position: Double?, plan: SongPlan?) -> Float? {
         guard let position, let plan,
-            let first = plan.events.filter(\.isDrop).min(by: { $0.seconds < $1.seconds })
+            let first = plan.events.filter({ $0.isDrop && $0.found == nil }).min(by: {
+                $0.seconds < $1.seconds
+            })
         else { return nil }
         let section = plan.map.sections[first.section]
         let stop =

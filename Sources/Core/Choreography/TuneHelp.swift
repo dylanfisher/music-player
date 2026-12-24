@@ -281,7 +281,7 @@ extension Tune {
             .ambientWind, .tracerShowings, .snareBarrage, .praisedLeanings, .echoAnswer,
             .cellSplit, .gritAnswer, .cannon, .hardForms, .formClarity, .hazeLayers,
             .hardViews, .nearBreath, .ikebana, .wideCanvas,
-            .chainDetonation, .ambientHold, .hazeBanks, .filamentTear,
+            .chainDetonation, .missedDrops, .ambientHold, .hazeBanks, .filamentTear,
             .cameraCuts, .cameraTurnCeiling,
             .cameraRollCeiling, .cameraGlide, .cameraPace, .insideNeedsForm, .cameraExplore,
             .melodyColor, .pianoNotes, .pianoAnswers, .riftPunch, .ambientFade, .slowDrift,

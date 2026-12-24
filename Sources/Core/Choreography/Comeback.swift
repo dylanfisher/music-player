@@ -63,7 +63,12 @@ extension SongPlan {
             let section = sections[index]
             guard [.main, .drop].contains(section.kind),
                 !fakes.contains(where: { $0.section == index }),
-                !events.contains(where: { $0.section == index && $0.isDrop })
+                !events.contains(where: {
+                    $0.isDrop
+                        && ($0.found == nil
+                            ? $0.section == index
+                            : abs($0.seconds - section.startSeconds) <= FoundDrops.swellsApart)
+                })
             else { return nil }
             var first = index
             while first > 0, [.breakdown, .build].contains(sections[first - 1].kind) { first -= 1 }

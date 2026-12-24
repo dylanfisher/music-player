@@ -168,6 +168,10 @@ extension Tune {
             "How often, and how hard, a fill, a roll or a breakbeat's run sets off dense pockets of "
                 + "the flock, one a hit: each draws together, bursts unevenly and presses on the "
                 + "next, their number and sizes new each time. E sets one off by hand; 0 for none."
+        case .missedDrops:
+            "Answers as drops the moments the song's map doesn't name: a short stop with a fast, full "
+                + "return, and, on a track made of swells, the height of each one. Off, only the map's "
+                + "own drops are answered."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "

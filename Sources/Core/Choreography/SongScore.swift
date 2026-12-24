@@ -34,8 +34,10 @@ extension SongPlan {
     /// The times within which an event made again is the same.
     static let sameSeconds = 0.001
 
-    /// The start of `event`'s section, which keys it.
-    func start(of event: Event) -> Double { map.sections[event.section].startSeconds }
+    /// The start of `event`'s section, which keys it, or a found drop's own time.
+    func start(of event: Event) -> Double {
+        event.found == nil ? map.sections[event.section].startSeconds : event.seconds
+    }
 
     /// "drop #2 nudged 0.45 s later", for the log; nil for one kept.
     static func describe(_ event: Event, _ outcome: Outcome) -> String? {
