@@ -2930,6 +2930,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     4x's 5 and 6, then 4aa's A to D, then 4ab's A and its trial B (asked for last, the same day).
     Round 17 (2026-12-23) moves three up: 4ah's two fixes are next, A then B, then 4af, then 4ag, before
     the rest of what isn't built, which keeps the order above.
+    By 2026-12-24 4ah, 4af, 4ag, 4ac's H, 4x's slices 2 to 4 and 4u but for its flyby and its
+    vortex ring are built, and 4ad's A was tried and dropped (`spike/lasting-current`). 4ab's A
+    comes before 4ad's B, since a performance pass is rewriting the force and grid code that B
+    changes; then B, the flyby again, the rest of 4w, and on as above.
     4x's slice 1 goes with 4w's drops. The cursor orb and live keys are skipped for now, and the recorder, the bust, notes and
     stems wait until after landing. When all is done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
