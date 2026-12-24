@@ -58,6 +58,8 @@ import Testing
         base[.dropActs] = 0
         // The bass's notes are no part of a return (ADR 0542).
         base[.bassNotes] = 0
+        // And the spin the flock keeps, and what a drop does to it (ADR 0546).
+        (base[.momentum], base[.dropVerbs]) = (0, 0)
         var director = Director()
         director.startTrack(nil, seed: 3)
         director.useMap(map)

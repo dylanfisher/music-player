@@ -39,6 +39,8 @@ package struct SongPlan {
         /// and where its build starts.
         var found: Found? = nil
         var from: Double? = nil
+        /// Whether it waits for its cycle's turn (`TurnHold`), so it is answered small.
+        var isHeld = false
 
         var isDrop: Bool { if case .drop = kind { true } else { false } }
 
@@ -152,6 +154,8 @@ package struct SongPlan {
     let partShifts: [TrackCharacter.Traits]
     /// The map's beat, its one grid or its spans (ADR 0529).
     let beat: TrackBeat
+    /// The steady cycle of a track with no beat (`SongCycle`, ADR 0545), nil with none.
+    let cycle: SongCycle?
     /// The deep map's phrases, where its bars are sure, one for each span on a track of spans;
     /// empty where the director counts its own (`phrases(at:)`).
     let everyPhrases: [Phrases]
@@ -217,6 +221,7 @@ package struct SongPlan {
         let beat = map.beat
         self.beat = beat
         everyPhrases = Phrases.every(of: beat)
+        cycle = beat.isKnown ? nil : SongCycle.find(in: map)
         let grid = beat.grid
         reading = TrackReading(map: map, families: families)
         dropLed = Self.leadsWithDrops(families: families, reading: reading)
@@ -302,7 +307,8 @@ package struct SongPlan {
         let phrased =
             everyPhrases.isEmpty ? "" : ", phrases of \(Phrases.bars) bars from the map"
         let faked = fakes.isEmpty ? "" : " and \(fakes.count) fake\(fakes.count == 1 ? "" : "s")"
-        return "\(tempo), \(map.sections.count) sections, \(planned)\(faked)\(phrased)"
+        let cycled = cycle.map { ", \($0.summary)" } ?? ""
+        return "\(tempo), \(map.sections.count) sections, \(planned)\(faked)\(phrased)\(cycled)"
     }
 
     /// The grid the beat follows at `seconds`: the map's, else its span then (ADR 0301,

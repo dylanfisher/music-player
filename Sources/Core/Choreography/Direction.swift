@@ -209,6 +209,10 @@ package struct Direction: Equatable {
     package var detonation = Detonation.Frame()
     /// What a drop does to the flock now (ADR 0543), none at Drops Act on Look 0.
     package var dropAct = DropActs.Frame()
+    /// The spin the flock carries now (ADR 0546), none at Momentum 0.
+    package var momentum = MomentumFrame()
+    /// How far the flock waits for its cycle's turn now (ADR 0545), at Wait for the Turn over 0.
+    var turnWait: Float = 0
     /// The lumps of the body the bass's notes move now (ADR 0542), none at Bass Notes 0.
     package var bassNotes = BassNotes.Frame()
     /// The unseen spheres now (ADR 0544), none at Spheres 0.
@@ -382,6 +386,8 @@ package struct Direction: Equatable {
         case .hardForms: hardForms.amount
         case .chainDetonation: detonation.amount
         case .dropActs: dropAct.amount
+        case .turnHold: turnWait
+        case .momentum: abs(momentum.spin) / Momentum.most
         case .bassNotes: bassNotes.amount
         case .unseenSpheres: unseenSpheres.amount
         case .ikebana: ikebana

@@ -168,6 +168,7 @@ extension Director {
         flashDrums(&direction, base)
         stepDetonation(&direction, features, at: position, base, dt)
         stepBassNotes(&direction, features, at: position, base, dt)
+        stepMomentum(&direction, base, dt)
         stepEchoes(&direction)
         stepTracerShowing(&direction, base, dt)
     }

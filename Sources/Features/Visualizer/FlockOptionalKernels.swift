@@ -37,7 +37,7 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .hardFormParticles: [.hardForms]
         case .riftParticles: [.riftPunch]
         case .findPocket, .detonateParticles: [.chainDetonation]
-        case .dropActParticles: [.dropActs]
+        case .dropActParticles: [.dropActs, .momentum]
         case .bassParticles: [.bassNotes]
         case .sphereParticles: [.unseenSpheres]
         case .lightFormations: [.formationLight]

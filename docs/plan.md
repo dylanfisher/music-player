@@ -2073,8 +2073,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
        and keep one for the peak. A chord's change spreads from one point instead of turning the
        whole picture.
 4ac. **A track that repeats, swells and rests** (peakgabber "Untitled59", the owner's own piece; the
-   owner, live, 2026-12-23, after 4z's swells: "this looks better"). The first point is built. The
-   order is in entry 22; the numbers are proposals.
+   owner, live, 2026-12-23, after 4z's swells: "this looks better"). The first point and A, B, C and E are
+   built, unseen live; D, F and G are left. The order is in entry 22; the numbers are proposals.
    - **None of this is a rule** (the owner, the same day, on the momentum: "just one potential impact
      of a track, not a rule. we never set hard fast rules, we want to allow behaviors to happen. in
      this particular track, that behavior would naturally emerge based on the structure"). Each
@@ -2092,6 +2092,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      falls and its rises, with its length, its phase and how sure it is, and let it drift, since the
      first minutes sit off the later ones. It gives the director bars and a place in the cycle.
      Tracks with a grid have their phrases; the same reading says whether they repeat one figure.
+     **Built 2026-12-23 (ADR 0545)** for tracks with no grid: 13.6 s from 2:29 to 14:28 here, and none on
+     eight other maps. Before 2:29 it says nothing.
    - **B. Big things wait for their bar** ("often theres a threshold of loudness or intensity that
      does a pull apart or other behavior, when it would make more sense to do that ... on the 4th
      bar"). Where a cycle is sure, a burst, a pull apart, a comet, a split or a chain set off by a
@@ -2102,12 +2104,15 @@ every landing, then leftovers by how much picture they buy, and the landing last
      that bar may bring a change of another kind, quieter: the color or the light, a slow camera
      move, a turn, a breath let out, a piece drifting off. Drawn, never one fixed stand-in, and
      never a burst the music didn't make. What is held back should be seen to wait.
+     **Built 2026-12-23 (ADR 0545)** as a lean, not a ban: 3 to 5 of the 25 swells off the turn are held
+     small, since most are their cycle's only one, and a turn with no swell gets a quiet change.
+     Tracks with a grid are left alone.
    - **C. A swell acts on the shape, each its own way** ("bursts into fragments, gets cut in two,
      explodes, compresses and then comes apart, does a drastic color change, strobes, etc"). The
      drop acts are four and mild for this. Draw among the split, the shatter, the compression, the
      detonations, 4u's impacts as they land, a change of palette alone, and a short strobe. Never
      the same twice running, by the swell's size. A strobe is rare and short (the owner has asked for
-     less of it before).
+     less of it before). **Built 2026-12-23 (ADR 0546)**, without 4u's impacts.
    - **D. The calm before it** ("the swelling explosive moments are more exciting when paired with a
      moment of calm"; and, the same day, that this is no rule either). Quiet music may let the flock
      slow toward rest, dim and draw in, with a few particles still moving (never all), by 4y's
@@ -2126,6 +2131,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      swell: flung apart, torn into arms, collapsed inward, or the spin reversed. What is left
      starts the next. Or it never gets there and winds down: whatever hits a turning look adds to
      its spin, and only the music's spacing decides whether that piles up.
+     **Built 2026-12-23 (ADR 0546)** as a property and no sequence, with no limit and no list of endings.
    - **F. The shape remembers** (proposed; the owner: "i like your other recommendations, do this").
      A swell may leave a mark that stays a while: a dent, a tear half healed, a piece still drifting. Over 18 minutes of one figure
      that history is what makes the tenth pass unlike the first.

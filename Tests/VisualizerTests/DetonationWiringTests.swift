@@ -28,6 +28,7 @@ import simd
         made.tuning[.bassNotes] = 0
         // And an act on a drop the music's rise sets off (ADR 0543).
         made.tuning[.dropActs] = 0
+        made.tuning[.momentum] = 0
         if way == .wide { (made.canvas.compilesNow, made.drawnSize) = (true, (5120, 1498)) }
         return made
     }

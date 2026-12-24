@@ -135,6 +135,12 @@ struct DropMoves {
     var forced: DropMove?
     /// What a drop does to the look on screen where it keeps it (ADR 0543).
     var acts = DropActs()
+    /// The spin the flock keeps from what hits it (ADR 0546).
+    var momentum = Momentum()
+    /// What one does to it in place of an act (ADR 0546).
+    var verbs = DropVerbs()
+    /// How far answers wait for the turn of the track's cycle (ADR 0545).
+    var turns = TurnHold()
     private var seed: UInt32
 
     init(seed: UInt32) {
@@ -163,6 +169,9 @@ struct DropMoves {
         if let seed { self.seed = seed }
         (picked, last, zoomFrom, zoomOpens) = ([:], nil, nil, false)
         acts.startTrack()
+        turns = TurnHold()
+        verbs.startTrack()
+        momentum.startTrack(seed: self.seed)
         sought()
     }
 
@@ -324,6 +333,8 @@ extension Director {
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float
     ) {
         dropMoves.acts.step(&direction, dt: dt)
+        dropMoves.verbs.step(&direction, dt: dt)
+        dropMoves.turns.apply(&direction, build: build.value)
         if dropMoves.shocking {
             direction.burstShock = false
             dropMoves.shocking = false

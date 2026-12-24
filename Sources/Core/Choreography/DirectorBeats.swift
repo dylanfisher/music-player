@@ -34,7 +34,12 @@ extension Director {
         orchestrated: ParameterOrchestrator.Values
     ) {
         switch kind {
-        case .comet: direction.comet = orchestrated.directorComet
+        case .comet:
+            if dropMoves.turns.holdsLive(seed: trackSeed) {
+                note("\(why): comet held for the turn")
+                return
+            }
+            direction.comet = orchestrated.directorComet
         case .hueJump:
             hueJump.target +=
                 orchestrated.directorShift * (0.25 + 0.2 * random.next()) * hueLead.free
@@ -174,7 +179,7 @@ extension Director {
             // Idle, every other phrase does nothing; nor does one while a macro-event holds
             // the flock, whose release is its event.
             if (!isIdle || idlePhrases % 2 == 1) && !macro.isActive {
-                if !isIdle && sinceBurst < Self.mergeBeats * beat {
+                if !isIdle && (sinceBurst < Self.mergeBeats * beat || dropMoves.turns.isAnswered) {
                     // The drop's burst, on this downbeat or just before it, is its event.
                     event = event ?? .cue(.drop)
                 } else {

@@ -176,6 +176,18 @@ extension Tune {
             "How many drops keep the look that is there and act on it: the flock is pulled in, drawn "
                 + "out, pushed or turned while the camera plunges, backs off, rises or swings to the "
                 + "far side, and a new look comes bars later. 0 gives each drop a new look at once."
+        case .dropVerbs:
+            "How often a drop that keeps the look shatters it, squeezes it, cuts it in two, sets off its "
+                + "dense pockets, changes its colors or, rarely, flashes it, in place of a pull or a push. "
+                + "By chance some do little. 0 leaves drops their four acts."
+        case .momentum:
+            "How much spin a look that turns takes from the drops, swells and kicks that hit it, and "
+                + "keeps. Quiet lets it run down; fast, the form widens and sheds, and a hit may "
+                + "make it slip. 0 for none."
+        case .turnHold:
+            "On a track with no beat whose swells keep to a steady four-bar cycle, how likely a big "
+                + "answer off the turn is to stay small and leave its force for the one on it, the flock "
+                + "tightening meanwhile. A turn with no swell gets a quiet change instead. 0 for none."
         case .bassNotes:
             "How hard each bass note moves its own part of the body, apart from where the kicks "
                 + "land: low notes low on it and high ones high, for as long as they sound. A part "

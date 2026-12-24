@@ -505,7 +505,7 @@ package struct Director {
                 }
                 return false
             }
-            return true
+            return drop || !dropMoves.turns.holdsLive(seed: trackSeed)
         }
 
         // A rise of the music within about two beats: the beat coming back, a track starting
@@ -586,7 +586,7 @@ package struct Director {
         if let fired {
             comebackAim = 1
             switch fired.kind {
-            case .drop: burst(.drop, planned: fired)
+            case .drop: burst(.drop, planned: leaned(fired, at: mappedPosition, base))
             case .arrival:
                 swellAim = max(swellAim, fired.size * base.float(.arrivalSwell))
                 event = .swell
@@ -608,7 +608,7 @@ package struct Director {
                     plan.map.sections.count, section.kind.rawValue, section.intensity,
                     plan.score.describe(index)))
         }
-        let phrased = phrases != nil ? planned.phrase : began && clock.beats % phraseBeats == 0
+        let phrased = phrases == nil ? stepCycle(mappedPosition, began, base, dt) : planned.phrase
         // A macro-event's release is the only live burst while it runs, and a drop it ends on
         // brings its own (ADR 0259).
         let outlook =

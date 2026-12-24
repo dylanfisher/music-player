@@ -282,8 +282,9 @@ import Testing
         // Snare Barrage's marker adds one (ADR 0501), and Echo Answer's (ADR 0506),
         // and Cell Split's (ADR 0509), Grit Answer's (ADR 0512) and Cannon's (ADR 0511),
         // and Hard Forms' (ADR 0514), Ikebana's (ADR 0523), Chain Detonation's (ADR 0540),
-        // Drops Act on Look's (ADR 0543), Bass Notes' (ADR 0542) and Spheres' (ADR 0544).
-        #expect(moved.count == 71 + ParameterOrchestrator.specs.count)
+        // Drops Act on Look's (ADR 0543), Bass Notes' (ADR 0542), Spheres' (ADR 0544), Wait for
+        // the Turn's (ADR 0545) and Momentum's (ADR 0546).
+        #expect(moved.count == 73 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -331,6 +332,8 @@ import Testing
             // have one, so a run may have none (ADR 0509); so are some rings a cannon (ADR 0511),
             // and hard forms start now and then (ADR 0514). A composition is at most three looks
             // in ten (ADR 0523).
+            // They have a beat, so no cycle's turn to wait for (ADR 0545), and a look may not turn
+            // (ADR 0546).
             // These maps have no course of the distortion (ADR 0512).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
                 && tune != .forceScale && tune != .tracers && tune != .populations
@@ -347,6 +350,7 @@ import Testing
                 && tune != .ikebana && tune != .chainDetonation
                 && tune != .dropActs && tune != .bassNotes
                 && tune != .unseenSpheres
+                && tune != .turnHold && tune != .dropVerbs && tune != .momentum
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(

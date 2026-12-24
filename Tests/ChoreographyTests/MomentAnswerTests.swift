@@ -34,6 +34,8 @@ import Testing
         base[.momentAnswer] = Double(lever)
         // The answers' budget (ADR 0482) would hold this answer back in a quiet part.
         base[.answerBudget] = 0
+        // The spin a flock keeps would carry an answer's kicks past its time (ADR 0546).
+        base[.momentum] = 0
         let fps = 20.0
         var director = DirectorPhraseTests.director(map, at: 4, base: base)
         return (1...Int(15 * fps)).map { index in

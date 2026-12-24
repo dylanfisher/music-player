@@ -32,7 +32,7 @@ extension TuningValues {
             .momentAnswer, .rhythmAnswer, .turnAnswer, .tomClapAnswer, .arcAnswer,
             .entranceAnswer, .riftPunch, .cellSplit, .cannon, .hardForms, .nearBreath,
             .filamentTear, .ikebana, .hardViews, .chainDetonation, .dropActs, .bassNotes,
-            .unseenSpheres,
+            .unseenSpheres, .turnHold, .dropVerbs, .momentum,
         ] {
             self[lever] = 0
         }

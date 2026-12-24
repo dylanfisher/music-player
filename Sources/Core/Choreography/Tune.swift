@@ -44,8 +44,8 @@ package enum Tune: String, CaseIterable {
         entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
-        ikebana, wideCanvas, chainDetonation, missedDrops, dropActs,
-        bassNotes, unseenSpheres, sphereHiding
+        ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold,
+        dropVerbs, momentum, bassNotes, unseenSpheres, sphereHiding
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -519,6 +519,12 @@ package enum Tune: String, CaseIterable {
         // The share of drops that keep the look on screen and act on it with the flock and the
         // camera (ADR 0543); 0 changes the look on each.
         case .dropActs: Self.number("Drops act on look", .director, 0...1, 1)
+        // How far big answers wait for the turn of a track's steady cycle (ADR 0545); 0 for none.
+        case .turnHold: Self.number("Wait for the turn", .director, 0...1, 1)
+        // How often a drop that keeps the look does more to it than its four acts (ADR 0546).
+        case .dropVerbs: Self.number("Drop variety", .director, 0...1, 1)
+        // How much spin a look that turns takes from what hits it, and keeps (ADR 0546).
+        case .momentum: Self.number("Momentum", .director, 0...1, 1)
         // How hard each bass note heaves its own part of the body (ADR 0542); 0 for none.
         case .bassNotes: Self.number("Bass notes", .director, 0...1, 1)
         // How hard spheres nothing draws pull the flock onto their surface (ADR 0544), 0 for

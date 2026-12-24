@@ -29,6 +29,7 @@ extension TuningValues {
     static func run(seed: UInt32, lever: Double, to end: Int = 70) -> Run {
         var base = TuningValues()
         base[.dropActs] = lever
+        base[.dropVerbs] = 0
         var director = Director()
         director.startTrack(nil, seed: seed)
         let map = FoundDropsTests.stopping()

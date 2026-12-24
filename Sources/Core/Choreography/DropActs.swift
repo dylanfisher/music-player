@@ -198,12 +198,15 @@ package struct DropActs {
     }
 
     /// Counts a swell on the clock's beat `count`, and returns whether the look is kept through
-    /// it. The one that isn't changes it, and the next look's swells are drawn.
-    mutating func keepsThroughSwell(at count: Int, random: inout SeededRandom) -> Bool {
+    /// it. The one that isn't changes it, and the next look's swells are drawn; one that `waits` for
+    /// its cycle's turn leaves the change to a later one.
+    mutating func keepsThroughSwell(
+        at count: Int, waits: Bool = false, random: inout SeededRandom
+    ) -> Bool {
         let span = Self.keptSwells
         let drawn = span.lowerBound + Int(random.next() * Float(span.count))
-        let keeps = swells != 0
-        swells = keeps ? (swells ?? drawn) - 1 : drawn
+        let keeps = swells != 0 || waits
+        swells = keeps ? max((swells ?? drawn) - 1, 0) : drawn
         stays = count + (keeps ? 0 : Self.changingBeats)..<count + Self.swellBeats
         return keeps
     }
@@ -291,16 +294,24 @@ package struct DropActs {
             Self.outBeats * moment.beat
         )
         move(seen, moment, size: size, random: &random)
-        if !keeps {
-            (kept, changes) = (nil, nil)
-        } else if drop.found == .swell {
-            // `staysThroughSwells` keeps it.
-            (kept, changes) = (nil, nil)
-        } else {
-            let until = Self.keptBeats[Int(random.next() * 2.999)]
-            (kept, changes) = (count + until, count + until)
-        }
+        (kept, changes) = (nil, nil)
+        if keeps { keepLook(drop, at: count, random: &random) }
         return "\(next), camera \(seen)"
+    }
+
+    /// Keeps the look for `drop`'s bars from the clock's beat `count`; `staysThroughSwells` keeps
+    /// a swell's.
+    mutating func keepLook(
+        _ drop: SongPlan.Event, at count: Int, random: inout SeededRandom
+    ) {
+        guard drop.found != .swell else { return }
+        let until = Self.keptBeats[Int(random.next() * 2.999)]
+        (kept, changes) = (count + until, count + until)
+    }
+
+    /// Turns the camera slowly by `angle` over `seconds`, on no hit.
+    mutating func sway(_ angle: Float, over seconds: Float) {
+        turn.go(to: turn.value + angle, over: seconds)
     }
 
     /// Sends the camera on `view`.
@@ -382,7 +393,8 @@ extension Director {
         let isSwell = drop.found == .swell
         let keeps =
             isSwell
-            ? dropMoves.acts.keepsThroughSwell(at: clock.beats, random: &random)
+            ? dropMoves.acts.keepsThroughSwell(
+                at: clock.beats, waits: drop.isHeld, random: &random)
             : DropActs.keeps(drop, draw: draw, lever: lever)
         guard keeps || !drop.takesOver && draw < lever, !field.isActive, !macro.isActive,
             !macro.gathersIntoDrop
@@ -390,6 +402,7 @@ extension Director {
             dropMoves.acts.letGo(over: 2 * beat)
             return isSwell && keeps
         }
+        if keeps, playVerb(drop, base: base) { return true }
         let formation = looks.look.formation
         let started = dropMoves.acts.start(
             drop,

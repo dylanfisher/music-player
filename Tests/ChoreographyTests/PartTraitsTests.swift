@@ -170,6 +170,7 @@ extension TuningValues {
             .replacing(", cannon: no cannon,", with: ",")
             .replacing(", detonation: no detonation,", with: ",")
             .replacing(", dropAct: no act,", with: ",")
+            .replacing(", momentum: no spin, turnWait: 0.0,", with: ",")
             .replacing(", bassNotes: no bass notes,", with: ",")
             .replacing(", unseenSpheres: no spheres,", with: ",")
             .replacing(", hard: no hard view,", with: ",")
@@ -218,6 +219,9 @@ extension TuningValues {
         base[.chainDetonation] = 0
         base[.missedDrops] = 0
         base[.dropActs] = 0
+        base[.turnHold] = 0
+        base[.dropVerbs] = 0
+        base[.momentum] = 0
         base[.bassNotes] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0

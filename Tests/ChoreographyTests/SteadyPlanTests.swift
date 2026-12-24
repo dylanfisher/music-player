@@ -20,6 +20,8 @@ import Testing
         }
         // What a found drop adds to an event (ADR 0541), which these maps have none of.
         return said.replacingOccurrences(of: ", found: nil, from: nil", with: "")
+            // Nor one held for its cycle's turn (ADR 0545).
+            .replacingOccurrences(of: ", isHeld: false", with: "")
     }
 
     /// A map with a drop and no deep map, and one with sure bars and the drums' courses. The

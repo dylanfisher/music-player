@@ -190,6 +190,7 @@ extension Director {
             && toDrop ?? .infinity > clear + Detonation.settleSeconds
             && max(leadIn.build.value, build.value) < 0.3 && heldShare(direction) < 0.2
             && answerBudget.quiet.hold < QuietBuild.bars && !heardSnare.barrage.isRunning
+            && !dropMoves.turns.waits(seed: trackSeed)
             && max(direction.cannon.amount, direction.cellSplit.amount) < 0.2
         let feel = position.flatMap { at in plan?.map.deep.flatMap { RhythmAnswer.feel($0, at: at) }
         }

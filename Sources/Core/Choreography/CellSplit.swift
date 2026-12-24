@@ -105,7 +105,15 @@ package struct CellSplit {
         var gathers = false
         var handed: Float = 0
         var seed: Float = 0
+        /// Whether a drop cut it, which goes through any look and comes in fast.
+        var isStruck = false
     }
+
+    /// How a drop's cut runs (`cut`): the seconds it opens over, stands open and closes over, how
+    /// fast its forces come in and out, a second, and how wide it is, in body radii.
+    static let struck = (opens: Float(1.1), holds: 1.5...4 as ClosedRange<Float>, back: Float(2.5))
+    static let struckPace: Float = 4
+    static let struckWidths: ClosedRange<Float> = 0.22...0.4
 
     private(set) var frame = Frame()
     /// The split running, nil for none, and its seconds so far.
@@ -257,8 +265,9 @@ package struct CellSplit {
         if let draw {
             let after = elapsed - draw.seconds - draw.hold
             let back = Self.eased(after / draw.back)
-            let most = Self.easePace * max(dt, 0)
-            let aim = after < draw.back ? free * min(moment.body, 1) : 0
+            let most = (draw.isStruck ? Self.struckPace : Self.easePace) * max(dt, 0)
+            let body = draw.isStruck ? 1 : moment.body
+            let aim = after < draw.back ? free * min(body, 1) : 0
             frame.amount += min(max(aim - frame.amount, -most), most)
             for index in frame.cuts.indices {
                 let cut = draw.cuts[index]
@@ -270,7 +279,7 @@ package struct CellSplit {
             out =
                 draw.handed * Self.eased((elapsed / draw.seconds - 0.55) / 0.6)
                 * (draw.gathers ? 1 - back : 1)
-            if frame.amount <= 0, after >= draw.back || moment.body <= 0 {
+            if frame.amount <= 0, after >= draw.back || body <= 0 {
                 // A look with no body left takes the swimmers home with it.
                 staysOut = moment.body > 0 ? out : 0
                 self.draw = nil
@@ -279,6 +288,30 @@ package struct CellSplit {
         }
         let most = Self.releasePace * max(dt, 0)
         frame.released += min(max(out * free - frame.released, -most), most)
+    }
+
+    /// A drop of `size` cuts the body in two, or by chance one half again, at once, and the
+    /// pieces close after a while. Nothing while a split runs.
+    mutating func cut(random: inout SeededRandom, axis: SIMD3<Float>, size: Float) {
+        guard draw == nil else { return }
+        var made = Draw(
+            seconds: Self.struck.opens * (0.7 + 0.6 * random.next()),
+            hold: Self.within(Self.struck.holds, random.next()), back: Self.struck.back)
+        (made.gathers, made.isStruck) = (true, true)
+        made.seed = Float(Int(random.next() * 65_535))
+        let count = random.next() < 0.35 * size ? 2 : 1
+        made.cuts = Array(
+            Self.cuts(
+                &random,
+                axis: random.next() < 0.5 ? axis : FormBody.unit(random.next(), random.next())
+            ).prefix(count))
+        for index in made.cuts.indices {
+            made.cuts[index].width = Self.within(Self.struckWidths, random.next())
+            made.cuts[index].dissolves = false
+            (made.cuts[index].start, made.cuts[index].span) = (0.35 * Float(index), 0.65)
+        }
+        (draw, elapsed) = (made, 0)
+        (frame.cuts, frame.seed) = (made.cuts, made.seed)
     }
 
     /// The swimmers' order up to which particles gather in the pieces that go as swimmers,
@@ -290,7 +323,7 @@ package struct CellSplit {
 
 extension Director {
     /// How much of a look of `formation` is one compact dense body.
-    private static func body(_ formation: Formation) -> Float {
+    static func body(_ formation: Formation) -> Float {
         switch formation {
         case .cells, .sphere: 1
         case .shells: 0.7

@@ -53,7 +53,10 @@ import simd
         let spheres = UnseenSphereWiringTests.standing([
             SIMD4(0.3, 0, 0, 0.3), SIMD4(-0.2, 0.2, 0, 0.12),
         ])
-        made.directing = { [bass] direction in
+        var spin = MomentumFrame()
+        (spin.spin, spin.before, spin.slip, spin.seed) = (1.2, 1.2, 0.6, 5)
+        made.directing = { [bass, spin] direction in
+            direction.momentum = spin
             direction.detonation = chain
             direction.dropAct = act
             direction.bassNotes = bass

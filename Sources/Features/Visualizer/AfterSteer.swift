@@ -439,7 +439,9 @@ extension FlockRenderer {
         if u.flash.y > 0 { passes.insert(.flash) }
         if HardFormShaders.runs(direction?.hardForms) { passes.insert(.hardForms) }
         if DetonationShaders.runs(detonation) { passes.insert(.detonation) }
-        if DropActShaders.runs(direction?.dropAct) { passes.insert(.dropAct) }
+        if DropActShaders.runs(direction?.dropAct) || MomentumShaders.runs(direction?.momentum) {
+            passes.insert(.dropAct)
+        }
         if BassNoteShaders.runs(direction?.bassNotes) { passes.insert(.bass) }
         if UnseenSphereShaders.runs(unseenSpheres) { passes.insert(.spheres) }
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
@@ -506,7 +508,8 @@ extension FlockRenderer {
         }
         if passes.contains(.dropAct), let frame = direction?.dropAct {
             bind(
-                dropActView.lanes(frame, steering, facing: pose?.camera.facing),
+                dropActView.lanes(
+                    frame, spin: direction?.momentum, steering, facing: pose?.camera.facing),
                 DropActShaders.index)
         }
         if passes.contains(.bass), let frame = direction?.bassNotes, let pose {
