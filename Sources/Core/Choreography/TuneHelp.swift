@@ -282,7 +282,7 @@ extension Tune {
             .cellSplit, .gritAnswer, .cannon, .hardForms, .formClarity, .hazeLayers,
             .hardViews, .nearBreath, .ikebana, .wideCanvas,
             .chainDetonation, .missedDrops, .dropActs, .turnHold, .fierceParts,
-            .loudLead, .dropVerbs,
+            .loudLead, .dropRunUp, .dropVerbs,
             .momentum, .swellStir, .wobbleRock, .shapeMemory,
             .bassNotes, .catchRelease, .quietRest, .lineStrands,
             .ambientHold, .hazeBanks, .filamentTear,

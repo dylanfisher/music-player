@@ -4,7 +4,7 @@ import Testing
 @testable import Analysis
 @testable import Choreography
 
-/// What is loud takes the picture (ADR 0556), on a hand-built map: two
+/// What is loud takes the picture, and a drop's run-up (ADR 0556), on a hand-built map: two
 /// minutes of hard music with, from 60 s, a drum solo, a guitar with no drums or near silence, and
 /// a drop at 72 s.
 @Suite(.largeStack) struct LoudLeadTests {
@@ -99,13 +99,47 @@ import Testing
 
     @Test func atZeroAndOnACalmTrackNothingChanges() throws {
         let map = Self.map { _ in Self.solo }
-        let off = Self.run(map) { $0[.loudLead] = 0 }
-        #expect(off.allSatisfy { $0.step.loudLead == 0 })
-        #expect(off.allSatisfy { !$0.director.loud.isIn })
+        let off = Self.run(map) { ($0[.loudLead], $0[.dropRunUp]) = (0, 0) }
+        #expect(off.allSatisfy { $0.step.loudLead == 0 && $0.step.dropRunUp == 0 })
+        #expect(off.allSatisfy { !$0.director.loud.isIn && $0.director.runUp.hush == 0 })
         let calm = Self.map({ _ in Self.solo }, calm: 0.58)
         let (without, with) = (
-            Self.run(calm) { $0[.loudLead] = 0 }, Self.run(calm)
+            Self.run(calm) { ($0[.loudLead], $0[.dropRunUp]) = (0, 0) }, Self.run(calm)
         )
         #expect(zip(without, with).allSatisfy { $0.step == $1.step })
+    }
+
+    /// The hits harden toward the drop, and what flashes there are keep the strobe's limits.
+    @Test func theHitsHardenAndFlashSeldom() throws {
+        let map = Self.map { _ in Self.solo }
+        var most = 0
+        for seed in UInt32(1)...6 {
+            let steps = Self.run(map, seed: seed)
+            func largest(_ range: Range<Double>) -> Float {
+                steps.filter { range.contains($0.seconds) }.map { abs($0.step.snareTwist) }.max()!
+            }
+            #expect(largest(69..<71.5) > largest(61..<63.5))
+            let flashes = zip(steps, steps.dropFirst()).filter {
+                $0.director.runUp.flashed < $1.director.runUp.flashed
+            }.map(\.1.seconds)
+            #expect(flashes.count <= DropRunUp.flashes)
+            #expect(zip(flashes, flashes.dropFirst()).allSatisfy { $1 - $0 > 1.0 / 3 })
+            #expect(flashes.allSatisfy { $0 < Self.drop - 0.7 })
+            most = max(most, flashes.count)
+        }
+        #expect(most > 0)
+    }
+
+    /// Near silence before the drop empties the picture, and the drop lets it go at once.
+    @Test func aHushEmptiesThePicture() throws {
+        let silence = SongMap.Frame(intensity: 0, level: 0.6, low: 0.3, onsetRate: 0.2)
+        let map = Self.map { $0 < 68 ? Self.guitar : (silence, 0, 0) }
+        func light(_ steps: [(seconds: Double, step: Direction, director: Director)], _ at: Double)
+            -> Float
+        { steps.first { $0.seconds >= at }!.step.light }
+        let on = Self.run(map)
+        let off = Self.run(map) { $0[.dropRunUp] = 0 }
+        #expect(light(on, 71) < 0.3 * light(off, 71))
+        #expect(light(on, 72.4) > 3 * light(on, 71) && light(on, 72.4) > light(off, 72.4))
     }
 }

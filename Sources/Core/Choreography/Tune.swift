@@ -45,8 +45,8 @@ package enum Tune: String, CaseIterable {
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
-        loudLead, dropVerbs, momentum, swellStir, wobbleRock, shapeMemory, bassNotes,
-        catchRelease, quietRest, lineStrands
+        loudLead, dropRunUp, dropVerbs, momentum, swellStir, wobbleRock, shapeMemory,
+        bassNotes, catchRelease, quietRest, lineStrands
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -523,9 +523,10 @@ package enum Tune: String, CaseIterable {
         // How far big answers wait for the turn of a track's steady cycle (ADR 0545); 0 for none.
         case .turnHold: Self.number("Wait for the turn", .director, 0...1, 1)
         case .fierceParts: Self.number("Fierce parts", .director, 0...1, 1)
-        // How far a loud part's drums, or its guitar with none, take the picture (ADR 0556);
-        // 0 for none.
+        // How far a loud part's drums, or its guitar with none, take the picture, and how far the
+        // hits before a drop harden and a hush there empties it (ADR 0556); 0 for neither.
         case .loudLead: Self.number("Loud takes the picture", .director, 0...1, 1)
+        case .dropRunUp: Self.number("Run-up to a drop", .director, 0...1, 1)
         // How often a drop that keeps the look does more to it than its four acts (ADR 0546).
         case .dropVerbs: Self.number("Drop variety", .director, 0...1, 1)
         // How much spin a look that turns takes from what hits it, and keeps (ADR 0546).

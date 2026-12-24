@@ -35,6 +35,7 @@ extension TuningValues {
             .turnHold, .fierceParts, .dropVerbs, .momentum, .catchRelease,
             .quietRest, .lineStrands, .swellStir, .wobbleRock, .shapeMemory,
             .loudLead,
+            .dropRunUp,
         ] {
             self[lever] = 0
         }

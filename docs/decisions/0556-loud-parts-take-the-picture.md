@@ -1,4 +1,4 @@
-# 0556. What is loud takes the picture
+# 0556. What is loud takes the picture, and a drop's run-up
 
 - **Date:** 2026-12-23
 - **Status:** accepted, unseen live
@@ -25,6 +25,12 @@ less where a track does it often, since then it is no solo.
 - With no drums the same pass draws the body out and shears it by turns, each drawn.
 - Hard music loses color and some light, and holds its edge hard.
 
+**`DropRunUp`** (Run-up to a Drop, 1): over four bars a loud part's hits harden toward the drop. By
+chance a run-up flashes the light on up to three hits, one flash of the strobe of ADR 0546 each, so
+the two share one rest of 150 s and never pass three a second. Near silence in the last 8 s darkens
+and slows the picture as far as the last bars filled it. The drop lets both go within a beat
+and gives the light back a little over what it was.
+
 **Fierce parts end where they ring out.** An intensity near none is not lifted, and quiet's rest (ADR
 0548) reads the lifted intensity, so it no longer settles a loud guitar.
 
@@ -34,10 +40,11 @@ less where a track does it often, since then it is no solo.
   photosensitive viewers. The light goes down and stays down; what a hit throws is lit.
 - **Local time (ADR 0547) for the stillness** — rejected: it slows the hit too.
 - **A pass of its own** — not needed, and the set of passes after the steer is nearly full.
+- **Drawing the body in for the hush** — rejected: a drop landed small after it (`DropLeadIn`).
 
 ## Consequences
 
 - With no map, or one without its layers, nothing leads and nothing strains.
-- A drop's own act takes the push from it.
+- A drop's own act takes the push from both.
 - The tracker is about 0.1 s late with a tom, so its onset starts the gust and the tom's pitch
   seldom sets its way.

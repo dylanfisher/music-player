@@ -125,6 +125,8 @@ struct LoudLead {
         var hit: Hit?
         var way = SIMD2<Float>(0, 1)
         var onsets = SIMD3<Float>.zero
+        /// How much harder a drop's run-up makes a hit, 0 to 1.
+        var harder: Float = 0
         /// Whether a drop has just landed, which takes the picture back at once.
         var dropped = false
         /// Whether a hit may be answered now, and the push may be used.
@@ -165,7 +167,7 @@ struct LoudLead {
     }
 
     private mutating func strike(_ hit: Hit, _ moment: Moment) {
-        let size = min(0.75 * drums, 1)
+        let size = min(drums * (0.75 + 0.5 * moment.harder), 1)
         (sinceHit, struck) = (0, true)
         hits += 1
         if hit == .kick { throwing = max(throwing, size) }
@@ -219,7 +221,7 @@ struct LoudLead {
         if let pull {
             let into = pull.age / pull.seconds
             amount =
-                strain * pull.size
+                strain * (pull.size + 0.2 * moment.harder)
                 * TrackCharacter.smooth(into, 0...0.7) * (1 - TrackCharacter.smooth(into, 0.8...1))
         } else if age < held + Self.gust.out {
             amount =
@@ -261,7 +263,8 @@ struct LoudLead {
 }
 
 extension Director {
-    /// Steps what a loud part's own sound does to the picture (`LoudLead`) at the map's `position`, nil with none, after every other answer to a hit.
+    /// Steps what a loud part's own sound does to the picture (`LoudLead`) and a drop's run-up
+    /// (`DropRunUp`) at the map's `position`, nil with none, after every other answer to a hit.
     /// Out of line, so `step`'s frame stays small.
     @inline(never) mutating func stepLoudLead(
         _ direction: inout Direction, _ features: LiveFeatures, at position: Double?,
@@ -269,6 +272,7 @@ extension Director {
     ) {
         let named = drumHit(direction)
         takePicture(&direction, features, named, at: position, base, dt)
+        stepRunUp(&direction, hit: named != nil || loud.struck, at: position, base, dt)
     }
 
     private mutating func takePicture(
@@ -282,7 +286,7 @@ extension Director {
             return
         }
         let leads = position.flatMap { plan?.loudLeads.at($0) } ?? (drums: 0, strain: 0)
-        let open = (1 - min(max(heldShare(direction), 0), 1))
+        let open = (1 - min(max(heldShare(direction), 0), 1)) * (1 - runUp.hush)
         let playing: Float = isIdle ? 0 : open
         let act = dropMoves.acts.frame
         let hasPush = act.amount == 0 && act.before == 0 && !macro.isActive
@@ -290,7 +294,7 @@ extension Director {
             LoudLead.Moment(
                 drums: leads.drums * playing, strain: leads.strain * playing, hit: named,
                 way: direction.snareWay * (direction.snareTwist < 0 ? -1 : 1),
-                onsets: features.isTapped ? features.onsets : .zero,
+                onsets: features.isTapped ? features.onsets : .zero, harder: runUp.hardens,
                 dropped: sinceBurst < beat,
                 isFree: direction.burst == 0 && direction.comet == 0
                     && sinceBurst >= CameraCuts.afterBurstBeats * beat,

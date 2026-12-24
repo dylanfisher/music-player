@@ -175,6 +175,7 @@ extension TuningValues {
                 with: ","
             )
             .replacing(", loudLead: 0.0,", with: ",")
+            .replacing(", loudLead: 0.0, dropRunUp: 0.0,", with: ",")
             .replacing(", bassNotes: no bass notes,", with: ",")
             .replacing(", catching: no catch, resting: no rest,", with: ",")
             .replacing(", lineStrands: no line,", with: ",")
@@ -226,7 +227,7 @@ extension TuningValues {
         base[.dropActs] = 0
         base[.turnHold] = 0
         base[.fierceParts] = 0
-        base[.loudLead] = 0
+        (base[.loudLead], base[.dropRunUp]) = (0, 0)
         base[.dropVerbs] = 0
         base[.momentum] = 0
         base[.swellStir] = 0

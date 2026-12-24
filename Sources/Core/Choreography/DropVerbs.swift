@@ -62,6 +62,7 @@ struct DropVerbs {
     private(set) var last: Verb?
     private var sinceStrobe = Float.infinity
     private var strobed: Float?
+    private var single: (since: Float, size: Float)?
 
     var strobeRests: Bool { sinceStrobe < Self.strobeRest }
 
@@ -118,10 +119,29 @@ struct DropVerbs {
     /// Starts the strobe.
     mutating func flash() { (strobed, sinceStrobe) = (0, 0) }
 
+    /// One flash of the strobe's height times `size`, from the light there is and back to it, for a
+    /// hit in a drop's run-up (`DropRunUp`). None within a flash of the last, and the strobe rests
+    /// after it as after its own.
+    mutating func flashOnce(_ size: Float) -> Bool {
+        guard strobed == nil, single == nil else { return false }
+        (single, sinceStrobe) = ((0, size), 0)
+        return true
+    }
+
+    /// How far a flash has risen `into` its share of the strobe's turn, 0 to 1.
+    private static func pulse(_ into: Float) -> Float {
+        TrackCharacter.smooth(into, 0...0.12) * (1 - TrackCharacter.smooth(into, 0.25...0.7))
+    }
+
     /// Steps the strobe on `direction`: each flash rises fast and falls slower, from the light
     /// there is and back to it.
     mutating func step(_ direction: inout Direction, dt: Float) {
         sinceStrobe += dt
+        if let (since, size) = single {
+            let into = since * Self.strobeRate
+            direction.light *= 1 + (Self.strobeLight.high - 1) * size * Self.pulse(into)
+            single = into < 1 ? (since + dt, size) : nil
+        }
         guard let since = strobed else { return }
         let phase = since * Self.strobeRate
         guard phase < Self.strobeFlashes else {
@@ -129,8 +149,7 @@ struct DropVerbs {
             return
         }
         let into = phase - phase.rounded(.down)
-        let flash =
-            TrackCharacter.smooth(into, 0...0.12) * (1 - TrackCharacter.smooth(into, 0.25...0.7))
+        let flash = Self.pulse(into)
         let ends =
             TrackCharacter.smooth(phase, 0...0.1)
             * (1 - TrackCharacter.smooth(phase, (Self.strobeFlashes - 0.5)...Self.strobeFlashes))

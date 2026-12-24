@@ -14,7 +14,7 @@ import simd
 /// its map, else generated hard music. `_AT=<start>:<seconds>;...` names passages, `_EVERY` the
 /// seconds between stills and `_FPS` the rate. `_CATCH=<seconds>` holds a drawn region for that
 /// long a second into each passage. `_LEVERS` sets both levers, or those `_TUNES` names, as
-/// `loudLead` (ADR 0556). Each still says how fast the
+/// `loudLead,dropRunUp` (ADR 0556). Each still says how fast the
 /// flock goes, as the median and the 95th percentile of its particles' speeds, in body radii a
 /// second. Measures only.
 @Suite(
@@ -172,7 +172,7 @@ struct LocalTimeStrips {
         made.halfSteer.tick = Float(1 / Self.fps)
         for held in [
             Tune.macroEvents, .directorComet, .cannon, .chainDetonation, .bassNotes, .catchRelease,
-            .quietRest, .dropActs, .loudLead, .momentum, .unseenSpheres,
+            .quietRest, .dropActs, .loudLead, .dropRunUp, .momentum, .unseenSpheres,
         ] { made.tuning[held] = 0 }
         var (caught, rest) = (CatchRelease.Frame(), QuietRest.Frame())
         (caught.amount, caught.movers, caught.least) = (1, 0.2, 0.05)

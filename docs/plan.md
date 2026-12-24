@@ -2040,10 +2040,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
      moves it plainly by its own force: the kick a hard throw, the snare a cut across, the toms a place
      each, with room between hits for the shape to be still. A fast guitar strains and shears it. In
      hard, dark music: hard edges, few colors, black.
+     **Built (2026-12-23, ADR 0556), unseen live** as Loud Takes the Picture.
    - **C. The hits before a drop, and the hush.** The last bars' hits may land harder toward the drop,
      and now and then flash the whole light, at most three times a second and seldom, as the strobe of
      ADR 0546 does. A fall to near silence just before the drop empties the picture as far as the build
      filled it. The drop must still be the largest.
+     **Built (2026-12-23, ADR 0556), unseen live** as Run-up to a Drop.
 4ag. **One line that leads** (round 16's note on "Standing, Looking Up"). A lead guitar, a solo synth or
    a horn that stands out for whole phrases is found over the whole track as the acid line is (`Course`,
    ADR 0496): how sure the melody is, how far over the rest it stands and how it phrases, its bends and

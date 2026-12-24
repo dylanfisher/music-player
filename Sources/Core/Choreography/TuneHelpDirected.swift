@@ -202,6 +202,10 @@ extension Tune {
             "How far a loud part's own drums take the picture: the flock stands still between hits, a "
                 + "kick throws it, a snare cuts across it and each tom hits a side of its own. A loud "
                 + "part with no drums, as a fast guitar's, strains and shears it. 0 for none."
+        case .dropRunUp:
+            "How much harder the drums hit over the last bars before a drop, now and then flashing the "
+                + "whole light, and how far a hush just before it darkens and slows the picture, by how "
+                + "loud the build was. 0 for none."
         case .turnHold:
             "On a track with no beat whose swells keep to a steady four-bar cycle, how likely a big "
                 + "answer off the turn is to stay small and leave its force for the one on it, the flock "

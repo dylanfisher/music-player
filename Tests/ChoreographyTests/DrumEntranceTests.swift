@@ -187,8 +187,8 @@ import Testing
         // Nor are strands that follow a line and looks that assemble (ADR 0553, 0554); the
         // hash is with Long Blend at 0 and with a section's turn answered (ADR 0553).
         (base[.lineStrands], base[.lookBlend]) = (0, 0)
-        // Nor what it does with the picture (ADR 0556).
-        base[.loudLead] = 0
+        // Nor what it does with the picture, nor the run-up to a drop (ADR 0556).
+        (base[.loudLead], base[.dropRunUp]) = (0, 0)
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {
