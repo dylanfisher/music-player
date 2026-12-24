@@ -2209,6 +2209,29 @@ every landing, then leftovers by how much picture they buy, and the landing last
        and not by links. `HardForms` (ADR 0514) is the nearest code: its grip had to be 70 a second
        to hold against the steer. Pieces the grid's cell size would look like blocks. Darkness must
        not be made up for by the exposure, nor add to frames that are mostly black already.
+4ah. **A drop that isn't one, and a camera that shakes in a drop** (round 17's notes, below the list). Not
+   built. Both are faults in what is there, and small, so they go before the next feature.
+   - **A. A found stop must be a real one** (IFTODEX C0001). `FoundDrops` reads the intensity alone, which
+     mixes in the onsets and is scaled to the track, so a bar or two of thinner drums reads as silence.
+     Here it falls by 0.74 (0.72 is enough) from 52.0 to 55.2 s and a drop is planned at 54.6 s, size
+     0.57, while the level only goes from 0.82 to 0.76 and the low bands from 0.66 to 0.53. Stealing Fat,
+     which the finder is for, goes from 0.90 to 0.51 and 0.82 to 0.15.
+     1. A stop also needs the level or the low bands to fall, read round it as the arrival is, and its
+        size follows how far they do. Over the 650 stored maps the finder keeps about 249 stops (a copy
+        of it in a script, so roughly), and in 156 the level falls by under 0.1: most may be false.
+     2. What fails that is a shift: the section's own change of look and a lesser answer, no drop.
+     3. Compare the found drops before and after on the noted maps. Stealing Fat's stays, this one goes.
+   - **B. One smooth camera through a drop's move** (Can't Buy Love). While a compression, a shatter, the
+     bands or a shockwave holds the flock, `CameraFloor.framed` sets the distance from the flock's reach as
+     counted each frame, eased over 0.03 s (`massSeconds`), and nothing after it eases the distance. The
+     front, the ringing and each kick change that reach, so the camera pumps with them. It is also
+     brought in within a quarter beat (0.13 s) and let go over one beat.
+     1. Frame the shape on a reach that moves slowly: its known radius, widened by the counted reach over
+        a beat or more, so a hit moves the flock and not the camera. ADR 0249 chose 0.03 s so that the
+        mass fills the frame as it gathers; the known radius does that with no count.
+     2. Bring the distance and the aim in and out as one move with an eased start and end. Check that the
+        mass isn't cut off or small at the drop, on a strip of each of the four.
+     3. A test on the distance's speed and its turns back over a shockwave with a reach that rings.
 5. **Read the part, not the track** (item 31): built, first pass (below). The owner, 2026-12-19, after round
    5's hard cuts in a quiet buildup: "we need to make sure most parameters (any relevant?) are
    chosen based on
@@ -2987,6 +3010,18 @@ every landing, then leftovers by how much picture they buy, and the landing last
   ... the visualizer should reflect that each time. then, the wobble of the slower parts of soudn
   is so characteristic and distinct, it would be great if we could pick up on that".
 - The Dust Brothers "Stealing Fat" 1:01: "missed this drop, which is a big one".
+
+**The owner's snapshots, round 17** (2026-12-23 20:06 and 20:08, two notes, both marked reviewed, at
+c976e399e, 2M particles, before ADR 0552's bursts that blend). Entry 4ah takes them.
+- Roswell Return "IFTODEX C0001" 1:01: "misfired and thought this was a drop, it wasn't really, just a
+  bit of a shift". The map names no drop before 3:00: a main part starts at 53.6 s, and its look had
+  changed there. The missed-drop finder (ADR 0541) plans one at 54.6 s, seven seconds before the note.
+  Nothing of it is left in the frame, so this is read from the map and the code, not seen.
+- Roger Fisher "Can't Buy Love" 1:05: "unpleasant jerky camera movement during drop". The track's one
+  drop, at 62.3 s, played a shockwave, which still held the flock, with its framing whole: the camera
+  stood at 0.71 where the ball at rest would put it at 0.46. The drop also cut from a camera inside
+  the helix to one outside the cells in 1.1 s. The frames were even (8.4 ms, two of 240 dropped), so
+  it is the move and not a stutter.
 
 **The owner's snapshots, round 13** (2026-12-23 14:00 to 14:48, fourteen notes, all marked
 reviewed, at 8635aa40, 2M particles, before the flash's soft patches). Entry 4w builds them.
