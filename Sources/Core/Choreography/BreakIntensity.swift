@@ -18,7 +18,10 @@ import Foundation
 /// change a bar reads as the fill's slope, building or falling away, eased over a bar, which
 /// also smooths out the ripple of single hits; the hardness the camera reads leans with it, so
 /// a building break takes the hard tier sooner and one falling away gives it up sooner, and the
-/// changes come closer together as it builds (`BreakPace`). Break
+/// changes come closer together as it builds (`BreakPace`). The tracker misses hits in a
+/// fast, dense break, whose density then reads 0 (Hardcore Raver 2:56, a drum solo), so where
+/// the map's bass and voice are gone, the drums strong and the hats busy, the drums alone are a
+/// break too (`solo`). Break
 /// Intensity scales it; at 0 the director is as before, bit for bit. Values in, values out.
 struct BreakIntensity {
     /// The band each track's threshold is drawn from, so tracks differ a little.
@@ -44,6 +47,17 @@ struct BreakIntensity {
     static let lagBars = 1.75
     static let clearBars = 4.0
 
+    /// A drum solo: the reading of a whole one, over every track's threshold; the bass's
+    /// strength as a share of its usual under which it is gone, and the least usual for its
+    /// absence to say so; the drums' strength over the voice's; the hats a bar that are busy;
+    /// and the kicks a bar from which it is a steady beat with the bass out.
+    static let soloReading: Float = 0.8
+    static let bassGone: ClosedRange<Float> = 0.1...0.35
+    static let leastBass: Float = 0.2
+    static let drumsOver: ClosedRange<Float> = 0.4...0.65
+    static let busyHats: ClosedRange<Float> = 7...9
+    static let steadyKicks: ClosedRange<Float> = 2.8...3.8
+
     /// The break's density, 0 to 1, eased, times the lever.
     var reading: Float { measured * lever }
     /// The hardness the break gives the part, 0 at Break Intensity 0: `hardAt` at the
@@ -61,7 +75,11 @@ struct BreakIntensity {
     /// The eased density, before the lever, on the fixed scale (`BreakDensity`), and as far as
     /// the map's course says how dense the track's breaks get, against the track's own range.
     var density: Float { meter.density }
-    var measured: Float { scale.mixed(density, scale.against(density)) }
+    var measured: Float {
+        max(scale.mixed(density, scale.against(density)), Self.soloReading * solo)
+    }
+    /// How far the drums play alone now, 0 to 1, eased over a bar.
+    private(set) var solo: Float = 0
     private var meter = BreakDensity()
     private(set) var scale = CourseScale()
     /// The slope, eased, before the lever.
@@ -104,16 +122,32 @@ struct BreakIntensity {
         return at > bar && !events.contains { abs($0.seconds - at) <= clearBars * bar } ? at : nil
     }
 
+    /// How far the drums play alone at `position` of `plan`, 0 to 1: 0 with no map or without its
+    /// layers or courses.
+    static func solo(_ plan: SongPlan?, at position: Double?) -> Float {
+        guard let plan, let position, plan.usualBass >= leastBass, let layers = plan.map.layers,
+            let drums = layers.drums, let bass = layers.bass, let hats = plan.map.deep?.hats
+        else { return 0 }
+        let voice = layers.voice?.strength(at: position) ?? 0
+        let kicks = plan.map.deep?.kick?.value(at: position) ?? 0
+        return TrackCharacter.smooth(drums.strength(at: position) - voice, drumsOver)
+            * (1 - TrackCharacter.smooth(bass.strength(at: position) / plan.usualBass, bassGone))
+            * TrackCharacter.smooth(hats.value(at: position) * DrumReading.fullHits, busyHats)
+            * (1 - TrackCharacter.smooth(kicks * DrumReading.fullHits, steadyKicks))
+    }
+
     /// Steps `dt` on the tracker's `drums` at a beat `beat` long, for the track of `seed`,
-    /// under Break Intensity `lever`, with the map's `course` of the density, nil with none.
+    /// under Break Intensity `lever`, with the map's `course` of the density, nil with none, and
+    /// how far the drums play alone, `solo`.
     mutating func step(
-        _ drums: DrumReading, seed: UInt32, course: Course? = nil, lever: Float, beat: Float,
-        dt: Float
+        _ drums: DrumReading, seed: UInt32, course: Course? = nil, solo: Float = 0, lever: Float,
+        beat: Float, dt: Float
     ) {
         self.lever = lever
         guard lever > 0 else {
             meter.clear()
             (self.seed, slope, scale, pace) = (nil, 0, CourseScale(), BreakPace())
+            self.solo = 0
             return
         }
         if seed != self.seed {
@@ -127,6 +161,8 @@ struct BreakIntensity {
             course?.range,
             weight: course.map { TrackCharacter.smooth($0.high, Self.denseEnough) } ?? 0,
             ease: SongCues.share(dt, BreakDensity.fallBeats * beat))
+        self.solo += (solo - self.solo) * SongCues.share(dt, BreakDensity.fallBeats * beat)
+        if self.solo < 1e-4, solo == 0 { self.solo = 0 }
         let before = density
         meter.step(drums, beat: beat, dt: dt)
         guard dt > 0 else { return }
@@ -167,6 +203,7 @@ extension Director {
         breaks.step(
             features.isTapped ? features.drums : .none, seed: trackSeed,
             course: position == nil ? nil : plan?.map.deep?.breaks,
+            solo: BreakIntensity.solo(plan, at: position),
             lever: lever, beat: clock.beatSeconds, dt: dt)
         direction.breakIntensity = breaks.reading
         direction.fillSlope = breaks.fillSlope

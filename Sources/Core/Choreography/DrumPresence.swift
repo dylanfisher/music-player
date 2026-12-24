@@ -13,6 +13,15 @@ struct DrumPresence {
     /// the floor then falls by e over.
     static let heldBeats: Float = 4
     static let fallBeats: Float = 2
+    /// The share of the floor kept in a slow build held whole (`QuietBuild`), so its drums stay
+    /// in sight, smaller than in the part it builds to.
+    static let buildShare: Float = 0.65
+    /// The least share of their size the budget of answers leaves the drums heard.
+    static let budgetShare: Float = 0.7
+    /// The least of its look's size a snare's throw keeps where the drums lead the part, and the
+    /// intensity it takes its share of the body by there (`SnareParts.levels`).
+    static let snareScale: Float = 0.8
+    static let snareLevel: Float = 0.4
 
     private var sinceDrum = Float.infinity
     /// How far drums are playing now, 0 to 1.
@@ -40,7 +49,7 @@ struct DrumPresence {
 extension Director {
     /// Raises `direction.kick` to the drums' floor: by how near the drums are to their usual
     /// strength in the part, less in calm music (rule 6), before a drop that holds the kick back
-    /// and in a slow build, which stays pared down.
+    /// and in a slow build.
     mutating func stepDrumPresence(
         _ direction: inout Direction, features: LiveFeatures, beat: Float, dt: Float,
         base: TuningValues
@@ -51,7 +60,16 @@ extension Director {
         guard lever > 0, heardKick.presence.heard > 0 else { return }
         let playing = heardKick.presence.heard * heardKick.presence.part
         let track: Float = (0.6 + 0.6 * shown.hardness) * (1 - 0.8 * shown.calm)
-        let held: Float = (heldBack ? Self.heldKick : 1) * (1 - answerBudget.quiet.hold)
+        let held: Float =
+            (heldBack ? Self.heldKick : 1)
+            * (1 - (1 - DrumPresence.buildShare) * answerBudget.quiet.hold)
         direction.kick = max(direction.kick, DrumPresence.most * lever * playing * track * held)
+    }
+
+    /// How far the drums lead the part under Drum Presence, 0 to 1: a snare there is thrown at a
+    /// size of its own, however small the look's spray and however quiet the mix (round 13,
+    /// "that drum snare type of hit should really feel impactful here").
+    func drumsLeading(_ base: TuningValues) -> Float {
+        base.float(.drumPresence) * answerBudget.drumsLead
     }
 }

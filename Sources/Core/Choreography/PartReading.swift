@@ -77,10 +77,14 @@ struct PartReading {
     /// The drums' usual strength in `map`, its upper quartile; nil with no drums layer or one
     /// usually under `leastUsualDrums`.
     static func usualDrums(in map: SongMap) -> Float? {
-        guard let drums = map.layers?.drums else { return nil }
-        let seconds = SoundLayers.secondCount(durationSeconds: map.durationSeconds)
-        let sorted = (0..<seconds).map { drums.strength(at: Double($0)) }.sorted()
-        let usual = sorted[min(Int(Double(sorted.count) * usualShare), sorted.count - 1)]
-        return usual >= leastUsualDrums ? usual : nil
+        let usual = map.layers?.drums.map { usual($0, over: map.durationSeconds) }
+        return usual.flatMap { $0 >= leastUsualDrums ? $0 : nil }
+    }
+
+    /// The usual strength of `layer` in a track `durationSeconds` long, its upper quartile.
+    static func usual(_ layer: SoundLayers.Layer, over durationSeconds: Double) -> Float {
+        let seconds = SoundLayers.secondCount(durationSeconds: durationSeconds)
+        let sorted = (0..<seconds).map { layer.strength(at: Double($0)) }.sorted()
+        return sorted[min(Int(Double(sorted.count) * usualShare), sorted.count - 1)]
     }
 }

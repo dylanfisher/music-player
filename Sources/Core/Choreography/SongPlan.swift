@@ -127,6 +127,8 @@ package struct SongPlan {
     package let traits: TrackCharacter.Traits
     /// The drums' usual strength, which a part is read against (`PartReading.usualDrums`).
     let usualDrums: Float?
+    /// The bass's, 0 with no such layer, which a drum solo is without (`BreakIntensity.solo`).
+    let usualBass: Float
     /// The turns inside a section the director answers (`SectionTurns`, ADR 0472).
     let turns: [SectionTurns.Turn]
     /// The instruments coming in the director answers (`InstrumentEntrances`, ADR 0479).
@@ -248,6 +250,8 @@ package struct SongPlan {
             })
         range = map.mixRange
         usualDrums = PartReading.usualDrums(in: map)
+        usualBass =
+            map.layers?.bass.map { PartReading.usual($0, over: map.durationSeconds) } ?? 0
         let bar = beat.barSeconds
         turns = SectionTurns.answered(
             SectionTurns.turns(in: map), events: events + score.fakes,

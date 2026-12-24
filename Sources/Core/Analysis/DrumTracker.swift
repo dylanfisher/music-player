@@ -26,11 +26,11 @@ package struct DrumReading: Sendable, Equatable {
     package static let heard: Float = 0.25
 
     /// Whether a kick, or a snare, is heard at this hop.
-    var isKick: Bool { kick > 0 && kickConfidence >= Self.heard }
+    package var isKick: Bool { kick > 0 && kickConfidence >= Self.heard }
     var isSnare: Bool { snare > 0 && snareConfidence >= Self.heard }
 
     /// The hits a bar a drum's course reads as 1 (ADR 0504): one on every sixteenth.
-    static let fullHits: Float = 16
+    package static let fullHits: Float = 16
 
     package static let none = DrumReading(
         kick: 0, snare: 0, hat: 0, kickConfidence: 0, snareConfidence: 0, hatConfidence: 0)

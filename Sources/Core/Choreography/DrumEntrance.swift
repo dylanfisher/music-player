@@ -107,6 +107,8 @@ struct DrumEntrance {
     private var lateBeats: Float = 0
     private(set) var isPlanned = false
     private(set) var holdsLook = false
+    /// The bars left for which the look on screen is kept after an entrance that plays on it.
+    private var keepsFor: Float = 0
     /// The section whose look came due while the look waited, which the entrance changes to.
     var owed: Int?
     /// The size of the last entrance, a kit's its throw, 0 to 1, and whether it did this step.
@@ -238,20 +240,22 @@ struct DrumEntrance {
         buildBeats: Float, beat: Float, dt: Float, changes: (Entrance) -> Bool
     ) {
         if let last, position.map({ abs($0 - last) > SongPlan.jumpSeconds }) ?? true {
-            (owed, due) = (nil, nil)
+            (owed, due, keepsFor) = (nil, nil, 0)
         }
         isPlanned = position != nil && isMapped
         crossing = crossed(entrances, at: position)
         lateBeats = crossing == nil ? lateBeats + dt / beat : 0
         if crossing != nil || due?.comeback == nil || lateBeats > 1 { due = crossing }
         struck = false
-        (holdsLook, lead.target, gathering) = (false, 0, 0)
+        if crossing?.comeback?.keepsLook == true, lever > 0 { keepsFor = Comeback.keepBars }
+        (holdsLook, lead.target, gathering) = (keepsFor > 0, 0, 0)
+        keepsFor = max(keepsFor - dt / (beat * Float(Director.barBeats)), 0)
         let next = position.flatMap { at in entrances.first { $0.seconds > at } }
         if lever > 0, let position, let coming = crossing ?? next,
             isFree || coming.comeback != nil
         {
             let beats = Float(coming.seconds - position) / beat
-            holdsLook = beats <= Self.clearBeats && changes(coming)
+            holdsLook = holdsLook || beats <= Self.clearBeats && changes(coming)
             if let back = coming.comeback {
                 let into = min(max(1 - beats / buildBeats, 0), 1)
                 gathering = crossing == nil ? lever * SongPlan.lesserSize * back.size * into : 0
@@ -385,7 +389,7 @@ extension Director {
                     format: "drums in after %.0f bars, %.0f s, throw %.2f%@", entered.away,
                     entered.awaySeconds, size, changes ? ", a new look" : ""))
         } else if let owed = kit.owed, !(isIdle && kit.due?.comeback != nil),
-            kit.crossing != nil || !kit.holdsLook
+            kit.crossing.map({ $0.comeback?.keepsLook != true }) ?? !kit.holdsLook
         {
             // The entrance the section's look waited for didn't answer.
             changeOwed(owed, over: 2 * Float(Self.barBeats) * beat, base: base, quick: false)
@@ -409,11 +413,12 @@ extension Director {
             size: max(back.size, kit), throwing: thrown, firmness: 1 - shown.calm)
         swellAim = max(swellAim, lever * back.size * base.float(.arrivalSwell))
         let changes =
-            character.traits.calm < LookDirector.calmLooks && changeForDrums(entered, base: base)
+            !back.keepsLook && character.traits.calm < LookDirector.calmLooks
+            && changeForDrums(entered, base: base)
         burstBack(back, &direction, lever: lever)
         note(
             String(
-                format: "back after a breakdown, size %.2f, throw %.2f%@", back.size, thrown,
+                format: "back with a rise, size %.2f, throw %.2f%@", back.size, thrown,
                 changes ? ", a new look" : ""))
     }
 

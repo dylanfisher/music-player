@@ -89,14 +89,15 @@ extension Director {
         heardSnare.target.follow(seed: trackSeed, changes: looks.changes)
         heardSnare.parts.follow(seed: trackSeed, changes: looks.changes)
         direction.snarePart = heardSnare.parts.part(
-            level: intensity.value, lever: base.float(.snareParts))
+            level: max(intensity.value, DrumPresence.snareLevel * drumsLeading(base)),
+            lever: base.float(.snareParts))
         let sense = heardSnare.step(drums: drums, dt: dt)
         heardSnare.tomClap.step(
             drums, lever: answerBudget.lever(.tomClap, .tomClapAnswer, base), dt: dt)
         let snareSize =
             KickWave.size(
                 strength: base.float(.snareTwist), kick: direction.kick, giveWay: giveWay)
-            * heardSnare.spray.scale
+            * max(heardSnare.spray.scale, DrumPresence.snareScale * drumsLeading(base))
         direction.snareTwist = 0
         if let sense, !calmed, !heardSnare.tomClap.hushesSnare {
             let thrown = heardSnare.spray.next(sense: sense)

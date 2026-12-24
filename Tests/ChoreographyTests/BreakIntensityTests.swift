@@ -259,4 +259,34 @@ import Testing
             if director.partHardness(at: nil) != own { return }
         }
     }
+
+    /// A drum solo the tracker hears little of (Hardcore Raver 2:56) reads as a break from the
+    /// map: the bass gone, the drums strong and the hats busy. With the bass in, a steady kick, or
+    /// no usual bass, the drums alone say nothing.
+    @Test func aDrumSoloIsABreak() {
+        func solo(bass: Float = 0, kicks: Int = 1, usual: Float = 0.6) -> Float {
+            let bar = ComebackTests.bar
+            var map = ComebackTests.map()
+            let within: (Int) -> Bool = {
+                (32 * bar..<ComebackTests.at).contains(Double($0) + 0.5)
+            }
+            map.layers = SoundLayers(
+                drums: LayerReturnTests.layer(duration: 56 * bar) { _ in 0.75 },
+                bass: LayerReturnTests.layer(duration: 56 * bar) { within($0) ? bass : usual })
+            var deep = DirectorPhraseTests.deep(
+                grid: map.beats!, phraseFirstBar: 0, downbeat: 0.9, sections: map.sections)
+            deep.kick = KickPatternTests.kick(bars: 56) { _ in kicks }
+            deep.hats = KickPatternTests.kick(bars: 56) { _ in 10 }
+            map.deep = deep
+            return BreakIntensity.solo(
+                SongPlan(map: map, families: [], phraseBeats: 16), at: 38 * bar)
+        }
+        #expect(solo() > 0.95)
+        #expect(solo(bass: 0.5) == 0)
+        #expect(solo(kicks: 4) < 0.05)
+        #expect(solo(usual: 0.1) == 0)
+        var breaks = BreakIntensity()
+        for _ in 0..<600 { breaks.step(.none, seed: 7, solo: 1, lever: 1, beat: 0.4, dt: Self.dt) }
+        #expect(breaks.reading > BreakIntensity.thresholds.upperBound)
+    }
 }

@@ -43,4 +43,48 @@ import Testing
         // Music with no drum heard is as before.
         #expect(waves(1, 30...58) == waves(0, 30...58))
     }
+
+    /// A new track's drums hit from its first beats, in a quiet intro its map holds back as a slow
+    /// build (ESP 0:14), after another track or first, and with no map while the intensity is
+    /// still warming up.
+    @Test(arguments: [true, false], [true, false])
+    func aNewTracksDrumsHitFromItsFirstBeats(mapped: Bool, after: Bool) {
+        let bar = 4 * SongPlanTests.beat
+        let map = SongPlanTests.map(
+            duration: 60 * bar,
+            [
+                .init(start: 0, kind: .intro, intensity: 0.05),
+                .init(start: 20 * bar, kind: .main, intensity: 0.9, arrivalRank: 1),
+            ])
+        func intro(_ seconds: Double) -> LiveFeatures {
+            var features = LoneKickTests.breakdownKick(
+                60
+                    + seconds.truncatingRemainder(
+                        dividingBy: 16 * SongPlanTests.beat))
+            features.level = 0.5
+            return features
+        }
+        var director = Director()
+        let base = TuningValues()
+        if after {
+            director.startTrack(nil, seed: 5)
+            for index in 0..<1800 {
+                _ = director.step(
+                    features: DirectorTests.hard(Double(index) / 60), occupancy: nil, dt: 1 / 60,
+                    base: base)
+            }
+        }
+        director.startTrack(nil, seed: 3)
+        if mapped { director.useMap(map) }
+        var waves: [Float] = []
+        for index in 0..<(14 * 60) {
+            let seconds = Double(index) / 60
+            let direction = director.step(
+                features: intro(seconds), occupancy: nil, dt: 1 / 60, base: base,
+                position: mapped ? seconds : nil)
+            if direction.kickWave > 0, seconds > 1 { waves.append(direction.kickWave) }
+        }
+        #expect(waves.count >= 8, "\(waves)")
+        #expect(waves.allSatisfy { $0 > 0.15 }, "\(waves)")
+    }
 }

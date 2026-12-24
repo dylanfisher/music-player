@@ -9,12 +9,17 @@ import Analysis
 /// arrival ranks and the longer the breakdown, the larger it is, always under a drop's. It owns
 /// its beat: the
 /// drums coming in within a bar are part of it, a layer's or the bass's return there isn't
-/// answered, and no burst is heard live near it. Under Entrance Answer.
+/// answered, and no burst is heard live near it. The drums coming back in full with no breakdown
+/// before them, over a part that kept some of them (Glob 4:54, whose kick was there at half
+/// time), are answered the same, on the look on screen (`SongPlan.stepUp`). Under Entrance
+/// Answer.
 struct Comeback: Equatable {
     /// How large it is, in `sizes`.
     var size: Float
     /// Whether a light burst comes with it.
     var bursts: Bool
+    /// Whether it plays on the look on screen, whose section's own change comes after it.
+    var keepsLook = false
 
     static let sizes: ClosedRange<Float> = 0.5...0.85
     /// The rise from the breakdown's intensity to the part's, from the finder's least for a
@@ -32,10 +37,17 @@ struct Comeback: Equatable {
     /// A whole comeback's burst, a share of a whole drop's: under that of the smallest drop
     /// (`Score.leastSize`) at any size. Not lower: a live burst, which it holds off, was larger.
     static let burst: Float = 0.75
+    /// The drums stepping up: the arrival's least rise; how much stronger the drums are over
+    /// `stepBars` from its start than over as many before it, as a share of their usual; and the
+    /// bars the look on screen is kept for.
+    static let stepRise: Float = 0.5
+    static let stepDrums: Float = 0.15
+    static let stepBars = 4.0
+    static let keepBars: Float = 4
 
     /// The comeback of a part `rise` more intense than the breakdown before it, `seconds` long,
     /// ranked `rank` among the track's arrivals, nil for none, which bursts where `bursts`.
-    init(rise: Float, rank: Int?, seconds: Double, bursts: Bool) {
+    init(rise: Float, rank: Int?, seconds: Double, bursts: Bool, keepsLook: Bool = false) {
         func share(_ value: Float, _ range: ClosedRange<Float>) -> Float {
             min(max((value - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
         }
@@ -44,7 +56,7 @@ struct Comeback: Equatable {
             Self.riseShare * share(rise, Self.rises) + Self.rankShare * ranked
             + Self.lengthShare * share(Float(seconds), DrumEntrance.longSeconds)
         size = Self.sizes.lowerBound + (Self.sizes.upperBound - Self.sizes.lowerBound) * whole
-        self.bursts = bursts
+        (self.bursts, self.keepsLook) = (bursts, keepsLook)
     }
 }
 
@@ -68,7 +80,7 @@ extension SongPlan {
             var first = index
             while first > 0, [.breakdown, .build].contains(sections[first - 1].kind) { first -= 1 }
             guard sections[first..<index].contains(where: { $0.kind == .breakdown }) else {
-                return nil
+                return hasBeat ? stepUp(into: section, of: map) : nil
             }
             let least = sections[first..<index].map(\.intensity).min() ?? section.intensity
             let rise = section.intensity - least
@@ -84,6 +96,29 @@ extension SongPlan {
                     seconds: section.startSeconds - sections[first].startSeconds,
                     bursts: hasBeat && section.intensity >= layerBurstIntensity))
         }
+    }
+
+    /// The drums back in full at the start of `section` of `map`, which ranks among its arrivals:
+    /// nil for a smaller rise, for drums not much stronger than before, or with no reading of them.
+    private static func stepUp(into section: SongSection, of map: SongMap)
+        -> DrumEntrance.Entrance?
+    {
+        guard let rank = section.arrivalRank, section.rise >= Comeback.stepRise,
+            let drums = map.layers?.drums, let usual = PartReading.usualDrums(in: map)
+        else { return nil }
+        let span = Comeback.stepBars * map.beat.barSeconds
+        func mean(_ range: ClosedRange<Double>) -> Float {
+            let seconds = Array(stride(from: range.lowerBound, to: range.upperBound, by: 1))
+            return seconds.reduce(0) { $0 + drums.strength(at: $1) } / Float(max(seconds.count, 1))
+        }
+        let at = section.startSeconds
+        guard at >= span, mean(at...at + span) - mean(at - span...at) >= Comeback.stepDrums * usual
+        else { return nil }
+        return DrumEntrance.Entrance(
+            seconds: dropSeconds(of: section, map: map), away: 0, awaySeconds: 0,
+            comeback: Comeback(
+                rise: section.rise, rank: rank, seconds: span,
+                bursts: section.intensity >= layerBurstIntensity, keepsLook: true))
     }
 
     /// What the drums' answer follows: `comebacks`, each with the drums of `kits` that come in

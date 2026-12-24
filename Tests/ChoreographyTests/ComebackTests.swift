@@ -168,4 +168,36 @@ import Testing
         #expect(!frames.contains { $0.answersReturn })
         #expect(Self.changesOnTheBeat(frames))
     }
+
+    /// Drums that step up into a strong arrival with no breakdown before it (Glob 4:54) are
+    /// answered on its beat, on the look that is there, whose section's own change waits; with
+    /// drums as strong before it, or at Entrance Answer 0, nothing is.
+    @Test func drumsSteppingUpPlayOnTheLookOnScreen() {
+        func map(before: Float) -> SongMap {
+            let parts = [
+                Part(start: 0, kind: .main, intensity: 0.5),
+                Part(start: 16 * Self.bar, kind: .drop, intensity: 0.95, dropRank: 1),
+                Part(start: Self.at, kind: .main, intensity: 0.95, arrivalRank: 1),
+            ]
+            var map = SongPlanTests.map(duration: 56 * Self.bar, parts)
+            map.layers = SoundLayers(
+                drums: LayerReturnTests.layer(duration: 56 * Self.bar) {
+                    Double($0) >= 32 * Self.bar && Double($0) < Self.at - 0.5 ? before : 0.75
+                })
+            return map
+        }
+        func step(_ map: SongMap) -> DrumEntrance.Entrance? {
+            SongPlan(map: map, families: [], phraseBeats: 16).entering.first {
+                abs($0.seconds - Self.at) < 0.01
+            }
+        }
+        #expect(step(map(before: 0.75)) == nil)
+        #expect(step(map(before: 0.5))?.comeback?.keepsLook == true)
+        let frames = Self.direct(map(before: 0.5), lever: 1)
+        let none = Self.direct(map(before: 0.5), lever: 0)
+        #expect(Self.most(frames) { $0.burst } > 0.5)
+        #expect(Self.most(frames) { $0.release } > Self.most(none) { $0.release } + 0.1)
+        let held = frames.filter { $0.beats > -8 && $0.beats < 15 }
+        #expect(held.allSatisfy { $0.changes == held[0].changes })
+    }
 }
