@@ -157,7 +157,7 @@ extension FlockRenderer {
     /// Whether anything sudden pushes or lights the flock in the step of `u`: a hit's own forces, a
     /// shock or a comet, or a pass after the steer but those that hold a form.
     private func isStruck(_ u: FlockUniforms) -> Bool {
-        let holds: AfterSteer = [.growth, .outline, .rings, .variety, .light]
+        let holds: AfterSteer = [.growth, .outline, .rings, .variety, .light, .world]
         let pushes = [
             u.kick.y, u.kick.z, u.snare.x, u.snare.z, u.kickThrow.x, u.hat.x, u.hat.z,
             u.kickTravel.x, u.release.x, u.lightning.x, u.macro.x, u.pulse.x, u.notes.0.w,

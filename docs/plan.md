@@ -2124,7 +2124,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
        after a comet or a drop, but dissolved a body of strands into haze; weak enough to spare the
        strands, it hardly showed. Three minutes of hits neither locked, heated nor moved the flock. It
        cost 0.6 ms a step at 2M. For another try: on dense bodies alone.
-   - **B. A world larger than one box.** The grid reaches 1.6 units from the center
+   - **B. A world larger than one box.** Slices 1 and a first use of 2 are **built 2026-12-24 (ADR
+     0573)**, unseen live: at most 6% of the flock leaves on hits and lives past the old edge in
+     sparse flocks. Open: the far small mass (4w), slice 3 (4x). The grid reaches 1.6 units from the center
      (`FlockSpace.gridHalfWidth`), the body's sphere is 1, and a particle is braked from 0.75 of the
      grid's reach and stopped at 0.98. Nothing can be far away. 4w's bigger canvas, 4x's travelling
      camera and 4u's flyby all meet that edge.

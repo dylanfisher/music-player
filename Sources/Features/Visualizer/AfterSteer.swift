@@ -38,6 +38,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     /// The collision and the snap (ADR 0566), of which one runs at a time.
     static let collision = AfterSteer(rawValue: 1 << 17)
     static let snap = AfterSteer(rawValue: 1 << 18)
+    /// Not a pass: the others leave alone the particles out in the larger world (ADR 0573). Code of
+    /// its own, since even a branch not taken moved the others' rounding.
+    static let world = AfterSteer(rawValue: 1 << 19)
 
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
@@ -68,7 +71,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         guard !isDisjoint(with: [.rifts, .split, .cannon]),
             !isDisjoint(with: [.growth, .rings, .variety])
         else { return [] }
-        return intersection([.shell, .rifts, .split, .cannon])
+        return intersection([.shell, .rifts, .split, .cannon, .world])
     }
 
     /// The kernel's function constants for the set, by index, a flag as 0 or 1.
@@ -77,6 +80,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         for (index, entry) in Self.passes.enumerated() {
             code[Self.constantsIndex + index] = contains(entry.pass) ? 1 : 0
         }
+        code[Self.constantsIndex + Self.passes.count] = contains(.world) ? 1 : 0
         return code
     }
 
@@ -179,6 +183,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterCollision [[function_constant(\(constantsIndex + 16))]];
         constant bool afterSnap [[function_constant(\(constantsIndex + 17))]];
         constant bool afterLocalTime [[function_constant(\(constantsIndex + 18))]];
+        constant bool afterWorld [[function_constant(\(constantsIndex + 19))]];
         constant bool afterReadsLight = afterRifts || afterLight || afterFlash;
         constant bool afterWritesLight = afterRifts || afterLight || afterFlash;
 
@@ -346,7 +351,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             float4 stored = positions[id];
             float4 moving = velocities[id];
             // One out in the larger world, or leaving for it, is left alone (ADR 0573).
-            if (u.world.x > 0.0 && worldGoes(identity, stored.xyz, moving.xyz, u)) return;
+            if (afterWorld && worldGoes(identity, stored.xyz, moving.xyz, u)) return;
             half4 light = 0.0h;
             if (afterReadsLight) light = lights[id];
             ParticleStep at = { stored.xyz, moving.xyz };
@@ -426,7 +431,9 @@ extension FlockRenderer {
         }
         let ahead = passes.ahead
         encodePasses(ahead, encoder, steering, \.ahead)
-        encodePasses(passes.subtracting(ahead), encoder, steering, \.rest)
+        let rest = passes.subtracting(ahead)
+        encodePasses(
+            rest.isEmpty ? [] : rest.union(passes.intersection(.world)), encoder, steering, \.rest)
     }
 
     private static func bind(_ uniforms: FlockUniforms, _ encoder: MTLComputeCommandEncoder) {
@@ -468,6 +475,7 @@ extension FlockRenderer {
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
             passes.remove(pass)
         }
+        if !passes.isEmpty, Self.hasWorld(u) { passes.insert(.world) }
         return passes
     }
 
