@@ -32,8 +32,9 @@ to the first's 64, over 4 times its reach.
   music's last bits at lever 0.
 
 At 2M, 3456x2234, on the M1 Max at 120 Hz the two kernels take 0.06 ms on hard music and none on
-calm. The frame's mean went from 3.67 and 3.60 to 3.70 and 3.72 ms on hard music, two runs each, with
-p95 no higher. Over three minutes of hits the body kept at least 1.89M of 2M, but where a look
+calm. Two runs each, the frame's mean went from 3.67 and 3.60 to 3.70 and 3.72 ms on hard music and
+from 3.25 and 3.26 to 3.29 and 3.34 on calm; the p95 stayed near 4.4 on hard and went from 3.6 and
+3.7 to 3.9 and 4.1 on calm, which no pass of this explains. Over three minutes of hits the body kept at least 1.89M of 2M, but where a look
 itself reached past 1.2 radii.
 
 ## Alternatives considered

@@ -198,6 +198,7 @@ extension TuningValues {
             .replacing(", echo: 0.0,", with: ",")
             .replacing(", releaseReach: 1.0,", with: ",")
             .replacing(", grit: 0.0,", with: ",")
+            .replacing(", largerWorld: no larger world", with: "")
             .replacing(", filamentTurn: 0.0,", with: ",")
             .replacing(", accentPace: SIMD2<Float>(0.0, 0.0),", with: ",")
             // Local Order as the mood sets it reaches nothing under Flock Order at 0 (ADR 0469).
@@ -249,6 +250,8 @@ extension TuningValues {
         base[.colorSchemes] = 0
         // Nor where the camera looks and goes (ADR 0561).
         base[.cameraExplore] = 0
+        // Nor what may live past the old edge (ADR 0573).
+        base[.largerWorld] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0

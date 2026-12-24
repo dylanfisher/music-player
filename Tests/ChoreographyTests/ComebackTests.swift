@@ -77,6 +77,8 @@ import Testing
         base[.colorSchemes] = 0
         // Nor where the camera looks and goes (ADR 0561).
         base[.cameraExplore] = 0
+        // Nor what may live past the old edge (ADR 0573).
+        base[.largerWorld] = 0
         var director = Director()
         director.startTrack(nil, seed: 3)
         director.useMap(map)

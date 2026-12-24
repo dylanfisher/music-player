@@ -290,8 +290,8 @@ import Testing
         // Memory's (ADR 0551) Strands Follow a Line's (ADR 0554), Loud
         // Takes the Picture's and Run-up to a Drop's (ADR 0556), Lead Line's (ADR 0557),
         // whose course these maps lack, Slam's (ADR 0562) and Collision's
-        // and Snap's (ADR 0566).
-        #expect(moved.count == 84 + ParameterOrchestrator.specs.count)
+        // and Snap's (ADR 0566) and Larger World's (ADR 0573).
+        #expect(moved.count == 85 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range

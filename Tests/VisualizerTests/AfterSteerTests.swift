@@ -84,6 +84,9 @@ import simd
             (memory.marks[index].radius, memory.marks[index].seed) = (0.5, Float(index + 3))
             (memory.marks[index].depth, memory.marks[index].before) = (0.9, 0.9)
         }
+        // What is out in the larger world the merged kernel leaves alone and the passes one by one
+        // don't (ADR 0573).
+        made.tuning[.largerWorld] = 0
         made.directing = { [bass, lead, spin, caught, sound, memory, slam, staged] direction in
             direction.staged = staged.frame
             direction.slam = slam.frame

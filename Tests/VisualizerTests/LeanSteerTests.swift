@@ -53,6 +53,7 @@ import Testing
         var lean = 0
         let ours = try OrganicShapeTests.heard(formation, music: "hard", frames: 120) {
             $0.steerUniforms = Self.busy
+            $0.tuning[.largerWorld] = 0  // Its branch rounds the whole kernel otherwise (ADR 0573).
             $0.steerKernel = { pipelines, u in
                 if Self.leanIsReady(pipelines, u) { lean += 1 }
                 return nil
@@ -60,6 +61,7 @@ import Testing
         }
         let whole = try OrganicShapeTests.heard(formation, music: "hard", frames: 120) {
             $0.steerUniforms = Self.busy
+            $0.tuning[.largerWorld] = 0  // Its branch rounds the whole kernel otherwise (ADR 0573).
             $0.steerKernel = { pipelines, u in pipelines.steerOrPlain(for: u) }
         }
         #expect(lean > 100, "\(lean) lean frames of 120")
@@ -160,6 +162,8 @@ import Testing
         let made = try (0..<2).map { _ in try SwimmersWiringTests.renderer() }
         made[1].steerKernel = { pipelines, u in pipelines.steerOrPlain(for: u) }
         for renderer in made {
+            // The list leaves out what is out in the larger world (ADR 0573).
+            renderer.tuning[.largerWorld] = 0
             try SwimmersWiringTests.steps(renderer, 0..<SwimmersWiringTests.settled) { frame in
                 if frame == 1 {
                     renderer.director.heardSnare.swimmers.pinned = Swimmers.Draw(share: share)

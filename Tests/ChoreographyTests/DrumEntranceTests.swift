@@ -194,6 +194,8 @@ import Testing
         // Nor where the camera looks and goes (ADR 0561). The hash is again from before it, with
         // the lever, which already turned the look round from inside, at 0.
         base[.cameraExplore] = 0
+        // Nor what may live past the old edge (ADR 0573).
+        base[.largerWorld] = 0
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {
