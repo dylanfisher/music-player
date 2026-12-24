@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 /// The flock's forces at about 30 steps a second, whatever the display's rate (ADR 0536, ADR
 /// 0558). A big flock's steer and the passes after it take most of the frame, and the forces
@@ -22,6 +23,18 @@ struct HalfSteer {
     /// The seconds between one block's turns, nearly: the parts are as many steps as fit. A
     /// variable for the tests and the perf lane alone.
     var turn: Float = 1 / 30
+    /// How many times longer a turn is while nothing strikes the flock (ADR 0565): slow forces lose
+    /// nothing by it, and the step of a hit is back to `turn`. 1 never is, for the tests and the
+    /// perf lane.
+    var restTurns: Float = 2
+    /// The steps without a strike before the turns lengthen, so a run of hits keeps them short.
+    static let restSteps = 12
+    /// The steps since the last strike.
+    private var unstruck = 0
+    /// The parts before they last grew, and the steps since, for `next`.
+    private var grewFrom = 1
+    private var sinceGrown = 0
+    private var lastParts = 1
     /// The display's interval, so one late frame doesn't change the parts; nil goes by the
     /// step's own seconds.
     var tick: Float?
@@ -36,14 +49,21 @@ struct HalfSteer {
         guard !isOff, seconds > 0, particles >= Float(least) else { return 1 }
         let steady = min(seconds, before.last?.motion.x ?? seconds)
         let interval = max(tick ?? steady, steady > 1.5 * (tick ?? steady) ? steady : 0)
+        let turn = unstruck >= Self.restSteps ? turn * restTurns : turn
         return min(max(Int(turn / interval + Self.slack), 1), Self.most)
     }
+
+    /// Hears whether the step to come strikes the flock.
+    mutating func hears(strike: Bool) { unstruck = strike ? 0 : unstruck + 1 }
 
     /// The steer's uniforms for the next part, or nil where the flock steps whole.
     func next(_ u: FlockUniforms) -> FlockUniforms? {
         let parts = parts(particles: u.grid.w, seconds: u.motion.x)
         guard parts > 1 else { return nil }
-        var joined = Self.joined(before.suffix(parts - 1), u)
+        // Just after the parts grew, twofold, a part last had its turn as long ago as before.
+        let (from, since) = parts > lastParts ? (lastParts, 0) : (grewFrom, sinceGrown)
+        let steps = since < from ? min(from, parts) : parts
+        var joined = Self.joined(before.suffix(steps - 1), u)
         joined.dense.w = Float(parts * Self.laneParts + count % parts)
         return joined
     }
@@ -53,8 +73,14 @@ struct HalfSteer {
         guard u.motion.x > 0 else { return }
         guard inParts else {
             (count, before) = (0, [])
+            (lastParts, grewFrom, sinceGrown) = (1, 1, 0)
             return
         }
+        let parts = parts(particles: u.grid.w, seconds: u.motion.x)
+        if parts > lastParts { (grewFrom, sinceGrown) = (lastParts, 0) }
+        if parts < lastParts { grewFrom = parts }
+        sinceGrown += 1
+        lastParts = parts
         count += 1
         before.append(u)
         if before.count >= Self.most { before.removeFirst() }
@@ -106,6 +132,7 @@ extension FlockRenderer {
     /// until the kernel over a list, which the part is, is ready, and where the list's kernels
     /// weren't built.
     func part(of whole: FlockUniforms) -> FlockUniforms? {
+        if whole.motion.x > 0 { halfSteer.hears(strike: isStruck(whole)) }
         var joined = halfSteer.next(whole)
         if let part = joined,
             steerKernel != nil || pipelines.optional[.packFlock] == nil
@@ -116,5 +143,19 @@ extension FlockRenderer {
         }
         halfSteer.stepped(whole, inParts: joined != nil)
         return joined
+    }
+
+    /// Whether anything sudden pushes or lights the flock in the step of `u`: a hit's own forces, a
+    /// shock or a comet, or a pass after the steer but those that hold a form.
+    private func isStruck(_ u: FlockUniforms) -> Bool {
+        let holds: AfterSteer = [.growth, .outline, .rings, .variety, .light]
+        let pushes = [
+            u.kick.y, u.kick.z, u.snare.x, u.snare.z, u.kickThrow.x, u.hat.x, u.hat.z,
+            u.kickTravel.x, u.release.x, u.lightning.x, u.macro.x, u.pulse.x, u.notes.0.w,
+            u.notes.1.w, u.notes.2.w, u.notes.3.w,
+        ]
+        return pushes.contains { $0 != 0 } || simd_length(u.thrownPull) > 0
+            || shocks.contains { $0.shape != .zero } || comets.contains { $0.shape != .zero }
+            || !passesAfterSteer(u).isSubset(of: holds)
     }
 }

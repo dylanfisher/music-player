@@ -27,6 +27,7 @@ import Testing
 /// `VISUALIZER_PERF_SORT_STEPS` sorts the particles every that many steps, 0 for never.
 /// `VISUALIZER_PERF_FPS` steps at another rate than 120, and `VISUALIZER_PERF_FORCES=<Hz>` gives
 /// the forces theirs (`HalfSteer`): 60 for the halves of ADR 0536, whole at 60.
+/// `VISUALIZER_PERF_REST` is how much longer a turn of the forces takes at rest, 1 for never.
 /// `VISUALIZER_PERF_SWIMMERS=<share>` holds the director to a swimmers look of that share
 /// (ADR 0433).
 @Suite(
@@ -110,6 +111,9 @@ struct FlockPerfTests {
         if let rate = environment["VISUALIZER_PERF_FORCES"] {
             renderer.halfSteer.turn =
                 1 / (try #require(Float(rate), "VISUALIZER_PERF_FORCES=\(rate)"))
+        }
+        if let rest = environment["VISUALIZER_PERF_REST"] {
+            renderer.halfSteer.restTurns = try #require(Float(rest), "VISUALIZER_PERF_REST=\(rest)")
         }
         // Features kept off in the steer pass from the warm-up on, for a start state without them.
         let warmOff = try list("VISUALIZER_PERF_WARM_OFF", []).map {

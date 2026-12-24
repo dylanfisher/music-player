@@ -12,7 +12,8 @@ import simd
 /// The flock steered whole each step, by halves and by the parts it takes now (ADR 0558), side by
 /// side, opt-in: `VISUALIZER_PARTS=<folder> ./scripts/test --filter
 /// '^VisualizerTests\.HalfSteerStrips/'`, 2M particles at 120 Hz, the same seed and music each way.
-/// `_WAYS=every,halves,parts` picks the ways. `_BODY=<formations>` (`free` for none) holds each in
+/// `_WAYS=every,halves,steady,parts` picks the ways, `steady` with no longer turns at rest (ADR
+/// 0565). `_BODY=<formations>` (`free` for none) holds each in
 /// turn, over `_MUSIC` (hard or calm); `_MAP=<a song map's plist>` plays a stand-in for a track,
 /// the director free. `_AT=<start>:<seconds>:<between>` picks the frames. Prints how wide, how fast, how
 /// full and how bright each flock is. Measures only.
@@ -42,6 +43,7 @@ struct HalfSteerStrips {
                 device: FlockRenderer.systemDevice(), particleCount: 2_000_000)
             made.halfSteer.isOff = way == "every"
             if way == "halves" { made.halfSteer.turn = 1 / 60 }
+            if way == "steady" { made.halfSteer.restTurns = 1 }
             made.halfSteer.tick = Float(1 / Self.fps)
             if let formation = Formation(rawValue: body) {
                 made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
