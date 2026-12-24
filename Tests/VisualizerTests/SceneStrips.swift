@@ -153,7 +153,7 @@ struct SceneStrips {
             u.form = SIMD4(0, 0.5, 0.5, 0)
             let lean: Float = kind > 0 ? 1 : 0
             u.minglePatch = (SIMD4(1, 1.2, lean, lean), SIMD4(3.1, 7.4, 1.9, 0))
-            u.strandLine = kind > 1 ? SIMD4(0.3, 0.2, 0.1, 0.05) : .zero
+            u.strandWalk = FlockOneBodyShaders.walk(SIMD8(repeating: kind > 1 ? 1.5 : 0))
         }
         var times = [[Double]](repeating: [], count: kinds.count)
         for frame in 0..<1800 {

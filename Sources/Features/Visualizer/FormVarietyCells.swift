@@ -105,6 +105,7 @@ extension FormVariety {
             // and packed copy of the space, taken back along that copy's slopes.
             static float3 formVarietyCells(float3 local, float3 v, float pick, float f, float4 M,
                                            float level, float spacing, float R, float drag,
+                                           constant FlockUniforms &u,
                                            constant FormVarietyUniforms &variety) {
                 float4 side = variety.cells[0];
                 float4 lean = variety.cells[1];
@@ -131,6 +132,7 @@ extension FormVariety {
                     : (axis == 1u ? float3(0, 1, 0) : float3(0, 0, 1));
                 float3 off;
                 int3 bar;
+                float glides = 0.0;
                 if (side.w > 0.0) {
                     // Six-sided cells round the first axis: bars along it at their corners, and
                     // the sides between, level by level.
@@ -144,6 +146,18 @@ extension FormVariety {
                 } else {
                     float3 cell = rint(at / size) * (1.0 - along);
                     off = (size * cell - at) * (1.0 - along);
+                    if (u.strandWalk[2].x > 0.0) {
+                        // The bar where its walk has taken it (ADR 0575).
+                        float2 q = axis == 0u ? at.yz : (axis == 1u ? at.zx : at.xy);
+                        float2 c;
+                        float2 d;
+                        glides = strandNearest(q / size, 101u + axis, u, c, d);
+                        d *= -size;
+                        off = axis == 0u ? float3(0.0, d)
+                            : (axis == 1u ? float3(d.y, 0.0, d.x) : float3(d, 0.0));
+                        cell = axis == 0u ? float3(0.0, c)
+                            : (axis == 1u ? float3(c.y, 0.0, c.x) : float3(c, 0.0));
+                    }
                     bar = int3(cell);
                 }
                 uint key = uint(bar.x * 73856093 ^ bar.y * 19349663 ^ bar.z * 83492791)
@@ -185,7 +199,9 @@ extension FormVariety {
                 line = normalize(line);
                 float near = 1.0 / (1.0 + 12.0 * away * away / (size * size));
                 float3 aside = v - dot(v, line) * line;
-                return f * M.z * kept * back - drag * near * aside + slide * line;
+                float3 carried = min(f * 0.1, 1.0) * glides
+                    * (u.strandWalk[2].x * back - sqrt(u.strandWalk[2].x) * aside);
+                return f * M.z * kept * back + carried - drag * near * aside + slide * line;
             }
 
             """

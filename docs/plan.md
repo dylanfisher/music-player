@@ -2054,11 +2054,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      of strands or columns: whole strands change place, a few at a time, each by its own share, on the
      line's notes and swells, more on a line that leads, and on through a change of look. Moved by
      forces only, never the body as one. A leaning, not a rule. Judge it in motion.
-     **Paused 2026-12-24, unfinished**, on `worktree-agent-a125965ac1232b5dd` (`e7201d663`): a synth
-     line's notes and swells move scattered groups of whole strands to a new place, where they stay.
-     Plain on columns, slight on rings. Left: short rungs between columns, stronger rings, the cost at
-     2M, `FlockRendererTests`, strips of Scarlatti and Voodoo Curse, ADR 0575. Its scripts and strips
-     are in that worktree's `.build/resume/`.
+     **Unfinished, paused 2026-12-24** (ADR 0575): built on columns, lattices and rings, plain on columns
+     from above and in part from the side, slight on rings. Left: the lattice's comparison, the rungs
+     between columns, the cost at 2M, Scarlatti and Voodoo Curse strips.
 4af. **Loud and fierce is not quiet** (round 16's notes, on Perc's "Tension" and "Can't Buy Love").
    The map's intensity mixes the level, the low bands and the onsets (`IntensityMix`), and a loud part
    short of one reads as a quiet one. "Tension"'s drum solo loses its bass (low 0.36 against a loudest

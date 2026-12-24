@@ -236,9 +236,10 @@ extension Tune {
                 + "particles still moving. Each calm draws how deep it settles, so some barely do. 0 "
                 + "for none."
         case .lineStrands:
-            "How far one synth line that leads moves a look's strands, its columns, rings, lines or "
-                + "sheets: each shifts in its own way and time as the line swells and climbs. Looks "
-                + "with such strands come likelier meanwhile. 0 leaves them to the swell alone."
+            "How readily a synth line's notes and swells send strands of the body, columns, rings or "
+                + "a lattice's lines, to a new place, a few at a time, each its own way; they stay "
+                + "there. Looks with such strands come likelier meanwhile. 0 leaves them where they "
+                + "are."
         case .leadLine:
             "How far one line that leads for whole phrases, such as a lead guitar, draws one "
                 + "side of the body out, bent by its pitch, longer on a held note and home in the rests "

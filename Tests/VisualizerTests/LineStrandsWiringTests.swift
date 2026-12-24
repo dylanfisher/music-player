@@ -4,25 +4,30 @@ import simd
 @testable import Choreography
 @testable import Visualizer
 
-/// Strands that follow a line in the steer pass (ADR 0554).
+/// Strands that walk with a line, in the steer and Form Variety's pass (ADR 0575).
 @Suite(.serialized, .largeStack) struct LineStrandsWiringTests {
-    /// A look's flock stepped with the line at `line`, and how far each particle ends from where
-    /// it does with none.
-    static func moves(_ form: Formation, _ line: Float) throws -> [Float] {
-        func places(_ line: Float) throws -> [SIMD4<Float>] {
+    /// A look's flock stepped with each strand `steps` along its walk, and how far each particle
+    /// ends from where it does with none.
+    static func moves(_ form: Formation, _ steps: Float) throws -> [Float] {
+        func places(_ steps: Float) throws -> [SIMD4<Float>] {
             try FlockShapeTests.live(form, frames: 90, particles: 8192) {
-                $0.steerUniforms = { $0.strandLine = SIMD4(repeating: line) }
+                // A showing's rings and lattice, which only the director draws.
+                $0.tuning[.director] = 1
+                $0.follow(track: OrganicStills.track("hard"), seed: 7)
+                $0.steerUniforms = {
+                    $0.strandWalk = FlockOneBodyShaders.walk(SIMD8(repeating: steps))
+                }
             }.readPositions()
         }
-        return zip(try places(line), try places(0)).map {
+        return zip(try places(steps), try places(0)).map {
             simd_length(SIMD3($0.0.x, $0.0.y, $0.0.z) - SIMD3($0.1.x, $0.1.y, $0.1.z))
         }
     }
 
-    /// The line moves the strands of each look that has them, finitely, and no line moves nothing.
-    @Test func aLineMovesTheStrands() throws {
-        for form in [Formation.rings, .columns, .lattice, .sheets] {
-            let moved = try Self.moves(form, FlockOneBodyShaders.strandReach)
+    /// A walk moves the strands of each look that has them, finitely, and none moves nothing.
+    @Test func aWalkMovesTheStrands() throws {
+        for form in [Formation.rings, .columns, .lattice] {
+            let moved = try Self.moves(form, 1.5)
             #expect(moved.allSatisfy(\.isFinite) && moved.max()! > 0.02, "\(form)")
         }
         #expect(try Self.moves(.columns, 0).allSatisfy { $0 == 0 })

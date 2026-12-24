@@ -317,7 +317,6 @@ struct FormVariety {
             float3 shift = shown * spacing
                 * float3(fract(13.7 * drawn), fract(29.3 * drawn), fract(41.9 * drawn));
             frame.local = float3(dot(p, frame.a), dot(p, frame.b), dot(p, frame.c)) + shift;
-            if (any(u.strandLine != 0.0)) frame.local = oneBodyLined(frame.local, u);
             return frame;
         }
 
@@ -456,7 +455,7 @@ struct FormVariety {
                                       dot(moving, frame.c));
                     change += v.lever.x
                         * formVarietyCells(frame.local, w, pick, form.y * v.own.y, M, u.oneBody.y,
-                                           spacing, u.bounds.x, 1.0 + u.formFirm.y, v);
+                                           spacing, u.bounds.x, 1.0 + u.formFirm.y, u, v);
                 } else {
                     change += formVarietyLattice(frame.local, pick, form.y, M, u.oneBody.y,
                                                  spacing, v);

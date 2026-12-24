@@ -134,7 +134,7 @@ extension Director {
         synthSwell.apply(
             to: &direction, giveWay: max(heldShare(direction), leadIn.build.value))
         stepLeadPart(&direction, features, at: position, base, dt)
-        stepLineStrands(&direction, base, dt)
+        stepLineStrands(&direction, features, at: position, base, dt)
         spaceAnswer.step(
             plan?.map.deep, at: position, lever: base.float(.spaceAnswer),
             barSeconds: Float(Director.barBeats) * clock.beatSeconds, dt: dt)

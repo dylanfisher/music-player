@@ -1,3 +1,6 @@
+import Choreography
+import simd
+
 /// A form and the field around it as one body in Metal (ADR 0282). `FlockFormationShaders` puts
 /// `source` before the audio-reactive shapes and the organic treatment, which call it, and
 /// `around` before `shapeHold`, which calls it. A form's pull reaches the whole flock with a
@@ -6,42 +9,69 @@
 /// particle is, not by whether the form holds it. `u.oneBody.x`, the Form and Field lever,
 /// scales all of it: at 0 no caller runs it, and the forces are the old ones.
 enum FlockOneBodyShaders {
-    /// How far a line moves a strand off its place, in spacings, at the wave's mean height
-    /// (ADR 0554); and how many waves of it cross the body, few enough that no two strands meet.
-    static let strandReach: Float = 1.1
-    static let strandWaves: Float = 2.2
+    /// The spring that carries a gliding strand's particles with it, a second squared, on top of the
+    /// formation's own, which alone leaves them behind (ADR 0575).
+    static let walkPull: Float = 45
 
-    /// The place in the formations' frame `local` with what the line that leads moves the strand
-    /// there taken away, for the passes that hold particles to a strand (`oneBodyFrameOf` too): a
-    /// slow wave over the strands and not along them, so a column, a ring or a sheet moves whole,
-    /// its neighbors nearly with it and the far side the other way, each at its own time behind the
-    /// line.
-    static let lined = """
-        static float3 oneBodyLined(float3 local, constant FlockUniforms &u) {
-            float4 form = u.form;
-            float r = length(local.yz);
-            bool rings = form.z > max(form.x, form.y + form.w);
-            bool sheets = !rings && form.x > form.y + form.w;
-            float3 across = rings ? float3(local.x, r, 0.0)
-                : sheets ? float3(local.x, 0.25 * local.yz) : float3(0.2 * local.x, local.yz);
-            across = \(strandWaves) * across + 17.0 * u.oneBody.w;
-            float t = 0.25 * u.motion.w;
-            float3 wave = sin(1.4 * across + 0.9 * across.yzx + t)
-                + 0.7 * sin(1.1 * across.zxy - 0.8 * across - 2.0 * t + 2.1);
-            // The wave's part no strand moves by, along them, says how far behind each is.
-            float behind = clamp(1.5 + 1.2 * (rings || sheets ? wave.z : wave.x), 0.0, 3.0);
-            float late = behind < 1.0 ? mix(u.strandLine.x, u.strandLine.y, behind)
-                : behind < 2.0 ? mix(u.strandLine.y, u.strandLine.z, behind - 1.0)
-                : mix(u.strandLine.z, u.strandLine.w, behind - 2.0);
-            float3 moved = u.fold.w * late * wave;
-            if (rings) moved.yz = moved.y * local.yz / max(r, 1e-4);
-            return local - moved;
+    /// The strands' walk as the shaders take it, all 0 before the first step.
+    static func walk(_ steps: SIMD8<Float>) -> (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) {
+        guard steps != .zero else { return (.zero, .zero, .zero) }
+        return (steps.lowHalf, steps.highHalf, SIMD4(walkPull, 0, 0, 0))
+    }
+
+    /// Where strand `key` stands off its even place, in spacings: xyz, and how far it is gliding
+    /// now, 0 to 1. Each step takes it to another place, most of the way across from the last, by
+    /// numbers of its own, and it starts by its own share of the group's lateness. Before its first
+    /// step it is on its even place.
+    static let walked = """
+        static float3 strandPlace(uint key, uint count) {
+            if (count == 0u) return float3(0.0);
+            uint own = key + 7919u * count;
+            float turn = 6.2831853 * random01(key) + 2.4 * float(count)
+                + 1.4 * (random01(own) - 0.5);
+            float out = 0.4 + 0.35 * random01(own + 1u);
+            return float3(out * cos(turn), out * sin(turn), 1.4 * random01(own + 2u) - 0.7);
+        }
+
+        static float4 strandWalked(uint key, constant FlockUniforms &u) {
+            float steps = ((constant float *)u.strandWalk)[hash(key + 3u) & 7u];
+            float count = floor(steps);
+            float late = \(LineStrands.late) * random01(key + 5u);
+            float gone = smoothstep(late, late + 1.0 - \(LineStrands.late), steps - count);
+            float3 from = strandPlace(key, uint(count));
+            if (gone <= 0.0) return float4(from, 0.0);
+            return float4(mix(from, strandPlace(key, uint(count) + 1u), gone),
+                          4.0 * gone * (1.0 - gone));
+        }
+
+        // The nearest of a grid's walking strands to `at`, in spacings, each at a whole number
+        // of them off by its walk, by the keys `salt`: `cell` its number, `off` how far `at` is
+        // from it. Returns how far it is gliding.
+        static float strandNearest(float2 at, uint salt, constant FlockUniforms &u,
+                                   thread float2 &cell, thread float2 &off) {
+            float2 middle = rint(at);
+            float nearest = 1e6;
+            float glides = 0.0;
+            for (int i = 0; i < 9; i++) {
+                float2 c = middle + float2(i % 3 - 1, i / 3 - 1);
+                uint key = uint(int(c.x) * 19349663 ^ int(c.y) * 83492791) ^ salt;
+                float4 walked = strandWalked(key, u);
+                float2 d = at - c - walked.xy;
+                float far = dot(d, d);
+                if (far < nearest) {
+                    nearest = far;
+                    cell = c;
+                    off = d;
+                    glides = walked.w;
+                }
+            }
+            return glides;
         }
 
         """
 
     static let source = """
-        \(lined)
+        \(walked)
         // How far a form's reach goes, in shape radii: a particle that far from its guide
         // feels half of it, and one three times as far a tenth.
         constant float oneBodyReach = 1.2;
@@ -266,7 +296,6 @@ enum FlockOneBodyShaders {
             float3 shift = shown * spacing
                 * float3(fract(13.7 * drawn), fract(29.3 * drawn), fract(41.9 * drawn));
             float3 local = float3(dot(p, a), dot(p, b), dot(p, c)) + shift;
-            if (any(u.strandLine != 0.0)) local = oneBodyLined(local, u);
             float3 vl = float3(dot(v, a), dot(v, b), dot(v, c));
             // Strongest around a point off the flock's center, weaker on its far side.
             float height = 2.0 * fract(11.9 * drawn) - 1.0;
@@ -340,7 +369,15 @@ enum FlockOneBodyShaders {
                 pull += M.w * form.z * spacing * round;
             }
             if (u.form.w > 0.0) {
-                // Columns along the axis.
+                // Columns along the axis, each where its walk has taken it.
+                float glides = 0.0;
+                if (u.strandWalk[2].x > 0.0) {
+                    float2 at;
+                    float2 from;
+                    glides = strandNearest(local.yz / spacing, 77u, u, at, from);
+                    cell.yz = at;
+                    off.yz = spacing * from;
+                }
                 float3 key = float3(0.9 * cell.y + 1.3 * cell.z, 0.0, 4.0 * local.x);
                 float lineStream = stream;
                 float lineDrag = u.formFirm.z;
@@ -353,6 +390,10 @@ enum FlockOneBodyShaders {
                                    weights);
                 pull += oneBodyElementDrag(float3(0.0, off.yz - moved.yz), float3(1, 0, 0), vl,
                                            lineDrag, spacing, lever);
+                if (glides > 0.0) {
+                    pull.yz -= form.w / max(u.form.w, 1e-6) * glides
+                        * (u.strandWalk[2].x * off.yz + sqrt(u.strandWalk[2].x) * vl.yz);
+                }
             }
             float close = near / max(weights, 1e-6);
             FormationBody body;

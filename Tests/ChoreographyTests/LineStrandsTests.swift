@@ -1,26 +1,49 @@
 import Testing
 import simd
 
+@testable import Analysis
 @testable import Choreography
 
-/// Strands that follow a line (ADR 0554).
+/// Strands that walk with a line (ADR 0575).
 @Suite struct LineStrandsTests {
-    /// The strands' frame after `seconds` of a line that leads whole and swells to 1.
-    static func after(_ seconds: Float, lever: Float) -> LineStrands {
+    /// The strands after `seconds` of a line that leads by `lead`, a new note every half second.
+    static func after(
+        _ seconds: Float, lead: Float = 1, lever: Float = 1, notes: Bool = true,
+        each: (LineStrands.Frame) -> Void = { _ in }
+    ) -> LineStrands {
         var strands = LineStrands()
         for index in 0..<Int(seconds * 60) {
+            let key: Float = notes ? 60 + Float(index / 30 % 5) : 60
             strands.step(
-                lead: 1, swell: index < 480 ? 0 : 1, height: 0, open: 1, lever: lever, dt: 1 / 60)
+                LineStrands.Moment(
+                    lead: lead, melody: MelodyReading(key: key, confidence: 0.8), swell: 0,
+                    open: 1, slow: 0.5, seed: 7),
+                lever: lever, dt: 1 / 60)
+            each(strands.frame)
         }
         return strands
     }
 
-    /// A swell reaches the first strands before the last, then all of them; at 0 none.
-    @Test func eachStrandComesInItsOwnTime() {
-        let early = Self.after(8.3, lever: 1).frame.late
-        #expect(early.x > 0.2 && early.x > 2 * early.y && early.y > early.z && early.z > early.w)
-        #expect(Self.after(14, lever: 1).frame.late.w > 0.4)
-        #expect(Self.after(14, lever: 0) == LineStrands())
+    /// The groups glide a few at a time, arrive and stay; with no line, no notes or the lever at
+    /// 0 none does.
+    @Test func aFewStrandsWalkAtATime() {
+        var last = SIMD8<Float>.zero
+        let walked = Self.after(30) {
+            let going = (0..<8).filter { [steps = $0.steps] in steps[$0] != last[$0] }
+            #expect(going.count <= LineStrands.most)
+            last = $0.steps
+        }
+        #expect(walked.frame.steps.min() >= 1 && walked.frame.steps.sum() > 16)
+        var stopped = walked
+        for _ in 0..<120 {
+            stopped.step(
+                LineStrands.Moment(lead: 0, melody: .none, swell: 0, open: 1, slow: 0.5, seed: 7),
+                lever: 1, dt: 1 / 60)
+        }
+        #expect(stopped.frame.amount == 0 && stopped.frame.steps.sum() > 16)
+        #expect(Self.after(30, lead: 0).frame == LineStrands.Frame())
+        #expect(Self.after(30, notes: false).frame.steps.sum() <= 1)
+        #expect(Self.after(30, lever: 0) == LineStrands())
     }
 
     /// A look with strands is likelier where a line leads, and as before where none does.

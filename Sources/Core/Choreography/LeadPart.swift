@@ -13,7 +13,8 @@ import simd
 /// much the line leads there; less while the drums lead, a voice's own figure is out
 /// (`VoiceFigure`, which it must not double) or something else holds the flock. The others leave it
 /// room as far (rule 12): the budget holds their answers back, and the note no longer moves the
-/// form's aim, its lean, the melody's path or the strands (`LineStrands`).
+/// form's aim, its lean or the melody's path. The strands' places stay the line's
+/// (`LineStrands`), a channel this part doesn't move.
 ///
 /// Which side it leaves by, where from, how long, thick and strong it is are drawn from the
 /// track's seed, and may be drawn again in a rest, so some phrases hardly show and the next may

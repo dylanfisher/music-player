@@ -211,6 +211,13 @@ extension FormVariety {
                 uint key = 31u * strand + 7u * loop + uint(variety.lever.w * 16777216.0);
                 float3 apart = strand == 0u ? float3(0.0)
                     : float3(random01(key), random01(key + 1u), random01(key + 2u)) - 0.5;
+                // Its walk takes it to another size, height and lean (ADR 0575).
+                float glides = 0.0;
+                if (u.strandWalk[2].x > 0.0) {
+                    float4 walked = strandWalked(key, u);
+                    apart += walked.xyz;
+                    glides = walked.w;
+                }
                 float R = u.bounds.x;
                 float3 third = cross(across.xyz, major);
                 float t = u.motion.w;
@@ -275,6 +282,10 @@ extension FormVariety {
                 pull += near * 2.0 * (whole * broken.w * pace - run) * tangent
                     + slide * \(Lopsided.slip) * tangent;
                 pull -= near * 3.0 * (w - run * tangent);
+                if (glides > 0.0) {
+                    pull -= min(f * 0.1, 1.0) * glides
+                        * (u.strandWalk[2].x * from + sqrt(u.strandWalk[2].x) * (w - run * tangent));
+                }
                 return R * pull;
             }
 
