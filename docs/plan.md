@@ -1927,7 +1927,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
        and keep one for the peak. A chord's change spreads from one point instead of turning the
        whole picture.
 4ac. **A track that repeats, swells and rests** (peakgabber "Untitled59", the owner's own piece; the
-   owner, live, 2026-12-23, after 4z's swells: "this looks better"). The first point and A to G are
+   owner, live, 2026-12-23, after 4z's swells: "this looks better"). The first point and A to H are
    built, unseen live. The order is in entry 22; the numbers are proposals.
    - **None of this is a rule** (the owner, the same day, on the momentum: "just one potential impact
      of a track, not a rule. we never set hard fast rules, we want to allow behaviors to happen. in
@@ -2006,6 +2006,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      3. Look out for a track that rises all the time: spectrums turns 58 times and has 8 drops of
         its own, so the more often a track rises the less each rise counts. Compare the events
         before and after on the noted maps. Untitled59 should stay about as it is.
+     **Built 2026-12-24 (ADR 0560)**, unseen live, under Missed Drops. It is strict: Untitled59 is as it was,
+     and on the other noted maps only Can't Buy Love 0:47 and Love Alive 0:19 gain a chance.
 4ae. **Scenes that grow into each other, and strands that sing** (round 15's notes, on "Untitled60").
    The quick part is built (ADR 0552). **A to C built 2026-12-23** (ADRs 0553 and 0554), unseen live.
    B is today's mingle, tuned: a section's look mingles in like a burst's, the camera starts no turn

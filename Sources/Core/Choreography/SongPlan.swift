@@ -39,6 +39,8 @@ package struct SongPlan {
         /// and where its build starts.
         var found: Found? = nil
         var from: Double? = nil
+        /// How much the music round a found swell swells, 0 to 1 (`FoundDrops.swelling`).
+        var swelling: Float = 0
         /// Whether it waits for its cycle's turn (`TurnHold`), so it is answered small.
         var isHeld = false
 

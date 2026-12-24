@@ -18,8 +18,8 @@ import Testing
             said += "\(plan.advance(to: at, dt: 0.05, leadBeats: 16)) \(plan.beat(at: at) ?? -1)"
             said += "\(plan.opensSection(at: at)) \(plan.isFirstBeat(at: at))"
         }
-        // What a found drop adds to an event (ADR 0541), which these maps have none of.
-        return said.replacingOccurrences(of: ", found: nil, from: nil", with: "")
+        // What a found drop adds to an event (ADRs 0541 and 0560), which these maps have none of.
+        return said.replacingOccurrences(of: ", found: nil, from: nil, swelling: 0.0", with: "")
             // Nor one held for its cycle's turn (ADR 0545).
             .replacingOccurrences(of: ", isHeld: false", with: "")
     }

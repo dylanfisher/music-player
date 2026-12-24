@@ -103,12 +103,15 @@ package struct DropActs {
     /// the rest. At Drops Act on Look 1.
     static let takeoverShare: Float = 0.5
     static let plainShare: Float = 0.8
-    /// The swells in a row a look is kept through, drawn: a track made of swells has one every few
-    /// bars, and one shape that lives through several shows more than a new one on each.
+    /// The swells in a row a look is kept through, drawn, where the music swells throughout: it has
+    /// one every few bars, and one shape that lives through several shows more than a new one on
+    /// each. Where it swells less, each uses up more of them, at most by this much (ADR 0560).
     static let keptSwells = 4...8
+    static let leastSwelling: Float = 0.2
     /// The beats after a swell up to which the look is kept, so one is free again where no more
-    /// come, and those over which the one that changes it may.
-    static let swellBeats = 96
+    /// come, after a lone one and where the music swells throughout, and those over which the one
+    /// that changes it may.
+    static let swellBeats: ClosedRange<Float> = 24...96
     static let changingBeats = 8
     /// The beats a drop keeps the look for, drawn, before it changes.
     static let keptBeats = [16, 24, 32]
@@ -150,7 +153,7 @@ package struct DropActs {
     private var kept: Int?
     private var changes: Int?
     /// The swells to come that the look is kept through, nil before a track's first.
-    private var swells: Int?
+    private var swells: Float?
     /// The clock's beats from and up to which a swell's look stays.
     private var stays = 0..<0
 
@@ -199,17 +202,20 @@ package struct DropActs {
         draw < (drop.takesOver ? takeoverShare : plainShare) * lever
     }
 
-    /// Counts a swell on the clock's beat `count`, and returns whether the look is kept through
-    /// it. The one that isn't changes it, and the next look's swells are drawn; one that `waits` for
+    /// Counts a swell on the clock's beat `count`, in music that swells by `swelling`, and returns
+    /// whether the look is kept through it. The one that isn't changes it, and the next look's swells are drawn; one that `waits` for
     /// its cycle's turn leaves the change to a later one.
     mutating func keepsThroughSwell(
-        at count: Int, waits: Bool = false, random: inout SeededRandom
+        at count: Int, swelling: Float = 1, waits: Bool = false, random: inout SeededRandom
     ) -> Bool {
         let span = Self.keptSwells
-        let drawn = span.lowerBound + Int(random.next() * Float(span.count))
+        let drawn = Float(span.lowerBound + Int(random.next() * Float(span.count)))
         let keeps = swells != 0 || waits
-        swells = keeps ? max((swells ?? drawn) - 1, 0) : drawn
-        stays = count + (keeps ? 0 : Self.changingBeats)..<count + Self.swellBeats
+        let used = 1 / max(swelling, Self.leastSwelling)
+        swells = keeps ? max((swells ?? drawn) - used, 0) : drawn
+        let beats = Self.swellBeats
+        let held = beats.lowerBound + (beats.upperBound - beats.lowerBound) * swelling
+        stays = count + (keeps ? 0 : Self.changingBeats)..<count + Int(held)
         return keeps
     }
 
@@ -397,7 +403,7 @@ extension Director {
         let keeps =
             isSwell
             ? dropMoves.acts.keepsThroughSwell(
-                at: clock.beats, waits: drop.isHeld, random: &random)
+                at: clock.beats, swelling: drop.swelling, waits: drop.isHeld, random: &random)
             : DropActs.keeps(drop, draw: draw, lever: lever)
         guard keeps || !drop.takesOver && draw < lever, !field.isActive, !macro.isActive,
             !macro.gathersIntoDrop
@@ -426,7 +432,7 @@ extension Director {
         return keeps
     }
 
-    /// Whether a track made of swells keeps the look it has from a change for `reason`: only a
+    /// Whether the look is kept through the swells round it from a change for `reason`: only a
     /// swell changes it, once it has been through its own (`DropActs.keptSwells`). A takeover
     /// still ends, and a cut still moves an axis that isn't the formation.
     func staysThroughSwells(_ reason: LookDirector.Reason, base: TuningValues) -> Bool {

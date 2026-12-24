@@ -64,7 +64,8 @@ struct Score: Equatable {
             (budget(planned, map: map, reading: reading)
             + arrivalAfterBreakdown(of: map, planned: planned)).sorted { $0.seconds < $1.seconds }
         let (events, fakes) =
-            findsDrops ? FoundDrops(map: map).joined(mapped, fakes: read) : (mapped, read)
+            findsDrops
+            ? FoundDrops(map: map).joined(mapped, fakes: read, seed: seed) : (mapped, read)
         let roots = SongPlan.roots(of: sections, at: looks ?? starts, deep: map.deep)
         let streams = sections.map { stream(seed: seed, start: $0.startSeconds) }
         let roles = roles(

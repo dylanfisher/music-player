@@ -514,8 +514,8 @@ package enum Tune: String, CaseIterable {
         // How often and how hard a fill, a roll or a run of drums sets off dense pockets of the
         // flock one after another (ADR 0540); 0 for none.
         case .chainDetonation: Self.number("Chain detonation", .director, 0...1, 1)
-        // Whether a stop with a full return, and each height of a track made of swells, is a
-        // drop where the map's sections name none (ADR 0541); off, only the map's are.
+        // Whether a stop with a full return, and a swell's height by how much the music round it
+        // swells (ADR 0560), is a drop where the map's sections name none; off, only the map's are.
         case .missedDrops: Self.toggle("Missed drops", .director)
         // The share of drops that keep the look on screen and act on it with the flock and the
         // camera (ADR 0543); 0 changes the look on each.

@@ -37,8 +37,78 @@ import Testing
         return at < 7 ? 0.02 : at < 10 ? Float(at - 7) / 3 : at < 11 ? 0.7 : 0.1
     }
 
-    static func plan(_ map: SongMap, finds: Bool = true) -> SongPlan {
-        SongPlan(map: map, families: [], phraseBeats: 16, findsDrops: finds)
+    /// Ordinary music with three swells far apart, each built up to over 8 s and held 6.
+    static let withLoneSwells = map(duration: 420) { seconds in
+        for top in loneTops where (top - 8..<top + 6).contains(seconds) {
+            return 0.45 + 0.55 * Float(min((seconds - top + 8) / 8, 1))
+        }
+        return 0.45
+    }
+    static let loneTops = [100.0, 220, 340]
+
+    static func plan(_ map: SongMap, finds: Bool = true, seed: UInt32 = 1) -> SongPlan {
+        SongPlan(map: map, families: [], phraseBeats: 16, seed: seed, findsDrops: finds)
+    }
+
+    /// A few big swells in ordinary music act by chance, at their height, smaller than a drop and
+    /// taking nothing over; and one so near the map's own drop doesn't.
+    @Test func aLoneSwellMayAct() {
+        let plans = (UInt32(1)...24).map { Self.plan(Self.withLoneSwells, seed: $0).events }
+        let all = plans.flatMap { $0 }
+        #expect((24..<72).contains(all.count), "\(all.count)")
+        for event in all {
+            #expect(event.found == .swell && event.isDrop && event.swelling < 0.3)
+            #expect(event.size < 0.75 && !event.takesOver)
+            #expect(Self.loneTops.contains { abs($0 - event.seconds) <= 2 })
+        }
+        let found = FoundDrops(map: Self.withLoneSwells)
+        let beside = found.swells(found.rises(), beside: [102])
+        #expect(beside.allSatisfy { $0.likely == 0 || $0.seconds > 110 })
+        #expect(beside.contains { $0.likely > 0 })
+        let every = FoundDrops(map: Self.swelling)
+        let rest = every.swells(every.rises(), beside: [34])
+        #expect(rest.count == 9 && rest.allSatisfy { abs($0.seconds - 34) > 4 })
+    }
+
+    /// Onsets that come and go at one level, as on spectrums, are no swells, and a track that rises
+    /// all the time makes less of each.
+    @Test func whatRisesAllTheTimeCountsForLess() {
+        func rising(every period: Double) -> SongMap {
+            Self.map(duration: 420) { seconds in
+                let at = seconds.truncatingRemainder(dividingBy: period)
+                return at < period - 14 ? 0.45 : 0.45 + 0.55 * Float(min((at - period + 14) / 8, 1))
+            }
+        }
+        func likely(_ map: SongMap) -> Float {
+            let found = FoundDrops(map: map)
+            return found.swells(found.rises(), beside: []).map(\.likely).max() ?? 0
+        }
+        #expect(likely(rising(every: 140)) > 2 * likely(rising(every: 24)))
+        let busy = rising(every: 24)
+        let level = SongMap(
+            durationSeconds: 420,
+            frames: (0..<busy.frameCount).map {
+                var frame = busy.frame($0)
+                (frame.level, frame.low) = (0.9, 0.8)
+                return frame
+            }, beats: busy.beats, sections: busy.sections, character: busy.character)
+        #expect(likely(level) == 0)
+    }
+
+    /// The less the music round them swells, the fewer swells a look lives through, and the sooner
+    /// it is free after one.
+    @Test func aLookLivesLongerWhereTheMusicSwells() {
+        func lives(_ swelling: Float) -> (swells: Int, beats: Int) {
+            var (acts, random) = (DropActs(), SeededRandom(seed: 3))
+            _ = acts.keepsThroughSwell(at: 0, swelling: swelling, random: &random)
+            let beats = (0..<200).first { !acts.staysThroughSwells(at: $0) }!
+            var swells = 1
+            while acts.keepsThroughSwell(at: 0, swelling: swelling, random: &random) { swells += 1 }
+            return (swells, beats)
+        }
+        let (all, some, none) = (lives(1), lives(0.5), lives(0))
+        #expect(all.swells > some.swells && some.swells > none.swells && none.swells >= 1)
+        #expect(all.beats == 96 && some.beats < all.beats && none.beats < some.beats)
     }
 
     @Test func aStopWithAFullReturnIsADrop() throws {

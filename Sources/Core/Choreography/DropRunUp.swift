@@ -162,6 +162,10 @@ extension Director {
         }
         let next = plan.events.first { $0.isDrop && $0.seconds > position }
         let heard = plan.map.frame(at: position).intensity
+        // A lone swell is run up to by its size.
+        let share = next.map { drop in
+            drop.found == .swell ? drop.size + (1 - drop.size) * drop.swelling : 1
+        }
         runUp.step(
             DropRunUp.Moment(
                 left: next.map { $0.seconds - position }, drop: next?.seconds, heard: heard,
@@ -170,7 +174,7 @@ extension Director {
                 mayFlash: base.float(.strobe) > 0
                     && (runUp.flashed > 0 || !dropMoves.verbs.strobeRests),
                 beat: clock.beatSeconds),
-            lever: lever, seed: trackSeed, dt: dt)
+            lever: lever * (share ?? 1), seed: trackSeed, dt: dt)
         if let size = runUp.flash, dropMoves.verbs.flashOnce(size * lever) {
             runUp.countFlash()
         }

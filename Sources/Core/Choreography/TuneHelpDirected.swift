@@ -171,7 +171,8 @@ extension Tune {
                 + "next, their number and sizes new each time. E sets one off by hand; 0 for none."
         case .missedDrops:
             "Answers as drops the moments the song's map doesn't name: a short stop with a fast, full "
-                + "return, and, on a track made of swells, the height of each one. Off, only the map's "
+                + "return, and the height of a swell. Where the music keeps swelling each one counts, "
+                + "elsewhere a large one that builds for a while may. Off, only the map's "
                 + "own drops are answered."
         case .dropActs:
             "How many drops keep the look that is there and act on it: the flock is pulled in, drawn "

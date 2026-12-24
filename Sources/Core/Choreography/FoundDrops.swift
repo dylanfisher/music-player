@@ -1,10 +1,9 @@
 import Analysis
 
 /// The drops the map's sections miss (ADR 0541), read from its intensity as the plan is laid: a
-/// short stop with a fast, full return, inside what the map calls one part; and on a track made
-/// of swells, each swell's height. A stop's return joins the map's own drops, at most `most` a
-/// track and `apartBeats` from another. On a track made of swells the swells are its events, in
-/// place of the map's. Values in, values out.
+/// short stop with a fast, full return, inside what the map calls one part; and the height of a
+/// swell, by how much the music round it swells (ADR 0560). A stop's return joins the map's own
+/// drops, at most `most` a track and `apartBeats` from another. Values in, values out.
 struct FoundDrops {
     /// A rise of the intensity on the track's own scale, whose 0 is the map's, the track's
     /// quietest music, and whose 1 is the loudest twentieth of its frames.
@@ -47,11 +46,9 @@ struct FoundDrops {
     static let sizes: ClosedRange<Float> = 0.7...0.95
     /// The share of it on a track the map names a drop in, so none is over those.
     static let besideDrops: Float = 0.8
-    /// A track made of swells: it is low for most of its length and swells this often. The
-    /// least rise that is a swell, the seconds between two, and their sizes, the largest's 1.
+    /// The intensity music is low under. The least rise that is a swell, the seconds between
+    /// two, and their sizes where the music swells throughout, the largest's 1.
     static let swellMedian: Float = 0.4
-    static let swellsPerMinute = 2.0
-    static let leastSwells = 8
     static let leastSwell: Float = 0.5
     static let swellsApart = 4.0
     static let swellSizes: ClosedRange<Float> = 0.4...0.95
@@ -73,11 +70,13 @@ struct FoundDrops {
     let map: SongMap
     /// The intensity on the track's own scale, and the level and the low bands together, which
     /// the map doesn't average.
-    private let shape: [Float]
+    let shape: [Float]
     private let strength: [Float]
     private let level: [Float]
     private let low: [Float]
-    let median: Float
+    /// The strength averaged, as `Swells` reads it, and the share of the track that is low.
+    let loud: [Float]
+    let lowShare: Float
 
     init(map: SongMap) {
         self.map = map
@@ -87,25 +86,32 @@ struct FoundDrops {
         let smooth = centeredMean(frames.map(\.intensity), radius: Self.smoothFrames)
         let high = max(smooth.sorted()[smooth.count * 19 / 20], Self.leastHigh)
         shape = smooth.map { min($0 / high, 1) }
-        median = shape.sorted()[shape.count / 2]
+        loud = centeredMean(strength, radius: Self.loudFrames)
+        lowShare = Float(shape.filter { $0 <= Self.swellMedian }.count) / Float(shape.count)
     }
 
-    /// Every rise of at least `turn`, in order.
-    func rises() -> [Rise] {
+    /// The highs and lows of `curve` at least `turn` apart, in order.
+    static func turns(of curve: [Float], by turn: Float) -> [(isTop: Bool, frame: Int)] {
         var turns: [(isTop: Bool, frame: Int)] = []
         var (low, high, falling) = (0, 0, false)
-        for (frame, value) in shape.enumerated() {
-            if value > shape[high] { high = frame }
-            if value < shape[low] { low = frame }
-            if !falling, shape[high] - value >= Self.turn {
+        for (frame, value) in curve.enumerated() {
+            if value > curve[high] { high = frame }
+            if value < curve[low] { low = frame }
+            if !falling, curve[high] - value >= turn {
                 turns.append((true, high))
                 (falling, low) = (true, frame)
-            } else if falling || turns.isEmpty, value - shape[low] >= Self.turn {
+            } else if falling || turns.isEmpty, value - curve[low] >= turn {
                 turns.append((false, low))
                 (falling, high) = (false, frame)
             }
         }
         if !falling, turns.last?.isTop == false { turns.append((true, high)) }
+        return turns
+    }
+
+    /// Every rise of at least `turn`, in order.
+    func rises() -> [Rise] {
+        let turns = Self.turns(of: shape, by: Self.turn)
         return turns.indices.dropLast().compactMap { index in
             guard !turns[index].isTop else { return nil }
             let (bottom, top) = (turns[index].frame, turns[index + 1].frame)
@@ -127,8 +133,8 @@ struct FoundDrops {
         }
     }
 
-    private func frames(_ seconds: Double) -> Int { Int(seconds * SongMap.framesPerSecond) }
-    private func seconds(_ frame: Int) -> Double { Double(frame) / SongMap.framesPerSecond }
+    func frames(_ seconds: Double) -> Int { Int(seconds * SongMap.framesPerSecond) }
+    func seconds(_ frame: Int) -> Double { Double(frame) / SongMap.framesPerSecond }
 
     /// Where the music is whole after `rise`, on the nearest beat where one plays: the averaged
     /// intensity is up to a second and a half late.
@@ -181,31 +187,34 @@ struct FoundDrops {
             TrackCharacter.smooth(fall(low), Self.lowFalls))
     }
 
-    /// Whether the track is made of `rises`.
-    func isSwells(_ rises: [Rise]) -> Bool {
-        let swells = rises.filter { $0.rise >= Self.leastSwell }.count
-        return median <= Self.swellMedian && swells >= Self.leastSwells
-            && Double(swells) >= Self.swellsPerMinute * map.durationSeconds / 60
-    }
-
-    /// `events` and `fakes`, the map's, with the drops found among them. On calm music each is a
-    /// swell of the field, with no burst (rule 6).
+    /// `events` and `fakes`, the map's, with the drops found among them, on a track of `seed`. On
+    /// calm music each is a swell of the field, with no burst (rule 6).
     func joined(
-        _ events: [SongPlan.Event], fakes: [SongPlan.Event]
+        _ events: [SongPlan.Event], fakes: [SongPlan.Event], seed: UInt32
     ) -> (events: [SongPlan.Event], fakes: [SongPlan.Event]) {
         let rises = rises()
-        if isSwells(rises) { return (swells(rises), []) }
-        let found = stops(rises, beside: events + fakes)
-        guard !found.isEmpty else { return (events, fakes) }
+        // Mostly in swells, the map's arrivals and fakes are some of the same swells.
+        let large = gains(of: rises)
+        func isApart(_ event: SongPlan.Event) -> Bool {
+            swelling(at: event.seconds, large) < Self.everySwell.lowerBound
+        }
+        let (events, fakes) = (events.filter { $0.isDrop || isApart($0) }, fakes.filter(isApart))
+        let found = stops(
+            rises.filter { swelling(at: seconds($0.up), large) < 1 },
+            beside: events + fakes)
         // A found drop stands for the map's arrival at the same moment.
         let kept = events.filter { event in
             event.isDrop || !found.contains { abs($0.seconds - event.seconds) <= Self.swellsApart }
         }
-        return ((kept + found).sorted { $0.seconds < $1.seconds }, fakes)
+        let planned = kept + found
+        let swells = acting(
+            swells(rises, beside: (planned + fakes).map(\.seconds)),
+            after: planned.filter(\.isDrop).count, seed: seed)
+        return ((planned + swells).sorted { $0.seconds < $1.seconds }, fakes)
     }
 
-    private func event(
-        _ rise: Rise, found: SongPlan.Event.Found, at seconds: Double, rank: Int, size: Float,
+    func event(
+        found: SongPlan.Event.Found, at seconds: Double, rank: Int, size: Float,
         from: Double
     ) -> SongPlan.Event {
         let isCalm = map.character.calm >= LookDirector.calmLooks
@@ -239,41 +248,11 @@ struct FoundDrops {
                 (min(stop.rise.fall, stop.rise.rise) - Self.leastFall) / (1 - Self.leastFall)
                 * stopped(stop.rise)
             return event(
-                stop.rise, found: .stop, at: stop.seconds, rank: ranks + index + 1,
+                found: .stop, at: stop.seconds, rank: ranks + index + 1,
                 size: (Self.sizes.lowerBound
                     + (Self.sizes.upperBound - Self.sizes.lowerBound) * sure)
                     * (ranks > 0 ? Self.besideDrops : 1),
                 from: min(seconds(stop.rise.fell), stop.seconds - 0.1))
-        }
-    }
-
-    /// Each swell of a track made of them, on its height, built up to from where it begins.
-    private func swells(_ rises: [Rise]) -> [SongPlan.Event] {
-        var kept: [(rise: Rise, seconds: Double)] = []
-        for rise in rises where rise.rise >= Self.leastSwell {
-            let at = height(of: rise)
-            if let last = kept.last, at - last.seconds < Self.swellsApart {
-                if rise.rise > last.rise.rise { kept[kept.count - 1] = (rise, at) }
-            } else {
-                kept.append((rise, at))
-            }
-        }
-        let order = kept.indices.sorted {
-            (kept[$0].rise.rise, kept[$1].seconds) > (kept[$1].rise.rise, kept[$0].seconds)
-        }
-        return kept.indices.map { index in
-            let (rise, at) = kept[index]
-            let place = order.firstIndex(of: index)!
-            let share = (rise.rise - Self.leastSwell) / (1 - Self.leastSwell)
-            let before = index > 0 ? kept[index - 1].seconds + Self.settleSeconds : 0
-            return event(
-                rise, found: .swell, at: at, rank: place + 1,
-                size: place == 0
-                    ? 1
-                    : Self.swellSizes.lowerBound
-                        + (Self.swellSizes.upperBound - Self.swellSizes.lowerBound) * share,
-                from: max(
-                    min(seconds(rise.start), at - Self.leastBuild), at - Self.longestSwell, before))
         }
     }
 }

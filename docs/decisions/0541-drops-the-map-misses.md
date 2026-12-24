@@ -22,7 +22,7 @@ low for 0.8 to 8 s, is back within 2.8 s and then stays at 0.75 or more for 4 s.
 averaged intensity is up to 1.5 s late, so the drop is where the level and the low bands, which
 the map doesn't average, reach 0.9 of their loudest, on the nearest beat. Its build is its stop.
 
-**A track made of swells** is under 0.4 of its range half the time and rises by half of it twice a
+**A track made of swells** (now a degree, read round each moment, ADR 0560) is under 0.4 of its range half the time and rises by half of it twice a
 minute, eight times or more. Each swell is then an event, and the map's own drops and arrivals,
 some of the same swells, go. A swell's time is the hardest attack near its top, else its height;
 it is built up to from where it begins, and the largest rise is the largest drop.
