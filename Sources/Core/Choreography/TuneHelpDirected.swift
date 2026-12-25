@@ -240,6 +240,9 @@ extension Tune {
             "How far an uneven part of the flock stops when the sound stops, a bass note holds, the "
                 + "drums are about to come in or, now and then, a snare lands. Some of it keeps moving, "
                 + "and a hit lets it go at the speed it had. 0 for none."
+        case .speedTrails:
+            "How long a streak a few particles leave as Catch and Release stops them, which lingers, "
+                + "and draw as it lets them go. 0 for none."
         case .quietRest:
             "How far quiet music lets the flock slow toward rest, dim and draw in, with a few "
                 + "particles still moving. Each calm draws how deep it settles, so some barely do. 0 "

@@ -13,8 +13,8 @@ import simd
 /// its own camera. `_MAP=<a song map's plist>` plays a stand-in for that track's sound made from
 /// its map, else generated hard music. `_AT=<start>:<seconds>;...` names passages, `_EVERY` the
 /// seconds between stills and `_FPS` the rate. `_CATCH=<seconds>` holds a drawn region for that
-/// long a second into each passage. `_LEVERS` sets both levers, or those `_TUNES` names, as
-/// `loudLead,dropRunUp` (ADR 0556). Each still says how fast the
+/// long a second into each passage, with its streaks (ADR 0589). `_LEVERS` sets both levers, or
+/// those `_TUNES` names, as `loudLead,dropRunUp` (ADR 0556). Each still says how fast the
 /// flock goes, as the median and the 95th percentile of its particles' speeds, in body radii a
 /// second. Measures only.
 @Suite(
@@ -107,15 +107,23 @@ struct LocalTimeStrips {
             var caught = CatchRelease.Frame()
             (caught.way, caught.edge) = (simd_normalize(SIMD3(0.8, 0.4, 0.3)), 0.05)
             (caught.least, caught.movers, caught.seed) = (0.05, 0.18, 9)
+            var trails = SpeedTrails.Frame()
+            (trails.share, trails.brake, trails.release) = (0.14, 1, 0.7)
+            let isCaught = Self.tunes.contains(.catchRelease) ? Float(lever) : 1
+            let trailed = Self.tunes.contains(.speedTrails) ? Float(lever) : 1
             made.directing = { direction in
                 let seconds = Double(frame) / Self.fps
                 for passage in Self.passages {
                     let since = Float(seconds - passage.at - 1)
                     let into = TrackCharacter.smooth(since, 0...0.12)
+                    if since >= 0, since < Float(hold) + 2.5 {
+                        direction.speedTrails = trails
+                        direction.speedTrails.amount = trailed
+                    }
                     let left = 1 - TrackCharacter.smooth(since - Float(hold), 0...0.12)
                     if since >= 0, into * left > 0 {
                         direction.catching = caught
-                        direction.catching.amount = into * left * Float(lever)
+                        direction.catching.amount = into * left * isCaught
                         direction.catching.drifted = CatchRelease.drift * since
                     }
                 }

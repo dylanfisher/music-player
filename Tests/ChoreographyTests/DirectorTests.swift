@@ -290,8 +290,9 @@ import Testing
         // Memory's (ADR 0551) Strands Follow a Line's (ADR 0554), Loud
         // Takes the Picture's and Run-up to a Drop's (ADR 0556), Lead Line's (ADR 0557),
         // whose course these maps lack, Slam's (ADR 0562) and Collision's
-        // and Snap's (ADR 0566), Larger World's (ADR 0573) and Heavy Flyby's (ADR 0577).
-        #expect(moved.count == 87 + ParameterOrchestrator.specs.count)
+        // and Snap's (ADR 0566), Larger World's (ADR 0573), Heavy Flyby's (ADR 0577)
+        // and Speed Trails' (ADR 0589).
+        #expect(moved.count == 88 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -305,7 +306,7 @@ import Testing
             let steepest = Self.steepest(tune, frames, values: values)
             // A bass note is a hit, not a drift: its push rises as fast as it eases (ADR 0542).
             let note = 1 / BassNotes.riseSeconds
-            // So is a catch, within a share of a beat (ADR 0547).
+            // So is a catch, within a share of a beat (ADR 0547), and its streaks (ADR 0589).
             let caught = 1 / min(CatchRelease.leastInto.free, CatchRelease.letsGo.free)
             // And a slam, which a loud part gets now and then (ADR 0563).
             let slammed = 1.5 / Slam.inSeconds
@@ -314,7 +315,7 @@ import Testing
             let smoothest =
                 tune == .bassNotes
                 ? note
-                : tune == .catchRelease
+                : tune == .catchRelease || tune == .speedTrails
                     ? caught
                     : tune == .slam
                         ? slammed
@@ -374,7 +375,7 @@ import Testing
                 && tune != .dropActs && tune != .bassNotes
                 && tune != .turnHold && tune != .fierceParts && tune != .dropVerbs
                 && tune != .momentum && tune != .loudLead && tune != .dropRunUp
-                && tune != .catchRelease && tune != .quietRest
+                && tune != .catchRelease && tune != .speedTrails && tune != .quietRest
                 && tune != .swellStir && tune != .wobbleRock
                 && tune != .shapeMemory
                 && tune != .lineStrands && tune != .leadLine

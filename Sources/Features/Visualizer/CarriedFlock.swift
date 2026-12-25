@@ -179,7 +179,7 @@ struct CarriedFlock {
                     taken.number = half(stored.w);
                 }
                 bool sprite = range.x != 0u && identities[id] < range.x;
-                drawn = particleLine(line, stored, moving, before, lights[id], sprite, range, u);
+                drawn = particleLine(line, stored, moving, float4(before, 0.0), lights[id], sprite, range, u);
             }
             if (longStreak > 0.0 && isSprite(line)) {
                 line = spotLine(line, as_type<float>(range.y));

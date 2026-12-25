@@ -98,7 +98,8 @@ enum LocalTimeShaders {
 /// it.
 struct LocalTime {
     private(set) var kept: MTLBuffer?
-    /// One over the last step's seconds while the passes ran in it, 0 otherwise.
+    /// One over the last step's seconds while the passes ran in it, else -1 where the draws still
+    /// read the streaks of a change of speed (`SpeedTrailShaders`), 0 otherwise.
     fileprivate(set) var rate: Float = 0
 
     /// Whether the passes run for the uniforms `u` and `direction`.
@@ -129,7 +130,8 @@ extension FlockRenderer {
         }
         if uniforms.motion.x > 0 {
             localTime.rate =
-                built && localTime.runs(uniforms, direction) ? 1 / uniforms.motion.x : 0
+                built && localTime.runs(uniforms, direction)
+                ? 1 / uniforms.motion.x : trailsSpeeds ? -1 : 0
         }
         uniforms.densityDrag.w = localTime.rate
     }

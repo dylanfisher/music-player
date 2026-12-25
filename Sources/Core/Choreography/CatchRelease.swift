@@ -207,6 +207,7 @@ extension Director {
         let lever = min(base.float(.catchRelease), 1)
         guard lever > 0 else {
             if catching.frame != .init() { catching = CatchRelease() }
+            speedTrails = SpeedTrails()
             return
         }
         let beat = clock.beatSeconds
@@ -236,5 +237,9 @@ extension Director {
         if let started { note("caught: \(started)") }
         direction.catching = catching.frame
         direction.catching.amount *= lever
+        speedTrails.step(
+            starting: started != nil, isCaught: catching.frame.amount > 0, seed: trackSeed, dt: dt)
+        direction.speedTrails = speedTrails.frame
+        direction.speedTrails.amount *= min(base.float(.speedTrails), 1)
     }
 }

@@ -250,7 +250,7 @@ extension FlockShaders {
         // A sprite's capsule as `spriteVertex` draws it, `radius` pixels round its streak: its
         // ends in pixels from the scene's top left, its light at the center already divided
         // by the falloff's integral. No light for one behind the eye, dark or off the scene.
-        static TileLine spriteLine(float4 stored, float4 velocity, float3 before, half4 light,
+        static TileLine spriteLine(float4 stored, float4 velocity, float4 before, half4 light,
                                    float radius, constant FlockUniforms &u) {
             TileLine line = noLine();
             float3 back = streakTail(stored.xyz, velocity, before, u);
@@ -278,7 +278,7 @@ extension FlockShaders {
 
         // A particle's line into `line`, a `sprite`'s capsule or its streak; false for none.
         static bool particleLine(thread TileLine &line, float4 stored, float4 velocity,
-                                 float3 before, half4 light, bool sprite, uint2 range,
+                                 float4 before, half4 light, bool sprite, uint2 range,
                                  constant FlockUniforms &u) {
             if (sprite) {
                 line = spriteLine(stored, velocity, before, light, as_type<float>(range.y), u);
@@ -325,8 +325,8 @@ extension FlockShaders {
                 bool sprite = range.x != 0u && identities[id] < range.x;
                 // Read only by the streaks along it: 32 MB a frame at 2M particles.
                 float4 velocity = 0.0;
-                if (sprite || u.draw.x < 0.5) velocity = velocities[id];
-                drawn = particleLine(line, positions[id], velocity, previous[id].xyz, lights[id],
+                if (sprite || u.draw.x < 0.5 || u.densityDrag.w != 0.0) velocity = velocities[id];
+                drawn = particleLine(line, positions[id], velocity, previous[id], lights[id],
                                      sprite, range, u);
             }
             if (longStreak > 0.0 && isSprite(line)) {

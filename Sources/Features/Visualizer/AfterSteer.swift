@@ -419,7 +419,8 @@ extension FlockRenderer {
     /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460), the
     /// hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543), the
     /// bass's notes (ADR 0542), the leading line's part (ADR 0557), a slam (ADR 0562), a collision or a snap
-    /// (ADR 0566), a flyby (ADR 0577) and the flock's own time (ADR 0547), in that order. Two or more run as
+    /// (ADR 0566), a flyby (ADR 0577) and the flock's own time (ADR 0547), in that order, and after them the
+    /// streaks a change of speed leaves (ADR 0589). Two or more run as
     /// one kernel once it is compiled, or as two where that is faster (`AfterSteer.ahead`), and one
     /// by one until then or if it failed, to the bit the same. The flash's field steps first: it
     /// reads the density alone, and steps by `whole`, the whole step's uniforms, where `steering`
@@ -448,6 +449,7 @@ extension FlockRenderer {
         let rest = passes.subtracting(ahead)
         encodePasses(
             rest.isEmpty ? [] : rest.union(passes.intersection(.world)), encoder, steering, \.rest)
+        encodeSpeedTrails(encoder, steering)
     }
 
     private static func bind(_ uniforms: FlockUniforms, _ encoder: MTLComputeCommandEncoder) {

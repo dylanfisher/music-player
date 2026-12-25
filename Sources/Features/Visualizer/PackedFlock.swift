@@ -148,8 +148,10 @@ extension FlockRenderer {
 
     private func encodePacked(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         encoder.setBuffer(packed, offset: 0, index: PackedFlock.index)
-        // The flock's own time reads where the parts that take no forces moved to.
-        let waits = !carried.isOff && steering.dense.w > 0 && !localTime.runs(steering, direction)
+        // The flock's own time and its trails read where the parts that take no forces moved to.
+        let waits =
+            !carried.isOff && steering.dense.w > 0 && !localTime.runs(steering, direction)
+            && !trailsSpeeds
         carried.stepped(steering, waits: waits)
         guard PackedFlock.runs(steering) else { return }
         encodePass(.clearPacked, encoder, threads: PackedFlock.header)

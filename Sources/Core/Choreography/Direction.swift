@@ -238,6 +238,8 @@ package struct Direction: Equatable {
     /// quiet music has the flock at rest (ADR 0548), none at Settle in Quiet 0.
     package var catching = CatchRelease.Frame()
     package var resting = QuietRest.Frame()
+    /// The streaks a catch's change of speed leaves (ADR 0589), none at Speed Trails 0.
+    package var speedTrails = SpeedTrails.Frame()
     /// The line that moves the strands now (ADR 0554), none at Strands Follow a Line 0.
     package var lineStrands = LineStrands.Frame()
     /// The part of the flock that is the leading line's (ADR 0557), none at Lead Line 0.
@@ -427,6 +429,7 @@ package struct Direction: Equatable {
         case .shapeMemory: shapeMemory.amount
         case .bassNotes: bassNotes.amount
         case .catchRelease: catching.amount
+        case .speedTrails: speedTrails.amount
         case .quietRest: resting.amount
         case .lineStrands: lineStrands.amount
         case .leadLine: leadPart.hold
