@@ -1840,7 +1840,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      nothing. The drums' floor (4w) may cure it; look again with it on before raising the pushes.
 4aa. **Parts that act on each other** (the owner, 2026-12-23, asked what would push the emergent
    ideas and make new combinations; of five proposals: "can we do 2, 3, 4, 5. add 1 as a maybe for
-   later"). Queued, not built; the order is in entry 22. The numbers and slices are proposals.
+   later"). A was tried and dropped, the rest is queued; the order
+   is in entry 22. The numbers and slices are proposals.
    - **Why**, read from the code and 182 snapshots (moments the owner chose, not a sample):
      - `ParameterOrchestrator` moves 89 values, each on its own clock, so several are seldom at an
        extreme together. From the 10th to the 90th percentile, the middle one of the 23 look
@@ -1862,6 +1863,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
      3. If it reads, the flow's scale and Density Drag by place too.
      - Look out for: the steer pass is full (ADR 0505), so try the share once a grid cell, as ADR
        0510 does for the flow, and measure at 2M. A visible seam between patches is a fault.
+     - **Tried 2026-12-25 and not landed** (`spike/mixed-physics`): steps 1 and 2 work, at a share a
+       grid cell. Neighbors in a stream's patch agree in direction 0.63 against 0.48 outside it, but
+       strips with the patches forced on look the same as without, since the forms and the colors
+       hold the picture. Stronger patches took 13% of the speed and 28% of the light from a hard
+       track. Step 3 wasn't tried; 4ab's color by place would show more for the same share.
    - **B. Drift with a direction.** Values that move together, far enough to reach a state the flock
      isn't usually in.
      1. The style moves 4 to 8 numbers at once along a drawn direction, and keeps that direction for
