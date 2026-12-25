@@ -40,7 +40,7 @@ import simd
         #expect(abs(side - (kind == .roll ? 1 : -1)) < 1e-3)
         #expect(abs(simd_length(to.eye) - simd_length(from.eye)) < 1e-3)
         let near = try #require(eyes.map { simd_length($0) }.min())
-        #expect(kind == .pass ? near < 0.6 * FlockSpace.sphereRadius : near > 2.9)
+        #expect(kind == .pass ? near < 0.8 * FlockSpace.sphereRadius : near > 2.9)
         if kind == .pass {
             // Inside the body only for a moment, with the middle always ahead of the eye.
             let inside = eyes.filter { simd_length($0) < 0.8 * FlockSpace.sphereRadius }

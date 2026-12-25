@@ -23,8 +23,8 @@ needed. The turn is laid on in the rig after the framing, the glide and the ceil
 pole and nothing pulls against it. A roll stops where it was drawn to. A form with an up, a terrain
 or the fountain, brings the view level, and no move starts on one, in the tunnel or on the mirror.
 
-**A pass goes by the middle, not through it**: 0.3 to 0.6 of the flock's reach to one side, turning
-toward the middle all the way, so it flies in, looks across the body and backs out, with nothing in it
+**A pass goes by the middle, not through it**: 0.45 to 0.75 of the flock's reach to one side, turning
+toward the middle all the way, so the middle stays in the frame: it flies in, looks across the body and backs out, with nothing in it
 but one eased curve. It ignores the floor, and the floor doesn't count its fog, which would hold the
 camera back afterwards. None on calm music, from inside, or on a figure read whole.
 

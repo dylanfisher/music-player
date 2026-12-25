@@ -22,6 +22,8 @@ import Testing
         return said.replacingOccurrences(of: ", found: nil, from: nil, swelling: 0.0", with: "")
             // Nor one held for its cycle's turn (ADR 0545).
             .replacingOccurrences(of: ", isHeld: false", with: "")
+            // Nor a return for the camera's memory (ADR 0583).
+            .replacingOccurrences(of: ", returns: [:]", with: "")
     }
 
     /// A map with a drop and no deep map, and one with sure bars and the drums' courses. The

@@ -287,6 +287,8 @@ package struct CameraRig {
         }
         // The body's own place gives way to what is looked at, or the two would add up.
         if look.given > 0 { aim *= 1 - look.given }
+        // As it does while the camera passes through, or the body would be off the frame's side.
+        aim *= 1 - move.rare.into * (1 - min(inputs.wide, 1))
         return Pose(
             camera: camera, fieldOfView: fieldOfView,
             aim: Self.kept(aim + inputs.compressionAim, aspect: inputs.aspect), outside: outside,

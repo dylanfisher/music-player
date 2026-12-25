@@ -17,7 +17,7 @@ struct CameraRare {
     }
 
     /// What the rig takes each frame.
-    struct Frame: Equatable, Sendable {
+    struct Frame: Equatable, Sendable, CustomStringConvertible {
         /// The view's turn about its own axes, right, up and toward the eye, and what it was before
         /// a pass began; whether there is any.
         var turn = CameraRare.level
@@ -30,6 +30,13 @@ struct CameraRare {
         var aside = SIMD3<Float>.zero
 
         init() {}
+
+        /// How far a pass is in, 0 at its ends to 1 as it goes by the middle.
+        var into: Float { along.map { sin(.pi * 0.5 * (1 - $0)) } ?? 0 }
+
+        var description: String {
+            isTurned ? "turned \(turn.vector), along \(along ?? 1) aside \(aside)" : "level"
+        }
     }
 
     /// What the draw reads.
@@ -65,7 +72,7 @@ struct CameraRare {
     static let least: Float = 7
     /// How far a pass goes by the middle, in the flock's reaches, and how far its line and the turn
     /// over the top tilt, in radians.
-    static let asides: ClosedRange<Float> = 0.3...0.6
+    static let asides: ClosedRange<Float> = 0.45...0.75
     static let tilt: Float = 0.35
     /// The bars the camera stands at a move's end before anything else may start.
     static let standBars: Float = 1
@@ -221,8 +228,7 @@ extension CameraRare.Frame {
         let turned = wide > 0 ? simd_slerp(turn, CameraRare.level, min(wide, 1)) : turn
         let way = simd_normalize(orientation * turned)
         guard let along else { return (way, .zero) }
-        let into = 0.5 * (1 - along)
-        let eye = aside * reach * sin(.pi * into) + SIMD3(0, 0, distance * along)
+        let eye = aside * reach * into + SIMD3(0, 0, distance * along)
         let straight = (orientation * before).act(eye) - way.act(SIMD3(0, 0, distance))
         return (way, straight * (1 - min(wide, 1)))
     }
