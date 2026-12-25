@@ -318,17 +318,26 @@ extension CameraCuts {
         return far(over, past) < far(turn, elevation) ? (over, past) : (turn, elevation)
     }
 
-    /// The hardest an eased step of a sequence may set off or come to rest, in radians a second
-    /// squared, and what that is of a minimum-jerk move of a radian in a second.
-    static let whip: Float = 8
-    static let jerkPeak: Float = 5.77
+    /// The fastest an eased step of a sequence turns, in radians a second.
+    static let whip: Float = 2.2
 
     /// The least seconds of a sequence's eased step: more than `seconds` where so wide a turn would whip
     /// the view, so it arrives on a later beat. Cuts and the smaller turns keep their beats.
     func unwhipped(_ seconds: Float, turn: Float, to elevation: Float) -> Float {
         guard course.share > 0 else { return seconds }
         let far = simd_length(SIMD2(turn, elevation - frame.elevation))
-        return max(seconds, (Self.jerkPeak * far / Self.whip).squareRoot())
+        return max(
+            seconds,
+            ShotMove.leastSeconds(turn: far, fastest: Self.whip, ceiling: .infinity, bar: 1))
+    }
+
+    /// Whether a sequence's last eased step, which `unwhipped` lengthened, still has a beat or more of
+    /// its way to go as the next, `seconds` long, is due. It goes on to its end, and that one is left
+    /// out, or it would bend a turn halfway.
+    func isFinishing(within seconds: Float) -> Bool {
+        guard let tween else { return false }
+        let left = tween.duration - tween.elapsed
+        return left > 0.5 * timing.beatSeconds && left < 1.5 * seconds
     }
 
     /// Notes that the camera set off by `turn` for `elevation` and `distance`, which the memory keeps

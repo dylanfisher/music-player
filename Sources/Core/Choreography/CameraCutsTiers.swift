@@ -104,6 +104,7 @@ extension CameraCuts {
         let timed = beats * timing.beatSeconds
         let seconds = paced ? CameraPace.lengthened(timed, pace: moment.pace) : timed
         let least = Self.tweenSeconds.lowerBound
+        if !paced, shortest == nil, course.share > 0, isFinishing(within: timed) { return }
         if views.isEmpty {
             let turn = (0.35 + 0.5 * random.next()) * .pi * (random.next() < 0.5 ? 1 : -1)
             let old = CameraCourse.Move(
