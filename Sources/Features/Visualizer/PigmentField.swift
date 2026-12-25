@@ -16,7 +16,7 @@ final class PigmentField {
     static let votesIndex = 9
     static let flashesIndex = 10
     static let foundIndex = 11
-    static let cellsIndex = 9
+    static let cellsIndex = 17
     /// One particle in this many votes and looks on a step.
     static let turns = 16
     /// The clock's ticks a second, and how many it counts before it comes round, 12 bits.
