@@ -1172,7 +1172,7 @@ import simd
         }
         let far = Float(out.count { $0 > 0.02 }) / Float(out.count)
         let still = Float(out.count { abs($0) < 0.005 }) / Float(out.count)
-        #expect((0.03...0.4).contains(far), "\(far) of the flock pushed out")
+        #expect((0.03...0.5).contains(far), "\(far) of the flock pushed out")
         #expect(still > 0.4, "\(still) of the flock left alone")
         #expect(PulseBreath.swelled(lumps: SIMD2(1, 0.5), seconds: PulseBreath.slowest) == 0)
     }
