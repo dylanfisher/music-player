@@ -1935,8 +1935,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
 4ab. **Color that emerges** (the owner, 2026-12-23, asked for gaps in the use of color, "so that we
    always see new and exciting things"; of six explorations: "queue up 3 and 2 together in the plan,
    and trial 1", the rest kept for later). Queued: A, then the trial B; the order is in entry 22.
-   A is built ([ADR 0567](decisions/0567-each-tracks-own-colors.md)); B isn't, and its numbers and
-   slices are proposals.
+   A is built ([ADR 0567](decisions/0567-each-tracks-own-colors.md)), and so is B
+   ([ADR 0588](decisions/0588-color-the-particles-hand-on.md)).
    - **Why**, read from the code and 184 snapshots (moments the owner chose, not a sample; hues
      measured on small copies, so roughly):
      - Rose through orange is 57% of the colored light, yellow through cyan 11%, though the base
@@ -1987,6 +1987,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
         Drop it if it settles to one color or to noise.
      - Look out for: an average of pigments turns to mud, so let them compete, a particle taking one
        neighbor's or keeping its own, and ease the change (rule 4). Measure the pass at 2M.
+     - **Built**, both, unseen live. It reads on strips of a flow, of bodies merging and of a real
+       track: regions with borders that move, no speckle and no gray. 0.34 ms at 2M. Each part draws
+       its own, one in seven none. Weakest on a scheme of one hue. Live, look at how long one color
+       holds most of the body, and at the light on hard music, down 10% on one seed of five.
    - **Maybe later, not queued:**
      - **Color from structure** (exploration 4): the edge against the core, the way it swirls, the
        time since a hit, stretched against pressed regions, and the angle of view, for a sheen like
