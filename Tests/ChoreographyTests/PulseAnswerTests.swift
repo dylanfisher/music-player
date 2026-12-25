@@ -58,6 +58,39 @@ import Testing
         #expect(zip(unsure, still).allSatisfy { same($0.0, $0.1) })
     }
 
+    /// A tremolo the budget of answers holds back to under half its size still swells the body, at
+    /// the size it is left; and what the budget leaves a sure one follows the music. Fails if the
+    /// breath's handover reads the answer's size.
+    @Test func aPulseHeldBackStillSwellsTheBody() {
+        var answer = PulseAnswer()
+        var direction = Direction(base: TuningValues())
+        for index in 0..<(10 * 60) {
+            direction = Direction(base: TuningValues())
+            direction.breath = SIMD4(1, 0, 0.5, 1)
+            answer.step(
+                [Self.pulse(.tremolo, rateHz: 4)], at: 40 + Double(index) / 60, lever: 0.3,
+                clock: BeatClock(), dt: 1 / 60)
+            answer.apply(to: &direction, open: 1, drives: 1)
+        }
+        #expect(abs(direction.breath.x - 0.3) < 0.01, "\(direction.breath)")
+        #expect(direction.breath.z == 0.25)
+        #expect(abs(direction.pulseLumps.x - 0.3) < 0.01, "\(direction.pulseLumps)")
+        #expect(answer.kept(drives: 1) > 0.6)
+        #expect(answer.kept(drives: 0) == 0)
+    }
+
+    /// Calm, soft or slow music has no lumps, and driven music has them whole (rule 6).
+    @Test func onlyDrivenMusicHasLumps() {
+        func drives(_ hardness: Float, _ pace: Float, _ calm: Float) -> Float {
+            PulseAnswer.drives(
+                TrackCharacter.Traits(hardness: hardness, pace: pace, drops: 0, calm: calm))
+        }
+        #expect(drives(0.32, 0.9, 0) == 1)
+        #expect(drives(0.06, 0.64, 0.17) == 0)
+        #expect(drives(0.8, 0.18, 0.58) == 0)
+        #expect(drives(0.8, 0.9, 1) == 0)
+    }
+
     /// A wobble swings the flow's strength at its rate, 3 Hz: six crossings of its middle a
     /// second; outside the stretch the strength is the director's.
     @Test func aWobbleSwingsTheFlowAtItsRate() {

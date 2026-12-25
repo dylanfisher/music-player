@@ -9,7 +9,9 @@ import Foundation
 /// unevenly rather than as one sheet (rule 17). The camera doesn't move. Only the most
 /// confident stretch over `leastConfidence` at the position answers; a new one waits for the
 /// last to ease out. The answer's size is Pulse Answer times the pulse's depth, eased over
-/// `easeSeconds` (rule 4). At Pulse Answer 0 nothing changes. Values in, values out.
+/// `easeSeconds` (rule 4). A quick pulse also swells small lumps near the body's middle
+/// (`Direction.pulseLumps`), on every second pulse or slower, so each has time to come out and
+/// ease back. At Pulse Answer 0 nothing changes. Values in, values out.
 struct PulseAnswer {
     /// The least confidence of a stretch that answers.
     static let leastConfidence: Float = 0.5
@@ -17,11 +19,26 @@ struct PulseAnswer {
     static let easeSeconds: Float = 1
     /// How far a whole wobble swings the flow's strength, a share of it each way.
     static let flowSwing: Float = 0.5
+    /// The least of its size the budget of answers leaves a sure, whole-depth swelling pulse,
+    /// and the confidence over which it is that sure: what runs through a track is no passing
+    /// answer.
+    static let budgetShare: Float = 0.7
+    static let sure: ClosedRange<Float> = 0.5...0.8
+    /// How hard and how fast the music has to be for that and for the lumps.
+    static let hards: ClosedRange<Float> = 0.1...0.3
+    static let paces: ClosedRange<Float> = 0.2...0.5
+    /// The seconds of a pulse under which the lumps fade: a quicker one is heard as a roughness.
+    static let quickest: ClosedRange<Float> = 0.12...0.22
 
-    /// The share answering now, Pulse Answer eased toward the lead.
+    /// The share answering now, Pulse Answer eased toward the lead: the answer's size.
     private(set) var share: Float = 0
+    /// How far the lead has the breath, 0 to 1, whatever its size: a held-back pulse still
+    /// takes it over whole.
+    private(set) var handed: Float = 0
     /// The lead's phase, 0 up to 1 over its period.
     private(set) var phase: Double = 0
+    /// The lead's pulses so far, or on a locked beat the clock's.
+    private var count = 0
     /// The stretch leading, kept while its answer eases out.
     private(set) var lead: DeepMap.Pulse?
 
@@ -42,6 +59,20 @@ struct PulseAnswer {
         min(max(pulse.depthDB / PulseReader.sureDepthDB, 0), 1)
     }
 
+    /// How far music of `character` takes a pulse's lumps, 0 for calm, soft or slow music.
+    static func drives(_ character: TrackCharacter.Traits) -> Float {
+        TrackCharacter.smooth(character.hardness, hards) * (1 - character.calm)
+            * TrackCharacter.smooth(character.pace, paces)
+    }
+
+    /// The least share of its size the budget leaves the pulse leading now in music that
+    /// `drives` it: 0 for a wobble, which swings the whole flow.
+    func kept(drives: Float) -> Float {
+        guard let lead, lead.kind.swells else { return 0 }
+        return Self.budgetShare * drives * Self.depth(lead)
+            * TrackCharacter.smooth(lead.confidence, Self.sure)
+    }
+
     /// Steps `dt` at the map's `position`, nil with no map, under Pulse Answer `lever`. A pulse
     /// locked to the beat takes its phase from a locked `clock`, so it lands on the beat;
     /// otherwise its phase runs at its own rate.
@@ -53,21 +84,24 @@ struct PulseAnswer {
         if share == 0 { lead = now }
         let target: Float = now != nil && now == lead ? lever : 0
         share += (target - share) * SongCues.share(dt, Self.easeSeconds)
-        if share < 1e-4 && target == 0 { share = 0 }
+        handed += ((target > 0 ? 1 : 0) - handed) * SongCues.share(dt, Self.easeSeconds)
+        if share < 1e-4 && target == 0 { (share, handed) = (0, 0) }
         guard let lead else { return }
         if let beats = lead.periodBeats, beats > 0, clock.isLocked {
             let counted = (Double(clock.beats) + Double(clock.phase)) / beats
             phase = counted - counted.rounded(.down)
+            count = Int(counted)
         } else {
             phase += Double(dt) * lead.rateHz
+            count += Int(phase)
             phase -= phase.rounded(.down)
         }
     }
 
     /// Answers on `direction`: the breath, given way by `open` as the beat's is, or the flow's
-    /// strength, whose swing a low bass's `weight` deepens (`BassWeight`); and the share for the
-    /// panel's marker.
-    func apply(to direction: inout Direction, open: Float, weight: Float = 0) {
+    /// strength, whose swing a low bass's `weight` deepens (`BassWeight`); the lumps as far as
+    /// the music `drives` them; and the share for the panel's marker.
+    func apply(to direction: inout Direction, open: Float, weight: Float = 0, drives: Float = 0) {
         direction.answers.x = share
         guard share > 0, let lead, lead.rateHz > 0 else { return }
         let depth = Self.depth(lead)
@@ -75,11 +109,16 @@ struct PulseAnswer {
         case .sidechain, .gate, .tremolo:
             // Handed over at rest: the beat's breath shrinks to nothing over the first half of
             // the ease, and the pulse's grows from nothing over the second.
-            if share < 0.5 {
-                direction.breath.x *= 1 - 2 * share
+            if handed < 0.5 {
+                direction.breath.x *= 1 - 2 * handed
             } else {
-                direction.breath = SIMD4(
-                    (2 * share - 1) * open, Float(phase), Float(1 / lead.rateHz), depth)
+                let period = Float(1 / lead.rateHz)
+                let size = (2 * handed - 1) * share * open
+                direction.breath = SIMD4(size, Float(phase), period, depth)
+                let lumps = size * depth * drives * TrackCharacter.smooth(period, Self.quickest)
+                let stride = CameraPattern.Count.stride(period)
+                let along = (Float(count % stride) + Float(phase)) / Float(stride)
+                direction.pulseLumps = lumps > 0 ? SIMD2(lumps, along) : .zero
             }
         case .wobble, .beating:
             let swing =
@@ -89,6 +128,16 @@ struct PulseAnswer {
                 max(
                     direction.flowStrength * (1 + swing), Float(Tune.flowStrength.range.lowerBound)),
                 Float(Tune.flowStrength.range.upperBound))
+        }
+    }
+}
+
+extension DeepMap.Pulse.Kind {
+    /// Whether the pulse swells the body, rather than swinging the flow.
+    fileprivate var swells: Bool {
+        switch self {
+        case .sidechain, .gate, .tremolo: true
+        case .wobble, .beating: false
         }
     }
 }
@@ -113,12 +162,14 @@ extension Director {
     ) {
         AccentLift(base, shown, bodyWhen.share).apply(to: &direction)
         stepRhythm(&direction, at: position, base: base, dt: dt)
+        let drives = PulseAnswer.drives(shown)
+        let kept = pulseAnswer.kept(drives: drives) * (1 - answerBudget.quiet.hold)
         pulseAnswer.step(
             plan?.map.deep?.pulses ?? [], at: position,
-            lever: answerBudget.lever(.pulse, .pulseAnswer, base),
+            lever: base.float(.pulseAnswer) * max(answerBudget.share(.pulse), kept),
             clock: clock, dt: dt)
         let open = pulseAnswer.share > 0 ? 1 - min(max(heldShare(direction), 0), 1) : 1
-        pulseAnswer.apply(to: &direction, open: open, weight: bassWeight.value)
+        pulseAnswer.apply(to: &direction, open: open, weight: bassWeight.value, drives: drives)
         stepNearBreath(&direction, gridded: position != nil, base, dt)
         stepBassWeight(&direction, at: position, base, dt)
         acidRise.step(

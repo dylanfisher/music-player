@@ -40,8 +40,9 @@ extension Tune {
                 + "drops stay its own. 0 reads the whole track alone."
         case .pulseAnswer:
             "While the map hears a sure sidechain, gate or tremolo, the body swells at its rate "
-                + "in place of the beat's breath; under a wobble or a Reese bass's beating the "
-                + "flow's strength swings with it, deeper pulses more. A bass line at the track's "
+                + "in place of the beat's breath, a quick pulse in small lumps on hard, "
+                + "fast music; under a wobble or a Reese bass's beating the flow's strength "
+                + "swings with it, deeper pulses more. A bass line at the track's "
                 + "lowest notes makes the flow stronger and slower, at its highest weaker and "
                 + "quicker. 0 leaves them alone."
         case .acidRise:

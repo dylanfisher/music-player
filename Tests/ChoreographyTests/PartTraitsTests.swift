@@ -150,6 +150,7 @@ extension TuningValues {
             .replacing("ShapeKind.rings", with: "ShapeKind.hoops")
             .replacing(", freeze: no freeze, speedTrails: no trails", with: "")
             .replacing(/, hardHold: [-0-9.e]+/) { "\($0.0), held: Set([\(held)])" }
+            .replacing(", pulseLumps: SIMD2<Float>(0.0, 0.0)", with: "")
             .replacing(", answers: SIMD2<Float>(0.0, 0.0)", with: "")
             .replacing(", formVariety: 0.0", with: "")
             .replacing(", swell: 0.0", with: "")

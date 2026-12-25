@@ -175,6 +175,9 @@ package struct Direction: Equatable {
     /// over the pulse's period, on a fast clock a few beats at least (ADR 0380, ADR 0429); z
     /// the beat's length in seconds; w the period's depth, 1 at a beat or the fold.
     package var breath = SIMD4<Float>.zero
+    /// The lumps a quick pulse swells near the body's middle (`PulseAnswer`): x their size, 0 for
+    /// none; y where in their swell they are, 0 up to 1.
+    package var pulseLumps = SIMD2<Float>.zero
     /// What answers the analysis's readings (ADR 0465), for the panel's markers: x Pulse
     /// Answer's share now, 0 outside a sure pulse stretch; y Acid Rise's rise.
     var answers = SIMD2<Float>.zero
