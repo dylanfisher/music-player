@@ -425,5 +425,5 @@ enum SwarmShaders {
         }
 
         """
-        + PopulationLanes.source + FlashField.source
+        + PopulationLanes.source + FlashField.source + PigmentField.source
 }

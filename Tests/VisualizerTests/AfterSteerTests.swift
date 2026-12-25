@@ -90,6 +90,7 @@ import simd
         made.tuning[.largerWorld] = 0
         made.directing = { [bass, lead, spin, caught, sound, memory, slam, staged] direction in
             direction.staged = staged.frame
+            (direction.pigments.amount, direction.pigments.rate) = (1, 3)
             direction.slam = slam.frame
             direction.shapeMemory = memory
             direction.momentum = spin

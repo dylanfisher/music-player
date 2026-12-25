@@ -44,13 +44,17 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     /// The flyby's pull (ADR 0577).
     static let flyby = AfterSteer(rawValue: 1 << 20)
 
+    /// The color each particle was handed (ADR 0588), before the flash, over `PigmentField`'s steps.
+    static let pigment = AfterSteer(rawValue: 1 << 21)
+
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
         (.shell, .releaseShellParticles), (.rifts, .riftParticles), (.split, .splitParticles),
         (.cannon, .cannonParticles), (.growth, .growParticles),
         (.outline, .outlineParticles),
         (.rings, .ringSpreadParticles), (.variety, .formVarietyParticles),
-        (.light, .lightFormations), (.flash, .flashParticles), (.hardForms, .hardFormParticles),
+        (.light, .lightFormations), (.pigment, .pigmentParticles), (.flash, .flashParticles),
+        (.hardForms, .hardFormParticles),
         (.detonation, .detonateParticles), (.dropAct, .dropActParticles),
         (.bass, .bassParticles), (.lead, .leadParticles), (.slam, .slamParticles),
         (.collision, .collideParticles), (.snap, .snapParticles),
@@ -175,20 +179,21 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterRings [[function_constant(\(constantsIndex + 6))]];
         constant bool afterVariety [[function_constant(\(constantsIndex + 7))]];
         constant bool afterLight [[function_constant(\(constantsIndex + 8))]];
-        constant bool afterFlash [[function_constant(\(constantsIndex + 9))]];
-        constant bool afterHardForms [[function_constant(\(constantsIndex + 10))]];
-        constant bool afterDetonation [[function_constant(\(constantsIndex + 11))]];
-        constant bool afterDropAct [[function_constant(\(constantsIndex + 12))]];
-        constant bool afterBass [[function_constant(\(constantsIndex + 13))]];
-        constant bool afterLead [[function_constant(\(constantsIndex + 14))]];
-        constant bool afterSlam [[function_constant(\(constantsIndex + 15))]];
-        constant bool afterCollision [[function_constant(\(constantsIndex + 16))]];
-        constant bool afterSnap [[function_constant(\(constantsIndex + 17))]];
-        constant bool afterFlyby [[function_constant(\(constantsIndex + 18))]];
-        constant bool afterLocalTime [[function_constant(\(constantsIndex + 19))]];
-        constant bool afterWorld [[function_constant(\(constantsIndex + 20))]];
-        constant bool afterReadsLight = afterRifts || afterLight || afterFlash;
-        constant bool afterWritesLight = afterRifts || afterLight || afterFlash;
+        constant bool afterPigment [[function_constant(\(constantsIndex + 9))]];
+        constant bool afterFlash [[function_constant(\(constantsIndex + 10))]];
+        constant bool afterHardForms [[function_constant(\(constantsIndex + 11))]];
+        constant bool afterDetonation [[function_constant(\(constantsIndex + 12))]];
+        constant bool afterDropAct [[function_constant(\(constantsIndex + 13))]];
+        constant bool afterBass [[function_constant(\(constantsIndex + 14))]];
+        constant bool afterLead [[function_constant(\(constantsIndex + 15))]];
+        constant bool afterSlam [[function_constant(\(constantsIndex + 16))]];
+        constant bool afterCollision [[function_constant(\(constantsIndex + 17))]];
+        constant bool afterSnap [[function_constant(\(constantsIndex + 18))]];
+        constant bool afterFlyby [[function_constant(\(constantsIndex + 19))]];
+        constant bool afterLocalTime [[function_constant(\(constantsIndex + 20))]];
+        constant bool afterWorld [[function_constant(\(constantsIndex + 21))]];
+        constant bool afterReadsLight = afterRifts || afterLight || afterPigment || afterFlash;
+        constant bool afterWritesLight = afterRifts || afterLight || afterPigment || afterFlash;
 
         // A particle's place and velocity, which each pass below takes and gives back by
         // value: by reference, every call wrote them to memory and read them again.
@@ -346,6 +351,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 [[buffer(\(FlybyShaders.index)), function_constant(afterFlyby)]],
             const device half4 *kept
                 [[buffer(\(LocalTimeShaders.index)), function_constant(afterLocalTime)]],
+            const device uint *pigments
+                [[buffer(\(PigmentField.heldIndex)), function_constant(afterPigment)]],
+            constant float4 *pigmentLanes
+                [[buffer(\(PigmentField.lanesIndex)), function_constant(afterPigment)]],
             device uint *held [[buffer(\(FlashField.heldIndex)), function_constant(afterFlash)]],
             texture3d<float, access::sample> holdField
                 [[texture(8), function_constant(afterSplit)]],
@@ -382,6 +391,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterRings && !swimmer) at = ringsStep(at, identity, u);
             if (afterVariety && !swimmer) at = varietyStep(at, stored.w, identity, u, variety);
             if (afterLight) light = formationRelit(light, at.place, moving.w, u);
+            if (afterPigment) light = pigmented(light, pigments[identity], u, pigmentLanes);
             if (afterFlash) {
                 light = flashedLight(light, float4(at.place, stored.w), at.v, identity, u, held,
                                      flashGrid);
@@ -418,8 +428,8 @@ extension FlockRenderer {
     /// What runs on the steer's encoder after the steer: a crash's shell (ADR 0471),
     /// the rifts (ADR 0499), a split body's forces (ADR 0509), the cannon's
     /// (ADR 0511), a composition's growth (ADR 0525) or the bound's outline (ADR 0462), the rings'
-    /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460), the
-    /// hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543), the
+    /// stack, the forms' variety, the older formations' light (ADR 0298), the pigments (ADR 0588),
+    /// the flash (ADR 0460), the hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543), the
     /// bass's notes (ADR 0542), the leading line's part (ADR 0557), a slam (ADR 0562), a collision or a snap
     /// (ADR 0566), a flyby (ADR 0577) and the flock's own time (ADR 0547), in that order, and after them the
     /// streaks a change of speed leaves (ADR 0589). Two or more run as
@@ -438,6 +448,16 @@ extension FlockRenderer {
                 overAtlas: { dispatchOverAtlas($0) })
             if !stepped { passes.remove(.flash) }
             Self.bind(steering, encoder)
+        }
+        if passes.contains(.pigment), let frame = direction?.pigments {
+            Self.bind(whole, encoder)
+            let flash = swarmGrid.flash
+            let stepped = swarmGrid.pigments.encode(
+                encoder, whole, frame, orbs: orbs.orbs, slots: slots,
+                flash: passes.contains(.flash) ? flash : nil)
+            if !stepped { passes.remove(.pigment) }
+            Self.bind(steering, encoder)
+            if passes.contains(.flash) { flash.bindHeld(encoder) }
         }
         if passes.contains(.detonation), let find = detonation.find,
             whole.motion.x > 0
@@ -476,6 +496,7 @@ extension FlockRenderer {
         if formVariety.runs(u) { passes.insert(.variety) }
         if FlockOneBodyShaders.relights(u) { passes.insert(.light) }
         if u.flash.y > 0 { passes.insert(.flash) }
+        if PigmentField.runs(direction) { passes.insert(.pigment) }
         if HardFormShaders.runs(direction?.hardForms) { passes.insert(.hardForms) }
         if DetonationShaders.runs(detonation) { passes.insert(.detonation) }
         if DropActShaders.runs(direction?.dropAct) || MomentumShaders.runs(direction?.momentum)
@@ -546,6 +567,7 @@ extension FlockRenderer {
         if passes.contains(.cannon), let frame = direction?.cannon {
             bind(CannonShaders.lanes(frame), CannonShaders.index)
         }
+        if passes.contains(.pigment) { swarmGrid.pigments.bind(encoder) }
         if passes.contains(.variety) { bind(formVariety.packed(), FormVariety.uniformsIndex) }
         if passes.contains(.hardForms), let frame = direction?.hardForms {
             bind(HardFormShaders.lanes(frame), HardFormShaders.index)

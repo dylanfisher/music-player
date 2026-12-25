@@ -47,7 +47,7 @@ final class FlashField {
     /// The flash each particle has caught, by identity, so a sort leaves it where it is: 4 bytes
     /// a particle, 16 MB at 4M. Made when a flash first runs, and again for each flock made: its
     /// `slots` are the flock's it was made for.
-    private var held: MTLBuffer?
+    private(set) var held: MTLBuffer?
     private var heldSlots: MTLBuffer?
     /// The densest cell each of the last seeds found, as its rank and index, `seedStride` bytes
     /// apart, and the slot the seed now takes: a slot is cleared as its seed is encoded, when
@@ -180,6 +180,11 @@ final class FlashField {
         isClear = false
         encoder.setBuffer(held, offset: 0, index: Self.heldIndex)
         return true
+    }
+
+    /// Binds the particles' flashes again after a pass that took their slot.
+    func bindHeld(_ encoder: MTLComputeCommandEncoder) {
+        encoder.setBuffer(held, offset: 0, index: Self.heldIndex)
     }
 
     /// Makes the particles' flashes for the flock with these `slots`, an identity each, if they
