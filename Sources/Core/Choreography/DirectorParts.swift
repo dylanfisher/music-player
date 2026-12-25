@@ -273,10 +273,14 @@ extension Director {
             }, beats: clock.beats,
             phraseBeats: phraseBeats,
             planned: position.flatMap { position in
-                camera?.pick(at: position, phraseSeconds: Double(phraseBeats) * Double(beat))
+                camera?.pick(
+                    at: position, phraseSeconds: Double(phraseBeats) * Double(beat),
+                    remembering: base.float(.cameraExplore) > 0)
             }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0,
             sizes: leanings ? CameraShot.cutSizes : CameraShot.evenSizes, leads: leads,
             assembling: looks.mingle != nil && base.float(.lookBlend) > 0,
+            travels: !macro.isActive && !field.isActive && !ikebana.holds,
+            passes: max(looks.shape.within, looks.shape.inside) < 0.3,
             opening: OpeningMoves.left(at: position, plan: plan), breakStep: breakStep,
             nearBreakTop: nearBreakTop(at: position, lead: base.float(.planLead)),
             edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look),
@@ -292,8 +296,9 @@ extension Director {
         let settled = cuts.tierSeconds >= CameraCuts.settleSeconds
         cuts.course.share = settled ? min(base.float(.cameraExplore), 1) : 0
         cuts.course.energy = energy
+        cuts.rare.isOn = base.float(.cameraExplore) > 0
         cuts.explore.step(
-            dt: dt, moment: moment, tier: ikebana.holds ? nil : cuts.tier,
+            dt: dt, moment: moment, tier: ikebana.holds || cuts.rare.holds ? nil : cuts.tier,
             depth: base.float(.cameraExplore),
             lean: CameraExplore.lean(
                 pace: shown.pace, calm: shown.calm, partEnergy: energy,
@@ -306,6 +311,8 @@ extension Director {
         }
         if let started = cuts.started { note(CameraCuts.startedNote + started.rawValue) }
         if let ended = cuts.stay.ended { note(CameraStay.note + String(format: "%.1f s", ended)) }
+        if let kind = cuts.rareStarted { note(CameraRare.note + "\(kind)") }
+        if let recall = cuts.memory.brought { note(CameraMemory.note + recall.rawValue) }
         if cuts.riffTurned { note(CameraCuts.riffNote) }
     }
 }

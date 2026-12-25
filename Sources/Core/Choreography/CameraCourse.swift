@@ -24,6 +24,11 @@ struct CameraCourse {
         var way: SIMD3<Float> {
             SIMD3(cos(elevation) * sin(angle), sin(elevation), cos(elevation) * cos(angle))
         }
+
+        /// How unlike `other` it is: the way there, and the distance's share.
+        func isFar(from other: Place) -> Float {
+            simd_length(way - other.way) + abs(distance / other.distance - 1)
+        }
     }
 
     /// An eased move to a place: its turn, and the elevation and distance it ends at.
@@ -222,6 +227,25 @@ extension CameraCuts {
         return 1 - Self.buildPush * min(max(moment.preparation, 0), 1) * (1 - wholeness)
     }
 
+    /// The distance's factor across a build: it closes in by `buildPush` with the director's
+    /// preparation for the planned event, which eases in over the build and lets go over a
+    /// beat after its drop. A figure read whole keeps its one distance (ADR 0302), so the push
+    /// never puts the camera inside it.
+    static func built(_ moment: Moment) -> Float {
+        guard !moment.formation.shapeKind.organicWhole else { return 1 }
+        return 1 - buildPush * min(max(moment.preparation, 0), 1)
+    }
+
+    /// How far the push has quickened toward the planned drop `moment` prepares for, 0 to 1:
+    /// 0 with none, on a figure read whole and on calm music.
+    static func quickened(_ moment: Moment) -> Float {
+        guard let toDrop = moment.leads.toDrop, !moment.formation.shapeKind.organicWhole
+        else { return 0 }
+        let into = min(max(1 - toDrop / quickenBeats, 0), 1)
+        return into * into * min(max(moment.preparation, 0), 1)
+            * (1 - TrackCharacter.smooth(moment.calm, Ambience.calmRange))
+    }
+
     /// Where the move layer stands now.
     var standing: CameraCourse.Place {
         CameraCourse.Place(
@@ -237,6 +261,7 @@ extension CameraCuts {
             return CameraCourse.Place(
                 angle: angle, elevation: elevation, distance: shot.distance)
         }
+        if let recalled = recalled(places, over: seconds) { return shots[recalled] }
         return shots[course.pick(places, from: standing, over: seconds)]
     }
 
@@ -246,6 +271,7 @@ extension CameraCuts {
         or old: CameraCourse.Move, calm: Float, mayStay: Bool, over seconds: Float = CameraPace.most
     ) -> CameraCourse.Move? {
         guard course.takes() else { return old }
+        if seconds >= CameraPace.most, let move = memory.take() { return move }
         if mayStay, course.stays(good: goodView) { return nil }
         let place = course.roam(
             from: standing, calm: TrackCharacter.smooth(calm, Ambience.calmRange),
@@ -256,14 +282,30 @@ extension CameraCuts {
 
     /// `seconds` for an eased move of `turn` to `elevation`, lengthened as the course asks.
     func unhurried(_ seconds: Float, turn: Float, to elevation: Float) -> Float {
-        course.unhurried(seconds, turn: turn, climb: elevation - frame.elevation)
+        let whole = course.unhurried(seconds, turn: turn, climb: elevation - frame.elevation)
+        return memory.last == nil ? whole : min(whole * memory.lengthens, CameraPace.most)
     }
 
-    /// Notes that the camera set off by `turn` for `elevation` and `distance`.
-    mutating func setsOff(turn: Float, to elevation: Float, _ distance: Float) {
+    /// Notes that the camera set off by `turn` for `elevation` and `distance`, which the memory keeps
+    /// where it was `chosen` and not a path's run-out.
+    mutating func setsOff(
+        turn: Float, to elevation: Float, _ distance: Float, chosen: Bool
+    ) {
         course.went(
             CameraCourse.Place(
                 angle: frame.angle + turn, elevation: elevation, distance: distance))
+        guard chosen else { return }
+        memory.noted(
+            CameraCourse.Move(turn: turn, elevation: elevation, distance: distance))
+    }
+
+    /// Notes that a cut from `before` landed where the camera stands.
+    mutating func landed(from before: CameraCourse.Place) {
+        course.went(standing)
+        memory.noted(
+            CameraCourse.Move(
+                turn: Self.wrapAngle(frame.angle - before.angle), elevation: frame.elevation,
+                distance: cutDistance))
     }
 
     /// How good a view there is to stay on, 0 to 1: a hard edge, or something it looks at.

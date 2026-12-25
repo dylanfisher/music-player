@@ -41,6 +41,8 @@ package struct CameraCuts {
         var subject = CameraSubject.Frame()
         /// How far it stands close on a hard edge, 0 to 1, where the floor lets it (`stepClose`).
         var close: Float = 0
+        /// The turn the rare moves have given the view (`CameraRare`).
+        var rare = CameraRare.Frame()
 
         package init(angle: Float = 0, elevation: Float = 0, distance: Float = 1, cut: Bool = false)
         {
@@ -111,6 +113,9 @@ package struct CameraCuts {
         /// Whether a new look is assembling out of the old one (`SlowChange`): no section or phrase
         /// starts an eased turn or a jump to a view meanwhile (ADR 0553).
         var assembling = false
+        /// Whether a rare move may start, and be one through the look (`CameraRare`).
+        var travels = false
+        var passes = false
         /// The seconds left of the track's opening, before its map's first planned drop
         /// (`OpeningMoves`); nil out of one.
         var opening: Float?
@@ -311,6 +316,10 @@ package struct CameraCuts {
     var subject: CameraSubject
     /// Where it goes next, which the director says how far to follow.
     var course: CameraCourse
+    /// Its rare moves, the kind that started this step, and what it remembers of a section.
+    var rare: CameraRare
+    var rareStarted: CameraRare.Kind?
+    var memory = CameraMemory()
     /// Whether the last look that had settled has a hard edge, and how far the look is a figure read
     /// whole, eased.
     var hasEdge = false, wholeness: Float = 0
@@ -348,6 +357,7 @@ package struct CameraCuts {
         explore = CameraExplore(seed: seed)
         subject = CameraSubject(seed: seed)
         course = CameraCourse(seed: seed)
+        rare = CameraRare(seed: seed)
     }
 
     private static func random(_ seed: UInt32) -> SeededRandom {
@@ -364,6 +374,8 @@ package struct CameraCuts {
         explore = CameraExplore(seed: seed)
         subject = CameraSubject(seed: seed)
         course = CameraCourse(seed: seed)
+        rare.reseed(seed)
+        memory = CameraMemory()
         (tier, tierSeconds, sawSection, paths, sectionJump) = (nil, 0, false, 0, false)
         waiting = false
         standsFar = false
@@ -421,7 +433,7 @@ package struct CameraCuts {
     package mutating func step(dt: Float, moment: Moment, rate: Float) -> Frame {
         seconds += dt
         course.since += dt
-        (started, riffTurned) = (nil, false)
+        (started, riffTurned, memory.brought) = (nil, false, nil)
         if moment.leads.riffChanged { riffChanged = true }
         let jumping = dropJumps
         dropJumps = false
@@ -472,11 +484,15 @@ package struct CameraCuts {
         // planned drop (ADR 0428). So does a dense break that builds.
         if building || breaking { stay.end() }
         // A stay after a run of cuts (ADR 0428) is waited out as rule 8's moments are.
-        let cadence =
+        let held =
             moment.burst || moment.beatsSinceBurst < Self.afterBurstBeats
             || (moment.preparation >= Self.preparing && !building
                 && !(breaking && moment.nearBreakTop))
             || stay.isOn
+        memory.enter(course.share > 0 ? moment.planned?.visit : nil)
+        stepRare(moment, free: !held && !moment.holding && !waiting && !building && !breaking)
+        // Nothing else moves while a rare move does.
+        let cadence = held || rare.holds
         let blocked = cadence || moment.holding
         if !building, activeSequence?.pattern == .build { finishSequence(returning: false) }
 
@@ -567,6 +583,9 @@ package struct CameraCuts {
         }
         density += ((frame.cut ? 1 : 0) - density * dt) / Self.densitySeconds
         advanceTween(dt: dt)
+        rare.step(
+            dt: dt, cut: frame.cut, standsUp: !rare.isOn || CameraRare.standsUp(moment.formation))
+        frame.rare = rare.frame
         followPath(soft, moment: moment, dt: dt)
 
         // Between cuts the camera closes in, eased out over the push; music that doesn't cut
@@ -606,16 +625,6 @@ package struct CameraCuts {
     private mutating func returnFromFar() {
         standsFar = false
         if activeSequence == nil, tween == nil, path == nil { startReturnTween(mayStay: false) }
-    }
-
-    /// How far the push has quickened toward the planned drop `moment` prepares for, 0 to 1:
-    /// 0 with none, on a figure read whole and on calm music.
-    static func quickened(_ moment: Moment) -> Float {
-        guard let toDrop = moment.leads.toDrop, !moment.formation.shapeKind.organicWhole
-        else { return 0 }
-        let into = min(max(1 - toDrop / quickenBeats, 0), 1)
-        return into * into * min(max(moment.preparation, 0), 1)
-            * (1 - TrackCharacter.smooth(moment.calm, Ambience.calmRange))
     }
 
     /// The build's sequence (ADR 0365), counted back from the planned drop: started at once,
@@ -815,10 +824,11 @@ package struct CameraCuts {
                 elevation: (random.next() * 2 - 1) * Self.maxElevation,
                 distance: BoundOutline.within(Self.distances, random.next()))
         }
-        let place = course.jumped(or: drawn(&random), from: standing, drawn)
+        let before = standing
+        let place = course.jumped(or: drawn(&random), from: before, drawn)
         (frame.angle, frame.elevation) = (Self.wrapAngle(place.angle), place.elevation)
         cutDistance = place.distance
-        course.went(standing)
+        landed(from: before)
     }
 
     /// Jumps to a shot of `views` drawn after the one the camera shows (`drawShot`): its way
@@ -826,6 +836,7 @@ package struct CameraCuts {
     mutating func cut(
         to views: [ShapeView], moment: Moment, jumpCut: Bool, turning: Float
     ) {
+        let before = standing
         let drawn = drawShot(views, moment: moment, jumpCut: jumpCut, turning: turning)
         (frame.angle, frame.elevation) = Self.angles(drawn, axis: moment.axis)
         tween = nil
@@ -833,7 +844,7 @@ package struct CameraCuts {
         sinceCut = 0
         cutDistance = drawn.distance
         shot = drawn
-        course.went(standing)
+        landed(from: before)
     }
 
     /// A shot of `views` drawn after the one the camera shows, the frame's angles turned back
@@ -859,15 +870,6 @@ package struct CameraCuts {
             CameraShot.shots(
                 of: read, after: shot, axis: moment.axis, sizes: taken, turning: turning),
             axis: moment.axis, over: eased)
-    }
-
-    /// The distance's factor across a build: it closes in by `buildPush` with the director's
-    /// preparation for the planned event, which eases in over the build and lets go over a
-    /// beat after its drop. A figure read whole keeps its one distance (ADR 0302), so the push
-    /// never puts the camera inside it.
-    static func built(_ moment: Moment) -> Float {
-        guard !moment.formation.shapeKind.organicWhole else { return 1 }
-        return 1 - buildPush * min(max(moment.preparation, 0), 1)
     }
 
     /// The frame's angle and elevation that look along `shot`'s way back about `axis`.
@@ -974,7 +976,7 @@ package struct CameraCuts {
             fromAngle: frame.angle, deltaAngle: turn, fromElevation: frame.elevation,
             toElevation: toElevation, fromDistance: cutDistance, toDistance: toDistance,
             duration: duration, speeds: speeds ?? tween?.velocity ?? .zero)
-        setsOff(turn: turn, to: toElevation, toDistance)
+        setsOff(turn: turn, to: toElevation, toDistance, chosen: speeds == nil)
         return true
     }
 

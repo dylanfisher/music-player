@@ -256,6 +256,7 @@ extension Director {
         (moment.phrase, moment.barLine) = (timing.downbeat, timing.downbeat || timing.barLine)
         moment.holds =
             timing.burst || timing.beatsSinceBurst < CameraCuts.afterBurstBeats || timing.assembling
+            || cuts.rare.holds
         moment.letsGo =
             timing.preparation >= CameraCuts.preparing || direction.compression > 0
             || macro.isActive || field.isActive || cuts.explore.holding

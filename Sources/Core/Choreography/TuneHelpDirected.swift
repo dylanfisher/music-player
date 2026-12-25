@@ -330,11 +330,11 @@ extension Tune {
                 + "and a view from outside is left to the fog count, so the haze can fill the "
                 + "frame. 0 lets the camera in as before."
         case .cameraExplore:
-            "The camera looks at more than the flock's middle, such as a dense knot, a part or a "
-                + "hard edge, and picks where it goes next from what it hasn't shown lately, the "
-                + "part, and each track's own leanings, or stays. Now and then, outside hard "
-                + "music's runs of cuts, it also glides into the middle of the shape and turns "
-                + "slowly about it for 16 to 32 seconds. 0 does neither."
+            "The camera looks at more than the flock's middle, picks where it goes next from the "
+                + "part, each track's own leanings and what it hasn't shown lately, or stays, and "
+                + "may take a returning section's moves again, changed. Now and then it glides "
+                + "into the shape and looks round, and rarely it rolls, turns over the top or "
+                + "passes through the form. 0 does none of these."
         case .melodyColor:
             "The most times an hour the melody palette comes in: black and white with the "
                 + "few saturated streaks in the hue of the note the melody holds, once the note "

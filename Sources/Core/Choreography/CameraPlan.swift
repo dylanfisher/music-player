@@ -4,7 +4,8 @@ import Analysis
 /// laid with the score (ADR 0313) before the track plays, from each section's role in the arc.
 /// Early sections hold back to a few cuts at the full size; the top section opens to
 /// the busiest patterns and the close size; a different family follows it; a breakdown holds;
-/// a section that returns brings its first showing's pattern back a size closer; a long section
+/// a section that returns brings its first showing's pattern back a size closer, or what the
+/// camera's memory draws for it (`CameraMemory`); a long section
 /// whose next changes pattern ends on a fill. A fade pulls out to far; after a last chord the
 /// camera holds. The cuts read it on a track with a map; without one they draw live.
 struct CameraPlan: Equatable {
@@ -24,11 +25,36 @@ struct CameraPlan: Equatable {
         var sizes: [CameraShot.Size]
         /// The fill marks the change to the next section.
         var fills: Bool
+        /// The section, and what it brings back, for the camera's memory; nil with it off.
+        var visit: CameraMemory.Visit?
+    }
+
+    /// A returning section: what it goes back to and does with it, its first showing's pattern and
+    /// sizes, and those it would have as a section of its own.
+    struct Return: Equatable {
+        var visit: CameraMemory.Visit
+        var first: Section
+        var fresh: Section
+
+        /// What it plays: a slower one takes the pattern with the fewest cuts.
+        func section(closer: Section) -> Section {
+            var played = first
+            switch visit.recall {
+            case .new: played = fresh
+            case .nearer: played = closer
+            case .slower where first.pattern != nil: played.pattern = .everyFourBeats
+            case .same, .mirrored, .slower: break
+            }
+            played.fills = false
+            return played
+        }
     }
 
     let starts: [Double]
     let sections: [Section]
     let ending: Score.Ending
+    /// The returns by their section, which the pick reads with the camera's memory on.
+    let returns: [Int: Return]
 
     /// The salt of a section's camera stream, beside its look's (`Score.stream`).
     static let salt: UInt32 = 0x0343_CA3E
@@ -63,15 +89,9 @@ struct CameraPlan: Equatable {
         let roles = score.roles
         let peak = roles.firstIndex { $0.arc == .peak }
         var sections: [Section] = []
-        for index in roles.indices {
-            if let root = score.roots[index], root < sections.count {
-                // A return: its first showing's pattern, a size closer.
-                var first = sections[root]
-                first.sizes = closer(first.sizes)
-                first.fills = false
-                sections.append(first)
-                continue
-            }
+        var returns: [Int: Return] = [:]
+        let remembers = CameraMemory.remembers(score.streams.first ?? 0)
+        func laid(_ index: Int) -> Section {
             let role = roles[index]
             var stream = SeededRandom(seed: score.streams[index] ^ salt)
             let held = peak.map { index < $0 } ?? (role.arc == .opening)
@@ -95,7 +115,23 @@ struct CameraPlan: Equatable {
                 }
                 pattern = family[min(Int(stream.next() * Float(family.count)), family.count - 1)]
             }
-            sections.append(Section(pattern: pattern, sizes: sizes, fills: false))
+            return Section(pattern: pattern, sizes: sizes, fills: false)
+        }
+        for index in roles.indices {
+            guard let root = score.roots[index], root < sections.count else {
+                sections.append(laid(index))
+                continue
+            }
+            // A return: its first showing's pattern, a size closer, or with the camera's memory
+            // what it draws (`CameraMemory.Recall`).
+            var first = sections[root]
+            let recall = CameraMemory.recall(score.streams[index], remembers: remembers)
+            returns[index] = Return(
+                visit: CameraMemory.Visit(section: index, root: root, recall: recall), first: first,
+                fresh: laid(index))
+            first.sizes = closer(first.sizes)
+            first.fills = false
+            sections.append(first)
         }
         // A long section ends on a fill where the next changes pattern.
         let bar = Double(Director.barBeats) * beatSeconds
@@ -104,7 +140,8 @@ struct CameraPlan: Equatable {
             sections[index].fills =
                 length >= fillBars * bar && sections[index + 1].pattern != sections[index].pattern
         }
-        return CameraPlan(starts: score.starts, sections: sections, ending: score.ending)
+        return CameraPlan(
+            starts: score.starts, sections: sections, ending: score.ending, returns: returns)
     }
 
     /// `sizes` each a step closer, the close size kept.
@@ -122,15 +159,21 @@ struct CameraPlan: Equatable {
         return out
     }
 
-    /// What the cuts read `seconds` into the track, in phrases `phraseSeconds` long.
-    func pick(at seconds: Double, phraseSeconds: Double) -> Pick {
+    /// What the cuts read `seconds` into the track, in phrases `phraseSeconds` long; a return is a
+    /// size closer, or `remembering`, what it drew.
+    func pick(at seconds: Double, phraseSeconds: Double, remembering: Bool = false) -> Pick {
         let index = starts.lastIndex { $0 <= seconds } ?? 0
-        let section = sections[index]
+        let back = remembering ? returns[index] : nil
+        let section = back?.section(closer: sections[index]) ?? sections[index]
+        let visit =
+            remembering ? back?.visit ?? CameraMemory.Visit(section: index, root: nil) : nil
         if case .lastChord(let at) = ending, seconds >= at {
-            return Pick(pattern: nil, sizes: section.sizes, fills: false)
+            return Pick(pattern: nil, sizes: section.sizes, fills: false, visit: visit)
         }
         let last = index + 1 < starts.count && starts[index + 1] - seconds <= phraseSeconds
-        return Pick(pattern: section.pattern, sizes: section.sizes, fills: section.fills && last)
+        return Pick(
+            pattern: section.pattern, sizes: section.sizes, fills: section.fills && last,
+            visit: visit)
     }
 
     /// How far the camera pulls out to far, 0 to 1, with the wind-down `wind`: over a fade

@@ -252,14 +252,24 @@ package struct CameraRig {
             glided(way, inputs), dt: inputs.dt, cut: cut, wide: inputs.wide)
         follow(orientation, inputs)
         floored = eased(floored, inputs, cut: cut)
-        var camera = FlockCamera(orientation: orientation, distance: inputs.eyeDistance ?? floored)
-        (camera.target, camera.roll) = (inputs.target, inputs.roll + move.roll)
+        // The rare moves' turn is laid over the finished way, eased as it is.
+        let rare = move.rare.applied(
+            to: orientation, distance: inputs.eyeDistance ?? floored,
+            reach: inputs.floor.reach ?? FlockSpace.sphereRadius, wide: inputs.wide)
+        if move.rare.isTurned { follow(rare.way, inputs) }
+        var camera = FlockCamera(orientation: rare.way, distance: inputs.eyeDistance ?? floored)
+        (camera.target, camera.roll) = (inputs.target + rare.target, inputs.roll + move.roll)
         look.step(
             inputs, open: outside * (1 - min(inputs.wide, 1)), facing: camera.facing)
         if look.given > 0 { camera.target += look.point }
         if looked != .zero {
             // The eye stays where the way without the wander puts it; only the aim turns.
-            let unturned = (orientation * InsideLook.turn(looked).inverse).act(SIMD3(0, 0, 1))
+            var unturned = (orientation * InsideLook.turn(looked).inverse).act(SIMD3(0, 0, 1))
+            if move.rare.isTurned {
+                unturned =
+                    (orientation * InsideLook.turn(looked).inverse * orientation.inverse
+                    * rare.way).act(SIMD3(0, 0, 1))
+            }
             camera.target += (unturned - camera.back) * camera.distance
         }
         var depth = floored
