@@ -79,6 +79,8 @@ import Testing
         base[.cameraExplore] = 0
         // Nor what may live past the old edge (ADR 0573).
         base[.largerWorld] = 0
+        // Nor values that drift together (ADR 0585).
+        base[.sharedDrift] = 0
         // Nor a mass that passes by (ADR 0577).
         base[.flyby] = 0
         var director = Director()

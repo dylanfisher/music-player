@@ -196,6 +196,8 @@ import Testing
         base[.cameraExplore] = 0
         // Nor what may live past the old edge (ADR 0573).
         base[.largerWorld] = 0
+        // Nor values that drift together (ADR 0585).
+        base[.sharedDrift] = 0
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {

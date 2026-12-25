@@ -815,12 +815,15 @@ struct ParameterOrchestrator {
     private var elapsed: Float = 0
     private var phases: [Float]
     private var morphPhases: [Float]
+    /// The drifts the track's values share (ADR 0585).
+    private(set) var shared: SharedDrift
     private var offsets = [Float](repeating: 0, count: specs.count)
     private var previousOffsets = [Float](repeating: 0, count: specs.count)
     private var reseedFade: Float = 1
 
     init(seed: UInt32 = 1) {
         (phases, morphPhases) = Self.makePhases(seed: seed)
+        shared = SharedDrift(seed: seed, tunes: Self.specs.map(\.tune))
     }
 
     /// Crossfades smoothly to a new track's seeded phases without snapping any parameter.
@@ -828,6 +831,7 @@ struct ParameterOrchestrator {
         previousOffsets = offsets
         reseedFade = 0
         (phases, morphPhases) = Self.makePhases(seed: seed)
+        shared = SharedDrift(seed: seed, tunes: Self.specs.map(\.tune))
     }
 
     /// Last step's normalized values computed over `base`.
@@ -872,6 +876,9 @@ struct ParameterOrchestrator {
         let sectionWave =
             buildWeight * 0.8 + dropWeight - breakWeight * 0.7
 
+        let lever = base.float(.sharedDrift)
+        shared.step(elapsed: elapsed)
+
         var values = Values()
         for (index, spec) in Self.specs.enumerated() {
             let baseVal = base.float(spec.tune)
@@ -888,8 +895,11 @@ struct ParameterOrchestrator {
                 let w2 = sin(
                     elapsed * 2 * .pi / (spec.wanderSeconds * 0.618) + phases[index] * 1.7 + 1.1)
                 let wander = (w1 + 0.5 * w2) / 1.5
-                let macroMorph = sin(elapsed * 2 * .pi / spec.morphSeconds + morphPhases[index])
-                let u = min(max(0.5 + 0.5 * (0.75 * wander + 0.25 * macroMorph), 0), 1)
+                let ownMorph = sin(elapsed * 2 * .pi / spec.morphSeconds + morphPhases[index])
+                let own = min(max(0.5 + 0.5 * (0.75 * wander + 0.25 * ownMorph), 0), 1)
+                let u = shared.place(own, at: index, lever: lever, calm: calmMix)
+                let macroMorph = shared.place(
+                    ownMorph, at: index, over: -1...1, lever: lever, calm: calmMix)
 
                 let neutral = spec.neutralFactor
                 let lowFactor =

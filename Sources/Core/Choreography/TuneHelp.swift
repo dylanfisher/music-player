@@ -255,6 +255,11 @@ extension Tune {
                 + "time."
         case .driftRate:
             "How fast the values wander."
+        case .sharedDrift:
+            "How far the values that shape the body, such as the spacing, the flow and the "
+                + "forms' hold, drift together, a different few each track, so the flock reaches "
+                + "states it is seldom in. A hit's size, the light and the trails keep to their "
+                + "own. 0 moves each value alone."
         case .phraseLength:
             "How many beats a phrase runs; each phrase's first beat fires an event. Where the "
                 + "song's map is sure of its bars, a phrase is 8 of them instead."

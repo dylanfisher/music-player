@@ -36,7 +36,7 @@ package enum Tune: String, CaseIterable {
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
     case spreadLight, stereoSpread, stereoOrbs, stereoSides, stereoLight, stereoTone, stereoHits
     // The director.
-    case director, driftDepth, driftRate, phraseLength, directorBurst, directorComet
+    case director, driftDepth, driftRate, sharedDrift, phraseLength, directorBurst, directorComet
     case directorShift, barAccent, clumpOccupancy, intensityLight, intensityWhite
     case burstIntensity, entranceRise, cometIntensity
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
@@ -446,6 +446,9 @@ package enum Tune: String, CaseIterable {
         case .director: Self.toggle(Group.director.rawValue, .director)
         case .driftDepth: Self.number("Drift depth", .director, 0...1, 0.6)
         case .driftRate: Self.number("Drift rate", .director, 0...4, 1, "×")
+        // How far the values that shape the body drift together (ADR 0585); 0 leaves each to a
+        // clock of its own, as before.
+        case .sharedDrift: Self.number("Shared drift", .director, 0...1, 1)
         case .phraseLength: Self.choice("Phrase length", .director, PhraseLength.beats16)
         case .directorBurst: Self.number("Phrase and drop bursts", .director, 0...2, 1, "×")
         case .directorComet: Self.number("Phrase comets", .director, 0...2, 1, "×")

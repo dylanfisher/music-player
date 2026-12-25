@@ -254,6 +254,8 @@ extension TuningValues {
         base[.cameraExplore] = 0
         // Nor what may live past the old edge (ADR 0573).
         base[.largerWorld] = 0
+        // Nor values that drift together (ADR 0585).
+        base[.sharedDrift] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0
