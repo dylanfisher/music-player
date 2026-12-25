@@ -31,7 +31,8 @@ stopped. A 64-cell grid keeps how long each cell has been frozen and how long br
 its neighbors' time less the time to cross to it, which is its own, by a noise, and long where few
 fly. The particles read it, each a little early or late, so neither the front nor a cell has an edge.
 It reaches 0.55 to 1.05 body radii, and the catch's movers never stop. A kick breaks it from where
-its wave starts, across its reach in 0.12 s; with none it thaws from where it began.
+its wave starts, across its reach in 0.12 s; with none it thaws from where it began,
+after 3 s at most.
 
 **What stands still dims,** by 40 to 75%, through the same w, and lights again as it breaks. Without
 it stills with the freeze and with a region's catch could hardly be told apart.

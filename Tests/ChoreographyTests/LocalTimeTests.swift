@@ -156,4 +156,23 @@ import Testing
         #expect(spread > 2 && spread < 30, "\(spread)")
         #expect(struck > 0)
     }
+
+    /// On slow music, with a long note and no hit, a catch that spreads still ends within
+    /// `mostHold`: eight slow beats of it looked stuck.
+    @Test func aSpreadingCatchNeverHoldsLong() {
+        var longest: Float = 0
+        for seed in 1...20 as ClosedRange<UInt32> {
+            var (catching, held) = (CatchRelease(), Float(0))
+            for frame in 0..<3600 {
+                var moment = CatchRelease.Moment()
+                (moment.beat, moment.hasNote) = (1, frame % 900 > 100)
+                if catching.step(moment, seed: seed, dt: 1 / 60) != nil {
+                    catching.hold(longer: SpreadingFreeze.holds, most: SpreadingFreeze.mostHold)
+                }
+                held = catching.cause == nil ? 0 : held + 1 / 60
+                longest = max(longest, held)
+            }
+        }
+        #expect(longest > 2 && longest < SpreadingFreeze.mostHold + 0.1, "\(longest) s")
+    }
 }

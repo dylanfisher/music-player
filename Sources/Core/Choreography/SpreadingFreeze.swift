@@ -23,6 +23,8 @@ package struct SpreadingFreeze {
     static let dimmings: ClosedRange<Float> = 0.4...0.75
     /// How many times longer than another catch one may hold.
     static let holds: Float = 1.6
+    /// The most seconds that takes it to: slow music's beats made one last 7, which looked stuck.
+    static let mostHold: Float = 3
     /// The beats without a hit that a held note's or an entrance's wants before it.
     static let quietBeats: Float = 1.3
     static let eases: Float = 0.06

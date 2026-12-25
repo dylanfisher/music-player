@@ -150,8 +150,10 @@ package struct CatchRelease {
         return started
     }
 
-    /// Lets the one going on hold so many times longer.
-    mutating func hold(longer: Float) { length *= longer }
+    /// Lets the one going on hold so many times longer, `most` seconds at most.
+    mutating func hold(longer: Float, most: Float) {
+        length = min(length * longer, most)
+    }
 
     /// The causes that begin this step.
     private mutating func due(_ moment: Moment, dt: Float) -> [Cause] {
@@ -260,7 +262,7 @@ extension Director {
                 started, catching.frame, seed: trackSeed, moment,
                 chance: min(base.float(.spreadingFreeze), 1))
         {
-            catching.hold(longer: SpreadingFreeze.holds)
+            catching.hold(longer: SpreadingFreeze.holds, most: SpreadingFreeze.mostHold)
             note("the catch spreads")
         }
         freezing.step(isHeld: catching.cause != nil, isHit: hit, calm: moment.calm, dt: dt)
