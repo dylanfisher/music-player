@@ -84,6 +84,7 @@ enum HitStrike {
             float struckWas = float(lights[id].a);
             float struck = struckWas * u.hits.x;
             float speed = length(v);
+            float2 breathed = pulseOut(p, u);
             bool swimmer = swims(identity, u);
             if (swimmer) {
                 // The shares of each hit a swimmer takes (`swimFelt`, `swimMusicOf`).
@@ -98,7 +99,7 @@ enum HitStrike {
                 float share = u.swimFeel.w == 0.0
                     ? c * \(SwimmerFeel.snare) + drums * (1.0 - \(SwimmerFeel.snare) * c) : 0.0;
                 float4 shot = c > 0.0 ? swimThrown(p, v, identity, u) : 0.0;
-                push = drums * (waved.xyz + u.breath.x * p + jolt)
+                push = drums * (waved.xyz + breathed.x * p + jolt)
                     + c * \(SwimmerFeel.kick) * thrown.xyz + share * snared.xyz
                     + burst * u.kickThrow.x * v / max(speed, 1e-6)
                     + loose * (released.xyz + shock) + shot.xyz;
@@ -120,13 +121,13 @@ enum HitStrike {
                 glow = dimmed = 0.0;
             } else {
                 struck = max(struck, saturate(hit));
-                push = edge * (waved.xyz + thrown.xyz + shock) + u.breath.x * p + jolt
+                push = edge * (waved.xyz + thrown.xyz + shock) + breathed.x * p + jolt
                     + u.thrownPull.xyz + snared.xyz + released.xyz;
                 float4 of = float4(edge, 0.0, 1.0, 1.0);
                 lift = dot(of, now) + edge * thrown.w + u.kick.w * u.thrownPull.w
-                    + length(p * u.breath.y);
+                    + breathed.y;
                 liftWas = dot(of, then) + edge * thrownWas + was.kick.w * was.thrownPull.w
-                    + length(p * was.breath.y);
+                    + pulseOut(p, was).y;
                 own = u.motion.y * densityDragOf(moving.w, u) * (1.0 + u.hits.y * struck);
                 glow = max(max(glow, lit), jolted ? u.hat.z : 0.0);
                 dimmed = max(max(dimmed, litWas),

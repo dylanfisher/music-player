@@ -153,6 +153,7 @@ struct HalfSteer {
         joined.release.x *= push { _ in 1 }
         joined.kick.y = push { $0.kick.y }
         joined.breath.x = push { $0.breath.x }
+        joined.breath.z = push { $0.breath.z }
         joined.snare.x = push { $0.snare.x }
         joined.kickThrow.x = push { $0.kickThrow.x }
         joined.hat.x = push { $0.hat.x }

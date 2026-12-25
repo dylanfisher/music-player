@@ -439,7 +439,8 @@ extension FlockRenderer {
         let fieldShare = FlockOrganicMotion.share(organic, shapes: look.shape.shapes)
         uniforms.organicD.w = fieldShare
         uniforms.breath = pulseBreath.uniform(
-            breath: direction?.breath ?? .zero, giveWay: fieldShare, dt: dt)
+            breath: direction?.breath ?? .zero, lumps: direction?.pulseLumps ?? .zero,
+            giveWay: fieldShare, dt: dt)
         uniforms.kickThrow = kickPush.thrown.uniform(
             dt: dt, tuning: t, giveWay: fieldShare, lift: direction?.kickThrowLift ?? 1)
         if let direction {

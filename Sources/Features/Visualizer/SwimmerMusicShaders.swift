@@ -76,7 +76,8 @@ enum SwimmerMusicShaders {
                 float rest = 1.0 - \(SwimmerFeel.kick) * u.swimFeel.x;
                 float lit;
                 float4 waved = waveAt(p, u, lit);
-                float3 pushed = waved.xyz + u.kick.y * p + u.breath.x * p;
+                float3 pushed = waved.xyz + u.kick.y * p
+                    + pulseOut(p, u).x * p;
                 float lift = u.kick.w * waved.w + abs(u.kick.z) * length(p);
                 pushed += rest * (round.shock + round.released.xyz);
                 lift += rest * round.released.w;

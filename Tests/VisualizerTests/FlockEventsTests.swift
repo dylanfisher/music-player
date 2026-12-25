@@ -1146,6 +1146,37 @@ import simd
             "mean radius \(early.radius) against \(earlyStill.radius) with Pulse Breath 0")
     }
 
+    /// A quick pulse's lumps (ADR 0465) push a part of the flock out from the middle and leave the
+    /// rest: over the first half of their swell under a 4 Hz pulse, against the same flock with none.
+    /// A pulse as slow as a beat has none. Fails if the kernel leaves the lumps out, or pushes all alike.
+    @Test func aQuickPulsePushesOutInLumps() throws {
+        func run(_ lumps: Float) throws -> [SIMD3<Float>] {
+            let made = try renderer()
+            made.tuning[.director] = 1
+            var frame = 0
+            made.directing = { direction in
+                direction.breath = SIMD4(0, 0, 0.25, 1)
+                direction.pulseLumps = SIMD2(lumps, 2 * Float(frame) * Self.step)
+            }
+            let commands = try #require(made.makeCommandBuffer())
+            while 2 * Float(frame) * Self.step <= 0.5 {
+                made.encodeStep(features: Self.quiet, dt: Self.step, on: commands)
+                frame += 1
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try positions(made)
+        }
+        let out = zip(try run(1), try run(0)).map { lump, none in
+            (simd_length(lump) - simd_length(none)) / FlockSpace.sphereRadius
+        }
+        let far = Float(out.count { $0 > 0.02 }) / Float(out.count)
+        let still = Float(out.count { abs($0) < 0.005 }) / Float(out.count)
+        #expect((0.03...0.4).contains(far), "\(far) of the flock pushed out")
+        #expect(still > 0.4, "\(still) of the flock left alone")
+        #expect(PulseBreath.swelled(lumps: SIMD2(1, 0.5), seconds: PulseBreath.slowest) == 0)
+    }
+
     /// The renderer reads the pulse's period (ADR 0429): the director's pump gate scales the
     /// beat's light pump in the particles' light, and the period's depth (`breath.w`) the
     /// breath's lane. Each run is the director's for 4 frames with the gate and the depth set,

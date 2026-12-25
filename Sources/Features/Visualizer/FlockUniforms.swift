@@ -316,7 +316,8 @@ struct FlockUniforms {
     var lift = SIMD4<Float>.zero
     /// The beat's breath (ADR 0357, `PulseBreath.uniform`): x the acceleration out from the
     /// center per unit of distance, y the swell's rate per unit of distance, for the speed it
-    /// adds past the top speed; z and w unused; all 0 for none.
+    /// adds past the top speed; z and w the same for a quick pulse's lumps (`pulseOut`);
+    /// all 0 for none.
     var breath = SIMD4<Float>.zero
     /// The thrown body (ADR 0334, `ThrownBody.uniform`): xyz the bound's centre, w its squash
     /// along the way to it, 1 for none; (0, 0, 0, 1) is the old bound exactly.

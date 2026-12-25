@@ -893,7 +893,7 @@ enum FlockShaders {
             float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top) + u.kick.w * kicked.w + u.snare.w * swept.w;
-            float swelled = (sparkled > 0.0 ? u.hat.w : 0.0) + length(p * u.breath.y);
+            float swelled = (sparkled > 0.0 ? u.hat.w : 0.0) + pulseOut(p, u).y;
             top += swelled + built.w + thrownKick.w;
 
             float3 banded = boundBand(from, r, v + acceleration * dt, wall, boundSoft, top,
