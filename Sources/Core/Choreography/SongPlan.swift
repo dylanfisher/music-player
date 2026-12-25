@@ -360,8 +360,13 @@ package struct SongPlan {
     /// The seconds from `seconds` to where the preparation for the next event starts, 0 in it,
     /// where that event is a drop; nil where it isn't.
     func secondsToPreparation(at seconds: Double, leadBeats: Float) -> Float? {
-        guard let next = events.first(where: { $0.seconds > seconds }), next.isDrop
-        else { return nil }
+        guard events.first(where: { $0.seconds > seconds })?.isDrop == true else { return nil }
+        return secondsToAnyPreparation(at: seconds, leadBeats: leadBeats)
+    }
+
+    /// The same whatever the next event is; nil with none ahead.
+    func secondsToAnyPreparation(at seconds: Double, leadBeats: Float) -> Float? {
+        guard let next = events.first(where: { $0.seconds > seconds }) else { return nil }
         return Float(max(next.seconds - lead(next, leadBeats: leadBeats) - seconds, 0))
     }
 

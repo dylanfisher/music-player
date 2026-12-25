@@ -219,12 +219,26 @@ extension CameraCuts {
     /// another look, or goes: in one frame it moved the camera by a sixth of its distance.
     static let wholeSeconds: Float = 1
 
-    /// The distance's factor across a build (`built`).
+    /// How long the push takes to follow a build, which lets go of it from one frame to the next.
+    static let pushingSeconds: Float = 0.2
+
+    /// The distance's factor across a build (`built`) and its quickening toward a drop.
     mutating func builtPush(_ moment: Moment, dt: Float) -> Float {
-        guard course.share > 0 else { return Self.built(moment) }
+        quickening +=
+            (Self.quickened(moment) - quickening) * SongCues.share(dt, moment.beatSeconds)
+        guard course.share > 0 else {
+            pushing = nil
+            return Self.built(moment) - Self.quickenPush * quickening
+        }
         let whole: Float = moment.formation.shapeKind.organicWhole ? 1 : 0
         wholeness += (whole - wholeness) * SongCues.share(dt, Self.wholeSeconds)
-        return 1 - Self.buildPush * min(max(moment.preparation, 0), 1) * (1 - wholeness)
+        let push =
+            1 - Self.buildPush * min(max(moment.preparation, 0), 1) * (1 - wholeness)
+            - Self.quickenPush * quickening
+        var pushed = pushing ?? Glide(value: push)
+        pushed.step(to: push, over: Self.pushingSeconds, dt: dt)
+        pushing = pushed
+        return pushed.value
     }
 
     /// The distance's factor across a build: it closes in by `buildPush` with the director's
@@ -284,6 +298,37 @@ extension CameraCuts {
     func unhurried(_ seconds: Float, turn: Float, to elevation: Float) -> Float {
         let whole = course.unhurried(seconds, turn: turn, climb: elevation - frame.elevation)
         return memory.last == nil ? whole : min(whole * memory.lengthens, CameraPace.most)
+    }
+
+    /// The turn and the elevation of an eased move to `shot`. From past the top, where the frame's
+    /// elevation is over a quarter turn, the same way back has two pairs of angles, and the one that
+    /// stays past it is often a third of a turn nearer; a form with an up of its own is still
+    /// brought upright.
+    func turned(to shot: CameraShot, moment: Moment) -> (turn: Float, elevation: Float) {
+        let (angle, elevation) = Self.angles(shot, axis: moment.axis)
+        let turn = Self.wrapAngle(angle - frame.angle)
+        guard course.share > 0, !CameraRare.standsUp(moment.formation) else {
+            return (turn, elevation)
+        }
+        let over = Self.wrapAngle(turn + .pi)
+        let past = (elevation < 0 ? -1 : 1) * Float.pi - elevation
+        func far(_ turn: Float, _ elevation: Float) -> Float {
+            simd_length(SIMD2(turn, elevation - frame.elevation))
+        }
+        return far(over, past) < far(turn, elevation) ? (over, past) : (turn, elevation)
+    }
+
+    /// The hardest an eased step of a sequence may set off or come to rest, in radians a second
+    /// squared, and what that is of a minimum-jerk move of a radian in a second.
+    static let whip: Float = 8
+    static let jerkPeak: Float = 5.77
+
+    /// The least seconds of a sequence's eased step: more than `seconds` where so wide a turn would whip
+    /// the view, so it arrives on a later beat. Cuts and the smaller turns keep their beats.
+    func unwhipped(_ seconds: Float, turn: Float, to elevation: Float) -> Float {
+        guard course.share > 0 else { return seconds }
+        let far = simd_length(SIMD2(turn, elevation - frame.elevation))
+        return max(seconds, (Self.jerkPeak * far / Self.whip).squareRoot())
     }
 
     /// Notes that the camera set off by `turn` for `elevation` and `distance`, which the memory keeps

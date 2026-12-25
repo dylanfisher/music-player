@@ -113,9 +113,10 @@ package struct CameraCuts {
         /// Whether a new look is assembling out of the old one (`SlowChange`): no section or phrase
         /// starts an eased turn or a jump to a view meanwhile (ADR 0553).
         var assembling = false
-        /// Whether a rare move may start, and be one through the look (`CameraRare`).
+        /// Whether a rare move may start, and be one through the look; seconds to any next build.
         var travels = false
         var passes = false
+        var toBuild: Float?
         /// The seconds left of the track's opening, before its map's first planned drop
         /// (`OpeningMoves`); nil out of one.
         var opening: Float?
@@ -303,7 +304,8 @@ package struct CameraCuts {
     /// push by its absence.
     var pushesOnBuilds = true
     /// The push's quickening toward a drop, 0 to 1, eased over a beat as the preparation is.
-    private var quickening: Float = 0
+    var quickening: Float = 0
+    var pushing: Glide?
     /// A drop this step jumps the camera out to far (`DropMoves.opensFar`), and whether it still
     /// stands there.
     var dropJumps = false
@@ -598,11 +600,9 @@ package struct CameraCuts {
         frame.distance =
             cutDistance * (factor + (1 - factor) * pathing)
             * (1 + (CameraShot.Size.far.distance - 1) * moment.pull)
-        quickening +=
-            (Self.quickened(moment) - quickening) * SongCues.share(dt, moment.beatSeconds)
         stepClose(edge: moment.edge, dt: dt)
-        let built = builtPush(moment, dt: dt)
-        frame.push = pushesOnBuilds ? built - Self.quickenPush * quickening : 1
+        let push = builtPush(moment, dt: dt)
+        frame.push = pushesOnBuilds ? push : 1
         return frame
     }
 

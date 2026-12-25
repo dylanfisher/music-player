@@ -74,6 +74,9 @@ struct CameraRare {
     /// over the top tilt, in radians.
     static let asides: ClosedRange<Float> = 0.45...0.75
     static let tilt: Float = 0.35
+    /// A pass comes in from no nearer than this, in the flock's reaches: from closer the eye would
+    /// be in the body for most of the way.
+    static let passReaches: Float = 1.6
     /// The bars the camera stands at a move's end before anything else may start.
     static let standBars: Float = 1
 
@@ -83,6 +86,10 @@ struct CameraRare {
     /// Off, a turned view comes level (Camera Explore at 0).
     var isOn = true
     private(set) var frame = Frame()
+    /// How the last frame was seen (`Director.saw`): the eye's distance in the flock's reaches, 0
+    /// before there is one, and the wide canvas's share, whose view hardly turns, so that no move
+    /// starts on it.
+    var seen = (reaches: Float(0), wide: Float(0))
     /// The kind under way, or standing at its end; and how many there have been.
     private(set) var kind: Kind?
     private(set) var count = 0
@@ -234,6 +241,14 @@ extension CameraRare.Frame {
     }
 }
 
+extension Director {
+    /// Tells the director the pose the last frame was drawn from, of a flock that reaches `reach`,
+    /// and how much of a wide canvas it was drawn for.
+    package mutating func saw(_ pose: CameraRig.Pose, reach: Float?, wide: Float) {
+        cuts.rare.seen = (pose.floored / (reach ?? FlockSpace.sphereRadius), wide)
+    }
+}
+
 extension CameraCuts.Frame {
     /// Whether the camera is on its way through the form, whose fog for a second or two says nothing
     /// of the view it is going to (`CameraFloor.heed`).
@@ -243,9 +258,6 @@ extension CameraCuts.Frame {
 extension CameraCuts {
     /// The beats after a burst over which it still makes a moment large.
     static let largeBeats: Float = 48
-    /// A pass comes in from no nearer than this share of the look's distance: from close it would
-    /// begin and end in the body.
-    static let passDistance: Float = 0.85
 
     /// Draws a rare move on a phrase's first beat where the camera is `free`, and steps the one under
     /// way, before anything else moves.
@@ -262,8 +274,8 @@ extension CameraCuts {
             CameraRare.Moment(
                 energy: course.energy, calm: TrackCharacter.smooth(moment.calm, Ambience.calmRange),
                 large: max(entered, burst),
-                passes: moment.passes && !whole && cutDistance > Self.passDistance,
-                room: moment.toPreparation ?? .infinity, bar: Self.barSeconds(moment)),
+                passes: moment.passes && !whole, room: moment.toBuild ?? .infinity,
+                bar: Self.barSeconds(moment)),
             share: min(course.share, 1), recalled: memory.takeRare())
         if let rareStarted { memory.noted(rareStarted) }
     }

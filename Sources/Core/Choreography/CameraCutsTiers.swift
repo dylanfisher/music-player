@@ -119,19 +119,20 @@ extension CameraCuts {
                 turn: move.turn, toElevation: move.elevation, toDistance: move.distance,
                 seconds: paced
                     ? unhurried(seconds, turn: move.turn, to: move.elevation) : seconds,
-                least: least, paced: paced, shortest: shortest)
+                least: paced ? least : unwhipped(least, turn: move.turn, to: move.elevation),
+                paced: paced, shortest: shortest)
             return
         }
         if paced, course.takes(), course.stays(good: goodView) { return }
         let drawn = drawShot(
             views, moment: moment, jumpCut: false, turning: 0,
             eased: paced ? CameraPace.most : seconds)
-        let (angle, elevation) = Self.angles(drawn, axis: moment.axis)
-        let turn = Self.wrapAngle(angle - frame.angle)
+        let (turn, elevation) = turned(to: drawn, moment: moment)
         let started = startTween(
             turn: turn, toElevation: elevation, toDistance: drawn.distance,
             seconds: paced ? unhurried(seconds, turn: turn, to: elevation) : seconds,
-            least: least, paced: paced, shortest: shortest)
+            least: paced ? least : unwhipped(least, turn: turn, to: elevation),
+            paced: paced, shortest: shortest)
         if started { shot = drawn }
     }
 

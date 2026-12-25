@@ -177,6 +177,40 @@ extension CameraGlideTests {
         #expect(glided.max()! < 0.5 * stepped.max()!, "\(glided.max()!) of \(stepped.max()!)")
     }
 
+    /// An eased move that goes by near the tunnel's axis: its framing holds the view off the axis on
+    /// the side the move is on, which changes sides in a few frames and whips the view round. Held to the
+    /// move's pace (`FramingBias`), it sets off about half as hard. A quick move with the framing on
+    /// one side is as quick as without.
+    @Test func aMoveByTheTunnelsLineDoesNotWhipTheView() throws {
+        func speeds(_ bound: Bool, from: Float, by turn: Float, over seconds: Float) -> [Float] {
+            Self.speeds(glide: 0.3, frames: 720) { index in
+                let share = ShotMove.moved(
+                    1, along: .minimumJerk, at: Float(index) * Self.dt / seconds, speed: 0)
+                var inputs = Self.turn(framed: false) { _ in
+                    CameraCuts.Frame(angle: 0.1, elevation: from + turn * share)
+                }(index)
+                inputs.shape.framing = CameraFraming(end: 1)
+                inputs.axis = simd_normalize(SIMD3(0.15, 1, 0))
+                inputs.nearSeconds = bound ? 0.3 : 0
+                return inputs
+            }
+        }
+        func jolt(_ speeds: [Float]) throws -> Float {
+            try #require(zip(speeds, speeds.dropFirst()).map { abs($1 - $0) / Self.dt }.max())
+        }
+        let (loose, held) = (
+            speeds(false, from: 0.6, by: 1.9, over: 4), speeds(true, from: 0.6, by: 1.9, over: 4)
+        )
+        #expect(held.max()! < 0.8 * loose.max()!, "\(held.max()!) of \(loose.max()!)")
+        let (before, after) = (try jolt(loose), try jolt(held))
+        #expect(after < 0.6 * before, "\(after) of \(before)")
+        let (quick, same) = (
+            speeds(false, from: -0.2, by: 0.7, over: 0.5),
+            speeds(true, from: -0.2, by: 0.7, over: 0.5)
+        )
+        #expect(same.max()! > 0.95 * quick.max()!, "\(same.max()!) of \(quick.max()!)")
+    }
+
     /// Two moves of a second each, the second starting as the first comes to rest, as a
     /// pattern's arrivals or a rotation after a return chain: at Camera Glide 0 the view stops
     /// between them; at 0.3 s they are one turn with one peak. Mutation: `CameraRig.glided`

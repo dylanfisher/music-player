@@ -279,10 +279,15 @@ extension Director {
             }, pull: camera?.pull(wind: scoreFollow.wind.value) ?? 0,
             sizes: leanings ? CameraShot.cutSizes : CameraShot.evenSizes, leads: leads,
             assembling: looks.mingle != nil && base.float(.lookBlend) > 0,
-            travels: !macro.isActive && !field.isActive && !ikebana.holds,
-            passes: looks.shape.inside < 0.3
+            travels: !macro.isActive && !field.isActive && !ikebana.holds
+                && cuts.rare.seen.wide == 0,
+            passes: cuts.rare.seen.reaches >= CameraRare.passReaches
+                && looks.shape.inside < 0.3
                 && CameraFloor.placeable(direction.look.shape, organic: direction.shapeOrganic)
                     > 0.9,
+            toBuild: position.flatMap {
+                plan?.secondsToAnyPreparation(at: $0, leadBeats: base.float(.planLead))
+            },
             opening: OpeningMoves.left(at: position, plan: plan), breakStep: breakStep,
             nearBreakTop: nearBreakTop(at: position, lead: base.float(.planLead)),
             edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look),

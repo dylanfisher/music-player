@@ -1,6 +1,46 @@
 import Foundation
 import simd
 
+/// What the formation's framing turns the view by, over the way the orbit and the move give
+/// (`CameraFraming.apply`). The framing holds the view off a shape's axis on the side the move is on,
+/// so a move that goes by near the axis, as down the tunnel, or crosses the shape's equator, takes
+/// that turn from one side to the other at once: 0.8 rad/s of a move turned the view at 3.6. Here the
+/// turn changes no faster than the move itself goes, and `pace` more. Under that the framing
+/// is whole, so a quick move is as quick as it was.
+struct FramingBias: Equatable {
+    /// Radians a second.
+    static let pace: Float = 0.6
+
+    private var turn: simd_quatf?
+    private var last = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+
+    /// The way to show for `framed`, the framing's of the move's own way `moved`; whole on a `cut`.
+    mutating func follow(
+        _ framed: simd_quatf, over moved: simd_quatf, dt: Float, cut: Bool
+    ) -> simd_quatf {
+        let asked = framed * moved.inverse
+        defer { last = moved }
+        guard let turn, !cut else {
+            self.turn = asked
+            return framed
+        }
+        func shorter(_ q: simd_quatf) -> simd_quatf {
+            q.real < 0 ? simd_quatf(vector: -q.vector) : q
+        }
+        let gap = CameraGlide.rotationVector(shorter(asked * turn.inverse))
+        let most = max(
+            Self.pace * dt, simd_length(CameraGlide.rotationVector(shorter(moved * last.inverse))))
+        let length = simd_length(gap)
+        guard length > most else {
+            self.turn = asked
+            return framed
+        }
+        let held = simd_normalize(CameraGlide.rotation(gap * (most / length)) * turn)
+        self.turn = held
+        return simd_normalize(held * moved)
+    }
+}
+
 /// The view's glide (ADR 0446): the rig's view follows the way its parts give through a
 /// critically damped spring, so it turns with one smooth speed where the parts would turn it
 /// in steps. Measured on nine of the corpus's hard tracks, half of the view's two-steps (two

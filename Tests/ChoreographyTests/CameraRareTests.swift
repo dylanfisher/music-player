@@ -25,15 +25,19 @@ import simd
         }
     }
 
+    /// How hard the speed changes from frame to frame along `eyes`.
+    static func jolts(_ eyes: [SIMD3<Float>]) -> [Float] {
+        let speeds = zip(eyes, eyes.dropFirst()).map { ($1 - $0) / dt }
+        return zip(speeds, speeds.dropFirst()).map { simd_length($1 - $0) / dt }
+    }
+
     @Test(arguments: CameraRare.Kind.allCases)
     func aMoveIsOneSmoothTurnThatEndsWhereTheFormReads(_ kind: CameraRare.Kind) throws {
         let poses = Self.poses(kind)
         let eyes = poses.map(\.camera.eye)
-        let speeds = zip(eyes, eyes.dropFirst()).map { ($1 - $0) / Self.dt }
-        let jolts = zip(speeds, speeds.dropFirst()).map { simd_length($1 - $0) / Self.dt }
         // It leaves and arrives at rest, with no step between.
-        #expect(try #require(jolts.max()) < 4)
-        #expect(simd_length(try #require(speeds.last)) < 1e-3)
+        #expect(try #require(Self.jolts(eyes).max()) < 4)
+        #expect(simd_length(eyes[eyes.count - 1] - eyes[eyes.count - 2]) / Self.dt < 1e-3)
         let (from, to) = (try #require(poses.first).camera, try #require(poses.last).camera)
         let side = simd_dot(from.back, to.back)
         // From the same place, or the far side of it, at the same distance.
@@ -115,5 +119,40 @@ import simd
         memory.enter(CameraMemory.Visit(section: 3, root: 0, recall: .new))
         let new = (memory.take(), memory.takeRare())
         #expect(new.0 == nil && new.1 == nil)
+    }
+
+    /// A build that lets go under a rare move takes the eye's distance on in one motion: at once, it
+    /// moved the eye by 29 units a second squared.
+    @Test func aBuildLetsGoUnderAMoveWithoutAJolt() throws {
+        var cuts = CameraCuts(seed: 5)
+        cuts.course.share = 1
+        var rig = CameraRig()
+        var inputs = CameraRig.Inputs()
+        (inputs.dt, inputs.orbits) = (Self.dt, false)
+        let started = cuts.rare.start(.over, Self.large)
+        #expect(started)
+        var build: Float = 0
+        let eyes = (0..<600).map { index in
+            let aim: Float = index < 240 ? 1 : 0
+            build += (aim - build) * SongCues.share(Self.dt, 0.5)
+            var moment = CameraTierTests.moment(index, hardness: 0.1, calm: 0.1)
+            moment.preparation = build
+            inputs.move.push = cuts.builtPush(moment, dt: Self.dt)
+            cuts.rare.step(dt: Self.dt, cut: false, standsUp: false)
+            inputs.move.rare = cuts.rare.frame
+            return rig.step(inputs).camera.eye
+        }
+        #expect(try #require(Self.jolts(eyes).max()) < 6)
+    }
+
+    /// No move starts on a wide canvas, which would hardly turn, and no pass from close in or before
+    /// a frame is seen.
+    @Test func whatTheLastFrameShowedKeepsAMoveBack() {
+        var director = Director()
+        #expect(director.cuts.rare.seen.reaches < CameraRare.passReaches)
+        var rig = CameraRig()
+        let pose = rig.step(CameraRig.Inputs())
+        director.saw(pose, reach: 0.5 * pose.floored, wide: 1)
+        #expect(director.cuts.rare.seen == (2, 1))
     }
 }

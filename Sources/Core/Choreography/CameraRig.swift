@@ -30,6 +30,8 @@ package struct CameraRig {
     /// close behind.
     static let framedShare: Float = 0.4
     static let closeSeconds: Float = 0.8
+    /// What the formation's framing adds to the move's way, held to the pace of the move.
+    private var bias = FramingBias()
     /// The view's glide toward the way the parts give (ADR 0446).
     private(set) var glide = CameraGlide()
     /// The way the last frame looked, which the next turns from by at most `turnCeiling`;
@@ -237,6 +239,12 @@ package struct CameraRig {
                     placed: placed, placedFill: placedFill,
                     compression: inputs.compression), inputs) * move.push
         var way = framed.orientation
+        if inputs.nearSeconds > 0 {
+            way = bias.follow(
+                way,
+                over: flowTurn * FlockCamera.orientation(azimuth: azimuth, elevation: elevation),
+                dt: inputs.dt, cut: move.cut)
+        }
         var looked = SIMD2<Float>.zero
         if move.explore > 0 {
             // The look round from inside goes no farther into a loose form than the floor, and

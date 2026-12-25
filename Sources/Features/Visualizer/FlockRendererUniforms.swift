@@ -269,6 +269,7 @@ extension FlockRenderer {
             pose = pinned
         }
         self.pose = pose
+        director.saw(pose, reach: cameraFloor.reach, wide: canvas.share)
         // A cut moves the camera in one frame (ADR 0250); the scene's trails, drawn from the
         // last camera, start over.
         if pose.cut { (trailWeight, slowTrailsClear) = (0, true) }
