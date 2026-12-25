@@ -58,11 +58,13 @@ extension Director {
             drums: features.isTapped ? features.drums : .none, beat: beat, dt: dt)
         let lever = base.float(.drumPresence)
         guard lever > 0, heardKick.presence.heard > 0 else { return }
-        let playing = heardKick.presence.heard * heardKick.presence.part
+        // A hit that stands out is a drum heard and held by no slow build.
+        let big = answerBudget.big.lift
+        let playing = heardKick.presence.heard * max(heardKick.presence.part, big)
         let track: Float = (0.6 + 0.6 * shown.hardness) * (1 - 0.8 * shown.calm)
         let held: Float =
             (heldBack ? Self.heldKick : 1)
-            * (1 - (1 - DrumPresence.buildShare) * answerBudget.quiet.hold)
+            * (1 - (1 - DrumPresence.buildShare) * answerBudget.quiet.hold * (1 - big))
         direction.kick = max(direction.kick, DrumPresence.most * lever * playing * track * held)
     }
 

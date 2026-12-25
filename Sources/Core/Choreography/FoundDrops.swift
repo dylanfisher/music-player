@@ -312,6 +312,7 @@ extension Director {
         }
         plan = made
         impacts.lay(made)
+        answerBudget.big.loud = BigHits.loud(made.map)
         useLayers(map)
     }
 
@@ -329,5 +330,6 @@ extension Director {
         let made = laid(plan.map, following: plan.position == nil ? nil : plan)
         self.plan = made
         impacts.lay(made)
+        answerBudget.big.loud = BigHits.loud(made.map)
     }
 }

@@ -62,6 +62,7 @@ extension Director {
         _ direction: inout Direction, kickFires: Bool, features: LiveFeatures, beat: Float,
         dt: Float, base: TuningValues
     ) {
+        stepBigHits(features, base, dt)
         startDrums(&direction, features, base, dt)
         stepLoneKick(
             &direction, kickFires: kickFires, features: features, beat: beat, dt: dt, base: base)
@@ -71,9 +72,8 @@ extension Director {
         stepSwimmers(&direction, base: base, dt: dt)
         direction.tracers = Tracers.share(lever: base.float(.tracers), pace: shown.pace)
         let giveWay = heldShare(direction)
-        let event = direction.burst > 0 || direction.comet > 0
-        let calmed = event || sinceBurst < CameraCuts.afterBurstBeats * beat
-        let kickCalmed = event || sinceBurst < afterDrop.waveCalmBeats * beat
+        let calmed = isCalmed(direction, beats: CameraCuts.afterBurstBeats, beat: beat)
+        let kickCalmed = isCalmed(direction, beats: afterDrop.waveCalmBeats, beat: beat)
         let kickSize = KickWave.size(
             strength: base.float(.kickWave), kick: direction.kick, giveWay: giveWay)
         direction.kickWave = (kickFires || returned) && !kickCalmed ? kickSize : 0

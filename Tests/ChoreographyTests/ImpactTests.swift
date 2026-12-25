@@ -77,4 +77,44 @@ import Testing
         }
         #expect(frames > 90 && frames < 520 && last == 0, "\(frames)")
     }
+
+    /// The size and lateness of a slam for a hit at 30 s that stands `near` the track's hardest,
+    /// 1.5 s after a burst and in a slow build held whole, in music of `power`, `busy` for a lesser
+    /// slam thrown 1 s before it.
+    static func heard(_ near: Float, power: Float = 1, busy: Bool = false, seed: UInt32) -> Double?
+    {
+        var impacts = Impacts()
+        impacts.moments = [
+            ImpactMoments.Moment(why: .hit, starts: 30, size: 0.8, chance: 0.7, near: near)
+        ]
+        impacts.rests(seed)
+        var last: Float = 0
+        for frame in 0..<(4 * 60) {
+            let now = 28 + Double(frame) / 60
+            if busy, frame == 60 { impacts.slam(0.4, aside: nil, seed: seed) }
+            let reading = Impacts.Reading(
+                position: now, level: 0.7, loudest: 1, isHit: false, free: true, isHard: true,
+                hold: 1, since: Float(now - 28.5), clear: 4, power: power, toDrop: .infinity)
+            if impacts.hear(reading, lever: 1, seed: seed, dt: 1 / 60) != nil { return now }
+            impacts.step(Impacts.Levers(), seed: seed, dt: 1 / 60)
+            // What gives way eases out.
+            if last > 0 { #expect(last - impacts.amount < 0.2) }
+            last = impacts.amount
+        }
+        return nil
+    }
+
+    /// A track's hardest hit lands though a burst has just come, the section is a slow build and the
+    /// rest after an earlier impact runs, and a lesser impact lets go for it; one far under it, or
+    /// one only big for quiet music, doesn't (ADR 0592).
+    @Test func theHardestHitLandsWhateverIsInItsWay() {
+        let seeds = UInt32(1)...16
+        for busy in [false, true] {
+            let landed = seeds.compactMap { Self.heard(1, busy: busy, seed: $0) }
+            #expect(landed.count >= 14, "\(landed)")
+            #expect(landed.allSatisfy { $0 >= 30 && $0 < 30.1 + Double(Impacts.waitSeconds) })
+        }
+        #expect(seeds.allSatisfy { Self.heard(0.3, seed: $0) == nil })
+        #expect(seeds.allSatisfy { Self.heard(1, power: 0.3, seed: $0) == nil })
+    }
 }

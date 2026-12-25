@@ -208,6 +208,7 @@ import Testing
                 print = (print ^ UInt64(byte)) &* 0x100_0000_01b3
             }
         }
-        #expect(String(print, radix: 16) == "7440a3fb7ac08159")
+        // The hash is with the budget's higher floors and hits that stand out (ADR 0592).
+        #expect(String(print, radix: 16) == "37e28e68347d7658")
     }
 }

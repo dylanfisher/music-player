@@ -151,7 +151,11 @@ package struct Detonation {
     private var picked: (force: Float, spread: Float)?
 
     /// Whether a chain runs or its aftermath still settles.
-    var isBusy: Bool { isRunning || sinceLast < Self.settleSeconds }
+    var isBusy: Bool { isBusy(1) }
+    /// The same with `share` of the settling asked for.
+    func isBusy(_ share: Float) -> Bool {
+        isRunning || sinceLast < Self.settleSeconds * share
+    }
 
     package init() {}
 

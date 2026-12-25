@@ -33,6 +33,9 @@ loud section opened by a cymbal, thrown 0.16 s early so the body lands on the be
 without a map: the level falling under 0.45 of what it was for 0.2 to 3 s and coming back on a hit.
 Each has a chance, its loudness sizes it, and 45 to 120 s pass between two impacts.
 
+2026-12-25: the nearer a hit is to the track's hardest, the less of what follows keeps it out, and the
+hardest lands nearly always (ADR 0592).
+
 **One impact at a time** (`Impacts`). None starts within two bars of a burst or a comet, during a
 chain, a drop's act, a takeover, a macro-event, a cannon, a split or a barrage, in a build, in calm
 music, near a drop, or within 4 s of the last. A phrase's comet is dropped during one, as during a

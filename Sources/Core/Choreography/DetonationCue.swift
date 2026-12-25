@@ -214,6 +214,7 @@ extension Director {
         sinceComet = direction.comet > 0 ? 0 : sinceComet + dt
         let free =
             hasFreeFlock(direction, clear: clear) && !detonation.isBusy && !impacts.isBusy
+            && impacts.coming == 0
             && shown.calm < LookDirector.calmLooks
             && secondsToDrop(position) > clear + Detonation.settleSeconds
             && max(leadIn.build.value, build.value) < 0.3

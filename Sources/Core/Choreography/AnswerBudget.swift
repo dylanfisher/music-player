@@ -32,7 +32,8 @@ struct AnswerBudget {
     /// hats, the voice and a line only by the map's courses (`CourseLeads`).
     static let drums: [Answer] = [.kick, .snare, .tomClap]
     static let textures: [Answer] = [.crash, .swell, .acid, .pulse, .moment, .turn, .entrance]
-    /// The share a held-back answer eases to in the quietest part, and the light's.
+    /// The share a held-back answer eases to in the quietest part, and the light's, in music with
+    /// no power of its own; where it has (`BigHits.power`), `BigHits.floor` and `lightFloor`.
     static let floor: Float = 0.3
     static let lightFloor: Float = 0.1
     /// The part's energy over which the budget opens from the floors to every answer whole:
@@ -72,10 +73,14 @@ struct AnswerBudget {
     private(set) var drumsLead: Float = 0
     /// The hold of a slow build on what isn't an answer to a hit.
     var quiet = QuietBuild()
+    /// The hits that stand out, which keep their share while they last.
+    var big = BigHits()
     private var since = [Float](repeating: .infinity, count: Answer.allCases.count)
     private var section: Int?
 
-    func share(_ answer: Answer) -> Float { shares[answer.rawValue] }
+    func share(_ answer: Answer) -> Float {
+        max(shares[answer.rawValue], BigHits.lifted.contains(answer) ? big.lift : 0)
+    }
 
     /// `tune`, the lever of `answer`, from `base` times its share.
     func lever(_ answer: Answer, _ tune: Tune, _ base: TuningValues) -> Float {
@@ -138,16 +143,18 @@ struct AnswerBudget {
         // A loud, steady track sits near the bottom of its own range, so its parts' energy
         // reads quiet (0.01 to 0.14 on round 9's hard tracks); its loudness says otherwise.
         let loud = Self.drums.contains(where: sounding) ? Self.loudEnergy * loudness : 0
-        let open = TrackCharacter.smooth(max(energy, loud), Self.opens)
+        let sooner = BigHits.sooner * big.power
+        let open = TrackCharacter.smooth(max(energy, loud) + sooner, Self.opens)
         let restraintShare = SongCues.share(dt, Self.restraintSeconds)
         restraint += (lever * max(1 - open, Self.lineRoom * line) - restraint) * restraintShare
         self.drumsLead += (drumsLead - self.drumsLead) * restraintShare
         for answer in Answer.allCases {
             let isDrum = Self.drums.contains(answer)
+            let least = big.opened(Self.floor, to: BigHits.floor)
             let floor =
                 answer == .light || answer == .hats
-                ? Self.lightFloor
-                : isDrum ? max(Self.floor, DrumPresence.budgetShare * present) : Self.floor
+                ? big.opened(Self.lightFloor, to: BigHits.lightFloor)
+                : isDrum ? max(least, DrumPresence.budgetShare * present) : least
             let opened = isDrum || answer == .light ? entered : 0
             let target = answer == lead ? 1 : 1 - restraint * (1 - opened) * (1 - floor)
             let share = max(shares[answer.rawValue], lever > 0 ? opened : 0)

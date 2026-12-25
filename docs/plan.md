@@ -1538,10 +1538,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
         on unseen faces.
         Built: 2026-12-24 (ADR 0562), key L, unseen live. It lands on a stop's end, the hardest hit
         or a cymbal that opens a loud part, and may answer a stop and start heard live.
-        Love Alive's hardest hit, 1:14, never slams (0 of 16 seeds, 2026-12-25): its section opens on a
-        burst 1.5 s before, and the hold on a slow buildup is on. Keeping both and any other impact
-        off the bars before a track's hardest hit would let 10 of 16 slam; not built, since it
-        overrides the hold the owner asked for.
+        Love Alive's hardest hit, 1:14, never slammed: its section opens on a burst 1.5 s before, and
+        the hold on a slow buildup is on. The owner, 2026-12-25: "let it hit anyway". Built the same
+        day (ADR 0592), unseen live: it slams in 13 of 16 seeds, big hits keep their answers in a slow
+        buildup, and the budget's floors are a step higher in music that is hard in itself.
      3. **Heavy flyby**: an unseen mass passes outside the body and pulls; the near side draws out
         into a tail, some particles are carried off and the rest swing back. For bass slides, synth
         swells and a build's last bars, and very slowly in calm music. The pull falls off with

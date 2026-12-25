@@ -87,6 +87,10 @@ seeds with the map and without, from 10 to 60 s, the farthest strand reached 1.5
 the hold opened, against 5.3 with the budget at 0. The numbers are guesses, unjudged on the
 owner's tracks.
 
+2026-12-25: where the music is loud, hard and drummed in itself the floors are 0.45 and 0.2, and a
+hit that stands out over those around it keeps most of its share for its own length, in a slow
+build too (ADR 0592, which says what to lower first).
+
 ## Alternatives considered
 
 - **Lower defaults** — rejected: the owner wants every lever at 1; the cure is the director's.

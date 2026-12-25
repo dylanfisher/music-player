@@ -47,6 +47,8 @@ struct ImpactPicks {
         var open: [Kind: Float]
         /// The least size, for a moment that has one of its own.
         var least: Float = 0
+        /// How near it is to the track's hardest hit, which is a slam, on the whole body.
+        var near: Float = 0
     }
 
     /// The smallest impact.
@@ -139,11 +141,12 @@ struct ImpactPicks {
 
     /// The impact of `moment`, nil where none may run, and what it leaves behind.
     mutating func pick(_ moment: Moment) -> Call? {
+        let others = (moment.open[.slam] ?? 0) > 0 ? 1 - moment.near : 1
         let choices = Kind.allCases.map { kind in
             (
                 kind,
                 Self.weight(kind, moment) * (moment.open[kind] ?? 0)
-                    * readiness(kind)
+                    * readiness(kind) * (kind == .slam ? 1 : others)
             )
         }
         var left = random.next() * choices.reduce(0) { $0 + $1.1 }
@@ -158,7 +161,7 @@ struct ImpactPicks {
         let size = min(
             max(Self.leastSize + (1 - Self.leastSize) * own, moment.least), 1)
         // The smaller, the likelier on a part of the body than on all of it.
-        let isAside = random.next() < 1.05 - size && kind != .collision
+        let isAside = random.next() < (1.05 - size) * others && kind != .collision
         let call = Call(
             kind: kind, size: size, aside: isAside ? aside(size) : nil,
             spread: 0.35 + 0.5 * size * drawn(0.5...1))

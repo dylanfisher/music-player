@@ -102,8 +102,8 @@ extension Tune {
                 + "where a kick plays, keeps its whole strength and the rest ease back, the "
                 + "flash and the light on a hit most. A slow build before the track's first peak "
                 + "also holds the swimmers, rifts, takeovers, escaping strands, tracer looks and "
-                + "color changes down. A drop or an intense part answers with everything; 0 lets "
-                + "every answer fire whole."
+                + "color changes down. A drop, an intense part and a hit well over those around it "
+                + "answer with everything; 0 lets every answer fire whole."
         case .edgeHold:
             "How far a hard part, a drop or an intense main part, holds the flock's edge hard: "
                 + "it comes to the hard wall, stays there for 8 to 16 bars whatever the look, "

@@ -116,7 +116,8 @@ import Testing
                 }
             }
         }
-        #expect(String(print, radix: 16) == "329892e5b4e27353")
+        // The hash is with the budget's higher floors and hits that stand out (ADR 0592).
+        #expect(String(print, radix: 16) == "6ffb426901b2342a")
     }
 
     /// The most of `value` from the return to `beats` after it.

@@ -160,9 +160,7 @@ extension Director {
         direction.moment = answer.marker
         guard answer.marker > 0 || answer.resolves else { return }
         let giveWay = heldShare(direction)
-        let calmed =
-            direction.burst > 0 || direction.comet > 0
-            || sinceBurst < CameraCuts.afterBurstBeats * beat
+        let calmed = isCalmed(direction, beats: CameraCuts.afterBurstBeats, beat: beat)
         let wave = KickWave.size(strength: base.float(.kickWave), kick: 1, giveWay: giveWay)
         if answer.hit > 0 {
             for tune in [Tune.kickThrow, .hitLight] {
