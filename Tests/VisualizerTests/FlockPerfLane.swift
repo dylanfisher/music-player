@@ -106,6 +106,15 @@ enum FlockPerfLane {
             // A drop's compression, framed off center, the flock's reach counted every frame.
             renderer.director.dropMoves.drawAim(
                 for: SongPlan.Event(kind: .drop(rank: 1), seconds: 0, section: 0, size: 1))
+        case "caught", "freeze":
+            // Hard music with a region caught, or a stillness that spreads, by turns, and the
+            // streaks they leave (ADR 0589), from the warm-up on.
+            var frame = 0
+            for held in [Tune.catchRelease, .quietRest] { renderer.tuning[held] = 0 }
+            renderer.directing = {
+                Self.catches(&$0, seconds: Float(frame % 180) / 120, spreads: state == "freeze")
+                frame += 1
+            }
         case "cannon", "hardforms":
             // A cannon through the rings (ADR 0511) and hard forms on the sphere (ADR 0514),
             // kept up by `hold`; nothing that takes the whole flock, which lets either go.
@@ -118,6 +127,27 @@ enum FlockPerfLane {
             guard let formation = Formation(rawValue: state) else { break }
             renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         }
+    }
+
+    /// A catch over 1.5 s, as the director makes one: held for 0.7 s, then let go, its streaks all
+    /// along; or one that spreads, broken as far in.
+    static func catches(_ direction: inout Direction, seconds: Float, spreads: Bool) {
+        var trails = SpeedTrails.Frame()
+        (trails.amount, trails.share, trails.brake) = (1, 0.14, 1)
+        (trails.release, trails.memory) = (0.7, 0.8)
+        direction.speedTrails = trails
+        guard spreads else {
+            (direction.catching.edge, direction.catching.least) = (0.1, 0.07)
+            direction.catching.movers = 0.2
+            direction.catching.amount = min(seconds / 0.05, 1, max(0.8 - seconds, 0) / 0.1)
+            return
+        }
+        guard seconds < 1.1 else { return }
+        direction.freeze.amount = min(seconds / 0.06, 1, (1.1 - seconds) / 0.06)
+        direction.freeze.place = SIMD3(0.4, 0.2, 0)
+        (direction.freeze.reach, direction.freeze.speed) = (0.8, 1.1)
+        (direction.freeze.least, direction.freeze.movers) = (0.07, 0.2)
+        (direction.freeze.dims, direction.freeze.breaking) = (0.6, seconds < 0.7 ? 0 : 5)
     }
 
     /// Frames between forced strikes: a strike waits 0.12 s and lasts 0.35 to 1.05 s.
