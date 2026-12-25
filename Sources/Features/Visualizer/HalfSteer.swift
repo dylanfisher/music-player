@@ -47,7 +47,7 @@ struct HalfSteer {
     var tick: Float?
     /// The steps since the flock last stepped whole.
     private var count = 0
-    /// Those steps' uniforms before `joined`, the latest last, `most` - 1 of them at most.
+    /// Those steps' uniforms before `joined`, the latest last, and as many older ones at most.
     private var before: [FlockUniforms] = []
 
     /// How many parts the flock steps in at a step of `seconds`: 1 is whole. Two long steps in a
@@ -96,7 +96,8 @@ struct HalfSteer {
         lastParts = parts
         count += 1
         before.append(u)
-        if before.count >= Self.most { before.removeFirst() }
+        // Many at a time: each one dropped moves all the rest, 3 KB a step.
+        if before.count >= 2 * Self.most { before.removeFirst(Self.most) }
     }
 
     /// `u` over its own seconds and those of the steps in `earlier`: the accelerations that give
