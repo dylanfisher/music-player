@@ -1824,7 +1824,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      - *One survivor:* nearly everything hangs while one strand moves on through it.
 4z. **Returns and swells the map doesn't call drops** (round 14's notes, below the list).
    It goes with 4w's drops: finding them first, then what a drop does. The first two are **built**
-   (ADR 0541, switch Missed Drops), unseen live, and so is the wobble (ADR 0550); the bulges aren't.
+   (ADR 0541, switch Missed Drops), unseen live, and so are the wobble (ADR 0550) and
+   the bulges (ADR 0465's amendment).
    - **A stop and a full return is a drop** (Stealing Fat 0:56, "missed this drop, which is a big
      one"). The map lists no drop in the track: the intensity falls from full to a sixth for about
      2.5 s and comes back whole at 55.8 s, too short for a breakdown, inside one long main section.
@@ -1848,6 +1849,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - **The small bulges from the body's middle are too weak** (spectrums 3:09). In a drop section
      of 0.68 the kick read 0.01 and the intensity 0.35, so everything a kick sizes was nearly
      nothing. The drums' floor (4w) may cure it; look again with it on before raising the pushes.
+     **Built 2026-12-25**, unseen live: they were the answer to the track's 4 Hz tremolo, which the
+     budget of answers kept from being drawn under a kick (ADR 0465's amendment).
 4aa. **Parts that act on each other** (the owner, 2026-12-23, asked what would push the emergent
    ideas and make new combinations; of five proposals: "can we do 2, 3, 4, 5. add 1 as a maybe for
    later"). A and D were tried and dropped, the rest is queued;

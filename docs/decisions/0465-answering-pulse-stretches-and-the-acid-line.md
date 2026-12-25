@@ -83,3 +83,19 @@ Rejected: a second strand force in the steer pass (a kernel change and a second 
 height beside the melody's path); the line's pitch for the strand's height (the tracker's
 resonance moves with the filter, not the notes, and the bass's pitch under it is unread); and
 roughening the edge by the resonance, which waits for entry 4's jagged patches.
+
+## Amendment, 2026-12-25: a quick pulse swells in lumps (plan entry 4z)
+
+The owner, on Spectrums at 3:09: the "little bulging forces pushing out from the center aren't
+strong enough". They answer a 4 Hz tremolo. The budget of answers (ADR 0482) held its share under
+the half at which it took the breath over, so under a kick it was never drawn; without one, the
+speed cap left the body 2 % of swell. Now:
+
+- **The handover is apart from the size.** A held-back pulse still takes the breath over whole.
+- **The budget leaves it 0.7** where the pulse is sure and deep and the music hard and fast.
+- **Lumps** (`Direction.pulseLumps`). What the cap takes from the body goes to small lumps near
+  its middle, all in one phase, over every second pulse or slower so that they ease. Hardness,
+  pace and calm size them: calm, soft or slow music has none, nor does a pulse of 0.6 s or more.
+
+Rejected: raising the cap, as a whole body swelling 4 times a second flashes; and a new lever, as
+this is Pulse Answer's own swell.
