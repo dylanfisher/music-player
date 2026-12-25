@@ -3125,8 +3125,8 @@ particles, Roger Fisher "Love Alive"). They go ahead of what is next:
   of them the owner sees isn't measured yet. The idea stays: one direction that turns gradually,
   taken by a part of the flock (a dense area, some swimmers), not the whole.
 
-**The owner's snapshots, round 24** (2026-12-25 13:44, one note, marked reviewed, 2M particles). It goes
-ahead of what is next:
+**The owner's snapshots, round 24** (2026-12-25 13:44 and 13:47, two notes, both marked reviewed, 2M
+particles). They go ahead of what is next:
 
 - **Emahoy Tsegue Maryam Guebrou, "The Homeless Wanderer", 1:05.1** (solo piano). "after we moved
   away from the piano notes punching out the shape as the main visualization queue, i think the notes
@@ -3135,10 +3135,18 @@ ahead of what is next:
   whole bunch of drops identified, but we need to be smart about understanding a "drop" in relation to
   the overall intentisity. in this case, it's just a bit of a louder or slightly more intense piano
   part, not like a dubstep drop, and we want the "drop" intensity here to be less extreme".
+- **The same track, 1:41.8.** "the drop, for instance, was way too extreme for this track - and i
+  don't like that particular drop style (the chain explosion) because it often looks scripted. drops
+  and other behavior are reflections of the track, not pre-scripted". A chain of detonations
+  (`DetonationCue`, ADR 0540) was just ending, at an intensity of 0.04 and a hardness of 0.063: the
+  drum tracker likely reads struck piano notes as drums, and soft music keeps 0.55 of the chance.
+- **To build after it: a chain that doesn't look scripted**, on any track. Its blasts' number, size,
+  spacing, place and end should come from the drums that set it off and the flock's own state, so
+  no two run alike, and one that finds nothing to spread to dies out.
 - **What the snapshot and the map hold.** Four notes were answering, 0.19 to 0.56 s old, so they are
   heard and answered too faintly. The map calls no section a drop: 19 sections at an intensity of 0
   to 0.30, calm 0.48, hardness 0.06, so what the owner sees as drops comes from the director or the
-  live readings. Untraced.
+  live readings: at 1:41.8 the chain above; the others are untraced.
 - **What to build.** On music that is one instrument, each note is the main thing seen: a clear,
   local, soft answer whose size and place follow the note, with no return to a round hole through
   the middle. And a drop's size follows how intense it is in itself, as well as beside its track: a
