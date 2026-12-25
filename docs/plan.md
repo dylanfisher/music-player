@@ -1741,7 +1741,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
         turn over the top. Scarce by weight, likelier at a large moment, some songs with none. The
         lens hold last, and only if the owner likes it live: it may read as a lens effect.
         **Built** (`CameraRare`, ADR 0583) but for the lens hold, unseen live. In replays of five
-        maps with seven seeds each, about two plays in three had none and the most had three.
+        maps with seven seeds each, just over half the plays had none and the most had four.
      6. **Memory**, as above. **Built** (`CameraMemory`, ADR 0583), unseen live, for sections; a
         riff's or a figure's return brings nothing back yet.
    - **Keep:** one fluid motion with no step in the middle, 2 to 10 s often better than 1 to 2;
