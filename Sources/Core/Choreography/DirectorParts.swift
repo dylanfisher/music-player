@@ -280,7 +280,9 @@ extension Director {
             sizes: leanings ? CameraShot.cutSizes : CameraShot.evenSizes, leads: leads,
             assembling: looks.mingle != nil && base.float(.lookBlend) > 0,
             travels: !macro.isActive && !field.isActive && !ikebana.holds,
-            passes: max(looks.shape.within, looks.shape.inside) < 0.3,
+            passes: looks.shape.inside < 0.3
+                && CameraFloor.placeable(direction.look.shape, organic: direction.shapeOrganic)
+                    > 0.9,
             opening: OpeningMoves.left(at: position, plan: plan), breakStep: breakStep,
             nearBreakTop: nearBreakTop(at: position, lead: base.float(.planLead)),
             edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look),

@@ -20,8 +20,8 @@ it likelier, and another just before makes it unlikely. Nothing else moves until
 **Each is a turn about the camera's own axis, over the finished way.** A half turn ends on the far
 side, where a form's outline is the one it left, mirrored, so it still reads and no move back is
 needed. The turn is laid on in the rig after the framing, the glide and the ceilings, so it crosses no
-pole and nothing pulls against it. A roll stops where it was drawn to. A form with an up, the tunnel
-and the mirror bring the view level.
+pole and nothing pulls against it. A roll stops where it was drawn to. A form with an up, a terrain
+or the fountain, brings the view level, and no move starts on one, in the tunnel or on the mirror.
 
 **A pass goes by the middle, not through it**: 0.3 to 0.6 of the flock's reach to one side, turning
 toward the middle all the way, so it flies in, looks across the body and backs out, with nothing in it

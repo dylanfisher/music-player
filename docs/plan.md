@@ -1682,8 +1682,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
    like all of this, but i want to make sure the journey is an emergent property, and we don't
    always treat every song as the same pattern. we should always push ways for emergent and
    endless new interaction and experiences. camera memory should also be a potential option, but
-   not a rule"). Slices 1 to 4 built, unseen live; 5 and 6 not. The numbers, the slices and their
-   order are proposals.
+   not a rule"). Slices 1 to 6 built, unseen live, but for the lens hold, which waits on the
+   owner. The numbers, the slices and their order are proposals.
    - **No story is written anywhere.** No list of journeys to pick from, no arc every song
      follows, and no fixed place for a section to end. The camera chooses one destination at a
      time, from what is on screen, what the music does and where it has been, and carries its
@@ -1693,8 +1693,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      - It looks at the flock's center in all 182. The rig takes a point to look at (ADR 0315),
        but only the look round from inside moves it. An off-center body is the finished frame
        shifted (`FormBody.aim`), which gives no parallax.
-     - `ShotMove`'s whip, roll and pass through the flock, and the rig's lens hold, are played by
-       nothing. ADR 0343 left them for a budget that was never built.
+     - `ShotMove`'s whip and the rig's lens hold are played by nothing. (Its roll and pass weren't
+       either, until slice 5.)
      - `CameraFloor` and the compositions stood the eye back from where the look asked in 82 of
        180, and the "inside" looks a median 2.5 times farther out. Where the floor holds whole, a
        close shot and a full one land at the same distance.
@@ -1717,8 +1717,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      same one shows on track after track, that is a fault.
    - **Memory is one possible lean.** When a figure or a section returns, the camera may bring back
      its move or view as it was, changed (nearer, mirrored, slower), or do something new. How
-     much a track remembers is drawn for it, and can be nothing. `CameraPlan.lay` now always
-     gives a return its first showing's pattern a size closer: make that one of the outcomes.
+     much a track remembers is drawn for it, and can be nothing. `CameraPlan.lay` gave a
+     return its first showing's pattern a size closer, always: that is one of the outcomes now.
    - **Slices**, each judged on a strip over time and then live:
      1. **A drop moves the camera on the scene that is there**, built with 4w's drops: a plunge, a
         pull back, a swing to the far side, a rise, or none where the flock's own move is enough.
@@ -1740,7 +1740,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
      5. **The rare moves** as further things to draw: the pass through the form, the slow roll, the
         turn over the top. Scarce by weight, likelier at a large moment, some songs with none. The
         lens hold last, and only if the owner likes it live: it may read as a lens effect.
-     6. **Memory**, as above.
+        **Built** (`CameraRare`, ADR 0583) but for the lens hold, unseen live. In replays of five
+        maps with seven seeds each, about two plays in three had none and the most had three.
+     6. **Memory**, as above. **Built** (`CameraMemory`, ADR 0583), unseen live, for sections; a
+        riff's or a figure's return brings nothing back yet.
    - **Keep:** one fluid motion with no step in the middle, 2 to 10 s often better than 1 to 2;
      smooth in a buildup, hard moves once the kick is in; the quick small jumps and the look round
      from inside, both liked; the stay after a run of cuts; the beats a drop's preparation holds.

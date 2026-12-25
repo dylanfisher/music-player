@@ -103,9 +103,15 @@ struct CameraRare {
     /// Whether a move runs, or stands at its end, and nothing else may start.
     var holds: Bool { seconds > 0 }
 
-    /// Forms with an up of their own, or seen along one line, which a turned view would lose.
+    /// Forms with an up of their own, which a turned view would lose.
     static func standsUp(_ formation: Formation) -> Bool {
-        [.fountain, .waveTerrain, .landscape, .mirror, .tunnel].contains(formation)
+        [.fountain, .waveTerrain, .landscape].contains(formation)
+    }
+
+    /// Forms no move starts on: those, and the ones seen along one line, which read as well from its
+    /// other end but not from beside it.
+    static func holdsStill(_ formation: Formation) -> Bool {
+        standsUp(formation) || [.mirror, .tunnel].contains(formation)
     }
 
     /// Each kind's weight at `moment`.
@@ -231,6 +237,9 @@ extension CameraCuts.Frame {
 extension CameraCuts {
     /// The beats after a burst over which it still makes a moment large.
     static let largeBeats: Float = 48
+    /// A pass comes in from no nearer than this share of the look's distance: from close it would
+    /// begin and end in the body.
+    static let passDistance: Float = 0.85
 
     /// Draws a rare move on a phrase's first beat where the camera is `free`, and steps the one under
     /// way, before anything else moves.
@@ -238,7 +247,7 @@ extension CameraCuts {
         rareStarted = nil
         guard free, moment.downbeat, moment.travels, course.share > 0, activeSequence == nil,
             tween == nil, !moment.assembling, moment.opening == nil,
-            !CameraRare.standsUp(moment.formation)
+            !CameraRare.holdsStill(moment.formation)
         else { return }
         let entered = moment.sectionStart ? 0.3 + 0.7 * course.energy : 0
         let burst = moment.beatsSinceBurst < Self.largeBeats ? 0.7 * course.energy : 0
@@ -246,7 +255,8 @@ extension CameraCuts {
         rareStarted = rare.draw(
             CameraRare.Moment(
                 energy: course.energy, calm: TrackCharacter.smooth(moment.calm, Ambience.calmRange),
-                large: max(entered, burst), passes: moment.passes && !whole,
+                large: max(entered, burst),
+                passes: moment.passes && !whole && cutDistance > Self.passDistance,
                 room: moment.toPreparation ?? .infinity, bar: Self.barSeconds(moment)),
             share: min(course.share, 1), recalled: memory.takeRare())
         if let rareStarted { memory.noted(rareStarted) }
