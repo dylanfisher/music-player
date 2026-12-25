@@ -3125,7 +3125,7 @@ particles, Roger Fisher "Love Alive"). They go ahead of what is next:
   of them the owner sees isn't measured yet. The idea stays: one direction that turns gradually,
   taken by a part of the flock (a dense area, some swimmers), not the whole.
 
-**The owner's snapshots, round 24** (2026-12-25 13:44 and 13:47, two notes, both marked reviewed, 2M
+**The owner's snapshots, round 24** (2026-12-25 13:44 to 13:47, three notes, all marked reviewed, 2M
 particles). They go ahead of what is next:
 
 - **Emahoy Tsegue Maryam Guebrou, "The Homeless Wanderer", 1:05.1** (solo piano). "after we moved
@@ -3143,6 +3143,8 @@ particles). They go ahead of what is next:
 - **To build after it: a chain that doesn't look scripted**, on any track. Its blasts' number, size,
   spacing, place and end should come from the drums that set it off and the flock's own state, so
   no two run alike, and one that finds nothing to spread to dies out.
+- **The same track, 1:32.3.** "i could see a bit of the piano notes here, but the intensity needs to
+  be increased quite a bit to be more obvious. i do like the color changes so far".
 - **What the snapshot and the map hold.** Four notes were answering, 0.19 to 0.56 s old, so they are
   heard and answered too faintly. The map calls no section a drop: 19 sections at an intensity of 0
   to 0.30, calm 0.48, hardness 0.06, so what the owner sees as drops comes from the director or the
