@@ -17,10 +17,17 @@ package struct Impacts {
 
     package private(set) var slam = Slam()
     package private(set) var staged = StagedImpact()
+    /// How fresh what a flyby drew out is, 1 while it passes, forgotten over `wakeSeconds`.
+    private(set) var wake: Float = 0
+    static let wakeSeconds: Float = 9
     /// The beat the staged one lands on by the map, nil by the clock alone.
     private var lands: Double?
     /// Where the map may stage one, laid with the plan.
     var stages: [StagedMoments.Moment] = []
+    /// Where a mass may pass by, and whether the last impact was one, after which the others keep
+    /// their distance (`isAfterFlyby`).
+    var passes: [StagedMoments.Moment] = []
+    private var wasFlyby = false
     private(set) var sinceLast = Float.infinity
     private var rest: Float = 0
     private var asked: ByHand?
@@ -43,11 +50,12 @@ package struct Impacts {
 
     package init() {}
 
-    package enum ByHand: Sendable { case slam, collision, snap }
+    package enum ByHand: Sendable { case slam, collision, snap, flyby }
 
     /// Lays the moments of `plan`.
     mutating func lay(_ plan: SongPlan) {
         (moments, stages) = (ImpactMoments.laid(plan), StagedMoments.laid(plan))
+        passes = FlybyMoments.laid(plan)
     }
 
     /// Asks for one by hand, which starts at the next step unless one runs.
@@ -75,6 +83,7 @@ package struct Impacts {
         letGo()
         (moments, position, rest, stopStart) = ([], nil, 0, StopStart())
         (asks, beat, stages, lands) = (nil, nil, [], nil)
+        (passes, wasFlyby) = ([], false)
     }
 
     private mutating func start(
@@ -136,7 +145,7 @@ package struct Impacts {
         return Heard(why: "the music starts again", sharp: 0.7, size: size)
     }
 
-    private mutating func rests(_ seed: UInt32) {
+    mutating func rests(_ seed: UInt32) {
         count &+= 1
         var random = SeededRandom(seed: ~seed ^ Self.salt ^ (count &* 0x9E37_79B9))
         rest = Self.rests.lowerBound
@@ -150,31 +159,56 @@ package struct Impacts {
         count &+= 1
         var random = SeededRandom(seed: seed ^ 0x0566_C011 ^ (count &* 0x9E37_79B9))
         staged.start(kind, size: size, lead: lead, random: &random)
+        wasFlyby = kind == .flyby
         self.lands = lands
     }
 
     /// The moment whose build the map's `position` is in, past its own start and with room left
     /// before its beat, unless it has had its one.
     func stageDue(at position: Double, seed: UInt32) -> StagedMoments.Moment? {
-        stages.first {
-            position >= $0.from && $0.lands - position >= Double(StagedMoments.leads.lowerBound)
+        due(stages, at: position, seed: seed)
+    }
+
+    /// The moment of a flyby likewise, once the last big impact is long enough past: one the seed
+    /// draws, at `likely` times its chance.
+    func flybyDue(at position: Double, seed: UInt32, likely: Float) -> StagedMoments.Moment? {
+        rest > 0 || sinceLast < Self.rests.lowerBound
+            ? nil
+            : due(
+                passes.filter { $0.draw(seed) < $0.chance * likely }, at: position, seed: seed)
+    }
+
+    private func due(_ moments: [StagedMoments.Moment], at position: Double, seed: UInt32)
+        -> StagedMoments.Moment?
+    {
+        moments.first {
+            position >= $0.from && $0.lands - position >= Double($0.leads.lowerBound)
                 && $0.lands != lands && position >= $0.starts(seed)
         }
     }
+
+    /// Whether a flyby passed so lately that no other big impact follows yet.
+    var isAfterFlyby: Bool { wasFlyby && rest > 0 }
 
     /// How far each impact's lever lets it run.
     package struct Levers {
         var slam: Float = 1
         var collision: Float = 1
         var snap: Float = 1
+        var flyby: Float = 1
 
         package init(_ base: TuningValues) {
-            (slam, collision, snap) = (
-                base.float(.slam), base.float(.collision), base.float(.snap)
-            )
+            (slam, collision) = (base.float(.slam), base.float(.collision))
+            (snap, flyby) = (base.float(.snap), base.float(.flyby))
         }
         init() {}
-        func of(_ kind: StagedImpact.Kind) -> Float { kind == .collision ? collision : snap }
+        func of(_ kind: StagedImpact.Kind) -> Float {
+            switch kind {
+            case .collision: collision
+            case .snap: snap
+            case .flyby: flyby
+            }
+        }
     }
 
     /// Steps what runs by `dt`, at the `levers`, at the map's `position`, nil with none, on a drum of
@@ -193,11 +227,17 @@ package struct Impacts {
                 if levers.snap > 0 {
                     stage(.snap, size: 0.9, lead: StagedImpact.handLead, seed: seed)
                 }
+            case .flyby:
+                if levers.flyby > 0 {
+                    stage(.flyby, size: 0.9, lead: FlybyMoments.handLead, seed: seed)
+                }
             }
         }
         asked = nil
         sinceLast = isRunning ? 0 : sinceLast + dt
         slam.step(lever: levers.slam, dt: dt)
+        wake *= wake > 0.01 ? exp(-dt / Self.wakeSeconds) : 0
+        if staged.isRunning, staged.frame.kind == .flyby { wake = max(wake, staged.frame.amount) }
         let toBeat = lands.flatMap { lands in position.map { Float(lands - $0) } }
         staged.step(lever: levers.of(staged.frame.kind), toBeat: toBeat, hit: hit, dt: dt)
     }
@@ -341,7 +381,9 @@ extension Director {
         let levers = Impacts.Levers(base)
         // Without the others a comet is what it was before there was a pick.
         let picks =
-            max(levers.slam, levers.collision, levers.snap, base.float(.chainDetonation)) > 0
+            max(
+                levers.slam, levers.collision, levers.snap, levers.flyby,
+                base.float(.chainDetonation)) > 0
         let asks = impacts.asks
         impacts.asks = nil
         guard picks || impacts.isRunning else { return }
@@ -406,6 +448,11 @@ extension Director {
         let began = impacts.beganBeat(clock.beats)
         let isBar = clock.beats % Self.barBeats == 0
         if stageImpact(direction, settled: settled, clear: clear, at: position, base) { return }
+        if passFlyby(direction, isFree: isFree, isHard: isHard, at: position, base) { return }
+        if impacts.isAfterFlyby {
+            if asks != nil, !isBarrage { direction.comet = 0 }
+            return
+        }
         if let asks, direction.comet > 0, !isBarrage {
             var moment = impactMoment(direction, at: position, sharp: 0.4, base)
             // Where another has the flock, a comet still crosses it.
@@ -447,7 +494,8 @@ extension Director {
         _ base: TuningValues
     ) -> Bool {
         guard let position, let due = impacts.stageDue(at: position, seed: trackSeed),
-            settled, direction.comet == 0, !impacts.isBusy, !macro.gathersIntoDrop,
+            settled, direction.comet == 0, !impacts.isBusy,
+            due.kind == .collision || !impacts.isAfterFlyby, !macro.gathersIntoDrop,
             hasFreeFlock(direction, clear: clear), shown.calm < LookDirector.calmLooks,
             gentle < StagedMoments.gentlest
         else { return false }
@@ -462,6 +510,29 @@ extension Director {
         impacts.stage(due.kind, size: due.size, lead: lead, lands: due.lands, seed: trackSeed)
         impacts.picks.used(kind, size: due.size)
         note(String(format: "\(kind) %.2f, lands in %.1f s", due.size, lead))
+        return true
+    }
+
+    /// Sends an unseen mass past the body where the map has a moment for one (`FlybyMoments`), on a
+    /// flock free of a burst, a comet or another impact for as long as two of them keep apart, and
+    /// returns whether it did.
+    @inline(never) private mutating func passFlyby(
+        _ direction: Direction, isFree: Bool, isHard: Bool, at position: Double?,
+        _ base: TuningValues
+    ) -> Bool {
+        let lever = min(base.float(.flyby), 1)
+        guard lever > 0, let position, isFree, isHard, !macro.gathersIntoDrop,
+            min(sinceComet, sinceBurst) >= FlybyMoments.afterHits,
+            gentle < StagedMoments.gentlest,
+            let due = impacts.flybyDue(
+                at: position, seed: trackSeed,
+                likely: min(impacts.picks.readiness(.flyby), 1.3) * lever)
+        else { return false }
+        let lead = Float(due.lands - position)
+        impacts.stage(.flyby, size: due.size, lead: lead, lands: due.lands, seed: trackSeed)
+        impacts.rests(trackSeed)
+        impacts.picks.used(.flyby, size: due.size)
+        note(String(format: "flyby %.2f, nearest in %.1f s", due.size, lead))
         return true
     }
 

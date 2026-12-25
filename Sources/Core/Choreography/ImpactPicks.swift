@@ -12,7 +12,7 @@ import simd
 /// one may end after a single impact. Values in, values out.
 struct ImpactPicks {
     enum Kind: Int, CaseIterable {
-        case comet, slam, chain, collision, snap
+        case comet, slam, chain, collision, snap, flyby
     }
 
     /// Where an impact on a part of the body is: from its middle, as seen, right, up and toward the
@@ -131,8 +131,9 @@ struct ImpactPicks {
         case .chain: (0.1 + 1.1 * moment.drums) * (0.75 + 0.5 * moment.body)
         // The whole body's, so for a part near the track's most intense.
         case .collision: 0.9 * moment.peak * moment.peak * (0.5 + 0.8 * moment.body)
-        // Only a riser or a build has one (`StagedMoments`).
-        case .snap: 0
+        // Only a riser or a build has one (`StagedMoments`), and only the map foretells a flyby's
+        // moment (`FlybyMoments`).
+        case .snap, .flyby: 0
         }
     }
 
@@ -274,7 +275,7 @@ extension Director {
             }
         case .slam: impacts.slam(call.size, aside: call.aside, seed: trackSeed)
         case .chain: detonation.pick(force: call.size, spread: call.spread)
-        case .collision, .snap:
+        case .collision, .snap, .flyby:
             // It parts over a bar and lands on the next bar's first beat.
             impacts.stage(
                 .collision, size: call.size, lead: Float(Self.barBeats) * clock.beatSeconds,

@@ -60,7 +60,7 @@ import Testing
                 + " of \(all.count), first \(firsts) of \(mean), \(aside) of \(first.count) aside")
         // A snap needs a riser or a build (ADR 0566).
         #expect(!all.contains { $0.call.kind == .snap })
-        for kind in ImpactPicks.Kind.allCases where kind != .snap {
+        for kind in ImpactPicks.Kind.allCases where kind != .snap && kind != .flyby {
             #expect(all.filter { $0.call.kind == kind }.count > all.count / 12, "\(kind)")
         }
         #expect((0.4...2.5).contains(perMinute))

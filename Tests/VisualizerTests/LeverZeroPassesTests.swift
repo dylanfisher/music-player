@@ -21,7 +21,7 @@ import Testing
             .swimmerMusic, .riftPunch, .cellSplit, .cannon, .hardForms, .filamentTear,
             .ikebana, .bassNotes, .momentum, .catchRelease,
             .quietRest, .lineStrands, .swellStir, .wobbleRock, .shapeMemory,
-            .leadLine, .loudLead, .slam, .collision, .snap, .largerWorld,
+            .leadLine, .loudLead, .slam, .collision, .snap, .flyby, .largerWorld,
         ] {
             made.tuning[lever] = 0
         }
@@ -37,8 +37,8 @@ import Testing
                 made.director.hardForms.always = true
                 made.director.ikebana.always = true
             }
-            // A slam, a collision and a snap are asked for by hand (ADR 0562, 0566).
-            if frame % 60 == 30 { made.fire([.slam, .collision, .snap][frame / 60 % 3]) }
+            // A slam, a collision, a snap and a flyby are asked for by hand (ADRs 0562, 0566, 0577).
+            if frame % 60 == 30 { made.fire([.slam, .collision, .snap, .flyby][frame / 60 % 4]) }
             if frame == 240 {
                 made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
             }

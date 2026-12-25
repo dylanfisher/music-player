@@ -231,7 +231,7 @@ extension TuningValues {
         base[.cellSplit] = 0
         base[.cannon] = 0
         base[.chainDetonation] = 0
-        (base[.slam], base[.collision], base[.snap]) = (0, 0, 0)
+        (base[.slam], base[.collision], base[.snap], base[.flyby]) = (0, 0, 0, 0)
         base[.missedDrops] = 0
         base[.dropActs] = 0
         base[.turnHold] = 0

@@ -184,22 +184,44 @@ enum SnapShaders {
 struct StagedView {
     private var seed: Float = 0
     private var way = SIMD3<Float>(1, 0, 0)
+    private var path = FlybyPath()
 
     /// The lanes of either's pass for `frame`, the camera's `facing` its right, up and back. For a
     /// part of the flock, steered over a few steps, the hold is between the last two's.
     mutating func lanes(_ frame: StagedImpact.Frame, _ u: FlockUniforms, facing: simd_float3x3?)
         -> [SIMD4<Float>]
     {
-        if frame.seed != seed {
-            (seed, way) = (frame.seed, facing.map { $0 * frame.way } ?? frame.way)
-        }
-        let hold =
-            frame.amount + (frame.before - frame.amount)
-            * (u.motion.x > 0 ? u.dense.z / u.motion.x : 0)
+        let hold = take(frame, u, facing: facing)
         return [
             SIMD4(way, hold), SIMD4(frame.since, frame.drawn, frame.size, frame.seed),
             SIMD4(frame.torn, 0, 0, 0),
         ]
+    }
+
+    /// Those of a flyby's (`FlybyShaders`).
+    mutating func flybyLanes(
+        _ frame: StagedImpact.Frame, _ u: FlockUniforms, facing: simd_float3x3?
+    ) -> [SIMD4<Float>] {
+        let hold = take(frame, u, facing: facing)
+        return [
+            SIMD4(path.near, hold), SIMD4(path.heading, frame.along),
+            SIMD4(path.nearest, path.bend, path.goes, frame.rate),
+            SIMD4(frame.seed, FlockRenderer.hasWorld(u) ? 1 : 0, 0, 0),
+        ]
+    }
+
+    /// Takes the view for a new one, and returns the hold.
+    private mutating func take(
+        _ frame: StagedImpact.Frame, _ u: FlockUniforms, facing: simd_float3x3?
+    ) -> Float {
+        if frame.seed != seed {
+            (seed, way, path) = (frame.seed, facing.map { $0 * frame.way } ?? frame.way, frame.path)
+            if let facing {
+                (path.near, path.heading) = (facing * path.near, facing * path.heading)
+            }
+        }
+        return frame.amount + (frame.before - frame.amount)
+            * (u.motion.x > 0 ? u.dense.z / u.motion.x : 0)
     }
 }
 
@@ -211,6 +233,6 @@ extension StagedImpact.Frame {
 }
 
 extension FlockRenderer {
-    /// The collision or the snap now: the director's, or by hand with it off.
+    /// The collision, the snap or the flyby now: the director's, or by hand with it off.
     var stagedFrame: StagedImpact.Frame { direction?.staged ?? director.impacts.staged.frame }
 }

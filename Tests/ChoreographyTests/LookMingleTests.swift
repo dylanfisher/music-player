@@ -49,7 +49,7 @@ import simd
         base[.mingleLength] = 0
         base[.mingleHold] = 0
         // No collision or snap answers the drop (ADR 0566).
-        (base[.collision], base[.snap]) = (0, 0)
+        (base[.collision], base[.snap], base[.flyby]) = (0, 0, 0)
         return base
     }
 

@@ -13,7 +13,8 @@ import simd
     static let every = AfterSteer(AfterSteer.passes.map(\.pass)).subtracting(.growth)
     /// One staged impact runs at a time (ADR 0566).
     static let stagedPasses: [(kind: StagedImpact.Kind, off: AfterSteer)] = [
-        (.collision, .snap), (.snap, .collision),
+        (.collision, [.snap, .flyby]), (.snap, [.collision, .flyby]),
+        (.flyby, [.collision, .snap]),
     ]
 
     /// A flock in loud music with swimmers among the rings, every pass after the steer on: a
@@ -148,7 +149,7 @@ import simd
     /// one's place or speed from before another.
     @Test(arguments: [(30, false), (90, false), (60, true)])
     func oneKernelStepsAsThePassesOneByOne(_ frames: Int, grows: Bool) throws {
-        let staged = Self.stagedPasses[frames == 30 ? 0 : 1]
+        let staged = Self.stagedPasses[frames == 30 ? 0 : grows ? 2 : 1]
         let made = try (0..<2).map { _ in try Self.flock(grows: grows, staging: staged.kind) }
         for flock in made {
             flock.afterSteer.isOff = true

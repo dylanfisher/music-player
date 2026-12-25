@@ -92,7 +92,8 @@ final class LargerWorldGrid {
         return [
             SIMD4(world.side, world.lean),
             SIMD4(
-                world.far * lean, 1.5 + 5 * world.gather, 0.5 + 0.9 * world.gather,
+                world.far * lean, 1.5 + 5 * world.gather,
+                (0.5 + 0.9 * world.gather) * (1 - 0.95 * world.wake),
                 0.6 * u.motion.y),
             SIMD4(u.motion.w, keep, max(1 - keep, 0.05) * parts / even, world.weight),
         ]
@@ -346,5 +347,6 @@ extension FlockRenderer {
         largerWorld.encode(encoder, world, steering, settle: settle) {
             encodePass(.worldParticles, $0, threads: HalfSteer.partThreads(steering))
         }
+        encodeFlybyWorld(encoder, steering)
     }
 }

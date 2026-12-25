@@ -177,6 +177,10 @@ extension Tune {
             "How often, and how hard, a riser or a long build draws the body out thin, tears parts of "
                 + "it on the drums and lets it snap at its end, so the pieces recoil. Z does it by "
                 + "hand; 0 for none."
+        case .flyby:
+            "How often, and how hard, an unseen heavy mass passes the body and draws its near side out "
+                + "into a long tail, which swings after it, loses some of itself to the space beyond "
+                + "and falls back. F sends one by hand; 0 for none."
         case .slam:
             "How often, and how hard, a single huge hit or the end of a stop throws the body at a "
                 + "surface that isn't drawn: it flattens, throws up an uneven crown and peels off. "

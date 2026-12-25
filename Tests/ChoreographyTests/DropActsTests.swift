@@ -14,7 +14,7 @@ extension TuningValues {
         // These maps are as loud all through, which would lift their parts (ADR 0555).
         values[.fierceParts] = 0
         // Nor does a collision or a snap answer the drop (ADR 0566).
-        (values[.collision], values[.snap]) = (0, 0)
+        (values[.collision], values[.snap], values[.flyby]) = (0, 0, 0)
         return values
     }
 }

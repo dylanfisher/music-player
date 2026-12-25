@@ -27,6 +27,9 @@ package struct LargerWorld {
         package var lean: Float = 0
         /// How closely they gather, 0 to 1: loose streams to small tight flocks.
         package var gather: Float = 0
+        /// How far they are let be in what a flyby drew out (ADR 0577), 0 to 1: they neither gather
+        /// nor part, or a tail let go would burst into a ball.
+        package var wake: Float = 0
 
         package var description: String {
             weight == 0
@@ -126,5 +129,9 @@ extension Director {
             energy: PartReading(plan: plan, position: position, live: intensity.value).energy,
             lever: base.float(.largerWorld), dt: dt)
         direction.largerWorld = largerWorld.frame
+        guard largerWorld.frame.weight > 0, impacts.wake > 0 else { return }
+        // Some of what the tail carries out stays there for a while.
+        direction.largerWorld.wake = impacts.wake
+        direction.largerWorld.share = max(largerWorld.frame.share, impacts.wake)
     }
 }

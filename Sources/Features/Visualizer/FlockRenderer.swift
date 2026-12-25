@@ -513,7 +513,7 @@ final class FlockRenderer {
 
     /// An event fired from the window's keys, noted in the director's log.
     enum HandEvent: String {
-        case shock, burst, comet, detonation, slam, collision, snap
+        case shock, burst, comet, detonation, slam, collision, snap, flyby
     }
 
     func fire(_ event: HandEvent) {
@@ -525,6 +525,7 @@ final class FlockRenderer {
         case .slam: director.impacts.fire()
         case .collision: director.impacts.fire(.collision)
         case .snap: director.impacts.fire(.snap)
+        case .flyby: director.impacts.fire(.flyby)
         }
         director.note("by hand: \(event.rawValue)")
     }

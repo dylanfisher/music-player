@@ -220,7 +220,7 @@ package struct Direction: Equatable {
     package var shapeMemory = ShapeMemoryFrame()
     /// The body thrown at an unseen surface now (ADR 0562), none at Slam 0.
     package var slam = Slam.Frame()
-    /// The collision or the snap that has the flock now (ADR 0566), none at their levers' 0.
+    /// The collision, the snap or the flyby that has the flock now (ADRs 0566, 0577), none at their levers' 0.
     package var staged = StagedImpact.Frame()
     /// Where this step's comet passes to one side of the body (ADR 0563), none for anywhere.
     package var cometAside = CometAside()
@@ -413,6 +413,7 @@ package struct Direction: Equatable {
         case .slam: slam.amount
         case .collision: staged.kind == .collision ? staged.amount : 0
         case .snap: staged.kind == .snap ? staged.amount : 0
+        case .flyby: staged.kind == .flyby ? staged.amount : 0
         case .dropActs: dropAct.amount
         case .turnHold: turnWait
         case .loudLead: loudLead

@@ -47,7 +47,7 @@ package enum Tune: String, CaseIterable {
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
         loudLead, dropRunUp, dropVerbs, momentum, swellStir, wobbleRock, shapeMemory,
-        bassNotes, catchRelease, quietRest, lineStrands, leadLine, slam, collision, snap,
+        bassNotes, catchRelease, quietRest, lineStrands, leadLine, slam, collision, snap, flyby,
         largerWorld
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
@@ -536,6 +536,7 @@ package enum Tune: String, CaseIterable {
         // riser draws it out thin until it tears (ADR 0566); 0 for none.
         case .collision: Self.number("Collision", .director, 0...1, 1)
         case .snap: Self.number("Tension and snap", .director, 0...1, 1)
+        case .flyby: Self.number("Heavy flyby", .director, 0...1, 1)
         // Whether a stop with a full return, and a swell's height by how much the music round it
         // swells (ADR 0560), is a drop where the map's sections name none; off, only the map's are.
         case .missedDrops: Self.toggle("Missed drops", .director)

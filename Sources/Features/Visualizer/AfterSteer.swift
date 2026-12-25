@@ -41,6 +41,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     /// Not a pass: the others leave alone the particles out in the larger world (ADR 0573). Code of
     /// its own, since even a branch not taken moved the others' rounding.
     static let world = AfterSteer(rawValue: 1 << 19)
+    /// The flyby's pull (ADR 0577).
+    static let flyby = AfterSteer(rawValue: 1 << 20)
 
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
@@ -52,7 +54,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.detonation, .detonateParticles), (.dropAct, .dropActParticles),
         (.bass, .bassParticles), (.lead, .leadParticles), (.slam, .slamParticles),
         (.collision, .collideParticles), (.snap, .snapParticles),
-        (.localTime, .localTimeParticles),
+        (.flyby, .flybyParticles), (.localTime, .localTimeParticles),
     ]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
@@ -182,8 +184,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterSlam [[function_constant(\(constantsIndex + 15))]];
         constant bool afterCollision [[function_constant(\(constantsIndex + 16))]];
         constant bool afterSnap [[function_constant(\(constantsIndex + 17))]];
-        constant bool afterLocalTime [[function_constant(\(constantsIndex + 18))]];
-        constant bool afterWorld [[function_constant(\(constantsIndex + 19))]];
+        constant bool afterFlyby [[function_constant(\(constantsIndex + 18))]];
+        constant bool afterLocalTime [[function_constant(\(constantsIndex + 19))]];
+        constant bool afterWorld [[function_constant(\(constantsIndex + 20))]];
         constant bool afterReadsLight = afterRifts || afterLight || afterFlash;
         constant bool afterWritesLight = afterRifts || afterLight || afterFlash;
 
@@ -295,6 +298,12 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
+        static ParticleStep flybyStep(ParticleStep at, uint identity, constant FlockUniforms &u,
+                                      constant float4 *flyby) {
+            flownPast(at.place, at.v, identity, u, flyby);
+            return at;
+        }
+
         static ParticleStep localTimeStep(ParticleStep at, float3 was, half4 held) {
             localTimed(at.place, at.v, was, held);
             return at;
@@ -302,7 +311,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
 
         // The passes after the steer that run in a frame, in their order. A swimmer takes the
         // shell's by the share of a burst it feels, the cannon's in a showing of theirs, the
-        // slam, the collision, the snap and the light. The compiler shares arithmetic between the
+        // slam, the collision, the snap, the flyby and the light. The compiler shares arithmetic between the
         // passes, so a pass's last bit hangs on which others run (ADR 0569).
         kernel void \(name)(
             device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
@@ -333,6 +342,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 [[buffer(\(CollisionShaders.index)), function_constant(afterCollision)]],
             constant float4 *snap
                 [[buffer(\(SnapShaders.index)), function_constant(afterSnap)]],
+            constant float4 *flyby
+                [[buffer(\(FlybyShaders.index)), function_constant(afterFlyby)]],
             const device half4 *kept
                 [[buffer(\(LocalTimeShaders.index)), function_constant(afterLocalTime)]],
             device uint *held [[buffer(\(FlashField.heldIndex)), function_constant(afterFlash)]],
@@ -351,7 +362,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             float4 stored = positions[id];
             float4 moving = velocities[id];
             // One out in the larger world, or leaving for it, is left alone (ADR 0573).
-            if (afterWorld && worldGoes(identity, stored.xyz, moving.xyz, u)) return;
+            // A flyby draws some out fast that no hit lights, which are the flock's until they are
+            // past the edge.
+            if (afterWorld && (afterFlyby ? worldFar(identity, stored.xyz, u)
+                                          : worldGoes(identity, stored.xyz, moving.xyz, u))) return;
             half4 light = 0.0h;
             if (afterReadsLight) light = lights[id];
             ParticleStep at = { stored.xyz, moving.xyz };
@@ -382,6 +396,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterSlam) at = slamStep(at, identity, u, slam);
             if (afterCollision) at = collisionStep(at, identity, u, collision);
             if (afterSnap) at = snapStep(at, identity, u, snap);
+            if (afterFlyby) at = flybyStep(at, identity, u, flyby);
             if (afterLocalTime) at = localTimeStep(at, previous[id].xyz, kept[id]);
             positions[id] = float4(at.place, stored.w);
             velocities[id] = float4(at.v, moving.w);
@@ -404,8 +419,7 @@ extension FlockRenderer {
     /// stack, the forms' variety, the older formations' light (ADR 0298), the flash (ADR 0460), the
     /// hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543), the
     /// bass's notes (ADR 0542), the leading line's part (ADR 0557), a slam (ADR 0562), a collision or a snap
-    /// (ADR 0566) and the
-    /// flock's own time (ADR 0547), in that order. Two or more run as
+    /// (ADR 0566), a flyby (ADR 0577) and the flock's own time (ADR 0547), in that order. Two or more run as
     /// one kernel once it is compiled, or as two where that is faster (`AfterSteer.ahead`), and one
     /// by one until then or if it failed, to the bit the same. The flash's field steps first: it
     /// reads the density alone, and steps by `whole`, the whole step's uniforms, where `steering`
@@ -471,6 +485,7 @@ extension FlockRenderer {
         if SlamShaders.runs(slamFrame) { passes.insert(.slam) }
         if stagedFrame.runs(.collision) { passes.insert(.collision) }
         if stagedFrame.runs(.snap) { passes.insert(.snap) }
+        if stagedFrame.runs(.flyby) { passes.insert(.flyby) }
         if localTime.runs(u, direction) { passes.insert(.localTime) }
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
             passes.remove(pass)
@@ -555,6 +570,11 @@ extension FlockRenderer {
             bind(
                 stagedView.lanes(stagedFrame, steering, facing: pose?.camera.facing),
                 passes.contains(.collision) ? CollisionShaders.index : SnapShaders.index)
+        }
+        if passes.contains(.flyby) {
+            bind(
+                stagedView.flybyLanes(stagedFrame, steering, facing: pose?.camera.facing),
+                FlybyShaders.index)
         }
         if passes.contains(.lead), let frame = direction?.leadPart, let pose {
             bind(
