@@ -98,8 +98,11 @@ struct DrawnWiring {
     }
 
     /// Steps `dt` with the `readings`, each -1 to 1, by `Reading`'s order, under `lever`, for
-    /// the track of `seed`; true as a new track's qualities are drawn.
-    mutating func step(_ readings: SIMD3<Float>, seed: UInt32, lever: Float, dt: Float) -> Bool {
+    /// the track of `seed`; true as a new track's qualities are drawn. One not `heard`, 0 for
+    /// 1, leaves its quality to the wanderers, which would otherwise stand still.
+    mutating func step(
+        _ readings: SIMD3<Float>, heard: SIMD3<Float> = .one, seed: UInt32, lever: Float, dt: Float
+    ) -> Bool {
         let isNew = lever > 0 && seed != self.seed
         if isNew { (self.seed, targets) = (seed, Self.drawn(seed: seed)) }
         let (ease, handover) = (
@@ -108,11 +111,11 @@ struct DrawnWiring {
         for target in Target.allCases {
             let lane = target.rawValue
             let reading = targets.firstIndex(of: target)
-            let aim = reading == nil ? 0 : lever
+            let aim = reading.map { lever * heard[$0] } ?? 0
             shares[lane] += (aim - shares[lane]) * handover
             if abs(shares[lane] - aim) < 1e-3 { shares[lane] = aim }
             // One let go keeps its place as its share eases out.
-            guard let reading else { continue }
+            guard let reading, heard[reading] > 0 else { continue }
             places[lane] += (min(max(readings[reading], -1), 1) - places[lane]) * ease
         }
         old += (1 - lever - old) * handover
@@ -195,11 +198,12 @@ extension Director {
     @inline(never) mutating func stepWiring(
         _ direction: inout Direction, isTapped: Bool, _ base: TuningValues, _ dt: Float
     ) {
-        let readings =
-            isTapped
-            ? SIMD3(2 * mids.value - 1, 2 * highs.value - 1, spaceAnswer.wetness) : .zero
+        // A track with no map, or no sure reverb, has none.
+        let heard: SIMD3<Float> =
+            isTapped ? SIMD3(1, 1, spaceAnswer.wetness == 0 ? 0 : 1) : .zero
         if wiring.step(
-            readings, seed: trackSeed, lever: min(base.float(.drawnWiring), 1), dt: dt)
+            SIMD3(2 * mids.value - 1, 2 * highs.value - 1, spaceAnswer.wetness), heard: heard,
+            seed: trackSeed, lever: min(base.float(.drawnWiring), 1), dt: dt)
         {
             note(
                 "this track's wiring: "

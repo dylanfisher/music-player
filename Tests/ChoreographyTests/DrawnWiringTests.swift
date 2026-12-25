@@ -61,6 +61,16 @@ import simd
         }
     }
 
+    /// A reading the track doesn't have holds nothing: the wanderers keep its value.
+    @Test func aReadingNotHeardHoldsNothing() {
+        var wiring = DrawnWiring()
+        for _ in 0..<1200 {
+            _ = wiring.step(.zero, heard: SIMD3(1, 1, 0), seed: 5, lever: 1, dt: 1 / 60)
+        }
+        #expect(wiring.share(wiring.target(.mids)) > 0.9)
+        #expect(wiring.share(wiring.target(.reverb)) == 0)
+    }
+
     /// At Drawn Wiring 0 the readings move nothing here, and the old wiring keeps its whole
     /// share.
     @Test func leverZeroIsTheOldWiring() {
