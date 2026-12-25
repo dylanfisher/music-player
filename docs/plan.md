@@ -3055,6 +3055,14 @@ a direction, not a rule.
   ([ADR 0576](decisions/0576-the-bass-makes-a-drop.md)), and the part after it reads as loud. Not yet
   seen live. The owner had noted the same place on 2026-12-17.
 
+**The hits had gone soft, the owner, 2026-12-24**: "it seems like the drums and impact aren't hitting as
+hard as they were earlier ... its not reactive enough now. it was looking grreat last night", and "we want
+to keep the new features, just dial them in to working better". The director asked for the same drums; the
+picture had smeared each kick over four parts of the flock (ADR 0558's amendment) and lost 21 to 40% of
+its light to the new colors (ADR 0567). Both are fixed, the drums give way by 0.4 under a chain or a slam,
+not 0.75, and the smallest comets are near the old size. Measured, not yet seen live. A performance pass
+has to hold a kick's peak against the motion round it, not only the mean speed.
+
 **Performance pass 4, paused 2026-12-24**, not to land yet, on `worktree-agent-ac6c13b989b1e9491`
 (`849eb196f`, ADR 0571 there): each frame visits half the flock and lists its lines for two. Calm music
 and the sphere gained 6 to 11% in one noisy sitting, but the p95 rose on helix and cells: time it again

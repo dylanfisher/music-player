@@ -1,7 +1,7 @@
 # 0558. Forces thirty times a second, a part of the flock at a time
 
 - **Date:** 2026-12-24
-- **Status:** accepted
+- **Status:** accepted; amended the same day, below
 
 ## Context
 
@@ -55,3 +55,11 @@ minute in, at an arrival, the flock went 37% faster and 5% narrower for a second
 last step's push gives a part up to two steps' too much or too little at a jump; an eased push hides
 it. A push that gives each step its own share belongs in `joined`. Below 1M particles nothing
 changes.
+
+## Amendment, 2026-12-24
+
+The owner, the day after: the drums and impacts "aren't hitting as hard as they were earlier". The
+director asked for the same kicks. At 120 Hz and 2M the fast particles' speed after a kick peaked 17 ms
+later and fell slower: over its trough 1.10 to 1.29 times by halves, 1.06 to 1.22 by four parts. For
+0.08 s after a kick, a snare, a comet or a burst starts, a turn is now 1/60 s (`HalfSteer.hitTurn`),
+which gives 1.09 to 1.28.

@@ -30,6 +30,12 @@ struct HalfSteer {
     var restTurns: Float = 2
     /// The steps without a strike before the turns lengthen, so a run of hits keeps them short.
     static let restSteps = 12
+    /// How long after a hit starts the turns are shorter, and how short: at `turn` a kick's push
+    /// reached the last of the flock 25 ms late and stood out less from the motion round it.
+    static let hitSeconds: Float = 0.08
+    var hitTurn: Float = 1 / 60
+    /// The seconds since a hit started.
+    private var sinceHit = Float.infinity
     /// The steps since the last strike.
     private var unstruck = 0
     /// The parts before they last grew, and the steps since, for `next`.
@@ -50,12 +56,18 @@ struct HalfSteer {
         guard !isOff, seconds > 0, particles >= Float(least) else { return 1 }
         let steady = min(seconds, before.last?.motion.x ?? seconds)
         let interval = max(tick ?? steady, steady > 1.5 * (tick ?? steady) ? steady : 0)
-        let turn = unstruck >= Self.restSteps ? turn * restTurns : turn
+        let turn =
+            sinceHit < Self.hitSeconds
+            ? min(hitTurn, turn) : unstruck >= Self.restSteps ? turn * restTurns : turn
         return min(max(Int(turn / interval + Self.slack), 1), Self.most)
     }
 
-    /// Hears whether the step to come strikes the flock.
-    mutating func hears(strike: Bool) { unstruck = strike ? 0 : unstruck + 1 }
+    /// Hears whether the step to come, of `seconds`, strikes the flock, and whether a hit starts
+    /// in it.
+    mutating func hears(strike: Bool, hit: Bool = false, seconds: Float = 0) {
+        unstruck = strike ? 0 : unstruck + 1
+        sinceHit = hit ? 0 : sinceHit + seconds
+    }
 
     /// The steer's uniforms for the next part, or nil where the flock steps whole.
     func next(_ u: FlockUniforms) -> FlockUniforms? {
@@ -140,7 +152,10 @@ extension FlockRenderer {
     /// until the kernel over a list, which the part is, is ready, and where the list's kernels
     /// weren't built.
     func part(of whole: FlockUniforms) -> FlockUniforms? {
-        if whole.motion.x > 0 { halfSteer.hears(strike: isStruck(whole)) }
+        if whole.motion.x > 0 {
+            halfSteer.hears(
+                strike: isStruck(whole), hit: startsHit, seconds: whole.motion.x)
+        }
         var joined = halfSteer.next(whole)
         if let part = joined,
             steerKernel != nil || pipelines.optional[.packFlock] == nil
@@ -152,6 +167,13 @@ extension FlockRenderer {
         }
         halfSteer.stepped(whole, inParts: joined != nil)
         return joined
+    }
+
+    /// Whether a kick, a snare or a tom, a comet or a burst starts in this step.
+    private var startsHit: Bool {
+        guard let direction else { return false }
+        return direction.kickWave > 0 || direction.snareTwist != 0 || direction.comet > 0
+            || direction.burst > 0
     }
 
     /// Whether anything sudden pushes or lights the flock in the step of `u`: a hit's own forces, a

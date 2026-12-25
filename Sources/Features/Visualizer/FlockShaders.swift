@@ -497,6 +497,7 @@ enum FlockShaders {
             }
             // Warm near, cool far, along the depth fade (ADR 0258).
             if (u.tint.y > 0.0) color = depthToned(color, far, u);
+            if (u.scheme[0].w > 0.0) color *= schemeLift(color, u);
             if (u.tint.w < 1.0 || u.layerShare.w > 0.0) color = layered(color, stored.w, u);
             // Each species takes a distinct tint while active; skipped when species are off.
             if (u.species.x > 0.0) {

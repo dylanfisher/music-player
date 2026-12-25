@@ -312,7 +312,7 @@ enum ImpactMoments {
 
 extension Director {
     /// How far the other drums' answers give way to a whole slam or a staged impact's landing.
-    static let slamHeld: Float = 0.75
+    static let slamHeld: Float = 0.4
 
     /// Whether nothing else has the flock, so that a big impact may start: no takeover,
     /// macro-event, cannon, split, barrage or drop's act holds it, no turn of a cycle is waited

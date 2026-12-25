@@ -266,7 +266,7 @@ extension Director {
         switch call.kind {
         case .comet:
             direction.comet = min(
-                direction.orchestrated.directorComet * (0.5 + 0.9 * call.size), SnareBarrage.size)
+                direction.orchestrated.directorComet * (0.8 + 0.6 * call.size), SnareBarrage.size)
             if let aside = call.aside {
                 direction.cometAside.place = aside.place
                 direction.cometAside.way = impacts.picks.wayPast(aside.place)

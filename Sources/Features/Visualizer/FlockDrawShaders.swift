@@ -802,7 +802,13 @@ extension FlockShaders {
                                       looked, u, orbs, trails, bares, reaches, trailed);
             uint slot = (index.x + index.y) % whiteSlots;
             atomic_fetch_add_explicit(&whites[slot], 1u, memory_order_relaxed);
-            if (max(light.r, max(light.g, light.b)) >= nearWhite) {
+            // A color at its whole counts by how light the eye finds it, by chance of its place: a red
+            // body counted as white took the whole picture down, its hits with it.
+            float bright = max(light.r, max(light.g, light.b));
+            float seen = dot(light, focusLuminance) / max(bright, 1e-4);
+            float counted = mix(0.35, 1.0, smoothstep(0.1, 0.75, seen));
+            float chance = fract(float(index.x) * 0.7548777 + float(index.y) * 0.5698403);
+            if (bright >= nearWhite && chance < counted) {
                 atomic_fetch_add_explicit(&whites[whiteSlots + slot], 1u, memory_order_relaxed);
             }
             if (max(light.r, max(light.g, light.b)) >= brightLight) {

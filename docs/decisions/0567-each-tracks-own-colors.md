@@ -66,3 +66,7 @@ Lever Color Schemes, default 1; at 0 the old colors, but for the compiler's roun
   `FlockShaders` into `PaletteShaders` unchanged, to stay under the file's length.
 - The flash takes its lead hue from the scheme and still keeps from green where it has a choice.
 - The lightning, the glints and the tracers' hue don't read it. With the director off it is none.
+- **The colors keep the light the old ones had** (amended 2026-12-24). A picture had 21 to 40% less
+  light than the night before. White Ceiling (ADR 0252) counts a pixel by its brightest channel, so a
+  red body counted as white and took the picture down; a saturated color now counts by how light the
+  eye finds it. A dark hue gives up to 1.6 times the light, and the shaded side keeps 0.7, not 0.45.

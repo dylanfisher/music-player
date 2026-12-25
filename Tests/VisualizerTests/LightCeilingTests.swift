@@ -160,6 +160,8 @@ import Testing
     /// steady, its exposure holds where it is instead of pumping.
     @Test func aClippedFrameComesBackUnderTheCeilingAndHolds() throws {
         let renderer = try Self.trailing(count: 300_000)
+        // White trails: a strong color counts for less (ADR 0567).
+        renderer.tuning[.saturation] = 0
         renderer.ambience.trail = 10
         let ceiling = Float(Tune.whiteCeiling.defaultValue)
         let target = try renderer.makeTarget(width: 320, height: 180)

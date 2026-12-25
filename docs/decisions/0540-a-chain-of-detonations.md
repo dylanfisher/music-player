@@ -39,7 +39,7 @@ build, whose drums were only the loudest so far. Now each hit adds heat by its s
 loudness against the whole track and how the part suits it (a build 0.35, soft music down to
 0.55), which leaks away over two beats. A hit on a hot flock may set it off, by chance, and each
 blast may set off another, so one may go alone. A fill only adds heat, and may lend its end. The budget of answers sizes each, and the other drums' answers give way by
-up to 0.75. None starts in calm music, in a build, before a drop, within two bars of a burst or a
+up to 0.75 (0.4 since 2026-12-24: the owner missed the drums' own hits). None starts in calm music, in a build, before a drop, within two bars of a burst or a
 comet, or while a takeover, a macro-event, a cannon or a split has the flock, and 3 to 16 bars pass
 between two. The flock settles for 4 s after the last. A burst ends a chain.
 

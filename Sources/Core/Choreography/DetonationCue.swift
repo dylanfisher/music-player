@@ -186,8 +186,9 @@ struct DetonationCue {
 extension Detonation {
     /// The bars after a burst or a comet with no chain, and before a drop.
     static let clearBars: Float = 2
-    /// How far the other drums' answers give way to a whole chain.
-    static let held: Float = 0.75
+    /// How far the other drums' answers give way to a whole chain: at 0.75 the drums that heated it
+    /// went missing under it.
+    static let held: Float = 0.4
 }
 
 extension Director {

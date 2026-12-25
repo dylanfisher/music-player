@@ -118,6 +118,21 @@ import simd
         #expect(abs(wide[1] / wide[0] - 1) < 0.05 && abs(fast[1] / fast[0] - 1) < 0.08)
     }
 
+    /// A hit is felt by the whole flock sooner: the turns are short from the step it starts for a few
+    /// steps, then as before.
+    @Test func aHitShortensTheTurns() {
+        var flock = HalfSteer()
+        flock.tick = 1.0 / 120
+        func parts(hit: Bool) -> Int {
+            flock.hears(strike: true, hit: hit, seconds: 1.0 / 120)
+            return flock.parts(particles: 2_000_000, seconds: 1.0 / 120)
+        }
+        #expect(parts(hit: false) == 4)
+        #expect(parts(hit: true) == 2)
+        let after = (0..<30).map { _ in parts(hit: false) }
+        #expect(after.prefix(6).allSatisfy { $0 == 2 } && after.last == 4, "\(after)")
+    }
+
     /// Fails if the parts don't follow the display's rate, or a small flock or a slow display
     /// steps in parts.
     @Test func thePartsFollowTheDisplay() throws {

@@ -42,7 +42,7 @@ extension FlockRenderer {
     private static let schemeSwing: Float = 0.3
     /// The light a body's shaded side keeps: blue and orange tell the sides apart by hue alone, two
     /// tones of a scheme may be close.
-    private static let schemeShade: Float = 0.45
+    private static let schemeShade: Float = 0.7
 
     /// Steps the scheme's colors a frame of `dt` and gives the orbs theirs. The hue band and the
     /// chord turn the scheme as they turn the palettes' own hue.

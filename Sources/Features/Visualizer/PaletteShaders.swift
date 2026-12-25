@@ -144,6 +144,14 @@ enum PaletteShaders {
             return mix(toned, mix(color, end, min(0.6 * abs(cool), 1.0)), u.scheme[0].w);
         }
 
+        // How much more light a scheme's color gives, the darker the eye finds its hue: a red or a
+        // blue has under a third of a yellow's light, and in one the hits barely showed.
+        static float schemeLift(float3 color, constant FlockUniforms &u) {
+            float bright = max(color.r, max(color.g, color.b));
+            float seen = dot(color, float3(0.2289746, 0.6917385, 0.0792869)) / max(bright, 1e-4);
+            return mix(1.0, clamp(sqrt(0.6 / max(seen, 1e-3)), 1.0, 1.6), u.scheme[0].w);
+        }
+
         // The white a particle is washed to: a scheme's lit tone, paler, for the heat's and the loud
         // parts' share, and white for the calm haze's.
         static float3 washWhite(float calm, float heat, constant FlockUniforms &u) {

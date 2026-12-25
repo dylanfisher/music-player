@@ -36,7 +36,7 @@ Each has a chance, its loudness sizes it, and 45 to 120 s pass between two impac
 **One impact at a time** (`Impacts`). None starts within two bars of a burst or a comet, during a
 chain, a drop's act, a takeover, a macro-event, a cannon, a split or a barrage, in a build, in calm
 music, near a drop, or within 4 s of the last. A phrase's comet is dropped during one, as during a
-chain; a burst or a takeover lets it go. The other drums' answers give way by up to 0.75. The camera
+chain; a burst or a takeover lets it go. The other drums' answers give way by up to 0.4, from 0.75. The camera
 doesn't answer.
 
 The lever is Slam, default 1; L throws one by hand. At 0 no pass runs.
