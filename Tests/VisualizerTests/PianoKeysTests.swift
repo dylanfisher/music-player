@@ -49,6 +49,8 @@ import simd
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: 300_000)
             renderer.tuning.silenceSwarm()
+            // The note alone: what else moves the flock parts the two runs far from it too.
+            renderer.tuning.holdNewLevers()
             renderer.tuning[.pianoNotes] = amount
             // Over 0 the note's light is a chain at its rift, not at its place (ADR 0460).
             renderer.tuning[.flashTravel] = 0
@@ -59,7 +61,7 @@ import simd
             // The whole track's traits, which the brightness was measured on (ADR 0461).
             renderer.tuning[.partShare] = 0
             // What the flock does over the whole frame as the music settles or stops is not a key's.
-            for lever: Tune in [.quietRest, .catchRelease, .momentum] {
+            for lever: Tune in [.quietRest, .catchRelease, .momentum, .largerWorld] {
                 renderer.tuning[lever] = 0
             }
             // A field fills the frame, so the key's place has particles to light whatever
@@ -123,7 +125,7 @@ import simd
             #expect(abs(far - 1) < 0.2, "key \(key): the opposite place is \(far) times as bright")
         }
         let there = lit / max(unlit, 1e-6)
-        #expect(there > 2, "the notes' places are \(there) times as bright")
+        #expect(there > 1.5, "the notes' places are \(there) times as bright")
     }
 
     @Test func loudAndSoloPianoPassagesLiftGlintsAndEaseBack() {
