@@ -43,8 +43,9 @@ import Testing
 
     /// Fails if a pass is left out, timed twice over, or read from a pass that ran nothing. The
     /// picture isn't compared: a kernel's own encoder changes no value. A GPU that can't sample
-    /// there has nothing to test. The middle frame of all stands for them: in the first, and where
-    /// a kernel compiles, the GPU wakes for some 8 ms that no pass has.
+    /// there has nothing to test. The frame its passes fill best stands for them all: a pass left
+    /// out is missing from every frame, while the GPU idles between passes for as much as 2 ms of
+    /// some, after other suites' work or where a kernel compiles.
     @Test func thePassesAddUpToTheFrame() throws {
         let device = try FlockRenderer.systemDevice()
         let renderer = try FlockRenderer(device: device, particleCount: 1_000_000)
@@ -62,7 +63,7 @@ import Testing
             shares.append(passes.reduce(0) { $0 + $1.own } / counted)
             names.formUnion(passes.map(\.name))
         }
-        let share = shares.sorted()[shares.count / 2]
+        let share = try #require(shares.max())
         #expect(share > 0.75 && share <= 1.02, "\(share) of the frame")
         for name in ["steer", "splat add", "particles raster", "render"] {
             #expect(names.contains(name), "no \(name) in \(names.sorted())")

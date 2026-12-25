@@ -33,6 +33,8 @@ import simd
         (made.tuning[.swellStir], made.tuning[.wobbleRock]) = (0, 0)
         // The drums' floor starts a throw before a test's own, which a running throw ignores.
         made.tuning[.drumPresence] = 0
+        // It turns the body's own headings, which the hits here are measured along (ADR 0585).
+        made.tuning[.sharedDrift] = 0
         return made
     }
 
