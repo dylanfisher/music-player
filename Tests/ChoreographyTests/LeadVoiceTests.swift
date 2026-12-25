@@ -637,9 +637,9 @@ import Testing
             (Self.wandering, [0.51866144, 0.08421589, 0.25427258, 560.08466, 915.57086, 48463.35]),
         ]
         // Recorded before Answer Budget slowed the hue in quiet music (`QuietBuild`), and before
-        // values drifted together (ADR 0585).
+        // values drifted together (ADR 0585) and tracks drew their wiring (ADR 0587).
         var base = TuningValues.trackOnly
-        (base[.answerBudget], base[.sharedDrift]) = (0, 0)
+        (base[.answerBudget], base[.sharedDrift], base[.drawnWiring]) = (0, 0, 0)
         for (source, recorded) in cases {
             var director = Director(seed: 3)
             var shaping = AudioShaping()

@@ -180,6 +180,8 @@ package struct Direction: Equatable {
     var swell: Float = 0
     /// Space Answer's share now (ADR 0471), -1 dry to 1 wet, 0 for none.
     var space: Float = 0
+    /// How far a reading has what it moves from its middle (`DrawnWiring`), 0 to 1.
+    var wiring: Float = 0
     /// Crash Answer's share now (ADR 0471), the crash's or the cymbal swell's, the larger.
     var crash: Float = 0
     /// Moment Answer's share now (ADR 0473), its largest answer to the map's moments.
@@ -395,6 +397,7 @@ package struct Direction: Equatable {
         case .acidRise: answers.y
         case .swellAnswer: swell
         case .spaceAnswer: abs(space)
+        case .drawnWiring: wiring
         case .crashAnswer: crash
         case .momentAnswer: moment
         case .rhythmAnswer: rhythm

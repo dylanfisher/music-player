@@ -138,9 +138,10 @@ extension Director {
         spaceAnswer.step(
             plan?.map.deep, at: position, lever: base.float(.spaceAnswer),
             barSeconds: Float(Director.barBeats) * clock.beatSeconds, dt: dt)
-        spaceAnswer.apply(to: &direction)
+        spaceAnswer.apply(to: &direction, share: wiring.old)
         stepGrit(&direction, at: position, base, dt)
         arcAnswer.apply(to: &direction, noise: 1 - gritAnswer.lead)
+        stepWiring(&direction, isTapped: features.isTapped, base, dt)
         let cymbal = position.flatMap { at in plan?.map.sounds?.score(SoundLabels.cymbal, at: at) }
         // A crash is judged `judgeSeconds` after it strikes.
         let struck = position.map { $0 - Double(CymbalReading.judgeSeconds) }

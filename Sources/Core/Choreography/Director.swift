@@ -129,14 +129,13 @@ package struct Director {
     var bodyWhen = BodyWhen(), crashAnswer = CrashAnswer(), momentAnswer = MomentAnswer()
     var style = EvolvingStyle(), synthSwell = SwellAnswer(), spaceAnswer = SpaceAnswer()
     /// The mids and highs, eased.
-    private(set) var mids = Eased(0)
-    private(set) var highs = Eased(0)
+    private(set) var mids = Eased(0), highs = Eased(0)
     /// The character mixed with the part's (`part`, ADR 0461) as it shapes the kick, the shocks
     /// and the strobe, eased, so it doesn't jump; and a build, eased back after its drop.
     package private(set) var shown = TrackCharacter.Traits.neutral
     var part = PartTraits(), pulseAnswer = PulseAnswer(), acidRise = AcidRise()
     package private(set) var build = Eased(0)
-    var lastPhrase: PhraseEvent?
+    var lastPhrase: PhraseEvent?, wiring = DrawnWiring()
     private var driftSeconds: Float = 0
     private var driftRate: Float = 1
     private(set) var seconds: Float = 0
@@ -784,7 +783,7 @@ package struct Director {
             &direction, features: features, at: planning ? position : nil, fade: fade, dt: dt)
         func w(_ index: Int) -> Float {
             (sin(rates[index] * driftSeconds + phases[index]) + 0.5
-                * sin(rates2[index] * driftSeconds + phases2[index])) / 1.5
+                * sin(rates2[index] * driftSeconds + phases2[index])) / 1.5 * wiring.free(index)
         }
         func octaves(_ index: Int, _ reach: Float) -> Float { exp2(depth * reach * w(index)) }
         // A second wanderer from each, a quarter turn on.
@@ -852,11 +851,12 @@ package struct Director {
         // The mids make the stirring finer, the highs the streaks longer.
         direction.flowScale = clamped(
             .flowScale,
-            base.float(.flowScale) * octaves(6, 0.6) * exp2(0.8 * (mids.value - 0.5) * fade))
+            base.float(.flowScale) * octaves(6, 0.6)
+                * exp2(0.8 * wiring.old * (mids.value - 0.5) * fade))
         direction.streakFrames = clamped(
             .streakFrames,
             base.float(.streakFrames) * octaves(7, 0.7) * exp2(dynamic(.dynamicStreak))
-                * exp2(0.6 * (highs.value - 0.5) * fade)
+                * exp2(0.6 * (highs.value - 0.5) * fade * wiring.old)
                 * exp2(DynamicContrast.surgeStreakStops * contrastFrame.surge))
         direction.cameraDistance = clamped(
             .cameraDistance,

@@ -184,6 +184,9 @@ package struct Ambience {
     static let elevationDriftShare: Float = 0.35
 
     package private(set) var frame = Frame()
+    /// The share of the slow trails' length left to its wanderer, the rest a reading's
+    /// (`DrawnWiring`).
+    var trailWander: Float = 1
     /// How far a composition holds dark round the body (`Ikebana`), 0 to 1: the lit share asked
     /// of the frame gives way by it, so the push that keeps it lets go.
     var emptied: Float = 0
@@ -379,7 +382,8 @@ package struct Ambience {
             base.float(.slowTrailLight) * trailRamp * exp2(0.5 * w(.trail)) * graded.weight
         frame.trailShare = base.float(.slowTrails) * (0.6 + 0.4 * w(.trailShare)) * graded.share
         frame.trailSeconds =
-            base.float(.slowTrailSeconds) * exp2(0.7 * w(.trailSeconds)) * graded.seconds
+            base.float(.slowTrailSeconds) * exp2(0.7 * w(.trailSeconds) * trailWander)
+            * graded.seconds
         frame.trailSpread = base.float(.slowTrailSpread) * (1 + 0.75 * w(.trailSpread))
         frame.darkShare = base.float(.darkTrails) * (0.6 + 0.4 * w(.darkShare)) * graded.dark
         frame.trailEndScale = graded.endSpeed

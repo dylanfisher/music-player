@@ -41,7 +41,7 @@ package enum Tune: String, CaseIterable {
     case burstIntensity, entranceRise, cometIntensity
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
     case slowBody, accentLift, partShare, pulseAnswer, acidRise, swellAnswer, spaceAnswer,
-        crashAnswer, momentAnswer, rhythmAnswer, turnAnswer, tomClapAnswer, arcAnswer,
+        drawnWiring, crashAnswer, momentAnswer, rhythmAnswer, turnAnswer, tomClapAnswer, arcAnswer,
         entranceAnswer, answerBudget, edgeHold, drumVerbs, swimmerShowings, breakIntensity,
         escapeStrands, edgePatches, tracerShowings, snareBarrage, praisedLeanings, echoAnswer,
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
@@ -497,6 +497,10 @@ package enum Tune: String, CaseIterable {
         // How much the part's reverb lengthens or shortens the trails (ADR 0471); 0 leaves
         // them alone.
         case .spaceAnswer: Self.number("Space answer", .director, 0...1, 1)
+        // How far what the mids, the highs and the reverb move is drawn per track (ADR 0587);
+        // 0 has the mids on the stirring, the highs on the streaks and the reverb on the
+        // trails, as before.
+        case .drawnWiring: Self.number("Drawn wiring", .director, 0...1, 1)
         // How much a crash lights and lets out the flock and a cymbal swell lifts the hats'
         // sparkle (ADR 0471); 0 leaves them unanswered.
         case .crashAnswer: Self.number("Crash answer", .director, 0...1, 1)

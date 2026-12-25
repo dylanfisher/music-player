@@ -152,6 +152,7 @@ extension TuningValues {
             .replacing(", formVariety: 0.0", with: "")
             .replacing(", swell: 0.0", with: "")
             .replacing(", space: 0.0", with: "")
+            .replacing(", wiring: 0.0", with: "")
             .replacing(", crash: 0.0", with: "")
             .replacing(", moment: 0.0", with: "")
             .replacing(", rhythm: 0.0", with: "")
@@ -256,6 +257,8 @@ extension TuningValues {
         base[.largerWorld] = 0
         // Nor values that drift together (ADR 0585).
         base[.sharedDrift] = 0
+        // Nor what the readings move drawn per track (ADR 0587).
+        base[.drawnWiring] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0

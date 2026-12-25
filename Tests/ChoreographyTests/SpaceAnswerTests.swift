@@ -19,7 +19,8 @@ import Testing
     /// The director's frames over 16 s of `map` at Space Answer `lever`.
     static func frames(_ map: SongMap, lever: Double) -> [DirectorTests.Frame] {
         var base = TuningValues()
-        base[.spaceAnswer] = lever
+        // The old wiring alone: a track may draw another thing for its room (ADR 0587).
+        (base[.spaceAnswer], base[.drawnWiring]) = (lever, 0)
         return DirectorTests.run(
             seconds: 16, base: base, director: Director(seed: 5), map: map,
             source: DirectorTests.hard)

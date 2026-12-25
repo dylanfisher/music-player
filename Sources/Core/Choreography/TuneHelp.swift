@@ -291,8 +291,9 @@ extension Tune {
             "How intense the music must be for the director to send a comet."
         case .dynamicSpread, .dynamicSpeed, .dynamicDistance, .dynamicStreak, .dynamicShocks,
             .calmSlowing, .slowBody, .accentLift, .partShare, .pulseAnswer, .acidRise,
-            .swellAnswer, .spaceAnswer, .crashAnswer, .momentAnswer, .rhythmAnswer, .turnAnswer,
-            .tomClapAnswer, .arcAnswer, .entranceAnswer, .answerBudget, .edgeHold, .drumVerbs,
+            .swellAnswer, .spaceAnswer, .drawnWiring, .crashAnswer, .momentAnswer, .rhythmAnswer,
+            .turnAnswer, .tomClapAnswer, .arcAnswer, .entranceAnswer, .answerBudget, .edgeHold,
+            .drumVerbs,
             .swimmerShowings, .breakIntensity, .escapeStrands, .edgePatches, .litShare, .focusHold,
             .ambientWind, .tracerShowings, .snareBarrage, .praisedLeanings, .echoAnswer,
             .cellSplit, .gritAnswer, .cannon, .hardForms, .formClarity, .hazeLayers,
