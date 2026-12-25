@@ -73,4 +73,40 @@ import Testing
             }
         }
     }
+
+    /// The style moves four genes or more the same ways for three phrases, only ones that may
+    /// drift together; at 0 it has no heading and lays its genome at its plain weight.
+    @Test func theStyleKeepsADirection() throws {
+        let start = LookGenes.of(TuningValues(), look: .start)
+        func run(drift: Double, calm: Double = 0) -> [(genes: LookGenes, heading: StyleHeading?)] {
+            var style = EvolvingStyle()
+            return (0..<5).map { phrase in
+                let music = EvolvingStyle.Music(
+                    energy: 0.7, sharpness: 0.5, kind: .main, barSeconds: 2, calm: calm,
+                    drift: drift)
+                style.phrase(start: start, music: music, seconds: Float(phrase) * 8, seed: 5)
+                return (style.to!, style.heading)
+            }
+        }
+        let headed = run(drift: 1)
+        let heading = try #require(headed[1].heading)
+        #expect(StyleHeading.size.contains(heading.genes.count))
+        #expect(heading.genes.isSubset(of: SharedDrift.tunes))
+        #expect(headed[2].heading?.ways == heading.ways && headed[3].heading?.ways == heading.ways)
+        let moved = heading.ways.count { tune, rate in
+            (headed[3].genes[tune] - headed[0].genes[tune]) * rate > 0
+        }
+        #expect(moved >= StyleHeading.size.lowerBound - 1, "\(moved) of \(heading.ways.count)")
+        for tune in SharedDrift.quick where heading.genes.contains(tune) {
+            let calm = heading.moved(start, step: 0.1, calm: 1, floor: 0)
+            #expect(calm[tune] <= start[tune])
+        }
+
+        let alone = run(drift: 0)
+        #expect(alone.allSatisfy { $0.heading == nil })
+        for (before, after) in zip(alone, alone.dropFirst()) {
+            #expect(Tune.styleGenes.count { before.genes[$0] != after.genes[$0] } <= 1)
+        }
+        #expect(StyleHeading.weight(0.37, drift: 0) == 0.37)
+    }
 }

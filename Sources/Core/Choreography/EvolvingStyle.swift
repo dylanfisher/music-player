@@ -2,9 +2,10 @@ import Analysis
 
 /// A style that evolves instead of choosing (plan item 25, slice 1, ADR 0452). The director
 /// keeps a genome, the look's number genes (`Tune.genes` but the axes), and on each phrase's
-/// downbeat draws `mutations` candidates from it, each moving one gene by a small step, and
-/// takes the one furthest from where the genome has lately been and nearest the sharpness the
-/// music asks for; it eases there over `easeBars`. Evolving Style lays the genome over the
+/// downbeat moves several of them on along a direction it keeps for some phrases
+/// (`StyleHeading`). Then it draws `mutations` candidates, each moving one other gene by a
+/// small step, and takes the one furthest from where the genome has lately been and nearest the
+/// sharpness the music asks for; it eases there over `easeBars`. Evolving Style lays the genome over the
 /// panel's numbers, that share of the way, as the base the director moves its values around
 /// (rule 7). The relays carry the formations (`ShapeRelay`) and the camera and orbs
 /// (`CameraOrbsRelay`).
@@ -65,6 +66,10 @@ struct EvolvingStyle {
     private(set) var opened: [Int: LookGenes] = [:]
     /// The phrases in a row the genome has been further than `homeRadius` from every home.
     private(set) var away = 0
+    /// The direction several genes move in together (ADR 0585), and its own random; nil before
+    /// the first phrase that takes one, and at Shared Drift 0.
+    private(set) var heading: StyleHeading?
+    private var headings = SeededRandom(seed: 0)
     /// The formations' relay (ADR 0454).
     var relay = ShapeRelay()
     /// The camera's and the orbs' relay (ADR 0456), which `relay.isOn` turns off with it.
@@ -88,6 +93,9 @@ struct EvolvingStyle {
         /// The plan's section and the earlier one it returns to, nil without a map.
         var section: Int? = nil
         var root: Int? = nil
+        /// How calm the music is, 0 to 1, and Shared Drift.
+        var calm: Double = 0
+        var drift: Double = 0
     }
 
     /// The genome on screen at the director's `seconds`, nil before the first phrase.
@@ -109,6 +117,7 @@ struct EvolvingStyle {
             self.seed = seed
             random = SeededRandom(seed: seed)
             (opened, lastSection) = ([:], nil)
+            (headings, heading) = (SeededRandom(seed: seed ^ 0x2F6B_90E3), nil)
         }
         let now = shown(at: seconds) ?? start
         let entered = music.section.flatMap { $0 == lastSection ? nil : music.root ?? $0 }
@@ -123,47 +132,78 @@ struct EvolvingStyle {
             return
         }
         if music.root != nil, let entered, let earlier = opened[entered] {
+            heading = nil
             take(earlier, from: now, at: seconds, music: music)
             return
         }
         let drop = music.kind == .drop && lastKind != .drop
+        if music.drift <= 0 { heading = nil }
+        let headed = head(from: now, homes: homes, music: music)
         guard
             let next = Self.mutation(
-                of: now, recent: recent, away: &away, homes: homes,
+                of: headed ?? now, recent: recent, away: &away, homes: homes,
                 floor: Self.floor(sharpness: music.sharpness),
                 aim: Self.aim(sharpness: music.sharpness, kind: music.kind),
-                step: Self.stepSize(energy: music.energy), drop: drop, random: &random)
+                step: Self.stepSize(energy: music.energy), drop: drop,
+                without: heading?.genes ?? [], random: &random) ?? headed
         else { return }
         take(next, from: now, at: seconds, music: music)
+    }
+
+    /// `now` moved a phrase along the heading, a new one drawn where the last has run out; nil
+    /// at Shared Drift 0.
+    private mutating func head(
+        from now: LookGenes, homes: [LookGenes], music: Music
+    ) -> LookGenes? {
+        guard music.drift > 0 else { return nil }
+        let floor = Self.floor(sharpness: music.sharpness)
+        let step = Self.stepSize(energy: music.energy) * min(music.drift, 1)
+        if heading.map({ $0.phrases <= 0 }) ?? true {
+            heading = StyleHeading.drawn(
+                from: now, recent: recent, homes: homes, pull: Self.pull(away, homes), floor: floor,
+                aim: Self.aim(sharpness: music.sharpness, kind: music.kind), step: step,
+                calm: music.calm, random: &headings)
+        }
+        heading?.phrases -= 1
+        return heading?.moved(now, step: step, calm: music.calm, floor: floor)
     }
 
     /// The mutation taken from `now`: `mutations` candidates drawn from `random`, each moving
     /// one gene by `step` of its band (`drop`: `dropGenes` genes by `dropStep`), with one more
     /// toward the nearest of `homes` once `away` (counted here) says the genome has been
-    /// away from them all; the pick of them by `pick`, nil when none is taken.
+    /// away from them all; the pick of them by `pick`, nil when none is taken. The genes in
+    /// `without` stay as they are: a heading moves them.
     static func mutation(
         of now: LookGenes, recent: [LookGenes], away: inout Int, homes: [LookGenes],
-        floor: Double, aim: Double, step: Double, drop: Bool, random: inout SeededRandom
+        floor: Double, aim: Double, step: Double, drop: Bool, without: Set<Tune> = [],
+        random: inout SeededRandom
     ) -> LookGenes? {
         if !homes.isEmpty {
             away = homes.contains { distance(now, $0) <= homeRadius } ? 0 : away + 1
         }
-        let pull = homes.isEmpty ? 0 : homeWeight * min(Double(away) / homePhrases, 1)
+        let pull = pull(away, homes)
+        let numbers =
+            without.isEmpty ? Tune.styleGenes : Tune.styleGenes.filter { !without.contains($0) }
         var candidates: [LookGenes] = []
         for _ in 0..<mutations {
             candidates.append(
                 drop
-                    ? mutated(now, genes: dropGenes, step: dropStep, &random)
-                    : mutated(now, genes: 1, step: step, &random))
+                    ? mutated(now, genes: dropGenes, of: numbers, step: dropStep, &random)
+                    : mutated(now, genes: 1, of: numbers, step: step, &random))
         }
         // Pulled, one more candidate steps toward the nearest home: four random moves rarely
         // touch the few genes that are off it, so a score alone pulls weakly.
         if pull > 0, let home = homes.min(by: { distance(now, $0) < distance(now, $1) }) {
-            candidates.append(homeward(now, home, step: step))
+            candidates.append(homeward(now, home, step: step, of: numbers))
         }
         return pick(
             candidates, current: now, recent: recent, floor: floor, aim: aim, homes: homes,
             pull: pull)
+    }
+
+    /// How strongly the nearest of `homes` pulls after `away` phrases away from them all.
+    static func pull(_ away: Int, _ homes: [LookGenes]) -> Double {
+        homes.isEmpty ? 0 : homeWeight * min(Double(away) / homePhrases, 1)
     }
 
     /// Eases from `now` to `next` over `easeBars`, starting at `seconds`, and remembers it.
@@ -222,10 +262,11 @@ struct EvolvingStyle {
         return best?.genes
     }
 
-    /// `genes` with the number gene furthest from `home`, as a share of its band, moved
+    /// `genes` with the one of `numbers` furthest from `home`, as a share of its band, moved
     /// `step` of its band toward it, or onto it where it is nearer than that.
-    static func homeward(_ genes: LookGenes, _ home: LookGenes, step: Double) -> LookGenes {
-        let numbers = Tune.styleGenes
+    static func homeward(
+        _ genes: LookGenes, _ home: LookGenes, step: Double, of numbers: [Tune]
+    ) -> LookGenes {
         let gap = { (tune: Tune) in abs(place(home[tune], of: tune) - place(genes[tune], of: tune))
         }
         guard let tune = numbers.max(by: { gap($0) < gap($1) }), gap(tune) > 0 else { return genes }
@@ -257,11 +298,12 @@ struct EvolvingStyle {
         return (value - band.lowerBound) / (band.upperBound - band.lowerBound)
     }
 
-    /// `genes` with `count` number genes, each drawn once, moved by `step` of its band.
+    /// `genes` with `count` of `numbers`, each drawn once, moved by `step` of its band.
     private static func mutated(
-        _ genes: LookGenes, genes count: Int, step: Double, _ random: inout SeededRandom
+        _ genes: LookGenes, genes count: Int, of numbers: [Tune], step: Double,
+        _ random: inout SeededRandom
     ) -> LookGenes {
-        var pool = Tune.styleGenes
+        var pool = numbers
         var next = genes
         for _ in 0..<count {
             let tune = pool.remove(at: min(Int(random.next() * Float(pool.count)), pool.count - 1))
@@ -291,6 +333,7 @@ extension Director {
                 hardness: shown.hardness, calm: shown.calm,
                 onsets: intensity.onsetRate * clock.beatSeconds),
             kind: kind, barSeconds: Float(Director.barBeats) * clock.beatSeconds)
+        (music.calm, music.drift) = (Double(shown.calm), Double(base.float(.sharedDrift)))
         if let section, let plan, plan.roots.indices.contains(section) {
             (music.section, music.root) = (section, plan.roots[section])
         }
@@ -314,11 +357,14 @@ extension Director {
         return Self.laid(genome, over: base, weight: weight)
     }
 
-    /// `base` with each number gene moved `weight` of the way to `genome`'s.
+    /// `base` with each number gene moved `weight` of the way to `genome`'s, those that move
+    /// together further with Shared Drift (`StyleHeading.weight`).
     static func laid(_ genome: LookGenes, over base: TuningValues, weight: Double) -> TuningValues {
         var values = base
+        let together = StyleHeading.weight(weight, drift: base[.sharedDrift])
         for tune in Tune.styleGenes {
-            values[tune] = base[tune] + weight * (genome[tune] - base[tune])
+            let share = SharedDrift.tunes.contains(tune) ? together : weight
+            values[tune] = base[tune] + share * (genome[tune] - base[tune])
         }
         return values
     }

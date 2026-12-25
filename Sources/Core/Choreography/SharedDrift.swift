@@ -8,7 +8,7 @@ import Foundation
 /// few each track. The ranges, the easing and the leads' holds stay the orchestrator's. No
 /// combination is named or listed. At Shared Drift 0 each value keeps its own clock alone.
 struct SharedDrift {
-    /// The values that may move together, here and in the evolving style: what
+    /// The values that may move together, here and in the evolving style (`StyleHeading`): what
     /// shapes the body and its flow. A value not listed keeps to its own clock: a hit's or an
     /// event's size, speed and odds, how crowded the flock settles, the light, the white, the
     /// streaks and the trails, since those together could dim a kick against the picture
