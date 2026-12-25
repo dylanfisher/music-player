@@ -39,7 +39,9 @@ final class TuningRow: NSStackView {
         switch tune.kind {
         case .number(let range, _, _):
             let slider = LiveSlider(
-                value: tune.defaultValue, minValue: range.lowerBound, maxValue: range.upperBound,
+                value: Self.place(tune.defaultValue, of: tune),
+                minValue: Self.place(range.lowerBound, of: tune),
+                maxValue: Self.place(range.upperBound, of: tune),
                 target: nil, action: nil)
             slider.controlSize = .small
             slider.isContinuous = true
@@ -48,7 +50,8 @@ final class TuningRow: NSStackView {
             slider.setContentHuggingPriority(.init(1), for: .horizontal)
             target.on(slider) { [model, weak slider] in
                 guard let slider else { return }
-                model.set(tune, slider.doubleValue)
+                let place = slider.doubleValue
+                model.set(tune, tune.isLogarithmic ? exp2(place) : place)
             }
             let field = NSTextField()
             field.font = .monospacedDigitSystemFont(
@@ -123,6 +126,11 @@ final class TuningRow: NSStackView {
         label.toolTip = tune.label + "\n\n" + tune.help
     }
 
+    /// Where `value` sits on `tune`'s slider.
+    private static func place(_ value: Double, of tune: Tune) -> Double {
+        tune.isLogarithmic ? log2(value) : value
+    }
+
     private var resetTitle: String { "Reset to \(TuningValues.text(tune.defaultValue, of: tune))" }
 
     /// A view that takes the room a pop-up or a checkbox leaves, so the buttons stay at the end.
@@ -171,7 +179,7 @@ final class TuningRow: NSStackView {
 
     /// The director's value for this row now, or nil to hide the marker and the text.
     func showLive(_ value: TuningPanelModel.Live?) {
-        slider?.live = value?.value
+        slider?.live = value.map { Self.place($0.value, of: tune) }
         live.stringValue = value?.text ?? ""
     }
 
@@ -182,7 +190,7 @@ final class TuningRow: NSStackView {
         label.stringValue = (row.isChanged ? "• " : "") + row.label
         label.textColor = row.isChanged ? .controlAccentColor : .labelColor
         reset.isEnabled = row.isChanged
-        slider?.doubleValue = row.value
+        slider?.doubleValue = Self.place(row.value, of: tune)
         // A field being typed in keeps what's typed.
         if let field, field.currentEditor() == nil { field.stringValue = row.text }
         popUp?.selectItem(at: Int(row.value))

@@ -12,6 +12,9 @@ package struct AudioShaping {
     /// The features frozen ones hold.
     private var held: LiveFeatures?
     private var patternSeconds = 0.0
+    /// What the tones mode plays.
+    package var tone = ToneSettings()
+    private var tones: ToneSource?
     private var smoothed: LiveFeatures?
     /// The last features heard, each value finite.
     private var finite = LiveFeatures.untapped
@@ -32,6 +35,7 @@ package struct AudioShaping {
             held = nil
             smoothed = nil
             patternSeconds = 0
+            tones = mode == .tones ? ToneSource() : nil
         }
         let source: LiveFeatures
         switch mode {
@@ -44,6 +48,7 @@ package struct AudioShaping {
         case .pattern:
             patternSeconds += dt
             source = TestPattern.at(patternSeconds)
+        case .tones: source = tones!.advance(dt, tone)
         }
         guard smoothingSeconds > 0, let before = smoothed else {
             smoothed = source

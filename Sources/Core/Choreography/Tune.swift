@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 
 /// Every value that shapes the flock's motion or picture, and the switches that each isolate
@@ -10,7 +11,7 @@ package enum Tune: String, CaseIterable {
     case timestep, streaks, softLimits, sceneCap, upscale, trails, orbForces, orbDrawing
     case cameraOrbit, halving
     // Audio.
-    case audio, audioSmoothing
+    case audio, audioSmoothing, toneTune, toneHz, toneLevel, toneRate
     // The flock.
     case alignment, cohesion, separation, crowdDensity, flowStrength, flowSpeed, flowScale
     case centerPull, boundPull, topSpeed, lowestSpeed, headroom, speedKnee, forceScale, levelPace,
@@ -134,6 +135,10 @@ package enum Tune: String, CaseIterable {
         }
     }
 
+    /// Whether its slider moves by equal ratios, as pitch is heard. Its resolution is then 1,
+    /// fine enough at the low end, where a thousandth of the range is not.
+    package var isLogarithmic: Bool { self == .toneHz }
+
     /// The value it starts at, as `TuningValues` stores it.
     package var defaultValue: Double {
         switch kind {
@@ -155,6 +160,7 @@ package enum Tune: String, CaseIterable {
     /// The finest change a number takes, about a thousandth of its range, so the text that
     /// carries it and the slider that sets it agree on the value; 1 for a choice or switch.
     var resolution: Double {
+        if isLogarithmic { return 1 }
         guard case .number(let range, _, _) = kind else { return 1 }
         let span = range.upperBound - range.lowerBound
         return pow(10, floor(log10(span / 1000)))
@@ -204,6 +210,13 @@ package enum Tune: String, CaseIterable {
         case .audio: Self.choice("Audio", .audio, AudioMode.live)
         // A level that changes every frame would change the flock's top speed every frame.
         case .audioSmoothing: Self.number("Smoothing", .audio, 0...1, 0, "s")
+        // The tone generator, heard while Audio is Tones (`ToneSource`).
+        case .toneTune: Self.choice("Tone tune", .audio, ToneTune.hold)
+        case .toneHz:
+            Self.number(
+                "Tone frequency", .audio, LiveAnalyzer.lowestHz...LiveAnalyzer.highestHz, 440, "Hz")
+        case .toneLevel: Self.number("Tone level", .audio, -60...0, -12, "dB")
+        case .toneRate: Self.number("Tone notes", .audio, 0...8, 2, "a second")
 
         // The density, in particles per cell over the mean of a full sphere, the flock
         // settles at: above it separation pushes out, below it cohesion pulls in.
@@ -921,6 +934,8 @@ package enum AudioMode: String, TuneChoice {
     case none
     /// `TestPattern`, a 120 BPM beat in phrases with a breakdown and a drop.
     case pattern
+    /// `ToneSource`, one sine at a time.
+    case tones
 
     package var label: String {
         switch self {
@@ -928,6 +943,7 @@ package enum AudioMode: String, TuneChoice {
         case .frozen: "Frozen"
         case .none: "No audio"
         case .pattern: "Test pattern"
+        case .tones: "Tones"
         }
     }
 }

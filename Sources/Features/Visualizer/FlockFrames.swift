@@ -335,7 +335,9 @@ final class FlockFrames: RenderBody {
         let heard = CACurrentMediaTime()
         let live = audio.features(now: now)
         cpu.analysis = CACurrentMediaTime() - heard
-        renderer.songPosition = position.position(at: now)
+        let source = tuning.choice(.audio, as: AudioMode.self)
+        // The tones aren't the track: its map and its pauses would direct the picture over them.
+        renderer.songPosition = source == .tones ? nil : position.position(at: now)
         // Paused with no step asked for, the frame is drawn again with a step of zero, so the
         // panel's changes and a resize still show.
         let dt =
@@ -360,8 +362,9 @@ final class FlockFrames: RenderBody {
         }
         renderer.splatThinning = model.scale.splatThinning
         model.drawNote = renderer.drawNote
+        shaping.tone = ToneSettings(tuning)
         features = shaping.features(
-            live: live, mode: tuning.choice(.audio, as: AudioMode.self),
+            live: live, mode: source,
             smoothingSeconds: tuning[.audioSmoothing], dt: Double(dt))
         _ = follow.step(toward: headroom, seconds: lastFrameAt.map { now - $0 } ?? 0)
         renderer.views.mostHeadroom = others.mostHeadroom(besides: shownHeadroom)

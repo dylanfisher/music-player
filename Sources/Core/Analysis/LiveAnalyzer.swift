@@ -90,9 +90,9 @@ public struct LiveFeatures: Sendable, Equatable {
 package final class LiveAnalyzer {
     static let points = 1024
     static let hopSamples = 256
-    static let bandCount = 16
-    static let lowestHz = 30.0
-    static let highestHz = 16_000.0
+    package static let bandCount = 16
+    package static let lowestHz = 30.0
+    package static let highestHz = 16_000.0
     /// The band groups the onsets come from: low, mid and high.
     static let groups = [0..<5, 5..<11, 11..<16]
     /// Where the bands' and level's dB scale starts; 0 dB, a full-scale sine, is 1.

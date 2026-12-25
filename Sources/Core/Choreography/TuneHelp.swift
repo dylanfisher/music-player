@@ -37,10 +37,21 @@ extension Tune {
                 + "the default, the count chosen is always the count drawn."
         case .audio:
             "Where the music the flock follows comes from: what's playing, held still, none, "
-                + "or a 120 BPM test pattern with breakdowns and drops."
+                + "a 120 BPM test pattern with breakdowns and drops, or the silent tone generator."
         case .audioSmoothing:
             "How long the level and bands take to follow the music. Higher is calmer; 0, the "
                 + "default, follows every change."
+        case .toneTune:
+            "What the tone generator does with its one frequency while Audio is Tones: hold it, "
+                + "step through the 16 bands, sweep, or play a melody over it."
+        case .toneHz:
+            "The frequency the generator holds, or the melody's root. The band steps and the "
+                + "sweep don't use it."
+        case .toneLevel:
+            "How loud the tone is; 0 is full scale."
+        case .toneRate:
+            "How many notes are struck a second. At 0 the tone sounds with no gaps, and the "
+                + "steps and the melody move once a second."
         case .alignment:
             "How strongly each particle turns to move with its neighbors. Higher makes long "
                 + "parallel ribbons."
