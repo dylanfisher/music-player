@@ -461,8 +461,10 @@ struct FlockUniforms {
     /// their places kept, z the least of it a ring's strand feels, w unused; and each group's steps a second now.
     var strandWalk: StrandWalk = (.zero, .zero, .zero, .zero, .zero)
     /// Swimmers in music (ADR 0497, `SwimmerMusic`): x the share of the body's flow and
-    /// circulation the swimmers take, y the share of the drums' pushes; zw unused. All 0 for
+    /// circulation the swimmers take, y the share of the drums' pushes. All 0 for
     /// none, which leaves the swimmers' step as ADR 0464's.
+    /// z is the whole flock's: the share of the push of the kick's waves and the shocks that a
+    /// strike gave already (`HitStrike`). w unused.
     var swimMusic = SIMD4<Float>.zero
     /// Rift punches (ADR 0499, `RiftPunchShaders.uniforms`): x the lever, which drops the
     /// piano's glint and punch pushes from the steer, y the tearing noise's cells per unit, z

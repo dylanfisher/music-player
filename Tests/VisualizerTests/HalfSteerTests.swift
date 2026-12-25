@@ -52,7 +52,8 @@ import simd
         var flock = HalfSteer()
         (flock.least, flock.tick) = (1, 1.0 / 120)
         for (index, step) in steps.enumerated() {
-            let part = try #require(flock.next(step))
+            let next = flock.next(step)
+            let part = try #require(next)
             flock.stepped(step, inParts: true)
             let turn = Int(part.dense.w) % HalfSteer.laneParts
             #expect(turn == index % 4 && HalfSteer.share(part) == 0.25)
@@ -64,6 +65,37 @@ import simd
             #expect(abs(given[turn] - whole) < 1e-4 * whole, "\(given) of \(whole)")
             #expect(abs(kicked[turn] - 2 * whole) < 1e-4 * whole)
         }
+    }
+
+    /// Fails if a kick's strikes and the turns after them give a part less or more of a push than
+    /// the turns alone, or a part waits longer for it than with turns half as long.
+    @Test func strikesAndTurnsTogetherGiveTheWholePush() throws {
+        let made = try Self.flock()
+        try Self.step(made, 0..<1)
+        var u = try #require(made.lastStep)
+        (u.motion.x, u.kick.x) = (1.0 / 120, 1)
+        var flock = HalfSteer()
+        (flock.least, flock.tick) = (1, 1.0 / 120)
+        let pushes =
+            [Float](repeating: 0, count: 8) + [9, 20, 6, 3] + [Float](repeating: 0, count: 12)
+        var given = [Float](repeating: 0, count: 4)
+        var heard = [Int](repeating: 99, count: 4)
+        for (index, push) in pushes.enumerated() {
+            u.kickThrow.x = push
+            flock.hears(strike: true, hit: index == 8, plain: true, seconds: 1.0 / 120)
+            let next = flock.next(u)
+            let struck = flock.strike?.strike
+            for part in [next, struck].compactMap({ $0 }) {
+                #expect(Int(part.dense.w) / HalfSteer.laneParts == 4)
+                let turn = Int(part.dense.w) % HalfSteer.laneParts
+                given[turn] += part.kickThrow.x * part.motion.x
+                if part.kickThrow.x > 0 { heard[turn] = min(heard[turn], index - 8) }
+            }
+            flock.stepped(u, inParts: true)
+        }
+        let whole = pushes.reduce(0, +) / 120
+        #expect(given.allSatisfy { abs($0 - whole) < 1e-4 * whole }, "\(given) of \(whole)")
+        #expect(heard.max() == 1, "\(heard)")
     }
 
     /// Fails if a particle stands still for a step, or takes its forces every step or never.
@@ -120,10 +152,12 @@ import simd
 
     /// How far a kick stands out from the motion round it: the fast particles' speed at its peak, in
     /// the 40 ms after it starts, over their speed 70 ms after, the mean of eight kicks.
-    static func punch(inParts: Bool) throws -> Float {
+    static func punch(inParts: Bool, strikes: Bool = true) throws -> Float {
         let made = try flock(inParts: inParts)
+        made.halfSteer.strikes = strikes
         var (kicks, frame, since) = ([Float](), 0, Int.max / 2)
         var peak: Float = 0
+        var struck = 0
         while kicks.count < 8, frame < 2400 {
             var live = DirectorTests.hard(Double(frame) / 120)
             let beat = 120 * 60.0 / 138
@@ -135,6 +169,7 @@ import simd
             made.encodeStep(features: live, dt: 1.0 / 120, on: commands)
             commands.commit()
             commands.waitUntilCompleted()
+            if made.halfSteer.strike != nil { struck += 1 }
             since += 1
             if frame > 360, since > 12, made.direction?.kickWave ?? 0 > 0.2 {
                 (since, peak) = (0, 0)
@@ -148,16 +183,20 @@ import simd
             frame += 1
         }
         try #require(kicks.count == 8, "\(kicks.count) kicks")
+        #expect((struck >= 40) == (inParts && strikes), "\(struck) strikes")
         return kicks.reduce(0, +) / 8
     }
 
     /// Fails if stepping the flock in parts smears a kick, as it did before a hit shortened the
-    /// turns: the owner found the drums soft while the flock's mean pace was as before.
+    /// turns: the owner found the drums soft while the flock's mean pace was as before. Also if the
+    /// strikes between turns (`HitStrike`) don't run, or make it stand out less than short turns do.
     @Test func aKickStandsOutInPartsAsItDoesWhole() async throws {
         try await FlockPipelines.accentsBuilt()
         let (whole, parts) = (try Self.punch(inParts: false), try Self.punch(inParts: true))
-        print("a kick's peak over its trough: \(whole) whole, \(parts) in parts")
+        let short = try Self.punch(inParts: true, strikes: false)
+        print("a kick's peak over its trough: \(whole) whole, \(parts) in parts, \(short) short")
         #expect(whole > 1.02)
+        #expect(parts - 1 > 0.8 * (short - 1))
         // 0.88 of it now, 0.61 with a hit's turns as long as the others.
         #expect(parts - 1 > 0.75 * (whole - 1))
     }

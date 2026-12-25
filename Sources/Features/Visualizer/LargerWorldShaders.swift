@@ -341,7 +341,7 @@ final class LargerWorldGrid {
             float hit = 0.0;
             float glow;
             float3 pushed = 0.5 * waveAt(p, u, glow).xyz;
-            pushed += 0.6 * shockPush(p, identity, shocks, hit);
+            pushed += 0.6 * (1.0 - u.swimMusic.z) * shockPush(p, identity, shocks, hit);
             a += called ? 0.3 * pushed : pushed;
             if (called) {
                 float3 to = spacePlace(identity, world) - p;

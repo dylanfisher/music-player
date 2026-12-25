@@ -2993,6 +2993,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
        a display could stay dark for 6 s in calm music, and for 3.3 s before this pass; the pull
        toward one that stays empty now builds (ADR 0538). Hard
        music from seed 42 still leaves one dark for 10 s; to be fixed by itself.
+    16. Built, 2026-12-25 (ADR 0586): after a kick, each part takes the hit's pushes alone between
+       its turns, where the whole steer ran twice as often, and the swimmers read the orbs and
+       their shapes from textures. At 2M and 120 Hz, mean / p95: hard 4.4 / 6.3 to 4.0 / 4.6,
+       sphere 4.6 / 6.2 to 4.3 / 5.2, helix 4.7 / 6.3 to 4.2 / 4.7, lightning 4.6 / 6.5 to
+       4.1 / 4.8, calm the same. Left: listing the lines, 0.53, and drawing them, 0.4 to 0.5; the
+       particles' light, 0.36 of the 0.86 the swimmers' kernel takes over 77% of the flock.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

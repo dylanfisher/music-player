@@ -825,7 +825,7 @@ enum FlockShaders {
             }
             // A hat jolts a scattered share and lights it (ADR 0326).
             float sparkled = hatShare(identity, place.y, u);
-            acceleration += edge * shockPush(p, identity, shocks, hit);
+            acceleration += edge * (1.0 - u.swimMusic.z) * shockPush(p, identity, shocks, hit);
             #pragma clang loop unroll(disable)
             for (uint index = 0; index < cometCount; index++) {
                 Comet comet = comets[index];

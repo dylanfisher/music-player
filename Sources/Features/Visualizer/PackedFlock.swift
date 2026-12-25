@@ -134,6 +134,7 @@ extension FlockRenderer {
     /// The body's step on the steer's encoder, its buffers bound; when any swim, after the list.
     func encodeBodyStep(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         splat.finite.encode(encoder)
+        encodeStrike(encoder, steering)
         encodePacked(encoder, steering)
         encodeWorld(encoder, steering)
         encodeLocalTime(encoder, steering)

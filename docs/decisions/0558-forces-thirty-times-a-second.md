@@ -63,3 +63,4 @@ director asked for the same kicks. At 120 Hz and 2M the fast particles' speed af
 later and fell slower: over its trough 1.10 to 1.29 times by halves, 1.06 to 1.22 by four parts. For
 0.08 s after a kick, a snare, a comet or a burst starts, a turn is now 1/60 s (`HalfSteer.hitTurn`),
 which gives 1.09 to 1.28.
+Since ADR 0586 most kicks and snares leave the turns as they are and push each part between them.

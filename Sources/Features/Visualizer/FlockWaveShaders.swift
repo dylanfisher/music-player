@@ -52,6 +52,7 @@ enum FlockWaveShaders {
                 push.w += carried * bump;
                 glow = max(glow, shape.z * risen * max((1.0 - 2.0 * across * across) * bump, 0.0));
             }
+            push.xyz *= 1.0 - u.swimMusic.z;
             return push;
         }
 

@@ -78,7 +78,8 @@ enum SwimmerFeel {
                 out.across = float3(xs.a - xn.a, ys.a - yn.a, zs.a - zn.a);
             }
             if (u.swimFeel.x > 0.0 || u.swimMusic.y > 0.0) {
-                out.shock = shockPush(p, identity, shocks, out.shocked);
+                out.shock = (1.0 - u.swimMusic.z)
+                    * shockPush(p, identity, shocks, out.shocked);
                 if (u.release.x > 0.0) out.released = releaseThrow(p, identity, u);
                 if (hitPlaced(u)) out.place = slowAt(at, cellHit, u).xy;
                 // The snare passes through as through the body, unless it throws the swimmers
