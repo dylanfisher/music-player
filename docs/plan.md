@@ -2847,8 +2847,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
 21. **An unmapped track's first seconds** (item 14 C): a sketch from the first 30 s and
     windows spread over the rest, and a prior from the tags and the album's and artist's
     stored maps, so a track that arrives unmapped doesn't listen in for 9 s. The map made
-    ahead is done (ADR 0420). Value unproven: measure how often a track arrives unmapped
-    first.
+    ahead is done (ADR 0420). **Measured 2026-12-25 and left out:** a track is seldom unmapped
+    now. Of the 112 track changes in the owner's frame log, 63 show the map taken in the same
+    dump, all but three within 0.13 s and the last after 1.8 s; the other 49 dumps end within
+    about two seconds, so they can't say. 696 maps are stored.
 22. **Performance** (items 1, 19; the owner, 2026-12-10: "no optimization is too small if it
     gets us better overall FPS"). The goal is 120 fps at 120 Hz, full screen, HDR, on the
     primary Mac. Judge every change on the 95th-percentile frame, the worst frame and the
