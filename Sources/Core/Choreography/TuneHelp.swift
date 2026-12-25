@@ -611,6 +611,11 @@ extension Tune {
         case .schemeHue:
             "Where on the color wheel the held scheme's main color sits. Does nothing while "
                 + "Scheme Held is 0."
+        case .inheritedColor:
+            "Each particle keeps one of the scheme's colors and takes on its neighbors', so regions "
+                + "of color grow, meet and move with the flock, and a hit, a note or an orb brings in "
+                + "another. Each part draws how fast and from what, and some draw none. "
+                + "0 leaves every color to the palettes."
         case .leadVoice:
             "How far the picture follows the one part of the music that leads each of its "
                 + "channels: the base hue (the piano's notes, the melody's, the key or the "

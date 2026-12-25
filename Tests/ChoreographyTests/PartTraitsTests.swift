@@ -135,7 +135,8 @@ extension TuningValues {
     /// (ADR 0460), the echoes (ADR 0506), the grit (ADR 0512), the bound along the tunnel's
     /// walls (ADR 0513), the hard view of the tunnel and its framing (ADR 0531), the composition
     /// (ADR 0523), the cannon with its framing (ADR 0511), the track's own colors (ADR 0567), the
-    /// camera's rare moves (ADR 0583) and a freeze and the streaks of a change of speed (ADR 0589)
+    /// camera's rare moves (ADR 0583), a freeze and the streaks of a change of speed (ADR 0589)
+    /// and the colors the particles hand on (ADR 0588)
     /// left out while they are 0, so a run with them off spells what it did before they were
     /// added. The columns' pillars
     /// and the rings' hoops, deleted (ADR 0353, 0354), are spelled as before too: the names
@@ -183,6 +184,7 @@ extension TuningValues {
                 ", coolHue: \(Colorist.coolHue), warmHue: \(Colorist.warmHue),", with: ","
             )
             .replacing(", scheme: nil, schemeShare: 0.0,", with: ",")
+            .replacing(", pigments: no pigments,", with: ",")
             .replacing(", bassNotes: no bass notes,", with: ",")
             .replacing(", catching: no catch, resting: no rest,", with: ",")
             .replacing(", lineStrands: no line, leadPart: no lead,", with: ",")
@@ -260,6 +262,8 @@ extension TuningValues {
         base[.sharedDrift] = 0
         // Nor what the readings move drawn per track (ADR 0587).
         base[.drawnWiring] = 0
+        // Nor colors the particles hand on (ADR 0588).
+        base[.inheritedColor] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0

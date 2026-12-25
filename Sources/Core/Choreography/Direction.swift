@@ -106,6 +106,8 @@ package struct Direction: Equatable {
     /// The track's colors, nil for none, and how far they take the palettes' (ADR 0567).
     package var scheme: ColorScheme?
     package var schemeShare: Float = 0
+    /// How the particles hand its colors on (ADR 0588).
+    package var pigments = Pigments.Frame.none
     /// A piano's struck notes as glints (ADR 0253): four of x and y, -1 to 1 across and up
     /// the frame, and light, 0 for none, then 0.
     package var glints = SIMD16<Float>.zero
@@ -394,6 +396,7 @@ package struct Direction: Equatable {
         case .localOrder: localOrder
         case .populations: kept(populations.share, in: tune)
         case .flashTravel: kept(flash.level, in: tune)
+        case .inheritedColor: pigments.amount
         case .swimmersJoin: kept(swimmers.join, in: tune)
         case .swimmerMusic: kept(swimmers.music, in: tune)
         case .boundOutline: kept(body.outline.amount, in: tune)

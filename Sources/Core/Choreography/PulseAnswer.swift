@@ -167,6 +167,7 @@ extension Director {
         stepLargerWorld(&direction, at: position, base, dt)
         stepRiftPunches(&direction, base, dt)
         stepNoteChain(&direction, base, dt)
+        stepPigments(&direction, at: position, base, dt)
         stepSnareBarrage(&direction, features, at: position, base, dt)
         stepBudget(&direction, at: position, base, dt)
         stepDrumVerbs(&direction, dt)

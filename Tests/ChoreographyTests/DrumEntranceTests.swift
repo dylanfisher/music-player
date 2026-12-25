@@ -200,6 +200,8 @@ import Testing
         base[.sharedDrift] = 0
         // Nor what the readings move drawn per track (ADR 0587).
         base[.drawnWiring] = 0
+        // Nor colors the particles hand on (ADR 0588).
+        base[.inheritedColor] = 0
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {
