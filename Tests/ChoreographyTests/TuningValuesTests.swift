@@ -28,6 +28,32 @@ import Testing
         for tune in Tune.allCases { #expect(values[tune] == tune.defaultValue) }
     }
 
+    /// A frame reads hundreds of values: a choice's made its options anew each time, text and all,
+    /// and took many times a switch's.
+    @Test func aChoiceIsReadAsFastAsASwitch() {
+        let values = TuningValues()
+        var sum = 0.0
+        func fastest(_ tune: Tune) -> Duration {
+            (0..<20).map { _ in
+                ContinuousClock().measure {
+                    for _ in 0..<500 { sum += values[tune] }
+                }
+            }.min()!
+        }
+        #expect(fastest(.upscale) < fastest(.trails) * 3)
+        #expect(sum.isFinite)
+    }
+
+    /// Setting a value it already has leaves two sets the same, and one set away and back is a
+    /// fresh one again.
+    @Test func aValueSetBackIsNoChange() {
+        var values = TuningValues()
+        values[.alignment] = Tune.alignment.range.upperBound
+        #expect(values != TuningValues())
+        values[.alignment] = Tune.alignment.defaultValue
+        #expect(values == TuningValues())
+    }
+
     @Test func valuesAreClampedAndSnapped() {
         var values = TuningValues()
         values[.alignment] = 1000

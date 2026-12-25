@@ -476,15 +476,24 @@ package struct Direction: Equatable {
 
 /// The panel's values with a frame's direction over them, nil with the director off.
 package struct DirectedTuning: TuningReading {
-    package var base: TuningValues
-    package var direction: Direction?
+    package let base: TuningValues
+    /// The direction, held apart: it takes kilobytes, which every call this is passed to copied.
+    private let directed: Directed?
+    package var direction: Direction? { directed?.direction }
+
+    private final class Directed: Sendable {
+        let direction: Direction
+        init(_ direction: Direction) { self.direction = direction }
+    }
 
     package init(base: TuningValues, direction: Direction?) {
         self.base = base
-        self.direction = direction
+        directed = direction.map(Directed.init)
     }
 
-    package func float(_ tune: Tune) -> Float { direction?.value(of: tune) ?? base.float(tune) }
+    package func float(_ tune: Tune) -> Float {
+        directed?.direction.value(of: tune) ?? base.float(tune)
+    }
 }
 
 extension Direction {

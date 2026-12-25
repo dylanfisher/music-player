@@ -140,30 +140,54 @@ package enum Tune: String, CaseIterable {
     package var isLogarithmic: Bool { self == .toneHz }
 
     /// The value it starts at, as `TuningValues` stores it.
-    package var defaultValue: Double {
-        switch kind {
-        case .number(_, let value, _): value
-        case .choice(_, let index): Double(index)
-        case .toggle(let on): on ? 1 : 0
-        }
-    }
+    package var defaultValue: Double { Self.numbers[place].defaultValue }
 
     /// The lowest and highest values it takes.
-    package var range: ClosedRange<Double> {
-        switch kind {
-        case .number(let range, _, _): range
-        case .choice(let options, _): 0...Double(options.count - 1)
-        case .toggle: 0...1
-        }
-    }
+    package var range: ClosedRange<Double> { Self.numbers[place].range }
 
     /// The finest change a number takes, about a thousandth of its range, so the text that
     /// carries it and the slider that sets it agree on the value; 1 for a choice or switch.
-    var resolution: Double {
-        if isLogarithmic { return 1 }
-        guard case .number(let range, _, _) = kind else { return 1 }
-        let span = range.upperBound - range.lowerBound
-        return pow(10, floor(log10(span / 1000)))
+    var resolution: Double { Self.numbers[place].resolution }
+
+    /// Its place in `specs` and `numbers`: the two bytes that tell the cases apart, as a number
+    /// under the count of them (`placed` checks). With 256 cases or fewer they would be one byte,
+    /// and this would trap. One call, since a debug build pays for each.
+    var place: Int { Int(unsafeBitCast(self, to: UInt16.self)) }
+
+    /// Every parameter, each at its place.
+    static let placed: [Tune] = {
+        let placed = allCases.sorted { $0.place < $1.place }
+        precondition(
+            placed.indices.allSatisfy { placed[$0].place == $0 }, "the places have gaps")
+        return placed
+    }()
+
+    /// By its place: a frame looks up hundreds, and the identifier's text hashes slowly (ADR 0581).
+    package func hash(into hasher: inout Hasher) { hasher.combine(place) }
+
+    /// What a frame reads hundreds of times, made once: a choice's spec allocates its options.
+    private static let specs = placed.map(\.made)
+    private static let numbers = placed.map {
+        Numbers(specs[$0.place], isLogarithmic: $0.isLogarithmic)
+    }
+
+    /// A spec's figures.
+    private struct Numbers {
+        var defaultValue: Double
+        var range: ClosedRange<Double>
+        var resolution = 1.0
+
+        init(_ spec: Spec, isLogarithmic: Bool) {
+            switch spec.kind {
+            case .number(let range, let value, _):
+                (defaultValue, self.range) = (value, range)
+                let span = range.upperBound - range.lowerBound
+                resolution = isLogarithmic ? 1 : pow(10, floor(log10(span / 1000)))
+            case .choice(let options, let index):
+                (defaultValue, range) = (Double(index), 0...Double(options.count - 1))
+            case .toggle(let on): (defaultValue, range) = (on ? 1 : 0, 0...1)
+            }
+        }
     }
 
     private static let framesUnit = "× frame"
@@ -194,7 +218,9 @@ package enum Tune: String, CaseIterable {
         Spec(label: label, group: group, kind: .toggle(default: on))
     }
 
-    private var spec: Spec {
+    private var spec: Spec { Self.specs[place] }
+
+    private var made: Spec {
         switch self {
         case .timestep: Self.choice("Timestep", .diagnostics, TimestepMode.smoothed)
         case .streaks: Self.choice("Streaks", .diagnostics, StreakMode.joined)
@@ -874,109 +900,4 @@ package enum Tune: String, CaseIterable {
         case .denseLight: Self.number("Dense light", .scene, 0...1, 1)
         }
     }
-}
-
-/// A choice parameter's options, as an enum whose raw values are the identifiers the text uses.
-package protocol TuneChoice: RawRepresentable<String>, CaseIterable, Equatable
-where AllCases == [Self] {
-    var label: String { get }
-}
-
-/// How far each frame steps the flock (ADR 0245).
-package enum TimestepMode: String, TuneChoice {
-    /// The time between the draw callbacks, which jitter by a millisecond or more.
-    case measured
-    /// The screen's frame interval, times the frames the interval spans when some are dropped.
-    case fixed
-    /// The measured interval, averaged.
-    case smoothed
-
-    package var label: String {
-        switch self {
-        case .measured: "Measured"
-        case .fixed: "Fixed to frames"
-        case .smoothed: "Smoothed"
-        }
-    }
-}
-
-/// How each particle is drawn.
-package enum StreakMode: String, TuneChoice {
-    /// A line back along its velocity, one pixel wide.
-    case lines
-    /// A line back to where it was last frame, so consecutive streaks meet.
-    case joined
-    /// A soft, anti-aliased capsule from where it was to where it is.
-    case sprites
-
-    package var label: String {
-        switch self {
-        case .lines: "Lines along velocity"
-        case .joined: "Lines from last position"
-        case .sprites: "Soft sprites"
-        }
-    }
-
-    /// What the shaders read.
-    package var index: Float { Float(Self.allCases.firstIndex(of: self)!) }
-}
-
-package enum UpscaleFilter: String, TuneChoice {
-    case linear, nearest
-    package var label: String { rawValue.capitalized }
-}
-
-/// Where the features the flock follows come from.
-package enum AudioMode: String, TuneChoice {
-    case live
-    /// Held at the values they had when frozen.
-    case frozen
-    /// Nothing tapped.
-    case none
-    /// `TestPattern`, a 120 BPM beat in phrases with a breakdown and a drop.
-    case pattern
-    /// `ToneSource`, one sine at a time.
-    case tones
-
-    package var label: String {
-        switch self {
-        case .live: "Live"
-        case .frozen: "Frozen"
-        case .none: "No audio"
-        case .pattern: "Test pattern"
-        case .tones: "Tones"
-        }
-    }
-}
-
-/// How many beats a phrase of the director's runs.
-enum PhraseLength: String, TuneChoice {
-    case beats8 = "8"
-    case beats16 = "16"
-    case beats32 = "32"
-
-    var label: String { "\(rawValue) beats" }
-    var beats: Int { Int(rawValue)! }
-}
-
-/// How many particles to draw: the device's tier, or a fixed count.
-enum ParticleChoice: String, TuneChoice {
-    case tier
-    case k50 = "50000"
-    case k150 = "150000"
-    case k300 = "300000"
-    case k500 = "500000"
-    case m1 = "1000000"
-    case m2 = "2000000"
-    case m3 = "3000000"
-    case m4 = "4000000"
-    case m5 = "5000000"
-
-    var label: String {
-        guard let count else { return "Device tier" }
-        return count.formatted()
-    }
-
-    /// The count, or nil for the device's tier.
-    var count: Int? { Int(rawValue) }
 }

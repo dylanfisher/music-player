@@ -166,13 +166,14 @@ package struct LookGenes: Equatable, Sendable {
     /// between the two, `a`'s exactly at 0 and `b`'s at 1; each axis, which doesn't mix by
     /// number, the nearer one's, `a`'s under half.
     static func between(_ a: LookGenes, _ b: LookGenes, share: Double) -> LookGenes {
-        var values: [Tune: Double] = [:]
+        // From `a`, which has every gene: each frame makes one, and `init` checks them all.
+        var mixed = a
         for tune in Tune.genes {
-            values[tune] =
+            mixed.values[tune] =
                 Tune.lookAxes.contains(tune)
                 ? (share < 0.5 ? a[tune] : b[tune]) : a[tune] * (1 - share) + b[tune] * share
         }
-        return LookGenes(values: values)
+        return mixed
     }
 
     /// Each gene's value as the tuning text writes it, by its identifier.

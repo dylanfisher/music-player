@@ -1,19 +1,21 @@
 import Foundation
 
-/// The current value of every `Tune` parameter (ADR 0245). It holds only the values that
-/// differ from their defaults, so a fresh one is the defaults, and every value it takes is
-/// clamped to its range and rounded to its resolution.
+/// The current value of every `Tune` parameter (ADR 0245). A fresh one is the
+/// defaults, and every value it takes is clamped to its range and rounded to its resolution.
 package struct TuningValues: Equatable {
-    private var changed: [Tune: Double] = [:]
+    /// Each parameter's, by its place.
+    private var values = Self.defaults
+    private static let defaults = Tune.placed.map(\.defaultValue)
 
     package init() {}
 
     package subscript(tune: Tune) -> Double {
-        get { changed[tune] ?? tune.defaultValue }
+        get { values[tune.place] }
         set {
             precondition(newValue.isFinite, "\(tune.rawValue) set to \(newValue)")
             let value = Self.snapped(newValue, for: tune)
-            changed[tune] = value == tune.defaultValue ? nil : value
+            // Setting a value it has copies nothing.
+            if values[tune.place] != value { values[tune.place] = value }
         }
     }
 
@@ -38,7 +40,7 @@ package struct TuningValues: Equatable {
     }
 
     /// The parameters that differ from their defaults, in the registry's order.
-    package var changes: [Tune] { Tune.allCases.filter { changed[$0] != nil } }
+    package var changes: [Tune] { Tune.allCases.filter { self[$0] != $0.defaultValue } }
 
     /// `value` in `tune`'s range, at its resolution.
     static func snapped(_ value: Double, for tune: Tune) -> Double {

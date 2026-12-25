@@ -614,6 +614,13 @@ import Testing
         #expect(on.float(.cohesion) == base.float(.cohesion))
     }
 
+    /// It is passed to every part of a frame's uniforms: with the direction in it, each call
+    /// copied 4 KB.
+    @Test func theDirectedValuesArePassedWithoutTheDirection() {
+        #expect(MemoryLayout<Direction>.size > 1000)
+        #expect(MemoryLayout<DirectedTuning>.size <= 16)
+    }
+
     /// A breakdown with a single bass hit every 3.1 s: each hit ends it as a drop, but a burst
     /// comes at most once in 32 beats, 16 s at 120, and the others are only a shock.
     @Test func singleBassHitsInABreakdownBurstAtMostOnceIn32Beats() {
