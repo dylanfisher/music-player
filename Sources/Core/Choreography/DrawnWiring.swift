@@ -57,6 +57,8 @@ struct DrawnWiring {
     static let mostLines: Float = 0.15
     /// How much less the turn moves on calm music (rule 6).
     static let calmed: Float = 0.5
+    /// How hard music is, 0 to 1, from which a reading raises the turn no more.
+    static let hardest: Float = 0.6
     /// The seconds a quality follows its reading over, and changes hands over at a new track.
     static let easeSeconds: Float = 0.8
     static let handoverSeconds: Float = 4
@@ -148,11 +150,15 @@ struct DrawnWiring {
         direction.ambience.trailSeconds = scaled(
             direction.ambience.trailSeconds, trails, .slowTrailSeconds)
         direction.trailSpeed = scaled(direction.trailSpeed, trails, .trailSpeed)
-        let turn = (1 - Self.calmed * min(max(calm, 0), 1)) * place(.turn)
+        let turned = (1 - Self.calmed * min(max(calm, 0), 1)) * place(.turn)
+        // Harder music only turns slower than its own, and keeps its drag: a faster flock took up to
+        // a third off a kick's rise in speed.
+        let soft = 1 - min(max(hard, 0) / Self.hardest, 1)
+        let turn = turned > 0 ? turned * soft : turned
         direction.orbSpin = scaled(direction.orbSpin, Self.turnOctaves * turn, .orbSpin)
         // Density Drag, which the orchestrator wanders, is held at the middle of what that takes
         // it over on this music, and let go from there.
-        let held = share(.turn) * open * (1 - min(max(cells, 0), 1))
+        let held = share(.turn) * open * (1 - min(max(cells, 0), 1)) * soft
         guard held > 0, base.float(.densityDrag) > 0 else { return }
         let middle = Self.kept(
             base.float(.densityDrag) * Self.drag.middle(calm: calm, hard: hard), in: .densityDrag)

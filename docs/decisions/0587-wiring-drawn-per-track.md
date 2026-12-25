@@ -35,7 +35,8 @@ At 0 the old wiring stands, to the bit.
   still have their moment, as before.
 - **A reading rises toward more light, not less**, but on the stirring, where a finer one is a little
   darker, so it keeps the old reach. No target is a hit's size, the exposure or the hue.
-- **Calm music turns half as far** (rule 6).
+- **Calm music turns half as far** (rule 6), **and hard music never turns faster**: the raise fades to
+  none by a hardness of 0.6, and Density Drag stays with its wanderer there.
 
 ## Alternatives considered
 
@@ -53,8 +54,10 @@ At 0 the old wiring stands, to the bit.
 
 ## Consequences
 
-On four seeds of generated hard music the kick's rise in light stayed within 1.2% of the old and the
-mean light rose 2 to 8%; the flock was up to 38% faster where the highs, high throughout, had the turn.
+With the turn free on hard music the flock was up to 38% faster and a kick's rise in speed fell by up
+to a third. Limited as above, on the two worst of four seeds of generated hard music, the flock's speed
+is within 2% of the old and the rise 5% and 13% under it (two runs each), where a seed whose motion
+values hardly change differs by 13%. The mean light is 3 to 5% higher.
 The slow trails and the stirring still show little: they stay because the old wiring is one of the
 draws. On a form that holds the flock the turn hardly shows. More readings wait for more values that
 show.
