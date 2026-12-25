@@ -105,6 +105,8 @@ a test that failed without it too. For a branch that lands on a phase branch:
 - **It waits for** its static checks, the suites of what it changed, and a look at its strips.
 - **It doesn't wait for** the full visualizer run or the speed check. Both run on the landed branch in
   the background; what they find is fixed by a commit of its own, or the landing is reverted.
+  A `--filter` run takes the `*Alone` suites along with the rest, and they fail there, so skip them
+  and run them after: `--filter '^VisualizerTests\.' --skip 'Alone/'`, then `--filter 'Alone/'`.
 - **One failure, one question first:** does it fail on the landing branch too? Run that suite there,
   alone, before looking for a cause. If it does, note it in the plan, land, and fix it by itself.
 - **A slow row is timed again before anyone looks into it.** `perf-lane ratchet` does so itself.
