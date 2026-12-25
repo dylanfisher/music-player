@@ -13,6 +13,8 @@ import simd
         let fps = halves ? 120.0 : 60
         let made = try DetonationWiringTests.flock(lever: 0, halves ? .halves : .whole)
         made.tuning[.dropActs] = 0
+        // The track's own turn and stirring move how far the flock reaches by a hundredth.
+        made.tuning[.drawnWiring] = 0
         var frame = DropActs.Frame()
         (frame.amount, frame.before, frame.seed) = (1, 1, 11)
         if let act { frame.act = act }
