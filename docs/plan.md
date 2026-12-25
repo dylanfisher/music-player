@@ -1840,8 +1840,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      nothing. The drums' floor (4w) may cure it; look again with it on before raising the pushes.
 4aa. **Parts that act on each other** (the owner, 2026-12-23, asked what would push the emergent
    ideas and make new combinations; of five proposals: "can we do 2, 3, 4, 5. add 1 as a maybe for
-   later"). A was tried and dropped, the rest is queued; the order
-   is in entry 22. The numbers and slices are proposals.
+   later"). A and D were tried and dropped, the rest is queued;
+   the order is in entry 22. The numbers and slices are proposals.
    - **Why**, read from the code and 182 snapshots (moments the owner chose, not a sample):
      - `ParameterOrchestrator` moves 89 values, each on its own clock, so several are seldom at an
        extreme together. From the 10th to the 90th percentile, the middle one of the 23 look
@@ -1905,6 +1905,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
         before a drop's gathering and in a stop.
      - Look out for: more push than light, since the owner finds constant flashing too much. The
        waves are off in calm music today; slow ones there are a second question.
+     - **Tried 2026-12-25 and not landed** (`spike/lasting-waves`): waves last, but can't be seen.
+       With only a shorter rest or a slower front, the rule keeps going as single cells blinking, a
+       speckle. Barkley's excitable medium on the same grid gives round fronts that curl and still
+       run 6 s after the last kick, the longest measured, on a torus, a sphere and ribbons. But at 3
+       times today's push the strips look the same as without, and lighting the fronts adds 2 to
+       10% to the picture without showing them. At 10 times the push the body is bent out of shape
+       and 10 to 26% brighter, and still no wave reads. The director was not touched, and no cost
+       was measured.
    - **Maybe later, not queued: combinations that can be rolled, kept and bred.** The swimmer
      showings, tracers, strands, Ikebana, the cannon, the split and the hard forms each draw on
      their own, and none is a gene, so the audition can't roll them and a kept look doesn't bring
