@@ -519,7 +519,7 @@ extension FlockShaders {
                 }
                 brightest = max(light.r, max(light.g, light.b));
             }
-            // A dense core brought toward the knee (ADR 0285), the accents with the flock's
+            // A dense body's pixel shaded (ADR 0579), the accents with the flock's
             // light, each keeping its share.
             if (around > 0.0) {
                 float3 sum = accents ? light + accent : light;
@@ -706,11 +706,11 @@ extension FlockShaders {
             if (u.raster.x > 0.5) {
                 tiledAround = lookedAt(looked, pixel);
             }
-            // The light around a pixel over the knee, for Dense Light (ADR 0285).
+            // The light around a pixel, for Dense Light (ADR 0285); darker than this it shades none.
             float around = 0.0;
             if (dense && u.dense.x > 0.0) {
                 float3 lit = sampled + orbLight;
-                if (max(lit.r, max(lit.g, lit.b)) > u.tone.y) {
+                if (max(lit.r, max(lit.g, lit.b)) > 0.25 * u.tone.y) {
                     around = tiledAround.x;
                     if (u.raster.y > 0.5) around += denseAround(pixel, at, scene, u);
                     around *= u.ceiling.y;
@@ -750,7 +750,7 @@ extension FlockShaders {
                 light = mix(light, ramp * kept, 0.4 * u.tint.z * t);
                 brightest = max(light.r, max(light.g, light.b));
             }
-            // A dense core brought toward the knee (ADR 0285).
+            // A dense body's pixel shaded (ADR 0579).
             if (around > 0.0) {
                 light = denser(light, around, knee, headroom, u.dense.x);
                 brightest = max(light.r, max(light.g, light.b));

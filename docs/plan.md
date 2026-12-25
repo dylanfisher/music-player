@@ -1658,6 +1658,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
      color from the particles' own hues. Those exist (the palettes and arrangements color each
      particle), and Formation Light, 0.93 there, lays a warm-to-cool tone over them on
      the forms it relights.
+     **Built** (`FlockDenseLight`, Dense Light 1,
+     [ADR 0579](decisions/0579-a-dense-body-shaded-by-its-folds.md)), unseen live. It is the last pass
+     and not the particles: giving their own hues back in a crowd cost 2 to 5% of the light and showed
+     no more hues, so it was left out.
    - **One dense shape on a bigger canvas.** **Built 2026-12-24** (ADR 0578, in Larger World),
      unseen live: up to three uneven masses of wisps drift slowly to what the view leaves empty, on
      calm music too, and next to none in about one look in seven. Weak: in loud parts they are

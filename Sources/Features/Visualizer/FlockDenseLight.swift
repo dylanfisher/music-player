@@ -1,13 +1,16 @@
-/// Dense light (ADR 0285): where a pixel and the light around it are both far over the knee, as
-/// in a dense core of the flock, its light over the knee is brought down before the roll-off,
-/// so the core's streaks and gradients land on the curve's slope instead of all at its cap, a
-/// denser area still above a thinner one.
+/// Dense light (ADR 0285, ADR 0579): where the light around a pixel passes the knee, as in a dense
+/// body of the flock, the pixel is lit by how it stands against that light, so the body's folds,
+/// strands and gradients show in the range the screen has instead of all at the roll-off's cap.
 /// Spliced into `FlockShaders.source` after the accents, whose ring and cap it uses.
 extension FlockShaders {
     static let denseLight = """
         constant float denseReach = \(FlockRenderer.denseReach);
         constant float denseWhite = \(FlockRenderer.denseWhite);
         constant float denseRise = \(FlockRenderer.denseRise);
+        constant float denseContrast = \(FlockRenderer.denseContrast);
+        constant float denseUsual = \(FlockRenderer.denseUsual);
+        constant float denseLevel = \(FlockRenderer.denseLevel);
+        constant float densePale = \(FlockRenderer.densePale);
 
         // The mean brightest channel of the flock's light at the eight points of `accentRing`,
         // `denseReach` of the frame's height from `pixel`, the dimmer half of the eight only, in
@@ -51,30 +54,31 @@ extension FlockShaders {
             return count > 0u ? max(sum, 0.0) / float(count - left) : 0.0;
         }
 
-        // `light` brought toward the knee where the light `around` it passes the knee by more
-        // than the flock's room: an area as bright as its surroundings lands one room over the
-        // knee plus `denseRise` rooms for each factor of e its surroundings pass the knee by
-        // more than a room, so a denser area stays brighter than a thinner one beside it and
-        // a gradient wider than the reach survives. A pixel under its area's level comes up in
-        // proportion, a streak over it by the same rise, so streaks keep their spacing and the
-        // level stays on the roll-off's slope. All to the power `strength`. Its least channel,
-        // the white in it, comes down less than its color (`denseWhite`), so the core keeps
-        // its hue: a blue core goes to a bright blue-white, not to white. Light under the
-        // knee, and a pixel whose surroundings are darker than that (a spark, a line, a small
-        // hit), are unchanged.
+        // `light` shaded by its share of the light `around` it, where that passes the knee: a
+        // body's usual pixel lands `denseLevel` rooms over the knee and `denseRise` more for each
+        // factor of e `around` passes it by, and one under or over it by the ratio to the power
+        // `denseContrast`, under the knee too, so a gap or the shaded side of a fold is dark.
+        // Never brighter than it was, and eased in from an `around` at the knee to one e times it.
+        // Its white, the least channel, comes down less than its color (`denseWhite`) for the
+        // area, then with the pixel's own shade: a fold's dark side is the richer in color and its
+        // crest the paler, so the shading isn't gray. All to the power `strength`. A pixel whose
+        // surroundings are under the knee (a spark, a line, a small hit) is unchanged.
         static float3 denser(float3 light, float around, float knee, float headroom,
                              float strength) {
             float brightest = max(light.r, max(light.g, light.b));
+            if (strength <= 0.0 || around <= knee || brightest <= 0.0) return light;
             float room = max(flockCap(knee, headroom) - knee, 1e-4);
-            float over = around - knee;
-            if (strength <= 0.0 || brightest <= knee || over <= room) return light;
-            float share = (brightest - knee) / over;
-            float rooms = share + denseRise * log(over / room) * min(share, 1.0);
-            float gain = pow(room * rooms / (brightest - knee), strength);
+            float passed = log(around / knee);
+            float share = strength * smoothstep(0.0, 1.0, passed);
+            float level = knee + room * (denseLevel + denseRise * passed);
+            float usual = denseUsual * around;
+            float shade = pow(brightest / usual, denseContrast);
+            float top = brightest * pow(min(level * shade / brightest, 1.0), share);
             float low = max(min(light.r, min(light.g, light.b)), 0.0);
-            float white = low * pow(gain, denseWhite);
-            float top = knee + (brightest - knee) * gain;
-            return (light - low + white) * (top / (brightest - low + white));
+            float white = pow(mix(1.0, min(level / usual, 1.0), share), denseWhite)
+                * min(mix(1.0, shade, share), densePale);
+            white = min(low * white, brightest);
+            return (light - low + white) * (top / max(brightest - low + white, 1e-6));
         }
         """
 }

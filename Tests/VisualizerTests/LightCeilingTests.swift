@@ -444,11 +444,11 @@ import Testing
     /// however bright the light around it. At 1, a blue core's pixels, with the light around
     /// them far over the knee, come under the old plateau and the flock's cap, keep their order
     /// a clear step apart and stay bluer than the old tone left them, and at HDR headrooms
-    /// above SDR white; a spark with dark surroundings and light under the knee are as they
-    /// were. Of two cores each as bright as its surroundings, the one ten times denser ends
-    /// over a twentieth of the room brighter. Fails with the gain left at 1 (`float gain =
-    /// 1.0;` in `denser`), with the white scaled as the color (`denseWhite` 1) or with no rise
-    /// (`denseRise` 0).
+    /// above SDR white; a spark with dark surroundings is as it was, and a gap in the core, under
+    /// the knee, is darker and never brighter (ADR 0579). Of two cores each as bright as its
+    /// surroundings, the one ten times denser ends over a twentieth of the room brighter. Fails
+    /// with `denser` returning its light, with the white scaled as the color (`denseWhite` 1) or
+    /// with no rise (`denseRise` 0).
     @Test func denseLightBringsACoreUnderTheCapAndLeavesASparkAlone() throws {
         let blue = SIMD3<Float>(0.2, 0.5, 1)
         for headroom: Float in [1, 3.2, 8] {
@@ -479,7 +479,8 @@ import Testing
             }
             #expect(tops[0] + 0.02 * (cap - knee) < tops[1] && tops[1] < tops[2], "\(tops)")
             if headroom > 3 { #expect(tops[0] > 1, "\(tops) at \(headroom)") }
-            #expect(on[3].new == plain[3].new && on[4].new == plain[4].new, "at \(headroom)")
+            #expect(on[3].new == plain[3].new, "at \(headroom)")
+            #expect(on[4].new.max() < 0.8 * plain[4].new.max(), "\(on[4]) at \(headroom)")
 
             let cores = try Self.toned(
                 [4, 40].map { Toned(sampled: blue * $0, around: $0) }, headroom: headroom,
@@ -938,10 +939,10 @@ import Testing
 
     /// Dense Light reaches the tone pass from the panel (ADR 0285): a dense flock, several
     /// particles a pixel, drawn twice from one state, at Dense Light's default and at 0. At the
-    /// default its densest pixels come down and none goes up; a pixel under the knee is as it
-    /// was, to the bit. The counts the ceiling and the director read, near white and the focus
-    /// cells, are the same to the count, so over frames where the ceiling acts the exposure,
-    /// and with it every pixel under the knee, stays as at 0. Fails with the uniform left unset
+    /// default its densest pixels come down, a gap among them under the knee too, and none goes
+    /// up; most of what is under the knee, with nothing bright round it, is as it was, to the bit. The counts the ceiling and the director read, near white and the focus
+    /// cells, are the same to the count, so over frames where the ceiling acts the exposure
+    /// stays as at 0. Fails with the uniform left unset
     /// (`uniforms.dense` at zero), or with the counts reading the light Dense Light drew
     /// (`float3 counted = light;` and nothing after it).
     @Test func denseLightReachesTheTonePass() throws {
@@ -994,7 +995,9 @@ import Testing
             }
         }
         #expect(lowered > 50 && raised == 0, "\(lowered) lowered, \(raised) raised")
-        #expect(under > 1000 && movedUnder == 0, "\(movedUnder) of \(under) under the knee moved")
+        #expect(
+            under > 1000 && movedUnder < under / 5, "\(movedUnder) of \(under) under the knee moved"
+        )
     }
 
     /// The counters a command buffer's handler copied out.

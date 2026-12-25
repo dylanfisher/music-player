@@ -53,16 +53,25 @@ extension FlockRenderer {
 
     /// How far from a pixel, as a share of the frame's height, the last pass measures the light
     /// around it for Dense Light (ADR 0285): a bright area wider than about twice this is a
-    /// dense core and is brought toward the knee; a spark or a line, narrower, keeps its peak.
+    /// dense body and is shaded; a spark or a line, narrower, keeps its peak.
     static let denseReach: Float = 0.015
+    /// The power Dense Light keeps a pixel's light against the light around it by (ADR 0579): 1
+    /// keeps a fold's whole contrast and most of the body dark, 0 is one flat light.
+    static let denseContrast: Float = 0.6
+    /// How many times the light around it, the dimmer half of its ring, a body's usual pixel is.
+    static let denseUsual: Float = 1.7
+    /// The rooms over the knee such a pixel lands at, and how many more for each factor of e the
+    /// light around passes the knee by, so a denser area stays above a thinner one.
+    static let denseLevel: Float = 1.15
+    static let denseRise: Float = 0.35
     /// The power of Dense Light's gain that a dense pixel's white, its least channel, is
     /// scaled by, against the gain itself for its color: under 1 keeps more of its hue.
     static let denseWhite: Float = 0.25
-    /// How many of the flock's rooms Dense Light raises an area for each factor of e its
-    /// surroundings pass the knee by more than a room: ten times denser is about half a room
-    /// brighter, and an area thousands of rooms over still lands under the cap. Over about
-    /// 0.23 a streak twice its core's light reaches the plateau again.
-    static let denseRise: Float = 0.2
+    /// The most of its white a pixel over its area's light may have, times what it had.
+    static let densePale: Float = 1.6
+    /// The share of Dense Light a whole kick takes off as it lands, and a burst half of it for as
+    /// long as it scatters: a body already at the top of the screen's range can't flare otherwise.
+    static let denseHit: Float = 0.4
 
     /// How much brighter a core is at the top of a field takeover's beat pulse (ADR 0257).
     static let fieldPulse: Float = 2
@@ -550,9 +559,12 @@ extension FlockRenderer {
             lever: direction == nil ? 0 : base.float(.flashTravel))
         // A limit of the screen, not a look: the director leaves it where the panel has it.
         uniforms.raster.z = base.float(.accentMargin)
-        // Dense Light, and in its spare y the bands' weight on cymatics' standing waves
-        // (ADR 0332).
-        uniforms.dense = SIMD4(t.float(.denseLight), t.float(.cymaticsBands), 0, 0)
+        // Dense Light, less of it on a hit (`denseHit`), and in its spare y the bands' weight on
+        // cymatics' standing waves (ADR 0332).
+        let struck = max(features.onsets.x * min(kick, 1), 0.5 * events.scatter)
+        uniforms.dense = SIMD4(
+            t.float(.denseLight) * (1 - Self.denseHit * min(struck, 1)), t.float(.cymaticsBands),
+            0, 0)
         // Past the grain's count the strands thin and the formations' pull stiffens
         // (ADR 0416), after every stage that sets the pull.
         uniforms.fine = FineStructure.uniform(count: count, lever: t.float(.fineStructure))

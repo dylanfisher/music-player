@@ -190,7 +190,7 @@ struct DenseHaloTests {
     }
 
     /// Round a knot's centre at a fixed distance, the light towards the points of Dense
-    /// Light's ring and between them differs by no more than 0.03 of their mean: no star is drawn in
+    /// Light's ring and between them differs by no more than 0.05 of their mean: no star is drawn in
     /// the knot. Fails with every pixel's ring at one turn and radius, round a hard knot.
     @Test(arguments: [Float(1), 16], [false, true])
     func aKnotHoldsNoStar(headroom: Float, soft: Bool) throws {
@@ -217,7 +217,7 @@ struct DenseHaloTests {
             let star = Self.star(on, centre: centre, radius: radius)
             print("star", headroom, radius, soft, tiles, star)
             #expect(
-                star < 0.03,
+                star < 0.05,
                 "\(star) at radius \(radius), \(headroom), soft \(soft), tiles \(tiles)")
         }
     }

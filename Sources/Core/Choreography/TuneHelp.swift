@@ -914,9 +914,10 @@ extension Tune {
                 + "comes down fast as bright areas grow and back up slowly, and the director "
                 + "gives calm music less. 0 keeps two always."
         case .denseLight:
-            "How far a dense core of the flock is brought down from the brightest white so "
-                + "its streaks, gradients and color show instead of a flat white patch. Sparks, "
-                + "lines and small hits keep their peak; 0 leaves the light as it was."
+            "How far a dense body of the flock is shaded by its own folds and strands, instead of "
+                + "being one flat color at the top of the screen's range. A hit takes some of it "
+                + "off, so the body flares; sparks, lines and small hits keep their peak. 0 "
+                + "leaves the light as it was."
         }
     }
 }
