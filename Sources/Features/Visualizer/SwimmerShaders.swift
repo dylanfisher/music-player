@@ -42,22 +42,30 @@ enum SwimmerShaders {
             return random01(seed) < fract(u.swim.z);
         }
 
+        // What the swimmers' kernel reads: the density grid and its slope, the steer's cells
+        // (`CellForces`) and their shapes' lattice.
+        struct SwimFields {
+            texture3d<float, access::sample> atlas [[texture(0)]];
+            texture3d<float, access::sample> slope [[texture(1)]];
+            texture3d<float, access::sample> flow [[texture(\(CellForces.index))]];
+            texture3d<float, access::sample> pull [[texture(\(CellForces.index + 1))]];
+            texture3d<float, access::sample> hue [[texture(\(CellForces.index + 2))]];
+            texture3d<float, access::sample> hit [[texture(\(CellForces.index + 3))]];
+            texture3d<float, access::sample> kinds [[texture(\(SwimmerShape.textureIndex))]];
+            texture3d<float, access::sample> axes [[texture(\(SwimmerShape.textureIndex + 1))]];
+        };
+
         // One swimmer's step, in place of the flock's: `stored` and `v` as the steer pass read
         // them.
         static void swimStep(uint id, uint identity, float4 stored, float3 v,
-                             constant FlockUniforms &u, constant Orb *orbs,
-                             constant Shock *shocks,
+                             constant FlockUniforms &u, constant Shock *shocks,
                              device float4 *positions, device float4 *velocities,
-                             device half4 *lights,
-                             texture3d<float, access::sample> atlas,
-                             texture3d<float, access::sample> field,
-                             texture3d<float, access::sample> cellFlow,
-                             texture3d<float, access::sample> cellHit) {
+                             device half4 *lights, SwimFields fields) {
             float3 p = stored.xyz;
             float dt = u.motion.x;
-            float4 here = densityAt(p, atlas, u);
+            float4 here = densityAt(p, fields.atlas, u);
             float density = here.a;
-            float3 gradient = densityAt(p, field, u).rgb;
+            float3 gradient = densityAt(p, fields.slope, u).rgb;
             // The whole spread's settling density, by the share released: the paused flock
             // settles at it whole, and a share of it at as much of it; at the whole, the body's
             // particles crowd the cells apart.
@@ -68,8 +76,9 @@ enum SwimmerShaders {
             float3 apart = (crowding < 0.0 ? u.swimFlock.x * crowding : 0.0) * gradient
                 / (density + 1.0);
             float3 steered = apart;
-            SwimAround around = swimAroundOf(p, identity, u, orbs, shocks, atlas, cellFlow,
-                                             cellHit);
+            SwimAround around = swimAroundOf(
+                p, identity, u, shocks, fields.atlas, fields.flow, fields.pull, fields.hue,
+                fields.hit);
             // The body's forces, a share of each, and the snare's throw of the swimmers
             // (ADR 0440); none at a coupling of 0, so the step is ADR 0433's to the bit.
             float lifted = 0.0;
@@ -87,7 +96,8 @@ enum SwimmerShaders {
             // of its own (ADR 0478); none at 0.
             if (u.swimJoin.x > 0.0) {
                 SwimJoined joined = swimJoined(p, v, around, u);
-                steered += joined.a - joined.give * apart + swimShaped(p, v, gradient, identity, u);
+                steered += joined.a - joined.give * apart + swimShaped(
+                    v, gradient, identity, swimShapeAt(p, fields.kinds, fields.axes), u);
                 lifted += joined.top;
             }
             // The body's flow and spin and the drums' pushes (ADR 0497); none at 0.
@@ -134,7 +144,7 @@ enum SwimmerShaders {
             // Lit as the paused flock is, its speed against its own top.
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             float4 paced = float4(v * (u.motion.y / max(top, 1e-4)), density);
-            float3 light = particleLight(positions[id], paced, depth, u, orbHue(p, u, orbs))
+            float3 light = particleLight(positions[id], paced, depth, u, around.hue)
                 * rsqrt(max(u.swim.x, swimLightShare));
             float brightest = max(light.r, max(light.g, light.b));
             // A piano glint lights a swimmer as the steer pass lights the body.
@@ -149,16 +159,10 @@ enum SwimmerShaders {
         kernel void swimParticles(device float4 *positions [[buffer(0)]],
                                   device float4 *velocities [[buffer(1)]],
                                   constant FlockUniforms &u [[buffer(2)]],
-                                  constant Orb *orbs [[buffer(3)]],
                                   device float4 *previous [[buffer(4)]],
                                   device half4 *lights [[buffer(5)]],
                                   constant Shock *shocks [[buffer(6)]],
-                                  texture3d<float, access::sample> atlas [[texture(0)]],
-                                  texture3d<float, access::sample> field [[texture(1)]],
-                                  texture3d<float, access::sample> cellFlow
-                                      [[texture(\(CellForces.index))]],
-                                  texture3d<float, access::sample> cellHit
-                                      [[texture(\(CellForces.index + 3))]],
+                                  SwimFields fields,
                                   const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                   const device uint *packed [[buffer(\(PackedFlock.index))]],
                                   uint at [[thread_position_in_grid]]) {
@@ -167,8 +171,8 @@ enum SwimmerShaders {
             uint identity = identities[id];
             // The packed steer never sees a swimmer, so its streak's start is written here.
             if (u.motion.x > 0.0) previous[id] = positions[id];
-            swimStep(id, identity, positions[id], velocities[id].xyz, u, orbs, shocks,
-                     positions, velocities, lights, atlas, field, cellFlow, cellHit);
+            swimStep(id, identity, positions[id], velocities[id].xyz, u, shocks, positions,
+                     velocities, lights, fields);
         }
 
         """

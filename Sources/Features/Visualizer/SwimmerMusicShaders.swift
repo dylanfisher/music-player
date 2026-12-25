@@ -74,7 +74,8 @@ enum SwimmerMusicShaders {
                 float edge = edgePatchOf(p - u.thrown.xyz, length(p - u.thrown.xyz), u);
                 // What Swimmers feel the body gives already, taken off (`SwimmerFeel`).
                 float rest = 1.0 - \(SwimmerFeel.kick) * u.swimFeel.x;
-                float4 waved = wavePush(p, u);
+                float lit;
+                float4 waved = waveAt(p, u, lit);
                 float3 pushed = waved.xyz + u.kick.y * p + u.breath.x * p;
                 float lift = u.kick.w * waved.w + abs(u.kick.z) * length(p);
                 pushed += rest * (round.shock + round.released.xyz);
@@ -93,7 +94,7 @@ enum SwimmerMusicShaders {
                 lift += rest * \(burst) * u.kickThrow.y;
                 music.a += drums * own * edge * pushed;
                 music.lift += drums * own * edge * lift;
-                music.hit = drums * max(waveGlow(p, u), round.shocked);
+                music.hit = drums * max(lit, round.shocked);
             }
             return music;
         }

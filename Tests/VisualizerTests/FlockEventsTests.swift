@@ -412,7 +412,7 @@ import simd
     /// the uniforms both passes read. With Kick Wave at 1, a heard kick starts one, the
     /// uniforms carry it at its front, and the band at its front is lit over the same run at
     /// 0, where none ever starts. Fails if the renderer drops `startWave` or the uniforms'
-    /// waves, or the kernel skips `waveGlow`.
+    /// waves, or the kernel skips `waveAt`'s light.
     @Test func aHeardKicksWaveLightsTheBandAtItsFront() throws {
         let beat = 0.5
         // Quiet first, so the kicks that follow are loud on the track's own measure.
@@ -504,7 +504,7 @@ import simd
 
     /// The kick's wave is a force (ADR 0292, rule 17): it moves the stored positions, outward
     /// within its front, and at Kick Wave Push 0 the flock moves bit for bit as with no wave
-    /// (rule 2). Fails if the steer pass skips `wavePush`, or if `wavePush` leaves out
+    /// (rule 2). Fails if the steer pass skips `waveAt`, or if `waveAt` leaves out
     /// `u.kick.x`.
     @Test func aKicksWavePushesTheStoredFlockOutward() throws {
         let pushed = try waved([:])

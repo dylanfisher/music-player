@@ -811,7 +811,9 @@ enum FlockShaders {
             float2 place = (steerDrums || steerSides) && hitPlaced(u) // a hit's (ADR 0516)
                 ? slowAt(clamp(densityCellOf(p, u), 0.0, u.grid.x - 1.0), cellHit, u).xy : 0.0;
             float4 swept = steerDrums ? snareThrow(p, identity, place, u) : 0.0;
-            float glow = max(max(waveGlow(p, u),
+            float glow;
+            float4 waved = waveAt(p, u, glow);
+            glow = max(max(glow,
                                  steerDrums ? snareGlow(p, identity, place, u) : 0.0),
                              steerSides ? stereoGlow(place.y, identity, u) : 0.0); // a pan
             // A travelling kick's waves push and light their band as its front passes
@@ -860,7 +862,7 @@ enum FlockShaders {
             // The kick's waves carry what they pass outward, and its thump pushes the flock out
             // from the center as it rises and back as it falls (ADR 0292): forces the flock's
             // own answer. Each adds speed, of which the allowance's share passes the top speed.
-            float4 kicked = steerRare && u.kickTravel.x > 0.0 ? travelledWave : wavePush(p, u);
+            float4 kicked = steerRare && u.kickTravel.x > 0.0 ? travelledWave : waved;
             kicked = edge * (kicked + float4(u.kick.y * p, abs(u.kick.z) * length(p)));
             // The thrown body's centre's acceleration, so the flock goes with its bound (ADR 0334).
             kicked += u.thrownPull;

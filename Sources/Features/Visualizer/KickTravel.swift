@@ -201,7 +201,7 @@ struct KickTravel {
             return total;
         }
 
-        // The kick's waves where a slot carries them: as `wavePush` and `waveGlow`, but such a
+        // The kick's waves where a slot carries them: as `waveAt`, but such a
         // wave reaches a particle when its slot's front does, its distance the front's own
         // scaled to the wave's pace, and pushes it along the front's own way, up the slope of
         // the front's distance, not out from the wave's centre; Hits Travel mixes each toward

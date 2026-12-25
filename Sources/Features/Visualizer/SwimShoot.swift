@@ -89,6 +89,13 @@ extension FlockRenderer {
     /// are out.
     func encodeSwimmerStep(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         guard steering.swim.x > 0 else { return }
+        if steering.swimJoin.x > 0, let fill = pipelines.optional[.fillSwimShapes] {
+            encoder.setComputePipelineState(fill)
+            let groups = SwimmerShape.side / 4
+            encoder.dispatchThreadgroups(
+                MTLSize(width: groups, height: groups, depth: groups),
+                threadsPerThreadgroup: MTLSize(width: 4, height: 4, depth: 4))
+        }
         encodePass(
             .swimParticles, encoder,
             threads: PackedFlock.threads(share: steering.swim.x, of: steering))

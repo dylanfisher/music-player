@@ -9,7 +9,8 @@ private let logger = moduleLogger()
 /// the flock can't be stepped or drawn, and the visualizer doesn't start.
 enum FlockOptionalKernel: String, CaseIterable {
     case speciesField, populationField, swarmField, hitFrontEntry, hitFront
-    case flashField, flashParticles, swimParticles, clearPacked, packFlock
+    case flashField, flashParticles, swimParticles, fillSwimShapes
+    case clearPacked, packFlock
     case carryFlock, worldSettle, worldParticles
     case ringSpreadParticles, formVarietyParticles, outlineParticles, growParticles
     case splitParticles, cannonParticles, hardFormParticles, riftParticles
@@ -28,7 +29,7 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .swarmField: [.excitationWaves, .slimeTrails, .chainLightning]
         case .hitFrontEntry, .hitFront: [.hitsTravel]
         case .flashField, .flashParticles: [.flashTravel]
-        case .swimParticles, .clearPacked, .packFlock: [.swimmers]
+        case .swimParticles, .fillSwimShapes, .clearPacked, .packFlock: [.swimmers]
         case .ringSpreadParticles: [.ringSpread]
         case .formVarietyParticles: [.formVariety]
         case .outlineParticles: [.boundOutline]

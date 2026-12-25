@@ -24,7 +24,7 @@ enum ShockPush {
         }
 
         // The acceleration the shocks' shells give particle `identity` at `p`; `hit` is raised
-        // by their light. A kick's wave (`shape.w` above 0) pushes in `wavePush` instead.
+        // by their light. A kick's wave (`shape.w` above 0) pushes in `waveAt` instead.
         static float3 shockPush(
             float3 p, uint identity, constant Shock *shocks, thread float &hit
         ) {

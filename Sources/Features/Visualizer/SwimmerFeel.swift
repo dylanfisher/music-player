@@ -41,39 +41,41 @@ enum SwimmerFeel {
             float4 snared;
             float2 place;
             float3 flowing;
+            float3 hue;
         };
 
         static SwimAround swimAroundOf(float3 p, uint identity, constant FlockUniforms &u,
-                                       constant Orb *orbs, constant Shock *shocks,
+                                       constant Shock *shocks,
                                        texture3d<float, access::sample> atlas,
                                        texture3d<float, access::sample> cellFlow,
+                                       texture3d<float, access::sample> cellPull,
+                                       texture3d<float, access::sample> cellHue,
                                        texture3d<float, access::sample> cellHit) {
-            SwimAround out = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-            // The body's flow and a hit's place, read from the steer's cells (ADR 0510).
+            SwimAround out = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+            // The body's flow, the orbs' pull, spin and hue and a hit's place, read from the
+            // steer's cells (ADR 0510).
             float3 at = clamp(densityCellOf(p, u), 0.0, u.grid.x - 1.0);
-            if (u.swimMusic.x > 0.0) out.flowing = slowAt(at, cellFlow, u);
+            float3 cell = (at + 0.5) / u.grid.x;
+            float4 flow = cellFlow.sample(gridSampler, cell);
+            float4 pull = cellPull.sample(gridSampler, cell);
+            float4 hue = cellHue.sample(gridSampler, cell);
+            out.flowing = flow.rgb;
+            out.orbs = pull.rgb;
+            out.spun = float3(flow.a, pull.a, hue.a);
+            out.hue = orbsHued(u) > 0u ? hue.rgb : 0.0;
             if (u.swimJoin.x > 0.0 || u.swimMusic.x > 0.0) {
                 // The body varies slowly over a reach, so one sample each.
-                float3 cell = (densityCellOf(p, u) + 0.5) / u.grid.x;
+                float3 here = (densityCellOf(p, u) + 0.5) / u.grid.x;
                 float3 d = \(SwimmerJoin.reach) * u.reach.x * float3(1.0, 0.0, -1.0);
                 float3 step = (densityCellOf(p + d.x, u) - densityCellOf(p, u)) / u.grid.x;
-                float4 xs = atlas.sample(gridSampler, cell + float3(step.x, 0.0, 0.0));
-                float4 xn = atlas.sample(gridSampler, cell - float3(step.x, 0.0, 0.0));
-                float4 ys = atlas.sample(gridSampler, cell + float3(0.0, step.y, 0.0));
-                float4 yn = atlas.sample(gridSampler, cell - float3(0.0, step.y, 0.0));
-                float4 zs = atlas.sample(gridSampler, cell + float3(0.0, 0.0, step.z));
-                float4 zn = atlas.sample(gridSampler, cell - float3(0.0, 0.0, step.z));
+                float4 xs = atlas.sample(gridSampler, here + float3(step.x, 0.0, 0.0));
+                float4 xn = atlas.sample(gridSampler, here - float3(step.x, 0.0, 0.0));
+                float4 ys = atlas.sample(gridSampler, here + float3(0.0, step.y, 0.0));
+                float4 yn = atlas.sample(gridSampler, here - float3(0.0, step.y, 0.0));
+                float4 zs = atlas.sample(gridSampler, here + float3(0.0, 0.0, step.z));
+                float4 zn = atlas.sample(gridSampler, here - float3(0.0, 0.0, step.z));
                 out.mean = (xs + xn + ys + yn + zs + zn) / 6.0;
                 out.across = float3(xs.a - xn.a, ys.a - yn.a, zs.a - zn.a);
-            }
-            if (u.swimFeel.x > 0.0 || u.swimMusic.x > 0.0) {
-                for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
-                    float3 pull = orbAcceleration(p, orbs[orb], u);
-                    float3 offset = p - orbs[orb].center.xyz;
-                    float3 round = cross(orbs[orb].axis.xyz, offset / max(length(offset), 1e-6));
-                    out.orbs += pull;
-                    out.spun += dot(pull, round) / max(dot(round, round), 1e-6) * round;
-                }
             }
             if (u.swimFeel.x > 0.0 || u.swimMusic.y > 0.0) {
                 out.shock = shockPush(p, identity, shocks, out.shocked);

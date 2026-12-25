@@ -339,7 +339,9 @@ final class LargerWorldGrid {
 
             // What of the music travels this far.
             float hit = 0.0;
-            float3 pushed = 0.6 * shockPush(p, identity, shocks, hit) + 0.5 * wavePush(p, u).xyz;
+            float glow;
+            float3 pushed = 0.5 * waveAt(p, u, glow).xyz;
+            pushed += 0.6 * shockPush(p, identity, shocks, hit);
             a += called ? 0.3 * pushed : pushed;
             if (called) {
                 float3 to = spacePlace(identity, world) - p;
@@ -356,7 +358,6 @@ final class LargerWorldGrid {
                         * way;
                 }
             }
-            float glow = waveGlow(p, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
 
             v += a * dt;
