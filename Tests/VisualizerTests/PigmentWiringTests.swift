@@ -93,6 +93,15 @@ import simd
             pairs > 0 && same / pairs > chance + 0.3 * (1 - chance), "\(same / pairs) \(chance)")
     }
 
+    /// Two runs of a seed give every particle the same pigment, though the sort lays a cell's
+    /// particles out another way each time.
+    @Test func aSeedGivesTheSamePigments() throws {
+        let runs = try (0..<2).map { _ in
+            try Self.pigments(Self.played(1, seconds: 6, merges: false))
+        }
+        #expect(runs[0] == runs[1])
+    }
+
     /// At 0 no pass runs and no buffer is made; at 1 the same flock moves the same, in other light.
     @Test func atZeroNothingRunsAndTheMotionIsTheSame() throws {
         let off = try Self.played(0, seconds: 3, merges: false)
