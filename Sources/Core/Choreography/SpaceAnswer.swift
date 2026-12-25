@@ -55,7 +55,7 @@ struct SpaceAnswer {
     var scale: Float { exp2(Self.reach * wetness) }
 
     /// Lengthens or shortens `direction`'s streaks, slow trails and the speed its trails end
-    /// at by `share` of the answer, the rest being what the track's draw has the room move
+    /// at by `share` of the answer, the rest being what the track's draw has the reverb move
     /// (`DrawnWiring`); sets the marker.
     func apply(to direction: inout Direction, share: Float = 1) {
         direction.space = wetness

@@ -47,6 +47,8 @@ import Testing
             var shaping = AudioShaping()
             var base = TuningValues()
             base[.tracers] = lever
+            // A track may draw a reading to move the share (ADR 0587).
+            base[.drawnWiring] = 0
             let dt = 1 / Self.fps
             var direction: Direction?
             for index in 1...Int(30 * Self.fps) {

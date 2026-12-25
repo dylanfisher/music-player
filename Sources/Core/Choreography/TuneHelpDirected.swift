@@ -61,9 +61,9 @@ extension Tune {
                 + "0 leaves the trails alone."
         case .drawnWiring:
             "Each track draws from its seed what its mids, its highs and its reverb each move: "
-                + "the stirring's scale, the fine lines, the slow trails, the turning of the "
-                + "streams or the grain. A track keeps its draw to the end. At 0 the mids move "
-                + "the stirring, the highs the streaks and the reverb the trails, on every track."
+                + "the stirring's scale, the fine lines, the slow trails or the turning of the "
+                + "streams. A track keeps its draw to the end. At 0 the mids move the stirring, "
+                + "the highs the streaks and the reverb the trails, on every track."
         case .crashAnswer:
             "A crash washes the flock with light and throws the body's outer skin off as a "
                 + "loose spray, which drifts back as it rings out. A cymbal swell winds "

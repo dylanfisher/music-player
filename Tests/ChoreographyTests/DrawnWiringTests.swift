@@ -13,8 +13,7 @@ import simd
         case .flow: direction.flowScale
         case .lines: direction.tracers
         case .trails: direction.ambience.trailSeconds
-        case .spin: direction.orbSpin
-        case .grain: direction.orchestrated[.separation]
+        case .turn: direction.orbSpin
         }
     }
 
@@ -26,7 +25,7 @@ import simd
         var wiring = DrawnWiring()
         for _ in 0..<1200 { _ = wiring.step(readings, seed: seed, lever: lever, dt: 1 / 60) }
         var direction = Direction(base: base)
-        wiring.apply(to: &direction, base: base, giveWay: 0, cells: 0, calm: 0, hard: 0.5)
+        wiring.apply(to: &direction, base: base, giveWay: 0, acid: 0, cells: 0, calm: 0, hard: 0.5)
         return direction
     }
 

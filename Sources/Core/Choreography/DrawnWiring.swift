@@ -13,7 +13,7 @@ import Foundation
 /// and it gives way itself to what holds the picture, an acid line and a synth swell, which
 /// move some of them. At Drawn Wiring 0 the old wiring stands, to the bit. Values in, values out.
 struct DrawnWiring {
-    enum Reading: Int, CaseIterable { case mids, highs, room }
+    enum Reading: Int, CaseIterable { case mids, highs, reverb }
     /// What a reading may move, each toward its high end as the reading rises.
     enum Target: Int, CaseIterable {
         /// The stirring's scale: broad streams to fine ones.
@@ -24,17 +24,16 @@ struct DrawnWiring {
         case trails
         /// The orbs' turn, and in the forms the dense parts' drag let go: tangled clumps to
         /// smooth, combed streams.
-        case spin
-        /// The spacing up and the slime's hold down: a few tight clumps to a fine, open haze.
-        case grain
+        case turn
     }
 
-    /// The qualities that suit `reading`, the old wiring's first.
+    /// The qualities that suit `reading`, the old wiring's first. The lines and the turn show in
+    /// the most looks, so every draw has one of them.
     static func suits(_ reading: Reading) -> [Target] {
         switch reading {
-        case .mids: [.flow, .spin, .grain]
-        case .highs: [.lines, .spin, .grain]
-        case .room: [.trails, .spin, .grain]
+        case .mids: [.flow, .turn, .lines]
+        case .highs: [.lines, .turn]
+        case .reverb: [.trails, .turn, .lines]
         }
     }
 
@@ -51,14 +50,12 @@ struct DrawnWiring {
     static let lineOctaves: Float = 2
     static let streakOctaves: Float = 0.4
     static let trailOctaves: Float = 1
-    static let spinOctaves: Float = 1.2
-    static let spacingOctaves: Float = 0.8
-    static let slimeOctaves: Float = 1.5
+    static let turnOctaves: Float = 1.2
     /// The share of the dense parts' drag a whole turn lets go.
     static let undrag: Float = 0.7
     /// The most tracers a reading brings: more run together into a veil.
     static let mostLines: Float = 0.15
-    /// How much less the spin moves on calm music (rule 6).
+    /// How much less the turn moves on calm music (rule 6).
     static let calmed: Float = 0.5
     /// The seconds a quality follows its reading over, and changes hands over at a new track.
     static let easeSeconds: Float = 0.8
@@ -86,7 +83,7 @@ struct DrawnWiring {
     /// wanders a value a reading has, the orbs' turn, the stirring's scale or the streaks.
     func free(_ index: Int) -> Float {
         switch index {
-        case 4: 1 - share(.spin)
+        case 4: 1 - share(.turn)
         case 6: 1 - share(.flow)
         case 7: 1 - share(.lines)
         default: 1
@@ -126,17 +123,16 @@ struct DrawnWiring {
     /// Moves `direction`'s values to where the readings have them over the panel's `base`,
     /// less `giveWay`, on music `calm` and `hard`, 0 to 1.
     func apply(
-        to direction: inout Direction, base: TuningValues, giveWay: Float, cells: Float,
-        calm: Float, hard: Float
+        to direction: inout Direction, base: TuningValues, giveWay: Float, acid: Float,
+        cells: Float, calm: Float, hard: Float
     ) {
         let open = 1 - min(max(giveWay, 0), 1)
-        let quiet = 1 - Self.calmed * min(max(calm, 0), 1)
         /// Where the quality stands, by its share.
         func place(_ target: Target) -> Float { places[target.rawValue] * share(target) * open }
         func scaled(_ value: Float, _ octaves: Float, _ tune: Tune) -> Float {
             octaves == 0 ? value : Self.kept(value * exp2(octaves), in: tune)
         }
-        let flow = place(.flow) * (1 - min(max(direction.swell, 0), 1))
+        let flow = place(.flow) * (1 - min(max(direction.swell, acid, 0), 1))
         direction.flowScale = scaled(direction.flowScale, Self.flowOctaves * flow, .flowScale)
         let lines = place(.lines)
         if direction.tracers < Self.mostLines {
@@ -149,26 +145,20 @@ struct DrawnWiring {
         direction.ambience.trailSeconds = scaled(
             direction.ambience.trailSeconds, trails, .slowTrailSeconds)
         direction.trailSpeed = scaled(direction.trailSpeed, trails, .trailSpeed)
-        let spin = quiet * place(.spin)
-        direction.orbSpin = scaled(direction.orbSpin, Self.spinOctaves * spin, .orbSpin)
-        // The values the orchestrator wanders are held at the middle of what it takes them
-        // over on this music, and moved from there.
-        let steady = open * (1 - min(max(cells, 0), 1))
-        func held(_ spec: ParameterOrchestrator.Spec, by scale: Float, _ target: Target) {
-            let (share, base) = (share(target) * steady, base.float(spec.tune))
-            guard share > 0, base > 0 else { return }
-            let now = direction.orchestrated[spec.tune]
-            let aim = Self.kept(base * spec.middle(calm: calm, hard: hard), in: spec.tune) * scale
-            direction.orchestrated[spec.tune] = now + (Self.kept(aim, in: spec.tune) - now) * share
-        }
-        held(Self.drag, by: 1 - Self.undrag * max(spin, 0), .spin)
-        held(Self.spacing, by: exp2(Self.spacingOctaves * place(.grain)), .grain)
-        direction.slimeTrails = scaled(
-            direction.slimeTrails, -Self.slimeOctaves * place(.grain), .slimeTrails)
+        let turn = (1 - Self.calmed * min(max(calm, 0), 1)) * place(.turn)
+        direction.orbSpin = scaled(direction.orbSpin, Self.turnOctaves * turn, .orbSpin)
+        // Density Drag, which the orchestrator wanders, is held at the middle of what that takes
+        // it over on this music, and let go from there.
+        let held = share(.turn) * open * (1 - min(max(cells, 0), 1))
+        guard held > 0, base.float(.densityDrag) > 0 else { return }
+        let middle = Self.kept(
+            base.float(.densityDrag) * Self.drag.middle(calm: calm, hard: hard), in: .densityDrag)
+        let now = direction.orchestrated.densityDrag
+        direction.orchestrated.densityDrag =
+            now + (middle * (1 - Self.undrag * max(turn, 0)) - now) * held
     }
 
     private static let drag = ParameterOrchestrator.spec(.densityDrag)
-    private static let spacing = ParameterOrchestrator.spec(.separation)
 
     private static func kept(_ value: Float, in tune: Tune) -> Float {
         min(max(value, Float(tune.range.lowerBound)), Float(tune.range.upperBound))
@@ -201,7 +191,7 @@ extension ParameterOrchestrator.Spec {
 
 extension Director {
     /// Moves what this track's readings move (`DrawnWiring`), on `direction`, after the space's
-    /// answer has read the room.
+    /// answer has read the reverb.
     @inline(never) mutating func stepWiring(
         _ direction: inout Direction, isTapped: Bool, _ base: TuningValues, _ dt: Float
     ) {
@@ -212,12 +202,14 @@ extension Director {
             readings, seed: trackSeed, lever: min(base.float(.drawnWiring), 1), dt: dt)
         {
             note(
-                zip(DrawnWiring.Reading.allCases, wiring.targets)
-                    .map { "the \($0) move the \($1)" }.joined(separator: ", "))
+                "this track's wiring: "
+                    + zip(DrawnWiring.Reading.allCases, wiring.targets)
+                    .map { "\($0) to \($1)" }.joined(separator: ", "))
         }
         wiring.apply(
-            to: &direction, base: base, giveWay: max(heldShare(direction), acidRise.texture),
-            cells: looks.cells.presence, calm: shown.calm, hard: shown.hardness)
+            to: &direction, base: base, giveWay: heldShare(direction, field: 0),
+            acid: acidRise.texture, cells: looks.cells.presence, calm: shown.calm,
+            hard: shown.hardness)
         direction.wiring = wiring.marker
         ambience.trailWander = 1 - wiring.share(.trails)
     }
