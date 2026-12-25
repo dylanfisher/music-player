@@ -1,3 +1,5 @@
+import simd
+
 /// The director's constants (ADR 0246, ADR 0247, ADR 0248).
 extension Director {
     static let barBeats = 4
@@ -93,6 +95,13 @@ extension Director {
     /// value turns over in about 13 to 40 seconds.
     static let slowestWander: Float = 0.15
     static let fastestWander: Float = 0.5
+    /// The share of its rate the camera's distance and field of view wander at, on the plain clock:
+    /// 30 to 105 s a turn. On the drift's, two waves each, hard music zoomed the view in and out some
+    /// eleven times a minute, by a third.
+    static let viewWander: Float = 0.4
+    static func viewSway(
+        _ rates: SIMD16<Float>, _ phases: SIMD16<Float>, at seconds: Float
+    ) -> SIMD16<Float> { sin(viewWander * seconds * rates + phases) }
     /// Seconds for one turn of the hue around the wheel at drift rate 1.
     static let hueTurnSeconds: Float = 150
     /// How long the drift's rate takes to follow the music.

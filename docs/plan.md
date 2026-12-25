@@ -1652,6 +1652,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      get one again when it returns, for about four groups of it, over the rest. A lean and not a
      rule (the owner, 2026-12-23: camera memory "should also be a potential option, but not a
      rule"); 4x's slice 6 is the wider form.
+     **Covered 2026-12-25** by the camera's memory (ADR 0583): replayed from its map, five plays of
+     eight have a sequence between 2:04 and 2:18. To watch: in two of them a nudge and flip cuts
+     about twice a second for 30 s, which may be too long.
    - **Light that looks painted on** (Glob 1:52). The dense side of the ring is one flat orange:
      at a light of 2.9 the crowded particles top out at one color, with no shading left. The owner
      wants it less apparent, not gone. To try: less light where it crowds, and more of the
@@ -2840,10 +2843,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
       The 98 of 240 dropped frames there are entry 22's; Built: the cause was a look's rise
       over the top against the shape's framing, which held the eye near its view and let go
       near the pole; the framing now lets go as the look rises (ADR 0466);
-    - Dutchwallpaper 1:18.7 ("unsteady ... not a single smooth movement"): no cause was
-      read. Replay the director over it and find one before changing anything. Built: a
-      guard, not a fix: on 120 s of calm generated music no move turns back or rises twice
-      within 2 s (`CameraOneMotionTests`, ADR 0466); the track itself is not replayed.
+    - Dutchwallpaper 1:18.7 ("unsteady ... not a single smooth movement"): **fixed 2026-12-25**,
+      unseen live. Replayed from its map, the view zoomed in and out some 11 times a minute, on
+      every hard track: the camera's distance and field of view wandered with the music's pace.
+      Each has one slow wave now, 2.8 turns a minute there (ADR 0466).
 21. **An unmapped track's first seconds** (item 14 C): a sketch from the first 30 s and
     windows spread over the rest, and a prior from the tags and the album's and artist's
     stored maps, so a track that arrives unmapped doesn't listen in for 9 s. The map made

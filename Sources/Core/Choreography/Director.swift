@@ -787,6 +787,8 @@ package struct Director {
                 * sin(rates2[index] * driftSeconds + phases2[index])) / 1.5 * wiring.free(index)
         }
         func octaves(_ index: Int, _ reach: Float) -> Float { exp2(depth * reach * w(index)) }
+        // The view's own, one slow wave each on the plain clock (ADR 0466).
+        let eye = depth * Self.viewSway(rates, phases, at: seconds)
         // A second wanderer from each, a quarter turn on.
         func w2(_ index: Int) -> Float {
             (cos(rates[index] * driftSeconds + phases[index]) + 0.5
@@ -862,9 +864,9 @@ package struct Director {
         direction.cameraDistance = clamped(
             .cameraDistance,
             base.float(.cameraDistance)
-                + (shaped.distance + depth * (0.5 + 0.5 * w(8))) * ambience.frame.distance
+                + (shaped.distance + 0.5 * (depth + eye[8])) * ambience.frame.distance
                 + base.float(.dynamicDistance) * (1 - drive) * fade)
-        direction.fieldOfView = clamped(.fieldOfView, base.float(.fieldOfView) * octaves(9, 0.3))
+        direction.fieldOfView = clamped(.fieldOfView, base.float(.fieldOfView) * exp2(0.3 * eye[9]))
         let hue =
             base.float(.baseHue) + hueTurns + depth * 0.3 * w(11) * hueLead.free + hueJump.value
         direction.baseHue = hue - hue.rounded(.down)

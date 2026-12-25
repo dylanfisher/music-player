@@ -240,4 +240,34 @@ extension CameraOneMotionTests {
         }
         #expect(found.isEmpty, "\(found)")
     }
+
+    /// On hard music the view's own wander doesn't zoom in and out: how large the flock's middle
+    /// shows, by the distance and the field of view, turns back by over 4% a few times a minute at
+    /// most (Dutchwallpaper 1:18, "not a single smooth movement"). On the drift's clock it did so
+    /// some three times as often.
+    @Test func hardMusicDoesNotZoomTheViewInAndOut() {
+        var turns = 0
+        for seed in 1...4 as ClosedRange<UInt32> {
+            var base = TuningValues()
+            base[.formation] = Double(Formation.allCases.firstIndex(of: .columns)!)
+            let frames = DirectorTests.run(
+                seconds: 90, base: base, director: Director(seed: seed), source: DirectorTests.hard)
+            let sizes = frames.dropFirst(1800).map { frame in
+                -log2(frame.direction.cameraDistance * tan(frame.direction.fieldOfView / 2))
+            }
+            var (high, low, way) = (sizes[0], sizes[0], 0)
+            for size in sizes {
+                (high, low) = (max(high, size), min(low, size))
+                if way >= 0, high - size > 0.06 {
+                    turns += way
+                    (way, low) = (-1, size)
+                } else if way <= 0, size - low > 0.06 {
+                    turns -= way
+                    (way, high) = (1, size)
+                }
+            }
+        }
+        print("the view turned back \(turns) times in 4 minutes")
+        #expect(turns < 24)
+    }
 }

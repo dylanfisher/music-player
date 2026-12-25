@@ -47,7 +47,9 @@ shape's angle (0.7 to 1.1 rad). Past that view the framing pulls back, until wit
 - A look with the above move on a framed shape now ends straight overhead, not the framing's
   view; the panel's camera with the director off is unchanged.
 - The rise's draw among four, not three, moves every planned rise's pattern from its seed.
-- Gravitational Arch and Dutchwallpaper are not replayed: builders don't read the corpus.
+- **Dutchwallpaper, replayed 2026-12-25** from its map: no move was at fault. The view's distance and
+  field of view wandered on the drift's clock, so hard music zoomed it in and out 11 times a minute.
+  They take one slow wave each on the plain clock now (`Director.viewWander`): 2.8 times a minute.
 
 ## Tests
 
