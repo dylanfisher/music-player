@@ -144,6 +144,13 @@ import simd
     /// arithmetic (ADR 0569): in place, in speed, and in units of the lights' last place.
     static let sharing: (place: Float, speed: Float, light: Float) = (1e-6, 1e-4, 2)
 
+    /// How far apart the particles of two flocks are, but for two: one midway between two strands goes
+    /// to the other by its last bit.
+    static func apart(_ one: [SIMD4<Float>], _ other: [SIMD4<Float>]) -> Float {
+        let gaps = zip(one, other).map { simd_length($0 - $1) }.sorted()
+        return gaps[gaps.count - 3]
+    }
+
     /// Two flocks alike to the bit after `frames` steps with the passes one by one, then a step
     /// each way, alike to `sharing`. Fails if the kernel leaves out a pass, runs two the other way round or takes
     /// one's place or speed from before another.
@@ -173,10 +180,8 @@ import simd
         #expect(
             made[1].afterSteer.rest.pipeline != nil && made[1].afterSteer.ahead.pipeline != nil
                 && made[0].afterSteer.rest.pipeline == nil)
-        let positions = OrganicShapeTests.farthest(
-            try made[0].readPositions(), try made[1].readPositions())
-        let velocities = OrganicShapeTests.farthest(
-            try made[0].readVelocities(), try made[1].readVelocities())
+        let positions = Self.apart(try made[0].readPositions(), try made[1].readPositions())
+        let velocities = Self.apart(try made[0].readVelocities(), try made[1].readVelocities())
         let lights = OrganicShapeTests.lightPlaces(
             try made[0].readLights(), try made[1].readLights())
         let apart = "positions \(positions), velocities \(velocities), lights \(lights) units"

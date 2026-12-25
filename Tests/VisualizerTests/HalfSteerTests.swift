@@ -118,6 +118,50 @@ import simd
         #expect(abs(wide[1] / wide[0] - 1) < 0.05 && abs(fast[1] / fast[0] - 1) < 0.08)
     }
 
+    /// How far a kick stands out from the motion round it: the fast particles' speed at its peak, in
+    /// the 40 ms after it starts, over their speed 70 ms after, the mean of eight kicks.
+    static func punch(inParts: Bool) throws -> Float {
+        let made = try flock(inParts: inParts)
+        var (kicks, frame, since) = ([Float](), 0, Int.max / 2)
+        var peak: Float = 0
+        while kicks.count < 8, frame < 2400 {
+            var live = DirectorTests.hard(Double(frame) / 120)
+            let beat = 120 * 60.0 / 138
+            if Int(Double(frame) / beat) != Int(Double(frame - 1) / beat) {
+                live.drums.kick = 0.8
+                live.drums.kickConfidence = 0.9
+            }
+            let commands = try #require(made.makeCommandBuffer())
+            made.encodeStep(features: live, dt: 1.0 / 120, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            since += 1
+            if frame > 360, since > 12, made.direction?.kickWave ?? 0 > 0.2 {
+                (since, peak) = (0, 0)
+            }
+            if [2, 3, 4, 8].contains(since) {
+                let speeds = try made.readVelocities().map { simd_length(SIMD3($0.x, $0.y, $0.z)) }
+                    .sorted()
+                let fast = speeds[speeds.count * 95 / 100]
+                if since == 8 { kicks.append(peak / fast) } else { peak = max(peak, fast) }
+            }
+            frame += 1
+        }
+        try #require(kicks.count == 8, "\(kicks.count) kicks")
+        return kicks.reduce(0, +) / 8
+    }
+
+    /// Fails if stepping the flock in parts smears a kick, as it did before a hit shortened the
+    /// turns: the owner found the drums soft while the flock's mean pace was as before.
+    @Test func aKickStandsOutInPartsAsItDoesWhole() async throws {
+        try await FlockPipelines.accentsBuilt()
+        let (whole, parts) = (try Self.punch(inParts: false), try Self.punch(inParts: true))
+        print("a kick's peak over its trough: \(whole) whole, \(parts) in parts")
+        #expect(whole > 1.02)
+        // 0.88 of it now, 0.61 with a hit's turns as long as the others.
+        #expect(parts - 1 > 0.75 * (whole - 1))
+    }
+
     /// A hit is felt by the whole flock sooner: the turns are short from the step it starts for a few
     /// steps, then as before.
     @Test func aHitShortensTheTurns() {
