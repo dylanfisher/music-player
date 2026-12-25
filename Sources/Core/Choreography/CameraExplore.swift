@@ -23,6 +23,8 @@ struct CameraExplore {
     static let exploreSeconds: ClosedRange<Float> = 16...32
     /// The share of its distance the eye stands at, all the way in.
     static let near: Float = 0.35
+    /// How long the eye takes to follow the form's looseness, which holds the shot back.
+    static let looseSeconds: Float = 1.5
     /// The turn's mean speed in radians a second; it swells and eases by `swell` of it over
     /// `swellSeconds`, and its axis wanders over about `wanderSeconds`.
     static let speed: Float = 0.2

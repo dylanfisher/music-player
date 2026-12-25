@@ -17,6 +17,8 @@ package struct CameraRig {
     var flowTurn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     /// The seconds the look round from inside has run, the aim's wander's clock (`InsideLook`).
     private var insideClock: Float = 0
+    /// The form's looseness as the look round from inside follows it (`followedLoose`).
+    private var looseness: Glide?
     private var overhead = OverheadView()
     /// The point looked at off the flock's middle (ADR 0561).
     private(set) var look = CameraLook()
@@ -246,10 +248,11 @@ package struct CameraRig {
                 dt: inputs.dt, cut: move.cut)
         }
         var looked = SIMD2<Float>.zero
+        let loose = followedLoose(inputs)
         if move.explore > 0 {
             // The look round from inside goes no farther into a loose form than the floor, and
             // its aim wanders about the eye as it goes.
-            floored *= CameraExplore.distance(move.explore * (1 - inputs.loose))
+            floored *= CameraExplore.distance(move.explore * (1 - loose))
             insideClock += inputs.dt
             looked = InsideLook.angles(clock: insideClock, share: move.explore)
             way = move.exploreTurn * way * InsideLook.turn(looked)
@@ -331,6 +334,20 @@ package struct CameraRig {
             return target
         }
         return glide.follow(target, from: shown, seconds: inputs.glideSeconds, dt: inputs.dt)
+    }
+
+    /// The form's looseness as it holds back the look round from inside, followed on a spring:
+    /// it follows the formation's pull, which a field takeover sets off at full speed in one
+    /// frame, and the eye's distance, scaled by it after the floor's easing, lurched by a
+    /// third within a quarter of a second. Whole on a cut and on the first frame.
+    private mutating func followedLoose(_ inputs: Inputs) -> Float {
+        guard var held = looseness, !inputs.move.cut else {
+            looseness = Glide(value: inputs.loose)
+            return inputs.loose
+        }
+        held.step(to: inputs.loose, over: CameraExplore.looseSeconds, dt: inputs.dt)
+        looseness = held
+        return held.value
     }
 
     /// `distance` as the view follows it from the last frame's; whole on a cut.

@@ -51,6 +51,11 @@ shape's angle (0.7 to 1.1 rad). Past that view the framing pulls back, until wit
   field of view wandered on the drift's clock, so hard music zoomed it in and out 11 times a minute.
   They take one slow wave each on the plain clock now (`Director.viewWander`): 2.8 times a minute.
 
+- **The look round from inside, 2026-12-25**: its distance took the form's looseness as it came,
+  which a field takeover letting go moved at full speed in one frame: a zoom of a third in a
+  quarter second (112 to 132 log2 a second squared on the Standing map, 4 after). The rig follows
+  the looseness on a 1.5 s spring.
+
 ## Tests
 
 `CameraOneMotionTests` (no GPU): a look over the top on a framed shape rises once with the

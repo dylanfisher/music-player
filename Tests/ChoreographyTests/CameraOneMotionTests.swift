@@ -70,6 +70,26 @@ import simd
         }
     }
 
+    /// A look round from inside, on a form that is loose and then tightens at full speed from
+    /// one frame to the next, as the formation's pull does when a field takeover lets go: the
+    /// eye's distance gathers its speed over many frames. Scaled by the looseness as it came,
+    /// it went from rest to 3.9 a second in one (234 a second squared).
+    @Test func aFormTighteningDoesNotLurchTheLookFromInside() {
+        let dt: Float = 1 / 60
+        var rig = CameraRig()
+        let distances = (0..<360).map { index in
+            var inputs = CameraRig.Inputs()
+            (inputs.dt, inputs.orbits) = (dt, false)
+            inputs.move.explore = 1
+            inputs.loose = 1 - min(max(Float(index - 60) * dt * 2, 0), 1)
+            return rig.step(inputs).camera.distance
+        }
+        let speeds = zip(distances.dropFirst(), distances).map { ($0 - $1) / dt }
+        let jolt = zip(speeds.dropFirst(), speeds).map { abs($0 - $1) / dt }.max() ?? 0
+        #expect(jolt < 5, "the distance's speed jumped: \(jolt)")
+        #expect(distances[359] < 0.6 * distances[0], "the eye goes in: the case is here")
+    }
+
     /// The jerk at a track's start (Gravitational Arch 0:02): a look rising over the top on a
     /// framed shape turned the view slowly, then four times faster within half a second, the
     /// look 0.4 in. Letting the framing go with the rise makes it one rise. Mutation: the
