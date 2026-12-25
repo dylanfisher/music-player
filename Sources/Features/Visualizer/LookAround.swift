@@ -5,14 +5,9 @@
 /// they were half its time. The tiles' raster leaves each block's figures in `LineTiles.blocks`
 /// as it writes the tile; `lookAround` then writes the rings' to `LineTiles.around`. Where the
 /// lines are drawn by the hardware, the last pass takes the rings itself, as before.
-///
-/// At a fast display's rate every other block, as a checkerboard, takes its rings in one frame and
-/// the rest in the next (ADR 0590): it's a slow, smooth figure read between blocks.
 enum LookAround {
     /// A block's side in pixels; the tiles' side is a multiple of it.
     static let side = 4
-    /// The buffer index of whose turn it is: 1 or 2, or 0 for every block.
-    static let turnIndex = 26
 
     /// What the tiles' raster calls for each block, spliced ahead of it.
     static let blocks = """
@@ -73,17 +68,8 @@ enum LookAround {
                                texture2d<float, access::write> around [[texture(2)]],
                                constant FlockUniforms &u [[buffer(2)]],
                                device uint *bare [[buffer(\(LineTiles.bareIndex))]],
-                               constant uint &turn [[buffer(\(turnIndex))]],
-                               uint2 index [[thread_position_in_grid]]) {
-            uint2 at = index;
-            // By turns a thread takes two blocks in a row, one a frame.
-            uint2 beside = at;
-            if (turn != 0u) {
-                at.x = 2u * index.x + ((index.y + turn) & 1u);
-                beside.x = at.x ^ 1u;
-            }
-            uint2 size = uint2(around.get_width(), around.get_height());
-            if (any(min(at, beside) >= size)) return;
+                               uint2 at [[thread_position_in_grid]]) {
+            if (any(at >= uint2(around.get_width(), around.get_height()))) return;
             // Read only in a lit tile, or a pixel into one beside it: a tile with none but dark ones
             // round it is 0 once and then left.
             uint2 tiles = tilesOf(u);
@@ -98,15 +84,13 @@ enum LookAround {
             bool known = (bare[number] & darkAround) != 0u;
             threadgroup_barrier(mem_flags::mem_device);
             if (dark != 0u && known) return;
-            if (all(min(at, beside) % (tileSide / blockSide) == 0u)) {
+            if (all(at % (tileSide / blockSide) == 0u)) {
                 bare[number] = (bare[number] & darkTile) | (dark != 0u ? darkAround : 0u);
             }
             if (dark != 0u) {
                 around.write(float4(0.0), at);
-                around.write(float4(0.0), beside);
                 return;
             }
-            if (any(at >= size)) return;
             float2 pixel = (float2(at) + 0.5) * float(blockSide);
             float reach = max(denseReach * u.view.y, 1.0);
             float2 rings = float2(0.0);
@@ -124,12 +108,4 @@ enum LookAround {
         }
 
         """
-}
-
-extension FlockRenderer {
-    /// Whether a frame of `dt` seconds works out half of what lies around its pixels: not where the
-    /// last frame's view is another's.
-    func looksByTurns(_ dt: Float) -> Bool {
-        trailTurns.turn != 0 && dt > 0 && pose?.cut != true
-    }
 }

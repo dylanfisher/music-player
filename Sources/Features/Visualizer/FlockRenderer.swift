@@ -634,7 +634,7 @@ final class FlockRenderer {
                 identities: identities, count: particleCount, width: scene.width,
                 height: scene.height,
                 range: SIMD2(UInt32(spriteCount), spriteRadius.bitPattern),
-                accented: accented?.tiles, carry: carry, looksByTurns: looksByTurns(dt),
+                accented: accented?.tiles, carry: carry,
                 stages: tileStages("particles", commands))
             {
                 tiled = lineTiles.scene

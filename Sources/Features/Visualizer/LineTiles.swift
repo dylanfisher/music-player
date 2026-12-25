@@ -106,8 +106,6 @@ final class LineTiles {
     private var listed = -1
     /// The turn of the last frame that listed lines (`TrailTurns`).
     private var lastTurn: UInt32 = 0
-    /// The half of `around` the last frame worked out, 0 for none yet (`LookAround`).
-    private var lastAround: UInt32 = 0
     /// False reads and writes every tile of the trails in every plane, for a test to hold the
     /// skip to.
     var skipsBare = true
@@ -307,16 +305,15 @@ final class LineTiles {
     /// it, named "bin", "scan", "again" and "raster", with "redo" for the packed tiles once more and
     /// "full" for those too full to be packed, and for the particles "around" (`LookAround`).
     /// With `accented`, the particles' bin and raster carry the HDR accents into the scene's alpha. `turn` says which of the trails' tiles the frame takes (`TrailTurns`), 0
-    /// for all, and `carry` what the particles' lines move on their way. With `looksByTurns` half the
-    /// look around is worked out, the rest the last frame's. False when the GPU couldn't make what
-    /// it needs.
+    /// for all, and `carry` what the particles' lines move on their way. False when the GPU couldn't
+    /// make what it needs.
     func encode(
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
         particles: (
             positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
         ), slots: MTLBuffer, identities: MTLBuffer, count: Int, width: Int, height: Int,
         range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, turn: UInt32 = 0,
-        accented: Accented? = nil, carry: Carry? = nil, looksByTurns: Bool = false,
+        accented: Accented? = nil, carry: Carry? = nil,
         stages: Stage? = nil
     ) -> Bool {
         // `trailRaster` reads and writes every plane of every pixel: a shorter buffer is
@@ -352,8 +349,6 @@ final class LineTiles {
             range.x > 0 && count >= leastSpots && spots != nil
             && Float(bitPattern: range.y) == Self.spotRadius
         var longStreak = isSpots ? longStreak : 0
-        var look: UInt32 = looksByTurns && lastAround != 0 ? 3 - lastAround : 0
-        lastAround = max(look, 1)
         // Every kernel's arguments; the scan's own go past the indices the others read.
         func bind(_ encoder: MTLComputeCommandEncoder) {
             encoder.setBuffer(particles.positions, offset: 0, index: 0)
@@ -457,11 +452,9 @@ final class LineTiles {
             }
             if kernel.name == "around" {
                 let blocks = side / LookAround.side
-                encoder.setBytes(&look, length: 4, index: LookAround.turnIndex)
                 encoder.dispatchThreadgroups(
                     kernel.groups,
-                    threadsPerThreadgroup: MTLSize(
-                        width: look == 0 ? blocks : blocks / 2, height: blocks, depth: 1))
+                    threadsPerThreadgroup: MTLSize(width: blocks, height: blocks, depth: 1))
                 return
             }
             encoder.dispatchThreadgroups(
@@ -514,7 +507,6 @@ final class LineTiles {
         fileprivate var bare: MTLBuffer?
         fileprivate var listed = -1
         fileprivate var lastTurn: UInt32 = 0
-        fileprivate var lastAround: UInt32 = 0
         fileprivate var total: MTLBuffer?
     }
 
@@ -533,7 +525,6 @@ final class LineTiles {
         swap(&bare, &sized.bare)
         swap(&listed, &sized.listed)
         swap(&lastTurn, &sized.lastTurn)
-        swap(&lastAround, &sized.lastAround)
     }
 
     /// How many tiles cover a `width` by `height` scene.
@@ -550,7 +541,7 @@ final class LineTiles {
         starts = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
         next = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
         bare = device.makeBuffer(length: tiles * 4, options: .storageModePrivate)
-        (listed, lastAround) = (-1, 0)
+        listed = -1
         if kind == .particles {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: FlockRenderer.pixelFormat, width: width, height: height,

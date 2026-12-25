@@ -28,9 +28,9 @@ with the rest of the GPU idle, and adding the lines up in the tiles 0.46.
   a SIMD group waited for the longest line among them.
 - **Packed tiles are drawn beside the scan.** It changes what they read only where the spill
   overflowed, and then they are drawn once more.
-- **`lookAround` works out half its blocks a frame**, by turns, at a fast display's rate.
 
-Two runs of 460 frames each way, by turns, mean / p95 in ms:
+Two runs of 460 frames each way, by turns, mean / p95 in ms, with half of `lookAround` left out a
+frame, which is dropped below:
 
 | | hard | sphere | helix | lightning | calm | catches | freezes |
 |---|---|---|---|---|---|---|---|
@@ -44,6 +44,8 @@ Two runs of 460 frames each way, by turns, mean / p95 in ms:
 - **The pixel at a time without packing** — rejected: 0.05 to 0.1 ms slower on hard music.
 - **The gradient, the waves, the species and the cells' forces in one concurrent encoder** — rejected:
   no gain, or 0.03 ms lost.
+- **`lookAround` working out every other block a frame, as a checkerboard** — built, then dropped before
+  it landed: a kick's light changes within a frame, so its turns could show round a bright core.
 - **Holding half the list for a frame** — not built: ADR 0571's trial raised p95 on forms.
 
 ## Consequences
