@@ -50,5 +50,5 @@ The levers are Speed Trails and Spreading Freeze, default 1. At 0 nothing of the
 ## Consequences
 
 A streak is straight, along the velocity, so on a tight curve it leaves the path. While either runs,
-the parts of the flock that take no forces in a step move in a pass of their own, since the passes
-read where each was (ADR 0568). A freeze takes some light from the picture until it breaks.
+the pass that lists the lines works both out for the parts of the flock that take no forces in a
+step, and keeps where each was (ADR 0590). A freeze takes some light from the picture until it breaks.

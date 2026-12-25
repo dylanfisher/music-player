@@ -135,7 +135,8 @@ import simd
     }
 
     /// A tight clump of particles, each one pixel, adds up the same in both paths in every
-    /// pixel: thousands of lines in one tile's list.
+    /// pixel: thousands of lines in one tile's list, each of some 20 counts there, rounded up or
+    /// down by chance (ADR 0590).
     @Test func aTightClumpIsTheSameInBothPaths() throws {
         let harness = try TileHarness(width: 100, height: 70)
         let lines = (0..<3000).map { index -> (SIMD2<Float>, SIMD2<Float>) in
@@ -150,7 +151,7 @@ import simd
         for pixel in 0..<100 * 70 {
             let want = drawn.pixels[4 * pixel]
             #expect(
-                abs(tiled.pixels[4 * pixel] - want) <= 0.01 * max(want, 1),
+                abs(tiled.pixels[4 * pixel] - want) <= 0.02 * max(want, 1),
                 "pixel \(pixel % 100),\(pixel / 100): \(tiled.pixels[4 * pixel]) against \(want)")
         }
     }

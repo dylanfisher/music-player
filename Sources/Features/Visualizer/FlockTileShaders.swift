@@ -425,10 +425,12 @@ extension FlockShaders {
         // `total` gets the entries wanted, and with their room, which the CPU reads to size the
         // list. Where the spill overflowed, as on the first frame or a cut, the room is this
         // frame's own: `again` has the lines listed once more, in it. Its second three are the
-        // groups that draw the tiles `tilePackedSpots` leaves: none, where it leaves none.
+        // groups that draw the tiles too full to be packed, none where there are none, and its last
+        // those that draw the packed ones once more.
         kernel void tileScan(device uint *counts [[buffer(7)]],
                              constant uint &capacity [[buffer(12)]],
                              constant FlockUniforms &u [[buffer(2)]],
+                             constant uint2 &range [[buffer(3)]],
                              constant uint &spillRoom [[buffer(9)]],
                              device uint *starts [[buffer(10)]],
                              constant uint &tileCount [[buffer(11)]],
@@ -440,6 +442,7 @@ extension FlockShaders {
                              uint lane [[thread_position_in_threadgroup]]) {
             uint2 tiles = tilesOf(u);
             bool redo = counts[tileCount] > spillRoom;
+            uint most = range.x == 0u ? \(LineTiles.mostPackedLines)u : \(LineTiles.mostPacked)u;
             threadgroup uint sums[\(LineTiles.scanThreads)];
             threadgroup uint spares[\(LineTiles.scanThreads)];
             threadgroup atomic_uint leaves;
@@ -455,7 +458,8 @@ extension FlockShaders {
                 next[tile] = more;
                 sum += counts[tile];
                 spare += more;
-                left = left || !packsTile(counts[tile], starts[tile + 1u] - starts[tile]);
+                left = left || !packsTile(counts[tile], starts[tile + 1u] - starts[tile],
+                                             most);
             }
             sums[lane] = sum;
             spares[lane] = spare;
@@ -513,6 +517,9 @@ extension FlockShaders {
                 again[3] = any ? tiles.x : 0u;
                 again[4] = tiles.y;
                 again[5] = 1u;
+                again[6] = redo ? tiles.x : 0u;
+                again[7] = tiles.y;
+                again[8] = 1u;
             }
         }
 
@@ -630,6 +637,59 @@ extension FlockShaders {
             }
         }
 
+        // The `count` lines from `from` on, no sprite among them, added up in `light` with two channels
+        // to a plane, as `addSpotPixel` has them. `scale` is the counts to a light; a line's own
+        // place says whether its count is rounded up, so a dim one keeps its light on average and
+        // the order of the list, which changes, changes nothing. A thread takes a pixel at a time
+        // and its next line once one is done: nine lines in ten light one pixel, and a SIMD
+        // group's threads taken a line at a time waited for the longest of them (ADR 0590).
+        static void addPackedLines(threadgroup atomic_uint *light, const device TileEntry *list,
+                                   uint from, uint count, uint lane, float scale) {
+            uint at = lane;
+            int step = 0;
+            int last = -1;
+            float along = 0.0;
+            float beside = 0.0;
+            float slope = 0.0;
+            bool across = false;
+            uint4 add = 0u;
+            while (true) {
+                if (step > last) {
+                    if (at >= count) break;
+                    TileEntry entry = list[from + at];
+                    TileLine line = lineOf(entry);
+                    float3 color = float3(line.color.rgb) * scale;
+                    float accent = drawAccents ? (color.r + color.g + color.b) * (1.0 / 3.0)
+                        * float(line.color.w - 1.0h) : 0.0;
+                    uint own = (entry.ends.x ^ entry.ends.y * 31u) * 2654435761u;
+                    own = (own ^ (own >> 15u)) * 2246822519u;
+                    add = uint4(float4(color, accent) + float(own >> 24u) * (1.0 / 256.0));
+                    at += tileThreads;
+                    float2 span = line.head - line.tail;
+                    across = abs(span.x) >= abs(span.y);
+                    bool still = all(span == 0.0);
+                    float2 tail = across ? line.tail : line.tail.yx;
+                    float2 way = across ? span : span.yx;
+                    int2 passed = centersPassed(line);
+                    step = still ? int(floor(tail.x)) : max(passed.x, 0);
+                    last = still ? step : min(passed.y, int(tileSide) - 1);
+                    slope = still ? 0.0 : way.y / way.x;
+                    along = tail.x;
+                    beside = tail.y;
+                    if (step > last) continue;
+                }
+                float2 place = float2(float(step), floor(beside + (float(step) + 0.5 - along) * slope));
+                step++;
+                if (any(place < 0.0) || any(place >= float(tileSide))) continue;
+                uint2 pixels = uint2(place);
+                uint pixel = across ? pixels.y * tileSide + pixels.x : pixels.x * tileSide + pixels.y;
+                atomic_fetch_add_explicit(&light[pixel], add.r | (add.g << 16u),
+                                          memory_order_relaxed);
+                atomic_fetch_add_explicit(&light[tileSide * tileSide + pixel],
+                                          add.b | (add.a << 16u), memory_order_relaxed);
+            }
+        }
+
         // Tile `number`'s `count` lines added up in `light`: those its room holds, and those of
         // the frame's `spills` that were its.
         static void addTileLines(threadgroup atomic_uint *light, const device TileEntry *list,
@@ -652,29 +712,35 @@ extension FlockShaders {
         constant uint darkTile = 1u;
         constant uint darkAround = 2u;
 
+        // The light a tile's sums hold at `pixel`, `unit` a count of it, the accent light in w, 0 of
+        // none; `packed` as `addEntry` takes it.
+        template <uint planes, bool packed>
+        static float4 lightAt(threadgroup atomic_uint *light, uint pixel, float unit) {
+            uint4 held = 0u;
+            for (uint plane = 0; plane < (packed ? 2u : planes); plane++) {
+                held[plane] = atomic_load_explicit(&light[plane * tileSide * tileSide + pixel],
+                                                   memory_order_relaxed);
+            }
+            if (packed) {
+                held = uint4(held.x & 65535u, held.x >> 16u, held.y & 65535u, held.y >> 16u);
+            }
+            return float4(held) * unit;
+        }
+
         // A tile's sums in `light` written to `scene`, every pixel of it, and its blocks' figures to
         // `blocks`.
-        template <uint planes>
+        template <uint planes, bool packed = false>
         static void writeTile(threadgroup atomic_uint *light,
                               texture2d<half, access::write> scene,
-                              texture2d<half, access::write> blocks, uint2 tile, uint lane) {
+                              texture2d<half, access::write> blocks, uint2 tile, uint lane,
+                              float unit = 1.0 / rasterScale) {
             uint2 size = uint2(scene.get_width(), scene.get_height());
             for (uint pixel = lane; pixel < tileSide * tileSide; pixel += tileThreads) {
                 uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
                 if (any(at >= size)) continue;
-                float3 held = float3(
-                    atomic_load_explicit(&light[pixel], memory_order_relaxed),
-                    atomic_load_explicit(&light[tileSide * tileSide + pixel],
-                                         memory_order_relaxed),
-                    atomic_load_explicit(&light[2u * tileSide * tileSide + pixel],
-                                         memory_order_relaxed));
-                half accent = 1.0h;
-                if (planes > 3u) {
-                    accent = half(float(atomic_load_explicit(
-                                      &light[3u * tileSide * tileSide + pixel],
-                                      memory_order_relaxed)) * (1.0 / rasterScale));
-                }
-                scene.write(half4(half3(held * (1.0 / rasterScale)), accent), at);
+                half4 held = half4(lightAt<planes, packed>(light, pixel, unit));
+                if (planes <= 3u) held.w = 1.0h;
+                scene.write(held, at);
             }
             uint across = tileSide / blockSide;
             uint2 grid = uint2(blocks.get_width(), blocks.get_height());
@@ -685,18 +751,9 @@ extension FlockShaders {
                 float4 accents = 0.0;
                 for (uint near = 0; near < 4u; near++) {
                     uint2 at = blockPoint(block, near, size - 1u - tile * tileSide);
-                    uint pixel = at.y * tileSide + at.x;
-                    uint brightest = 0u;
-                    for (uint plane = 0; plane < 3u; plane++) {
-                        brightest = max(brightest, atomic_load_explicit(
-                            &light[plane * tileSide * tileSide + pixel], memory_order_relaxed));
-                    }
-                    lights[near] = float(brightest) * (1.0 / rasterScale);
-                    if (planes > 3u) {
-                        accents[near] = float(atomic_load_explicit(
-                            &light[3u * tileSide * tileSide + pixel], memory_order_relaxed))
-                            * (1.0 / rasterScale);
-                    }
+                    float4 held = lightAt<planes, packed>(light, at.y * tileSide + at.x, unit);
+                    lights[near] = max(held.r, max(held.g, held.b));
+                    if (planes > 3u) accents[near] = held.w;
                 }
                 blocks.write(half4(blockFigures(lights, accents), 0.0h, 0.0h),
                              tile * across + block);
@@ -718,6 +775,8 @@ extension FlockShaders {
             uint number = tile.y * tiles.x + tile.x;
             uint count = counts[number];
             if (count == 0u && (bare[number] & darkTile) != 0u) return;
+            if (range.x == 0u && packsTile(count, starts[number + 1u] - starts[number],
+                                           \(LineTiles.mostPackedLines)u)) return;
             for (uint index = lane; index < planes * tileSide * tileSide; index += tileThreads) {
                 atomic_store_explicit(&light[index], 0u, memory_order_relaxed);
             }
@@ -749,6 +808,50 @@ extension FlockShaders {
             rasterTile<tilePlanes>(light, range, spilled, counts, list, starts, bare,
                                    min(counts[tileCount + 1u], spillRoom), scene, blocks, tile,
                                    tiles, lane);
+        }
+
+        // A tile of lines alone, as `tileRaster` draws it in half the threadgroup memory and with half
+        // the additions (ADR 0590): each pixel's four channels are 16 bits each, in units its lines'
+        // lights together can't overflow. Those with too many for that are left to `tileRaster`.
+        kernel void tilePackedLines(const device uint *counts [[buffer(7)]],
+                                    const device TileEntry *list [[buffer(8)]],
+                                    const device uint *starts [[buffer(10)]],
+                                    device uint *bare [[buffer(\(LineTiles.bareIndex))]],
+                                    texture2d<half, access::write> scene [[texture(0)]],
+                                    texture2d<half, access::write> blocks [[texture(1)]],
+                                    uint2 tile [[threadgroup_position_in_grid]],
+                                    uint2 tiles [[threadgroups_per_grid]],
+                                    uint lane [[thread_index_in_threadgroup]],
+                                    uint group [[simdgroup_index_in_threadgroup]],
+                                    uint simdLane [[thread_index_in_simdgroup]]) {
+            constexpr uint groups = tileThreads / 32u;
+            threadgroup atomic_uint light[2u * tileSide * tileSide];
+            threadgroup uint sums[groups];
+            uint number = tile.y * tiles.x + tile.x;
+            uint count = counts[number];
+            uint from = starts[number];
+            if (!packsTile(count, starts[number + 1u] - from, \(LineTiles.mostPackedLines)u)) return;
+            if (count == 0u && (bare[number] & darkTile) != 0u) return;
+            for (uint index = lane; index < 2u * tileSide * tileSide; index += tileThreads) {
+                atomic_store_explicit(&light[index], 0u, memory_order_relaxed);
+            }
+            // Whole counts, which add up the same in any order of the list.
+            uint sum = 0u;
+            for (uint at = lane; at < count; at += tileThreads) {
+                half3 color = list[from + at].color.rgb;
+                sum += uint(float(max(color.r, max(color.g, color.b))) * 1024.0) + 1u;
+            }
+            sum = simd_sum(sum);
+            if (simdLane == 0u) sums[group] = sum;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            if (lane == 0u) bare[number] = count == 0u ? darkTile : 0u;
+            uint whole = 0u;
+            for (uint each = 0; each < groups; each++) whole += sums[each];
+            // An entry lights a pixel once, rounded up by under 1, from a place of its own.
+            float scale = (65000.0 - float(count)) * 1024.0 / float(max(whole, 1u));
+            addPackedLines(light, list, from, count, lane, scale);
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            writeTile<tilePlanes, true>(light, scene, blocks, tile, lane, 1.0 / scale);
         }
 
         \(FlockShaders.spots)\(LookAround.source)        // A number in [0, 1) from a pixel and the time, to round a faded count up or down by

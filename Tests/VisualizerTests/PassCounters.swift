@@ -73,8 +73,8 @@ final class PassCounters {
             step =
                 [
                     "particleTiles": "particles", "tiles": "particles", "trailTiles": "slow trails",
-                    "line": "bin", "carried": "bin", "timed": "bin", "accents": "", "built": "",
-                    "some": "",
+                    "line": "bin", "carried": "bin", "timed": "bin", "packedLines": "raster",
+                    "accents": "", "built": "", "some": "",
                     "state": "", ".0": "",
                 ][step] ?? step
             name(
@@ -145,6 +145,12 @@ private final class CountedCommands: NSObject {
     override func forwardingTarget(for selector: Selector!) -> Any? { real }
 
     @objc func computeCommandEncoder() -> AnyObject? {
+        CountedEncoder(real, counters)
+    }
+
+    /// Its kernels run one after another here, so that each has a time of its own.
+    @objc(computeCommandEncoderWithDispatchType:)
+    func computeCommandEncoder(_ type: MTLDispatchType) -> AnyObject? {
         CountedEncoder(real, counters)
     }
 

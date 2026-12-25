@@ -3003,6 +3003,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
        sphere 4.6 / 6.2 to 4.3 / 5.2, helix 4.7 / 6.3 to 4.2 / 4.7, lightning 4.6 / 6.5 to
        4.1 / 4.8, calm the same. Left: listing the lines, 0.53, and drawing them, 0.4 to 0.5; the
        particles' light, 0.36 of the 0.86 the swimmers' kernel takes over 77% of the flock.
+    17. Built, 2026-12-25 (ADR 0590): a catch's, a freeze's and the speed trails' work done where the
+       lines are listed, and tiles of lines added up packed, beside the scan. At 2M and 120 Hz,
+       mean / p95: hard music with a catch 5.0 / 6.8 to 4.3 / 5.0, with a freeze 5.4 / 7.4 to
+       4.6 / 5.4; without either 0.07 to 0.16 off the mean, and hard's p95 no better. Tried and
+       dropped: the grids' passes side by side, a pixel at a time without packing, dim lines left
+       out. The slow frames: some 5 in a row anywhere, every pass 1.5 to 2 times as long at once,
+       are the test's GPU clock or another program. One of 7 to 19 ms is ours: the frame the
+       swimmers first join. Left: that frame; a frame's gaps between encoders, 0.35.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

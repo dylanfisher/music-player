@@ -10,10 +10,11 @@ extension FlockShaders {
         // column's gaps would show there.
         constant float steepSpot = 0.5;
 
-        // Whether a tile of nothing but sprites adds them up packed (`tilePackedSpots`): not with
-        // so many that a count of 16 bits is too coarse for each, or with any in the spill.
-        static bool packsTile(uint count, uint room) {
-            return count <= min(room, \(LineTiles.mostPacked)u);
+        // Whether a tile of nothing but sprites, or but lines, adds them up packed
+        // (`tilePackedSpots`, `tilePackedLines`): not with more than `most`, so many that a count of
+        // 16 bits is too coarse for each, or with any in the spill.
+        static bool packsTile(uint count, uint room, uint most) {
+            return count <= min(room, most);
         }
 
         // A sprite's capsule as `addTileSpot` takes it, `radius` round its streak: its ends run
@@ -214,7 +215,8 @@ extension FlockShaders {
             uint number = tile.y * tiles.x + tile.x;
             uint count = counts[number];
             if (count == 0u && (bare[number] & darkTile) != 0u) return;
-            if (range.x >= lineCount && packsTile(count, starts[number + 1u] - starts[number])) {
+            if (range.x >= lineCount && packsTile(count, starts[number + 1u] - starts[number],
+                                                  \(LineTiles.mostPacked)u)) {
                 return;
             }
             for (uint index = lane; index < tilePlanes * spotSide * spotSide;
@@ -290,7 +292,7 @@ extension FlockShaders {
             uint number = tile.y * tiles.x + tile.x;
             uint count = counts[number];
             uint from = starts[number];
-            if (!packsTile(count, starts[number + 1u] - from)) return;
+            if (!packsTile(count, starts[number + 1u] - from, \(LineTiles.mostPacked)u)) return;
             if (count == 0u && (bare[number] & darkTile) != 0u) return;
             for (uint index = lane; index < 2u * spotSide * spotSide; index += tileThreads) {
                 atomic_store_explicit(&light[index], 0u, memory_order_relaxed);
