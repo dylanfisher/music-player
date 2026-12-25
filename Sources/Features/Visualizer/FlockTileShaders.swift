@@ -81,10 +81,14 @@ extension FlockShaders {
 
         static bool isSprite(TileLine line) { return line.color.w >= spriteAlpha; }
 
+        // How far past a spot's ends the pixels it lights and those its kernel reads lie.
+        constant float spotReach = 2.5;
+
         // How far past its ends a line's pixels reach: a sprite's radius, from `range`'s
-        // second, as the bits of a float, and what a spot's spread adds (`addTileSpot`).
-        static float linePad(TileLine line, uint2 range) {
-            return isSprite(line) ? as_type<float>(range.y) + 0.9 : 0.0;
+        // second, as the bits of a float, or a spot's spread (`addTileSpot`).
+        static float linePad(TileLine line, uint2 range, float longStreak) {
+            if (longStreak > 0.0) return isSprite(line) ? spotReach : 0.0;
+            return isSprite(line) ? as_type<float>(range.y) : 0.0;
         }
 
         // The tiles a line's pixels can fall in, `pad` past its ends: the first and last on
@@ -102,17 +106,19 @@ extension FlockShaders {
             return (uint2(u.view.xy) + tileSide - 1u) / tileSide;
         }
 
-        // The entries a line takes in the tile at `origin`: one, or for a sprite one a chunk
+        \(FlockShaders.spotRuns)// The entries a line takes in the tile at `origin`: one, or for a sprite one a chunk
         // of `spriteChunk` steps along its streak's longer axis, as `addTileSprite` steps it,
         // so the lanes that take a tile's entries draw about as many pixels each. However
-        // many it gives, the chunks listed cover the capsule: the last runs to its end.
-        static uint lineEntries(TileLine line, float radius, float2 origin) {
+        // many it gives, the chunks listed cover the capsule: the last runs to its end. With
+        // `longStreak`, a spot's (`spotEntries`).
+        static uint lineEntries(TileLine line, float pad, float2 origin, float longStreak) {
             if (!isSprite(line)) return 1u;
+            if (longStreak > 0.0) return spotEntries(line, origin, longStreak);
             float2 span = line.head - line.tail;
             bool across = abs(span.x) >= abs(span.y);
             float start = across ? origin.x : origin.y;
-            float lowest = max(min(line.tail, line.head)[across ? 0 : 1] - radius, start);
-            float highest = min(max(line.tail, line.head)[across ? 0 : 1] + radius,
+            float lowest = max(min(line.tail, line.head)[across ? 0 : 1] - pad, start);
+            float highest = min(max(line.tail, line.head)[across ? 0 : 1] + pad,
                                 start + float(tileSide));
             int steps = int(floor(highest - 0.5)) - int(ceil(lowest - 0.5));
             return uint(max(steps, 0) / spriteChunk + 1);
@@ -191,7 +197,7 @@ extension FlockShaders {
                               device atomic_uint *counts, const device uint *starts,
                               device TileEntry *list, device SpilledEntry *spilled,
                               uint tileCount, uint spillRoom, uint turn,
-                              constant FlockUniforms &u) {
+                              constant FlockUniforms &u, float longStreak = 0.0) {
             uint2 tiles = tilesOf(u);
             uint one = oneTile(line, drawn, pad, u);
             if (one != noTile && trailRests(uint2(one % tiles.x, one / tiles.x), turn)) {
@@ -200,7 +206,7 @@ extension FlockShaders {
             }
             TileRun run = tileRun(one, lane);
             uint entries = run.tile != noTile
-                ? lineEntries(line, pad, runOrigin(run, u)) : 0u;
+                ? lineEntries(line, pad, runOrigin(run, u), longStreak) : 0u;
             uint before = simd_prefix_exclusive_sum(entries);
             uint runBefore = simd_shuffle(before, ushort(run.first));
             uint base = 0u;
@@ -220,7 +226,9 @@ extension FlockShaders {
                 for (int x = span.x; x <= span.z; x++) {
                     if (trailRests(uint2(int2(x, y)), turn)) continue;
                     uint tile = uint(y) * tiles.x + uint(x);
-                    uint chunks = lineEntries(line, pad, float2(int2(x, y) * int(tileSide)));
+                    uint chunks = lineEntries(line, pad, float2(int2(x, y) * int(tileSide)),
+                                              longStreak);
+                    if (chunks == 0u) continue;
                     uint slot = atomic_fetch_add_explicit(&counts[tile], chunks,
                                                           memory_order_relaxed);
                     listLine(line, tile, slot, chunks, counts, starts, list, spilled, tileCount,
@@ -306,6 +314,7 @@ extension FlockShaders {
                               const device uint *starts [[buffer(10)]],
                               constant uint &tileCount [[buffer(11)]],
                               constant uint &lineCount [[buffer(13)]],
+                              constant float &longStreak [[buffer(\(LineTiles.longStreakIndex))]],
                               const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                               uint index [[thread_position_in_grid]],
                               ushort lane [[thread_index_in_simdgroup]]) {
@@ -320,8 +329,11 @@ extension FlockShaders {
                 drawn = particleLine(line, positions[id], velocity, previous[id].xyz, lights[id],
                                      sprite, range, u);
             }
-            placeLine(line, drawn, linePad(line, range), lane, counts, starts, list, spilled,
-                      tileCount, spillRoom, 0u, u);
+            if (longStreak > 0.0 && isSprite(line)) {
+                line = spotLine(line, as_type<float>(range.y));
+            }
+            placeLine(line, drawn, linePad(line, range, longStreak), lane, counts, starts, list,
+                      spilled, tileCount, spillRoom, 0u, u, longStreak);
         }
 
         \(CarriedFlock.tiles)// A slow trail's segment, as `trailVertex` draws it, from where the particle was last
@@ -412,7 +424,8 @@ extension FlockShaders {
         // same share of its count, so the frame thins evenly and no tile loses its lines.
         // `total` gets the entries wanted, and with their room, which the CPU reads to size the
         // list. Where the spill overflowed, as on the first frame or a cut, the room is this
-        // frame's own: `again` has the lines listed once more, in it.
+        // frame's own: `again` has the lines listed once more, in it. Its second three are the
+        // groups that draw the tiles `tilePackedSpots` leaves: none, where it leaves none.
         kernel void tileScan(device uint *counts [[buffer(7)]],
                              constant uint &capacity [[buffer(12)]],
                              constant FlockUniforms &u [[buffer(2)]],
@@ -429,6 +442,9 @@ extension FlockShaders {
             bool redo = counts[tileCount] > spillRoom;
             threadgroup uint sums[\(LineTiles.scanThreads)];
             threadgroup uint spares[\(LineTiles.scanThreads)];
+            threadgroup atomic_uint leaves;
+            if (lane == 0u) atomic_store_explicit(&leaves, 0u, memory_order_relaxed);
+            bool left = redo;
             uint run = (tileCount + \(LineTiles.scanThreads)u - 1u) / \(LineTiles.scanThreads)u;
             uint first = lane * run;
             uint last = min(first + run, tileCount);
@@ -439,10 +455,12 @@ extension FlockShaders {
                 next[tile] = more;
                 sum += counts[tile];
                 spare += more;
+                left = left || !packsTile(counts[tile], starts[tile + 1u] - starts[tile]);
             }
             sums[lane] = sum;
             spares[lane] = spare;
             threadgroup_barrier(mem_flags::mem_threadgroup);
+            if (left) atomic_store_explicit(&leaves, 1u, memory_order_relaxed);
             scanSums(sums, lane);
             scanSums(spares, lane);
             uint whole = sums[\(LineTiles.scanThreads)u - 1u];
@@ -491,6 +509,10 @@ extension FlockShaders {
                 again[0] = redo ? (lineCount + tileThreads - 1u) / tileThreads : 0u;
                 again[1] = 1u;
                 again[2] = 1u;
+                bool any = atomic_load_explicit(&leaves, memory_order_relaxed) != 0u;
+                again[3] = any ? tiles.x : 0u;
+                again[4] = tiles.y;
+                again[5] = 1u;
             }
         }
 
@@ -729,167 +751,7 @@ extension FlockShaders {
                                    tiles, lane);
         }
 
-        // A big flock's sprites, by the light of each spread over the pixels its streak passes and
-        // the tile's sum then spread by one small kernel, in place of every pixel of every capsule
-        // (ADR 0565). Kept a pixel past the tile, which that kernel reads.
-        constant uint spotSide = tileSide + 2u;
-        // What each pixel gives itself, those beside it and those at its corners: with the spread
-        // of `addTileSpot`, the falloff of a capsule `LineTiles.spotRadius` round, within a tenth.
-        constant float3 spotKernel = float3(0.2214, 0.1370, 0.0576);
-
-        // The integral up to `x` of a pixel's share of light a distance `x` off its center.
-        static float spotShare(float x) {
-            float t = clamp(x, -1.0, 1.0);
-            return 0.5 + t - 0.5 * t * abs(t);
-        }
-
-        // A sprite's light into `light`, a pixel past the tile on each side: along its streak's
-        // longer axis each column takes its share, split between the two rows its streak runs
-        // between. `chunk` is the entry's chunk, as `addTileSprite` takes it.
-        static void addTileSpot(threadgroup atomic_uint *light, TileLine line, float radius,
-                                uint chunk) {
-            float2 span = line.head - line.tail;
-            float streak = length(span);
-            bool across = abs(span.x) >= abs(span.y);
-            // A capsule runs past its streak's ends; a still sprite is a spot.
-            float area = streak * 16.0 * radius / 15.0 + 1.0471976 * radius * radius;
-            float more = 0.465 * radius * (1.0 - exp(-1.1 * streak));
-            float2 past = streak > 1e-3 ? span * (more / streak) : 0.0;
-            float2 a = line.tail - past + 0.5;
-            float2 b = line.head + past + 0.5;
-            if (!across) { a = a.yx; b = b.yx; }
-            if (b.x < a.x) { float2 c = a; a = b; b = c; }
-            float slope = b.x - a.x > 1e-3 ? (b.y - a.y) / (b.x - a.x) : 0.0;
-            // Never quite a point, whose share is the difference's limit.
-            float middle = 0.5 * (a.x + b.x);
-            float reach = max(0.5 * (b.x - a.x), 0.02);
-            float per = 0.5 / reach;
-            float4 color = float4(float3(line.color.rgb), 0.0) * (rasterScale * area);
-            color.w = drawAccents ? (color.r + color.g + color.b) * (1.0 / 3.0)
-                * float(line.color.w - spriteAlpha) : 0.0;
-            int from = max(int(floor(middle - reach)), 0)
-                + int(chunk & ~boundedChunk) * spriteChunk;
-            int stop = (chunk & boundedChunk) != 0u ? from + spriteChunk : allSteps;
-            stop = min(min(stop, int(spotSide)), int(floor(middle + reach)) + 2);
-            for (int step = from; step < stop; step++) {
-                float x = float(step);
-                float share = per * (spotShare(middle + reach - x) - spotShare(middle - reach - x));
-                float y = a.y + slope * (clamp(x, a.x, b.x) - a.x);
-                int row = int(floor(y));
-                float below = y - float(row);
-                for (int side = 0; side < 2; side++) {
-                    int at = row + side;
-                    if (at < 0 || at >= int(spotSide)) continue;
-                    uint pixel = across ? uint(at) * spotSide + uint(step)
-                                        : uint(step) * spotSide + uint(at);
-                    uint4 add = uint4(color * (share * (side == 0 ? 1.0 - below : below)) + 0.5);
-                    atomic_fetch_add_explicit(&light[pixel], add.r, memory_order_relaxed);
-                    atomic_fetch_add_explicit(&light[spotSide * spotSide + pixel], add.g,
-                                              memory_order_relaxed);
-                    atomic_fetch_add_explicit(&light[2u * spotSide * spotSide + pixel], add.b,
-                                              memory_order_relaxed);
-                    if (drawAccents && add.a > 0u) {
-                        atomic_fetch_add_explicit(&light[3u * spotSide * spotSide + pixel], add.a,
-                                                  memory_order_relaxed);
-                    }
-                }
-            }
-        }
-
-        // The entries of tile `number` that are sprites, spread as spots, or those that are lines.
-        static void addTileKind(threadgroup atomic_uint *light, const device TileEntry *list,
-                                const device uint *starts, const device SpilledEntry *spilled,
-                                uint spills, uint number, uint count, uint lane, float radius,
-                                bool sprites) {
-            uint from = starts[number];
-            uint room = starts[number + 1u] - from;
-            uint listed = min(count, room);
-            uint most = count > room ? spills : 0u;
-            for (uint at = lane; at < listed + most; at += tileThreads) {
-                TileEntry entry;
-                if (at < listed) entry = list[from + at];
-                else {
-                    if (spilled[at - listed].tile != number) continue;
-                    entry = spilled[at - listed].entry;
-                }
-                TileLine line = lineOf(entry);
-                if (isSprite(line) != sprites) continue;
-                if (sprites) addTileSpot(light, line, radius, chunkOf(entry));
-                else addEntry(light, entry, false, radius);
-            }
-        }
-
-        // A tile with sprites among its lines, or nothing else: `tileRaster` for a big flock.
-        kernel void tileSpots(constant uint2 &range [[buffer(3)]],
-                              const device SpilledEntry *spilled [[buffer(6)]],
-                              const device uint *counts [[buffer(7)]],
-                              const device TileEntry *list [[buffer(8)]],
-                              constant uint &spillRoom [[buffer(9)]],
-                              const device uint *starts [[buffer(10)]],
-                              constant uint &tileCount [[buffer(11)]],
-                              constant uint &lineCount [[buffer(13)]],
-                              device uint *bare [[buffer(\(LineTiles.bareIndex))]],
-                              texture2d<half, access::write> scene [[texture(0)]],
-                              texture2d<half, access::write> blocks [[texture(1)]],
-                              uint2 tile [[threadgroup_position_in_grid]],
-                              uint2 tiles [[threadgroups_per_grid]],
-                              uint lane [[thread_index_in_threadgroup]]) {
-            threadgroup atomic_uint light[tilePlanes * spotSide * spotSide];
-            uint number = tile.y * tiles.x + tile.x;
-            uint count = counts[number];
-            if (count == 0u && (bare[number] & darkTile) != 0u) return;
-            for (uint index = lane; index < tilePlanes * spotSide * spotSide;
-                 index += tileThreads) {
-                atomic_store_explicit(&light[index], 0u, memory_order_relaxed);
-            }
-            threadgroup_barrier(mem_flags::mem_threadgroup);
-            if (lane == 0u) bare[number] = count == 0u ? darkTile : 0u;
-            uint spills = min(counts[tileCount + 1u], spillRoom);
-            float radius = as_type<float>(range.y);
-            addTileKind(light, list, starts, spilled, spills, number, count, lane, radius, true);
-            threadgroup_barrier(mem_flags::mem_threadgroup);
-            // Each thread spreads four pixels' light, then puts them where `writeTile` reads them.
-            uint spread[tilePlanes][4];
-            uint2 corner = 2u * uint2(lane % (tileSide / 2u), lane / (tileSide / 2u));
-            for (uint plane = 0; plane < tilePlanes; plane++) {
-                float near[4][4];
-                for (uint y = 0; y < 4u; y++) {
-                    for (uint x = 0; x < 4u; x++) {
-                        near[y][x] = float(atomic_load_explicit(
-                            &light[(plane * spotSide + corner.y + y) * spotSide + corner.x + x],
-                            memory_order_relaxed));
-                    }
-                }
-                for (uint each = 0; each < 4u; each++) {
-                    uint x = 1u + (each & 1u);
-                    uint y = 1u + (each >> 1u);
-                    float beside = near[y - 1u][x] + near[y + 1u][x] + near[y][x - 1u]
-                        + near[y][x + 1u];
-                    float corners = near[y - 1u][x - 1u] + near[y - 1u][x + 1u]
-                        + near[y + 1u][x - 1u] + near[y + 1u][x + 1u];
-                    spread[plane][each] = uint(
-                        dot(spotKernel, float3(near[y][x], beside, corners)) + 0.5);
-                }
-            }
-            threadgroup_barrier(mem_flags::mem_threadgroup);
-            for (uint plane = 0; plane < tilePlanes; plane++) {
-                for (uint each = 0; each < 4u; each++) {
-                    uint2 at = corner + uint2(each & 1u, each >> 1u);
-                    atomic_store_explicit(
-                        &light[(plane * tileSide + at.y) * tileSide + at.x], spread[plane][each],
-                        memory_order_relaxed);
-                }
-            }
-            threadgroup_barrier(mem_flags::mem_threadgroup);
-            if (range.x < lineCount) {
-                addTileKind(light, list, starts, spilled, spills, number, count, lane, radius,
-                            false);
-                threadgroup_barrier(mem_flags::mem_threadgroup);
-            }
-            writeTile<tilePlanes>(light, scene, blocks, tile, lane);
-        }
-
-        \(LookAround.source)        // A number in [0, 1) from a pixel and the time, to round a faded count up or down by
+        \(FlockShaders.spots)\(LookAround.source)        // A number in [0, 1) from a pixel and the time, to round a faded count up or down by
         // chance: the count keeps its fraction on average, so a faint trail decays as the
         // exponential it is, where truncating takes a count off a frame however small.
         static float dither(uint pixel, float seconds) {

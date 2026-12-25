@@ -147,6 +147,7 @@ struct CarriedFlock {
                                      const device uint *starts [[buffer(10)]],
                                      constant uint &tileCount [[buffer(11)]],
                                      constant uint &lineCount [[buffer(13)]],
+                                     constant float &longStreak [[buffer(\(LineTiles.longStreakIndex))]],
                                      const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                      constant FlockUniforms &steered [[buffer(\(steeredIndex))]],
                                      constant uint2 &carry [[buffer(\(carryIndex))]],
@@ -180,8 +181,11 @@ struct CarriedFlock {
                 bool sprite = range.x != 0u && identities[id] < range.x;
                 drawn = particleLine(line, stored, moving, before, lights[id], sprite, range, u);
             }
-            placeLine(line, drawn, linePad(line, range), lane, counts, starts, list, spilled,
-                      tileCount, spillRoom, 0u, u);
+            if (longStreak > 0.0 && isSprite(line)) {
+                line = spotLine(line, as_type<float>(range.y));
+            }
+            placeLine(line, drawn, linePad(line, range, longStreak), lane, counts, starts, list,
+                      spilled, tileCount, spillRoom, 0u, u, longStreak);
         }
 
         """

@@ -22,12 +22,18 @@ final class LineTiles {
     /// streak, so the threads that take a tile's entries draw about as many pixels each (ADR
     /// 0251).
     static let spriteChunk = 8
+    /// The most entries a tile of sprites adds up in 16 bits a channel; more would leave each
+    /// under some eight counts.
+    static let mostPacked = 4096
     /// The threads of the one threadgroup that scans the tiles' counts.
     static let scanThreads = 256
     /// The sprites' radius `tileSpots` spreads light to, the takeover's by default; any other is
     /// drawn pixel by pixel. And the fewest particles it draws: a smaller flock has the time.
     static let spotRadius: Float = 2.2
     var leastSpots = 1_000_000
+    /// The streak in pixels from which a spot is added up two columns at a time (ADR 0582);
+    /// infinite for none.
+    var longStreak: Float = 8
     /// A listed line as the shaders' `TileEntry` holds it, and as `SpilledEntry` does.
     static let entryBytes = 16
     static let spilledBytes = 24
@@ -43,6 +49,7 @@ final class LineTiles {
     static let turnIndex = 21
     /// The buffer index the shaders read the trails' bare tiles at.
     static let bareIndex = 18
+    static let longStreakIndex = 25
     /// The list's room, in entries a line, when made. `mostEntriesALine` bounds the memory a
     /// growing list may take; past it an over-full frame thins evenly across the tiles instead.
     static func entriesALine(_ kind: Kind) -> Int { kind == .particles ? 3 : 1 }
@@ -59,6 +66,7 @@ final class LineTiles {
     private let scanPipeline: MTLComputePipelineState
     private let rasterPipeline: MTLComputePipelineState
     private let spotsPipeline: MTLComputePipelineState?
+    private let packedPipeline: MTLComputePipelineState?
     private let aroundPipeline: MTLComputePipelineState?
     private var list: MTLBuffer
     /// The entries whose tile had no room for them, and which it was.
@@ -70,7 +78,7 @@ final class LineTiles {
     /// spare, which the list is grown to hold.
     private var total: MTLBuffer
     /// The threadgroups that list the lines again, which the scan writes: none unless the spill
-    /// overflowed.
+    /// overflowed; and those that draw the tiles too full to be packed.
     private let again: MTLBuffer
     /// Set while the list couldn't be grown or the tiles couldn't be made, so the caller draws
     /// the lines as lines; for the status line.
@@ -112,6 +120,7 @@ final class LineTiles {
         let scan: MTLComputePipelineState
         let raster: MTLComputePipelineState
         let spots: MTLComputePipelineState?
+        let packed: MTLComputePipelineState?
         let around: MTLComputePipelineState?
 
         init(device: MTLDevice, library: MTLLibrary, kind: Kind) throws {
@@ -124,6 +133,7 @@ final class LineTiles {
             scan = try pipeline("tileScan")
             raster = try pipeline(kind == .particles ? "tileRaster" : "trailRaster")
             spots = kind == .particles ? try pipeline("tileSpots") : nil
+            packed = kind == .particles ? try pipeline("tilePackedSpots") : nil
             around = kind == .particles ? try pipeline("lookAround") : nil
         }
     }
@@ -136,6 +146,7 @@ final class LineTiles {
         let carried: MTLComputePipelineState
         let raster: MTLComputePipelineState
         let spots: MTLComputePipelineState
+        let packed: MTLComputePipelineState
         let around: MTLComputePipelineState
 
         init(device: MTLDevice, library: MTLLibrary) throws {
@@ -147,6 +158,8 @@ final class LineTiles {
                 function: FlockRenderer.function("tileRaster", in: library))
             spots = try device.makeComputePipelineState(
                 function: FlockRenderer.function("tileSpots", in: library))
+            packed = try device.makeComputePipelineState(
+                function: FlockRenderer.function("tilePackedSpots", in: library))
             around = try device.makeComputePipelineState(
                 function: FlockRenderer.function("lookAround", in: library))
         }
@@ -167,9 +180,10 @@ final class LineTiles {
         scanPipeline = pipelines.scan
         rasterPipeline = pipelines.raster
         spotsPipeline = pipelines.spots
+        packedPipeline = pipelines.packed
         aroundPipeline = pipelines.around
         guard let total = Self.total(device),
-            let again = device.makeBuffer(length: 12, options: .storageModePrivate),
+            let again = device.makeBuffer(length: 24, options: .storageModePrivate),
             let spilled = device.makeBuffer(
                 length: Self.mostSpilled * Self.spilledBytes, options: .storageModePrivate)
         else { throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.") }
@@ -268,7 +282,8 @@ final class LineTiles {
     /// those whose identity is under `range`'s first as sprites of the radius whose float bits
     /// are its second; the trails', the trailing share from `range`'s first particle, into
     /// `trails`. The kernels share one encoder on `commands`, or with `stages` each goes through
-    /// it, named "bin", "scan", "again" and "raster", and for the particles "around"
+    /// it, named "bin", "scan", "again" and "raster", "full" for the tiles of sprites too full to
+    /// be packed, and for the particles "around"
     /// (`LookAround`). With `accented`, the particles' bin and raster carry the HDR accents into
     /// the scene's alpha. `turn` says which of the trails' tiles the frame takes (`TrailTurns`), 0
     /// for all, and `carry` what the particles' lines move on their way. False when the GPU
@@ -309,6 +324,12 @@ final class LineTiles {
         var lineUniforms = uniforms
         let perLine = MTLSize(
             width: (count + Self.tileThreads - 1) / Self.tileThreads, height: 1, depth: 1)
+        // Close sprites as spots (ADR 0565).
+        let spots = accented?.spots ?? spotsPipeline
+        let isSpots =
+            range.x > 0 && count >= leastSpots && spots != nil
+            && Float(bitPattern: range.y) == Self.spotRadius
+        var longStreak = isSpots ? longStreak : 0
         // Every kernel's arguments; the scan's own go past the indices the others read.
         func bind(_ encoder: MTLComputeCommandEncoder) {
             encoder.setBuffer(particles.positions, offset: 0, index: 0)
@@ -333,6 +354,7 @@ final class LineTiles {
             encoder.setBuffer(bare, offset: 0, index: Self.bareIndex)
             encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
             encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
+            encoder.setBytes(&longStreak, length: 4, index: Self.longStreakIndex)
             encoder.setTexture(scene, index: 0)
             encoder.setTexture(blocks, index: 1)
             encoder.setTexture(around, index: 2)
@@ -352,11 +374,6 @@ final class LineTiles {
             return true
         }
         precondition(accented == nil || kind == .particles, "accents asked of the trails")
-        // Close sprites as spots (ADR 0565).
-        let spots = accented?.spots ?? spotsPipeline
-        let isSpots =
-            range.x > 0 && count >= leastSpots && spots != nil
-            && Float(bitPattern: range.y) == Self.spotRadius
         let raster = (isSpots ? spots : nil) ?? accented?.raster ?? rasterPipeline
         let line =
             carry == nil
@@ -369,8 +386,13 @@ final class LineTiles {
             ),
             ("scan", scanPipeline, MTLSize(width: 1, height: 1, depth: 1)),
             ("again", line, perLine),
-            ("raster", raster, tiles),
         ]
+        if isSpots, range.x >= lineCount, let packed = accented?.packed ?? packedPipeline {
+            kernels.append(("raster", packed, tiles))
+            kernels.append(("full", raster, tiles))
+        } else {
+            kernels.append(("raster", raster, tiles))
+        }
         if let aroundPipeline = accented?.around ?? aroundPipeline {
             kernels.append(("around", aroundPipeline, tiles))
         }
@@ -393,9 +415,9 @@ final class LineTiles {
                         index: CarriedFlock.steeredIndex)
                 }
             }
-            if kernel.name == "again" {
+            if ["again", "full"].contains(kernel.name) {
                 encoder.dispatchThreadgroups(
-                    indirectBuffer: again, indirectBufferOffset: 0,
+                    indirectBuffer: again, indirectBufferOffset: kernel.name == "again" ? 0 : 12,
                     threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
                 return
             }

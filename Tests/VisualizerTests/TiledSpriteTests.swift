@@ -140,6 +140,50 @@ import Testing
         #expect(apart / whole < 0.17)
     }
 
+    /// Spots hold each one's light, and a hit's share of it in the alpha, in tiles that add them
+    /// up 16 bits a channel and in those too full for it: a pile is so many times one, within a
+    /// fiftieth of its brightest pixel. Fails if a tile is drawn by neither kernel or by both, or if
+    /// a count runs over into the channel packed beside it.
+    @Test(arguments: [1, 400, LineTiles.mostPacked, LineTiles.mostPacked + 1])
+    func aPileOfSpotsKeepsEveryOnesLight(count: Int) throws {
+        let harness = try TileHarness(width: 96, height: 64, accents: true)
+        let streaks: [(from: SIMD2<Float>, to: SIMD2<Float>)] = [
+            (SIMD2(20.3, 10.6), SIMD2(44.4, 14.2)), (SIMD2(80.2, 40.4), SIMD2(80.2, 40.4)),
+        ]
+        let one = try harness.drawn(lines: streaks, dt: 1, sprite: Self.radius)
+        let pile = try harness.run(
+            .particles, lines: streaks.flatMap { Array(repeating: $0, count: count) }, dt: 1,
+            entries: 8 * count, sprite: Self.radius, accents: true, spots: true)
+        let share = Float(Tune.hitLight.defaultValue) / (1 + Float(Tune.hitLight.defaultValue))
+        let brightest = pile.pixels.max() ?? 0
+        for pixel in 0..<96 * 64 {
+            let (light, alpha) = (pile.pixels[4 * pixel], pile.pixels[4 * pixel + 3])
+            #expect(
+                abs(alpha - share * light) <= 0.02 * brightest,
+                "pixel \(pixel): \(alpha) for \(light), brightest \(brightest)")
+        }
+        let total = pile.total / (Float(count) * one.total)
+        #expect(abs(total - 1) < 0.02, "\(total) of the light")
+    }
+
+    /// A long streak takes few places in the tiles' list: two columns a step, and none in a tile
+    /// it passes by. Fails if a spot is listed for each eight pixels, as a capsule is.
+    @Test func aLongStreakIsListedForSixteenPixelsAtATime() throws {
+        let harness = try TileHarness(width: 256, height: 256)
+        let lines = (0..<100).map { index -> (from: SIMD2<Float>, to: SIMD2<Float>) in
+            let at = SIMD2(Float(index % 10), Float(index / 10)) * 20.37 + 36
+            let way = 0.7 * Float(index)
+            let along = 20 * SIMD2(cos(way), sin(way))
+            return (at - along, at + along)
+        }
+        var (old, new) = (0, 0)
+        _ = try harness.run(.particles, lines: lines, dt: 1, sprite: Self.radius) { old = $0 }
+        _ = try harness.run(
+            .particles, lines: lines, dt: 1, sprite: Self.radius, spots: true
+        ) { new = $0 }
+        #expect(Double(new) < 0.6 * Double(old), "\(new) against \(old)")
+    }
+
     /// 4,096 streaks on one track across a tile's width, each listed there in chunks of
     /// `LineTiles.spriteChunk` steps, which the tile's threads take apart: one astride two
     /// tiles, and one inside a tile, which the bin and the list count by runs. Every pixel

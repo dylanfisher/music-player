@@ -25,8 +25,9 @@ import Testing
 ///
 /// `VISUALIZER_PERF_WAYS` names what the first way changes back: `same`, the default, changes nothing
 /// and shows the noise; `whole` steps every particle's forces each frame, a large known cost;
-/// `overlap` lets a frame start before the one before has ended (ADR 0580); `heavy` draws every 60th
-/// frame nine times over, to show that a miss is counted. A change under test adds its own in
+/// `overlap` lets a frame start before the one before has ended (ADR 0580); `columns` adds up every
+/// spot a column at a time (ADR 0582); `heavy` draws every 60th frame nine times over, to show that a
+/// miss is counted. A change under test adds its own in
 /// `change`.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF_TURNS"] != nil),
@@ -44,6 +45,7 @@ struct TurnsPerfTests {
         case "whole": way.renderer.halfSteer.isOff = true
         case "overlap": way.order = nil
         case "heavy": way.extra = 8
+        case "columns": way.renderer.lineTiles?.longStreak = .infinity
         case let name: Issue.record("no way \(name)")
         }
     }

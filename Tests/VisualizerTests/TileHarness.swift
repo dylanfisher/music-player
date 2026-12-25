@@ -149,23 +149,24 @@ struct TileHarness {
     /// trails' first identity and count, each line's identity is its index and only the share
     /// trails; without, every line trails. With `sprite`, each particle's is a sprite's capsule
     /// of that radius, or with `spots` as a big flock's are. With `accents`, the particles' tiles
-    /// carry the HDR accents.
+    /// carry the HDR accents. `listed` hears the entries the lines took in the tiles' list.
     func run(
         _ kind: LineTiles.Kind, lines: [(from: SIMD2<Float>, to: SIMD2<Float>)], dt: Float,
         entries: Int = 4096, share: SIMD2<UInt32>? = nil, sprite: Float? = nil,
-        accents: Bool = false, spots: Bool = false
+        accents: Bool = false, spots: Bool = false, listed: (Int) -> Void = { _ in }
     ) throws -> (pixels: [Float], total: Float) {
         try run(
             kind, world: lines.map { (world($0.from), world($0.to)) }, dt: dt,
             viewProjection: simd_float4x4(1), entries: entries, share: share, sprite: sprite,
-            accents: accents, spots: spots)
+            accents: accents, spots: spots, listed: listed)
     }
 
     /// As above for lines between world positions, seen through `viewProjection`.
     func run(
         _ kind: LineTiles.Kind, world lines: [(from: SIMD4<Float>, to: SIMD4<Float>)], dt: Float,
         viewProjection: simd_float4x4, entries: Int = 4096, share: SIMD2<UInt32>? = nil,
-        sprite: Float? = nil, accents: Bool = false, spots: Bool = false
+        sprite: Float? = nil, accents: Bool = false, spots: Bool = false,
+        listed: (Int) -> Void = { _ in }
     ) throws -> (pixels: [Float], total: Float) {
         let tiles = try LineTiles(
             device: device, library: library, particles: lines.count, kind: kind)
@@ -203,6 +204,7 @@ struct TileHarness {
             trails: kind == .trails ? trails : nil, accented: accented)
         commands.commit()
         commands.waitUntilCompleted()
+        listed(tiles.lastListed)
         var pixels = [Float](repeating: 0, count: 4 * plane)
         if kind == .particles {
             guard encoded, let scene = tiles.scene else {
