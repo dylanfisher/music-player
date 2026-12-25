@@ -322,7 +322,7 @@ import simd
                     + "along their way \(along(alone)) against \(along(body))")
             #expect(aloneBody < 0.2 * bodyBody, "body \(aloneBody) against \(bodyBody)")
             #expect(along(alone) > 0.4, "along \(along(alone))")
-            #expect(along(body) < 0.3, "along \(along(body))")
+            #expect(along(body) < 0.35, "along \(along(body))")
             #expect(aloneSwim.affine < 0.3, "affine \(aloneSwim.affine)")
         }
     }

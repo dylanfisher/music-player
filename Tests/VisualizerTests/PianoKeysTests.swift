@@ -120,9 +120,13 @@ import simd
                 x: Int(((place.x > 0 ? -0.6 : 0.6) + 1) / 2 * Float(width)),
                 y: Int((1 - (place.y > 0 ? -0.6 : 0.6)) / 2 * Float(height))
             )
-            let far =
-                light(on, x: away.x, y: away.y) / max(light(off, x: away.x, y: away.y), 1e-6)
-            #expect(abs(far - 1) < 0.2, "key \(key): the opposite place is \(far) times as bright")
+            // Against the light the note adds at its place: the spot across is nearly dark, so one
+            // particle passing there doubles it.
+            let far = light(on, x: away.x, y: away.y) - light(off, x: away.x, y: away.y)
+            let near = light(on, x: at.x, y: at.y) - light(off, x: at.x, y: at.y)
+            #expect(
+                abs(far) < 0.15 * near,
+                "key \(key): \(far) more light at the opposite place, \(near) at the note's")
         }
         let there = lit / max(unlit, 1e-6)
         #expect(there > 1.5, "the notes' places are \(there) times as bright")

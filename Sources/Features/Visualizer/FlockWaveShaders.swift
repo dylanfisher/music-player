@@ -32,8 +32,10 @@ enum FlockWaveShaders {
         // at `pace` widths a second carries a particle at `K · exp(-x²)`, K = D · pace / √π,
         // so it moves D in all; the acceleration is that speed's change as the front passes.
         // `glow` is the light of the band the waves compress there, the most of any wave's: by
-        // the move's slope across the front, where it is positive.
+        // the move's slope across the front, where it is positive. Its products and sums aren't
+        // fused: the lean kernels fused them otherwise than the whole one, a last bit apart.
         static float4 waveAt(float3 p, constant FlockUniforms &u, thread float &glow) {
+            #pragma METAL fp contract(off)
             float4 push = 0.0;
             glow = 0.0;
             #pragma clang loop unroll(disable)
