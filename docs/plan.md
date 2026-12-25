@@ -2054,9 +2054,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      of strands or columns: whole strands change place, a few at a time, each by its own share, on the
      line's notes and swells, more on a line that leads, and on through a change of look. Moved by
      forces only, never the body as one. A leaning, not a rule. Judge it in motion.
-     **Unfinished, paused 2026-12-24** (ADR 0575): built on columns, lattices and rings, plain on columns
-     from above and in part from the side, slight on rings. Left: the lattice's comparison, the rungs
-     between columns, the cost at 2M, Scarlatti and Voodoo Curse strips.
+     **Built (2026-12-24, ADR 0575), unseen live**: on strips plain on columns and the lattice, slight
+     on rings, nothing on Scarlatti's piano. In slow music a glide takes 2 to 3 s. Short rungs still
+     show between columns at 2:15.
 4af. **Loud and fierce is not quiet** (round 16's notes, on Perc's "Tension" and "Can't Buy Love").
    The map's intensity mixes the level, the low bands and the onsets (`IntensityMix`), and a loud part
    short of one reads as a quiet one. "Tension"'s drum solo loses its bass (low 0.36 against a loudest

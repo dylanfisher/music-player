@@ -125,7 +125,7 @@ enum FlockShaders {
             float4 population, populationHit, populationLight, populationRows[3], populationAt[3];
             float4 flash, flashOrigin;
             float4 outline, outlineShape, outlineLobes, swimJoin, densityDrag, strands[8];
-            float4 edgePatch, edgePatchWays[4], minglePatch[2], strandWalk[3], swimMusic, riftPunch, rifts[16], wide[5], world;
+            float4 edgePatch, edgePatchWays[4], minglePatch[2], strandWalk[5], swimMusic, riftPunch, rifts[16], wide[5], world;
             float4 scheme[10];
         };
 

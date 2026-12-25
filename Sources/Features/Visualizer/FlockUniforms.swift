@@ -453,10 +453,13 @@ struct FlockUniforms {
     /// in 1/u, z how far dense places go first, w how far it runs strand by strand (ADR 0553);
     /// the noise's drift. All 0 for one share over the body, as before.
     var minglePatch = (SIMD4<Float>.zero, SIMD4<Float>.zero)
+    typealias StrandWalk = (
+        SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>
+    )
     /// The strands' walk (ADR 0575, `LineStrands`): the steps each of their eight groups has taken;
-    /// then x how far the spring that carries a strand's particles as it glides goes, 0 for no
-    /// walk; yzw unused.
-    var strandWalk = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
+    /// x the spring that carries a strand's particles as it glides, 0 for no walk, y the share of
+    /// their places kept, z the least of it a ring's strand feels, w unused; and each group's steps a second now.
+    var strandWalk: StrandWalk = (.zero, .zero, .zero, .zero, .zero)
     /// Swimmers in music (ADR 0497, `SwimmerMusic`): x the share of the body's flow and
     /// circulation the swimmers take, y the share of the drums' pushes; zw unused. All 0 for
     /// none, which leaves the swimmers' step as ADR 0464's.

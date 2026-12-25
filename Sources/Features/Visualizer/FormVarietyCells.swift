@@ -133,6 +133,7 @@ extension FormVariety {
                 float3 off;
                 int3 bar;
                 float glides = 0.0;
+                float3 rate = float3(0.0);
                 if (side.w > 0.0) {
                     // Six-sided cells round the first axis: bars along it at their corners, and
                     // the sides between, level by level.
@@ -149,9 +150,16 @@ extension FormVariety {
                     if (u.strandWalk[2].x > 0.0) {
                         // The bar where its walk has taken it (ADR 0575).
                         float2 q = axis == 0u ? at.yz : (axis == 1u ? at.zx : at.xy);
+                        float3 w = v * side.xyz / size;
+                        float2 run2 = axis == 0u ? w.yz : (axis == 1u ? w.zx : w.xy);
                         float2 c;
                         float2 d;
-                        glides = strandNearest(q / size, 101u + axis, u, c, d);
+                        float2 goes;
+                        glides = strandNearest(q / size, run2, min(spacing / size, 1.0), 101u + axis,
+                                               u, c, d, goes);
+                        goes *= size;
+                        rate = axis == 0u ? float3(0.0, goes)
+                            : (axis == 1u ? float3(goes.y, 0.0, goes.x) : float3(goes, 0.0));
                         d *= -size;
                         off = axis == 0u ? float3(0.0, d)
                             : (axis == 1u ? float3(d.y, 0.0, d.x) : float3(d, 0.0));
@@ -199,8 +207,17 @@ extension FormVariety {
                 line = normalize(line);
                 float near = 1.0 / (1.0 + 12.0 * away * away / (size * size));
                 float3 aside = v - dot(v, line) * line;
-                float3 carried = min(f * 0.1, 1.0) * glides
-                    * (u.strandWalk[2].x * back - sqrt(u.strandWalk[2].x) * aside);
+                float3 carried = float3(0.0);
+                if (glides > 0.0) {
+                    rate /= max(side.xyz, 0.2);
+                    float3 goes;
+                    goes.x = rate.x / slope;
+                    goes.y = rate.y - bentY * goes.x;
+                    goes.z = rate.z - bentZ * goes.x - bentZY * goes.y;
+                    carried = min(f * 0.1, 1.0) * glides
+                        * strandCarried(-back, aside - goes + dot(goes, line) * line,
+                                        u.motion.y, u);
+                }
                 return f * M.z * kept * back + carried - drag * near * aside + slide * line;
             }
 

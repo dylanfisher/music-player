@@ -17,6 +17,15 @@ package struct LineStrands: Equatable, Sendable {
     package struct Frame: Equatable, Sendable, CustomStringConvertible {
         /// Per group, how many steps its strands have taken, the one under way as a part of 1.
         package var steps = SIMD8<Float>.zero
+        /// How fast each group goes, in steps a second; 0 for one at rest.
+        package fileprivate(set) var paces = SIMD8<Float>.zero
+        /// The share of their places off the even ones the strands keep: 1, and to 0 as they go
+        /// home at a new track.
+        package fileprivate(set) var reach: Float = 1
+        /// The least hold on a ring's strands while a line leads, a share of a glide's.
+        package fileprivate(set) var hold: Float = 0
+
+        package init() {}
 
         /// How much of the strands is under way, 0 to 1.
         package var amount: Float {
@@ -37,6 +46,8 @@ package struct LineStrands: Equatable, Sendable {
         var open: Float
         /// How calm and slow the music is, 0 to 1.
         var slow: Float
+        /// The flock's pace, in units a second, which a strand's particles can't pass.
+        var speed: Float
         var seed: UInt32
     }
 
@@ -47,14 +58,24 @@ package struct LineStrands: Equatable, Sendable {
     static let needs: ClosedRange<Float> = 0.4...1.2
     /// The most groups under way at once, so most of the body always stands.
     static let most = 3
-    /// The seconds a strand's glide takes, in quick music and in slow, and each glide's own share.
+    /// The least seconds a strand's glide takes, in quick music and in slow, and each glide's own
+    /// share. A slow flock's take longer (`paced`).
     static let glides: (quick: Float, slow: Float) = (0.4, 1)
     static let shares: ClosedRange<Float> = 0.8...1.2
+    /// About how far a step goes, in units, and the share of the flock's pace a strand goes at its
+    /// fastest, half as fast again as its mean: one that outran the flock left its particles
+    /// strung out behind it, in short rungs across the columns.
+    static let reach: Float = 0.2
+    static let paced: Float = 0.7
     /// The share of a group's step its last strand waits before it starts.
     package static let late: Float = 0.4
     /// How far a pitch moves to be a new note, in semitones, and how long a rest makes one.
     static let moved: Float = 0.8
     static let restSeconds: Float = 0.25
+    /// The hold on rings where a line leads whole.
+    static let held: Float = 0.5
+    /// How long the strands take to go home at a new track.
+    static let homeSeconds: Float = 5
     /// How long who leads takes to ease.
     static let leadSeconds: Float = 2
     /// How much likelier a look with strands is where one line leads whole.
@@ -66,8 +87,9 @@ package struct LineStrands: Equatable, Sendable {
     private(set) var frame = Frame()
     /// How far one line leads now, 0 to 1, eased, times the lever.
     private(set) var leading: Float = 0
-    /// How fast each group goes, in steps a second; 0 for one at rest.
-    private var paces = SIMD8<Float>.zero
+    /// The track the strands walked to, and how far they are on their way home from it, 0 to 1.
+    private var track: UInt32?
+    private var home: Float = 0
     private var charge: Float = 0
     private var need: Float = 0.6
     private var key: Float?
@@ -95,6 +117,12 @@ package struct LineStrands: Equatable, Sendable {
         }
         leading += (lever * moment.lead - leading) * SongCues.share(dt, Self.leadSeconds)
         if leading < 1e-3, moment.lead == 0 { leading = 0 }
+        if track != moment.seed {
+            if track != nil, frame.steps != .zero { home = max(home, 1e-3) }
+            track = moment.seed
+        }
+        guard !goesHome(dt) else { return }
+        frame.hold = frame.steps == .zero ? 0 : Self.held * min(leading, 1)
         let turned = abs(moment.swell - swell)
         swell = moment.swell
         let push = leading * moment.open
@@ -102,22 +130,36 @@ package struct LineStrands: Equatable, Sendable {
         charge += Self.swelled * turned * push
         if charge >= need, let group = resting(moment.seed) {
             let seconds =
-                (Self.glides.quick + (Self.glides.slow - Self.glides.quick) * moment.slow)
+                max(
+                    Self.glides.quick + (Self.glides.slow - Self.glides.quick) * moment.slow,
+                    1.5 * Self.reach / (Self.paced * max(moment.speed, 0.05)))
                 * roll(Self.shares, moment.seed) / (1 - Self.late)
-            paces[group] = 1 / seconds
+            frame.paces[group] = 1 / seconds
             (charge, need) = (0, roll(Self.needs, moment.seed))
         }
         charge = min(charge, Self.needs.upperBound)
-        for group in 0..<8 where paces[group] > 0 {
+        for group in 0..<8 where frame.paces[group] > 0 {
             let from = frame.steps[group].rounded(.down)
-            frame.steps[group] = min(frame.steps[group] + paces[group] * dt, from + 1)
-            if frame.steps[group] == from + 1 { paces[group] = 0 }
+            frame.steps[group] = min(frame.steps[group] + frame.paces[group] * dt, from + 1)
+            if frame.steps[group] == from + 1 { frame.paces[group] = 0 }
         }
+    }
+
+    /// Takes the strands back to their even places after a new track began, so one with no such line
+    /// has none off them, and none to work out. Whether they are on the way.
+    private mutating func goesHome(_ dt: Float) -> Bool {
+        guard home > 0 else { return false }
+        home += dt / Self.homeSeconds
+        frame.reach = 1 - TrackCharacter.smooth(home, 0...1)
+        frame.paces = .zero
+        guard home >= 1 else { return true }
+        (frame, home, charge) = (Frame(), 0, 0)
+        return false
     }
 
     /// A group at rest, or nil where `most` are under way.
     private mutating func resting(_ seed: UInt32) -> Int? {
-        let still = (0..<8).filter { paces[$0] == 0 }
+        let still = (0..<8).filter { frame.paces[$0] == 0 }
         guard still.count > 8 - Self.most else { return nil }
         return still[min(Int(roll(0...1, seed) * Float(still.count)), still.count - 1)]
     }
@@ -180,7 +222,9 @@ extension Director {
                         * (1 - (1 - course) * answerBudget.drumsLead),
                 melody: features.isTapped ? features.melody : .none, swell: synthSwell.order,
                 open: 1 - min(max(heldShare(direction), leadIn.build.value, 0), 1),
-                slow: max(shown.calm, 1 - shown.pace), seed: trackSeed),
+                slow: max(shown.calm, 1 - shown.pace),
+                speed: direction.topSpeed * (base.isOn(.softLimits) ? direction.forceScale : 1),
+                seed: trackSeed),
             lever: base.float(.lineStrands), dt: dt)
         direction.lineStrands = lineStrands.frame
     }

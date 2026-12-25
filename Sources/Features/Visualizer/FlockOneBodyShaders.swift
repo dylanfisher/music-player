@@ -13,56 +13,99 @@ enum FlockOneBodyShaders {
     /// formation's own, which alone leaves them behind (ADR 0575).
     static let walkPull: Float = 45
 
-    /// The strands' walk as the shaders take it, all 0 before the first step.
-    static func walk(_ steps: SIMD8<Float>) -> (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) {
-        guard steps != .zero else { return (.zero, .zero, .zero) }
-        return (steps.lowHalf, steps.highHalf, SIMD4(walkPull, 0, 0, 0))
+    /// The seconds of a particle's motion against a strand's that count as distance from it: one
+    /// that goes with a gliding strand stays its own past those that stand, which keep theirs.
+    /// By distance alone the edge between two columns swept over both, and what it cut off crossed
+    /// between them in short rungs.
+    static let walkKeeps: Float = 0.15
+
+    /// The strands' walk as the shaders take it, all 0 with none.
+    static func walk(_ frame: LineStrands.Frame) -> FlockUniforms.StrandWalk {
+        guard frame.steps != .zero else { return (.zero, .zero, .zero, .zero, .zero) }
+        return (
+            frame.steps.lowHalf, frame.steps.highHalf, SIMD4(walkPull, frame.reach, frame.hold, 0),
+            frame.paces.lowHalf, frame.paces.highHalf
+        )
     }
 
-    /// Where strand `key` stands off its even place, in spacings: xyz, and how far it is gliding
-    /// now, 0 to 1. Each step takes it to another place, most of the way across from the last, by
-    /// numbers of its own, and it starts by its own share of the group's lateness. Before its first
-    /// step it is on its even place.
+    /// Where strand `key` stands off its even place, in spacings, how fast it goes, a second, and
+    /// how far it is gliding now, 0 to 1. Each step takes it to another place, about four fifths of a
+    /// spacing from the last, by numbers of its own, and it starts by its own share of the group's
+    /// lateness. Before its first step it is on its even place.
     static let walked = """
+        struct StrandWalk {
+            float3 at;
+            float3 rate;
+            float glides;
+        };
+
         static float3 strandPlace(uint key, uint count) {
             if (count == 0u) return float3(0.0);
             uint own = key + 7919u * count;
-            float turn = 6.2831853 * random01(key) + 2.4 * float(count)
+            float turn = 6.2831853 * random01(key) + 1.5 * float(count)
                 + 1.4 * (random01(own) - 0.5);
             float out = 0.4 + 0.35 * random01(own + 1u);
             return float3(out * cos(turn), out * sin(turn), 1.4 * random01(own + 2u) - 0.7);
         }
 
-        static float4 strandWalked(uint key, constant FlockUniforms &u) {
-            float steps = ((constant float *)u.strandWalk)[hash(key + 3u) & 7u];
+        static StrandWalk strandWalked(uint key, constant FlockUniforms &u) {
+            uint group = hash(key + 3u) & 7u;
+            float steps = ((constant float *)u.strandWalk)[group];
+            float pace = ((constant float *)u.strandWalk)[12u + group];
+            float reach = u.strandWalk[2].y;
             float count = floor(steps);
-            float late = \(LineStrands.late) * random01(key + 5u);
-            float gone = smoothstep(late, late + 1.0 - \(LineStrands.late), steps - count);
-            float3 from = strandPlace(key, uint(count));
-            if (gone <= 0.0) return float4(from, 0.0);
-            return float4(mix(from, strandPlace(key, uint(count) + 1u), gone),
-                          4.0 * gone * (1.0 - gone));
+            constexpr float rest = 1.0 - \(LineStrands.late);
+            float x = saturate((steps - count - \(LineStrands.late) * random01(key + 5u)) / rest);
+            StrandWalk walk;
+            walk.at = reach * strandPlace(key, uint(count));
+            walk.rate = float3(0.0);
+            walk.glides = 0.0;
+            if (x > 0.0) {
+                float3 way = reach * strandPlace(key, uint(count) + 1u) - walk.at;
+                walk.at += x * x * (3.0 - 2.0 * x) * way;
+                walk.rate = 6.0 * x * (1.0 - x) * pace / rest * way;
+                walk.glides = 4.0 * x * (1.0 - x);
+            }
+            return walk;
         }
 
-        // The nearest of a grid's walking strands to `at`, in spacings, each at a whole number
-        // of them off by its walk, by the keys `salt`: `cell` its number, `off` how far `at` is
-        // from it. Returns how far it is gliding.
-        static float strandNearest(float2 at, uint salt, constant FlockUniforms &u,
-                                   thread float2 &cell, thread float2 &off) {
+        // What carries a particle `off` its gliding strand and going `past` faster than it: a
+        // spring damped short of swinging, which takes one far off to it at `top` at most.
+        static float3 strandCarried(float3 off, float3 past, float top, constant FlockUniforms &u) {
+            float spring = u.strandWalk[2].x;
+            float drag = 2.0 * sqrt(spring);
+            return -spring * off / (1.0 + spring * length(off) / (drag * max(top, 1e-3)))
+                - drag * past;
+        }
+
+        // Which of a grid's walking strands a particle at `at` going at `v`, in spacings, is
+        // with, by the keys `salt`, each walking `share` of its way: `cell` its whole number,
+        // `off` how far `at` is from it, `rate` how fast it goes. Returns how far it is gliding.
+        static float strandNearest(float2 at, float2 v, float share, uint salt,
+                                   constant FlockUniforms &u, thread float2 &cell,
+                                   thread float2 &off, thread float2 &rate) {
             float2 middle = rint(at);
             float nearest = 1e6;
             float glides = 0.0;
             for (int i = 0; i < 9; i++) {
-                float2 c = middle + float2(i % 3 - 1, i / 3 - 1);
+                // The middle one first. One whose home is too far for its furthest place, 0.75 out,
+                // to be nearer than the nearest so far isn't worked out.
+                int n = (i + 4) % 9;
+                float2 c = middle + float2(n % 3 - 1, n / 3 - 1);
+                float least = max(length(at - c) - 0.75 * share, 0.0);
+                if (least * least >= nearest) continue;
                 uint key = uint(int(c.x) * 19349663 ^ int(c.y) * 83492791) ^ salt;
-                float4 walked = strandWalked(key, u);
-                float2 d = at - c - walked.xy;
-                float far = dot(d, d);
+                StrandWalk walk = strandWalked(key, u);
+                float2 goes = share * walk.rate.xy;
+                float2 d = at - c - share * walk.at.xy;
+                float2 w = \(walkKeeps) * (v - goes);
+                float far = dot(d, d) + dot(w, w);
                 if (far < nearest) {
                     nearest = far;
                     cell = c;
                     off = d;
-                    glides = walked.w;
+                    rate = goes;
+                    glides = walk.glides;
                 }
             }
             return glides;
@@ -371,10 +414,12 @@ enum FlockOneBodyShaders {
             if (u.form.w > 0.0) {
                 // Columns along the axis, each where its walk has taken it.
                 float glides = 0.0;
+                float2 rate = 0.0;
                 if (u.strandWalk[2].x > 0.0) {
                     float2 at;
                     float2 from;
-                    glides = strandNearest(local.yz / spacing, 77u, u, at, from);
+                    glides = strandNearest(local.yz / spacing, vl.yz / spacing, 1.0, 77u, u, at, from,
+                                           rate);
                     cell.yz = at;
                     off.yz = spacing * from;
                 }
@@ -391,8 +436,9 @@ enum FlockOneBodyShaders {
                 pull += oneBodyElementDrag(float3(0.0, off.yz - moved.yz), float3(1, 0, 0), vl,
                                            lineDrag, spacing, lever);
                 if (glides > 0.0) {
-                    pull.yz -= form.w / max(u.form.w, 1e-6) * glides
-                        * (u.strandWalk[2].x * off.yz + sqrt(u.strandWalk[2].x) * vl.yz);
+                    pull += form.w / max(u.form.w, 1e-6) * glides
+                        * strandCarried(float3(0.0, off.yz), float3(0.0, vl.yz - spacing * rate),
+                                        u.motion.y, u);
                 }
             }
             float close = near / max(weights, 1e-6);

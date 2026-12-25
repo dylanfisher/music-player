@@ -17,7 +17,7 @@ import simd
             strands.step(
                 LineStrands.Moment(
                     lead: lead, melody: MelodyReading(key: key, confidence: 0.8), swell: 0,
-                    open: 1, slow: 0.5, seed: 7),
+                    open: 1, slow: 0.5, speed: 1, seed: 7),
                 lever: lever, dt: 1 / 60)
             each(strands.frame)
         }
@@ -37,10 +37,19 @@ import simd
         var stopped = walked
         for _ in 0..<120 {
             stopped.step(
-                LineStrands.Moment(lead: 0, melody: .none, swell: 0, open: 1, slow: 0.5, seed: 7),
+                LineStrands.Moment(
+                    lead: 0, melody: .none, swell: 0, open: 1, slow: 0.5, speed: 1, seed: 7),
                 lever: 1, dt: 1 / 60)
         }
         #expect(stopped.frame.amount == 0 && stopped.frame.steps.sum() > 16)
+        // A new track with no line sends them home.
+        for _ in 0..<360 {
+            stopped.step(
+                LineStrands.Moment(
+                    lead: 0, melody: .none, swell: 0, open: 1, slow: 0.5, speed: 1, seed: 8),
+                lever: 1, dt: 1 / 60)
+        }
+        #expect(stopped.frame == LineStrands.Frame())
         #expect(Self.after(30, lead: 0).frame == LineStrands.Frame())
         #expect(Self.after(30, notes: false).frame.steps.sum() <= 1)
         #expect(Self.after(30, lever: 0) == LineStrands())

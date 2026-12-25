@@ -53,6 +53,8 @@ extension FormVariety {
         static let thicknesses: ClosedRange<Float> = 0.004...0.03
         /// How far a loop's strands part, as a share of its radius.
         static let strandsApart: Float = 0.45
+        /// How far a strand's walk takes its whole ring, as a share of its radius (ADR 0575).
+        static let walks: Float = 0.45
         /// How firm the loops are held on calm music, as `Ambience.Frame.formationPull` takes it:
         /// a calm frame's rings are pulled too little to stand.
         static let firm: Float = 0.8
@@ -212,17 +214,17 @@ extension FormVariety {
                 float3 apart = strand == 0u ? float3(0.0)
                     : float3(random01(key), random01(key + 1u), random01(key + 2u)) - 0.5;
                 // Its walk takes it to another size, height and lean (ADR 0575).
-                float glides = 0.0;
-                if (u.strandWalk[2].x > 0.0) {
-                    float4 walked = strandWalked(key, u);
-                    apart += walked.xyz;
-                    glides = walked.w;
-                }
+                StrandWalk walk = {float3(0.0), float3(0.0), 0.0};
+                if (u.strandWalk[2].x > 0.0) walk = strandWalked(key, u);
+                apart += walk.at;
                 float R = u.bounds.x;
                 float3 third = cross(across.xyz, major);
                 float t = u.motion.w;
                 // Ring Spread stands the loops farther apart.
                 float3 off = p / R - middle.xyz * (1.0 + 0.4 * u.lines.y);
+                // And its whole ring to another place, in its plane and off it.
+                float3x3 plane = float3x3(major, third, across.xyz);
+                off -= \(walks) * middle.w * (plane * walk.at);
                 float2 radii = middle.w * float2(1.0, across.w) * (1.0 + 0.3 * hit.x)
                     * (1.0 + \(strandsApart) * apart.x);
                 float2 flat = float2(dot(off, major), dot(off, third));
@@ -282,9 +284,13 @@ extension FormVariety {
                 pull += near * 2.0 * (whole * broken.w * pace - run) * tangent
                     + slide * \(Lopsided.slip) * tangent;
                 pull -= near * 3.0 * (w - run * tangent);
-                if (glides > 0.0) {
-                    pull -= min(f * 0.1, 1.0) * glides
-                        * (u.strandWalk[2].x * from + sqrt(u.strandWalk[2].x) * (w - run * tangent));
+                // And firmer while the line leads, or a calm flock loses its rings.
+                float carries = max(walk.glides, u.strandWalk[2].z);
+                if (carries > 0.0) {
+                    float3 past = w - \(walks) * middle.w * (plane * walk.rate);
+                    past -= dot(past, tangent) * tangent;
+                    pull += min(f * 0.1, 1.0) * carries
+                        * strandCarried(from, past, u.motion.y / R, u);
                 }
                 return R * pull;
             }

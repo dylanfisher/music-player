@@ -153,7 +153,8 @@ struct SceneStrips {
             u.form = SIMD4(0, 0.5, 0.5, 0)
             let lean: Float = kind > 0 ? 1 : 0
             u.minglePatch = (SIMD4(1, 1.2, lean, lean), SIMD4(3.1, 7.4, 1.9, 0))
-            u.strandWalk = FlockOneBodyShaders.walk(SIMD8(repeating: kind > 1 ? 1.5 : 0))
+            u.strandWalk = FlockOneBodyShaders.walk(
+                LineStrandsWiringTests.frame(kind > 1 ? 1.5 : 0))
         }
         var times = [[Double]](repeating: [], count: kinds.count)
         for frame in 0..<1800 {
@@ -168,6 +169,40 @@ struct SceneStrips {
             times[kind].append((commands.gpuEndTime - commands.gpuStartTime) * 1000)
         }
         Self.tell(kinds, times)
+    }
+
+    /// The step's cost at 2M on each look whose strands walk, drawn as a showing: with none off its
+    /// place, with all arrived, and with all gliding, in turn over one flock.
+    @Test(.enabled(if: value("COST") != nil)) func theWalksCost() async throws {
+        try await FlockPipelines.accentsBuilt()
+        for form in [Formation.columns, .rings, .lattice] {
+            nonisolated(unsafe) var steps: Float = 0
+            nonisolated(unsafe) var pull: Float = 0
+            let made = try FlockShapeTests.live(form, frames: 60, particles: 2_000_000) {
+                $0.tuning[.director] = 1
+                $0.follow(track: OrganicStills.track("hard"), seed: 7)
+                $0.steerUniforms = {
+                    $0.strandWalk = FlockOneBodyShaders.walk(LineStrandsWiringTests.frame(steps))
+                    pull = $0.form.sum()
+                }
+            }
+            let kinds = ["none", "arrived", "gliding"].map { "\(form.rawValue) \($0)" }
+            var times = [[Double]](repeating: [], count: kinds.count)
+            for frame in 0..<1800 {
+                let kind = frame / 15 % kinds.count
+                steps = [0, 1, 1.5][kind]
+                let commands = try #require(made.makeCommandBuffer())
+                made.encodeStep(
+                    features: DirectorTests.hard(Double(frame) / Self.fps), dt: Float(1 / Self.fps),
+                    on: commands)
+                commands.commit()
+                await commands.completed()
+                #expect(pull > 0, "\(form) isn't drawn, so its strands cost nothing")
+                guard frame % 15 >= 3 else { continue }
+                times[kind].append((commands.gpuEndTime - commands.gpuStartTime) * 1000)
+            }
+            Self.tell(kinds, times)
+        }
     }
 
     static func tell(_ kinds: [String], _ times: [[Double]]) {

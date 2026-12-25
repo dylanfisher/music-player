@@ -6,6 +6,13 @@ import simd
 
 /// Strands that walk with a line, in the steer and Form Variety's pass (ADR 0575).
 @Suite(.serialized, .largeStack) struct LineStrandsWiringTests {
+    /// Every strand `steps` along its walk.
+    static func frame(_ steps: Float) -> LineStrands.Frame {
+        var frame = LineStrands.Frame()
+        frame.steps = SIMD8(repeating: steps)
+        return frame
+    }
+
     /// A look's flock stepped with each strand `steps` along its walk, and how far each particle
     /// ends from where it does with none.
     static func moves(_ form: Formation, _ steps: Float) throws -> [Float] {
@@ -15,7 +22,7 @@ import simd
                 $0.tuning[.director] = 1
                 $0.follow(track: OrganicStills.track("hard"), seed: 7)
                 $0.steerUniforms = {
-                    $0.strandWalk = FlockOneBodyShaders.walk(SIMD8(repeating: steps))
+                    $0.strandWalk = FlockOneBodyShaders.walk(Self.frame(steps))
                 }
             }.readPositions()
         }

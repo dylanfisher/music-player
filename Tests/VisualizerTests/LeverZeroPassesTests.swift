@@ -55,7 +55,7 @@ import Testing
             #expect(!made.formVariety.runs(step), "frame \(frame)")
             #expect(step.swimJoin.x == 0, "frame \(frame)")
             #expect(step.localOrder.y == 0, "frame \(frame)")
-            #expect(step.strandWalk == (.zero, .zero, .zero), "frame \(frame)")
+            #expect(step.strandWalk == (.zero, .zero, .zero, .zero, .zero), "frame \(frame)")
             #expect(step.edgePatch == .zero, "frame \(frame)")
             #expect(step.swimMusic == .zero, "frame \(frame)")
             #expect(step.fine.w == 0, "frame \(frame)")
