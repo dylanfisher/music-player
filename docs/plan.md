@@ -3048,6 +3048,13 @@ a direction, not a rule.
   day (ADR 0560): three or four burst a play, slowly. On every track 45 to 120 s now pass between
   two big impacts, not 28 to 80 (ADR 0562).
 
+**The owner's snapshots, round 22** (2026-12-24 15:47, one note, marked reviewed, 2M particles).
+
+- **Ed Rush & Optical "Chubrub", 0:52.7**: "missed this drop". The bass comes back at 0:49.4 under drums
+  that go on, and the map read it as quieter. Such a return is now a drop
+  ([ADR 0576](decisions/0576-the-bass-makes-a-drop.md)), and the part after it reads as loud. Not yet
+  seen live. The owner had noted the same place on 2026-12-17.
+
 **Performance pass 4, paused 2026-12-24**, not to land yet, on `worktree-agent-ac6c13b989b1e9491`
 (`849eb196f`, ADR 0571 there): each frame visits half the flock and lists its lines for two. Calm music
 and the sphere gained 6 to 11% in one noisy sitting, but the p95 rose on helix and cells: time it again

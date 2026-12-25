@@ -22,6 +22,11 @@ struct FierceParts {
     /// The intensity under which a loud moment is only ringing out, from not fierce at all.
     static let rings: ClosedRange<Float> = 0.01...0.08
     static let commonShare: Float = 0.2
+    /// The hardness from which a track that is loud throughout means it, and how far under the
+    /// track's fullest lows a moment of one is as full: Chubrub's part after its drop, its loudest
+    /// and deepest, read at 0.45 (ADR 0576).
+    static let hards: ClosedRange<Float> = 0.6...0.85
+    static let underLows: ClosedRange<Float> = 0.03...0.12
     static let smoothFrames = 10
 
     /// 1 for a track that isn't calm, 0 for a calm one, which has no fierce parts.
@@ -50,7 +55,14 @@ struct FierceParts {
         }
         let share = Float(lifted.count) / Float(frames.count)
         guard share > Self.commonShare else { return }
-        values = values.map { $0 * Self.commonShare / share }
+        let hard = TrackCharacter.smooth(map.character.hardness, Self.hards)
+        let low = centeredMean(frames.map(\.low), radius: Self.smoothFrames)
+        let fullest = low.sorted()[low.count * 19 / 20]
+        let common = Self.commonShare / share
+        values = values.indices.map { index in
+            let full = 1 - TrackCharacter.smooth(fullest - low[index], Self.underLows)
+            return values[index] * (common + (1 - common) * hard * full)
+        }
     }
 
     /// How fierce `seconds` is, 0 to 1.

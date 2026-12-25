@@ -73,7 +73,7 @@ struct FoundDrops {
     let shape: [Float]
     private let strength: [Float]
     private let level: [Float]
-    private let low: [Float]
+    let low: [Float]
     /// The strength averaged, as `Swells` reads it, and the share of the track that is low.
     let loud: [Float]
     let lowShare: Float
@@ -199,9 +199,10 @@ struct FoundDrops {
             swelling(at: event.seconds, large) < Self.everySwell.lowerBound
         }
         let (events, fakes) = (events.filter { $0.isDrop || isApart($0) }, fakes.filter(isApart))
-        let found = stops(
+        let stops = stops(
             rises.filter { swelling(at: seconds($0.up), large) < 1 },
             beside: events + fakes)
+        let found = stops + bassEvents(beside: events + fakes + stops)
         // A found drop stands for the map's arrival at the same moment.
         let kept = events.filter { event in
             event.isDrop || !found.contains { abs($0.seconds - event.seconds) <= Self.swellsApart }
@@ -222,7 +223,7 @@ struct FoundDrops {
             kind: isCalm ? .arrival(rank: rank) : .drop(rank: rank), seconds: seconds,
             section: map.section(at: seconds), size: size,
             buildUp: SongPlan.BuildUp(
-                kind: found == .swell ? .build : .rest, seconds: seconds - from),
+                kind: found == .stop ? .rest : .build, seconds: seconds - from),
             takesOver: map.beat.bars(at: seconds).map {
                 $0.meterConfidence >= SongPlan.Phrases.leastMeter
             } ?? false, found: found, from: from)
@@ -260,7 +261,7 @@ struct FoundDrops {
 extension SongPlan.Event {
     /// What a drop the map's sections miss was found as (`FoundDrops`).
     enum Found: String, Equatable {
-        case stop, swell
+        case stop, swell, bass
     }
 
     /// How much a found drop counts for where the track's own drops matter less: the map
