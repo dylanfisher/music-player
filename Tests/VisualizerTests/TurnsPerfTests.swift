@@ -166,7 +166,9 @@ struct TurnsPerfTests {
         var shown: [Double]
     }
 
-    @Test func timeTheTwoWaysByTurns() throws {
+    @Test func timeTheTwoWaysByTurns() async throws {
+        // Else a way draws without them until they compile, some seconds in.
+        try await FlockPipelines.accentsBuilt()
         let mode = try #require(Self.environment["VISUALIZER_PERF_TURNS"])
         for state in FlockPerfTests.list(
             "VISUALIZER_PERF_STATES", ["hard", "calm", "sphere", "helix", "cells", "zoom"])
