@@ -132,3 +132,9 @@ music, share the time by which ended first: read them together. `render` is the 
 its vertices. The app has none of this, and a GPU that can't sample where an encoder starts and
 ends (`supportsCounterSampling(.atStageBoundary)`; Apple's do, some Intel graphics don't) says so
 and times nothing.
+
+**Two ways, by turns.** Two runs of that table apart also compare the GPU's clock, which falls as a
+frame gets lighter. `TurnsPerfTests` draws both ways in one process. `VISUALIZER_PERF_TURNS=about`
+gives each a frame in turn, for the work; `blocks` two seconds each at the display's pace; `window`
+the same, presented in a window, and counts the refreshes missed. `VISUALIZER_PERF_WAYS` names the
+old way, and `same` shows the noise.
