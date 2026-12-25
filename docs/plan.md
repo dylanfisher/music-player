@@ -1893,6 +1893,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
         held for the whole track, so it can be learned by eye. No two readings share a target.
      2. More readings, once the first few can be told apart: the bass's pitch, the distortion, the
         hats' density.
+     - **Built**, 1 ([ADR 0587](decisions/0587-wiring-drawn-per-track.md)), behind Drawn Wiring (1),
+       unseen live. Six draws: the mids move the stirring, the turn or the lines, the highs the lines or
+       the turn, the reverb the slow trails, the turn or the lines. In strips of four tracks' maps the
+       lines show on most looks and the turn on loose ones; the stirring and the trails, the old
+       wiring's, hardly do. 2 is left out: those three readings have an answer each already, and of 23
+       values tried on stills none that shows was free.
      - Look out for: one lead a channel (rule 12), and pitch keeps its one meaning (rule 14).
    - **D. Waves that sustain themselves.** The excitation waves (ADR 0259) cross the dense parts and
      die. A cell rests about 1.3 s after one (`restSeconds` 1.2, until its rest is under 0.35), which
