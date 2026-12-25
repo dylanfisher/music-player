@@ -12,6 +12,17 @@ import simd
 @Suite(.serialized, .largeStack) struct SpreadingFreezeWiringTests {
     typealias Way = DetonationWiringTests.Way
 
+    /// The grid's textures take none of the steer's or the swimmers', which stay bound over it: at
+    /// theirs a hit's place read the stillness, and the swimmers' shapes were written over it.
+    @Test func theGridLeavesTheSteersTexturesBound() {
+        let steers = Set(0..<CellForces.index + 4).union(
+            SwimmerShape.textureIndex...SwimmerShape.textureIndex + 1)
+        #expect(
+            steers.isDisjoint(with: [
+                SpreadingFreezeShaders.beforeIndex, SpreadingFreezeShaders.afterIndex,
+            ]))
+    }
+
     @Test(arguments: [Way.whole, .halves]) func stillnessPassesOutwardAndBreaks(_ way: Way)
         async throws
     {

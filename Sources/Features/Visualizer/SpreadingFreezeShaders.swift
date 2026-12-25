@@ -10,8 +10,8 @@ import simd
 /// it at each particle. Runs only while one spreads, holds or breaks.
 enum SpreadingFreezeShaders {
     /// The textures the kernel reads the last step's from and writes this one's to.
-    static let beforeIndex = 12
-    static let afterIndex = 13
+    static let beforeIndex = 15
+    static let afterIndex = 16
     static let lanesIndex = LocalTimeShaders.lanesIndex
     /// The seconds a cell takes to stop once the stillness reaches it, and to go on once broken.
     static let stops: Float = 0.12
