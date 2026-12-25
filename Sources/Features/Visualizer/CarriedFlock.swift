@@ -8,6 +8,9 @@ import Metal
 /// the next step reads in place of every eighth of the flock.
 ///
 /// A frame that draws no tiles moves them in a pass of its own instead (`settleCarried`).
+///
+/// Where the flock's own time holds some back or a change of speed leaves streaks, the same visit
+/// works out both (`Timed`, ADR 0590), and `previous` then holds where each was.
 struct CarriedFlock {
     /// Moves them in a pass of their own in every step, for the tests and the perf lane to hold
     /// the two apart.
@@ -20,6 +23,8 @@ struct CarriedFlock {
     fileprivate(set) var moved = false
     /// Whether that step's other parts are still to move.
     var waits: Bool { step != nil && !moved }
+    /// What the last step's other parts take from the flock's own time and its trails.
+    fileprivate var timed: Timed?
     /// The splat's sample, and what it was taken by; nil for none.
     private var sample: MTLBuffer?
     private var taken: (stride: Int, count: Int)?
@@ -34,10 +39,33 @@ struct CarriedFlock {
     static let splatIndex = 23
     static let movedIndex = 24
 
+    /// The lanes and buffers of the flock's own time (`LocalTimeShaders`) and of the streaks a change
+    /// of speed leaves (`SpeedTrailShaders`), nil or empty for the one that doesn't run.
+    struct Timed {
+        var local: [SIMD4<Float>] = []
+        var freeze: MTLTexture?
+        var trails: [SIMD4<Float>] = []
+        var lags: MTLBuffer?
+    }
+
+    /// Holds the step's other parts back by the flock's own time.
+    mutating func holds(_ lanes: [SIMD4<Float>], freeze: MTLTexture?) {
+        var held = timed ?? Timed()
+        (held.local, held.freeze) = (lanes, freeze)
+        timed = held
+    }
+
+    /// Works out the whole flock's streaks as the other parts move.
+    mutating func trails(_ lanes: [SIMD4<Float>], lags: MTLBuffer?) {
+        var held = timed ?? Timed()
+        (held.trails, held.lags) = (lanes, lags)
+        timed = held
+    }
+
     /// Notes a step of `u`'s forces: `waits` where its other parts are still to move.
     mutating func stepped(_ u: FlockUniforms, waits: Bool) {
         guard u.motion.x > 0 else { return }
-        (step, moved, taken) = (waits ? u : nil, false, nil)
+        (step, moved, taken, timed) = (waits ? u : nil, false, nil, nil)
     }
 
     /// The sample for a splat of every `stride`th of `count` particles, or nil without one.
@@ -58,7 +86,7 @@ struct CarriedFlock {
         }
         return LineTiles.Carry(
             steered: step, moves: !moved, sample: sample,
-            stride: !moved && sample != nil ? stride : 0)
+            stride: !moved && sample != nil ? stride : 0, timed: timed)
     }
 
     /// What a pass after the tiles takes to tell where each particle was; nil where `previous`
@@ -72,6 +100,8 @@ struct CarriedFlock {
         guard carry.moves else { return }
         moved = true
         taken = carry.stride > 0 ? (carry.stride, count) : nil
+        // `previous` holds where each was.
+        if carry.timed != nil { (step, moved, timed) = (nil, false, nil) }
     }
 
     static let source = """
@@ -128,7 +158,13 @@ struct CarriedFlock {
 
         """
 
-    /// The lines' kernel that carries the flock on, a part of the tiles' source.
+    /// The slots of the timed kernel's own buffers and texture.
+    static let localIndex = 26
+    static let lagsIndex = 27
+    static let trailsIndex = 28
+    static let freezeIndex = 5
+
+    /// The lines' kernels that carry the flock on, a part of the tiles' source.
     static let tiles = """
         // `tileLines` where the flock steps in parts: with `carry.x` it first moves the parts that
         // took no forces in the step of `steered`, and every `carry.y`th particle goes to the
@@ -188,6 +224,78 @@ struct CarriedFlock {
                       spilled, tileCount, spillRoom, 0u, u, longStreak);
         }
 
+        // `tileLinesCarried` where the flock's own time holds some of it back or a change of speed
+        // leaves streaks: the parts it moves take their share of the step (`noteLocalTime`), every
+        // particle's streak is worked out (`trailSpeeds`), and where each was goes to `previous`.
+        kernel void tileLinesTimed(device float4 *positions [[buffer(0)]],
+                                   device float4 *velocities [[buffer(1)]],
+                                   constant FlockUniforms &u [[buffer(2)]],
+                                   constant uint2 &range [[buffer(3)]],
+                                   device float4 *previous [[buffer(4)]],
+                                   const device half4 *lights [[buffer(5)]],
+                                   device SpilledEntry *spilled [[buffer(6)]],
+                                   device atomic_uint *counts [[buffer(7)]],
+                                   device TileEntry *list [[buffer(8)]],
+                                   constant uint &spillRoom [[buffer(9)]],
+                                   const device uint *starts [[buffer(10)]],
+                                   constant uint &tileCount [[buffer(11)]],
+                                   constant uint &lineCount [[buffer(13)]],
+                                   constant float &longStreak [[buffer(\(LineTiles.longStreakIndex))]],
+                                   const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
+                                   constant FlockUniforms &steered [[buffer(\(steeredIndex))]],
+                                   constant uint2 &carry [[buffer(\(carryIndex))]],
+                                   device SampledParticle *sample [[buffer(\(sampleIndex))]],
+                                   constant float4 *local [[buffer(\(localIndex))]],
+                                   device half *lags [[buffer(\(lagsIndex))]],
+                                   constant float4 *trails [[buffer(\(trailsIndex))]],
+                                   texture3d<float, access::sample> atlas [[texture(3)]],
+                                   texture3d<float, access::sample> field [[texture(4)]],
+                                   texture3d<float, access::sample> freeze [[texture(\(freezeIndex))]],
+                                   uint id [[thread_position_in_grid]],
+                                   ushort lane [[thread_index_in_simdgroup]]) {
+            TileLine line = noLine();
+            bool drawn = false;
+            if (id < lineCount) {
+                float4 stored = positions[id];
+                float4 moving = velocities[id];
+                float4 before = stored;
+                half4 light = lights[id];
+                uint identity = identities[id];
+                bool coasts = carry.x != 0u && partCoasts(id, steered);
+                if (coasts) {
+                    float share = localShare(stored.xyz, identity, float(light.a), local, freeze,
+                                             steered);
+                    carriedOn(id, stored, moving, positions, velocities, identities, atlas, field,
+                              steered);
+                    if (share < 1.0) {
+                        stored.xyz = mix(before.xyz, stored.xyz, share);
+                        positions[id] = stored;
+                    }
+                } else {
+                    before = previous[id];
+                }
+                bool trailed = carry.x != 0u && speedTrails(identity, trails);
+                if (trailed) {
+                    before.w = speedTrailed(stored.xyz, moving, before.xyz, identity, lags, trails,
+                                            steered);
+                }
+                if (coasts || trailed) previous[id] = before;
+                if (carry.y > 0u && id % carry.y == 0u) {
+                    device SampledParticle &taken = sample[id / carry.y];
+                    taken.place = stored.xyz;
+                    taken.v = half3(moving.xyz);
+                    taken.number = half(stored.w);
+                }
+                bool sprite = range.x != 0u && identity < range.x;
+                drawn = particleLine(line, stored, moving, before, light, sprite, range, u);
+            }
+            if (longStreak > 0.0 && isSprite(line)) {
+                line = spotLine(line, as_type<float>(range.y));
+            }
+            placeLine(line, drawn, linePad(line, range, longStreak), lane, counts, starts, list,
+                      spilled, tileCount, spillRoom, 0u, u, longStreak);
+        }
+
         """
 }
 
@@ -200,6 +308,8 @@ extension LineTiles {
         /// The splat's sample and its stride, 0 for none.
         var sample: MTLBuffer?
         var stride: Int
+        /// Where the flock's own time or its trails run; nil for neither.
+        var timed: CarriedFlock.Timed?
         /// The density grid and its slope, which the balance reads.
         var grid: MTLTexture?
         var field: MTLTexture?
@@ -216,6 +326,18 @@ extension LineTiles {
             encoder.setBuffer(sample, offset: 0, index: CarriedFlock.sampleIndex)
             encoder.setTexture(grid, index: 3)
             encoder.setTexture(field, index: 4)
+            guard let timed else { return }
+            // Lanes of zeros hold nothing back and trail none.
+            let none = [SIMD4<Float>](repeating: .zero, count: 4)
+            for (lanes, index) in [
+                (timed.local, CarriedFlock.localIndex), (timed.trails, CarriedFlock.trailsIndex),
+            ] {
+                (lanes.isEmpty ? none : lanes).withUnsafeBytes {
+                    encoder.setBytes($0.baseAddress!, length: $0.count, index: index)
+                }
+            }
+            encoder.setBuffer(timed.lags, offset: 0, index: CarriedFlock.lagsIndex)
+            encoder.setTexture(timed.freeze ?? grid, index: CarriedFlock.freezeIndex)
         }
     }
 }
@@ -249,13 +371,20 @@ extension FlockRenderer {
         encoder.setBuffer(positions, offset: 0, index: 0)
         encoder.setBuffer(velocities, offset: 0, index: 1)
         encoder.setBuffer(previous, offset: 0, index: 4)
+        encoder.setBuffer(lights, offset: 0, index: 5)
         encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
         encoder.setTexture(grid, index: 0)
         encoder.setTexture(field, index: 1)
         encoder.setBytes(&step, length: MemoryLayout<FlockUniforms>.stride, index: 2)
         encodeCarry(encoder, moved: carried.moved)
+        if let timed = carried.timed {
+            if !timed.local.isEmpty { encodeHeldBack(encoder, timed.local, timed.freeze) }
+            if !timed.trails.isEmpty {
+                encodeSpeedTrails(encoder, timed.trails, lags: timed.lags)
+            }
+        }
         encoder.endEncoding()
-        (carried.step, carried.moved) = (nil, false)
+        (carried.step, carried.moved, carried.timed) = (nil, false, nil)
     }
 
     /// The pass on an encoder with the flock's buffers and the step's uniforms bound.

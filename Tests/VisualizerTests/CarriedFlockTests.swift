@@ -58,4 +58,28 @@ import simd
         let apart = zip(own, tiles).map { simd_distance($0, $1) }.sorted()
         #expect(apart[apart.count * 99 / 100] < 0.001, "\(apart[apart.count * 99 / 100])")
     }
+
+    /// Fails if a coasting particle that a catch holds back, or a freeze, or that trails for its
+    /// speed, goes elsewhere than in the passes of its own the kernel stands in for (ADR 0590).
+    @Test(arguments: [false, true]) func theTilesHoldTheFlockAsItsOwnPassesDo(spreads: Bool) throws
+    {
+        let made = try (0..<2).map { _ in try HalfSteerTests.flock() }
+        let targets = try made.map { try $0.makeTarget(width: 640, height: 360) }
+        for flock in made {
+            flock.carried.isOff = true
+            flock.sortSteps = 0
+            flock.directing = { FlockPerfLane.catches(&$0, seconds: 0.4, spreads: spreads) }
+            try HalfSteerTests.step(flock, 0..<60)
+        }
+        made[1].carried.isOff = false
+        for at in 60..<64 {
+            for index in 0..<2 { _ = try Self.frame(made[index], at, into: targets[index]) }
+            #expect(!made[1].carried.waits)
+        }
+        let (own, tiles) = (try made[0].readPositions(), try made[1].readPositions())
+        let apart = zip(own, tiles).map { simd_distance($0, $1) }.sorted()
+        #expect(apart[apart.count * 99 / 100] < 0.001, "\(apart[apart.count * 99 / 100])")
+        let light = try (0..<2).map { try made[$0].pixels(of: targets[$0]).reduce(0, +) }
+        #expect(abs(light[1] / light[0] - 1) < 0.01, "\(light)")
+    }
 }

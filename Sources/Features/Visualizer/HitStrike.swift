@@ -11,6 +11,7 @@ import simd
 /// In it are a kick's waves, thump and throw, the thrown body's pull, the snare's throw, the
 /// orbs' shocks, a drop's release of the whole body, the breath, the hat's jolt and the swimmers'
 /// shoot-off. A new sudden push of the steer's belongs here and in `HalfSteer.joined`'s `push`s.
+/// One the flock's own time holds back takes its share of it (`LocalTimeShaders`).
 /// While anything else sudden runs, the turns shorten instead (`HalfSteer.hitTurn`).
 enum HitStrike {
     /// The buffer index of the uniforms of the part's own last turn, whose light the strike
@@ -25,8 +26,12 @@ enum HitStrike {
                                     constant Shock *shocks [[buffer(6)]],
                                     const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                     constant FlockUniforms &was [[buffer(\(wasIndex))]],
+                                    constant float4 *local
+                                        [[buffer(\(LocalTimeShaders.lanesIndex))]],
                                     texture3d<float, access::sample> cellHit
                                         [[texture(\(CellForces.index + 3))]],
+                                    texture3d<float, access::sample> freeze
+                                        [[texture(\(SpreadingFreezeShaders.beforeIndex))]],
                                     uint id [[thread_position_in_grid]]) {
             id = turnsAt(id, u);
             if (id >= uint(u.grid.w)) return;
@@ -141,6 +146,9 @@ enum HitStrike {
                 v += push * dt;
                 v *= min(1.0, top / max(length(v), 1e-6));
             }
+            // One held takes its share of it, as of a turn's push (`localTimed`), and the hit's own
+            // light frees it.
+            v = mix(moving.xyz, v, localShare(p, identity, struck, local, freeze, u));
             velocities[id].xyz = v;
             // Its light as `particleLight` and the steer make it, by what changed.
             float3 light = float3(lights[id].rgb);
@@ -169,6 +177,7 @@ extension FlockRenderer {
         let length = MemoryLayout<FlockUniforms>.stride
         encoder.setBytes(&strike, length: length, index: 2)
         encoder.setBytes(&was, length: length, index: HitStrike.wasIndex)
+        bindLocalTime(encoder, steering)
         encodePass(.strikeParticles, encoder, threads: HalfSteer.partThreads(strike))
         var steering = steering
         encoder.setBytes(&steering, length: length, index: 2)

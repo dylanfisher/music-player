@@ -8,7 +8,8 @@ import simd
 /// did, which lingers as it brakes, and by how much faster, as it is let go. The draws read the
 /// extra seconds of its way from the w of its place before the step, below 0, where every other
 /// particle has its number. A freeze that spreads (`SpreadingFreeze`) dims what stands still through
-/// the same number. Runs only from a catch until its streaks are gone.
+/// the same number. Runs only from a catch until its streaks are gone, and where the flock steps in
+/// parts, in the kernel that moves and lists them (`CarriedFlock`).
 enum SpeedTrailShaders {
     /// How far each particle lags its own speed, by identity, and the pass's lanes: the slots of
     /// the flock's own time, which has run by then.
@@ -26,6 +27,35 @@ enum SpeedTrailShaders {
     }
 
     static let source = """
+        // Whether a particle has a trail or a dimming to work out.
+        static bool speedTrails(uint identity, constant float4 *lanes) {
+            return lanes[1].z > 0.0 || random01(identity * 67u + 589u) < lanes[0].x;
+        }
+
+        // What the draws read in the w of `before`, a particle's place before the step, now at
+        // `place` and going at `moving`; its lag moves on.
+        static float speedTrailed(float3 place, float4 moving, float3 before, uint identity,
+                                  device half *lags, constant float4 *lanes,
+                                  constant FlockUniforms &u) {
+            float dt = u.motion.x - u.dense.z;
+            float way = length(moving.xyz) * dt;
+            float lack = way > 1e-5 ? 1.0 - min(length(place - before) / way, 1.0) : 0.0;
+            // The dimming of one that stands still, in whole numbers, the streak's seconds under them.
+            float left = rint(63.0 * lanes[1].z * lack);
+            if (random01(identity * 67u + 589u) >= lanes[0].x) return -left;
+            float held = lanes[1].y > 0.5 ? 0.0 : float(lags[identity]);
+            held += (lack - held) * (1.0 - exp(-dt / lanes[1].x));
+            lags[identity] = half(held);
+            float seconds = lack > held ? lanes[0].y * (lack - held)
+                                        : lanes[0].z * 4.0 * (1.0 - held) * (held - lack);
+            // A length of its own for each, few near the longest, so their ends fade out; and short
+            // where few fly, where each would show as a line drawn on the dark.
+            float own = random01(identity * 71u + 13u);
+            seconds *= (0.15 + 0.85 * own * sqrt(own))
+                * smoothstep(1.0, 5.0, moving.w / max(u.hits.w, 1e-3));
+            return -(left + min(0.5 * seconds, 0.99));
+        }
+
         kernel void trailSpeeds(const device float4 *positions [[buffer(0)]],
                                 const device float4 *velocities [[buffer(1)]],
                                 constant FlockUniforms &u [[buffer(2)]],
@@ -36,30 +66,9 @@ enum SpeedTrailShaders {
                                 uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
             uint identity = identities[id];
-            bool trails = random01(identity * 67u + 589u) < lanes[0].x;
-            float dims = lanes[1].z;
-            if (!trails && dims <= 0.0) return;
-            float dt = u.motion.x - u.dense.z;
-            float way = length(velocities[id].xyz) * dt;
-            float lack = way > 1e-5
-                ? 1.0 - min(length(positions[id].xyz - previous[id].xyz) / way, 1.0) : 0.0;
-            // The dimming of one that stands still, in whole numbers, the streak's seconds under them.
-            float left = rint(63.0 * dims * lack);
-            if (!trails) {
-                previous[id].w = -left;
-                return;
-            }
-            float held = lanes[1].y > 0.5 ? 0.0 : float(lags[identity]);
-            held += (lack - held) * (1.0 - exp(-dt / lanes[1].x));
-            lags[identity] = half(held);
-            float seconds = lack > held ? lanes[0].y * (lack - held)
-                                        : lanes[0].z * 4.0 * (1.0 - held) * (held - lack);
-            // A length of its own for each, few near the longest, so their ends fade out; and short
-            // where few fly, where each would show as a line drawn on the dark.
-            float own = random01(identity * 71u + 13u);
-            seconds *= (0.15 + 0.85 * own * sqrt(own))
-                * smoothstep(1.0, 5.0, velocities[id].w / max(u.hits.w, 1e-3));
-            previous[id].w = -(left + min(0.5 * seconds, 0.99));
+            if (!speedTrails(identity, lanes)) return;
+            previous[id].w = speedTrailed(positions[id].xyz, velocities[id], previous[id].xyz, identity,
+                                          lags, lanes, u);
         }
 
         """
@@ -113,13 +122,24 @@ extension FlockRenderer {
             return
         }
         speedTrails.make(device, capacity: capacity)
-        encoder.setBuffer(speedTrails.lags, offset: 0, index: SpeedTrailShaders.index)
-        SpeedTrailShaders.lanes(frame, dims: dims, fresh: !speedTrails.isRunning)
-            .withUnsafeBytes {
-                encoder.setBytes(
-                    $0.baseAddress!, length: $0.count, index: SpeedTrailShaders.lanesIndex)
-            }
-        encodePass(.trailSpeeds, encoder)
+        let lanes = SpeedTrailShaders.lanes(frame, dims: dims, fresh: !speedTrails.isRunning)
         speedTrails.isRunning = frame.amount > 0
+        // Read once the parts that take no forces have moved, too.
+        if carried.waits {
+            carried.trails(lanes, lags: speedTrails.lags)
+        } else {
+            encodeSpeedTrails(encoder, lanes, lags: speedTrails.lags)
+        }
+    }
+
+    func encodeSpeedTrails(
+        _ encoder: MTLComputeCommandEncoder, _ lanes: [SIMD4<Float>], lags: MTLBuffer?
+    ) {
+        encoder.setBuffer(lags, offset: 0, index: SpeedTrailShaders.index)
+        lanes.withUnsafeBytes {
+            encoder.setBytes(
+                $0.baseAddress!, length: $0.count, index: SpeedTrailShaders.lanesIndex)
+        }
+        encodePass(.trailSpeeds, encoder)
     }
 }

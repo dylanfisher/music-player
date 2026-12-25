@@ -134,6 +134,7 @@ extension FlockRenderer {
     /// The body's step on the steer's encoder, its buffers bound; when any swim, after the list.
     func encodeBodyStep(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         splat.finite.encode(encoder)
+        if localTime.runs(steering, direction) { encodeFreeze(encoder, steering) }
         encodeStrike(encoder, steering)
         encodePacked(encoder, steering)
         encodeWorld(encoder, steering)
@@ -149,14 +150,10 @@ extension FlockRenderer {
 
     private func encodePacked(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         encoder.setBuffer(packed, offset: 0, index: PackedFlock.index)
-        // The flock's own time and its trails read where the parts that take no forces moved to.
-        let waits =
-            !carried.isOff && steering.dense.w > 0 && !localTime.runs(steering, direction)
-            && !trailsSpeeds
-        carried.stepped(steering, waits: waits)
+        carried.stepped(steering, waits: !carried.isOff && steering.dense.w > 0)
         guard PackedFlock.runs(steering) else { return }
         encodePass(.clearPacked, encoder, threads: PackedFlock.header)
         encodePass(.packFlock, encoder, threads: HalfSteer.partThreads(steering))
-        if steering.dense.w > 0, !waits { encodeCarry(encoder) }
+        if steering.dense.w > 0, carried.isOff { encodeCarry(encoder) }
     }
 }

@@ -63,6 +63,7 @@ final class LineTiles {
     private let kind: Kind
     private let linePipeline: MTLComputePipelineState
     private let carriedPipeline: MTLComputePipelineState?
+    private let timedPipeline: MTLComputePipelineState?
     private let scanPipeline: MTLComputePipelineState
     private let rasterPipeline: MTLComputePipelineState
     private let spotsPipeline: MTLComputePipelineState?
@@ -117,6 +118,7 @@ final class LineTiles {
     struct Pipelines: @unchecked Sendable {
         let line: MTLComputePipelineState
         let carried: MTLComputePipelineState?
+        let timed: MTLComputePipelineState?
         let scan: MTLComputePipelineState
         let raster: MTLComputePipelineState
         let spots: MTLComputePipelineState?
@@ -130,6 +132,7 @@ final class LineTiles {
             }
             line = try pipeline(kind == .particles ? "tileLines" : "trailLines")
             carried = kind == .particles ? try pipeline("tileLinesCarried") : nil
+            timed = kind == .particles ? try pipeline("tileLinesTimed") : nil
             scan = try pipeline("tileScan")
             raster = try pipeline(kind == .particles ? "tileRaster" : "trailRaster")
             spots = kind == .particles ? try pipeline("tileSpots") : nil
@@ -144,6 +147,7 @@ final class LineTiles {
     struct Accented: @unchecked Sendable {
         let line: MTLComputePipelineState
         let carried: MTLComputePipelineState
+        let timed: MTLComputePipelineState
         let raster: MTLComputePipelineState
         let spots: MTLComputePipelineState
         let packed: MTLComputePipelineState
@@ -154,6 +158,8 @@ final class LineTiles {
                 function: FlockRenderer.function("tileLines", in: library))
             carried = try device.makeComputePipelineState(
                 function: FlockRenderer.function("tileLinesCarried", in: library))
+            timed = try device.makeComputePipelineState(
+                function: FlockRenderer.function("tileLinesTimed", in: library))
             raster = try device.makeComputePipelineState(
                 function: FlockRenderer.function("tileRaster", in: library))
             spots = try device.makeComputePipelineState(
@@ -177,6 +183,7 @@ final class LineTiles {
         self.kind = kind
         linePipeline = pipelines.line
         carriedPipeline = pipelines.carried
+        timedPipeline = pipelines.timed
         scanPipeline = pipelines.scan
         rasterPipeline = pipelines.raster
         spotsPipeline = pipelines.spots
@@ -376,9 +383,11 @@ final class LineTiles {
         precondition(accented == nil || kind == .particles, "accents asked of the trails")
         let raster = (isSpots ? spots : nil) ?? accented?.raster ?? rasterPipeline
         let line =
-            carry == nil
+            carry == nil || kind == .trails
             ? accented?.line ?? linePipeline
-            : accented?.carried ?? carriedPipeline ?? linePipeline
+            : carry?.timed == nil
+                ? accented?.carried ?? carriedPipeline ?? linePipeline
+                : accented?.timed ?? timedPipeline ?? linePipeline
         var kernels: [(name: String, pipeline: MTLComputePipelineState, groups: MTLSize)] = [
             (
                 "bin", line,

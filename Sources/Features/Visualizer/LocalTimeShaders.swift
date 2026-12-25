@@ -9,8 +9,8 @@ import simd
 /// spreads (`SpreadingFreeze`) and the rest quiet music brings (`QuietRest`), and keeps it with the velocity it had. The second takes back the
 /// rest of the step's change of place and velocity. A particle a hit lights takes its step whole,
 /// so a hit lands at full strength in a held region and frees it where it strikes. Where a step
-/// steers a part of the flock, the parts that only move on are held back by the first pass. Runs only
-/// while a frame holds something.
+/// steers a part of the flock, the parts that only move on are held back where they are moved
+/// (`CarriedFlock`). Runs only while a frame holds something.
 enum LocalTimeShaders {
     /// Each particle's velocity before the step and its share, and the passes' lanes: slots no
     /// other pass on the steer's encoder takes.
@@ -20,14 +20,16 @@ enum LocalTimeShaders {
     /// The hit's light on a particle from which it starts to take its step whole, and does.
     static let struck: ClosedRange<Float> = 0.12...0.5
 
+    /// The lanes, for a pass over the particles steered this step or over those that `coasts`.
     static func lanes(
-        _ caught: CatchRelease.Frame, _ rest: QuietRest.Frame, _ freeze: SpreadingFreeze.Frame
+        _ caught: CatchRelease.Frame, _ rest: QuietRest.Frame, _ freeze: SpreadingFreeze.Frame,
+        coasts: Bool = false
     ) -> [SIMD4<Float>] {
         [
             SIMD4(caught.way, caught.amount),
             SIMD4(caught.edge, caught.least, caught.movers, caught.seed + caught.drifted),
             SIMD4(rest.amount, rest.least, rest.movers, rest.seed + rest.drifted),
-            SIMD4(freeze.amount, freeze.least, freeze.movers, 0),
+            SIMD4(freeze.amount, freeze.least, freeze.movers, coasts ? 1 : 0),
         ]
     }
 
@@ -61,8 +63,24 @@ enum LocalTimeShaders {
             return share;
         }
 
-        // Before the steer: keeps each particle's velocity and its share of the step, and holds
-        // back the parts of the flock that have moved on with no forces (`packFlock`).
+        // The share of a step the particle `identity` takes, `was` its place before it and `lit` the
+        // hit's light on it, 1 with nothing held.
+        static float localShare(float3 was, uint identity, float lit, constant float4 *lanes,
+                                texture3d<float, access::sample> freeze,
+                                constant FlockUniforms &u) {
+            if (lanes[0].w <= 0.0 && lanes[2].x <= 0.0 && lanes[3].x <= 0.0) return 1.0;
+            float3 q = (canvasIn(was, u) - canvasIn(u.thrown.xyz, u)) / max(u.reach.x, 1e-3);
+            float share = localTimeOf(q, identity, lanes);
+            // The stillness that spreads (ADR 0589), whose movers are the region's.
+            if (lanes[3].x > 0.0 && random01(identity * 37u + 547u) >= lanes[3].z) {
+                float least = lanes[3].y * (0.4 + 1.2 * random01(identity * 43u + 5u));
+                share *= 1.0 - lanes[3].x * frozenAt(was, identity, freeze, u) * (1.0 - least);
+            }
+            return mix(share, 1.0, smoothstep(\(struck.lowerBound), \(struck.upperBound), lit));
+        }
+
+        // Before the steer: keeps the velocity and the share of the step of each particle it steers.
+        // Or holds back the parts of the flock that `carryFlock` moved on with no forces.
         kernel void noteLocalTime(device float4 *positions [[buffer(0)]],
                                   const device float4 *velocities [[buffer(1)]],
                                   constant FlockUniforms &u [[buffer(2)]],
@@ -74,21 +92,13 @@ enum LocalTimeShaders {
                                   texture3d<float, access::sample> freeze
                                       [[texture(\(SpreadingFreezeShaders.beforeIndex))]],
                                   uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
-            bool coasts = \(HalfSteer.coasts);
+            bool coasting = lanes[3].w > 0.5;
+            if (!coasting) id = turnsAt(id, u);
+            if (id >= uint(u.grid.w) || (coasting && !partCoasts(id, u))) return;
             float4 stored = positions[id];
-            float3 was = coasts ? previous[id].xyz : stored.xyz;
-            float3 q = (canvasIn(was, u) - canvasIn(u.thrown.xyz, u)) / max(u.reach.x, 1e-3);
-            uint identity = identities[id];
-            float share = localTimeOf(q, identity, lanes);
-            // The stillness that spreads (ADR 0589), whose movers are the region's.
-            if (lanes[3].x > 0.0 && random01(identity * 37u + 547u) >= lanes[3].z) {
-                float least = lanes[3].y * (0.4 + 1.2 * random01(identity * 43u + 5u));
-                share *= 1.0 - lanes[3].x * frozenAt(was, identity, freeze, u) * (1.0 - least);
-            }
-            share = mix(share, 1.0, smoothstep(\(struck.lowerBound), \(struck.upperBound),
-                                               float(lights[id].a)));
-            if (!coasts) kept[id] = half4(half3(velocities[id].xyz), half(share));
+            float3 was = coasting ? previous[id].xyz : stored.xyz;
+            float share = localShare(was, identities[id], float(lights[id].a), lanes, freeze, u);
+            if (!coasting) kept[id] = half4(half3(velocities[id].xyz), half(share));
             else if (share < 1.0) positions[id] = float4(mix(was, stored.xyz, share), stored.w);
         }
 
@@ -150,19 +160,47 @@ extension FlockRenderer {
         uniforms.densityDrag.w = localTime.rate
     }
 
-    /// Keeps each particle's velocity and share of the step on the steer's encoder, before the
-    /// steer and after the parts that only move on have moved.
+    /// Keeps the velocity and share of the step of each particle steered, on the steer's encoder
+    /// before the steer; the parts that only move on are held back as they move (`CarriedFlock`).
     func encodeLocalTime(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         guard steering.densityDrag.w > 0, localTime.runs(steering, direction), let direction else {
             return
         }
-        encodeFreeze(encoder, steering)
         encoder.setBuffer(localTime.kept, offset: 0, index: LocalTimeShaders.index)
-        LocalTimeShaders.lanes(direction.catching, direction.resting, direction.freeze)
-            .withUnsafeBytes {
-                encoder.setBytes(
-                    $0.baseAddress!, length: $0.count, index: LocalTimeShaders.lanesIndex)
-            }
+        bindLocalTime(encoder, steering)
+        encodePass(.noteLocalTime, encoder, threads: HalfSteer.partThreads(steering))
+        guard steering.dense.w > 0 else { return }
+        let lanes = LocalTimeShaders.lanes(
+            direction.catching, direction.resting, direction.freeze, coasts: true)
+        if carried.waits {
+            carried.holds(lanes, freeze: freezeGrid.state)
+        } else {
+            encodeHeldBack(encoder, lanes, freezeGrid.state)
+        }
+    }
+
+    /// Binds the lanes of the flock's own time and its freeze; with nothing held, lanes of zeros.
+    func bindLocalTime(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
+        let held = localTime.runs(steering, direction) ? direction : nil
+        LocalTimeShaders.lanes(
+            held?.catching ?? .init(), held?.resting ?? .init(), held?.freeze ?? .init()
+        ).withUnsafeBytes {
+            encoder.setBytes(
+                $0.baseAddress!, length: $0.count, index: LocalTimeShaders.lanesIndex)
+        }
+        encoder.setTexture(freezeGrid.state ?? grid, index: SpreadingFreezeShaders.beforeIndex)
+    }
+
+    /// Holds back the parts of the flock that `carryFlock` moved on, by `lanes`.
+    func encodeHeldBack(
+        _ encoder: MTLComputeCommandEncoder, _ lanes: [SIMD4<Float>], _ freeze: MTLTexture?
+    ) {
+        encoder.setBuffer(localTime.kept, offset: 0, index: LocalTimeShaders.index)
+        lanes.withUnsafeBytes {
+            encoder.setBytes(
+                $0.baseAddress!, length: $0.count, index: LocalTimeShaders.lanesIndex)
+        }
+        encoder.setTexture(freeze ?? grid, index: SpreadingFreezeShaders.beforeIndex)
         encodePass(.noteLocalTime, encoder)
     }
 }

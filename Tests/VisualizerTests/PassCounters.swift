@@ -73,7 +73,8 @@ final class PassCounters {
             step =
                 [
                     "particleTiles": "particles", "tiles": "particles", "trailTiles": "slow trails",
-                    "line": "bin", "carried": "bin", "accents": "", "built": "", "some": "",
+                    "line": "bin", "carried": "bin", "timed": "bin", "accents": "", "built": "",
+                    "some": "",
                     "state": "", ".0": "",
                 ][step] ?? step
             name(

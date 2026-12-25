@@ -219,7 +219,7 @@ extension FlockRenderer {
     /// than at its turn.
     private func isPlain(_ u: FlockUniforms) -> Bool {
         let others: AfterSteer = [
-            .shell, .rifts, .detonation, .slam, .collision, .snap, .flash, .localTime,
+            .shell, .rifts, .detonation, .slam, .collision, .snap, .flash,
         ]
         return pipelines.optional[.strikeParticles] != nil
             && u.kickTravel.x == 0 && u.macro.x == 0

@@ -137,15 +137,12 @@ struct FreezeGrid {
 }
 
 extension FlockRenderer {
-    /// Steps the stillness on the steer's encoder before the flock's own time, which then reads it at
-    /// `beforeIndex`; with none, or where the grid couldn't be made, what it reads there is unused.
+    /// Steps the stillness on the steer's encoder before the flock's own time and a hit's strikes,
+    /// which read it (`bindLocalTime`); nothing with none, or where the grid couldn't be made.
     func encodeFreeze(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         guard let frame = direction?.freeze, frame.amount > 0,
             let pipeline = pipelines.optional[.spreadFreeze], freezeGrid.make(device)
-        else {
-            encoder.setTexture(grid, index: SpreadingFreezeShaders.beforeIndex)
-            return
-        }
+        else { return }
         // A kick's wave starts where it lands.
         let middle = SIMD3(steering.thrown.x, steering.thrown.y, steering.thrown.z)
         let hit = events.newWave.map { ($0 - middle) / max(steering.reach.x, 1e-3) }
@@ -159,6 +156,5 @@ extension FlockRenderer {
         encoder.dispatchThreadgroups(
             MTLSize(width: side / 8, height: side / 8, depth: side / 4),
             threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 4))
-        encoder.setTexture(freezeGrid.state, index: SpreadingFreezeShaders.beforeIndex)
     }
 }
