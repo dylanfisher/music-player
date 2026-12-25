@@ -290,9 +290,9 @@ import Testing
         // Memory's (ADR 0551) Strands Follow a Line's (ADR 0554), Loud
         // Takes the Picture's and Run-up to a Drop's (ADR 0556), Lead Line's (ADR 0557),
         // whose course these maps lack, Slam's (ADR 0562) and Collision's
-        // and Snap's (ADR 0566), Larger World's (ADR 0573), Heavy Flyby's (ADR 0577)
-        // and Speed Trails' (ADR 0589).
-        #expect(moved.count == 88 + ParameterOrchestrator.specs.count)
+        // and Snap's (ADR 0566), Larger World's (ADR 0573), Heavy Flyby's (ADR 0577),
+        // Drawn Wiring's (ADR 0587) and Speed Trails' and Spreading Freeze's (ADR 0589).
+        #expect(moved.count == 89 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -315,7 +315,7 @@ import Testing
             let smoothest =
                 tune == .bassNotes
                 ? note
-                : tune == .catchRelease || tune == .speedTrails
+                : tune == .catchRelease || tune == .speedTrails || tune == .spreadingFreeze
                     ? caught
                     : tune == .slam
                         ? slammed
@@ -375,7 +375,8 @@ import Testing
                 && tune != .dropActs && tune != .bassNotes
                 && tune != .turnHold && tune != .fierceParts && tune != .dropVerbs
                 && tune != .momentum && tune != .loudLead && tune != .dropRunUp
-                && tune != .catchRelease && tune != .speedTrails && tune != .quietRest
+                && tune != .catchRelease && tune != .speedTrails
+                && tune != .spreadingFreeze && tune != .quietRest
                 && tune != .swellStir && tune != .wobbleRock
                 && tune != .shapeMemory
                 && tune != .lineStrands && tune != .leadLine

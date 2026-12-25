@@ -20,7 +20,9 @@ import simd
         let (now, before) = (try made.readPositions(), try made.readPreviousPositions())
         let velocities = try made.readVelocities()
         return (
-            zip(now, before).map { simd_distance($0, $1) / dt },
+            zip(now, before).map {
+                simd_distance(SIMD3($0.x, $0.y, $0.z), SIMD3($1.x, $1.y, $1.z)) / dt
+            },
             velocities.map { simd_length(SIMD3($0.x, $0.y, $0.z)) }
         )
     }

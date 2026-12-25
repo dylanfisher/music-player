@@ -243,6 +243,10 @@ extension Tune {
         case .speedTrails:
             "How long a streak a few particles leave as Catch and Release stops them, which lingers, "
                 + "and draw as it lets them go. 0 for none."
+        case .spreadingFreeze:
+            "How often Catch and Release stops the flock from one place outward, the stillness passing "
+                + "through the body unevenly, and the hit that lets it go breaks it from where it lands. "
+                + "0 stops a whole region at once."
         case .quietRest:
             "How far quiet music lets the flock slow toward rest, dim and draw in, with a few "
                 + "particles still moving. Each calm draws how deep it settles, so some barely do. 0 "

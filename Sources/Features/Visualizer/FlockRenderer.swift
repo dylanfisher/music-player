@@ -252,7 +252,7 @@ final class FlockRenderer {
     var rig = CameraRig()
     var formEased = FormationMeasures.Eased()
     var formVariety = FormVariety()
-    var afterSteer = AfterSteer.Pick(), localTime = LocalTime()
+    var afterSteer = AfterSteer.Pick(), localTime = LocalTime(), freezeGrid = FreezeGrid()
     var speedTrails = SpeedTrailMemory()
     var dropActView = DropActView(), leadPartView = LeadPartView(), slamView = SlamView(),
         stagedView = StagedView()

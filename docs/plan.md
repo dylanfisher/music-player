@@ -1759,7 +1759,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    down, almost to a pause, potentially very quickly, during parts of a song, while other
    particles remain at speed, or speed up. big difference in speed between particles. change in
    speed"; also mass that slows or speeds a body, trails tied to speed, and "a quick slow down
-   and speed up at some moments"). Slice 1 is built, unseen live. The owner liked every
+   and speed up at some moments"). Slices 1 to 3 are built, unseen live. The owner liked every
    idea below; local time goes first, the rest are potentials. The numbers and the slices are proposals.
    - **What is there already** sets speeds that last: Density Drag (dense slow, sparse fast,
      ADR 0477), Speed Spread (cell to cell, on a slow wander), Slow Body, and slow trails, which
@@ -1793,10 +1793,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
         - *The question:* does a near-stop read as the music's, or as a fault? Judge 3 or 4
           moments at 60 and 120 Hz. If it reads as a fault with fast particles running through
           it, stop here.
-     2. **Trails from a change of speed:** braking leaves a trail that lingers, release draws a
-        long streak.
-     3. **A freeze that spreads:** stillness passes from neighbor to neighbor, and a kick breaks
-        it from where it lands.
+     2. **Trails from a change of speed** (built 2026-12-25, ADR 0589, Speed Trails 1): braking
+        leaves a trail that lingers, release draws a long streak. Around a catch only. Plain on a
+        dense body's edge, hardly there in calm music.
+     3. **A freeze that spreads** (built 2026-12-25, ADR 0589, Spreading Freeze 1): stillness
+        passes from neighbor to neighbor, and a kick breaks it from where it lands. Plain on dense
+        bodies, where what stands still dims; on a few thin strands it hardly reads. Rare: 11 in 32
+        plays of 8 tracks' maps with stand-in sound, none on two of them.
    - **Potentials**, in no order, none a rule:
      - *Mass the other way:* for a passage, dense cores race and the outskirts hang.
      - *Jams:* fast particles pile up behind a slow region into a dense body that bursts when it

@@ -150,6 +150,9 @@ package struct CatchRelease {
         return started
     }
 
+    /// Lets the one going on hold so many times longer.
+    mutating func hold(longer: Float) { length *= longer }
+
     /// The causes that begin this step.
     private mutating func due(_ moment: Moment, dt: Float) -> [Cause] {
         var due: [Cause] = []
@@ -207,7 +210,7 @@ extension Director {
         let lever = min(base.float(.catchRelease), 1)
         guard lever > 0 else {
             if catching.frame != .init() { catching = CatchRelease() }
-            speedTrails = SpeedTrails()
+            (speedTrails, freezing) = (SpeedTrails(), SpreadingFreeze())
             return
         }
         let beat = clock.beatSeconds
@@ -220,26 +223,50 @@ extension Director {
             plan?.entering.first { $0.seconds > at }.map { Float($0.seconds - at) / beat }
         }
         let heardDrums = features.isTapped ? features.drums : .none
-        let started = catching.step(
-            CatchRelease.Moment(
-                level: features.isTapped ? features.level : 0,
-                hasNote: bassNotes.heard.pitch != nil, toEntrance: entrance,
-                kicked: heardDrums.isKick || direction.kickWave > 0,
-                snared: heardDrums.snare > 0
-                    && heardDrums.snareConfidence >= DrumReading.heard,
-                calm: shown.calm, beat: beat,
-                isFree: !isIdle && held < 0.1 && nearDrop != true && direction.burst == 0
-                    && direction.comet == 0 && direction.detonation.amount == 0
-                    && !impacts.isRunning
-                    && max(leadIn.build.value, leadIn.stop.value, build.value) < 0.15
-                    && sinceBurst >= CameraCuts.afterBurstBeats * beat,
-                giveWay: max(held, isIdle ? 1 : 0)), seed: trackSeed, dt: dt)
+        let moment = CatchRelease.Moment(
+            level: features.isTapped ? features.level : 0,
+            hasNote: bassNotes.heard.pitch != nil, toEntrance: entrance,
+            kicked: heardDrums.isKick || direction.kickWave > 0,
+            snared: heardDrums.snare > 0
+                && heardDrums.snareConfidence >= DrumReading.heard,
+            calm: shown.calm, beat: beat,
+            isFree: !isIdle && held < 0.1 && nearDrop != true && direction.burst == 0
+                && direction.comet == 0 && direction.detonation.amount == 0
+                && !impacts.isRunning
+                && max(leadIn.build.value, leadIn.stop.value, build.value) < 0.15
+                && sinceBurst >= CameraCuts.afterBurstBeats * beat,
+            giveWay: max(held, isIdle ? 1 : 0))
+        let started = catching.step(moment, seed: trackSeed, dt: dt)
         if let started { note("caught: \(started)") }
         direction.catching = catching.frame
         direction.catching.amount *= lever
+        stepFreeze(&direction, started, moment, base, dt)
         speedTrails.step(
-            starting: started != nil, isCaught: catching.frame.amount > 0, seed: trackSeed, dt: dt)
+            starting: started != nil,
+            isCaught: catching.frame.amount > 0 || freezing.frame.amount > 0, seed: trackSeed,
+            dt: dt)
         direction.speedTrails = speedTrails.frame
         direction.speedTrails.amount *= min(base.float(.speedTrails), 1)
+    }
+
+    /// Spreads the catch that has `started`, if it is one that does, in place of its region.
+    private mutating func stepFreeze(
+        _ direction: inout Direction, _ started: CatchRelease.Cause?,
+        _ moment: CatchRelease.Moment, _ base: TuningValues, _ dt: Float
+    ) {
+        let hit = moment.kicked || moment.snared
+        if let started,
+            freezing.takes(
+                started, catching.frame, seed: trackSeed, moment,
+                chance: min(base.float(.spreadingFreeze), 1))
+        {
+            catching.hold(longer: SpreadingFreeze.holds)
+            note("the catch spreads")
+        }
+        freezing.step(isHeld: catching.cause != nil, isHit: hit, calm: moment.calm, dt: dt)
+        guard freezing.frame.amount > 0 else { return }
+        direction.freeze = freezing.frame
+        direction.freeze.amount *= min(base.float(.catchRelease), 1)
+        direction.catching = CatchRelease.Frame()
     }
 }

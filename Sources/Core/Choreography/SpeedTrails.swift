@@ -13,7 +13,7 @@ package struct SpeedTrails {
     static let releases: ClosedRange<Float> = 0.5...0.95
     static let memories: ClosedRange<Float> = 0.5...1.1
     /// The memories after a catch until no streak is left to draw.
-    static let settled: Float = 4
+    static let settled: Float = 2.5
     static let risesIn: Float = 0.05
     static let salt: UInt32 = 0x0589_57EA
 

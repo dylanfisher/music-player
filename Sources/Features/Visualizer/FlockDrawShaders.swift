@@ -24,10 +24,10 @@ extension FlockShaders {
         // Where a particle's streak starts: back along its velocity over the frames its streak
         // spans (mode 0), or back toward where it was last frame (modes 1 and 2), which at one
         // frame meets the streak drawn the frame before.
-        static float3 streakTail(float3 p, float4 velocity, float4 before,
+        static float3 streakTail(float3 p, float4 velocity, float4 before, float trailed,
                                  constant FlockUniforms &u, float longer = 1.0) {
             float frames = u.look.y * longer;
-            float3 behind = velocity.xyz * speedTrail(before, u);
+            float3 behind = velocity.xyz * trailed;
             if (u.densityDrag.w > 0.0) velocity.xyz *= movedShare(velocity.xyz, p, before.xyz, u);
             if (u.draw.x < 0.5) return p - velocity.xyz * (u.limits.z * frames) - behind;
             return p - (p - before.xyz) * frames - behind;
@@ -123,9 +123,8 @@ extension FlockShaders {
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             StreakScale scale = streakScale(light.rgb, stored.w, head.w, u);
             // Near the eye, where few particles fill the view, each would show as a line.
-            before.w *= smoothstep(0.4, 1.3, head.w);
-            float trailed = speedTrail(before, u);
-            float3 back = streakTail(stored.xyz, velocity, before, u, scale.frames);
+            float trailed = speedTrail(before, u) * smoothstep(0.4, 1.3, head.w);
+            float3 back = streakTail(stored.xyz, velocity, before, trailed, u, scale.frames);
             float4 tail = u.viewProjection * float4(back, 1.0);
             // A streak with one end behind the eye is clipped to `nearW`, so the tiles and the
             // lines agree. Clip coordinates are linear in the world's, so the same fraction
@@ -161,7 +160,7 @@ extension FlockShaders {
             out.head = head;
             out.tail = tail;
             float lit = pixelsLit(head, tail, out.still, u);
-            float own = u.look.x * scale.light / lit;
+            float own = u.look.x * scale.light * stillLight(before, u) / lit;
             // A streak a change of speed leaves would spread the particle's light too thin to see.
             if (trailed > 0.0) own *= 1.0 + speedTrailLight * smoothstep(0.0, 0.05, trailed) * (lit - 1.0);
             out.color = half3(float3(tracerTint(light.rgb, stored.w, u)) * own);
@@ -308,7 +307,8 @@ extension FlockShaders {
             SpritePoint out;
             uint id = slots[instance];
             float4 stored = positions[id];
-            float3 back = streakTail(stored.xyz, velocities[id], previous[id], u);
+            float3 back = streakTail(stored.xyz, velocities[id], previous[id],
+                                     speedTrail(previous[id], u), u);
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
             out.local = float2(0.0);
@@ -350,7 +350,8 @@ extension FlockShaders {
             // The falloff (1 − (d/r)²)² integrates to 16r/15 across the streak and πr²/3 over
             // the two round ends together.
             float area = streak * 16.0 * radius / 15.0 + 1.0471976 * radius * radius;
-            out.color = half3(float3(lights[id].rgb) * (u.look.x / area));
+            out.color = half3(float3(lights[id].rgb)
+                              * (u.look.x * stillLight(previous[id], u) / area));
         #if \(accentMacro)
             out.accent = accentOf(out.color, lights[id].a, u);
         #endif

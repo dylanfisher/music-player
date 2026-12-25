@@ -253,7 +253,7 @@ extension FlockShaders {
         static TileLine spriteLine(float4 stored, float4 velocity, float4 before, half4 light,
                                    float radius, constant FlockUniforms &u) {
             TileLine line = noLine();
-            float3 back = streakTail(stored.xyz, velocity, before, u);
+            float3 back = streakTail(stored.xyz, velocity, before, speedTrail(before, u), u);
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
             if (head.w < nearW || tail.w < nearW || all(light.rgb == 0.0h)) return line;
@@ -268,7 +268,7 @@ extension FlockShaders {
             float2 hi = max(headPixel, tailPixel) + radius;
             if (hi.x < 0.0 || hi.y < 0.0 || lo.x > u.view.x || lo.y > u.view.y) return line;
             float area = streak * 16.0 * radius / 15.0 + 1.0471976 * radius * radius;
-            line.color = half4(half3(float3(light.rgb) * (u.look.x / area)),
+            line.color = half4(half3(float3(light.rgb) * (u.look.x * stillLight(before, u) / area)),
                                spriteAlpha + half(accentShare(light.a, u)));
             // The quad's clip space has y up; the scene's rows run down.
             line.head = float2(headPixel.x, u.view.y - headPixel.y);

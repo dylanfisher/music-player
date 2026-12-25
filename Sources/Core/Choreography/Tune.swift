@@ -47,7 +47,8 @@ package enum Tune: String, CaseIterable {
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
         loudLead, dropRunUp, dropVerbs, momentum, swellStir, wobbleRock, shapeMemory,
-        bassNotes, catchRelease, speedTrails, quietRest, lineStrands, leadLine, slam, collision,
+        bassNotes, catchRelease, speedTrails, spreadingFreeze, quietRest, lineStrands, leadLine,
+        slam, collision,
         snap, flyby,
         largerWorld
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
@@ -600,6 +601,8 @@ package enum Tune: String, CaseIterable {
         case .catchRelease: Self.number("Catch and release", .director, 0...1, 1)
         // How long the streaks are that a catch's change of speed leaves (ADR 0589); 0 for none.
         case .speedTrails: Self.number("Speed trails", .director, 0...1, 1)
+        // How readily a catch spreads from particle to particle instead (ADR 0589); 0 for never.
+        case .spreadingFreeze: Self.number("Spreading freeze", .director, 0...1, 1)
         case .quietRest: Self.number("Settle in quiet", .director, 0...1, 1)
         // How far one synth line moves each strand of a look on its own (ADR 0554); 0 for none.
         case .lineStrands: Self.number("Strands follow a line", .director, 0...1, 1)

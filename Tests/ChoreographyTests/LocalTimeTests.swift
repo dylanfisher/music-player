@@ -73,9 +73,15 @@ import Testing
                 }
             ).map(\.direction)
         }
-        #expect(run(0).allSatisfy { $0.catching == .init() && $0.resting == .init() })
+        #expect(
+            run(0).allSatisfy {
+                $0.catching == .init() && $0.freeze == .init() && $0.resting == .init()
+            })
         // Each comes by chance, so on some seed.
-        #expect((1...8).contains { run(1, seed: $0).contains { $0.catching.amount > 0.5 } })
+        #expect(
+            (1...8).contains {
+                run(1, seed: $0).contains { max($0.catching.amount, $0.freeze.amount) > 0.5 }
+            })
         #expect((1...8).contains { run(1, seed: $0).contains { $0.resting.amount > 0.3 } })
     }
 
@@ -107,11 +113,47 @@ import Testing
             #expect(with.allSatisfy { $0.catching.amount == 0 || $0.speedTrails.amount > 0 })
             var since: Float = 100
             for direction in with {
-                since = direction.catching.amount > 0 ? 0 : since + Self.dt
-                #expect(since < 4.5 || direction.speedTrails.amount == 0)
+                let isCaught = direction.catching.amount > 0 || direction.freeze.amount > 0
+                since = isCaught ? 0 : since + Self.dt
+                #expect(since < 2.8 || direction.speedTrails.amount == 0)
             }
             shares.formUnion(with.filter { $0.speedTrails.amount > 0 }.map(\.speedTrails.share))
         }
         #expect(shares.count > 3, "\(shares)")
+    }
+
+    /// Some catches in a stop spread instead (ADR 0589), and the next kick breaks them; at Spreading
+    /// Freeze 0 none does.
+    @Test func someCatchesSpreadAndAKickBreaksThem() {
+        func run(_ lever: Double, seed: UInt32) -> [Direction] {
+            var base = TuningValues()
+            var director = Director()
+            director.startTrack(nil, seed: seed)
+            base[.spreadingFreeze] = lever
+            return DirectorTests.run(
+                seconds: 60, base: base, director: director,
+                source: { seconds in
+                    var features = DirectorTests.hard(seconds)
+                    if seconds.truncatingRemainder(dividingBy: 10) > 7 {
+                        features.level *= 0.2
+                        (features.onsets, features.drums) = (.zero, .none)
+                    }
+                    return features
+                }
+            ).map(\.direction)
+        }
+        var (spread, struck) = (0, 0)
+        for seed in 1...8 as ClosedRange<UInt32> {
+            #expect(run(0, seed: seed).allSatisfy { $0.freeze == .init() })
+            let shown = run(1, seed: seed)
+            #expect(shown.allSatisfy { $0.freeze.amount == 0 || $0.catching.amount == 0 })
+            for (last, now) in zip(shown, shown.dropFirst()) {
+                if last.freeze.amount == 0, now.freeze.amount > 0 { spread += 1 }
+                if last.freeze.breaking == 0, now.freeze.isStruck { struck += 1 }
+            }
+        }
+        print("freezes: \(spread) in 8 minutes, \(struck) broken by a hit")
+        #expect(spread > 2 && spread < 30, "\(spread)")
+        #expect(struck > 0)
     }
 }

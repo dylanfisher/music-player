@@ -7,7 +7,8 @@ import simd
 /// eased share of it, and from the two draws its streak longer: by how much slower it goes than it
 /// did, which lingers as it brakes, and by how much faster, as it is let go. The draws read the
 /// extra seconds of its way from the w of its place before the step, below 0, where every other
-/// particle has its number. Runs only from a catch until its streaks are gone.
+/// particle has its number. A freeze that spreads (`SpreadingFreeze`) dims what stands still through
+/// the same number. Runs only from a catch until its streaks are gone.
 enum SpeedTrailShaders {
     /// How far each particle lags its own speed, by identity, and the pass's lanes: the slots of
     /// the flock's own time, which has run by then.
@@ -17,10 +18,10 @@ enum SpeedTrailShaders {
     /// The light a pixel of a long streak has against the particle's own.
     static let light: Float = 0.055
 
-    static func lanes(_ frame: SpeedTrails.Frame, fresh: Bool) -> [SIMD4<Float>] {
+    static func lanes(_ frame: SpeedTrails.Frame, dims: Float, fresh: Bool) -> [SIMD4<Float>] {
         [
             SIMD4(frame.share, frame.brake * frame.amount, frame.release * frame.amount, 0),
-            SIMD4(max(frame.memory, 0.05), fresh ? 1 : 0, 0, 0),
+            SIMD4(max(frame.memory, 0.05), fresh ? 1 : 0, dims, 0),
         ]
     }
 
@@ -35,11 +36,19 @@ enum SpeedTrailShaders {
                                 uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
             uint identity = identities[id];
-            if (random01(identity * 67u + 589u) >= lanes[0].x) return;
+            bool trails = random01(identity * 67u + 589u) < lanes[0].x;
+            float dims = lanes[1].z;
+            if (!trails && dims <= 0.0) return;
             float dt = u.motion.x - u.dense.z;
             float way = length(velocities[id].xyz) * dt;
             float lack = way > 1e-5
                 ? 1.0 - min(length(positions[id].xyz - previous[id].xyz) / way, 1.0) : 0.0;
+            // The dimming of one that stands still, in whole numbers, the streak's seconds under them.
+            float left = rint(63.0 * dims * lack);
+            if (!trails) {
+                previous[id].w = -left;
+                return;
+            }
             float held = lanes[1].y > 0.5 ? 0.0 : float(lags[identity]);
             held += (lack - held) * (1.0 - exp(-dt / lanes[1].x));
             lags[identity] = half(held);
@@ -50,7 +59,7 @@ enum SpeedTrailShaders {
             float own = random01(identity * 71u + 13u);
             seconds *= (0.15 + 0.85 * own * sqrt(own))
                 * smoothstep(1.0, 5.0, velocities[id].w / max(u.hits.w, 1e-3));
-            previous[id].w = -seconds;
+            previous[id].w = -(left + min(0.5 * seconds, 0.99));
         }
 
         """
@@ -60,7 +69,11 @@ enum SpeedTrailShaders {
         // The seconds of its way a particle's streak is longer by for a change of its speed, from
         // where it was before the step (`SpeedTrails`), 0 for one that trails none.
         static float speedTrail(float4 before, constant FlockUniforms &u) {
-            return u.densityDrag.w == 0.0 ? 0.0 : max(-before.w, 0.0);
+            return u.densityDrag.w == 0.0 ? 0.0 : 2.0 * fract(max(-before.w, 0.0));
+        }
+        // The share of its light a particle keeps for how still it is in a freeze that spreads.
+        static float stillLight(float4 before, constant FlockUniforms &u) {
+            return u.densityDrag.w == 0.0 ? 1.0 : 1.0 - floor(max(-before.w, 0.0)) * (1.0 / 63.0);
         }
         constant float speedTrailLight = \(light);
         // The longest such streak in pixels, or a tenth of the frame's height: the tiles hold no
@@ -92,17 +105,21 @@ extension FlockRenderer {
     /// The pass on the steer's encoder, after every pass that moves the flock.
     func encodeSpeedTrails(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         guard steering.motion.x > 0 else { return }
-        guard trailsSpeeds, let frame = direction?.speedTrails else {
+        let frame = trailsSpeeds ? direction?.speedTrails ?? .init() : .init()
+        let freeze = direction?.freeze ?? .init()
+        let dims = steering.densityDrag.w > 0 ? freeze.dims * freeze.amount : 0
+        guard frame.amount > 0 || dims > 0 else {
             speedTrails.isRunning = false
             return
         }
         speedTrails.make(device, capacity: capacity)
         encoder.setBuffer(speedTrails.lags, offset: 0, index: SpeedTrailShaders.index)
-        SpeedTrailShaders.lanes(frame, fresh: !speedTrails.isRunning).withUnsafeBytes {
-            encoder.setBytes(
-                $0.baseAddress!, length: $0.count, index: SpeedTrailShaders.lanesIndex)
-        }
+        SpeedTrailShaders.lanes(frame, dims: dims, fresh: !speedTrails.isRunning)
+            .withUnsafeBytes {
+                encoder.setBytes(
+                    $0.baseAddress!, length: $0.count, index: SpeedTrailShaders.lanesIndex)
+            }
         encodePass(.trailSpeeds, encoder)
-        speedTrails.isRunning = true
+        speedTrails.isRunning = frame.amount > 0
     }
 }

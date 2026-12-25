@@ -170,5 +170,5 @@ extension CellSplitShaders {
         + DropActShaders.source + BassNoteShaders.source + LeadPartShaders.source
         + SlamShaders.source + CollisionShaders.source + SnapShaders.source
         + FlybyShaders.source
-        + LocalTimeShaders.source + SpeedTrailShaders.source
+        + SpreadingFreezeShaders.source + LocalTimeShaders.source + SpeedTrailShaders.source
 }

@@ -301,7 +301,7 @@ extension Tune {
             .chainDetonation, .missedDrops, .dropActs, .turnHold, .fierceParts,
             .loudLead, .dropRunUp, .dropVerbs,
             .momentum, .swellStir, .wobbleRock, .shapeMemory,
-            .bassNotes, .catchRelease, .speedTrails, .quietRest,
+            .bassNotes, .catchRelease, .speedTrails, .spreadingFreeze, .quietRest,
             .lineStrands, .leadLine, .slam, .collision, .snap, .flyby, .largerWorld,
             .ambientHold, .hazeBanks, .filamentTear,
             .cameraCuts, .cameraTurnCeiling,
