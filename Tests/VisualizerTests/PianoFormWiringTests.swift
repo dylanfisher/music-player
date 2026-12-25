@@ -90,6 +90,8 @@ import simd
         made.tuning[.swimmerShowings] = 0
         made.tuning[.escapeStrands] = 0
         made.tuning[.edgePatches] = 0
+        // What drifts out to an empty view goes by a count that comes late (ADR 0578).
+        made.tuning[.largerWorld] = 0
         made.tuning[.slowBody] = slow
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         made.tuning[.pianoAnswers] = kind == nil ? 0 : 1
