@@ -30,8 +30,11 @@ extension Director {
     }
 
     /// Whether the look on screen is held, as `holdsLook`, except by a soft visit that is over
-    /// (ADR 0426). Out of `onBeat`'s frame (ADR 0288).
-    @inline(never) var holdsLookNow: Bool { holdsLook && !looks.band.visits.isOver }
+    /// (ADR 0426). The beats before the drums come in with a look of their own hold that one too,
+    /// or the drums got none (ADR 0576). Out of `onBeat`'s frame (ADR 0288).
+    @inline(never) var holdsLookNow: Bool {
+        holdsLook && !looks.band.visits.isOver || entranceAnswer.kit.holdsLook
+    }
 
     /// Whether a look's showing, a shape's or an older formation's, is younger than
     /// `shapeFloorBeats`: live bursts, comets, macro-events, takeovers, camera cuts and changes
