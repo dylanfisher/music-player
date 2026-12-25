@@ -16,11 +16,18 @@ import Testing
 /// - `blocks`: frames paced at 120 a second as the app's, two seconds of one way and then of the other.
 ///   The clock follows each way's own load.
 /// - `window`: `blocks`, each frame presented in a window set up as the app's, which may move the clock
-///   too. Also counts the refreshes the screen missed: this compares what the display shows.
+///   too. Also counts the refreshes the screen missed: this compares what the display shows. It
+///   fails where no frame reaches the screen, as on a Mac that is locked or its display asleep.
+///
+/// A frame of `blocks` and `window` is two command buffers, as the app's are. Each is timed by its
+/// span, its start to its end; its own, the span less any part before the frame before had ended;
+/// and how late it is, its end past its tick, which counts the frames before that it waited for.
 ///
 /// `VISUALIZER_PERF_WAYS` names what the first way changes back: `same`, the default, changes nothing
-/// and shows the noise; `whole` steps every particle's forces each frame, a large known cost. A change
-/// under test adds its own in `change`.
+/// and shows the noise; `whole` steps every particle's forces each frame, a large known cost;
+/// `overlap` lets a frame start before the one before has ended (ADR 0580); `heavy` draws every 60th
+/// frame nine times over, to show that a miss is counted. A change under test adds its own in
+/// `change`.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF_TURNS"] != nil),
     .serialized, .largeStack)
@@ -31,10 +38,12 @@ struct TurnsPerfTests {
     static let settling = 40
     static let blocks = environment["VISUALIZER_PERF_BLOCKS"].flatMap { Int($0) } ?? 8
 
-    static func change(_ renderer: FlockRenderer) throws {
+    static func change(_ way: Way) throws {
         switch environment["VISUALIZER_PERF_WAYS"] ?? "same" {
         case "same": break
-        case "whole": renderer.halfSteer.isOff = true
+        case "whole": way.renderer.halfSteer.isOff = true
+        case "overlap": way.order = nil
+        case "heavy": way.extra = 8
         case let name: Issue.record("no way \(name)")
         }
     }
@@ -46,38 +55,115 @@ struct TurnsPerfTests {
         let target: MTLTexture
         var shaping = AudioShaping()
         var frame = 0
+        var order: FrameOrder?
+        /// The frames more that every 60th draws.
+        var extra = 0
 
         init(_ state: String, changed: Bool) throws {
             (renderer, source) = try FlockPerfTests.warmed(state, count: 2_000_000)
-            if changed { try TurnsPerfTests.change(renderer) }
             renderer.splatThinning = 4
             target = try FlockPerfLane.drawable(renderer, width: 3456, height: 2234)
+            order = FrameOrder(device: renderer.device)
+            if changed { try TurnsPerfTests.change(self) }
         }
 
-        /// The next frame's commands, not yet committed.
-        func next(_ state: String, into drawn: MTLTexture? = nil) throws -> MTLCommandBuffer {
+        private func features(_ state: String) -> LiveFeatures {
             var features = shaping.features(
                 live: source(20 + Double(frame) / 120), mode: .live, smoothingSeconds: 0,
                 dt: 1 / 120)
             FlockPerfLane.excite(state, frame: frame, features: &features, on: renderer)
             frame += 1
+            return features
+        }
+
+        /// The next frame's commands on one buffer, not yet committed.
+        func next(_ state: String) throws -> MTLCommandBuffer {
             let commands = try #require(renderer.makeCommandBuffer())
             renderer.encodeFrame(
-                into: drawn ?? target, features: features, dt: 1 / 120, headroom: 14, on: commands)
+                into: target, features: features(state), dt: 1 / 120, headroom: 14, on: commands)
             return commands
+        }
+
+        /// Commits the next frame as `FlockFrames.draw` does: the scene, then, once `drawable`
+        /// gives the texture to draw into, the last pass on a buffer of its own. `done` hears each
+        /// buffer complete, the last one second.
+        func draw(
+            _ state: String, into drawable: (MTLCommandBuffer) throws -> MTLTexture,
+            done: @escaping @Sendable (_ isLast: Bool, MTLCommandBuffer) -> Void
+        ) throws {
+            let commands = try #require(renderer.makeCommandBuffer())
+            order?.start(commands)
+            let heard = features(state)
+            for _ in 0..<(frame % 60 == 0 ? extra : 0) {
+                renderer.encodeFrame(
+                    into: target, features: heard, dt: 1 / 120, headroom: 14, on: commands)
+            }
+            let tone = renderer.encodeScene(
+                width: target.width, height: target.height, features: heard, dt: 1 / 120,
+                headroom: 14, on: commands)
+            commands.addCompletedHandler { done(false, $0) }
+            commit(commands)
+            let last = try #require(renderer.makeCommandBuffer())
+            renderer.encodeTone(try #require(tone), into: try drawable(last), on: last)
+            last.addCompletedHandler { done(true, $0) }
+            commit(last)
+        }
+
+        private func commit(_ commands: MTLCommandBuffer) {
+            if let order { order.commit(commands) } else { commands.commit() }
         }
     }
 
-    /// Times the GPU's or the screen's handlers report, a start and an end, in order of the frames.
+    /// What the GPU's and the screen's handlers report of a run's frames.
     final class Spans: @unchecked Sendable {
+        /// One command buffer's time, the scene's or the last pass's.
+        struct Part {
+            var frame: Int
+            var tick: Double
+            var start: Double
+            var end: Double
+            /// How long the kernel took to hand the buffer to the GPU.
+            var scheduling: Double
+        }
+
         private let lock = NSLock()
-        private var times: [Int: (Double, Double)] = [:]
-        func add(_ frame: Int, _ start: Double, _ end: Double) {
-            lock.withLock { times[frame] = (start, end) }
+        private var parts: [Part] = []
+        private var shown: [Double] = []
+
+        func add(_ part: Part) { lock.withLock { parts.append(part) } }
+        func show(at time: Double) { lock.withLock { shown.append(time) } }
+
+        /// Each frame's seconds from `first` on.
+        func frames(from first: Int) -> Run {
+            lock.withLock {
+                var (spans, own, late): ([Int: Double], [Int: Double], [Int: Double]) =
+                    ([:], [:], [:])
+                var before = -Double.infinity
+                for part in parts.sorted(by: { $0.end < $1.end }) {
+                    spans[part.frame, default: 0] += part.end - part.start
+                    own[part.frame, default: 0] += part.end - max(part.start, before)
+                    late[part.frame] = part.end - part.tick
+                    before = part.end
+                }
+                let kept = spans.keys.filter { $0 >= first }.sorted()
+                return Run(
+                    span: kept.map { spans[$0]! }, own: kept.map { own[$0]! },
+                    late: kept.map { late[$0]! },
+                    stalls: parts.filter { $0.frame >= first && $0.scheduling > 0.01 }.count,
+                    shown: shown)
+            }
         }
-        var seconds: [Double] {
-            lock.withLock { times.sorted { $0.key < $1.key }.map { $0.value.1 - $0.value.0 } }
-        }
+    }
+
+    /// The seconds of one block's frames.
+    struct Run {
+        var span: [Double]
+        var own: [Double]
+        var late: [Double]
+        /// The buffers the kernel took over 10 ms to hand to the GPU, which takes 0.3 (ADR 0580).
+        var stalls: Int
+        /// When frames reached the screen, 0 for one that never did.
+        var shown: [Double]
     }
 
     @Test func timeTheTwoWaysByTurns() throws {
@@ -126,61 +212,79 @@ struct TurnsPerfTests {
 
     private func blocks(_ state: String, _ ways: [Way], on layer: CAMetalLayer?) throws -> [String]
     {
-        var runs: [[[Double]]] = [[], []]
-        var missed: [[Double]] = [[], []]
+        var runs: [[Run]] = [[], []]
         // The first frames wake the GPU and the screen.
         for way in ways { _ = try paced(state, way, on: layer) }
         for block in 0..<Self.blocks {
             for way in block % 2 == 0 ? [0, 1] : [1, 0] {
-                let (seconds, shown) = try paced(state, ways[way], on: layer)
-                runs[way].append(seconds)
-                missed[way].append(Double(Self.missed(shown)))
+                runs[way].append(try paced(state, ways[way], on: layer))
             }
         }
         var lines: [String] = []
+        let figures: [(String, KeyPath<Run, [Double]>)] = [
+            ("span", \.span), ("own", \.own), ("late", \.late),
+        ]
         for (name, run) in zip(["old", "new"], runs) {
-            let all = run.flatMap { $0 }
-            lines.append(
-                "\(name) \(FlockPerfTests.spread(all)) | over \(FlockPerfTests.over(all)) of \(all.count)"
-            )
+            for (figure, path) in figures {
+                let all = run.flatMap { $0[keyPath: path] }
+                lines.append(
+                    "\(name) \(figure) \(FlockPerfTests.spread(all)) | over "
+                        + "\(FlockPerfTests.over(all)) of \(all.count)")
+            }
         }
-        func change(_ name: String, _ value: ([Double]) -> Double) -> String {
-            let each = zip(runs[0], runs[1]).map { value($1) - value($0) }
-            let mean = each.reduce(0, +) / Double(each.count)
-            let spread =
-                (each.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(each.count - 1))
-                .squareRoot()
-            return String(
-                format: "%@ %+.2f ± %.2f", name, mean, spread / Double(each.count).squareRoot())
-        }
+        lines.append("stalls: old \(runs[0].map(\.stalls)), new \(runs[1].map(\.stalls))")
         if layer != nil {
-            let sums = missed.map { Int($0.reduce(0, +)) }
-            lines.append("refreshes missed: old \(sums[0]), new \(sums[1]); each block \(missed)")
+            let missed = runs.map { $0.map { Self.missed($0.shown, of: Self.keptFrames) } }
+            #expect(
+                runs.joined().contains { $0.shown.contains { $0 > 0 } },
+                "no frame reached the screen, so no miss could be counted: unlock the Mac and wake its display"
+            )
+            lines.append("refreshes missed: old \(missed[0]), new \(missed[1])")
         }
-        lines.append(
-            "new less old, a block: "
-                + [
-                    change("mean ms") { $0.reduce(0, +) / Double($0.count) * 1000 },
-                    change("p95 ms") { FlockPerfTests.p95($0) * 1000 },
-                    change("over") { Double(FlockPerfTests.over($0)) },
-                ].joined(separator: ", "))
+        for (figure, path) in figures {
+            func change(_ name: String, _ value: ([Double]) -> Double) -> String {
+                Self.change(
+                    name,
+                    zip(runs[0], runs[1]).map {
+                        value($1[keyPath: path]) - value($0[keyPath: path])
+                    })
+            }
+            lines.append(
+                "new less old, a block, \(figure): "
+                    + [
+                        change("mean ms") { $0.reduce(0, +) / Double($0.count) * 1000 },
+                        change("p95 ms") { FlockPerfTests.p95($0) * 1000 },
+                        change("worst ms") { $0.max()! * 1000 },
+                        change("over") { Double(FlockPerfTests.over($0)) },
+                    ].joined(separator: ", "))
+        }
         return lines
     }
 
-    /// The refreshes that showed no new frame between the first and the last of `shown`, the times
-    /// frames reached the screen; a frame never shown is 0 and counts as one.
-    static func missed(_ shown: [Double]) -> Int {
-        let seen = shown.filter { $0 > 0 }.sorted()
-        guard let first = seen.first, let last = seen.last else { return shown.count }
-        return max(Int(((last - first) * 120).rounded()) + 1 - seen.count, 0)
+    /// The mean of `each` block's difference and its standard error.
+    private static func change(_ name: String, _ each: [Double]) -> String {
+        let mean = each.reduce(0, +) / Double(each.count)
+        let spread =
+            (each.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(each.count - 1))
+            .squareRoot()
+        return String(
+            format: "%@ %+.2f ± %.2f", name, mean, spread / Double(each.count).squareRoot())
     }
 
-    /// One way's frames committed each 1/120 s, at most three on the GPU: their GPU seconds, and
-    /// when each reached the screen if they are presented on `layer`.
-    private func paced(_ state: String, _ way: Way, on layer: CAMetalLayer?) throws
-        -> ([Double], [Double])
-    {
-        let (spans, shown) = (Spans(), Spans())
+    static let keptFrames = blockFrames - settling
+
+    /// The refreshes that showed no new frame between the first and the last of `shown`, the times
+    /// `frames` presented frames reached the screen; a frame never shown, 0 or not reported at all,
+    /// counts as one more.
+    static func missed(_ shown: [Double], of frames: Int) -> Int {
+        let seen = shown.filter { $0 > 0 }.sorted()
+        guard let first = seen.first, let last = seen.last else { return frames }
+        return max(Int(((last - first) * 120).rounded()) + 1 - seen.count, 0) + frames - seen.count
+    }
+
+    /// One way's frames committed each 1/120 s, at most three on the GPU.
+    private func paced(_ state: String, _ way: Way, on layer: CAMetalLayer?) throws -> Run {
+        let spans = Spans()
         // Made empty and signalled: libdispatch traps on freeing a semaphore below its first value.
         let slots = DispatchSemaphore(value: 0)
         for _ in 0..<3 { slots.signal() }
@@ -190,24 +294,27 @@ struct TurnsPerfTests {
             let rest = tick - CACurrentMediaTime()
             if rest > 0 { Thread.sleep(forTimeInterval: rest) }
             slots.wait()
-            let drawable = try layer.map { try #require($0.nextDrawable()) }
-            let commands = try way.next(state, into: drawable?.texture)
-            if let drawable {
+            let due = tick
+            try way.draw(state) { commands in
+                guard let layer else { return way.target }
+                let drawable = try #require(layer.nextDrawable())
                 drawable.addPresentedHandler {
-                    if frame >= Self.settling { shown.add(frame, 0, $0.presentedTime) }
+                    if frame >= Self.settling { spans.show(at: $0.presentedTime) }
                 }
                 commands.present(drawable)
+                return drawable.texture
+            } done: { isLast, done in
+                spans.add(
+                    Spans.Part(
+                        frame: frame, tick: due, start: done.gpuStartTime, end: done.gpuEndTime,
+                        scheduling: done.kernelEndTime - done.kernelStartTime))
+                if isLast { slots.signal() }
             }
-            commands.addCompletedHandler { done in
-                if frame >= Self.settling { spans.add(frame, done.gpuStartTime, done.gpuEndTime) }
-                slots.signal()
-            }
-            commands.commit()
         }
         for _ in 0..<3 { slots.wait() }
         for _ in 0..<3 { slots.signal() }
         // The last frames reach the screen after the GPU is done with them.
         if layer != nil { Thread.sleep(forTimeInterval: 0.05) }
-        return (spans.seconds, shown.seconds)
+        return spans.frames(from: Self.settling)
     }
 }
