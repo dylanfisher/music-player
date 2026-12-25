@@ -9,8 +9,8 @@ import simd
 /// with each other and come home by turns. This says how many may, how far they go, toward which
 /// side, and how closely they gather. The track's seed leans each, a change of look leans it
 /// again, and the part's energy opens it, so one track is wide and busy outside and another nearly
-/// bare. Nothing is sent out: on calm music nothing throws, so nothing leaves. Values in, values
-/// out.
+/// bare. On calm music nothing throws, so none leave that way. Others are called out slowly, one by
+/// one, to what the view leaves empty (`OpenSpace`, ADR 0578). Values in, values out.
 package struct LargerWorld {
     /// The world past the edge now; `weight` 0 for none.
     package struct Frame: Equatable, Sendable, CustomStringConvertible {
@@ -30,12 +30,14 @@ package struct LargerWorld {
         /// How far they are let be in what a flyby drew out (ADR 0577), 0 to 1: they neither gather
         /// nor part, or a tail let go would burst into a ball.
         package var wake: Float = 0
+        /// What is usually out in the empty part of a view (ADR 0578).
+        package var space = OpenSpace.Frame()
 
         package var description: String {
             weight == 0
                 ? "no larger world"
                 : "world \(weight) share \(share) far \(far) side \(side) lean \(lean) "
-                    + "gather \(gather)"
+                    + "gather \(gather) space \(space.share)"
         }
     }
 
@@ -62,6 +64,7 @@ package struct LargerWorld {
     private var random = SeededRandom(seed: 1)
     private var track = Frame()
     private var look = Frame()
+    private var space = OpenSpace()
 
     private static func lerp(_ range: ClosedRange<Float>, _ x: Float) -> Float {
         range.lowerBound + (range.upperBound - range.lowerBound) * x
@@ -75,8 +78,10 @@ package struct LargerWorld {
     }
 
     /// Follows the director: a new seed draws the track's world, a new count of changes of look
-    /// leans it again, and the part's `energy` opens it.
-    mutating func step(changes: Int, seed: UInt32, energy: Float, lever: Float, dt: Float) {
+    /// leans it again, and the part's `energy` opens it; `calm` is the music's.
+    mutating func step(
+        changes: Int, seed: UInt32, energy: Float, calm: Float = 0, lever: Float, dt: Float
+    ) {
         let isNew = seed != self.seed
         if isNew {
             self.seed = seed
@@ -108,6 +113,9 @@ package struct LargerWorld {
         let follow = frame.weight == 0 ? 1 : 1 - exp(-dt / Self.easeSeconds)
         let energy = min(max(energy, 0), 1)
         let share = look.share * (Self.quietShare + (1 - Self.quietShare) * energy) * lever
+        space.step(changes: changes, seed: seed, energy: energy, calm: calm, dt: dt)
+        frame.space = space.frame
+        frame.space.share *= lever
         frame.weight = weight
         frame.share += follow * (min(share, 1) - frame.share)
         frame.far += follow * (look.far - frame.far)
@@ -127,7 +135,7 @@ extension Director {
         largerWorld.step(
             changes: looks.changes, seed: trackSeed,
             energy: PartReading(plan: plan, position: position, live: intensity.value).energy,
-            lever: base.float(.largerWorld), dt: dt)
+            calm: shown.calm, lever: base.float(.largerWorld), dt: dt)
         direction.largerWorld = largerWorld.frame
         guard largerWorld.frame.weight > 0, impacts.wake > 0 else { return }
         // Some of what the tail carries out stays there for a while.

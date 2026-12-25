@@ -12,7 +12,7 @@ import simd
 /// ./scripts/test --filter '^VisualizerTests\.LargerWorldStrips/'`, 2M particles at 60 Hz, the
 /// lever at 0 and at 1, the same seed and music. `_BODY` a formation or `free`; `_MUSIC` hard or
 /// calm; `_MAP` a song map's plist, played by a stand-in for the track; `_SIZE` the frame,
-/// `_SEED` the play's, `_AT=<start>:<seconds>:<between>` the frames, `_NAME` the file, `_LEVERS`.
+/// `_SEED` the play's, `_COMPOSED` for compositions alone, `_AT=<start>:<seconds>:<between>` the frames, `_NAME` the file, `_LEVERS`.
 /// Prints how many are out, how many of them the frame holds, how far the body's light reaches
 /// and how far off the camera is. Measures only.
 @Suite(
@@ -53,6 +53,7 @@ struct LargerWorldStrips {
                     title: "Strip", artist: "Test", genre: music == "calm" ? "Ambient" : "Techno"),
                 seed: UInt32(Self.value("SEED") ?? "7") ?? 7)
             if let map { made.useMap(map) }
+            made.director.ikebana.always = Self.value("COMPOSED") != nil
             let target = try made.makeTarget(width: size[0], height: size[1])
             var shaping = AudioShaping()
             var row: [(CGImage, String)] = []
@@ -106,17 +107,16 @@ struct LargerWorldStrips {
         }
     }
 
-    /// How many stand past the old edge and how many of them in the frame, the body's count, the
+    /// How many stand past the old edge and how many of them in the frame, the share called out, the
     /// reach the camera frames and its distance.
     static func figures(_ made: FlockRenderer) throws -> String {
         let step = try #require(made.lastStep)
         let axis = SIMD3(step.wide.0.x, step.wide.0.y, step.wide.0.z)
-        var (out, seen, body) = (0, 0, 0)
+        var (out, seen) = (0, 0)
         for place in try made.readPositions() {
             var q = SIMD3(place.x, place.y, place.z)
             q -= step.wide.0.w * simd_dot(q, axis) * axis
             guard simd_length(q) > LargerWorldGrid.border * FlockSpace.gridHalfWidth else {
-                body += 1
                 continue
             }
             out += 1
@@ -124,7 +124,8 @@ struct LargerWorldStrips {
             if clip.w > 0.1, abs(clip.x) < clip.w, abs(clip.y) < clip.w { seen += 1 }
         }
         return String(
-            format: "out %d seen %d body %d reach %.2f eye %.2f", out, seen, body,
+            format: "out %d seen %d called %.2f reach %.2f eye %.2f", out, seen,
+            made.largerWorld.space.share,
             made.occupancyCount.reach ?? 0, made.pose?.depth ?? 0)
     }
 }

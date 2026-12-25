@@ -17,6 +17,11 @@ import simd
 /// wave that travel that far push it and light it. Each comes home by turns, by its own number;
 /// how far it roams leans to one side.
 ///
+/// **What is called out** (`OpenSpace`, ADR 0578), on calm music too: those of the highest numbers,
+/// as many as the view leaves room for. They drift from the body to a loose place of their own in one
+/// of a few uneven masses, by a pull that only sets a slow pace; in a loud part a hit throws a share
+/// of them off, and they coast before they turn back.
+///
 /// **The coarse grid** holds only them. Each step adds the particles it steps, a part of the flock
 /// at a time (ADR 0558), and lets the older sums fade over `memory` seconds, so no step takes
 /// them all.
@@ -47,13 +52,15 @@ final class LargerWorldGrid {
     private var adds: MTLBuffer?
     private var sums: MTLBuffer?
     private(set) var grid: MTLTexture?
+    /// Where what is called out lies.
+    var space = OpenSpaceView()
     /// Whether the sums hold a world from before, or start from nothing.
     private var isClear = true
 
     init(device: MTLDevice) { self.device = device }
 
     /// Forgets what is out there: the next step starts from nothing.
-    func rest() { isClear = true }
+    func rest() { (isClear, space) = (true, OpenSpaceView()) }
 
     fileprivate func make() -> Bool {
         if grid != nil { return true }
@@ -96,7 +103,21 @@ final class LargerWorldGrid {
                 (0.5 + 0.9 * world.gather) * (1 - 0.95 * world.wake),
                 0.6 * u.motion.y),
             SIMD4(u.motion.w, keep, max(1 - keep, 0.05) * parts / even, world.weight),
-        ]
+            SIMD4(world.space.thrown, world.space.showing, 0, 0),
+        ] + spaceLanes(world.space)
+    }
+
+    /// Three lanes a mass: its middle and the share of those out in it and the ones before it; its
+    /// long side's way and half its length; and half its width.
+    private func spaceLanes(_ frame: OpenSpace.Frame) -> [SIMD4<Float>] {
+        var before: Float = 0
+        return zip(frame.masses, space.places).flatMap { mass, place in
+            before += mass.share
+            return [
+                SIMD4(place.far * place.way, before), SIMD4(place.along, place.length),
+                SIMD4(place.width, 0, 0, 0),
+            ]
+        }
     }
 
     /// Steps the coarse grid and the particles out there, on the steer's encoder, before the steer.
@@ -131,10 +152,16 @@ final class LargerWorldGrid {
             return random01((identity * 0x9E3779B9u) ^ 0x0573A11Fu) / \(LargerWorld.most);
         }
 
-        // Whether it is past the old edge, at `p`.
+        // Whether it is called out to the empty part of the view (ADR 0578): the highest of them,
+        // since a hit takes the lowest.
+        static bool worldCalled(uint identity, constant FlockUniforms &u) {
+            return worldRoams(identity) && worldOwn(identity) > 1.0 - u.world.z;
+        }
+
+        // Whether it is past the old edge, at `p`, or called out there.
         static bool worldFar(uint identity, float3 p, constant FlockUniforms &u) {
             return worldRoams(identity)
-                && length(canvasIn(p, u)) > \(border) * u.grid.z;
+                && (length(canvasIn(p, u)) > \(border) * u.grid.z || worldCalled(identity, u));
         }
 
         // Whether it is past the old edge, or one of those that may leave now on its way out fast.
@@ -142,7 +169,7 @@ final class LargerWorldGrid {
             if (!worldRoams(identity)) return false;
             float3 q = canvasIn(p, u);
             float r = length(q);
-            if (r > \(border) * u.grid.z) return true;
+            if (r > \(border) * u.grid.z || worldCalled(identity, u)) return true;
             return r >= \(inside) * u.reach.x && worldOwn(identity) < u.world.y
                 && dot(canvasIn(v, u), q) > \(escape) * u.reach.x * r;
         }
@@ -193,6 +220,43 @@ final class LargerWorldGrid {
             return inner + max(world[1].x - inner, 0.0) * leaned * (0.25 + 0.75 * own);
         }
 
+        // Three numbers about 0, most of them near it, all within 1 either way.
+        static float3 spaceSpread(uint key) {
+            float3 one = float3(random01(key), random01(key + 1u), random01(key + 2u));
+            float3 two = float3(random01(key + 3u), random01(key + 4u), random01(key + 5u));
+            return (one + two - 1.0) * (0.35 + 0.65 * abs(one - two));
+        }
+
+        // The place of its own of a particle called out. Each mass is some wisps of uneven sizes
+        // that lie along one slow flow and bend with it, with loose particles about them, so it has
+        // clumps and gaps as the body does, and no outline.
+        static float3 spacePlace(uint identity, constant float4 *world) {
+            uint key = hash(identity ^ 0x0578A5E1u);
+            float pick = random01(key);
+            uint mass = pick < world[4].w ? 0u : pick < world[7].w ? 1u : 2u;
+            float4 middle = world[4u + 3u * mass];
+            float4 side = world[5u + 3u * mass];
+            float width = world[6u + 3u * mass].x;
+            float clock = 0.04 * world[2].x;
+            float3 across = normalize(cross(side.xyz, middle.xyz) + float3(1e-4));
+            float3 third = cross(side.xyz, across);
+            // The wisp it is in, the first with the most of them.
+            uint wisp = uint(\(wisps) * pow(random01(key + 1u), 1.8));
+            uint its = hash(wisp + 64u * mass + 256u * uint(world[3].y));
+            bool loose = random01(key + 2u) < \(looseShare);
+            float3 at = loose ? 1.5 * spaceSpread(key + 9u) : 1.3 * spaceSpread(its);
+            float3 off = side.w * at.x * side.xyz + width * (at.y * across + at.z * third);
+            float3 place = middle.xyz + off + 0.3 * width * organicWave3(1.7 * off + 5.0 * float(mass), clock);
+            float size = (0.25 * side.w + 0.5 * width) * (0.3 + 0.9 * random01(its + 7u));
+            float3 way = organicWave3(1.5 * place, clock) + 0.4 * side.xyz;
+            way /= max(length(way), 1e-3);
+            float3 own = spaceSpread(key + 20u);
+            float thin = 0.22 * size * (1.0 - 0.7 * abs(own.x));
+            float3 bent = organicWave3(2.0 * place + 2.4 * own.x * way, 2.0 * clock);
+            return place + (loose ? 0.4 : 1.0) * size * (1.4 * own.x * way + 0.8 * own.x * own.x * bent)
+                + (loose ? 2.0 : 1.0) * thin * (own.y * across + own.z * third);
+        }
+
         kernel void worldParticles(device float4 *positions [[buffer(0)]],
                                    device float4 *velocities [[buffer(1)]],
                                    constant FlockUniforms &u [[buffer(2)]],
@@ -239,10 +303,14 @@ final class LargerWorldGrid {
             float3 mean = here.rgb / max(density, 1e-3);
             float settle = world[1].y;
             float crowd = (settle - density) / max(settle, density);
-            float3 a = saturate(3.0 * density) * (0.6 + 1.2 * one) * (mean - v);
-            a += (crowd > 0.0 ? 1.0 : 2.5) * world[1].z * crowd * slope / (density + 0.5);
+            bool called = worldCalled(identity, u);
+            // A called one turns less with the others and doesn't part from them, which drew a mass
+            // out to an even ball: its place holds it.
+            float free = called ? 0.35 : 1.0;
+            float3 a = free * saturate(3.0 * density) * (0.6 + 1.2 * one) * (mean - v);
+            if (!called) a += (crowd > 0.0 ? 1.0 : 2.5) * world[1].z * crowd * slope / (density + 0.5);
             // A large slow flow, felt unevenly, so they draw out in streams.
-            float cruise = world[1].w * (0.4 + 1.2 * two);
+            float cruise = (called ? min(world[1].w, 0.15) : world[1].w) * (0.4 + 1.2 * two);
             a += (0.5 + 0.8 * two) * (cruise * flowAt(p, u.motion.w, 1.7) - v)
                 * (1.0 - 0.7 * smoothstep(cruise, 4.0 * cruise + 0.1, length(v)));
             a *= out;
@@ -250,7 +318,7 @@ final class LargerWorldGrid {
             // Inside the border it still goes with the body near it.
             if (out < 1.0) {
                 float4 near = densityAt(p, atlas, u);
-                a += (1.0 - out) * 0.5 * (near.rgb / max(near.a, 1e-3) - v)
+                a += (called ? 0.2 : 1.0) * (1.0 - out) * 0.5 * (near.rgb / max(near.a, 1e-3) - v)
                     * (1.0 - float(lights[id].a));
             }
 
@@ -259,8 +327,9 @@ final class LargerWorldGrid {
             float turn = fract(u.motion.w / (24.0 + 30.0 * one) + two);
             float home = max(smoothstep(0.62, 0.7, turn) * (1.0 - smoothstep(0.96, 1.0, turn)),
                              smoothstep(u.world.y, u.world.y + 0.05, worldOwn(identity)));
+            if (called) home = 0.0;
             home = max(home, 1.0 - world[2].w) * out;
-            float limit = worldLimit(way, one, world, u.grid.z);
+            float limit = called ? 0.9 * worldReach : worldLimit(way, one, world, u.grid.z);
             float outward = dot(v, way);
             float lit = float(lights[id].a);
             a += lit * (1.0 - out) * 5.0 * u.reach.x * (0.4 + two) * way;
@@ -270,7 +339,23 @@ final class LargerWorldGrid {
 
             // What of the music travels this far.
             float hit = 0.0;
-            a += 0.6 * shockPush(p, identity, shocks, hit) + 0.5 * wavePush(p, u).xyz;
+            float3 pushed = 0.6 * shockPush(p, identity, shocks, hit) + 0.5 * wavePush(p, u).xyz;
+            a += called ? 0.3 * pushed : pushed;
+            if (called) {
+                float3 to = spacePlace(identity, world) - p;
+                float gap = length(to);
+                float pace = (0.22 + 0.3 * two) * (1.0 + saturate(gap - 0.5));
+                float speed = length(v);
+                // Thrown, it coasts before its place takes it back.
+                float grip = 1.6 * (1.0 - 0.9 * smoothstep(0.9, 1.8, speed));
+                a += grip * (pace * smoothstep(0.0, 0.3, gap) * to / max(gap, 1e-3) - v);
+                // A share of them, others every few seconds.
+                float lot = fract(number * 3571.0 + 0.618 * floor(0.2 * u.motion.w + two));
+                if (lot < world[3].x) {
+                    a += \(thrown) * max(dot(pushed, way), 0.0) * (1.0 - smoothstep(2.0, 4.0, outward))
+                        * way;
+                }
+            }
             float glow = waveGlow(p, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
 
@@ -286,7 +371,7 @@ final class LargerWorldGrid {
             }
             positions[id] = float4(p, number);
             // The heat of its color reads the body's density: as in the body's thin parts.
-            velocities[id] = float4(v, 0.6 * u.steer.z);
+            velocities[id] = float4(v, (called ? 1.1 : 0.6) * u.steer.z);
 
             // To one of the cells round it, by its nearness to each, drawn anew each step: counted
             // whole in its own, the flocks took straight edges along the cells.
@@ -311,15 +396,30 @@ final class LargerWorldGrid {
             light = washed(light, saturate(u.flock.w * struck + 0.25 * glow), u.tint.x,
                            float3(brightest), false)
                 * (1.0 + u.hits.z * struck + glow);
+            // A called one drifts at its own pace however fast the music's flock goes, which would
+            // draw it near black beside that; on calm music the white haze (`u.tracer`) is light enough.
+            if (called) {
+                float paced = u.motion.y * (u.limits.y > 0.5 ? u.softSpeed.y : 1.0);
+                light *= mix(3.2, 1.5, saturate(u.tracer.y)) / (0.4 + 1.2 * saturate(length(v) / max(paced, 1e-3)));
+            }
             // Brighter one by one than in the body, whose crowd adds up; dark close to the eye,
             // where one would cross the frame in a stroke.
-            light *= mix(1.0, \(gain), out) * smoothstep(0.35, 1.1, depth);
+            light *= mix(1.0, called && random01(hash(identity ^ 0x0578A5E1u) + 2u) < \(looseShare) ? \(looseGain)
+                         : \(gain), out) * smoothstep(0.35, 1.1, depth);
             lights[id] = half4(half3(light), half(struck));
         }
 
         """
 
     static let gain: Float = 4.5
+    /// The share of what is called out that lies loose about the wisps, and its light, which no
+    /// crowd adds up.
+    static let looseShare: Float = 0.35
+    static let looseGain: Float = 9
+    /// The wisps in each mass of what is called out, uneven in size.
+    static let wisps: Float = 34
+    /// How many times harder a hit in a loud part throws those of the called it takes.
+    static let thrown: Float = 6
 }
 
 extension FlockRenderer {
@@ -328,14 +428,24 @@ extension FlockRenderer {
 
     /// The world's lane from the direction, none with the director off, or without its kernels, the
     /// list's or its grid, or with the steer's kernel held to one over the whole flock: x its
-    /// weight, y the share that may be out now, zw unused.
+    /// weight, y the share that may be out now, z the share called out (ADR 0578), w unused.
     func encodeWorldLane(_ uniforms: inout FlockUniforms) {
         guard let world = direction?.largerWorld, world.weight > 0,
             pipelines.optional[.worldSettle] != nil, pipelines.optional[.worldParticles] != nil,
             pipelines.optional[.packFlock] != nil, pipelines.optional[.clearPacked] != nil,
             steerKernel == nil, pipelines.plainPacked != nil, largerWorld.make()
         else { return largerWorld.rest() }
-        uniforms.world = SIMD4(world.weight, world.share, 0, 0)
+        if let pose,
+            let view = OpenSpaceView.View(
+                Self.aimed(pose.viewProjection, at: pose.aim), facing: pose.camera.facing,
+                reach: cameraFloor.reach ?? Self.sphereRadius, stretch: canvas.wide.frame.stretch,
+                lit: occupancyCount.litShare ?? 1)
+        {
+            largerWorld.space.step(world.space, view, weight: world.weight, dt: uniforms.motion.x)
+        }
+        uniforms.world = SIMD4(
+            world.weight, world.share,
+            largerWorld.space.share, 0)
     }
 
     /// Steps the outer world on the steer's encoder, after the list of the flock and before the

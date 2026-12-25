@@ -11,12 +11,12 @@ import simd
     /// How many stand past the old edge and past the first grid, and the reach the camera frames.
     private static func run(
         _ music: (Double) -> LiveFeatures, lever: Double, inParts: Bool, seconds: Double,
-        count: Int = 65536
-    ) throws -> (out: Int, far: Int, reach: Float) {
+        count: Int = 65536, seed: UInt32 = 7
+    ) throws -> (out: Int, far: Int, reach: Float, fastest: Float) {
         let made = try HalfSteerTests.flock(count: count, inParts: inParts)
         made.tuning[.largerWorld] = lever
         made.tuning[.escapeStrands] = 0
-        made.follow(track: VisualizedTrack(title: "world", artist: nil, genre: nil), seed: 7)
+        made.follow(track: VisualizedTrack(title: "world", artist: nil, genre: nil), seed: seed)
         var shaping = AudioShaping()
         for frame in 0..<Int(seconds * 60) {
             try autoreleasepool {
@@ -31,9 +31,12 @@ import simd
         let places = try made.readPositions().map { simd_length(SIMD3($0.x, $0.y, $0.z)) }
         #expect(places.allSatisfy { $0.isFinite })
         let half = FlockSpace.gridHalfWidth
+        let fastest =
+            zip(places, try made.readVelocities()).filter { $0.0 > half }
+            .map { simd_length(SIMD3($0.1.x, $0.1.y, $0.1.z)) }.max() ?? 0
         return (
             places.count { $0 > LargerWorldGrid.border * half }, places.count { $0 > half },
-            try #require(try made.readCounts().reach)
+            try #require(try made.readCounts().reach), fastest
         )
     }
 
@@ -51,9 +54,14 @@ import simd
         #expect(abs(on.reach / off.reach - 1) < 0.1)
     }
 
-    /// Calm music throws nothing out (rule 6).
-    @Test func calmMusicSendsNoneOut() throws {
-        let on = try Self.run(DirectorTests.ambient, lever: 1, inParts: false, seconds: 20)
-        #expect(on.far < 7, "\(on)")
+    /// Calm music throws nothing out (rule 6), and what is called out to the empty part of the view
+    /// (ADR 0578) goes at a slow pace, one by one.
+    @Test func calmMusicLetsAFewDriftOut() throws {
+        let count = 65536
+        let on = try Self.run(
+            DirectorTests.ambient, lever: 1, inParts: false, seconds: 20, count: count, seed: 11)
+        #expect(on.far > count / 1000, "\(on)")
+        #expect(Float(on.far) < 1.1 * LargerWorld.most * Float(count))
+        #expect(on.fastest < 1.5)
     }
 }

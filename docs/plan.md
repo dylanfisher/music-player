@@ -1634,16 +1634,18 @@ every landing, then leftovers by how much picture they buy, and the landing last
      thing that can happen, not a rule. The breaks' reading (`BreakIntensity`) was 0 at 2:56
      because the tracker hears 1 or 2 kicks and snares a bar in a break that fast; it now reads
      0.8 there from the map's layers, bass gone and drums strong. With no map it is still 0.
-   - **A small, dense form in a used frame** (Androgenous 3:19, Wake Me 3:00). Both are Ikebana
-     compositions, at fills of 0.33 and 0.44 of the frame's half height, with no second mass
-     and no escape strands. The owner likes the scale: keep it. What is missing is the rest of the
-     frame: sparse strands and loose particles far across it and off its edges, so it reads as
-     a vast landscape; or the form broken into several of about its own size, drifting apart
-     each its own way. To build: a composition under a fill of about 0.5 always draws one of these.
-   - **Loose particles thrown off the screen** (Glob 6:21). The kick was whole there (1.02), so the
-     throw is as large as it gets; likely the bound (`boundPull` 8) takes them back, not shown
-     yet. No strands were out. To try: a share of the loose particles, by each one's own number, let
-     go of the bound on a hit in a loud part, and gathered back slowly.
+   - **A small, dense form in a used frame** (Androgenous 3:19, Wake Me 3:00). **Built 2026-12-24**
+     with "One dense shape" below, unseen live. Both are Ikebana compositions, at fills of 0.33 and
+     0.44 of the frame's half height, with no second mass and no escape strands. The owner likes
+     the scale: keep it. What is missing is the rest of the frame: sparse strands and loose
+     particles far across it and off its edges, so it reads as a vast landscape; or the form broken
+     into several of about its own size, drifting apart each its own way. To build: a composition
+     under a fill of about 0.5 always draws one of these.
+   - **Loose particles thrown off the screen** (Glob 6:21). **Built 2026-12-24** with it too,
+     unseen live. The kick was whole there (1.02), so the throw is as large as it gets; likely the
+     bound (`boundPull` 8) takes them back, not shown yet. No strands were out. To try: a share of
+     the loose particles, by each one's own number, let go of the bound on a hit in a loud part,
+     and gathered back slowly.
    - **The second set of stabs gets the camera too** (Wake Me 2:11). No sequence ran there; one did
      at 3:00. After a sequence the camera rests for the cuts it made, longer the more it
      has cut (`restPerCut`), whatever the music does. To build: a figure that got a sequence may
@@ -1656,18 +1658,21 @@ every landing, then leftovers by how much picture they buy, and the landing last
      color from the particles' own hues. Those exist (the palettes and arrangements color each
      particle), and Formation Light, 0.93 there, lays a warm-to-cool tone over them on
      the forms it relights.
-   - **One dense shape on a bigger canvas.** In 8 of the 14 frames the picture's center is shifted by
-     0.27 to 0.5 of the half width, and most of them leave the other side black. Four are
-     compositions; the rest are the body's plain drift (`FormBody.reach`, 0.4). The owner,
-     2026-12-23: "off center is ok, but ideally we have particles, smaller offshoots, or some small
-     notion that there is some other shape or canvas, so it's not just a shape on a black screen.
-     SOMETIMES this is ok, but often we want the sense that it is one dense shape on a bigger
-     infinite canvas". So keep the drift and the compositions' places. To build, with the small
-     dense form above, as one feature: whenever a view from outside leaves much of the frame empty,
-     whatever moved it there, something sparse is usually out in that space: loose particles,
-     an offshoot of the body, or a small far mass, some of it running off the edge. Drawn per
-     showing, so it varies, and now and then nothing, so a shape alone on black still happens. It
-     stays faint and small beside the body, and is moved there by forces only.
+   - **One dense shape on a bigger canvas.** **Built 2026-12-24** (ADR 0578, in Larger World),
+     unseen live: up to three uneven masses of wisps drift slowly to what the view leaves empty, on
+     calm music too, and next to none in about one look in seven. Weak: in loud parts they are
+     faint dust. In 8 of the 14 frames the picture's center is shifted by 0.27 to 0.5 of the half
+     width, and most of them leave the other side black. Four are compositions; the rest are the
+     body's plain drift (`FormBody.reach`, 0.4). The owner, 2026-12-23: "off center is ok, but
+     ideally we have particles, smaller offshoots, or some small notion that there is some other
+     shape or canvas, so it's not just a shape on a black screen. SOMETIMES this is ok, but often
+     we want the sense that it is one dense shape on a bigger infinite canvas". So keep the drift
+     and the compositions' places. To build, with the small dense form above, as one feature:
+     whenever a view from outside leaves much of the frame empty, whatever moved it there,
+     something sparse is usually out in that space: loose particles, an offshoot of the body, or a
+     small far mass, some of it running off the edge. Drawn per showing, so it varies, and now and
+     then nothing, so a shape alone on black still happens. It stays faint and small beside the
+     body, and is moved there by forces only.
 4x. **A camera that travels, its journey emergent** (the owner, 2026-12-23: "there is so much that
    can be done and such unique stories to tell with camera movement"; on the proposals below: "i
    like all of this, but i want to make sure the journey is an emergent property, and we don't
