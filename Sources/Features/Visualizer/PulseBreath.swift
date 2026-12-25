@@ -25,7 +25,7 @@ struct PulseBreath {
 
     /// How far a lump swells at size 1 on a pulse too quick to swell the body at all, a share of
     /// each particle's distance from the center.
-    static let lumpDepth: Float = 1.2
+    static let lumpDepth: Float = 1.6
     /// A lump's size as a share of the sphere, the noise over which one rises, how fast they fall
     /// off with the distance from the middle, and the lumps they drift by a second.
     static let lumpSize: Float = 0.4
