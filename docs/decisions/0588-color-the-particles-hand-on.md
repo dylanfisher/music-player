@@ -15,7 +15,7 @@ at once beside the old picture, or go.
 **Each particle keeps one of the scheme's four colors and takes on its neighbors'** (`Pigments`,
 `PigmentField`): the dominant, the support, the color between them or the accent, by identity.
 
-- **They compete, none is mixed.** On a step a sixteenth of the flock votes for its color in its
+- **They compete, none is mixed.** On a step a sixteenth of the flock, by identity, votes for its color in its
   grid cell, then reads the votes at four places within 2.5 cells and may take a color, the likelier
   the more of them there are, by the third power. So small patches close, regions form with a border
   between them, and the flow bends the border. A change eases over 0.5 s, 1.8 in calm music.
@@ -51,7 +51,7 @@ One lever, Inherited Color, default 1. At 0 nothing runs and no buffer is made.
 ## Consequences
 
 - 4 bytes a particle more, 8 MB at 2M, and 6 MB for the cells, made when it first runs.
-- At 2M on `mbp2021` a step takes 0.34 ms more, 4.45 against 4.11, and 0.32 at the 95th percentile.
+- At 2M on `mbp2021` a step takes 0.28 ms more, 4.37 against 4.09, and 0.28 at the 95th percentile.
 - A scheme of one hue shows its regions by light and dark alone, and barely.
 - The picture's light moves with the colors a body has: on five seeds of hard music from 10% less
   to 3% more, 3% less on average, where saturated colors clip. A kick's rise in light and motion

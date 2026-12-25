@@ -1988,7 +1988,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      - Look out for: an average of pigments turns to mud, so let them compete, a particle taking one
        neighbor's or keeping its own, and ease the change (rule 4). Measure the pass at 2M.
      - **Built**, both, unseen live. It reads on strips of a flow, of bodies merging and of a real
-       track: regions with borders that move, no speckle and no gray. 0.34 ms at 2M. Each part draws
+       track: regions with borders that move, no speckle and no gray. 0.28 ms at 2M. Each part draws
        its own, one in seven none. Weakest on a scheme of one hue. Live, look at how long one color
        holds most of the body, and at the light on hard music, down 10% on one seed of five.
    - **Maybe later, not queued:**
