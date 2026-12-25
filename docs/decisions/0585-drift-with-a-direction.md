@@ -34,6 +34,8 @@ and the style give their old values to the bit.
 - **Named states, or corners listed by hand**: rejected; the owner wants behavior to emerge.
 - **Wider ranges**: rejected; the ranges are the owner's, and the middle was the fault.
 - **All the values on the shared drifts alone**: rejected; the picture would turn as one thing.
+- **Numbers weighed by how much they show in the picture**: tried, not built; in one run of small
+  stills a repeat of a value changed the picture as much as the number did.
 - **A list of what must stay out**: rejected; a new lever would then join unasked.
 
 ## Consequences

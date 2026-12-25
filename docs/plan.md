@@ -1877,6 +1877,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
         number changes `PictureDescriptors`, and check that table in: numbers that show little then
         count for little. Reading the live counts (contrast, reach, fog, lit share) is the other
         way, but they arrive late, so one seed might not repeat (rule 5).
+     - **Built**, 1 and 2 ([ADR 0585](decisions/0585-drift-with-a-direction.md)), behind Shared Drift (1),
+       unseen live and with no still judged. Over four maps, three seeds each, 12 or more of the
+       41 values stand outside their usual 80% for 56 to 73% of the time, against 1 to 12%. 3 is
+       left out: one run on `mbp2021` (28 numbers low and high, twice, in the field and the lattice,
+       6.4 minutes) changed the picture less by a number than by a repeat of the same value, since
+       the flock drifts meanwhile. It needs a run from the same start for each value, over the
+       ten minutes allowed.
      - Look out for: no list of named states. The ranges stay as they are, and a value that a driver
        leads doesn't drift (rule 13).
    - **C. Wiring drawn per track.** A reading of the music now always moves the same value: the
