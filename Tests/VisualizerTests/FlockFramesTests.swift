@@ -53,6 +53,25 @@ import Testing
         #expect(other.framesDrawn == 2)
     }
 
+    /// The scene, the last pass and the other display's view are each committed in the frames'
+    /// order, or the next frame could start before one of them has ended (ADR 0580).
+    @Test func everyBufferOfAFrameIsInTheOrder() throws {
+        let (frames, first, _) = try Self.frames()
+        let layer = CAMetalLayer()
+        layer.device = first.device
+        layer.pixelFormat = FlockRenderer.pixelFormat
+        layer.drawableSize = CGSize(width: 200, height: 100)
+        let other = OtherDisplay(
+            id: 7, layer: layer, part: ViewPart(width: 200, height: 100), refresh: 0.001,
+            headroom: 1)
+        _ = frames.frame()
+        let before = try #require(frames.order).committed
+        frames.show(part: nil, on: [other])
+        _ = frames.frame()
+        #expect(try #require(frames.order).committed == before + (frames.tookDrawableLast ? 3 : 2))
+        #expect(other.framesDrawn == 1)
+    }
+
     /// The frame that waits 60 ms for its drawable is itself the long line, with the wait on it.
     /// Fails if the interval goes to the frame after, as it did.
     @Test func aLongWaitIsOnTheLongFramesOwnLine() throws {

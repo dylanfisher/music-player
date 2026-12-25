@@ -51,7 +51,7 @@ final class OtherDisplay {
     /// the fast one's.
     fileprivate func draw(
         _ tone: FlockRenderer.Tone, with renderer: FlockRenderer, dt: Float, now: Double,
-        tick: Double, seconds: Double, times: GPUTimes
+        tick: Double, seconds: Double, times: GPUTimes, commit: (MTLCommandBuffer) -> Void
     ) {
         guard state.isSeen, let commands = renderer.makeCommandBuffer() else { return }
         let headroom = ease(seconds: seconds)
@@ -72,7 +72,7 @@ final class OtherDisplay {
                 start: done.gpuStartTime, end: done.gpuEndTime,
                 error: done.status == .error ? done.error : nil)
         }
-        commands.commit()
+        commit(commands)
     }
 }
 
@@ -92,11 +92,12 @@ final class OtherDisplays {
 
     func draw(
         _ tone: FlockRenderer.Tone, with renderer: FlockRenderer, dt: Float, now: Double,
-        tick: Double, seconds: Double, times: GPUTimes
+        tick: Double, seconds: Double, times: GPUTimes, commit: (MTLCommandBuffer) -> Void
     ) {
         for display in displays {
             display.draw(
-                tone, with: renderer, dt: dt, now: now, tick: tick, seconds: seconds, times: times)
+                tone, with: renderer, dt: dt, now: now, tick: tick, seconds: seconds, times: times,
+                commit: commit)
         }
     }
 }

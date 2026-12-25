@@ -175,6 +175,8 @@ final class FlockFrames: RenderBody {
     private var mendedValues = MendedWatch()
     private var screenChangesHeard = 0
     private var journaledSeeks = 0
+    /// Keeps two frames from running on the GPU at once; nil where the GPU has no such event.
+    private(set) var order: FrameOrder?
     /// The snapshots waiting for a frame to be drawn.
     var captures: [FrameCapture.Done] = []
 
@@ -192,6 +194,7 @@ final class FlockFrames: RenderBody {
         model = VisualizerModel(particles: renderer.capacity)
         let output = output
         audio = FlockAudio { output.audio }
+        order = FrameOrder(device: renderer.device)
     }
 
     /// Draws into `layer` from now on, taking each drawable under `lock`, which main holds
@@ -406,6 +409,7 @@ final class FlockFrames: RenderBody {
         guard tookDrawableLast || first != nil, let commands = renderer.makeCommandBuffer() else {
             return
         }
+        order?.start(commands)
         let width = first?.texture.width ?? Int(size.width)
         let height = first?.texture.height ?? Int(size.height)
         let capture = first == nil ? nil : startCapture(width: width, height: height)
@@ -430,7 +434,7 @@ final class FlockFrames: RenderBody {
                     error: done.status == .error ? done.error : nil)
             }
             inFlight = times.committing()
-            commands.commit()
+            commit(commands)
             drawOthers(tone, dt: dt, now: now, nominal: nominal)
             return
         }
@@ -441,7 +445,7 @@ final class FlockFrames: RenderBody {
                 error: done.status == .error ? done.error : nil)
         }
         inFlight = times.committing()
-        commands.commit()
+        commit(commands)
         // After the last pass, which reads the orbs where they lie on the window's display.
         defer { drawOthers(tone, dt: dt, now: now, nominal: nominal) }
         guard let drawable = takeDrawable(from: layer), let tone,
@@ -459,7 +463,11 @@ final class FlockFrames: RenderBody {
                 start: done.gpuStartTime, end: done.gpuEndTime, at: CACurrentMediaTime(),
                 error: done.status == .error ? done.error : nil)
         }
-        last.commit()
+        commit(last)
+    }
+
+    private func commit(_ commands: MTLCommandBuffer) {
+        if let order { order.commit(commands) } else { commands.commit() }
     }
 
     /// Draws the frame `tone` is of on the other displays that are due one.
@@ -469,7 +477,7 @@ final class FlockFrames: RenderBody {
         guard let tone, !others.displays.isEmpty else { return }
         others.draw(
             tone, with: renderer, dt: dt, now: now, tick: pacer.hold?.interval ?? nominal,
-            seconds: lastFrameAt.map { now - $0 } ?? 0, times: gpuTimes)
+            seconds: lastFrameAt.map { now - $0 } ?? 0, times: gpuTimes, commit: commit)
     }
 
     private func takeDrawable(from layer: CAMetalLayer) -> CAMetalDrawable? {
