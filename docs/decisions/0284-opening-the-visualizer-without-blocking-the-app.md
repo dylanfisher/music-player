@@ -134,8 +134,9 @@ the HDR accents fail (ADR 0257). An error line in the window would replace a flo
 draws everything else.
 
 **The synchronous path** (`forDevice`, for tests and tools) compiles all 16 before it returns and
-throws if one fails. The cache returns a set from `forDevice` only with every kernel ready; a set
-from `built(for:)` whose kernels still compile is replaced by a whole one.
+throws if one fails. Its sets have a cache of their own (2026-12-25): with
+the window's, a test whose kernels came from a set still compiling them stepped some frames with
+other ones, and two flocks that should match to the bit didn't.
 
 **Determinism.** With no renderer (the director's own tests, corpus runs) `steerReady` is nil
 and nothing is filtered. With every kernel ready, the picks and mingles are exactly those of a

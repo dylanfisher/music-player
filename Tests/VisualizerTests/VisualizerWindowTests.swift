@@ -330,6 +330,20 @@ import Testing
         await #expect(throws: VisualizerError.self) { try await snapshot.value }
     }
 
+    /// The window's pipelines never stand for the tests', whose frames wait for their kernels,
+    /// though all of the window's are ready: which kernel stepped a frame would hang on when it
+    /// compiled.
+    @Test func theWindowsPipelinesAreNotTheTests() async throws {
+        let device = try FlockRenderer.systemDevice()
+        let windows = try await FlockPipelines.built(for: device)
+        let until = Date().addingTimeInterval(60)
+        while !windows.steers.isComplete && Date() < until {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        #expect(windows.steers.isComplete)
+        #expect(try FlockPipelines.forDevice(device) !== windows)
+    }
+
     /// A second ask while a device's pipelines compile waits for that compile, so opening the
     /// window again meanwhile starts no second one.
     @Test func aSecondAskWhileThePipelinesCompileWaitsForTheFirst() async throws {

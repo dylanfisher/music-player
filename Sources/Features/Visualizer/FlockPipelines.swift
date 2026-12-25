@@ -46,13 +46,12 @@ final class FlockPipelines: @unchecked Sendable {
     let particleTiles: LineTiles.Pipelines?
     let trailTiles: LineTiles.Pipelines?
 
-    /// One set of pipelines a device, by its registry ID. `built(_:)` compiles with `make` on a
-    /// queue of its own, once a device however many wait; `get(_:)` compiles with `whole`, on
-    /// the caller's thread, and gives only a set whose steer kernels are all ready. A compile
-    /// that fails keeps nothing, so the next asks again.
+    /// One set of pipelines a device, by its registry ID, compiled with `make` by the first to
+    /// ask, once a device: `built(_:)` on a queue of its own however many wait, `get(_:)` on the
+    /// caller's thread. A cache is asked one way or the other. A compile that fails keeps
+    /// nothing, so the next asks again.
     ///
-    /// `lock` guards `byDevice`, the cache's only mutable state; `make` and `whole` are
-    /// immutable.
+    /// `lock` guards `byDevice`, the cache's only mutable state; `make` is immutable.
     final class Cache: @unchecked Sendable {
         private enum Entry {
             /// With the callers waiting on `built(_:)`.
@@ -62,35 +61,21 @@ final class FlockPipelines: @unchecked Sendable {
 
         typealias Make = @Sendable (MTLDevice) throws -> FlockPipelines
         private let make: Make
-        private let whole: Make
         private let lock = NSLock()
         private var byDevice: [UInt64: Entry] = [:]
 
-        /// `whole` is `make` unless given.
-        init(make: @escaping Make, whole: Make? = nil) {
-            self.make = make
-            self.whole = whole ?? make
-        }
+        init(make: @escaping Make) { self.make = make }
 
-        /// The device's pipelines with every steer kernel ready, compiled here if the cache has
-        /// none such: they replace a set whose kernels still compile, or one some failed. While
-        /// `built(_:)` compiles, this compiles its own and keeps it to itself: the queue's
-        /// keeps its result.
+        /// The device's pipelines, compiled here if the cache has none. Two that compile at once
+        /// both get the first one's.
         func get(_ device: MTLDevice) throws -> FlockPipelines {
             let key = device.registryID
-            if case .built(let cached) = lock.withLock({ byDevice[key] }), cached.steers.isComplete
-            {
-                return cached
-            }
-            let built = try whole(device)
+            if case .built(let cached) = lock.withLock({ byDevice[key] }) { return cached }
+            let made = try make(device)
             return lock.withLock {
-                switch byDevice[key] {
-                case .built(let existing) where existing.steers.isComplete: return existing
-                case .building: return built
-                case .built, nil:
-                    byDevice[key] = .built(built)
-                    return built
-                }
+                if case .built(let first) = byDevice[key] { return first }
+                byDevice[key] = .built(made)
+                return made
             }
         }
 
@@ -143,21 +128,25 @@ final class FlockPipelines: @unchecked Sendable {
         }
     }
 
-    private static let cache = Cache(
-        make: { try FlockPipelines(device: $0, steers: .alongside(FlockSteerPipelines.compiler)) },
-        whole: { try FlockPipelines(device: $0) })
+    /// The window's sets, whose kernels compile alongside.
+    private static let cache = Cache {
+        try FlockPipelines(device: $0, steers: .alongside(FlockSteerPipelines.compiler))
+    }
+    /// The sets of tests and tools, whose frames wait for the kernel they ask for. Kept apart:
+    /// with the window's, the kernel that stepped a frame, and so its last bits, would hang on
+    /// how far the compiles were (ADR 0569).
+    private static let waitingCache = Cache { try FlockPipelines(device: $0) }
 
-    /// The same for a wide canvas (ADR 0538), whose kernels a frame that isn't wide never has.
-    private static let wideCache = Cache(
-        make: {
-            try FlockPipelines(
-                device: $0, steers: .alongside(FlockSteerPipelines.compiler), wide: true)
-        },
-        whole: { try FlockPipelines(device: $0, wide: true) })
+    /// The same two for a wide canvas (ADR 0538), whose kernels a frame that isn't wide never has.
+    private static let wideCache = Cache {
+        try FlockPipelines(
+            device: $0, steers: .alongside(FlockSteerPipelines.compiler), wide: true)
+    }
+    private static let waitingWideCache = Cache { try FlockPipelines(device: $0, wide: true) }
 
     /// `forDevice(_:)`'s and `built(for:)`'s for a wide canvas.
     static func wide(forDevice device: MTLDevice) throws -> FlockPipelines {
-        try wideCache.get(device)
+        try waitingWideCache.get(device)
     }
     static func wide(builtFor device: MTLDevice) async throws -> FlockPipelines {
         try await wideCache.built(device)
@@ -167,7 +156,7 @@ final class FlockPipelines: @unchecked Sendable {
     /// once per device registry ID, on the caller's thread: for tests and tools. The window
     /// takes `built(for:)`'s.
     static func forDevice(_ device: MTLDevice) throws -> FlockPipelines {
-        try cache.get(device)
+        try waitingCache.get(device)
     }
 
     /// The compiled pipelines for `device`, compiled on a queue if no one has, so the main
