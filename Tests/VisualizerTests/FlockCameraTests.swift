@@ -307,6 +307,8 @@ import simd
             made.tuning[.slowBody] = 0
             // A strand that escapes skips the band and the guard on purpose (ADR 0490).
             made.tuning[.escapeStrands] = 0
+            // What lives in the larger world is past the edge on purpose (ADR 0573).
+            made.tuning[.largerWorld] = 0
             var shaping = AudioShaping()
             var most: Float = 0
             for batch in 0..<28 {
