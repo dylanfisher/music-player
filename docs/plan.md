@@ -3107,6 +3107,24 @@ all marked reviewed, at c976e399e). Slow, calm and with no beat grid; the map re
   is so characteristic and distinct, it would be great if we could pick up on that".
 - The Dust Brothers "Stealing Fat" 1:01: "missed this drop, which is a big one".
 
+**The owner's snapshots, round 23** (2026-12-25 13:40 and 13:42, two notes, both marked reviewed, 2M
+particles, Roger Fisher "Love Alive"). They go ahead of what is next:
+
+- **1:23.9.** "this big jerky movement that has the ability to morph the flock in unnatural ways
+  doesn't look good yet. i think this might be the lead (guitar in this case) riff shaping the
+  flock, but right now it looks too much like a unnatural force moving the flock too much. we need
+  a more organic and interesting effect".
+- **1:46.7.** "regarding the big jerky movement, i think part of it is that it happens so quickly and
+  in sucession, moving in all different ways. if there was more of a logic to it (going in a
+  particular direction and gradually change direction), or it was only some parts of the shape,
+  like particular dense areas, or some parts of the flock, some swimmers, etc. it might look
+  better. i do like the idea, but its not quite there in this implementation".
+- **What the snapshots hold.** Not the lead's part: its holds are 0 in both. At 1:46.7 a bass note's
+  heave (`BassNotes`, ADR 0542) had just started at 0.77, over half the body's radius, and each note
+  picks its own place and way; a drop act's push (`DropActs`, ADR 0543) was running in both. Which
+  of them the owner sees isn't measured yet. The idea stays: one direction that turns gradually,
+  taken by a part of the flock (a dense area, some swimmers), not the whole.
+
 **The owner's snapshots, round 20** (2026-12-24 10:40, one note, marked reviewed, 2M particles). Each is
 a direction, not a rule.
 
