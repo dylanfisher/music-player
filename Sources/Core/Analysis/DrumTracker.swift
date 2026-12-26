@@ -21,8 +21,8 @@ package struct DrumReading: Sendable, Equatable {
     package var tomStep: Float = 0
     package var clap: Float = 0
     /// How long before this hop the tom and the clap struck.
-    var tomLateSeconds: Float = 0
-    var clapLateSeconds: Float = 0
+    package var tomLateSeconds: Float = 0
+    package var clapLateSeconds: Float = 0
 
     /// A hit this sure is heard as one: the reading sheet's lane and the picture's per-hit
     /// figure count it. The snare's most is 0.5, so a hit needs less.

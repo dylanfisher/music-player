@@ -23,8 +23,8 @@ the melody: a MIDI key to half a semitone, or none. A step has a pitch where at 
 readings are sure and lie within half a semitone of their middle one.
 
 Both are read back into plain arrays on decode. `Hits.from(_:to:)` gives a span as a slice, and
-`DeepMap.figure(at:)` a bar. **Nothing reads them yet**, so they are internal; the first reader in
-Choreography makes them `package`. A map made before them has none. `analysisRevision` goes to
+`DeepMap.figure(at:)` a bar. The hits are read by [0634](0634-hits-answered-when-they-sound.md);
+nothing reads the figures yet, so they are internal, and their first reader makes them `package`. A map made before them has none. `analysisRevision` goes to
 21, for this and [0631](0631-an-acid-line-by-how-far-it-travels.md) together.
 
 On five corpus tracks every kept hit is one the live path heard, 6 to 14 ms before the 120 Hz

@@ -55,7 +55,7 @@ package struct Director {
     /// The riff, the drums' pattern and the surge, counted on the beat clock (99v-c).
     var trackers = BeatTrackers()
     /// The melody's key at the riff's last change, which the riff leads with.
-    var riffSteps = RiffSteps(), spoken = SpokenWord(), sung = SungPhrase()
+    var riffSteps = RiffSteps(), spoken = SpokenWord(), sung = SungPhrase(), onTime = HitsOnTime()
     /// The kick the drums tracker hears, which the wave and the low pulse follow (ADR 0286).
     var heardKick = HeardKick()
     var heardSnare = HeardSnare(), edgePatches = EdgePatches(), rifts = RiftPunches()
@@ -304,9 +304,9 @@ package struct Director {
             lookArrival = (looks.changes, position - Double(sinceLook))
         }
         let jumped = seeks != self.seeks
-        self.seeks = seeks
+        (self.seeks, gridNudge) = (seeks, jumped ? 0 : gridNudge)
+        let live = timed(live, at: position, sought: jumped, base: base, dt: dt)
         if jumped {
-            gridNudge = 0
             restartMelody()
             cuts.sought()
             field.sought()

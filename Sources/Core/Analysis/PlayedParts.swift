@@ -7,17 +7,25 @@ import StrictKeys
 extension DeepMap {
     /// The drum hits, in order, each when it struck and not when it was told. A map made before
     /// they were kept has none.
-    struct Hits: Sendable, Equatable, Codable {
-        enum Drum: UInt8, Sendable, CaseIterable { case kick, snare, tom, clap, hat }
+    package struct Hits: Sendable, Equatable, Codable {
+        package enum Drum: UInt8, Sendable, CaseIterable { case kick, snare, tom, clap, hat }
 
-        struct Hit: Sendable, Equatable {
-            var seconds: Double
-            var drum: Drum
+        package struct Hit: Sendable, Equatable {
+            package var seconds: Double
+            package var drum: Drum
             /// The tracker's strength and how sure it is, 0 to 1. It gives a tom and a clap no
             /// confidence: they are told only once judged, so they are as sure as a hit must be
             /// to be heard (`DrumReading.heard`).
-            var strength: Float
-            var confidence: Float
+            package var strength: Float
+            package var confidence: Float
+
+            /// Whether the live path heard it as a hit. The kept confidence is coarse, and a snare's
+            /// is its strength's share of the most a snare has, so its strength says it finer.
+            package var isHeard: Bool {
+                drum == .snare
+                    ? strength * DrumTracker.snareTrust >= DrumReading.heard
+                    : confidence >= DrumReading.heard
+            }
         }
 
         /// Times are kept to a millisecond, the confidence in 5 bits beside the drum's 3.
@@ -38,7 +46,7 @@ extension DeepMap {
                 strengths: Self.strengths(of: sorted))!
         }
 
-        init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             let hits = Self.hits(
                 times: try container.decode(Data.self, forKey: .times),
@@ -48,7 +56,7 @@ extension DeepMap {
             all = hits
         }
 
-        func encode(to encoder: any Encoder) throws {
+        package func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(Self.times(of: all), forKey: .times)
             try container.encode(Self.kinds(of: all), forKey: .kinds)
@@ -88,7 +96,7 @@ extension DeepMap {
         }
 
         /// The hits from `start` up to `end`, in seconds into the track.
-        func from(_ start: Double, to end: Double) -> ArraySlice<Hit> {
+        package func from(_ start: Double, to end: Double) -> ArraySlice<Hit> {
             let first = index(at: start)
             return all[first..<max(index(at: end), first)]
         }

@@ -265,7 +265,8 @@ before.</div>
 <table>
   <tr><th>Heard</th><th>What it drives</th></tr>
   <tr><td>Kick, snare, hat (each with a confidence)</td><td>The drum answers below. A kick
-    counts when the tracker's kick and a low onset fall within 30 ms.</td></tr>
+    counts when the tracker's kick and a low onset fall within 30 ms. Where the map holds the
+    same snares, hats, toms and claps, each is answered as it sounds (Hits on time, below).</td></tr>
   <tr><td>Tom (with its pitch) and clap (ADR 0475)</td><td>Tom and Clap Answer, below. A tom
     is a ringing tone from 75 to 320 Hz with no snare noise; its step in pitch from the last
     tom of a run is read. A clap is a noise burst with three flams inside 35 ms and little low
@@ -671,6 +672,15 @@ character is what the sound has said over the last 8 bars.</p>
     <td><b>Both:</b> the hit is heard; the map says which bar its own repeats, at most 8 bars
     back. A track with no bars draws every hit anew.</td>
     <td><span class="lever">Loop hits 1</span></td></tr>
+  <tr><td>Hits on time (ADR 0634)</td><td>Heard live, a snare is told 23 ms after it strikes, a hat
+    52 ms and a tom 110 ms or more. Where the map holds the same hit, every answer to it starts on
+    the frame its sound is heard, once, at the same size; the live one is dropped when it is told.
+    How far the song's position runs ahead of the sound is read from the last 12 hits, the live
+    ones against the map's. Until 5 agree, after a start, a seek or a pause, and wherever the two
+    don't, the live hits answer. A kick is told at once and stays live.</td>
+    <td><b>Both:</b> the map holds the hits; those heard live say where in the song the sound is, and
+    that the map is right.</td>
+    <td><span class="lever">Hits on time 1</span></td></tr>
   <tr><td>Hat</td><td>A scattered share of particles jolts and lights, at most every 0.4 s.
     Full light on hard tracks, a quarter otherwise. With the map's course of the hats (ADR
     0504) a sparkle keeps 0.35 of its size where they are the track's sparsest and is whole

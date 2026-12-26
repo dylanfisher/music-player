@@ -89,7 +89,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
     package var loops: Loops?
     /// Each drum hit the pass heard, and each of the loops' bars' bass and melody (ADR 0632); nil
     /// where no drum was heard, and without bars.
-    var hits: Hits?
+    package var hits: Hits?
     var figures: Figures?
 
     /// Every course the map has.
