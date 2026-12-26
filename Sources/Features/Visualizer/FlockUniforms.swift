@@ -517,6 +517,7 @@ struct FlockUniforms {
     /// far it bows and how far the words have run up it; then its lean, their stir and its amount.
     /// All 0 for none.
     var spoken = (SIMD4<Float>.zero, SIMD4<Float>.zero)
-    /// The middle of a voice's part and half its reach, which the light stays with (ADR 0599).
+    /// The middle of a voice's part and half its reach, which the light stays with (ADR 0599);
+    /// in the first's w, how far past the grid's edge its puffs may go (ADR 0609).
     var voiceLit = (SIMD4<Float>.zero, SIMD4<Float>.zero)
 }

@@ -21,7 +21,7 @@ struct SungPhrase: Equatable, Sendable {
     private(set) var strength: Float = 0
     /// Whether a line sounds now.
     private(set) var isSinging = false
-    private var loudest: Float = 0
+    private(set) var loudest: Float = 0
     private var rested: Float = 0
 
     /// Steps `dt` at the map's position `at`, nil with none, where its voice layer is `layer`; with

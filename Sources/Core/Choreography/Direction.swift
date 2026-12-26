@@ -253,6 +253,8 @@ package struct Direction: Equatable {
     package var lineStrands = LineStrands.Frame()
     /// The part of the flock that is the leading line's (ADR 0557), none at Lead Line 0.
     package var leadPart = LeadPart.Frame()
+    /// What a voice's syllables let go of it (ADR 0609), none at Voice Figure 0.
+    package var voicePuffs = VoicePuffs()
     /// The one body the flock is while someone speaks (ADR 0598), none at Spoken Word 0.
     package var spoken = SpokenWord.Frame()
     /// How far a composition holds the body off centre now (ADR 0523), 0 for none.

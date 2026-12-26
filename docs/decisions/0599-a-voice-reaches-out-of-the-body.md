@@ -48,4 +48,4 @@ all under Voice Figure; at 0 there is none.
 ## Consequences
 
 With no voice layer the detector's hold says someone sings. The voice's pitch is the
-tune heard in the mix, so another instrument louder than the voice can bend the part. Syllables as puffs that leave a trail come after.
+tune heard in the mix, so another instrument louder than the voice can bend the part. Its syllables let puffs go (ADR 0609).

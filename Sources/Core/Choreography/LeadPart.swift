@@ -353,6 +353,16 @@ extension Director {
         direction.voiceLead = min(voiceLeads, leadPart.leading) * leadPart.frame.hold
         direction.voice.w *= 1 - LeadPart.cloudGiven * min(voiceLeads, leadPart.leading)
         direction.melodyPath.w *= 1 - leadPart.leading
+        let vocal = features.vocal.open
+        voicePuffs.step(
+            VoicePuffs.Moment(
+                voice: holds ? 0 : voice * (1 - min(max(held, 0), 1)),
+                isSinging: features.isTapped && sung.isSinging,
+                syllable: features.isTapped ? vocal.syllable : 0, band: vocal.band,
+                loudness: vocal.band / max(sung.loudest, 1e-4), calm: shown.calm,
+                beatSeconds: clock.beatSeconds, seed: trackSeed),
+            lever: base.float(.voiceFigure), dt: dt)
+        direction.voicePuffs = voicePuffs
     }
 
     /// The voice's tune: the melody heard, or where that is unsure the pitch in the voice's band, or

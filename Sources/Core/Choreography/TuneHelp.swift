@@ -446,8 +446,8 @@ extension Tune {
                 + "pass again. 0 draws none."
         case .voiceFigure:
             "How far a voice that sings shows: strands reach out of the body and bend with its "
-                + "pitch, the rest of the flock dims round them, and a loose "
-                + "cloud swells with the syllables. The song map says where someone sings, else "
+                + "pitch and let soft puffs go with the syllables, the rest of the flock dims "
+                + "round them, and a loose cloud swells. The song map says where someone sings, else "
                 + "the live analysis. 0 shows none."
         case .melodyPath:
             "How hard a few percent of the particles gather in a loose cloud round the note "

@@ -1,3 +1,4 @@
+import Foundation
 import Metal
 import Testing
 import simd
@@ -15,6 +16,8 @@ import simd
     static func flock(_ way: Way, lift: Float?) throws -> FlockRenderer {
         let made = try DetonationWiringTests.flock(way)
         made.tuning[.leadLine] = 0
+        // Flocks past the edge (ADR 0603) would count as what is let go there.
+        made.tuning[.smallFlocks] = 0
         let fps = way == .halves ? 120.0 : 60
         let begins = Int((way == .wide ? 8 : 3) * fps)
         for frame in 0..<begins {
@@ -46,6 +49,51 @@ import simd
         }
         for frame in 240..<300 { try DetonationWiringTests.step(made, frame, fps: 60) }
         return try BassNoteWiringTests.places(made)
+    }
+
+    /// How many particles are out past the grid's edge a while after a syllable let a puff go.
+    static func drifted(_ way: Way, puffs: Bool) throws -> Int {
+        let made = try flock(way, lift: 0)
+        let led = try #require(made.direction?.leadPart)
+        let fps = way == .halves ? 120 : 60
+        var sung = VoicePuffs()
+        var at: Float = 0
+        made.directing = {
+            $0.leadPart = led
+            // A loud, held note every 0.4 s.
+            if puffs {
+                at += 1 / Float(fps)
+                let pulse = exp(-at.truncatingRemainder(dividingBy: 0.4) / 0.09)
+                sung.step(
+                    VoicePuffs.Moment(
+                        voice: 1, isSinging: true, syllable: pulse, band: 1, loudness: 1, calm: 0,
+                        beatSeconds: 0.6, seed: 3), lever: 1, dt: 1 / Float(fps))
+            }
+            $0.voicePuffs = sung
+        }
+        let begins = (way == .wide ? 9 : 4) * fps
+        for frame in begins..<(begins + fps) {
+            try DetonationWiringTests.step(made, frame, fps: Double(fps))
+        }
+        let right = try #require(made.pose).camera.right
+        // Past the grid's edge, where the guard stops the part, on the part's side of the body.
+        let step = try #require(made.lastStep)
+        let edge = FlockSpeedShaders.gridEdge * step.grid.z
+        let past = (edge + 0.02)...(edge + VoicePuffShaders.room * step.reach.x)
+        return try BassNoteWiringTests.places(made).filter {
+            past.contains(simd_length($0)) && simd_dot($0, right) > 0.8 * simd_length($0)
+        }.count
+    }
+
+    /// A syllable's puffs (ADR 0609) carry particles off past where the part ends.
+    @Test(arguments: [Way.whole, .halves]) func aSyllableLetsAPuffGo(_ way: Way) async throws {
+        try await FlockPipelines.accentsBuilt()
+        let (with, without) = (
+            try Self.drifted(way, puffs: true), try Self.drifted(way, puffs: false)
+        )
+        print("voice puffs \(way): \(with) out, \(without) without")
+        // Other forces send some out too, more in halves; the puffs add one in 200 of the flock.
+        #expect(with > without + DetonationWiringTests.count / 200, "\(with) \(without)")
     }
 
     @Test(arguments: Way.allCases) func theLinesOwnFollowThePitch(_ way: Way) async throws {

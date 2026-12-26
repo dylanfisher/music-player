@@ -25,15 +25,20 @@ enum LeadPartShaders {
     static let home: Float = 2.2
     static let homeGrip: Float = 16
 
-    static func runs(_ frame: LeadPart.Frame?) -> Bool {
-        frame.map { $0.hold > 0 || $0.before > 0 } == true
+    static func runs(_ direction: Direction?) -> Bool {
+        guard let direction else { return false }
+        return moves(direction.leadPart) || !direction.voicePuffs.puffs.isEmpty
+            || direction.voicePuffs.room > 0
     }
+
+    /// Whether the part itself is out or on its way home.
+    static func moves(_ frame: LeadPart.Frame) -> Bool { frame.hold > 0 || frame.before > 0 }
 
     static let source = """
         // A step of the leading line's part on particle `identity`, at the place the steer moved
         // it to.
         static void leadLed(thread float3 &place, thread float3 &v, uint identity,
-                            constant FlockUniforms &u, constant float4 *lead) {
+                            constant FlockUniforms &u, constant float4 *lead, float puffed) {
             float dt = u.motion.x;
             if (dt <= 0.0) return;
             float reach = max(u.reach.x, 1e-3);
@@ -81,7 +86,7 @@ enum LeadPartShaders {
             // In a rest what is past the body is hurried home, each strand in its own time.
             float3 from = q + lead[0].xyz;
             float far = length(from);
-            float home = lead[behind].w * smoothstep(0.75, 1.1, far);
+            float home = lead[behind].w * smoothstep(0.75, 1.1, far) * (1.0 - puffed);
             if (home > 0.0) {
                 float3 out = from / far;
                 float back = min(-\(home) * (0.4 + 0.9 * own) - dot(now, out), 0.0);
@@ -89,7 +94,7 @@ enum LeadPartShaders {
             }
             float3 tangent = normalize(way + (2.0 * \(lift) * bent.x * s) * rise
                                        + \(spread) * across + swing);
-            float take = 1.0 - exp(-\(grip) * hold * dt);
+            float take = (1.0 - exp(-\(grip) * hold * dt)) * (1.0 - puffed);
             float out = \(pace) * (0.35 + 1.15 * own) * (1.0 - smoothstep(end - 0.35, end, along));
             float3 led = max(out - dot(now, tangent), 0.0) * tangent;
             // Swept with the pitch, held to its strand's bend against the body's pull.
@@ -128,14 +133,16 @@ struct LeadPartView {
     private(set) var middle: SIMD3<Float>?
     /// Half the limb, from that middle to its end.
     private(set) var half = SIMD3<Float>.zero
+    private var puffs = VoicePuffShaders.View()
 
     /// The pass's lanes for `frame` seen by `camera`, over the step of `u`, with the particles'
     /// middle at `middle` on the frame (`OccupancyCount.middle`): the root; the way and
     /// the length; the pitch's own way and the share; the width, how fine the strands are and the
     /// seed; then a lift, its speed, a hold and how far it is
-    /// called home a place.
+    /// called home a place; then the puffs' (`VoicePuffShaders`).
     mutating func lanes(
-        _ frame: LeadPart.Frame, _ u: FlockUniforms, camera: FlockCamera, middle: SIMD3<Float>?
+        _ frame: LeadPart.Frame, puffs: [VoicePuffs.Puff], _ u: FlockUniforms, camera: FlockCamera,
+        middle: SIMD3<Float>?
     )
         -> [SIMD4<Float>]
     {
@@ -186,14 +193,22 @@ struct LeadPartView {
             ? (world(turned * frame.root + 0.5 * frame.length * way) + off) * u.reach.x : nil
         half = 0.5 * frame.length * u.reach.x * world(way)
         let rise = simd_normalize(SIMD3(0, 1, 0) - way.y * way)
+        let root = world(turned * frame.root) + off
+        let drifting = self.puffs.lanes(
+            puffs, of: frame, root: root, way: world(way), rise: world(rise),
+            dt: u.motion.x - u.dense.z,
+            open: { place in
+                let at = seen(thrown + place * u.reach.x)
+                return -min(max(at.x, -1), 1) * right - min(max(at.y, -1), 1) * up
+            })
         return [
-            SIMD4(world(turned * frame.root) + off, 0),
+            SIMD4(root, 0),
             SIMD4(world(way), frame.length),
             SIMD4(world(rise), frame.share),
             SIMD4(frame.width, 1.5 * Float(frame.strands), 0, frame.seed),
         ]
             + (0..<LeadPart.places).map {
                 SIMD4(frame.lifts[$0], frame.speeds[$0], frame.holds[$0], frame.homes[$0])
-            }
+            } + drifting
     }
 }

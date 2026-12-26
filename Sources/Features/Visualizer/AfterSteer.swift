@@ -29,7 +29,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     static let detonation = AfterSteer(rawValue: 1 << 11)
     static let dropAct = AfterSteer(rawValue: 1 << 12)
     static let bass = AfterSteer(rawValue: 1 << 13)
-    /// The leading line's part (ADR 0557).
+    /// The leading line's part (ADR 0557) and what a voice's syllables let go of it (ADR 0609).
     static let lead = AfterSteer(rawValue: 1 << 14)
     /// What a slowed particle's own time takes back of the step (ADR 0547), after every push.
     static let localTime = AfterSteer(rawValue: 1 << 15)
@@ -199,8 +199,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterNotes [[function_constant(\(constantsIndex + 20))]];
         constant bool afterLocalTime [[function_constant(\(constantsIndex + 21))]];
         constant bool afterWorld [[function_constant(\(constantsIndex + 22))]];
-        constant bool afterReadsLight = afterRifts || afterLight || afterPigment || afterFlash;
-        constant bool afterWritesLight = afterRifts || afterLight || afterPigment || afterFlash;
+        constant bool afterReadsLight = afterRifts || afterLight || afterPigment || afterFlash
+            || afterLead;
+        constant bool afterWritesLight = afterRifts || afterLight || afterPigment || afterFlash
+            || afterLead;
 
         // A particle's place and velocity, which each pass below takes and gives back by
         // value: by reference, every call wrote them to memory and read them again.
@@ -286,10 +288,12 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
-        static ParticleStep leadStep(ParticleStep at, uint identity, constant FlockUniforms &u,
-                                     constant float4 *lead) {
-            leadLed(at.place, at.v, identity, u, lead);
-            return at;
+        static RiftStep leadStep(ParticleStep at, half4 light, float number, uint identity, bool leads,
+                                 constant FlockUniforms &u, constant float4 *lead) {
+            float2 puffed = puffsDrift(at.place, at.v, number, identity, u, lead + \(VoicePuffShaders.first));
+            if (leads && lead[\(VoicePuffShaders.first)].y > 0.0) leadLed(at.place, at.v, identity, u, lead, puffed.x);
+            if (puffed.y > 0.0) light.rgb *= half(puffLift(at.place, puffed.y, u));
+            return { at, light };
         }
 
         static ParticleStep slamStep(ParticleStep at, uint identity, constant FlockUniforms &u,
@@ -412,7 +416,12 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterDetonation) at = detonationStep(at, identity, u, chain);
             if (afterDropAct) at = dropActStep(at, moving.w, identity, u, act);
             if (afterBass) at = bassStep(at, moving.w, identity, swimmer, u, lumps);
-            if (afterLead && (!swimmer || u.voiceShape.w > 0.0)) at = leadStep(at, identity, u, lead);
+            if (afterLead) {
+                bool leads = !swimmer || u.voiceShape.w > 0.0;
+                RiftStep led = leadStep(at, light, stored.w, identity, leads, u, lead);
+                at = led.at;
+                light = led.light;
+            }
             if (afterSlam) at = slamStep(at, identity, u, slam);
             if (afterCollision) at = collisionStep(at, identity, u, collision);
             if (afterSnap) at = snapStep(at, identity, u, snap);
@@ -548,7 +557,7 @@ extension FlockRenderer {
             passes.insert(.dropAct)
         }
         if BassNoteShaders.runs(direction?.bassNotes) { passes.insert(.bass) }
-        if LeadPartShaders.runs(direction?.leadPart) { passes.insert(.lead) }
+        if LeadPartShaders.runs(direction) { passes.insert(.lead) }
         if SlamShaders.runs(slamFrame) { passes.insert(.slam) }
         if stagedFrame.runs(.collision) { passes.insert(.collision) }
         if stagedFrame.runs(.snap) { passes.insert(.snap) }
@@ -644,10 +653,12 @@ extension FlockRenderer {
                 stagedView.flybyLanes(stagedFrame, steering, facing: pose?.camera.facing),
                 FlybyShaders.index)
         }
-        if passes.contains(.lead), let frame = direction?.leadPart, let pose {
+        if passes.contains(.lead), let direction, let pose {
             bind(
                 leadPartView.lanes(
-                    frame, steering, camera: pose.camera, middle: occupancyCount.middle),
+                    direction.leadPart, puffs: direction.voicePuffs.puffs, steering,
+                    camera: pose.camera,
+                    middle: occupancyCount.middle),
                 LeadPartShaders.index)
         }
     }

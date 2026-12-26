@@ -65,6 +65,8 @@ extension FlockRenderer {
         if let lit, uniforms.voiceShape.w > 0 {
             uniforms.voiceLit = (SIMD4(lit.middle, 0), SIMD4(lit.half, 0))
         }
+        uniforms.voiceLit.0.w =
+            VoicePuffShaders.room * uniforms.reach.x * direction.voicePuffs.room
         guard direction.voice.w > 0 else { return }
         let (point, shape) = (direction.voice, direction.voiceShape)
         uniforms.voice = SIMD4(

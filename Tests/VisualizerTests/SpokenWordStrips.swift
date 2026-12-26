@@ -39,9 +39,9 @@ struct SpokenWordStrips {
             features.vocal.open.band = 0.1 * frame.level
             if map.layers?.voice?.isPresent(at: seconds) == true {
                 // A note of 0.4 to 1.6 s, bent into and with a vibrato as it is held.
-                let notes: [(key: Float, seconds: Double)] = [
-                    (57, 0.5), (60, 0.4), (62, 1.6), (60, 0.5), (57, 0.8), (64, 1.2), (62, 0.4),
-                    (55, 1.4),
+                let notes: [(key: Float, seconds: Double, loud: Float)] = [
+                    (57, 0.5, 0.6), (60, 0.4, 0.9), (62, 1.6, 1), (60, 0.5, 0.4), (57, 0.8, 0.8),
+                    (64, 1.2, 1), (62, 0.4, 0.3), (55, 1.4, 0.7),
                 ]
                 var at = seconds.truncatingRemainder(
                     dividingBy: notes.reduce(0) { $0 + $1.seconds })
@@ -53,7 +53,8 @@ struct SpokenWordStrips {
                 let bent = notes[index].key - 1.5 * Float(exp(-at / 0.08))
                 let key = bent + 0.4 * Float(min(at, 1) * sin(2 * .pi * 5.5 * at))
                 features.melody = MelodyReading(key: key, confidence: 0.8)
-                features.vocal.open.syllable = Float(exp(-at / 0.15))
+                features.vocal.open.band *= notes[index].loud
+                features.vocal.open.syllable = notes[index].loud * Float(exp(-at / 0.15))
                 features.vocal.open.vibrato = Float(min(at, 1))
             }
         }
@@ -91,9 +92,10 @@ struct SpokenWordStrips {
                 let image = try StillImage.image(
                     try render.pixels(), width: Self.width, height: Self.height)
                 let label = String(
-                    format: "%.1f s %@ talk %.2f phrase %.2f pause %.2f voice %.2f",
+                    format: "%.1f s %@ talk %.2f phrase %.2f pause %.2f voice %.2f puffs %d",
                     seconds, director.looks.look.formation.rawValue, spoken.share, spoken.phrase,
-                    spoken.pause, director.leadPart.frame.hold)
+                    spoken.pause, director.leadPart.frame.hold,
+                    director.voicePuffs.puffs.count)
                 stills.append((image, label))
             })
         for line in result.log { print("spoken \(lever) \(Int(seed)): \(line)") }

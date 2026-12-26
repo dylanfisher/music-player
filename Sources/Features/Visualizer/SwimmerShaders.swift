@@ -138,7 +138,7 @@ enum SwimmerShaders {
                 if (speed > top) v *= top / speed;
             }
             p += v * (dt - u.dense.z);
-            if (!loose) stopAtTheGuard(p, v, u);
+            if (!loose && !puffHolds(identity, u)) stopAtTheGuard(p, v, u);
             positions[id] = float4(p, stored.w);
             velocities[id] = float4(v, density);
             // Lit as the paused flock is, its speed against its own top.
@@ -183,7 +183,8 @@ extension FreeFilaments {
     /// one more piece there is past what the compiler type-checks in time.
     static let withSwimmers =
         source + FiniteFlock.source + SwimmerFeel.source + SwimmerJoin.source + SwimmerShape.source
-        + SwimmerMusicShaders.source + SwimmerShaders.source
-        + LargerWorldGrid.membership + PackedFlock.source
+        + SwimmerMusicShaders.source
+        + LargerWorldGrid.membership + VoicePuffShaders.membership + SwimmerShaders.source
+        + PackedFlock.source
         + CarriedFlock.source
 }
