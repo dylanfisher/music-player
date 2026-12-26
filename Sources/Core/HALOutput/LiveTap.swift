@@ -80,8 +80,12 @@ final class LiveTap: PlayedAudio, @unchecked Sendable {
     // MARK: The reader
 
     func readPlayed(into samples: UnsafeMutableBufferPointer<Float>) -> PlayedSamples? {
-        readFrames(maxFrames: samples.count) { index, left, right in
-            samples[index] = left == right ? left : 0.5 * (left + right)
+        readRuns(maxSamples: samples.count) { to, from, isStereo in
+            for offset in 0..<from.count {
+                let left = staged[from.lowerBound + offset]
+                let right = isStereo ? stagedRight[from.lowerBound + offset] : left
+                samples[to + offset] = left == right ? left : 0.5 * (left + right)
+            }
         }
     }
 
@@ -89,14 +93,19 @@ final class LiveTap: PlayedAudio, @unchecked Sendable {
         intoLeft left: UnsafeMutableBufferPointer<Float>,
         right: UnsafeMutableBufferPointer<Float>
     ) -> PlayedSamples? {
-        readFrames(maxFrames: min(left.count, right.count)) { index, leftSample, rightSample in
-            left[index] = leftSample
-            right[index] = rightSample
+        readRuns(maxSamples: min(left.count, right.count)) { to, from, isStereo in
+            _ = UnsafeMutableBufferPointer(rebasing: left[to...]).update(from: staged[from])
+            _ = UnsafeMutableBufferPointer(rebasing: right[to...])
+                .update(from: isStereo ? stagedRight[from] : staged[from])
         }
     }
 
-    private func readFrames(
-        maxFrames: Int, emit: (_ index: Int, _ left: Float, _ right: Float) -> Void
+    /// Hands `emit` what has played, a run of `staged` at a time: where it goes in the caller's
+    /// buffers, where it lies in `staged`, and whether `stagedRight` holds the right channel. A run
+    /// is copied, or skipped where the device never played it, in one go: a track that replaces
+    /// another leaves seconds of samples to skip, 30 ms of a frame when looked at one by one.
+    private func readRuns(
+        maxSamples: Int, emit: (_ to: Int, _ from: Range<Int>, _ isStereo: Bool) -> Void
     ) -> PlayedSamples? {
         guard let ring = lock.withLock({ mode != .off ? published : nil }) else {
             adopt(nil)
@@ -107,7 +116,7 @@ final class LiveTap: PlayedAudio, @unchecked Sendable {
         let discards = ring.currentDiscards
         let step = UInt64(ring.factor)
         var count = 0
-        while count < maxFrames {
+        while count < maxSamples {
             if stagedNext == stagedCount {
                 let block: (frame: UInt64, count: Int)?
                 if ring.isStereo {
@@ -131,14 +140,21 @@ final class LiveTap: PlayedAudio, @unchecked Sendable {
             }
             let frame = stagedFrame + UInt64(stagedNext) * step
             guard Int64(frame) < played else { break }
-            let index = stagedNext
-            stagedNext += 1
-            if discards.contains(where: { $0.contains(frame) }) { continue }
+            /// The samples from `frame` on that lie before `end`, past it.
+            func samples(before end: UInt64) -> Int { Int((end - frame + step - 1) / step) }
+            var run = stagedCount - stagedNext
+            if let skipped = discards.first(where: { $0.contains(frame) }) {
+                stagedNext += min(run, samples(before: skipped.upperBound))
+                continue
+            }
+            run = min(run, maxSamples - count, samples(before: UInt64(played)))
+            for discard in discards where discard.lowerBound > frame {
+                run = min(run, samples(before: discard.lowerBound))
+            }
             reached = true
-            let left = staged[index]
-            let right = ring.isStereo ? stagedRight[index] : left
-            emit(count, left, right)
-            count += 1
+            emit(count, stagedNext..<stagedNext + run, ring.isStereo)
+            stagedNext += run
+            count += run
         }
         return reached ? PlayedSamples(count: count, sampleRateHz: ring.sampleRateHz) : nil
     }
