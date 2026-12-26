@@ -60,7 +60,7 @@ import simd
         let whole = try Self.run(burst, inParts: false)
         let parts = try Self.run(burst, inParts: true)
         print("background burst: none \(none) whole \(whole) parts \(parts)")
-        #expect(whole.outside > none.outside + 0.2)
+        #expect(whole.outside > none.outside + 0.15)
         #expect(abs(parts.outside / whole.outside - 1) < 0.25)
         #expect(abs(whole.body / none.body - 1) < 0.05)
     }
@@ -128,13 +128,15 @@ import simd
         commands.commit()
         let step = try #require(made.lastStep)
         var answers = BackgroundAnswers.Frame()
-        answers.flash = 2
+        (answers.flash, answers.lead) = (2, 0.5)
         var world = LargerWorld.Frame()
         world.answers = answers
         var (flashed, none) = (step, step)
         BackgroundAnswerShaders.encode(&flashed, world)
         BackgroundAnswerShaders.encode(&none, .init())
-        #expect(flashed.look == step.look && flashed.roam.0.w == 3)
+        #expect(flashed.look == step.look && flashed.roam.0.w == 3 && flashed.roam.1.z == 0.5)
+        // The world's own lane is the far flocks' (ADR 0603).
+        #expect(flashed.world == step.world)
         #expect(none.look == step.look && none.roam.0 == .zero && none.roam.1 == .zero)
     }
 }

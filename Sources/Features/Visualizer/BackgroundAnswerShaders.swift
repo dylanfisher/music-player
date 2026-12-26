@@ -14,12 +14,12 @@ enum BackgroundAnswerShaders {
 
     /// Puts `world`'s answers in the uniforms: `roam`'s first x the push, y the draw back, z the kick's
     /// number and w how many times their own light those outside have, 0 for no answer; the second
-    /// x the seconds of the streaks and y their pixels' light.
+    /// x the seconds of the streaks, y their pixels' light and z how far a kick leads.
     /// Of `world`'s part, the third is the way it turns round and crosses by with the turn, and the
     /// fourth the hue's front, how much it colors, the hue and the gathering.
     static func encode(_ u: inout FlockUniforms, _ world: LargerWorld.Frame) {
         let answers = world.answers
-        u.world.w = answers.lead
+        u.roam.1.z = answers.lead
         let part = world.part
         if !part.isNone {
             u.roam.2 = SIMD4(part.axis, part.turn)
@@ -27,7 +27,7 @@ enum BackgroundAnswerShaders {
         }
         guard !answers.isNone else { return }
         u.roam.0 = SIMD4(answers.burst, answers.back, answers.number, 1 + answers.flash)
-        u.roam.1 = SIMD4(answers.trail, answers.trailLight, 0, 0)
+        u.roam.1 = SIMD4(answers.trail, answers.trailLight, answers.lead, 0)
     }
 
     static let source = """
@@ -35,7 +35,7 @@ enum BackgroundAnswerShaders {
         // it carries, while a kick leads, how thick the outer cells are there, for `roamDrawn`.
         static float roamCrowd(bool called, float density, constant FlockUniforms &u) {
             float own = called ? 1.1 : 0.6;
-            if (u.world.w == 0.0) return own;
+            if (u.roam[1].z == 0.0) return own;
             return own - (called ? 0.1 : 0.5) * density / (density + \(thick));
         }
         // The push outward of a kick that leads the music on particle `identity` at `p`: on some of
