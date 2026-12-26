@@ -105,10 +105,12 @@ final class VisualizerView: MTKView {
     private var sentOthers: [OtherDisplay.State] = []
     /// Called after each frame main hears of, for the panel's readouts.
     var frameDrawn: (Double) -> Void = { _ in }
-    /// The color on screen at the last frame main heard of; nil until `sampleScreen`.
+    /// The color on screen at the last frame main heard of; nil unless `samplesScreen`.
     var screenColor: LightColor? { report.screenColor }
-    /// Has the frames sample the color on screen from now on.
-    func sampleScreen() { loop.post(.lights) }
+    /// Whether the frames sample the color on screen, for the room's lights.
+    var samplesScreen = false {
+        didSet { if samplesScreen != oldValue { post(.lights(samplesScreen)) } }
+    }
     /// The T key.
     var togglePanel: () -> Void = {}
     /// The K key.

@@ -76,7 +76,17 @@ extension AppDelegate {
             settings: visualizerSettings,
             panelLayout: state?[\.tuningPanel] ?? TuningPanelLayout(),
             savePanelLayout: { [weak self] in self?.saver?.set(\.tuningPanel, $0) },
-            light: lightsWebhook.map { webhook in { webhook.send($0) } })
+            light: { [weak self] in self?.lightsWebhook?.send($0) })
+    }
+
+    /// Takes what Settings ▸ Visualizer says now; an open window follows at once.
+    func applyVisualizerSettings() {
+        guard let settings, let madeVisualizer else { return }
+        let address = settings[\.visualizerLights] ? settings[\.visualizerLightsAddress] : nil
+        if address != lightsWebhook?.address {
+            lightsWebhook = address.flatMap { LightsWebhook($0) }
+        }
+        madeVisualizer.options = VisualizerOptions(lightsRoom: lightsWebhook != nil)
     }
 }
 

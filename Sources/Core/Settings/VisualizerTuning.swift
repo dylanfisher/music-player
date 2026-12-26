@@ -1,3 +1,6 @@
+/// The title of the visualizer's window, and of its pane in the settings window.
+public let visualizerTitle = "Visualizer"
+
 /// The visualizer tuning panel's values as the user set them, as the `identifier = value`
 /// lines its Copy Settings writes: `["trailSeconds = 0.4", "streaks = lines"]` (ADR 0248).
 /// Only the visualizer knows its parameters, so here they're text: it discards, and logs, a

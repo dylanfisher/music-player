@@ -153,13 +153,3 @@ import Testing
         argumentProblem(["--visualizer-settings", "/v.txt", "--scan", "/m"])
             == "--visualizer-settings is for the window, so it can't go with --scan")
 }
-
-@MainActor
-@Test func visualizerLightsNeedAWebhookAtAnAddress() throws {
-    #expect(
-        argumentProblem(["--visualizer-lights"]) == "--visualizer-lights needs a webhook's URL")
-    _ = try LightsWebhook("http://192.168.1.2:8123/api/webhook/lights")
-    for text in ["http://nas.local:8123/api/webhook/lights", "https://192.168.1.2/a", "lights"] {
-        #expect(throws: LightsWebhook.BadURL.self) { try LightsWebhook(text) }
-    }
-}

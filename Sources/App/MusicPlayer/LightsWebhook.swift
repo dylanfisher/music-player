@@ -2,51 +2,69 @@ import Choreography
 import Foundation
 import LocalNetwork
 import Log
+import Settings
 
 private let logger = moduleLogger()
 
-/// Posts the visualizer's color to `--visualizer-lights`'s URL, a Home Assistant webhook on the
-/// local network, as `{"colors":[{"x":0.3,"y":0.3}],"transition":0.6}`. The receiver puts the lights back once
-/// the posts stop, so nothing is sent when the music or the app does.
+/// Posts the visualizer's color to Home Assistant's webhook on the local network, as
+/// `{"colors":[{"x":0.3,"y":0.3}],"transition":0.6}` (ADR 0608). The receiver puts the lights back
+/// once the posts stop, so nothing is sent when the music or the app does.
 @MainActor
 final class LightsWebhook {
-    struct BadURL: Error, CustomStringConvertible {
-        let text: String
-        var description: String {
-            "\(Flag.visualizerLights.rawValue) needs an http URL at an IP address, not \(text)"
-        }
-    }
+    typealias Post = @Sendable (LocalURL, [UInt8]) async throws -> Void
 
     private struct Message: Encodable {
         let colors: [LightColor]
         let transition: Double
     }
 
+    private struct Unreachable: Error, CustomStringConvertible {
+        let description: String
+    }
+
     /// The seconds the lights fade over, a little over the time from one post to the next.
     private static let fadeSeconds = 0.6
 
-    private let host: IPAddress
-    private let port: UInt16
-    private let path: String
-    private var isSending = false
+    let address: LightsAddress
+    private let endpoint: LightsAddress.Endpoint
+    private let interfaces: @Sendable () throws -> [NetworkInterface]
+    private let request: Post
+    /// The post on its way.
+    private(set) var sending: Task<Void, Never>?
     /// The last post's problem, so one that lasts is logged once.
     private var problem: String?
 
-    init(_ text: String) throws {
-        guard let parts = URLComponents(string: text), parts.scheme == "http",
-            let host = parts.host.flatMap({ IPAddress($0) }),
-            let port = UInt16(exactly: parts.port ?? 80), port > 0,
-            parts.path.hasPrefix("/"), parts.user == nil, parts.query == nil,
-            parts.fragment == nil
-        else { throw BadURL(text: text) }
-        (self.host, self.port, path) = (host, port, parts.percentEncodedPath)
+    /// Nil for an address that can't be used, which the settings refuse. Tests give the interfaces
+    /// and take the posts.
+    init?(
+        _ address: LightsAddress,
+        interfaces: @escaping @Sendable () throws -> [NetworkInterface] = {
+            try currentInterfaces()
+        },
+        post: @escaping Post = { url, body in
+            _ = try await LocalHTTPClient.post(
+                url, fields: [(HTTPWord.contentType, HTTPWord.json)], body: body)
+        }
+    ) {
+        guard let endpoint = address.endpoint else { return nil }
+        self.address = address
+        self.endpoint = endpoint
+        self.interfaces = interfaces
+        request = post
+    }
+
+    /// Throws when this Mac can't reach `address` now. One that can't be used at all passes, since
+    /// the settings say why.
+    static func check(_ address: LightsAddress) throws {
+        if let problem = address.localProblem(on: LocalSubnets(try currentInterfaces())) {
+            throw Unreachable(description: problem)
+        }
     }
 
     /// Posts `color`, unless the post before is still on its way.
     func send(_ color: LightColor) {
-        guard !isSending else { return }
-        isSending = true
-        Task {
+        guard sending == nil else { return }
+        sending = Task {
             var failure: String?
             do {
                 try await post(color)
@@ -57,21 +75,18 @@ final class LightsWebhook {
                 logger.error("couldn't send the visualizer's color to the lights: \(failure)")
             }
             problem = failure
-            isSending = false
+            sending = nil
         }
     }
 
     private func post(_ color: LightColor) async throws {
-        guard let interface = LocalSubnets(try currentInterfaces()).interface(forHost: host)
-        else { throw OffSubnet(host: host) }
-        let url = try LocalURL(host: host, port: port, path: path, on: interface)
+        let subnets = LocalSubnets(try interfaces())
+        guard let interface = subnets.interface(forHost: endpoint.host) else {
+            throw Unreachable(description: address.localProblem(on: subnets) ?? "no interface")
+        }
+        let url = try LocalURL(
+            host: endpoint.host, port: endpoint.port, path: LightsAddress.path, on: interface)
         let body = try JSONEncoder().encode(Message(colors: [color], transition: Self.fadeSeconds))
-        _ = try await LocalHTTPClient.post(
-            url, fields: [(HTTPWord.contentType, HTTPWord.json)], body: Array(body))
-    }
-
-    private struct OffSubnet: Error, CustomStringConvertible {
-        let host: IPAddress
-        var description: String { "\(host) isn't on a local network this Mac is on" }
+        try await request(url, Array(body))
     }
 }

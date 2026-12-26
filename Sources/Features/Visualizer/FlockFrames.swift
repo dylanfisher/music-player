@@ -41,8 +41,8 @@ enum FrameInput: Sendable {
     case frameLog(FrameLog)
     /// The display the window is on, and whether the window fills it.
     case display(FrameDisplay)
-    /// Sample the color on screen for the room's lights.
-    case lights
+    /// Whether to sample the color on screen, for the room's lights.
+    case lights(Bool)
     /// What changed of the other displays that show the flock (ADR 0533).
     case others([OtherDisplay.State])
 }
@@ -86,7 +86,7 @@ struct FrameReport: Sendable {
     var captions = 0
     /// Whether the audition's mode is on, for the window's mark.
     var auditioning = false
-    /// The color for the room's lights, the screen's `ScreenSample.lead` on, nil unless the room's lights take it.
+    /// The color for the room's lights, the screen's `ScreenSample.lead` on; nil while they take none.
     var screenColor: LightColor?
 }
 
@@ -261,7 +261,7 @@ final class FlockFrames: RenderBody {
             case .headroom(let headroom): self.headroom = headroom
             case .framesPerSecond(let rate): framesPerSecond = rate
             case .panel(let shown): panelShown = shown
-            case .lights: sampleScreen()
+            case .lights(let on): sampleScreen(on)
             case .position(let report): position.take(report)
             case .restart:
                 renderer.restartTrack()
@@ -485,7 +485,11 @@ final class FlockFrames: RenderBody {
             renderer.schemeShow.leading(color, by: ScreenSample.lead, share: share))
     }
 
-    private func sampleScreen() {
+    private func sampleScreen(_ on: Bool) {
+        guard on else {
+            screenSample = nil
+            return
+        }
         do {
             screenSample = try ScreenSample(
                 device: renderer.device, library: renderer.pipelines.library)

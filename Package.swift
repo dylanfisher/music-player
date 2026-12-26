@@ -611,8 +611,9 @@ let package = Package(
         .testTarget(
             name: "MusicPlayerTests",
             dependencies: [
-                "Artwork", "Commands", "Fixtures", "Library", "LibraryBrowser", "Metadata",
-                "MusicPlayer", "NowPlaying", "Playback", "QueueView", "Settings", "SettingsWindow",
+                "Artwork", "Choreography", "Commands", "Fixtures", "Library", "LibraryBrowser",
+                "LocalNetwork", "Metadata", "MusicPlayer", "NowPlaying", "Playback", "QueueView",
+                "Settings", "SettingsWindow",
             ],
             swiftSettings: strictSwift
         ),
@@ -698,7 +699,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SettingsTests",
-            dependencies: ["Metadata", "Settings", "TagWriter"],
+            dependencies: ["LocalNetwork", "Metadata", "Settings", "TagWriter"],
             exclude: ["Crashes"],
             swiftSettings: strictSwift
         ),

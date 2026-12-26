@@ -3,6 +3,7 @@ import AppKit
 import Choreography
 import Metal
 import Playback
+import Settings
 import SleepAssertion
 import WindowPlacement
 
@@ -16,7 +17,7 @@ typealias FlockPipelineSource = @Sendable (MTLDevice) async throws -> FlockPipel
 /// and this one is hidden (ADR 0533).
 @MainActor
 final class VisualizerWindow: NSWindowController, NSWindowDelegate {
-    static let title = "Visualizer"
+    static let title = visualizerTitle
     /// Shown where the flock will be while its pipelines compile.
     static let preparing = "Preparing the visualizer…"
 

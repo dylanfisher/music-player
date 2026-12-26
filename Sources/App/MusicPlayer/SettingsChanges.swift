@@ -249,6 +249,8 @@ extension AppDelegate {
         if !keys.isDisjoint(with: [schema.remoteEnabled.key, schema.remotePort.key]) {
             applyRemoteSetting()
         }
+        let lights = [schema.visualizerLights.key, schema.visualizerLightsAddress.key]
+        if !keys.isDisjoint(with: lights) { applyVisualizerSettings() }
         let output = [schema.outputDeviceUID.key, schema.hogMode.key, schema.digitalVolume.key]
         // A change of output ends a fallback, and output goes where the settings say (ADR 0223).
         let choice = [schema.outputDeviceUID.key, schema.outputRenderer.key]
@@ -260,6 +262,15 @@ extension AppDelegate {
         if keys.contains(schema.playedPercent.key) {
             playTracker?.playedFraction = playedFraction(settings)
         }
+    }
+
+    /// Sets a setting for the Settings window, which refuses an address for the room's lights that
+    /// this Mac can't reach now (ADR 0608).
+    private func set(_ key: String, _ json: Any, in settings: ConfigStore<AppSettings>) throws {
+        if key == settings.schema.visualizerLightsAddress.key, let text = json as? String {
+            try LightsWebhook.check(LightsAddress(text))
+        }
+        try settings.set(key: key, json: json)
     }
 
     /// Lays out the status bar with the playing track's parts.
@@ -297,8 +308,9 @@ extension AppDelegate {
         if let settingsWindow { return settingsWindow }
         guard let settings, let dispatcher else { return nil }
         let value: (String) -> Any? = { [weak settings] in settings?.json(forKey: $0) }
-        let set: (String, Any) throws -> Void = { [weak settings] key, json in
-            try settings?.set(key: key, json: json)
+        let set: (String, Any) throws -> Void = { [weak self, weak settings] key, json in
+            guard let settings else { return }
+            try self?.set(key, json, in: settings)
         }
         let general = GeneralModel(
             settings: settings.schema.settings,

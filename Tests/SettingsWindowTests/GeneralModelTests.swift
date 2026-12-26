@@ -309,8 +309,8 @@ private func modelWithFolders() -> GeneralModel { modelWithFoldersAndValues().0 
         sections.map(\.section) == [
             .output, .playCounts, .sync, .receiver, .downloads, .remote, .folderChanges,
             .networkFolders,
-            .libraryFolder, .browsing, .database, .theme, .trackTable, .titles, .toolbarStatus,
-            .statusBar,
+            .libraryFolder, .browsing, .database, .theme, .trackTable, .lights, .titles,
+            .toolbarStatus, .statusBar,
         ])
     #expect(
         sections.first { $0.section == .networkFolders }?.rows.map(\.key) == [
@@ -1375,6 +1375,47 @@ private func visibleLabels(in view: NSView) -> [String] {
     click(save)
     #expect(values[key] as? String == "192.168.1.156")
     #expect(problem.isHidden)
+}
+
+/// Settings ▸ Visualizer has the room's lights: the address can change only while they're on, and
+/// one that doesn't pass says why under the field.
+@MainActor @Test func theVisualizerPaneHasTheRoomsLights() throws {
+    let schema = AppSettings()
+    let (lights, key) = (schema.visualizerLights.key, schema.visualizerLightsAddress.key)
+    nonisolated(unsafe) var values: [String: Any] = [lights: false]
+    let model = GeneralModel(
+        settings: schema.settings, searcherInstalled: true, value: { values[$0] },
+        set: { key, json in
+            if let text = json as? String, let problem = LightsAddress(text).problem() {
+                throw SettingsError.invalid(
+                    path: nil, problems: [SettingProblem(key: key, reason: .invalid(problem))])
+            }
+            values[key] = json
+        }, isBlocked: { false })
+    let bindings = try KeyBindings(
+        AppCommands.all(), overrides: [:], rules: AppMenus.rules(appName: "App"))
+    let controller = SettingsWindowController(
+        general: model, shortcuts: ShortcutsModel(bindings: bindings, appName: "App") { _ in },
+        configPath: "/tmp/config.json", actions: actions(), remote: remoteControls(),
+        value: { _ in nil }, set: { _, _ in })
+    defer { controller.window.close() }
+    controller.show(setting: key)
+    #expect(controller.window.title == "Visualizer")
+    let scroller = try #require(controller.window.contentViewController as? PaneScroller)
+    let pane = try #require(scroller.pane as? GeneralPane)
+    let field = try #require(view(key, in: pane.view) as? NSTextField)
+    #expect(field.placeholderString == LightsAddress.example && !field.isEnabled)
+    try click(#require(view(lights, in: pane.view) as? NSButton))
+    #expect(values[lights] as? Bool == true && field.isEnabled)
+
+    field.stringValue = "http://nas.local:8123" + LightsAddress.path
+    try click(#require(pane.saveButtons[key]))
+    let problem = try #require(pane.addressProblems[key])
+    #expect(values[key] == nil && !problem.isHidden)
+    #expect(problem.stringValue.contains("host names aren't taken"))
+    field.stringValue = LightsAddress.example
+    try click(#require(pane.saveButtons[key]))
+    #expect(values[key] as? String == LightsAddress.example && problem.isHidden)
 }
 
 /// The section under `view` whose heading is `title`: a stack of the heading and its box.

@@ -4,11 +4,12 @@ import Settings
 import WindowPlacement
 
 /// The Settings window: one window with a toolbar of panes, General, Playback, Appearance,
-/// Toolbar, Library, Watched Folders, Tagging, Remote and Shortcuts. Made on first use and kept.
+/// Toolbar, Library, Watched Folders, Tagging, Visualizer, Remote and Shortcuts. Made on first use and kept.
 @MainActor
 public final class SettingsWindowController: NSObject, NSToolbarDelegate {
     public enum Pane: String, CaseIterable {
-        case general, playback, appearance, toolbar, library, folders, tagging, remote, shortcuts
+        case general, playback, appearance, toolbar, library, folders, tagging, visualizer, remote,
+            shortcuts
 
         var title: String {
             switch self {
@@ -19,6 +20,7 @@ public final class SettingsWindowController: NSObject, NSToolbarDelegate {
             case .library: "Library"
             case .folders: AppSettings().watchedFolders.title
             case .tagging: "Tagging"
+            case .visualizer: visualizerTitle
             case .remote: "Remote"
             case .shortcuts: "Shortcuts"
             }
@@ -33,6 +35,7 @@ public final class SettingsWindowController: NSObject, NSToolbarDelegate {
             case .toolbar: [.titles, .toolbarStatus, .statusBar]
             case .library: [.libraryFolder, .browsing, .database]
             case .folders: [.folderChanges, .networkFolders]
+            case .visualizer: [.lights]
             case .remote: [.remote]
             }
         }
@@ -46,6 +49,7 @@ public final class SettingsWindowController: NSObject, NSToolbarDelegate {
             case .library: "books.vertical"
             case .folders: "folder"
             case .tagging: "tag"
+            case .visualizer: "circle.hexagongrid"
             case .remote: "iphone"
             case .shortcuts: "keyboard"
             }
@@ -63,6 +67,7 @@ public final class SettingsWindowController: NSObject, NSToolbarDelegate {
     private let appearance: GeneralPane
     private let toolbarPane: GeneralPane
     private let library: GeneralPane
+    private let visualizer: GeneralPane
     private let folders: FoldersPane
     private let remote: RemotePane
     /// Made as it's first shown, since its model reads the mapping then.
@@ -99,6 +104,8 @@ public final class SettingsWindowController: NSObject, NSToolbarDelegate {
             model: general, configPath: nil, actions: actions, sections: Pane.toolbar.sections)
         library = GeneralPane(
             model: general, configPath: nil, actions: actions, sections: Pane.library.sections)
+        visualizer = GeneralPane(
+            model: general, configPath: nil, actions: actions, sections: Pane.visualizer.sections)
         folders = FoldersPane(model: general, actions: actions)
         self.remote = RemotePane(
             model: RemoteModel(remote),
@@ -185,6 +192,7 @@ public final class SettingsWindowController: NSObject, NSToolbarDelegate {
         appearance.reload()
         toolbarPane.reload()
         library.reload()
+        visualizer.reload()
         if folders.isViewLoaded { folders.reload() }
         if remote.isViewLoaded { remote.reload() }
         if let tagging, tagging.isViewLoaded { tagging.reload() }
@@ -200,6 +208,7 @@ public final class SettingsWindowController: NSObject, NSToolbarDelegate {
         case .library: library
         case .folders: folders
         case .tagging: taggingPane()
+        case .visualizer: visualizer
         case .remote: remote
         case .shortcuts: shortcuts
         }

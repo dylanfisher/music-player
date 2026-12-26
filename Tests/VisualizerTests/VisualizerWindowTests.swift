@@ -39,6 +39,29 @@ import Testing
         #expect(view == nil)
     }
 
+    /// The room's lights take the color on screen while the settings light the room and a song
+    /// plays, twice a second; turned off, the frames stop sampling it.
+    @Test func theRoomIsLitOnlyWhileTheSettingsSaySo() async throws {
+        nonisolated(unsafe) var sent = 0
+        let visualizer = Visualizer(
+            playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(),
+            saveTuning: { _ in }, settings: nil, light: { _ in sent += 1 })
+        let color = LightColor(SIMD3(1, 0, 0))
+        visualizer.lightRoom(color, playing: true, now: 1)
+        #expect(sent == 0)
+        visualizer.options = VisualizerOptions(lightsRoom: true)
+        _ = try await shown(visualizer)
+        let view = try #require(visualizer.window?.contentView as? VisualizerView)
+        #expect(view.samplesScreen)
+        for now in [2.0, 2.2, 2.5] { visualizer.lightRoom(color, playing: true, now: now) }
+        visualizer.lightRoom(color, playing: false, now: 9)
+        visualizer.lightRoom(nil, playing: true, now: 9)
+        #expect(sent == 2)
+        visualizer.options.lightsRoom = false
+        #expect(!view.samplesScreen)
+        visualizer.window?.close()
+    }
+
     /// Turns the run loop while `going` holds, `seconds` at most. Not async, as
     /// `RunLoop.run(until:)` must not be.
     private static func turnRunLoop(seconds: Double, while going: () -> Bool) {

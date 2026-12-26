@@ -114,6 +114,12 @@ public struct AppSettings: SettingsSchema {
     public let visualizerTuningPresets = Setting(
         "visualizer.tuningPresets", title: "Visualizer Tuning Presets",
         default: VisualizerTuningPresets(), "The tuning panel's presets, by name.")
+    public let visualizerLights = Setting(
+        "visualizer.lights", title: "Match Room Lights to the Visualizer", default: false,
+        "Sends its main color to Home Assistant while a song plays.")
+    public let visualizerLightsAddress = Setting<LightsAddress?>(
+        "visualizer.lightsAddress", title: "Lights Address", default: nil,
+        "Home Assistant's webhook, by IP address: \(LightsAddress.example).")
     public let groupByAlbumArtist = Setting(
         "library.groupByAlbumArtist", title: "Group by Album Artist", default: true,
         "List album artists, not every track artist, in the Artist pane.")

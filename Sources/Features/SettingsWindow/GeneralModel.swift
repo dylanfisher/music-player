@@ -54,7 +54,7 @@ public final class GeneralModel {
         /// The line the row shares with the rows of the same group, which the pane shows under
         /// the group's title and summary, each row a button of its own.
         var group: RowGroup? = nil
-        /// For an IP address: the field's placeholder, the form an address takes, and a Save
+        /// For an address: the field's placeholder, the form an address takes, and a Save
         /// button beside it, since Return or leaving the field isn't an obvious way to save.
         var address: String? = nil
     }
@@ -93,6 +93,8 @@ public final class GeneralModel {
         case libraryFolder, browsing, database
         /// The Appearance pane's.
         case theme, trackTable
+        /// The Visualizer pane's.
+        case lights
         /// The Toolbar pane's, in the window's order from its top.
         case titles, toolbarStatus, statusBar
         /// A key no section claims; a test keeps the app's settings out of it.
@@ -113,6 +115,7 @@ public final class GeneralModel {
             case .networkFolders: "Network Folders"
             case .theme: "Theme"
             case .trackTable: AppState().trackTable.title
+            case .lights: "Room Lights"
             case .titles: "Titles"
             case .toolbarStatus: "Toolbar Status"
             case .statusBar: schema.statusBarStyle.title
@@ -151,6 +154,7 @@ public final class GeneralModel {
                     schema.playingRowColor.key, schema.alternatingRows.key, schema.rowHeight.key,
                     schema.artSize.key,
                 ]
+            case .lights: [schema.visualizerLights.key]
             case .titles: [schema.windowTitle.key, schema.headerTitleFormat.key]
             case .toolbarStatus:
                 [schema.headerStatusLayout.key] + schema.customStatusLayouts.map(\.key)
@@ -171,6 +175,7 @@ public final class GeneralModel {
             return switch self {
             case .receiver: [schema.receiverEnabled.key]
             case .remote: [schema.remoteEnabled.key]
+            case .lights: [schema.visualizerLights.key]
             case .libraryFolder: [schema.copyAddedFiles.key, schema.keepFilesOrganized.key]
             default: []
             }
@@ -292,8 +297,15 @@ public final class GeneralModel {
                 ? "Can't find the receiver?" : nil,
             group: schema.customStatusLayouts.firstIndex { $0.key == setting.key }.map(
                 RowGroup.customStatus),
-            address: [schema.recommenderAddress.key, schema.receiverAddress.key].contains(
-                setting.key) ? addressPlaceholder : nil)
+            address: addressForm(setting.key))
+    }
+
+    private static func addressForm(_ key: String) -> String? {
+        switch key {
+        case schema.recommenderAddress.key, schema.receiverAddress.key: addressPlaceholder
+        case schema.visualizerLightsAddress.key: LightsAddress.example
+        default: nil
+        }
     }
 
     /// Why a change was refused, without the config file's path and the key, which the row

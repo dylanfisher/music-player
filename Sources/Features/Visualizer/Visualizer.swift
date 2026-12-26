@@ -24,7 +24,11 @@ public final class Visualizer {
     private let marks: ListeningMarks?
     private let snapshots: VisualizerSnapshots?
     private let pausePlayback: () -> Void
-    private let light: ((LightColor) -> Void)?
+    private let light: (LightColor) -> Void
+    /// What Settings ▸ Visualizer says now, which an open window follows at once.
+    public var options = VisualizerOptions() {
+        didSet { if options != oldValue { applyOptions() } }
+    }
     private var controller: VisualizerWindow?
     let tuning: TuningPanelModel
     private var panel: TuningPanel?
@@ -51,7 +55,7 @@ public final class Visualizer {
     /// `settings`, from `--visualizer-settings`, replaces them for this run and is never saved;
     /// `panelLayout` is how the tuning panel was left, collapsed or not and its sections open,
     /// as the state file keeps it, and `savePanelLayout` writes it back; `light` takes the
-    /// color on screen for the room's lights every `lightSeconds` while a song plays.
+    /// color on screen every `lightSeconds` while a song plays and `options` light the room.
     public init(
         playedAudio: @escaping () -> (any PlayedAudio)?,
         track: @escaping () -> VisualizedTrack?, song: SongSource? = nil,
@@ -60,7 +64,7 @@ public final class Visualizer {
         saveTuning: @escaping (SavedTuning) throws -> Void,
         settings: VisualizerSettings?, panelLayout: TuningPanelLayout = TuningPanelLayout(),
         savePanelLayout: @escaping (TuningPanelLayout) -> Void = { _ in },
-        light: ((LightColor) -> Void)? = nil
+        light: @escaping (LightColor) -> Void = { _ in }
     ) {
         self.light = light
         self.panelLayout = panelLayout
@@ -150,7 +154,6 @@ public final class Visualizer {
             view.keepLook = { [weak self] in self?.keepLook($0) }
             view.recallLook = { [weak self] in self?.recallLook($0) }
             view.auditions = self?.snapshots != nil
-            if self?.light != nil { view.sampleScreen() }
             view.frameDrawn = { [weak self, weak view] now in
                 self?.panel?.frameDrawn(now)
                 self?.lightRoom(
@@ -159,15 +162,20 @@ public final class Visualizer {
             view.panelShown = { [weak self] in self?.panel?.window?.isVisible == true }
             // A development build's long frames go to a file beside its snapshots too.
             if let snapshots = self?.snapshots { view.logFrames(to: .beside(snapshots)) }
+            self?.applyOptions()
         }
         controller = made
         tuning.changed()
         made.showWindow(nil)
     }
 
+    private func applyOptions() {
+        controller?.view?.samplesScreen = options.lightsRoom
+    }
+
     /// Sends the room's lights `color`, the one on screen, when their turn has come.
     func lightRoom(_ color: LightColor?, playing: Bool, now: Double) {
-        guard let light, let color, playing, now - litAt >= Self.lightSeconds else {
+        guard options.lightsRoom, let color, playing, now - litAt >= Self.lightSeconds else {
             return
         }
         litAt = now
