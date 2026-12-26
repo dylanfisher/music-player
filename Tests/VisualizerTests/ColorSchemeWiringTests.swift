@@ -40,4 +40,29 @@ import simd
         #expect(abs(KeyHue.wrapped(blue - 0.62)) < 0.15, "\(blue)")
         #expect(try Self.lights(0, hue: 0) == Self.lights(0, hue: 0.62))
     }
+
+    /// Mono mixed with a palette of colors passes through no gray, and alone it stays gray.
+    @Test func aMixWithMonoKeepsItsColor() throws {
+        func gray(_ share: Float) throws -> Float {
+            let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 16384)
+            made.tuning[.schemeDraw] = 0.5
+            made.directing = {
+                ($0.look.fromPalette, $0.look.palette) = (.duotone, .mono)
+                ($0.look.paletteShare, $0.whiteness, $0.schemeShare) = (share, 0, 1)
+                $0.whiteHot = 0
+            }
+            let commands = try #require(made.makeCommandBuffer())
+            for frame in 0..<60 {
+                made.encodeStep(
+                    features: DirectorTests.hard(Double(frame) / 60), dt: 1.0 / 60, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            #expect(commands.error == nil)
+            return ColorShaderTests.whiteness(try made.readLights()).white
+        }
+        let (colors, half, mono) = (try gray(0), try gray(0.6), try gray(1))
+        #expect(half < colors + 0.1, "\(colors) \(half) \(mono)")
+        #expect(mono > colors + 0.3, "\(colors) \(half) \(mono)")
+    }
 }

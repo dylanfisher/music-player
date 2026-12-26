@@ -288,7 +288,9 @@ struct LoudLead {
         }
         if throwing > 0 { direction.letOut(Self.thrown * throwing * lever) }
         direction.hueBand *= 1 - Self.oneHue * edge
-        direction.saturation *= 1 - Self.gray * edge
+        // Two palettes mixing for a minute under it left the picture pale.
+        let mixing = direction.look.palettesMixing * direction.schemeShare
+        direction.saturation *= 1 - Self.gray * edge * (1 - mixing)
         // Steady: light that rose on each hit would flash the whole picture four times a second.
         direction.light *= 1 - Self.dims * dark * drums
         direction.loudLead = max(drums, strain)

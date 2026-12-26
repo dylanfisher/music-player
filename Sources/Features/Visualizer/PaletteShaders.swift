@@ -172,4 +172,35 @@ enum PaletteShaders {
         }
 
         """
+
+    /// Two palettes at once. After `source` and `colored`.
+    static let mixing = """
+        // A gray `color` takes `other`'s hue as far as `share` of the mix is the other's: all of it
+        // from a third on, none where the palette of grays is alone.
+        static float3 huedGray(float3 color, float3 other, float share) {
+            if (colored(color) || !colored(other)) return color;
+            float bright = max(color.r, max(color.g, color.b));
+            float3 hued = other * (bright / max(other.r, max(other.g, other.b)));
+            return mix(color, hued, smoothstep(0.0, 0.35, share));
+        }
+
+        // Two palettes' colors, `share` of the way from `a` to `b`, by no gray on the way: a mingle
+        // holds both for up to a minute, and a gray's part in it, or two hues far apart, left the
+        // whole of it pale. As saturated as the two are, by their shares. Under the track's scheme.
+        static float3 paletteMix(float3 a, float3 b, float share, constant FlockUniforms &u) {
+            float3 plain = mix(a, b, share);
+            if (u.scheme[0].w <= 0.0) return plain;
+            float3 from = huedGray(a, b, share);
+            float3 to = huedGray(b, a, 1.0 - share);
+            float3 color = mix(from, to, share);
+            float3 high = float3(max(from.r, max(from.g, from.b)), max(to.r, max(to.g, to.b)),
+                                 max(color.r, max(color.g, color.b)));
+            float3 low = float3(min(from.r, min(from.g, from.b)), min(to.r, min(to.g, to.b)),
+                                min(color.r, min(color.g, color.b)));
+            float3 own = 1.0 - low / max(high, 1e-5);
+            float lift = mix(own.x, own.y, share) / max(own.z, 1e-3);
+            return mix(plain, high.z - (high.z - color) * clamp(lift, 1.0, 2.5), u.scheme[0].w);
+        }
+
+        """
 }

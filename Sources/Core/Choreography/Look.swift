@@ -366,6 +366,11 @@ package struct LookFrame: Equatable {
     package var palette = Palette.hues
     /// How far from `fromPalette` to `palette`, eased.
     package var paletteShare: Float = 1
+    /// How far two palettes are up at once, 0 to 1: whole while each has over a tenth.
+    var palettesMixing: Float {
+        guard fromPalette != palette else { return 0 }
+        return TrackCharacter.smooth(min(paletteShare, 1 - paletteShare), 0...0.1)
+    }
     package var arrangement = OrbArrangement.paths
     /// How far the orbs pair up, 0 to 1.
     package var pairing: Float = 0

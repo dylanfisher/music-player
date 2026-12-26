@@ -423,10 +423,10 @@ enum FlockShaders {
             return colored(color) ? (color - low) / (high - low) * high : color;
         }
 
-        // `color` washed `amount` toward `white`, `colorShare` of the wash instead turned to
-        // the brighter, more saturated hue (ADR 0258). With `held`, its brightest channel stays
-        // at what the plain wash gives, so the lift adds no near-white; a hit's isn't, for the
-        // hit's own light is what it adds.
+        \(PaletteShaders.mixing)// `color` washed `amount` toward `white`, `colorShare` of the
+        // wash instead turned to the brighter, more saturated hue (ADR 0258). With `held`, its
+        // brightest channel stays at what the plain wash gives, so the lift adds no near-white; a
+        // hit's isn't, for the hit's own light is what it adds.
         static float3 washed(float3 color, float amount, float colorShare, float3 white,
                              bool held) {
             float vivid = amount * colorShare;
@@ -492,8 +492,8 @@ enum FlockShaders {
             float rate = length(velocity.xyz) / pace;
             float3 color = paletteColor(to, hue, rate, crowd, velocity.xyz, accent, u);
             if (u.palette.z < 1.0 && from != to) {
-                color = mix(paletteColor(from, hue, rate, crowd, velocity.xyz, accent, u), color,
-                            u.palette.z);
+                color = paletteMix(paletteColor(from, hue, rate, crowd, velocity.xyz, accent, u),
+                                   color, u.palette.z, u);
             }
             // Warm near, cool far, along the depth fade (ADR 0258).
             if (u.tint.y > 0.0) color = depthToned(color, far, u);

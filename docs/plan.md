@@ -3311,8 +3311,9 @@ particles, before the strikes of ADR 0591). They go ahead of what is next:
   at 119 s the look is 40 s and more into one mingle, rings in the mono palette to mirror in ember. Mono's
   gray is still a tenth, the scheme's saturation has gone from 0.72 to 0.56 and the wash to white is
   0.24, and mirror pulls little, so nothing dense is left. The grid at 119 s didn't come back
-  (2026-12-26, one run). **To decide**: a floor under the saturation while the wash is on, and mingles
-  that keep one dense form.
+  (2026-12-26, one run). **Built** (2026-12-26), unjudged: two palettes mix past no gray, at the panel's
+  saturation or more, with most of the white left out (`paletteMix`, `palettesMixing`), as far as Color Schemes holds.
+  **Left**: mingles that keep one dense form.
 - **Windowlicker, 0:56.0.** "missed this little drop when the chrous/main hook comes in". At 51.7 s a
   voice and a pitched bass come in together while the drums thin and the level stays flat, so the map
   calls it a breakdown. The bass layer steps up by 0.13, where a layer's return needs 0.3. **To build**:

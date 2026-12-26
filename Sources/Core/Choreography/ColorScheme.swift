@@ -490,6 +490,9 @@ extension Director {
         }
     }
 
+    /// How much of the intensity's white two palettes mixing leave out.
+    static let mixWhite: Float = 0.7
+
     /// Gives `direction` its scheme, and the timbre's two ends from it.
     mutating func stepScheme(
         _ direction: inout Direction, at position: Double?, began: Bool, base: TuningValues,
@@ -506,6 +509,11 @@ extension Director {
         let held = base.float(.schemeDraw) > 0 ? 1 : schemeWalk.held
         let share = base.float(.colorSchemes) * schemePlace.presence * held
         (direction.scheme, direction.schemeShare) = (scheme, share)
+        // Two palettes mixing are pale enough by themselves without the drift's paler side and the
+        // intensity's white, which ease back in as the mix ends.
+        let mixing = direction.look.palettesMixing * share
+        direction.whiteness *= 1 - Self.mixWhite * mixing
+        direction.saturation += mixing * max(base.float(.saturation) - direction.saturation, 0)
         direction.color.coolHue = KeyHue.glide(
             Colorist.coolHue, toward: schemePlace.cool, share: share)
         direction.color.warmHue = KeyHue.glide(

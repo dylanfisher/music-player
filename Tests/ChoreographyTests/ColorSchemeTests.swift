@@ -145,4 +145,25 @@ import simd
             #expect(far < 0.5 * ColorSchemePlace.pitchReach + 0.02, "note \(note): \(far)")
         }
     }
+
+    /// While two palettes mix the saturation is the panel's at the least and most of the white is
+    /// left out; with one alone both are as they were.
+    @Test func aMixOfPalettesKeepsItsColor() {
+        func step(_ share: Float, lever: Double = 1) -> Direction {
+            var director = Director()
+            var base = TuningValues()
+            (base[.colorSchemes], base[.schemeDraw]) = (lever, 0.5)
+            var direction = Direction(base: TuningValues())
+            (direction.look.fromPalette, direction.look.palette) = (.mono, .ember)
+            (direction.look.paletteShare, direction.saturation) = (share, 0.5)
+            direction.whiteness = 0.25
+            // Long enough for the scheme to have come in.
+            director.stepScheme(&direction, at: nil, began: false, base: base, dt: 600)
+            return direction
+        }
+        #expect(step(1).saturation == 0.5 && step(1).whiteness == 0.25)
+        #expect(step(0.9).saturation > 0.8 && step(0.9).whiteness < 0.1)
+        #expect(step(0.9, lever: 0).saturation == 0.5)
+        #expect(step(0.05).saturation > 0.6 && step(0.05).saturation < 0.7)
+    }
 }
