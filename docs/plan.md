@@ -3070,31 +3070,25 @@ every landing, then leftovers by how much picture they buy, and the landing last
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
 25. **The room's lights, and a Visualizer area in Settings** (queued by the owner, 2026-12-25, who
-    tried the lights and said "this looks good"). A working trial is on branch `visualizer-lights`, in
-    the worktree `.claude/worktrees/visualizer-lights`: build on it there, and keep it until this
-    lands. Four commits on 511683620: `ScreenSample` reads points of the frame five times a second,
-    `ScreenColor` picks the one color the eye sees, `ScreenColorLead` sends it a second ahead while a
-    scheme comes in, and `LightsWebhook` posts it to Home Assistant every half second while a song
-    plays. Only `--visualizer-lights <url>` turns it on. To build:
-    - **Settings.** A new Visualizer area in the Settings window has the lights: on or off, and the
-      webhook's address. They replace the launch flag. Which lights follow stays Home Assistant's to
-      choose, in the integration's Configure. The address is an ordinary setting, not a secret (the
-      owner, 2026-12-25), while it has the integration's fixed ID, which Home Assistant answers from
-      the local network alone.
-    - **The visualizer's other big settings**, in the same area. The owner: "big global things, not
-      individual parameters", so the levers stay in the tuning panel. All three
-      proposed, the owner said (2026-12-25): the particle count, a frame rate limit, and which
-      displays it opens on.
-    - **Two very different colors in quick turn.** The owner: "not add our own tween between colors if
-      2 colors in a short update are too different (sometimes the dominant color starts to toggle
-      quickly between two very different colors, and we need our own easing in home assistant.)" The
-      owner then left how and where to us: "do whatever is easiest" (2026-12-25). So in the player,
-      which sends the fade's seconds with each color: a color far from the last one sent waits until it
-      has held for a moment, then goes with a longer fade. The integration takes any `transition`
-      already, so Home Assistant needs no change and no restart. Not built.
-    - **Still open from the trial:** the evening light schedule takes the lights' color for a change by
-      hand and sets their overrides, so it should skip lights the visualizer has; the frame time of the
-      sample isn't measured; and there is no ADR.
+    tried the lights and said "this looks good"). **Built 2026-12-25**
+    ([ADR 0608](decisions/0608-the-rooms-lights-and-the-visualizers-settings.md)), on branch
+    `visualizer-lights`, in the worktree `.claude/worktrees/visualizer-lights`, which stays until
+    this lands. The owner has seen the lights follow, but not the new settings or the long fade.
+    - **Settings ▸ Visualizer** has the lights, on or off, and the webhook's address, in place of the
+      launch flag. The address is an ordinary setting (the owner: "yes, ordinary"), while it has the
+      integration's fixed ID, `visualizer_lights`. Which lights follow stays Home Assistant's to
+      choose, in the integration's Configure.
+    - **The big settings**, in the same area ("big global things, not individual parameters"): where it
+      opens (a window, every display, or across them), a frame rate limit (120, 60 or 30), and the
+      particle count, which is still the tuning panel's value. The defaults change nothing.
+    - **Two very different colors in quick turn.** The owner: "sometimes the dominant color starts to
+      toggle quickly between two very different colors", and on where to ease it, "do whatever is
+      easiest". In the player (`LightTurn`): a far color waits until it has held for 1.5 s, then goes
+      with a 2.5 s fade, and a quick flip back sends nothing of it.
+    - **The sample's cost,** measured once on the owner's Mac at 2M particles: 0.03 ms of GPU time, five
+      times a second, lost in the frame's own spread.
+    - **Still open, in Home Assistant:** the evening light schedule takes the lights' color for a change
+      by hand and sets their overrides, so it should skip lights the visualizer has.
 
 **The owner's snapshots, round 16** (2026-12-23 19:49 to 20:05, six notes, all marked reviewed, at
 c976e399e).
