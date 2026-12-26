@@ -666,7 +666,8 @@ extension FlockShaders {
                     float3 color = shortLight(entry) * scale;
                     float accent = drawAccents
                         ? (color.r + color.g + color.b) * (1.0 / 3.0) * shortAccent(entry) : 0.0;
-                    uint own = (entry.x ^ entry.y * 31u) * 2654435761u;
+                    // Not by its accent's share, or drawing accents would change the rest.
+                    uint own = (entry.x ^ (entry.y & 0xfffffu) * 31u) * 2654435761u;
                     own = (own ^ (own >> 15u)) * 2246822519u;
                     add = uint4(float4(color, accent) + float(own >> 24u) * (1.0 / 256.0));
                     left = shortPixels(entry, place, way);
