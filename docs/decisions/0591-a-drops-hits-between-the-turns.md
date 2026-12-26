@@ -35,8 +35,8 @@ Mac. The build as landed has not been timed.
   out 0.79 as much as in one stepped whole, against 0.88, and the owner wants more snap, not less.
 - **1/15 s in hard music too**: rejected. It took 0.2 ms more off again, but the flock was 5% faster on
   average, 10% with a burst, and the picture 1 to 4% brighter.
-- **Strikes only in the first 0.08 s after a hit**: rejected. A kick's fast particles were 3% faster
-  than before 70 ms after it, so it stood out less.
+- **Strikes for as long as a hit runs**: rejected with turns of 1/30 s. The speed check read hard music,
+  the sphere and the helix 0.3 to 0.6 ms slower; turns of 1/20 s had needed them.
 - **The free look's sheets with a spring matched to the longer turn**: rejected, no closer.
 - **One encoder for the grids and the steer**: rejected, 0.02 ms of the 0.35 between encoders. The
   largest gap, 0.08 before the last render, is the lines' texture handed on.

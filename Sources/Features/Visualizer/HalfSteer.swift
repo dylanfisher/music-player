@@ -33,9 +33,7 @@ struct HalfSteer {
     static let restTurn: Float = 1 / 15
     static let shortTurn: Float = 1 / 30
     /// The seconds between the times a part feels the hits, at its turn or by a strike between two
-    /// (`HitStrike`): while any runs, or a kick's speed fell slower than it had, and in the
-    /// `hitSeconds` after one starts.
-    static let strikeTurn: Float = 1 / 40
+    /// (`HitStrike`), in the `hitSeconds` after one starts; past them its turns are enough.
     static let hitTurn: Float = 1 / 60
     static let hitSeconds: Float = 0.08
     /// The steps with nothing striking the flock before it rests: the steps a turn's hits cover.
@@ -115,9 +113,8 @@ struct HalfSteer {
     /// The steps from one time a part feels the hits to the next, of its `parts`; nil where a part
     /// feels them at its turns alone.
     private func between(parts: Int, seconds: Float) -> Int? {
-        // Turns that stay short need none past a hit's first moment.
-        guard strikes, isPlain, isHit || !rests && !staysShort else { return nil }
-        let steps = min(fitting(isHit ? Self.hitTurn : Self.strikeTurn, seconds), parts)
+        guard strikes, isPlain, isHit else { return nil }
+        let steps = min(fitting(Self.hitTurn, seconds), parts)
         return (1...steps).last { parts % $0 == 0 }
     }
 
