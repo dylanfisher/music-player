@@ -3044,6 +3044,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
        120 Hz and 3456x2234, mean / p95: hard 3.89 / 4.64 to 3.51 / 4.35, a helix 4.17 / 4.77 to 3.83 /
        4.48, a zoom 4.10 / 4.56 to 3.84 / 4.26; calm music the same. Tried and dropped: half the lines at
        twice their light, 0.1 faster, which flickered. Left: the light worked out less often than the forces.
+    23. Built, 2026-12-26 (ADR 0610): the density grid's sample is 250,000 particles, not a million. The lane
+       had timed it at that since ADR 0252, while the app mostly drew at the million: 0.47 ms a frame at 2M
+       and 0.53 at 4M that no table showed. The lane draws as the app does now.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

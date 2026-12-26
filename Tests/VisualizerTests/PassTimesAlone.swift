@@ -72,8 +72,8 @@ struct PassTimesAlone {
 }
 
 /// The table of the passes' times. Runs only with `VISUALIZER_PERF_PASSES` set to a label, alone
-/// on the Mac, and writes `.build/visualizer-perf/passes-<label>.txt`. At 5120x2880, headroom 14
-/// and thinning 4, for 2M and 4M particles, hard, calm, cymatics, nova and sub-flocks;
+/// on the Mac, and writes `.build/visualizer-perf/passes-<label>.txt`. At 5120x2880 and
+/// headroom 14, for 2M and 4M particles, hard, calm, cymatics, nova and sub-flocks;
 /// `FlockPerfTests`' `VISUALIZER_PERF_COUNTS`, `_SIZES`, `_STATES`, `_HEADROOM` and `_THINNING`
 /// set others. A counted frame has more encoders than a plain one, so each is drawn beside a
 /// plain one, whose time the table has too.
@@ -96,7 +96,6 @@ struct PassTablePerfTests {
         for count in counts {
             for state in states {
                 let (renderer, source) = try FlockPerfTests.warmed(state, count: count)
-                if environment["VISUALIZER_PERF_THINNING"] == nil { renderer.splatThinning = 4 }
                 guard
                     let counters = try PassCounters(
                         device: renderer.device, pipelines: renderer.pipelines)

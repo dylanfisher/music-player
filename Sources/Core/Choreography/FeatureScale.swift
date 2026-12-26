@@ -9,7 +9,7 @@ package struct FeatureScale {
     /// Each step: how many times thinner the field's sample is (ADR 0252), and what the
     /// stats line says of it.
     package static let steps: [(splatThinning: Int, note: String?)] = [
-        (1, nil), (2, "field from half the sample"), (4, "field from a quarter of the sample"),
+        (1, nil), (2, "field from half the sample"),
     ]
     /// A GPU frame over this share of the screen's interval counts as busy, and under
     /// `idleShare` as idle.

@@ -681,11 +681,11 @@ import simd
         #expect(lit > pixels.count / 4 / 50, "only \(lit) pixels lit")
     }
 
-    /// Up to a million every particle is splatted; past it, a stride picks at most a million.
-    @Test func theSplatSamplesPastAMillion() {
+    /// Up to `largestSplat` every particle is splatted; past it, a stride picks at most as many.
+    @Test func theSplatSamplesALargeFlock() {
         #expect(FlockRenderer.splatStride(4096) == 1)
-        #expect(FlockRenderer.splatted(1_000_000) == 1_000_000)
-        for count in [1_000_001, 3_000_000, 5_000_000] {
+        #expect(FlockRenderer.splatted(FlockRenderer.largestSplat) == FlockRenderer.largestSplat)
+        for count in [FlockRenderer.largestSplat + 1, 3_000_000, 5_000_000] {
             let stride = FlockRenderer.splatStride(count)
             let splatted = FlockRenderer.splatted(count)
             #expect(splatted <= FlockRenderer.largestSplat)
@@ -916,7 +916,7 @@ import simd
         let passes = try #require(renderer.passTimes).drain()
         #expect(passes["splat"]?.count == 8)
         #expect(FlockRenderer.splatted(4096, thinning: 4) == 1024)
-        #expect(FlockRenderer.splatted(2_000_000, thinning: 2) == 500_000)
+        #expect(FlockRenderer.splatted(2_000_000, thinning: 2) == 125_000)
     }
 
     /// A takeover morph partitions the particles between sprites and tiled lines so the frame

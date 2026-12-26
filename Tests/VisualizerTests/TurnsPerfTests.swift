@@ -66,7 +66,6 @@ struct TurnsPerfTests {
 
         init(_ state: String, changed: Bool) throws {
             (renderer, source) = try FlockPerfTests.warmed(state, count: 2_000_000)
-            renderer.splatThinning = 4
             target = try FlockPerfLane.drawable(renderer, width: 3456, height: 2234)
             order = FrameOrder(device: renderer.device)
             if changed { try TurnsPerfTests.change(self) }

@@ -241,7 +241,6 @@ struct DisplayViewPerfTests {
     static func time() throws {
         for state in ["hard", "calm"] {
             let (renderer, source) = try FlockPerfTests.warmed(state, count: 2_000_000)
-            renderer.splatThinning = 4
             let (width, height) = (2560, 1440)
             let target = try FlockPerfLane.drawable(renderer, width: width, height: height)
             let other = try FlockPerfLane.drawable(renderer, width: width, height: height)

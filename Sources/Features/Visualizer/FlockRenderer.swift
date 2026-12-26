@@ -28,8 +28,8 @@ final class FlockRenderer {
     /// The count at which a particle's light was tuned; more particles each give less.
     static let referenceParticles: Float = 1_000_000
     /// The most particles splatted into the grid; past it a stride picks a sample that stands
-    /// for all (ADR 0247).
-    static let largestSplat = 1_000_000
+    /// for all (ADR 0247). A million drew the same picture for 0.46 ms more a frame (ADR 0610).
+    static let largestSplat = 250_000
 
     /// Every how many particles one is splatted, for `count` drawn, the sample thinned
     /// `thinning` times more for the frames' time (ADR 0252).

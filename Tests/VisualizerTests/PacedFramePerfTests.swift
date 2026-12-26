@@ -46,7 +46,7 @@ import Testing
 /// `all`), alone on the Mac. `VISUALIZER_PERF_STATES` (one state), `VISUALIZER_PERF_SIZES`,
 /// `VISUALIZER_PERF_HEADROOM` (16 by default here, an XDR panel at full brightness),
 /// `VISUALIZER_PERF_THINNING`, `VISUALIZER_PERF_FORMATION` and `VISUALIZER_PERF_TUNE` set its
-/// conditions as `FlockPerfTests`' do; the app draws at thinning 4 once its controller settles.
+/// conditions as `FlockPerfTests`' do.
 /// `VISUALIZER_PERF_PACED_FRAMES` frames a mode, 480 by default.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF_PACED"] != nil),
