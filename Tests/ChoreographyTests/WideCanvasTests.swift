@@ -58,6 +58,23 @@ import simd
         #expect(lean(SIMD2(0.7, 0.5)) == 0)
     }
 
+    /// The opening's throw, and the speed it frees, last while a half is empty and end in time.
+    @Test func theOpeningHoldsForAnEmptyHalf() {
+        func opening(_ sides: SIMD2<Float>, seconds: Float) -> WideCanvas.Frame {
+            var canvas = WideCanvas()
+            for _ in 0..<Int(seconds / Self.dt) {
+                canvas.step(Self.moment(aspect: 3.4, sides: sides), dt: Self.dt)
+            }
+            return canvas.frame
+        }
+        let empty = opening(SIMD2(0.05, 0.5), seconds: 6)
+        #expect(empty.thrown > 0.9 && empty.opening > 0.9)
+        let lit = opening(SIMD2(0.4, 0.5), seconds: 6)
+        #expect(lit.thrown < 0.3 && lit.opening < 0.3)
+        let late = opening(SIMD2(0.05, 0.5), seconds: 18)
+        #expect(late.thrown < 0.02 && late.opening < 0.02)
+    }
+
     /// The view turns slowly over a wide canvas, whatever the orbit and the cuts ask, and its
     /// axis stays with it; up to 16:9 no pose differs.
     @Test func theWideViewTakesNoCut() {

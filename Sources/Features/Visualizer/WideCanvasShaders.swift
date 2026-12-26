@@ -44,6 +44,9 @@ enum WideCanvasShaders {
     static let streamPush: Float = 1.2
     /// The drop's throw, as the streams' push.
     static let throwPush: Float = 7
+    /// How far past the middle, in reaches, a throw takes the body's particles toward an empty
+    /// end instead of the one they are nearer to.
+    static let throwLean: Float = 0.5
 
     static let space = """
         #if \(macro)
@@ -101,7 +104,8 @@ enum WideCanvasShaders {
             push += \(leanPush) * u.wide[1].z * (1.0 - smoothstep(0.6, 1.0, x * sign(u.wide[1].z)));
             if (u.wide[1].w > 1e-3) {
                 float own = fract(number * 9173.0);
-                float side = x + 0.9 * (fract(number * 3191.0) - 0.5) < 0.0 ? -1.0 : 1.0;
+                float lean = \(throwLean) * clamp(u.wide[1].z, -1.0, 1.0);
+                float side = x + 0.9 * (fract(number * 3191.0) - 0.5) + lean < 0.0 ? -1.0 : 1.0;
                 push += \(throwPush) * u.wide[1].w * own * own * side
                     * (1.0 - smoothstep(0.9, 1.3, x * side));
             }

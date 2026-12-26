@@ -297,9 +297,11 @@ extension FlockRenderer {
             sceneWidth * sceneHeight / Self.referencePixels * Self.referenceParticles
             / count
         let streak = min(t.float(.streakFrames), t.float(.longestStreak))
+        // A wide canvas's opening frees the speed as a burst does: a dense ball crawls.
+        let freed = max(scatter, canvas.opening)
         let topSpeed =
             t.float(.topSpeed) * (1 + t.float(.levelPace) * level)
-            * (1 + FlockSpeedShaders.lift(.burstSpeed, t) * scatter)
+            * (1 + FlockSpeedShaders.lift(.burstSpeed, t) * freed)
         let forces =
             base.isOn(.orbForces)
             ? SIMD4(
@@ -465,7 +467,7 @@ extension FlockRenderer {
             share: direction?.edgePatches ?? 0, seed: direction?.edgePatchSeed ?? 0)
         (uniforms.outline, uniforms.outlineShape, uniforms.outlineLobes) =
             BoundOutlineShaders.uniforms(shownBody.outline)
-        uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base, scatter: scatter)
+        uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base, scatter: freed)
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
         let measures = look.geometry.measures
         formEased.step(measures, level: level, dt: dt)

@@ -32,6 +32,8 @@ package struct WideCanvas {
         package var lean: Float = 0
         /// A drop's throw along the width, 1 at its start and fading.
         package var thrown: Float = 0
+        /// How far the opening frees the flock's speed, as a burst's scatter does, 0 to 1.
+        package var opening: Float = 0
         /// The body's field, which stands in for a composition's while the canvas is in.
         package var growth = BodyGrowth()
 
@@ -98,6 +100,8 @@ package struct WideCanvas {
     /// How long a drop's throw rises and fades over.
     static let throwRise: Float = 0.12
     static let throwFade: Float = 1.8
+    /// How long at most the opening's throw is held for a half that is still empty.
+    static let openingSeconds: Float = 8
     static let salt: UInt32 = 0x0538_CA9A
 
     package private(set) var frame = Frame.none
@@ -110,6 +114,9 @@ package struct WideCanvas {
     private var throwing: Float = 0
     private var insisting: Float = 0
     private var opens = false
+    /// How long the canvas has been opening, and how empty its emptier half is, 0 to 1.
+    private var opened: Float = 0
+    private var need: Float = 0
     private var random = SeededRandom(seed: 1)
     private var seed: UInt32?
     private var changes = 0
@@ -132,7 +139,7 @@ package struct WideCanvas {
         frame.share += (reached - frame.share) * eased
         if target == 0, frame.share < 2e-3 {
             (reached, frame) = (0, .none)
-            (seed, throwing, insisting, opens) = (nil, 0, 0, false)
+            (seed, throwing, insisting, opens, opened, need) = (nil, 0, 0, false, 0, 0)
             return
         }
         let starts = seed == nil
@@ -153,10 +160,20 @@ package struct WideCanvas {
         frame.shape.w = Self.wrapped(frame.shape.w + 0.07 * dt)
         frame.growth.place += drift * dt
         // The canvas opens with a throw, held until it is nearly in: the flock's own speed takes
-        // ten seconds to get out there.
-        opens = (starts || opens) && target > 0 && frame.share < 0.9 * target
-        throwing = moment.isDrop || opens ? 1 : throwing * exp(-dt / Self.throwFade)
+        // ten seconds to get out there. Then it is held as far as a half is still empty, or the
+        // ball the flock starts as opens over one display alone.
+        opened += dt
+        let entering = frame.share < 0.9 * target
+        opens =
+            (starts || opens) && target > 0
+            && (entering || (need > 0 && opened < Self.openingSeconds))
+        let held = moment.isDrop || (opens && entering) ? 1 : opens ? need : 0
+        throwing = max(held, throwing * exp(-dt / Self.throwFade))
         frame.thrown += (throwing - frame.thrown) * SongCues.share(dt, Self.throwRise)
+        let freed = opens ? held : 0
+        frame.opening +=
+            (freed - frame.opening)
+            * SongCues.share(dt, freed > frame.opening ? Self.throwRise : Self.throwFade)
         lean(moment.sides, dt: dt)
     }
 
@@ -167,7 +184,7 @@ package struct WideCanvas {
     private mutating func lean(_ sides: SIMD2<Float>?, dt: Float) {
         guard let sides else { return }
         let least = min(sides.x, sides.y)
-        let need = 1 - TrackCharacter.smooth(least, Self.empty)
+        need = 1 - TrackCharacter.smooth(least, Self.empty)
         let off = (sides.x - sides.y) / max(sides.x + sides.y, 0.05)
         insisting += (need - insisting) * SongCues.share(dt, Self.insistSeconds)
         let target =

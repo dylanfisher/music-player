@@ -28,7 +28,11 @@ there. The grid's cells are longer along the width by the stretch.
   terrain, a landscape and the small flocks are stretched too; other shapes keep their form.
 - **No empty display.** The count of lit cells on each half leans the field, and a push, toward a
   half under 0.35 lit. Since 2026-12-24 the lean goes on building, to 2.5 times
-  as hard, toward a half that stays empty.
+  as hard, toward a half that stays empty. Since 2026-12-26 the opening's throw is held for up to
+  8 s while a half is under that, takes more of the body toward it, and raises the top speed
+  as a burst's scatter does: the ball a play starts as is dense, dense particles crawl, and no
+  push took them across. A field that opened with a gap in the middle was tried and dropped: it
+  gave the empty side a point or two more and dimmed two of four runs.
 - **Hits cross.** Two kicks in three enter at one end of the body. A drop throws each particle
   along the width by its own number.
 - **The view** turns at 0.16 rad/s at most and takes no cut, since the body must turn with it. The
