@@ -3283,6 +3283,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **Judge on** strips of a drop and of eight bars of kicks, on fast drum and bass, hard techno and one
       calm track, at 0 and at 1. The question for A: can the turn be seen crossing the body, and does it
       close again behind? If not after one more try, stop.
+    - **A was tried on 2026-12-26 and stopped after two tries by hand** (branch `shoaling-trial`, never
+      landed; no music was wired in). A front could be followed down the ribbons for 0.4 s, but it crossed in
+      less time than a particle takes to go out and come back (about 0.65 s), so the whole body was open at
+      once, as spiky balls, and nothing closed behind. On a sphere and a torus it was a blast from above. In a
+      dense body only the outline can show a turn. Next: after 28 A and B, the same predator among flocks
+      that are already apart and going one way, where each can turn as a school does, with the front
+      narrower than the flock it crosses. C and D wait for that.
 28. **Many flocks, not one** (the owner, 2026-12-26: "more interesting and emergent and varied sub-flocks,
     secondary, tertiarty and more (no limit, just emergent) flocks that behave similar to the main
     flock. but rather than just a single focused flock there are many"). Not built.
@@ -3408,7 +3415,7 @@ a calm part they may drift home. That is one course among many, and nobody shoul
 track after track, that is a fault. So each slice says what it writes there and what it reads, and is also looked
 at once with the last one landed beside it at 1, since what they do together is the point.
 1. 26 A and B, then 29 A and 32. They need no GPU work and rest on the loop reading.
-2. 27 A and B, 28 A and B, 27 C. They change the steer's passes, so they start once the performance branch
+2. 28 A and B, then 27 A again on those flocks, 27 B and C. They change the steer's passes, so they start once the performance branch
    in `AfterSteer` and the waves has landed. 26 C and D can be built beside them.
 3. 30 and 29 B, which use 27's field and 28's tempers.
 4. 28 C and D with 33, then 31, then 27 D.
