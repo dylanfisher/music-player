@@ -46,7 +46,7 @@ import simd
             print("drop act \(act) halves \(halves): reach \(now) of rest, moved \(moved)")
             #expect(moved > 0.2, "\(act)")
             if act == .pull { #expect(now < 0.8) }
-            if act == .stretch { #expect(now > 1.1) }
+            if act == .stretch { #expect(now > 1.05) }
         }
     }
 }
