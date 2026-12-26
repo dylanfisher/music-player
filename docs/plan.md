@@ -3143,7 +3143,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
     4x's slice 1 goes with 4w's drops. The cursor orb and live keys are skipped for now, and the recorder, the bust, notes and
     stems wait until after landing. When all is done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
-    Added 2026-12-26 by the owner: 26 to 33, before 23. Their order, and how they meet, is after 33.
+    Added 2026-12-26 by the owner: 26 to 38, before 23. Their order, and how they meet, is after 38.
 23. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
     version bump, `main`. The owner pushes.
 24. **Deferred until after the performance passes** (item 21), specs at the end of this
@@ -3182,7 +3182,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
     etc. we can also play more with multiple quick, and super quick, cuts that jump only slightly. and
     we can play with more relatively quick smooth/eased panning style motions in a spherical shape
     around a subject, and chaining these together in unique ways"). Not built. The order is
-    after 33. The numbers here are proposals.
+    after 38. The numbers here are proposals.
     - **Why the cuts feel random**, read from the code:
       - `CameraCourse.weight` marks a view down by up to 85% when it is near one of the last five. That
         suits a camera that travels, and works against a loop, where going back is what reads as meant.
@@ -3407,22 +3407,138 @@ every landing, then leftovers by how much picture they buy, and the landing last
       costs fill, so time it at 2M on `mbp2021`.
     - **Judge on** the far view of "Windowlicker" 1:28 and a calm track's, at 0 and at 1.
 
-**How 26 to 33 meet, and their order** (2026-12-26). None of them calls another. They meet in what the
-particles and the grid hold: the loop's strength and expectation in the music; and the alarm, the temper, the
-light and the density in the flock. One may leave something there and another take it up. A break in a loop may
+34. **An acid line that is one** (the first of five from a review of what is read and not used, which the
+    owner asked for on 2026-12-26: "places where we have a good understanding of a track (drums, bass, voice,
+    lead synth, etc) but aren't making use of it fully". On the result: "we should do all 3, and the smaller
+    gaps", with everything already analyzed "incorporated into the director decision making as much as possible,
+    so that our overall visualization and coordination [is] smart"). Not built. The counts in 34 to 38 are over
+    the 412 stored maps of recent revisions, read only. Who leads in them is worked out from the code's rules in
+    a script, not logged from the app.
+    - **What is wrong.** `DeepMap.acid` is present for a median 98% of a track, and for at least 96% of each
+      of 18 tracks that are piano with hardly any synth or drums. The reading is resonance times openness, and
+      any clear tone is resonant to it (ADR 0496 left a sine pad unjudged). So the acid line leads the answers'
+      budget about a quarter of the time, its entrance is at nearly every track's start, and `AcidRise.apply`
+      pulls the hue after `leadHue` has given it to the lead voice, which breaks rule 12.
+    - **A. What the line does, not how it rings.** A filter glides through the notes; a piano's peak jumps with
+      them. So the reading is the resonance by how far it travels between and within notes, over bars. A
+      still tone comes out near 0 by degree, with no test for a kind of track. The live value and the course stay
+      one reading.
+    - **B. The hue only as far as it leads.** The rise takes the hue as the other drivers do, through
+      `LeadVoice`, and doesn't pull it a second time.
+    - **Look out for:** Acid Rise has given nearly every tonal track some light, texture and hue all along.
+      Compare the picture's light before and after, and if a track goes flat, give that to whoever leads there.
+    - **Judge on** the course over Alphawave (6:21), one more 303 track, a solo piano, a song and a pad. No GPU.
+35. **The map keeps what each part plays** (the second; the owner: "we want drum and [hit] figures ... to be
+    useful"). Not built. The map's pass hears every kick, snare, tom and clap with its strength
+    (`CourseCollector.hits`) and keeps hits a bar only. `LoopFinder` works out each bar's figure in 16 steps
+    and keeps only how alike the bars are. The bass's pitch and the melody's are kept as a mean a second, so
+    nothing can tell a riff from a held note.
+    - **A. Keep them.** Each hit's time, drum, strength and confidence; and for each bar, in the same 16 steps,
+      the bass's pitch and the melody's where the trackers are sure, and nothing where they aren't. A guess at
+      5 bytes a step is 12 kB for 150 bars, on maps of about 36 to 64 kB. Measure the pass's time a minute of
+      audio. This isn't the notes and stems of 99v0c2, which stay deferred.
+    - **B. Hits on time.** A snare is reported about 23 ms late, a hat about 52 ms and a tom 100 ms, since each
+      waits to be told apart. Where the map is sure of a hit, the answer lands on it, and what is heard live is
+      the same hit and answers once. Where the map has none or isn't sure, the live one answers as now.
+    - **C. The section's own rhythm.** `RhythmAnswer` pulses on a fixed pattern for each kind of rhythm.
+      Breakbeats are 46% of the sections with a pulse, and one pattern fits them worst. The places come from the hits that
+      are there, whose times carry the swing, and the fixed pattern only stands in for a missing one.
+    - **D. What is coming.** The director knows the next bars. A hit's weight can be taken against the figure it
+      belongs to, so one that isn't in it stands out (29 B), a roll or a fill is known by its hits and not by a
+      count, and what holds back before a heavy one does so by how heavy it is. 29 A's draws key on the figure.
+    - **Look out for:** nothing may move before its sound. Hits keep their snap. A track with no map plays as now.
+    - **Judge on** the kept hits laid over the live ones on fast drum and bass, four on the floor, a breakbeat, a
+      song and a piano: how many agree, and how far apart. No GPU. This has exact answers and gets tests.
+36. **Who leads, by one measure, and the bass is asked** (the third; the owner, on the bass: "i want to make sure
+    it doesn't overwhelm or take over leading where it shouldn't. director should be smart - is this a bass riff, or
+    appropriate time for bass to lead, etc"). Not built.
+    - **What there is.** `LeadVoice`, `CourseLeads`, `ScoreLeads` and `BackgroundPart` each pick a lead by rules of
+      their own, and the bass is a candidate in none. It is clearly the strongest layer for 14% of the time, and
+      in some section of 120 of the 348 tracks with layers. There the kick leads the budget about half the time
+      and the acid line a quarter. The bass has `BassNotes`, `BassWeight` and its returns, but nothing makes room.
+    - **A. A part's claim**, the same for the drums, the bass, the voice, a line, a synth and the piano. How present
+      it is, against the others and its own range; how much of what moves in the music is its doing, from its
+      figure (35); and how new that is. Presence alone never leads. So a riff claims much, and a held sub, or a bass
+      that only doubles the kick, claims little however loud it is, with nothing that asks "is this a riff".
+    - **B. The bass may lead.** It joins the budget, and `LeadVoice` for the shape and the place, not the hue. The
+      others make room by as much as it claims, never to nothing, and the kick keeps its floor
+      (`DrumPresence.budgetShare`). Level with a voice or a line, those keep the lead, since the ear follows the
+      higher part. A lead holds until a section ends or its claim falls, and hands over eased (rule 12). A sub with
+      no pitch to read claims by its rhythm, and moves mass and no place.
+    - **C. The others by the same measure.** The sweep and the surge are capped at 0.4, under the 0.5 a lead needs,
+      so they never lead. The motif never takes the hue. In a sung part the hue and the shape follow the whole mix's
+      melody and not the voice's own pitch. An instrument that comes in leads for 8 bars and is then forgotten.
+      `drumsFirst` holds a loud chorus's voice back. Each becomes a claim, and the special case goes (prune).
+    - **Look out for:** below macOS 27 there is no bass or drums layer: the bass's figure and the low bands stand in,
+      trusted less. The lead must not flicker between two that are close.
+    - **Judge first on a table, no GPU:** who leads each section, before and after, on "The Voodoo Curse", "Billie
+      Jean", "Chubrub", "In the Pines", Scarlatti K. 212 and a techno track. The bass should have long stretches of the
+      first, less of "Billie Jean" once the voice is in, and next to nothing of "In the Pines" and the Scarlatti,
+      whose left hand is no bass line. A guide, not a bar. Then live.
+37. **Parts of the body for parts of the music** (the fourth; the owner: "explore using various different areas/part
+    of the particle shape to simulate different things, [and] the bass can be simulated accordingly"). Not built.
+    - **What there is.** `BassNotes`, `HitTravel`, `LeadPart`, the voice's figure and the snare's parts each choose a
+      side of the body by themselves, and only the bass and the kicks keep clear of each other. All of the body is
+      one stuff and answers a push the same way.
+    - **A. A particle listens.** It carries how far it hears the bass, the drums, the line and the voice, as part of
+      28 A's temper, and hands it on. So areas form, drift and meet, with no map of what goes where. A part that
+      claims much (36) wins particles over, and one that rests loses them to its neighbors.
+    - **B. Each area is its own stuff.** Mass, stiffness, damping and how far a push travels come from what it hears.
+      A bass area may be heavy and slow, swell deep and settle late. A drums area is taut and snaps back, the hats' is
+      loose grain at the thin edges, a voice's is long and smooth. These are examples, not a list to build.
+    - **C. The lead is seen by how much of the body it has.** A bass that doesn't lead swells in its own area and no
+      further. One that leads has most of the body, and moves the rest where they touch. So it needn't be pushed
+      harder to lead, which is what would overwhelm.
+    - **D. Where areas meet.** A kick's wave slows in the heavy part and runs on in the taut one, and the edge between
+      them folds. Nothing to build: look for it.
+    - **Look out for:** 4aa A's two moods in one flock hardly showed, so these must differ in how they move and not in
+      mood. It isn't Populations, which stays at 0 and on hold. No neat zones that read as a diagram, no area that
+      moves as one rigid piece, and no two lumps side by side going each its own way (Scarlatti at 0:13). Hits still
+      cross the whole body.
+    - **A trial first, by hand:** two areas, one heavy and one loose. If two tries don't show it, stop. It shares
+      28's bytes and pass. If 28 A doesn't hold, the areas go by place on the body, as `BassNotes` has them.
+    - **Judge on** strips of "The Voodoo Curse", a techno track and a song, at 0 and at 1: with no sound, can you say
+      which area is the bass's?
+38. **Every reading used, or gone** (the fifth: the smaller gaps). Not built.
+    - **A. Pulses by band.** 133 of the 412 tracks have sure pulses on different bands at once, and nothing in the
+      director reads which (`DeepMap.Pulse.groups`), so pumping pads and a pumping mix look alike. A pulse moves what
+      hears its band (37), or before that its share of the answer, and a pulse on every band moves it all.
+    - **B. Chords ahead.** About half the tracks have each beat's pitch classes in the map, and `KeyHue` hears only the
+      live ones. The hue may turn as the chord does and not after it, by how sure the chords are.
+    - **C. A riff that comes back.** 26 A looks 1, 2, 4 and 8 bars back. With 35's figures a bar can be matched to any
+      earlier one, so a riff that returns after a break brings its draws back too (29 A).
+    - **D. `TrackReading`'s lists.** Its rows name twelve events, of which only the drop is read, and six values that
+      nothing reads. They are cases by kind of track (rule 18), so where 35 and 36 say the same as a quantity,
+      delete them and don't wire them.
+    - **E. The audit that closes it.** Each reading in the map and each live one, and what reads it, in
+      `docs/visualizer-director.html`. One with no reader gets one or is deleted. Known to have none: the refrain,
+      grain, the peak stretches, the tempo spans, the track's head and tail, the phrase's length, a rhythm's
+      confidence, the stereo onset bias, the motif's resonance and some sound labels. Two aren't good enough yet to
+      build on: the refrain's confidence reaches 0.3 in only 22% of tracks, and "disc scratching" is heard for 5% or
+      more of the length of 208 of 348 tracks, which can't be right.
+    - **Judge on** the table for E, and a strip or a log each for A to C.
+
+**How 26 to 38 meet, and their order** (2026-12-26). None of them calls another. They meet in what the
+particles and the grid hold: the loop's strength, expectation, the figures and each part's claim in the music;
+and the alarm, the temper, the light and the density in the flock. One may leave something there and another take it up. A break in a loop may
 feed the predator, its alarm loosens tempers, loosened pieces may live on as flocks and carry light out, and in
 a calm part they may drift home. That is one course among many, and nobody should build it as one. If it shows on
 track after track, that is a fault. So each slice says what it writes there and what it reads, and is also looked
 at once with the last one landed beside it at 1, since what they do together is the point.
 1. 26 A and B, then 29 A and 32. They need no GPU work and rest on the loop reading.
-2. 28 A and B, then 27 A again on those flocks, 27 B and C. They change the steer's passes, so they start once the performance branch
+2. 34, then 35 A to C, then 36, then 35 D, which 29 A's draws take up. No GPU work, so they can be built beside the
+   GPU entries. 34 and 35 A change the map: land them together, so each track is mapped again once. 35 A is in
+   `LoopFinder`, so it starts when 32's work there has landed.
+3. 28 A and B, then 27 A again on those flocks, 27 B and C. They change the steer's passes, so they start once the performance branch
    in `AfterSteer` and the waves has landed. 26 C and D can be built beside them.
-3. 30 and 29 B, which use 27's field and 28's tempers.
-4. 28 C and D with 33, then 31, then 27 D.
+4. 37 with 28 C, one temper for both, once 28 A shows and 36 says who claims what. Then 38 A to C.
+5. 30 and 29 B, which use 27's field and 28's tempers.
+6. 28 D with 33, then 31, then 27 D.
+7. 38 D and E last, when the rest has settled what is read.
 
 Each slice has a lever, default 1, that at 0 is the old picture to the bit (rule 2). It gets the one smoke test,
-the lever at 0 and what it is judged on. The loop reading and 32's size have exact answers and get tests. A trial
-that doesn't show on its strip after one more try stops there, with a line on why.
+the lever at 0 and what it is judged on. The loop reading, 32's size, 35's hits and 36's claims have exact
+answers and get tests. A trial that doesn't show on its strip after one more try stops there, with a line on why.
 
 **The owner's snapshots, round 16** (2026-12-23 19:49 to 20:05, six notes, all marked reviewed, at
 c976e399e).
