@@ -3764,6 +3764,9 @@ the rest join the items named.
   item 4's specs (the landscape's 16 rings, a shape's quantities drawn per showing): per-ring
   radius, spacing, thickness and strength drawn per showing, a ring taking its own hit, and a
   lattice's bar width and length drawn per bar.
+  2026-12-26, to ask the owner: the square rings of ADR 0478 read as strands turning at right
+  angles in Can't Buy Love 0:05 (seed 14), since `FormVarietyLoops` bends each loop to a box. As
+  circles the corners are gone and the strands stay. Left as asked for; a softer box is untried.
 - **Wanted: swimmers that belong to the forms, and more kinds of them.** Anaximander's Time
   Stick 0:38 ("more obvious the little swimmer cells were a part of the circular structures
   (they get pulled in, etc)"): in the frame the swimmers lie over the rings and the dark
