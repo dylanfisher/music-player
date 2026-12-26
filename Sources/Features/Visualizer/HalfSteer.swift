@@ -26,8 +26,7 @@ struct HalfSteer {
     /// variable for the tests and the perf lane alone.
     var turn: Float = 1 / 20
     /// The same with nothing striking the flock, where slower forces don't show; and while a flash
-    /// travels, whose light a part takes at its turns alone, while a burst or a comet
-    /// scatters the flock, which flew wider with longer ones, or while a hit runs that no strike
+    /// travels, whose light a part takes at its turns alone, or while a hit runs that no strike
     /// gives.
     static let restTurn: Float = 1 / 15
     static let shortTurn: Float = 1 / 30
@@ -258,8 +257,7 @@ extension FlockRenderer {
         if whole.motion.x > 0 {
             halfSteer.hears(
                 strike: isStruck(whole), hit: startsHit, plain: isPlain(whole),
-                short: events.scatter > 0 || comets.contains { $0.shape != .zero }
-                    || passesAfterSteer(whole).contains(.flash),
+                short: passesAfterSteer(whole).contains(.flash),
                 seconds: whole.motion.x)
         }
         var joined = halfSteer.next(whole)

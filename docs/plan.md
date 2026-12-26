@@ -3081,6 +3081,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
        steps at once, and the other waits for its own frame. 2M 3.30 to 3.16 ms in hard music and 2.72 to
        2.58 in calm, 4M 5.09 to 4.84 and 3.74 to 3.47. Taking the idle code out of the lines' kernel, as the
        steer's and the strike's do, won nothing: it waits for the memory.
+    29. Built, 2026-12-26 (ADR 0616): a comet or a burst no longer shortens the forces' turns. In a
+       stretch with comets 4M went from 5.94 to 5.03 ms and its p95 from 6.97 to 6.15, 2M from 3.45 to 2.91.
+       A flash still shortens them. The growth's pass was timed in calm music: 0.14 ms at 4M, so it stays.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;
