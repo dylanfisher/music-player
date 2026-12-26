@@ -385,7 +385,7 @@ if [ -n "$batches" ]; then
     batch=$((batch + 1))
     log=$logs/$batches.batch$batch.log
     if swift_test --skip-build --filter "^$batches\.($suites)[/(]" >"$log" 2>&1 </dev/null; then
-      echo "✔ batch $batch: $(grep -E '^✔ Test run with ' "$log" | sed 's/^✔ Test run with //')"
+      echo "✔ batch $batch: $(grep -E '^[✔━] Test run with ' "$log" | sed -E 's/^[✔━] Test run with //')"
     else
       status=1
       echo "✘ batch $batch ($log): $suites"
@@ -642,7 +642,7 @@ test_targets() {
   failed=$(find "$logs" -name '*.failed' -exec basename {} .failed \; | sort -u)
   for target in $failed; do
     for log in "$logs/$target.log" "$logs/$target.alone.log"; do
-      if [ ! -e "$log" ] || grep -q '^✔ Test run with ' "$log"; then continue; fi
+      if [ ! -e "$log" ] || grep -qE '^[✔━] Test run with ' "$log"; then continue; fi
       printf '\n\033[1m%s\033[0m (%s)\n' "$target" "$log"
       # Each issue with the values under it, or the end of the log when the process died.
       awk '/^✘ / { shown = 1; print; next } /^↳ / && shown { print; next } { shown = 0 }' \
