@@ -113,4 +113,53 @@ import Testing
             late.allSatisfy { abs($0 - 0.6 / 6) <= frame + 1e-6 },
             "\(late), a frame \(frame) beats")
     }
+
+    /// The times a breakbeat's pulse rises from 8 s to 20 s with the map's `hits`, the sound
+    /// 30 ms behind the position, at Own Rhythm `lever`.
+    static func ownPulses(_ hits: [DeepMap.Hits.Hit], lever: Float) throws -> [Double] {
+        let map = map(.breakbeat)
+        var deep = try #require(map.deep)
+        deep.hits = DeepMap.Hits(hits)
+        var answer = RhythmAnswer()
+        var (before, rises): (Float, [Double]) = (0, [])
+        let fps = 120.0
+        for frame in 1...Int(20 * fps) {
+            let time = Double(frame) / fps
+            answer.step(
+                deep, bars: deep.bars, at: time + 0.03, lever: 1, ownLever: lever, heard: time,
+                period: 1, beat: Float(beat), dt: Float(1 / fps))
+            if time > 8, answer.pulse > before + 1e-4 { rises.append(time) }
+            before = answer.pulse
+        }
+        return rises
+    }
+
+    /// A swung break whose kicks and snares fall off the fixed pattern pulses on each of them as it
+    /// sounds, and on nothing else; a beat whose hits are gone gets the pattern's place back; and at
+    /// 0 the hits change nothing.
+    @Test func aBreakPulsesOnItsOwnHitsAndThePatternStandsIn() throws {
+        // In beats of a bar: swung 16ths before three and four, and a late second snare.
+        let figure: [(at: Double, drum: DeepMap.Hits.Drum)] = [
+            (0, .kick), (1.04, .snare), (1.79, .kick), (2.29, .kick), (3.05, .snare),
+        ]
+        let bars = Int(20 / Self.beat / 4) + 1
+        let hits = (0..<bars).flatMap { bar in
+            // Bar 7 has lost its second half.
+            figure.filter { bar != 7 || $0.at < 1.5 }.map {
+                DeepMap.Hits.Hit(
+                    seconds: (4 * Double(bar) + $0.at) * Self.beat, drum: $0.drum, strength: 0.6,
+                    confidence: 0.4)
+            }
+        }
+        let rises = try Self.ownPulses(hits, lever: 1)
+        let sounding = hits.map(\.seconds).filter { $0 > 8.02 && $0 < 19.98 }
+        let own = rises.filter { rise in sounding.contains { rise >= $0 && rise < $0 + 0.02 } }
+        #expect(own.count == sounding.count, "\(own.count) of \(sounding.count)")
+        let others = rises.filter { !own.contains($0) }.map { $0 / Self.beat }
+        #expect(!others.isEmpty && others.allSatisfy { $0 > 29.5 && $0 < 32 }, "\(others)")
+
+        let without = try Self.ownPulses([], lever: 1)
+        #expect(try Self.ownPulses(hits, lever: 0) == without)
+        #expect(without != rises)
+    }
 }

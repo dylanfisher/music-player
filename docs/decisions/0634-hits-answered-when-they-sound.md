@@ -30,6 +30,11 @@ does a device later than 80 ms, such as Bluetooth, unless Map Lead takes that of
 
 **A kick stays live.** It is told at once, and counts only with a low onset, which the map lacks.
 
+**`OwnRhythm`** has the pulse of a break, a two-step, a tresillo or half time fall on the section's
+own kept kicks, snares, toms and claps, on the same frames and by their strength. A place of the
+fixed pattern stands in only where nothing was struck within half a beat of it. On four of the
+tracks 1,029 of 1,506 pulses then fall on a hit, where 58 of 1,509 did; the others stand in.
+
 On five corpus tracks at 120 Hz, where sure: 1,334 snares, 3,788 hats, 348 toms and 11 claps, each
 answered once, none early, none lost, at the same strength. The median from the kept time went from
 33 to 11 ms (snare), 62 to 11 (hat) and 122 to 146 to 11 (tom). With reports made up to 20 ms late
@@ -46,5 +51,6 @@ and 30 ms of latency, the earliest came 4.7 ms after the kept time.
 
 ## Consequences
 
+- Four on the floor and straight parts keep the beat's own pulse, and a heard kick still leads it.
 - The first 5 hits after a start, a seek or a pause are answered as they are told.
 - Looks drift apart from the old run's, since some draws fall on other frames.

@@ -3471,8 +3471,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **Measured:** the course is over 0.3 for 12% of Higher State and for at most 1% of six other tracks; the
       piano, the pad and one song have none. No track went flat. Alphawave isn't in the corpus, so it is unjudged.
 35. **The map keeps what each part plays** (the second; the owner: "we want drum and [hit] figures ... to be
-    useful"). **A is built (2026-12-26, ADR 0632)**, with the hats too, and **B (the same day, ADR 0634)**, unseen
-    live; C and D are not built. The map's pass hears every kick, snare, tom and clap with its strength
+    useful"). **A is built (2026-12-26, ADR 0632)**, with the hats too, and **B and C (the same day, ADR 0634)**,
+    unseen live; D is not built. The map's pass hears every kick, snare, tom and clap with its strength
     (`CourseCollector.hits`) and keeps hits a bar only. `LoopFinder` works out each bar's figure in 16 steps
     and keeps only how alike the bars are. The bass's pitch and the melody's are kept as a mean a second, so
     nothing can tell a riff from a held note.

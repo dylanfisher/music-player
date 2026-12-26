@@ -7,9 +7,10 @@ import Foundation
 /// follow, and the breath. Four on the floor and a straight beat are the reference and keep
 /// it as it is. Half time pulses every second beat, or every second period, as deep as the
 /// period's own pulse and fading slower, and breathes over twice the period, larger. A
-/// breakbeat, a two-step and a tresillo pulse on their pattern's kick and snare places in the
-/// bar, the off-grid ones at `offGridShare`, the tresillo's 3+3+2 weighted; an off-beat place
-/// lands late by the section's swing. With no pulse the low pulse and the breath fade out and
+/// breakbeat, a two-step and a tresillo pulse on the section's own hits (`OwnRhythm`), and where
+/// there are none on their pattern's kick and snare places in the bar, the off-grid ones at
+/// `offGridShare`, the tresillo's 3+3+2 weighted; an off-beat place lands late by the section's
+/// swing. With no pulse the low pulse and the breath fade out and
 /// the body drifts on its slow forces. Where the map has the kick's course (ADR 0504), a kick
 /// at half time inside a four on the floor or a straight section pulses as half time does,
 /// and one that drops out for a few bars takes the pulse with it, each read `easeBars` ahead,
@@ -43,6 +44,8 @@ struct RhythmAnswer {
     private var fadeSeconds = Director.beatKickSeconds
     /// The beats since the grid's first downbeat at the last step.
     private var last: Double?
+    /// The hits the pulse falls on in the pattern's stead (ADR 0634).
+    private var own = OwnRhythm()
 
     /// The places in a bar of 4 beats `rhythm` pulses on, in beats from its downbeat, with
     /// each one's weight; nil for a rhythm that keeps the pulse as it is, empty for none.
@@ -115,10 +118,12 @@ struct RhythmAnswer {
 
     /// Steps `dt` at the map's `position`, nil with none, with what the `kick` does
     /// `easeBars` ahead of it, under Rhythm Answer `lever`, with the
-    /// pulse's `period` in beats and a beat of `beat` seconds.
+    /// pulse's `period` in beats and a beat of `beat` seconds. The map's hits take the pattern's
+    /// places under Own Rhythm `ownLever`, as the sound `heard` reaches each, nil while where it is
+    /// in the song isn't known.
     mutating func step(
         _ deep: DeepMap?, bars: DeepMap.Bars?, at position: Double?, kick: KickPattern.Kind? = nil,
-        lever: Float,
+        lever: Float, ownLever: Float = 0, heard: Double? = nil,
         period: Int, beat: Float, dt: Float
     ) {
         let feel = position.flatMap { at in deep.flatMap { Self.feel($0, at: at) } }
@@ -132,15 +137,19 @@ struct RhythmAnswer {
         if share < 1e-4 && target == 0 { share = 0 }
         if dt > 0 { pulse *= exp(-dt / fadeSeconds) }
         guard share > 0, let lead, let position, let bars else {
-            last = nil
+            (last, own) = (nil, OwnRhythm())
             return
         }
         let grid = bars.grid
         let beats = (position - grid.seconds(ofBeat: bars.firstDownbeat)) / grid.beatSeconds
         defer { last = beats }
-        guard let last, beats > last, (beats - last) * grid.beatSeconds <= Self.seekSeconds,
-            let weight = Self.crossed(lead, period: period, from: last, to: beats)
-        else { return }
+        let place = last.flatMap { last in
+            beats > last && (beats - last) * grid.beatSeconds <= Self.seekSeconds
+                ? Self.crossed(lead, period: period, from: last, to: beats) : nil
+        }
+        let moment = OwnRhythm.Moment(
+            feel: lead, period: period, bars: bars, hits: deep?.hits, heard: heard)
+        guard let weight = own.weight(place: place, moment, lever: ownLever) else { return }
         pulse = max(pulse, weight * PulsePeriod.depth(period))
         let slower = lead.rhythm == .halfTime ? 2 * period : period
         fadeSeconds = Director.beatKickSeconds * PulsePeriod.fade(slower)
@@ -188,7 +197,8 @@ extension Director {
         pulsePeriod.rhythm.step(
             plan?.map.deep, bars: position.flatMap { plan?.beat.bars(at: $0) }, at: position,
             kick: position.flatMap { plan?.kick.kind(at: $0 + ahead) },
-            lever: base.float(.rhythmAnswer), period: period,
+            lever: base.float(.rhythmAnswer), ownLever: base.float(.ownRhythm),
+            heard: onTime.heard, period: period,
             beat: beat, dt: dt)
         pulsePeriod.rhythm.apply(
             to: &direction, clock: clock, period: period, onBeat: base.float(.breathOnBeat),

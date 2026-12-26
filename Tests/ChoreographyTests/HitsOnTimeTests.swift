@@ -239,7 +239,7 @@ import Testing
         let struck = Self.hits(to: 40)
         func frames(_ hits: DeepMap.Hits?, lever: Double) -> [DirectorTests.Frame] {
             var base = TuningValues()
-            base[.hitsOnTime] = lever
+            (base[.hitsOnTime], base[.ownRhythm]) = (lever, 0)
             var map = DirectorPhraseTests.map(duration: 40) {
                 DirectorPhraseTests.deep(
                     grid: $0.beats!, phraseFirstBar: 0, downbeat: 0.9, sections: $0.sections)

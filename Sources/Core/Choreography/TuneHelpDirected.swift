@@ -78,6 +78,10 @@ extension Tune {
             "Each part's rhythm shapes the background pulse: half time pulses every second "
                 + "beat, larger and slower, a break or tresillo pulses on its own hits, swung "
                 + "ones late, and a part with no beat lets the pulse go. It needs the track's map."
+        case .ownRhythm:
+            "How far a part's pulse falls on the kicks, snares, toms and claps it really has, each "
+                + "when it sounds, so a break pulses its own figure with its own swing. A set "
+                + "pattern stands in where a hit is missing. 0 pulses on the set pattern alone."
         case .turnAnswer:
             "Where the drums, bass or voice drop out or come back inside a part, the flock "
                 + "loosens, dims and drifts, then swells a little as they return. Where a section "

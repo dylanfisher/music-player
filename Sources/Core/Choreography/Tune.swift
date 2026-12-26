@@ -48,7 +48,7 @@ package enum Tune: String, CaseIterable {
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
         loudLead, dropRunUp, dropVerbs, momentum, swellStir, wobbleRock, shapeMemory,
         bassNotes, catchRelease, speedTrails, spreadingFreeze, quietRest, lineStrands, leadLine,
-        spokenWord,
+        spokenWord, ownRhythm,
         slam, collision,
         snap, flyby,
         largerWorld, smallFlocks, manyFlocks, backgroundPart, lightDrain
@@ -521,6 +521,8 @@ package enum Tune: String, CaseIterable {
         // How much the rhythm the map reads under each section shapes the background pulse
         // (ADR 0474); 0 leaves it on every beat.
         case .rhythmAnswer: Self.number("Rhythm answer", .director, 0...1, 1)
+        // How far its pulse falls on the section's own hits, not a pattern's places (ADR 0634).
+        case .ownRhythm: Self.number("Own rhythm", .director, 0...1, 1)
         // How much a turn inside a section, a layer stepping down or up with no boundary,
         // loosens the flock or swells it (ADR 0472); 0 leaves turns unanswered.
         case .turnAnswer: Self.number("Turn answer", .director, 0...1, 1)
