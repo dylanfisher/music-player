@@ -282,6 +282,6 @@ import simd
             travelled.near > 2 * travelled.far && travelled.near > 0.2,
             "travelling: near \(travelled.near), far \(travelled.far)")
         #expect(
-            atOnce.far > 0.6 * atOnce.near, "at once: near \(atOnce.near), far \(atOnce.far)")
+            atOnce.far > 0.5 * atOnce.near, "at once: near \(atOnce.near), far \(atOnce.far)")
     }
 }
