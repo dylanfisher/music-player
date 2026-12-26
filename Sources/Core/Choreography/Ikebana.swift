@@ -49,11 +49,13 @@ package struct Ikebana {
 
         /// The body's center on a frame of `aspect`, in frame halves, with its reach framed at
         /// `fill`. The nearest place leaves at least half of the frame's side across from the
-        /// body empty; the farthest keeps a small body's center in the frame and part of a
-        /// large one.
+        /// body empty; the farthest keeps the body's center in the frame: a flock is dense
+        /// well inside its reach, so a large body placed by its reach showed only its rim.
         package func aim(aspect: Float, fill: Float) -> SIMD2<Float> {
             let edge = min(aspect / max(abs(way.x), 1e-3), 1 / max(abs(way.y), 1e-3))
-            let near = max(Ikebana.nearest * edge, fill - Ikebana.emptied * edge)
+            let near = min(
+                max(Ikebana.nearest * edge, fill - Ikebana.emptied * edge),
+                (Ikebana.outermost - Ikebana.play) * edge)
             let far = max(Ikebana.farthest * edge, near + Ikebana.play * edge)
             return way * (near + (far - near) * off) / SIMD2(aspect, 1)
         }
@@ -112,6 +114,8 @@ package struct Ikebana {
     static let farthest: Float = 0.8
     static let emptied: Float = 0.5
     static let play: Float = 0.2
+    /// The farthest any body's center stands, however large, as a share of the same way.
+    static let outermost: Float = 0.95
     /// The share of showings that pare the rest back, and how far.
     static let pareChance: Float = 0.6
     static let pares: ClosedRange<Float> = 0.3...1

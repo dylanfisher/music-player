@@ -52,7 +52,8 @@ import simd
     }
 
     /// Any place is off the center by over a quarter of the way to the frame's edge and keeps
-    /// part of the body in the frame, and at least half of the way across stays empty.
+    /// the body's middle in the frame, and at least half of the way across stays empty of the
+    /// flock's bulk, which lies within 0.7 of its reach.
     @Test func everyPlaceIsOffCentreWithRoomAcross() {
         for draw in Self.draws(suit: 1) {
             for aspect: Float in [1, 16.0 / 9] {
@@ -61,8 +62,8 @@ import simd
                     aspect / max(abs(place.way.x), 1e-3), 1 / max(abs(place.way.y), 1e-3))
                 let at = simd_length(
                     place.aim(aspect: aspect, fill: place.fill) * SIMD2(aspect, 1))
-                #expect(at > 0.25 * edge && at < edge + 0.5 * place.fill, "\(place)")
-                #expect(place.fill - at < 0.55 * edge, "\(place)")
+                #expect(at > 0.25 * edge && at < 0.96 * edge, "\(place)")
+                #expect(0.7 * place.fill - at < 0.55 * edge, "\(place)")
             }
         }
     }
