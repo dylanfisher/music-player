@@ -209,6 +209,6 @@ import Testing
             }
         }
         // The hash is with the budget's higher floors and hits that stand out (ADR 0592).
-        #expect(String(print, radix: 16) == "37e28e68347d7658")
+        #expect(String(print, radix: 16) == "532060362bf6531a")
     }
 }

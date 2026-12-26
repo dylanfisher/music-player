@@ -773,9 +773,10 @@ let package = Package(
 )
 
 // Optimized in a debug build too, which is what the owner watches (`scripts/dev`): a song's map
-// took a minute, and a frame's encoding about 0.7 ms more (plan entries 4s and 22). Not
-// `Choreography`: optimized, its last bits move, and tests pin the director's to a hash.
-for target in package.targets where ["Analysis", "Visualizer"].contains(target.name) {
+// took a minute, a frame's encoding about 0.7 ms more, and taking a map held a frame 30 ms (plan
+// entries 4s and 22). The hashes that tests pin the director's values to are of the optimized code.
+for target in package.targets
+where ["Analysis", "Choreography", "Visualizer"].contains(target.name) {
     target.swiftSettings! += [.unsafeFlags(["-O"], .when(configuration: .debug))]
 }
 
