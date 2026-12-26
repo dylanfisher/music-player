@@ -14,7 +14,7 @@ import Testing
     /// white count's counters.
     static func pair(headroom: Float) throws -> [(pixels: [Float], counts: [UInt32])] {
         let renderer = try FlockRenderer(
-            device: FlockRenderer.systemDevice(), particleCount: 262_144)
+            device: FlockRenderer.systemDevice(), particleCount: FlockRenderer.largestSplat)
         renderer.tuning[.director] = 0
         renderer.tuning.silenceSwarm()
         renderer.tuning[.whiteCeiling] = 1

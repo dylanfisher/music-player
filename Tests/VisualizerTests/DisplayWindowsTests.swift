@@ -10,7 +10,9 @@ import Testing
 @Suite(.serialized, .largeStack) struct DisplayViewTests {
     static let (width, height) = (240, 160)
 
-    static func renderer(count: Int = 262_144) throws -> FlockRenderer {
+    /// Of a count the density grid takes whole: a sample goes by places in memory, which a sort
+    /// leaves otherwise from run to run.
+    static func renderer(count: Int = FlockRenderer.largestSplat) throws -> FlockRenderer {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: count)
         renderer.tuning[.director] = 0
