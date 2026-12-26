@@ -1553,6 +1553,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
         Built: 2026-12-24 (ADR 0577), key F, unseen live. A first try was left out, since the flock's
         bound stopped the tail; now its end goes out into the larger world (4ad's B). It is not for calm
         music, as the owner asked since.
+        The grey line at its neck (2026-12-26) is Dense Light's shading of a real thin spot (ADR 0579),
+        about 7% darker than the body and no less colored. Three changes of force didn't close it, and
+        without the shading the whole body is flat and pale, so it stays.
      4. **Collision**: two halves fall into each other and a ragged sheet sprays out sideways. For a
         track's largest drop: the split through the build, contact on the downbeat. Cell Split
         (ADR 0509) parts a body already. It must look unlike the drop's Shatter, which slams clumps
