@@ -3376,7 +3376,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
       goes into that room.
     - **Look out for:** one lead a channel (rule 12). A guitar or a synth in the same band must not sing.
     - **Judge on** "In the Pines", a sung pop track and an unaccompanied group.
-32. **A drop is a break from what the music was doing** (the fourth). Not built. The owner's notes name
+32. **A drop is a break from what the music was doing** (the fourth). Tried, not built. The owner's notes name
     drops that were missed ("Stealing Fat" 0:55.8, "Chubrub" 0:49.4, "Glob" 4:50, "Windowlicker" 0:51.7) and
     one that wasn't one ("IFTODEX C0001" 0:54.6). Each was fixed by a finder with cutoffs of its own: stops,
     a returning bass, parts coming in together.
@@ -3393,6 +3393,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **Look out for:** the noted moments are a guide and not a bar, and tuning to five of them is the old
       way again. Quiet and free music has no loop to break, so its swells (ADR 0560) stay until this does
       as well. Planned drops are never shrunk by it without a look at what they lose (rule 3).
+    - **Tried and stopped** (2026-12-26): it sizes nothing, and the finders stay. A loop filled the
+      quantity over 8 bars and a held-back part over 4, it leaked over 16, and it was read from the maps
+      of four corpus tracks with bars. At first a wavering low end spent it before "Steam" 5:29 and a new
+      sound over the intro's loop before "Louder" 0:55. Then a part spent only what came back past its
+      highest since it went, and a break only as far as the music rose. That put 5:29 (0.41) over the
+      rest of "Steam" (0.35 at most) and kept "One More Time" and "Chubrub" right, but "Louder" 0:55
+      reads 0.42 and the new sound at 0:24, with no bass or kick, 0.43. Don't try it again as it was.
 33. **The space round the body, lit by what passes through it** (the fifth). Not built. What is outside is
     mostly near black (ADR 0602), the far masses are faint dust in loud parts (4w), and a visit past the
     camera is called for by name (`OpenSpace.Visit`).
