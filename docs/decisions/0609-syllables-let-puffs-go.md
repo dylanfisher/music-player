@@ -19,11 +19,15 @@ The first strips showed nothing, for three reasons the code doesn't show:
 
 **A syllable may let one puff go** (`VoicePuffs`), up to 8 at once. Its chance, size, way, pace, share and
 life are drawn; loudness raises the chance and the size, and a held note fills its puff for half a second.
-It leaves from the end of the strands as far as they have grown out, no more than 1.2 body radii out, where
-there are particles to feed it, or from the body's edge with the part home. Its way leans to the open
-side of the frame, the more the further off the middle it starts.
+It leaves from the end of the strands, at most 1.2 body radii out, or the body's edge with the part home.
 
-**Only 35% of the flock, by number, may ever go** (`VoicePuffShaders.loose`), and a puff takes a share of
+**It goes where it can be seen** (`Sight`, added the same day). The first puffs went the part's way, which
+is blind to the frame: on "In the Pines" they flew past the eye or out of the frame, and on "Love Alive"
+they left by its corner and dimmed. Now a puff keeps across the view and takes the way nearest its own
+that stays in the frame and meets the fewest particles, from the body's edge if the strands' end has none.
+Where the start is thin it is up to 1.7 times as wide, or it took too few to show.
+
+**Only half of the flock, by number, may ever go** (`VoicePuffShaders.loose`), and a puff takes a share of
 those near its start. The rest keep the part's strands as they are.
 
 **It is a clump of moving air in the lead part's pass**, not a kernel of its own. It moves in lumps, each at
@@ -36,7 +40,7 @@ each step, not a rate.
 edge: with that edge in the guard itself, the lean and whole steer kernels rounded apart. None is one the
 larger world may have. What no puff holds out there drifts home at a pace of its own, so it hangs a while.
 
-**Its light lifts to twice only once it is off the part**, and falls as it thins.
+**Its light lifts to four times only once it is off the part**, and falls as it thins.
 
 It is under Voice Figure, by as much as a voice leads: none for a voice that only speaks, none while a
 burst or a comet holds the flock, none at 0.

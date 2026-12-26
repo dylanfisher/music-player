@@ -136,13 +136,13 @@ struct LeadPartView {
     private var puffs = VoicePuffShaders.View()
 
     /// The pass's lanes for `frame` seen by `camera`, over the step of `u`, with the particles'
-    /// middle at `middle` on the frame (`OccupancyCount.middle`): the root; the way and
-    /// the length; the pitch's own way and the share; the width, how fine the strands are and the
-    /// seed; then a lift, its speed, a hold and how far it is
-    /// called home a place; then the puffs' (`VoicePuffShaders`).
+    /// middle at `middle` on the frame (`OccupancyCount.middle`) and `cells` what it holds: the root;
+    /// the way and the length; the pitch's own way and the share; the width, how fine the strands are
+    /// and the seed; then a lift, its speed, a hold and how far it is called home a place; then the
+    /// puffs' (`VoicePuffShaders`).
     mutating func lanes(
         _ frame: LeadPart.Frame, puffs: [VoicePuffs.Puff], _ u: FlockUniforms, camera: FlockCamera,
-        middle: SIMD3<Float>?
+        middle: SIMD3<Float>?, cells: [Float]?
     )
         -> [SIMD4<Float>]
     {
@@ -197,10 +197,9 @@ struct LeadPartView {
         let drifting = self.puffs.lanes(
             puffs, of: frame, root: root, way: world(way), rise: world(rise),
             dt: u.motion.x - u.dense.z,
-            open: { place in
-                let at = seen(thrown + place * u.reach.x)
-                return -min(max(at.x, -1), 1) * right - min(max(at.y, -1), 1) * up
-            })
+            seen: VoicePuffShaders.Sight(
+                right: camera.right, up: camera.up, back: simd_cross(camera.right, camera.up),
+                cells: cells, at: { seen(thrown + $0 * u.reach.x) }))
         return [
             SIMD4(root, 0),
             SIMD4(world(way), frame.length),

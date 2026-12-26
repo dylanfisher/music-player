@@ -30,6 +30,8 @@ package struct VoicePuffs: Equatable, Sendable {
         /// How far it has drifted and how fast it does now: it leaves on a breath and slows in the air.
         package var travelled: Float { pace * slowing * (1 - exp(-age / slowing)) }
         package var speed: Float { pace * exp(-age / slowing) }
+        /// How far it goes in its life.
+        package var reaches: Float { pace * slowing * (1 - exp(-life / slowing)) }
         /// How wide it is and how fast it widens.
         package var radius: Float {
             (VoicePuffs.small + VoicePuffs.bigger * size) * (1 + VoicePuffs.spreads * age / life)
@@ -40,7 +42,7 @@ package struct VoicePuffs: Equatable, Sendable {
         /// How hard it holds its particles, 0 to 1: it gathers softly and lets go toward its end.
         package var hold: Float {
             min(size * 1.5, 1) * (1 - exp(-age / VoicePuffs.gathers))
-                * (1 - TrackCharacter.smooth(age / life, 0.6...1))
+                * (1 - TrackCharacter.smooth(age / life, 0.8...1))
         }
     }
 
@@ -58,18 +60,18 @@ package struct VoicePuffs: Equatable, Sendable {
     static let filled: Float = 0.4
     static let gathers: Float = 0.08
     static let closes: Float = 3
-    static let small: Float = 0.1
+    static let small: Float = 0.12
     static let bigger: Float = 0.13
-    static let spreads: Float = 1.2
+    static let spreads: Float = 0.7
     static let slows: Float = 0.5
     /// What each draws: its size, its life in beats, its pace, how far aside it goes and its share.
     static let sizes: ClosedRange<Float> = 0.5...1.25
-    static let lives: ClosedRange<Float> = 1.3...2.6
+    static let lives: ClosedRange<Float> = 1.6...3
     static let beat: ClosedRange<Float> = 0.45...0.9
     static let paces: ClosedRange<Float> = 1.8...2.9
     static let calmPace: Float = 0.6
     static let asides: Float = 0.45
-    static let shares: ClosedRange<Float> = 0.45...0.85
+    static let shares: ClosedRange<Float> = 0.6...1
     static let salt: UInt32 = 0x0609_9FF5
 
     package private(set) var puffs: [Puff] = []

@@ -613,7 +613,7 @@ extension FlockRenderer {
                 leadPartView.lanes(
                     direction.leadPart, puffs: direction.voicePuffs.puffs, steering,
                     camera: pose.camera,
-                    middle: occupancyCount.middle),
+                    middle: occupancyCount.middle, cells: occupancyCount.cells),
                 LeadPartShaders.index)
         }
     }

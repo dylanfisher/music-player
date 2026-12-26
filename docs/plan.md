@@ -3284,7 +3284,7 @@ particles). They go ahead of what is next, in this order:
    puffs that leave a trail. Left for later: consonants and vowels, stacked harmonies, a separated vocal.
    The signal, the reach and the room built 2026-12-25 (ADR 0599), unjudged. A breath was tried and
    left out, since the strips didn't show it; it is left. The syllables' puffs built 2026-12-26 (ADR
-   0609), unjudged.
+   0609), and turned into the frame's dark the same day, since they left out of sight; unjudged.
 3. **Lab Rat XL "Lab Rat 3", 1:34.4** (sheets). "really exciting movement and pulsing of the main shape,
    it works well here. i could imagine the background particles also interacting with the beat in some
    more subtle way, like through color, or subtle shift in direction, etc. come up with some more unique

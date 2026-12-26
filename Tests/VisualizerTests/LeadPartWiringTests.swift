@@ -96,6 +96,24 @@ import simd
         #expect(with > without + DetonationWiringTests.count / 200, "\(with) \(without)")
     }
 
+    /// A puff drawn to go past the eye, or into the lit half of the frame, stays in sight and ends in
+    /// the dark (ADR 0609).
+    @Test(arguments: [SIMD3<Float>(0.3, 0, 1), SIMD3(1, 0, 0), SIMD3(0.6, 0.8, 0)])
+    func aPuffGoesIntoTheDark(_ way: SIMD3<Float>) throws {
+        let columns = OccupancyCount.screenColumns
+        let sight = VoicePuffShaders.Sight(
+            right: SIMD3(1, 0, 0), up: SIMD3(0, 1, 0), back: SIMD3(0, 0, 1),
+            // The body fills the right half.
+            cells: (0..<OccupancyCount.screenCells).map { $0 % columns < columns / 2 ? 0 : 2 },
+            at: { place in
+                let depth = 1.4 - place.z
+                return SIMD4(place.x / depth, 16 / 9 * place.y / depth, 0, depth)
+            })
+        let course = sight.course(SIMD3(0.4, 0.2, 0.8), simd_normalize(way), middle: .zero, far: 1)
+        let end = sight.at(course.start + course.way)
+        #expect(end.x > -1 && end.x < 0 && abs(end.y) < 1 && end.w > 0.8, "\(course) \(end)")
+    }
+
     @Test(arguments: Way.allCases) func theLinesOwnFollowThePitch(_ way: Way) async throws {
         try await FlockPipelines.accentsBuilt()
         let none = try BassNoteWiringTests.places(Self.flock(way, lift: nil))

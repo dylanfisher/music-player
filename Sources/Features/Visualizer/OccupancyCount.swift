@@ -39,6 +39,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var lastLit: Float?
     private var lastSides: SIMD2<Float>?
     private var lastMiddle: SIMD3<Float>?
+    private var lastCells: [Float]?
     private var lastKnot: SIMD3<Float>?
     private var lastMass: SIMD3<Float>?
     private var lastFigure: SIMD3<Float>?
@@ -173,7 +174,7 @@ final class OccupancyCount: @unchecked Sendable {
                 depthBins.indices.reduce(0) { $0 + depthBins[$1] * (Float($1) + 0.5) }
                     / Float(total) / Float(depthBins.count) * 2 * FocalShell.depthReach
                     - FocalShell.depthReach) : nil
-        lastContrast = contrast
+        (lastContrast, lastCells) = (contrast, mean > 0 ? cells.map { $0 / mean } : nil)
         lastFog = CameraFloor.fog(lit: Float(lit) / Float(Self.screenCells), spread: rootSpread)
         lastReach = reach
         pending = false
@@ -233,6 +234,14 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return lastMiddle
+    }
+
+    /// How many particles each cell of the frame held at the last count, over their mean, row by row
+    /// from the bottom; or nil before the first is read or for an empty frame.
+    var cells: [Float]? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastCells
     }
 
     /// Where the last count found the flock denser on one side (`CameraKnot`), off the world's
