@@ -71,6 +71,8 @@ import simd
         made.tuning[.director] = 1
         made.tuning[.swimmersJoin] = 1
         made.tuning[.swimmerMusic] = 0
+        // A calm look's growth moves the speeds the turn is read from (ADR 0614).
+        made.tuning[.boundOutline] = 0
         made.trackSeed = track
         made.restartTrack()
         try SwimmersWiringTests.steps(made, 0..<600) { frame in

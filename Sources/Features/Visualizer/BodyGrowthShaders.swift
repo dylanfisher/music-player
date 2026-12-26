@@ -8,8 +8,9 @@ import Choreography
 /// way and falling with the distance from the middle. Inside, a slow push along a way out that
 /// turns fills the body to its ends, each particle as far as its own number lets it, so an
 /// extension thins toward its tip; the edge turns it back along the field's slope, so it
-/// follows an extension's bends. Forces only: nothing moves where a particle is drawn. The pass
-/// runs only while a composition shows, so with none every other pass is as it was. A showing's
+/// follows an extension's bends. Swimmers are held by the same field (ADR 0614). Forces only:
+/// nothing moves where a particle is drawn. The pass runs only while a composition or a calm
+/// free look shows, so with neither every other pass is as it was. A showing's
 /// second mass is some of the particles grown by the same pull round a middle of its own.
 enum BodyGrowthShaders {
     /// The share under which the pass doesn't run.
@@ -221,6 +222,21 @@ enum BodyGrowthShaders {
             float3 grown = dt * (given + growthPull(stored.xyz, v, stored.w, u))
                 * (1.0 - u.selfHold.x);
             v += mix(outlinedV - v, grown, share);
+        }
+
+        // The same for a swimmer, whose step holds it by the sphere's spring round the frame's
+        // middle, with no parts and no outline. Not on a wide canvas, whose field spreads the
+        // body along the displays.
+        static void swimmerGrown(float4 stored, thread float3 &v, constant FlockUniforms &u) {
+            #if !CANVAS_WIDE
+            float3 p = stored.xyz;
+            if (strandFrees(p - u.thrown.xyz, stored.w, u)) return;
+            float share = inSecondMass(stored.w, u) ? u.strands[7].x : u.strands[3].w;
+            float wall = u.reach.x * (1.0 - boundSoftStart * u.body.x);
+            float3 pulled = boundSpring(p, length(p), wall, u.body.x, u)
+                + growthPull(p, v, stored.w, u) - u.orbShape.w * p;
+            v += share * u.motion.x * (1.0 - u.selfHold.x) * pulled;
+            #endif
         }
 
         """

@@ -88,6 +88,8 @@ import simd
         // don't (ADR 0573).
         made.tuning[.largerWorld] = 0
         made.directing = { [bass, lead, spin, caught, sound, memory, slam, staged] direction in
+            // Its own growth would take the outline's place (ADR 0614).
+            direction.body.free = FreeGrowth.Frame()
             direction.staged = staged.frame
             (direction.pigments.amount, direction.pigments.rate) = (1, 3)
             direction.slam = slam.frame

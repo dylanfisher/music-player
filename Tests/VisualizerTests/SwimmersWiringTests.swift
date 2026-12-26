@@ -43,6 +43,8 @@ import simd
         made.tuning[.swimmers] = lever
         // What the swimmers did before Swimmers in music (ADR 0497), which tests its own.
         made.tuning[.swimmerMusic] = 0
+        // And before a calm look's body grew (ADR 0614), which `BodyGrowthTests` tests.
+        made.tuning[.boundOutline] = 0
         return made
     }
 

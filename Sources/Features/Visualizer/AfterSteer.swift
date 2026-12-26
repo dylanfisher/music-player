@@ -189,8 +189,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
-        static float3 growthStep(float4 stored, float3 v, constant FlockUniforms &u) {
-            bodyGrown(stored, v, u);
+        static float3 growthStep(float4 stored, float3 v, bool swimmer,
+                                 constant FlockUniforms &u) {
+            if (swimmer) swimmerGrown(stored, v, u);
+            else bodyGrown(stored, v, u);
             return v;
         }
 
@@ -281,8 +283,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
 
         // The passes after the steer that run in a frame, in their order. A swimmer takes the
         // shell's by the share of a burst it feels, the cannon's in a showing of theirs, the
-        // slam, the collision, the snap, the flyby and the light. The compiler shares arithmetic between the
-        // passes, so a pass's last bit hangs on which others run (ADR 0569).
+        // growth, the slam, the collision, the snap, the flyby and the light. The compiler shares
+        // arithmetic between the passes, so a pass's last bit hangs on which others run (ADR 0569).
         kernel void \(name)(
             device float4 *positions [[buffer(0)]], device float4 *velocities [[buffer(1)]],
             constant FlockUniforms &u [[buffer(2)]],
@@ -349,7 +351,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             }
             if (afterSplit && !swimmer) at = splitStep(at, moving.w, identity, u, split, holdField);
             if (afterCannon) at = cannonStep(at, identity, swimmer, u, cannon);
-            if (afterGrowth && !swimmer) at.v = growthStep(float4(at.place, stored.w), at.v, u);
+            if (afterGrowth) at.v = growthStep(float4(at.place, stored.w), at.v, swimmer, u);
             if (afterOutline && !swimmer) at = outlineStep(at, stored.w, u);
             if (afterRings && !swimmer) at = ringsStep(at, identity, u);
             if (afterVariety && !swimmer) at = varietyStep(at, stored.w, identity, u, variety);

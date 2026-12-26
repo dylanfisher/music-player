@@ -1501,7 +1501,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
         tunnel gets none. The rings' tube is gone and the calm free forms grow
         long, flat or hollow (ADR 0535). Built: 2026-12-26 (ADR 0614): with no composition the
         calm free forms grow too, each showing leaning, long, flat, bitten into or hollow its own
-        way, judged on stills of two calm songs at four seeds. Left: unjudged in motion and live.
+        way, and swimmers take the grown shape with the body, judged on stills of two calm songs
+        at five seeds. Left: unjudged in motion and live.
      6. **Two bodies in tension.** Built: 2026-12-23 (ADR 0528): four showings in ten set a
         small mass across the empty space from the body. Left: it is faint on the columns, and
         in the calm it is a pale net on some seeds.

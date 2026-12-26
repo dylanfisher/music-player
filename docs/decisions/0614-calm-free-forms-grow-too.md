@@ -30,6 +30,11 @@ one shows and eases back after.
 **Bound Outline scales it.** At 0 the flock is as before, and Ikebana still scales only the
 composition. The budget of answers doesn't hold it back: it is the body, not an answer.
 
+**Swimmers grow too.** They step in a kernel of their own and the growth's pass left them out, so a
+look that hands them 60% or more of the flock (`SwimmerShowing`) kept the sphere. The pass now takes
+the sphere's spring back from a swimmer and gives it the same field, in compositions as well. Their
+separation, cells and pace are their own. On a wide canvas they are held as before.
+
 ## Alternatives considered
 
 - **More compositions** — rejected: they also hold the camera and move the body off centre.
@@ -45,6 +50,4 @@ composition. The budget of answers doesn't hold it back: it is the body, not an 
 - A composition that starts on calm music takes its place in the noise from the free body, so its
   shape is no longer the one its own stream drew.
 - Close to the camera an edge can run straight for a short way, along the noise's cells.
-- One of the four seeds stays nearly round on both songs. Swimmers are the subject of its look; why
-  it keeps its shape wasn't found.
-- Judged on stills of two calm songs at four seeds, unjudged in motion.
+- Judged on stills of two calm songs at five seeds, unjudged in motion.

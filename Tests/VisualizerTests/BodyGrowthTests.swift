@@ -62,6 +62,17 @@ import simd
         return square.squareRoot() / mean
     }
 
+    /// The share of two flocks that lie in the same places, by cells a third of a reach wide.
+    static func shared(_ one: [SIMD4<Float>], _ other: [SIMD4<Float>]) -> Float {
+        func counts(_ flock: [SIMD4<Float>]) -> [SIMD3<Int32>: Int] {
+            Dictionary(grouping: flock) {
+                SIMD3<Int32>((SIMD3($0.x, $0.y, $0.z) * 3).rounded(.down))
+            }.mapValues(\.count)
+        }
+        let (mine, theirs) = (counts(one), counts(other))
+        return Float(mine.reduce(0) { $0 + min($1.value, theirs[$1.key] ?? 0) }) / Float(one.count)
+    }
+
     /// Fails if the pass doesn't run, or holds a round body.
     @Test func aCompositionsBodyGrowsUnevenly() throws {
         let plain = try Self.flock(Self.placement(share: 0))
@@ -77,6 +88,36 @@ import simd
         #expect(guarded.count * 100 < grown.count, "\(guarded.count) at the guard")
         // With no share every particle is where it was with no composition, bit for bit.
         #expect(plain == (try Self.flock(Ikebana.Placement())))
+    }
+
+    /// A look whose whole flock swims takes the grown shape too, where the pass left every
+    /// swimmer to the sphere's hold.
+    @Test func swimmersTakeTheGrownShape() throws {
+        func flock(_ share: Float) throws -> [SIMD4<Float>] {
+            let made = try SwimmersWiringTests.renderer()
+            // The body alone: no composition or free growth of the director's.
+            made.tuning[.boundOutline] = 0
+            made.tuning[.ikebana] = 0
+            made.steerUniforms = {
+                BodyGrowthShaders.encode(
+                    &$0, Self.placement(share: share), up: SIMD3(0, 1, 0))
+            }
+            for start in stride(from: 0, to: 900, by: 60) {
+                try SwimmersWiringTests.steps(made, start..<(start + 60)) { frame in
+                    if frame == 1 {
+                        made.director.heardSnare.swimmers.pinned = Swimmers.Draw(share: 1)
+                    }
+                }
+            }
+            #expect(try #require(made.lastStep).swim.x == 1)
+            return try made.readPositions()
+        }
+        let (plain, grown) = (try flock(0), try flock(1))
+        let body = try Self.flock(Self.placement(share: 1))
+        let (before, after) = (Self.shared(plain, body), Self.shared(grown, body))
+        print("swimmers' growth: \(before) to \(after) of them where the body grows")
+        #expect(after > before + 0.1, "\(before) to \(after)")
+        #expect(grown.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
     }
 
     /// A second mass draws its share of the flock out to its own middle; without one next to
