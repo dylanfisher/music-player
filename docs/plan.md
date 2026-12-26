@@ -3273,6 +3273,7 @@ particles). They go ahead of what is next, in this order:
    surprising results". **To build**, after 3 and 4, on what roams outside (`LargerWorld`, `OpenSpace`):
    bodies with a pull, a temper and a size of their own, which take particles from the flock, trade
    them, part and join it again.
+   **Built, unjudged** (2026-12-25): Flocks of their own (lever 1, ADR 0603), with "A3" above.
 
 **The owner's snapshots, round 25** (2026-12-25 19:55 to 20:05, five notes, all marked reviewed, 2M
 particles, before the strikes of ADR 0591). They go ahead of what is next:

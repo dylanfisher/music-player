@@ -51,7 +51,7 @@ package enum Tune: String, CaseIterable {
         spokenWord,
         slam, collision,
         snap, flyby,
-        largerWorld
+        largerWorld, smallFlocks
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -623,6 +623,9 @@ package enum Tune: String, CaseIterable {
         // How many of the particles a hit, a throw or an escape sends out may leave the body and
         // live past the flock's old edge (ADR 0573); 0 stops them all there.
         case .largerWorld: Self.number("Larger world", .director, 0...1, 1)
+        // How often flocks of their own gather out there, and how many more particles they may take
+        // (ADR 0603); 0 leaves what is out there without any.
+        case .smallFlocks: Self.number("Flocks of their own", .director, 0...1, 1)
         // How far a hit pushes only seeded patches of the form's boundary, each at its own
         // strength, the whole outline only in short bursts on fast hard music (ADR 0491); 0
         // pushes the whole outline on every hit.

@@ -50,17 +50,20 @@ final class LargerWorldGrid {
 
     private let device: MTLDevice
     private var adds: MTLBuffer?
-    private var sums: MTLBuffer?
+    private(set) var sums: MTLBuffer?
     private(set) var grid: MTLTexture?
     /// Where what is called out lies.
     var space = OpenSpaceView()
     /// Whether the sums hold a world from before, or start from nothing.
     private var isClear = true
+    /// The same of the flocks of their own (ADR 0603), and what of the music they heard lately.
+    private var flocksClear = true
+    var heard = SmallFlockShaders.Heard()
 
     init(device: MTLDevice) { self.device = device }
 
     /// Forgets what is out there: the next step starts from nothing.
-    func rest() { (isClear, space) = (true, OpenSpaceView()) }
+    func rest() { (isClear, flocksClear, space) = (true, true, OpenSpaceView()) }
 
     fileprivate func make() -> Bool {
         if grid != nil { return true }
@@ -75,9 +78,11 @@ final class LargerWorldGrid {
         descriptor.usage = [.shaderRead, .shaderWrite]
         guard
             let adds = device.makeBuffer(
-                length: count * MemoryLayout<SIMD4<Int32>>.stride, options: .storageModePrivate),
+                length: (count + SmallFlockShaders.addLength) * MemoryLayout<SIMD4<Int32>>.stride,
+                options: .storageModePrivate),
             let sums = device.makeBuffer(
-                length: count * MemoryLayout<SIMD4<Float>>.stride, options: .storageModePrivate),
+                length: (count + SmallFlockShaders.sumLength) * MemoryLayout<SIMD4<Float>>.stride,
+                options: .storageModePrivate),
             let grid = device.makeTexture(descriptor: descriptor)
         else { return false }
         (self.adds, self.sums, self.grid) = (adds, sums, grid)
@@ -89,8 +94,12 @@ final class LargerWorldGrid {
     /// settling density, the gathering's pull and the cruise; the seconds, what the sums keep, a
     /// particle's weight in them and the world's weight.
     fileprivate func lanes(_ world: LargerWorld.Frame, _ u: FlockUniforms) -> [SIMD4<Float>] {
-        let keep = isClear ? 0 : exp(-(u.motion.x - u.dense.z) / Self.memory)
-        isClear = false
+        let faded = exp(-(u.motion.x - u.dense.z) / Self.memory)
+        let keep = isClear ? 0 : faded
+        let flocks = SmallFlockShaders.lanes(
+            world.flocks, answers: heard.mean(over: u.motion.x), keep: flocksClear ? 0 : faded,
+            parts: 1 / HalfSteer.share(u), particles: u.grid.w)
+        (isClear, flocksClear) = (false, flocks.isEmpty)
         let cell = 2 * Self.reaches * FlockSpace.gridHalfWidth / Float(Self.cells)
         let ball = 4 / 3 * Float.pi * pow(Self.evenOver, 3) / (cell * cell * cell)
         let even = LargerWorld.most * u.grid.w / ball
@@ -104,7 +113,7 @@ final class LargerWorldGrid {
                 0.6 * u.motion.y),
             SIMD4(u.motion.w, keep, max(1 - keep, 0.05) * parts / even, world.weight),
             SIMD4(world.space.thrown, world.space.showing, 0, 0),
-        ] + spaceLanes(world.space)
+        ] + spaceLanes(world.space) + flocks
     }
 
     /// Three lanes a mass: its middle and the share of those out in it and the ones before it; its
@@ -123,7 +132,9 @@ final class LargerWorldGrid {
     /// Steps the coarse grid and the particles out there, on the steer's encoder, before the steer.
     fileprivate func encode(
         _ encoder: MTLComputeCommandEncoder, _ world: LargerWorld.Frame, _ u: FlockUniforms,
-        settle: MTLComputePipelineState, step: (MTLComputeCommandEncoder) -> Void
+        settle: MTLComputePipelineState,
+        flocks: (settle: MTLComputePipelineState, lead: MTLComputePipelineState)?,
+        step: (MTLComputeCommandEncoder) -> Void
     ) {
         var lanes = lanes(world, u)
         encoder.setBytes(
@@ -136,15 +147,26 @@ final class LargerWorldGrid {
         encoder.dispatchThreadgroups(
             MTLSize(width: Self.cells / 4, height: Self.cells / 4, depth: Self.cells / 4),
             threadsPerThreadgroup: MTLSize(width: 4, height: 4, depth: 4))
+        if let flocks {
+            for pipeline in [flocks.settle, flocks.lead] {
+                encoder.setComputePipelineState(pipeline)
+                encoder.dispatchThreadgroups(
+                    MTLSize(width: 1, height: 1, depth: 1),
+                    threadsPerThreadgroup: MTLSize(
+                        width: SmallFlockShaders.most, height: 1, depth: 1))
+            }
+        }
         step(encoder)
     }
 
     /// Whether a particle is out there, for the passes that leave it alone. Before the list of
     /// the flock (`PackedFlock`) in the source.
     static let membership = """
-        // Whether `identity` is one of those that may ever leave the body.
-        static bool worldRoams(uint identity) {
-            return random01((identity * 0x9E3779B9u) ^ 0x0573A11Fu) < \(LargerWorld.most);
+        // Whether `identity` is one of those that may ever leave the body: more with flocks of their
+        // own out there (ADR 0603).
+        static bool worldRoams(uint identity, constant FlockUniforms &u) {
+            return random01((identity * 0x9E3779B9u) ^ 0x0573A11Fu)
+                < (u.world.w > 0.0 ? \(LargerWorld.most + SmallFlocks.mostExtra) : \(LargerWorld.most));
         }
 
         // Its own number among them, 0 to 1: the lower leave first.
@@ -153,20 +175,22 @@ final class LargerWorldGrid {
         }
 
         // Whether it is called out to the empty part of the view (ADR 0578): the highest of them,
-        // since a hit takes the lowest.
+        // since a hit takes the lowest. Those over 1 are the flocks' own, out as far as `u.world.w`.
         static bool worldCalled(uint identity, constant FlockUniforms &u) {
-            return worldRoams(identity) && worldOwn(identity) > 1.0 - u.world.z;
+            if (!worldRoams(identity, u)) return false;
+            float own = worldOwn(identity);
+            return own > 1.0 ? own < u.world.w : own > 1.0 - u.world.z;
         }
 
         // Whether it is past the old edge, at `p`, or called out there.
         static bool worldFar(uint identity, float3 p, constant FlockUniforms &u) {
-            return worldRoams(identity)
+            return worldRoams(identity, u)
                 && (length(canvasIn(p, u)) > \(border) * u.grid.z || worldCalled(identity, u));
         }
 
         // Whether it is past the old edge, or one of those that may leave now on its way out fast.
         static bool worldGoes(uint identity, float3 p, float3 v, constant FlockUniforms &u) {
-            if (!worldRoams(identity)) return false;
+            if (!worldRoams(identity, u)) return false;
             float3 q = canvasIn(p, u);
             float r = length(q);
             if (r > \(border) * u.grid.z || worldCalled(identity, u)) return true;
@@ -179,7 +203,7 @@ final class LargerWorldGrid {
         static bool worldTakes(uint identity, const device float4 *positions,
                                const device float4 *velocities, const device half4 *lights,
                                uint id, constant FlockUniforms &u) {
-            if (!worldRoams(identity)) return false;
+            if (!worldRoams(identity, u)) return false;
             float3 p = positions[id].xyz;
             return worldGoes(identity, p, velocities[id].xyz, u)
                 && (lights[id].a > 0.1h || worldFar(identity, p, u));
@@ -257,7 +281,15 @@ final class LargerWorldGrid {
                 + (loose ? 2.0 : 1.0) * thin * (own.y * across + own.z * third);
         }
 
-        kernel void worldParticles(device float4 *positions [[buffer(0)]],
+        """
+        + particles(flocks: false) + SmallFlockShaders.source + particles(flocks: true)
+
+    /// The step of what is out there, as `worldParticles`, or with the flocks of their own holding
+    /// some of it, as `flockedParticles` (ADR 0603): a kernel apart, so without them it is the same to
+    /// the last bit.
+    private static func particles(flocks: Bool) -> String {
+        """
+        kernel void \(flocks ? "flockedParticles" : "worldParticles")(device float4 *positions [[buffer(0)]],
                                    device float4 *velocities [[buffer(1)]],
                                    constant FlockUniforms &u [[buffer(2)]],
                                    constant Orb *orbs [[buffer(3)]],
@@ -272,6 +304,7 @@ final class LargerWorldGrid {
                                        [[texture(\(gridTextureIndex))]],
                                    const device uint *identities
                                        [[buffer(\(ParticleSort.identitiesIndex))]],
+                                   \(flocks ? sumsArgument : "")
                                    uint id [[thread_position_in_grid]]) {
             id = turnsAt(id, u);
             if (id >= uint(u.grid.w)) return;
@@ -304,6 +337,7 @@ final class LargerWorldGrid {
             float settle = world[1].y;
             float crowd = (settle - density) / max(settle, density);
             bool called = worldCalled(identity, u);
+            \(flocks ? flockHeld : "")
             // A called one turns less with the others and doesn't part from them, which drew a mass
             // out to an even ball: its place holds it.
             float free = called ? 0.35 : 1.0;
@@ -327,7 +361,8 @@ final class LargerWorldGrid {
             float turn = fract(u.motion.w / (24.0 + 30.0 * one) + two);
             float home = max(smoothstep(0.62, 0.7, turn) * (1.0 - smoothstep(0.96, 1.0, turn)),
                              smoothstep(u.world.y, u.world.y + 0.05, worldOwn(identity)));
-            if (called) home = 0.0;
+            if (\(flocks ? "isOut" : "called")) home = 0.0;
+            \(flocks ? "if (held && !isOut) home *= 0.25;" : "")
             home = max(home, 1.0 - world[2].w) * out;
             float limit = called ? 0.9 * worldReach : worldLimit(way, one, world, u.grid.z);
             float outward = dot(v, way);
@@ -343,7 +378,8 @@ final class LargerWorldGrid {
             float3 pushed = 0.5 * waveAt(p, u, glow).xyz;
             pushed += 0.6 * (1.0 - u.swimMusic.z) * shockPush(p, identity, shocks, hit);
             a += called ? 0.3 * pushed : pushed;
-            if (called) {
+            \(flocks ? flockStep : "")
+            if (called\(flocks ? " && !held" : "")) {
                 float3 to = spacePlace(identity, world) - p;
                 float gap = length(to);
                 float pace = (0.22 + 0.3 * two) * (1.0 + saturate(gap - 0.5)) * (1.0 + u.roam[0].y);
@@ -392,6 +428,7 @@ final class LargerWorldGrid {
                                           memory_order_relaxed);
             }
 
+            \(flocks ? "if (held) joinFlock(flock, canvasIn(p, u), v, sums, adds);" : "")
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             float3 light = particleLight(positions[id], velocities[id], depth, u,
                                          orbHue(p, u, orbs));
@@ -409,9 +446,28 @@ final class LargerWorldGrid {
             // where one would cross the frame in a stroke.
             light *= mix(1.0, called && random01(hash(identity ^ 0x0578A5E1u) + 2u) < \(looseShare) ? \(looseGain)
                          : \(gain), out) * smoothstep(0.35, 1.1, depth);
+            \(flocks ? "if (held) light *= mix(1.0, flockLight(flock, sums), out);" : "")
             lights[id] = half4(half3(light), half(struck));
         }
 
+        """
+    }
+
+    private static let sumsArgument = "const device float4 *sums [[buffer(\(sumsIndex))]],"
+    /// One held keeps to its flock as a called one does to its mass, and turns home less soon.
+    private static let flockHeld = """
+        bool isOut = called;
+        uint flock = flockFor(identity, q, called, two, sums, u.motion.w);
+        bool held = flock < flocksMost;
+        called = called || held;
+        """
+    private static let flockStep = """
+        if (held) {
+            float gap;
+            float struck;
+            a += flockPull(identity, q, v, two, flock, sums, world, gap, struck);
+            glow += 0.8 * struck;
+        }
         """
 
     static let gain: Float = 4.5
@@ -431,7 +487,8 @@ extension FlockRenderer {
 
     /// The world's lane from the direction, none with the director off, or without its kernels, the
     /// list's or its grid, or with the steer's kernel held to one over the whole flock: x its
-    /// weight, y the share that may be out now, z the share called out (ADR 0578), w unused.
+    /// weight, y the share that may be out now, z the share called out (ADR 0578), w 0 with no flocks of
+    /// their own out there (ADR 0603), or 1 and how many times `LargerWorld.most` more is out for them.
     func encodeWorldLane(_ uniforms: inout FlockUniforms) {
         guard let world = direction?.largerWorld, world.weight > 0,
             pipelines.optional[.worldSettle] != nil, pipelines.optional[.worldParticles] != nil,
@@ -450,6 +507,17 @@ extension FlockRenderer {
             world.weight, world.share,
             largerWorld.space.share, 0)
         BackgroundAnswerShaders.encode(&uniforms, world.answers)
+        guard hasFlocks else { return }
+        largerWorld.heard.hear(world.flocks, dt: uniforms.motion.x)
+        uniforms.world.w = 1 + world.flocks.extra / LargerWorld.most
+    }
+
+    /// Whether flocks of their own are let be out there (ADR 0603), and their kernels were built.
+    private var hasFlocks: Bool {
+        direction.map { $0.largerWorld.flocks.weight > 0 } == true
+            && [.settleFlocks, .leadFlocks, .flockedParticles].allSatisfy {
+                pipelines.optional[$0] != nil
+            }
     }
 
     /// Steps the outer world on the steer's encoder, after the list of the flock and before the
@@ -458,8 +526,16 @@ extension FlockRenderer {
         guard Self.hasWorld(steering), steering.motion.x > 0, let world = direction?.largerWorld,
             let settle = pipelines.optional[.worldSettle]
         else { return }
-        largerWorld.encode(encoder, world, steering, settle: settle) {
-            encodePass(.worldParticles, $0, threads: HalfSteer.partThreads(steering))
+        var flocks: (settle: MTLComputePipelineState, lead: MTLComputePipelineState)?
+        if steering.world.w > 0, let settle = pipelines.optional[.settleFlocks],
+            let lead = pipelines.optional[.leadFlocks]
+        {
+            flocks = (settle, lead)
+        }
+        largerWorld.encode(encoder, world, steering, settle: settle, flocks: flocks) {
+            encodePass(
+                flocks == nil ? .worldParticles : .flockedParticles, $0,
+                threads: HalfSteer.partThreads(steering))
         }
         encodeFlybyWorld(encoder, steering)
     }

@@ -77,7 +77,7 @@ enum FlybyShaders {
             if (dt <= 0.0 || flyby[0].w <= 0.0) return;
             float radius = max(u.reach.x, 1e-3);
             float3 p = (canvasIn(place, u) - canvasIn(u.thrown.xyz, u)) / radius;
-            bool leaves = flyby[3].y > 0.0 && worldRoams(identity);
+            bool leaves = flyby[3].y > 0.0 && worldRoams(identity, u);
             float3 change = flybyPull(p, canvasIn(v, u) / radius, identity, leaves, dt, flyby);
             change = canvasOut(radius * change, u);
             v += change;
@@ -95,7 +95,7 @@ enum FlybyShaders {
             id = turnsAt(id, u);
             if (id >= uint(u.grid.w)) return;
             uint identity = identities[id];
-            if (!worldRoams(identity)) return;
+            if (!worldRoams(identity, u)) return;
             float3 place = positions[id].xyz;
             if (!worldFar(identity, place, u)) return;
             float3 v = velocities[id].xyz;

@@ -34,6 +34,8 @@ package struct LargerWorld {
         package var space = OpenSpace.Frame()
         /// What a kick that leads the music does to those out there (ADR 0601).
         package var answers = BackgroundAnswers.Frame()
+        /// The flocks of their own out there (ADR 0603).
+        package var flocks = SmallFlocks.Frame()
 
         package var description: String {
             weight == 0
@@ -67,6 +69,7 @@ package struct LargerWorld {
     private var track = Frame()
     private var look = Frame()
     private var space = OpenSpace()
+    var flocks = SmallFlocks()
 
     private static func lerp(_ range: ClosedRange<Float>, _ x: Float) -> Float {
         range.lowerBound + (range.upperBound - range.lowerBound) * x

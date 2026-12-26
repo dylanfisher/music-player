@@ -15,7 +15,8 @@ import simd
 /// `_SEED` the play's, `_COMPOSED` for compositions alone, `_AT=<start>:<seconds>:<between>` the frames, `_NAME` the file, `_LEVERS`
 /// what the lever is set to, or the one `_TUNE` names, as `cameraExplore` (ADR 0596). `_PLACE=<fill>` holds
 /// a composition that small in from 6 s before the first still.
-/// Prints how many are out, how many of them the frame holds, how far the body's light reaches
+/// `_OPEN` holds the flocks of their own (ADR 0603) that likely, 0 to 1.
+/// Prints the frame's mean time on the GPU over the stills' seconds, how many are out, how many of them the frame holds, how far the body's light reaches
 /// and how far off the camera is. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_WORLD"] != nil),
@@ -63,8 +64,18 @@ struct LargerWorldStrips {
                 (place.growth.scale, place.growth.length) = (1.86, 1.1)
                 made.directing = { if isPlaced { $0.body.place = place } }
             }
+            if let open = Self.value("OPEN").flatMap(Float.init) {
+                let before = made.directing
+                made.directing = {
+                    before?(&$0)
+                    guard $0.largerWorld.flocks.weight > 0 else { return }
+                    $0.largerWorld.flocks.open = open
+                    $0.largerWorld.flocks.extra = open * SmallFlocks.mostExtra
+                }
+            }
             let target = try made.makeTarget(width: size[0], height: size[1])
             var shaping = AudioShaping()
+            var took: [Double] = []
             var row: [(CGImage, String)] = []
             let from = map == nil ? 0 : max(at[0] - 40, 0)
             for frame in 0...Int((at[0] + at[1] - from) * Self.fps) {
@@ -84,6 +95,7 @@ struct LargerWorldStrips {
                 commands.commit()
                 await commands.completed()
                 #expect(commands.error == nil)
+                took.append(1000 * (commands.gpuEndTime - commands.gpuStartTime))
                 let since = frame - Int((at[0] - from) * Self.fps)
                 guard since >= 0, since % max(Int(at[2] * Self.fps), 1) == 0 else { continue }
                 let pixels = try made.pixels(of: target)
@@ -93,6 +105,11 @@ struct LargerWorldStrips {
                 row.append((try StillImage.image(pixels, width: size[0], height: size[1]), told))
             }
             rows.append(row)
+            took = took.suffix(Int(at[1] * Self.fps)).sorted()
+            print(
+                String(
+                    format: "world %g took %.3f ms, p95 %.3f", lever,
+                    took.reduce(0, +) / Double(took.count), took[took.count * 95 / 100]))
         }
         let wide = 640
         let high = wide * size[1] / size[0]
@@ -136,10 +153,14 @@ struct LargerWorldStrips {
         let far = made.direction?.farView ?? FarView.Frame()
         return String(
             format: "out %d seen %d called %.2f reach %.2f eye %.2f asked %.2f framed %.2f "
-                + "place %.2f of %.2f in %.2f orbit %.3f visit %d", out, seen,
+                + "place %.2f of %.2f in %.2f orbit %.3f visit %d open %.2f flocks %@", out, seen,
             made.largerWorld.space.share, made.occupancyCount.reach ?? 0, made.pose?.depth ?? 0,
             made.pose?.asked ?? 0, made.pose?.framedDistance ?? 0,
             made.direction?.body.place.fill ?? 0, made.direction?.body.place.share ?? 0,
-            far.near, far.orbit, made.direction?.largerWorld.space.visit.isOn == true ? 1 : 0)
+            far.near, far.orbit, made.direction?.largerWorld.space.visit.isOn == true ? 1 : 0,
+            made.direction?.largerWorld.flocks.open ?? 0,
+            try SmallFlockWiringTests.flocks(made).map {
+                String(format: "%.2f/%.2f@%.1f", $0.mass, $0.size, simd_length($0.at))
+            }.joined(separator: " "))
     }
 }

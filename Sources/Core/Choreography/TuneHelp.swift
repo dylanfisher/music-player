@@ -303,6 +303,7 @@ extension Tune {
             .momentum, .swellStir, .wobbleRock, .shapeMemory,
             .bassNotes, .catchRelease, .speedTrails, .spreadingFreeze, .quietRest,
             .lineStrands, .leadLine, .spokenWord, .slam, .collision, .snap, .flyby, .largerWorld,
+            .smallFlocks,
             .ambientHold, .hazeBanks, .filamentTear,
             .cameraCuts, .cameraTurnCeiling,
             .cameraRollCeiling, .cameraGlide, .cameraPace, .insideNeedsForm, .cameraExplore,

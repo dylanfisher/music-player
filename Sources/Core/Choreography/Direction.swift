@@ -453,6 +453,7 @@ package struct Direction: Equatable {
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight
         case .largerWorld: largerWorld.weight * largerWorld.share
+        case .smallFlocks: largerWorld.flocks.open * largerWorld.flocks.weight
         case .edgePatches: edgePatches
         case .tracerShowings: tracerShowing.share
         case .snareBarrage: snareBarrage.share

@@ -275,6 +275,11 @@ extension Tune {
                 + "calm music too, drifting slowly to where a view from outside is empty. There they "
                 + "gather loosely, more or fewer by the track and the look, and now and then none. "
                 + "0 stops them at the old edge."
+        case .smallFlocks:
+            "How often what is out past the body gathers into flocks of their own, each with a size, a "
+                + "pull and a temper of its own, which answer the music a little differently, trade "
+                + "particles and join again. Likelier on some tracks and looks, and often there is "
+                + "none. 0 leaves none, and Larger world at 0 has none either."
         case .edgePatches:
             "How far a hit throws out only a few soft patches of the flock's edge, each at its "
                 + "own strength and new on each kick, about a third of the edge. Fast, hard music "
