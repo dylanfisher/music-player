@@ -38,6 +38,8 @@ own buffers, so nothing more is bound.
   be, and lets up to 8% more of the flock out. Under about half of all looks have none.
 - **The throws are no strike's** (`HitStrike`). They rise over 0.03 s and come late, and each part of the
   flock takes their mean over its own seconds, so it misses none.
+- **A leading kick's burst** (ADR 0601) reaches what a flock holds at a fifth: whole, on top of the flock's
+  own throw, it left only haze.
 
 The lever is Flocks of their own, default 1. At 0 the larger world's old kernel runs and nothing more of the
 flock may leave. A flocked step is a kernel apart.

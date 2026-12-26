@@ -396,7 +396,8 @@ final class LargerWorldGrid {
                 }
             }
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
-            a += roamBurst(p, identity, u);
+            // One a flock holds has that flock's own throw, and both would leave no flock whole.
+            a += \(flocks ? "(held ? 0.2 : 1.0) * " : "")roamBurst(p, identity, u);
 
             v += a * dt;
             float speed = length(v);
