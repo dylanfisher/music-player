@@ -215,6 +215,10 @@ extension TuningValues {
             .replacing(/, shapeSeed: [-0-9.e]+/, with: "")
             .replacing(", music: 0.0, musicDrums: 0.0)", with: ")")
             .replacing(", note: false)", with: ")")
+            // Values added since: a voice's lead (ADR 0599), a talk (0598) and a far view (0596).
+            .replacing(", voiceLead: 0.0", with: "")
+            .replacing(", spoken: no talk", with: "")
+            .replacing(/, farView: [A-Za-z.]*Frame\(.*?\)/, with: "")
             // What the camera would look at reaches nothing under Camera Explore at 0 (ADR 0561).
             .replacing(
                 /, subject: [A-Za-z.]*Frame\(kind: [A-Za-z.]+, share: 0\.0, .*?count: [0-9]+\), close: 0\.0/,
