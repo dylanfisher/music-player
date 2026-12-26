@@ -23,7 +23,7 @@ import Testing
                     DropVerbs.Moment(
                         size: drop.size, body: 0.7, calm: 0.1,
                         closed: verbs.strobeRests ? [.strobe] : []), seed: seed)
-                if verb == .strobe { verbs.flash() }
+                if verb == .strobe { verbs.flash(SeededRandom(seed: seed)) }
                 #expect(verb.kind != last?.kind || verb == .act)
                 (last, seen[verb, default: 0]) = (verb, seen[verb, default: 0] + 1)
             }

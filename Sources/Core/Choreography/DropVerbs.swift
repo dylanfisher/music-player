@@ -22,7 +22,7 @@ struct DropVerbs {
         case chain
         /// Another palette and hue, and the shape left alone.
         case recolor
-        /// A few flashes of the whole flock's light.
+        /// A few flashes of the flock's light, a dark spreading through its cells after each.
         case strobe
 
         /// What it looks like: both of a macro-event's gather the flock into one ball first.
@@ -54,6 +54,12 @@ struct DropVerbs {
     static let strobeLight = (low: Float(0.3), high: Float(1.7))
     static let strobeRest: Float = 150
     static let strobeSize: Float = 0.7
+    /// The share of a flash's turn at which its dark sets off (ADR 0607), as the light starts to
+    /// fall, how deep the darks go, one of them the whole of it, and how far from the middle they
+    /// start, in body radii.
+    static let darkAt: Float = 0.25
+    static let darkSizes: ClosedRange<Float> = 0.6...1
+    static let darkPlaces: ClosedRange<Float> = 0.25...0.6
     /// How much likelier on the turn of a sure cycle a drop takes the shape apart, and less off it.
     static let turnLean: Float = 0.6
     /// The seconds a recolor eases over, and how far round the wheel it takes the hue.
@@ -64,8 +70,11 @@ struct DropVerbs {
     private(set) var last: Verb?
     private var sinceStrobe = Float.infinity
     private var strobed: Float?
+    /// Where each flash's dark starts and how deep it goes.
+    private var darks: [SIMD4<Float>] = []
     private var single: (since: Float, size: Float)?
 
+    var isStrobing: Bool { strobed != nil }
     var strobeRests: Bool { sinceStrobe < Self.strobeRest }
 
     static func weight(_ verb: Verb, _ moment: Moment) -> Float {
@@ -119,8 +128,24 @@ struct DropVerbs {
 
     mutating func startTrack() { self = Self() }
 
-    /// Starts the strobe.
-    mutating func flash() { (strobed, sinceStrobe) = (0, 0) }
+    /// Starts the strobe, its darks drawn from `random`.
+    mutating func flash(_ random: SeededRandom) {
+        (strobed, sinceStrobe) = (0, 0)
+        var random = random
+        let count = Int(Self.strobeFlashes)
+        let deepest = min(Int(random.next() * Float(count)), count - 1)
+        var last = SIMD3<Float>.zero
+        darks = (0..<count).map { index in
+            var way = FormBody.unit(random.next(), random.next())
+            // Each away from the one before it.
+            if simd_dot(way, last) > 0 { way = -way }
+            last = way
+            let (sizes, places) = (Self.darkSizes, Self.darkPlaces)
+            let away = places.lowerBound + (places.upperBound - places.lowerBound) * random.next()
+            let size = sizes.lowerBound + (sizes.upperBound - sizes.lowerBound) * random.next()
+            return SIMD4(way * away, index == deepest ? sizes.upperBound : size)
+        }
+    }
 
     /// One flash of the strobe's height times `size`, from the light there is and back to it, for a
     /// hit in a drop's run-up (`DropRunUp`). None within a flash of the last, and the strobe rests
@@ -137,8 +162,9 @@ struct DropVerbs {
     }
 
     /// Steps the strobe on `direction`: each flash rises fast and falls slower, from the light
-    /// there is and back to it.
-    mutating func step(_ direction: inout Direction, dt: Float) {
+    /// there is and back to it. At `drain`, Light Drain's lever, 1 the dark between them is one
+    /// that spreads from cell to cell (ADR 0607), at 0 the whole body's light goes down.
+    mutating func step(_ direction: inout Direction, drain: Float, dt: Float) {
         sinceStrobe += dt
         if let (since, size) = single {
             let into = since * Self.strobeRate
@@ -156,8 +182,13 @@ struct DropVerbs {
         let ends =
             TrackCharacter.smooth(phase, 0...0.1)
             * (1 - TrackCharacter.smooth(phase, (Self.strobeFlashes - 0.5)...Self.strobeFlashes))
-        let light = Self.strobeLight.low + (Self.strobeLight.high - Self.strobeLight.low) * flash
+        let low = Self.strobeLight.low + (1 - Self.strobeLight.low) * drain
+        let light = low + (Self.strobeLight.high - low) * flash
         direction.light *= 1 + (light - 1) * ends
+        if into >= Self.darkAt, into - dt * Self.strobeRate < Self.darkAt {
+            direction.strobeDrain = darks[Int(phase)]
+            direction.strobeDrain.w *= drain
+        }
         strobed = since + dt
     }
 }
@@ -194,7 +225,7 @@ extension Director {
         guard verb != .act, random.next() < lever else { return false }
         switch verb {
         case .act, .little: break
-        case .strobe: dropMoves.verbs.flash()
+        case .strobe: dropMoves.verbs.flash(random)
         case .shatter, .squeeze:
             dropMoves.drawAim(for: drop)
             dropMoves.zoomOpens = false

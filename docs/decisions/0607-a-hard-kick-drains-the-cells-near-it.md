@@ -1,6 +1,6 @@
 # 0607. A hard kick drains the cells near it of their light
 
-- **Date:** 2026-12-25
+- **Date:** 2026-12-25, amended 2026-12-26 with a drop's strobe
 - **Status:** accepted; not yet seen live
 
 ## Context
@@ -29,7 +29,15 @@ without. It keeps the strobe's rate, `DropVerbs.strobeRate`, at the most.
 
 It is light alone, no force. It runs before the hit's flash, which so keeps its peak in the dark.
 
-Lever Light Drain, default 1. At 0 no pass runs and the picture is as before.
+**A drop's strobe (`DropVerbs`) goes dark the same way.** It dimmed the whole body to 0.3 of its light
+between its three flashes, the look the owner disliked. Now each flash keeps its height and rate, and as it
+falls a dark starts round a place on another side than the last, and at a few dense cells, one of the three
+as deep as it goes. It starts with more loss than a kick's and passes more on, so it crosses more of the
+body, and it holds and then lets go at once, so the body is lit again for the next flash. While the strobe
+runs no kick drains, and a dark of its own within a flash of a kick's is left out: one owner for the grid.
+
+Lever Light Drain, default 1. At 0 no pass runs and the picture is as before, the strobe's too; between, the
+body's dimming gives way to the spreading dark by the lever.
 
 ## Alternatives considered
 

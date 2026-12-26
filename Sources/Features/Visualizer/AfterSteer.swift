@@ -464,7 +464,8 @@ extension FlockRenderer {
         encodeFuzz(encoder, steering)
         swarmGrid.flash.drain.encode(
             encoder, self, atlas: atlas, steering: steering, whole: whole,
-            size: direction?.lightDrain ?? 0, place: events.newWave ?? .zero)
+            kick: SIMD4(events.newWave ?? .zero, direction?.lightDrain ?? 0),
+            strobe: direction?.strobeDrain ?? .zero)
         var passes = passesAfterSteer(steering)
         if passes.contains(.flash) {
             Self.bind(whole, encoder)

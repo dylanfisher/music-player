@@ -215,10 +215,12 @@ extension TuningValues {
             .replacing(/, shapeSeed: [-0-9.e]+/, with: "")
             .replacing(", music: 0.0, musicDrums: 0.0)", with: ")")
             .replacing(", note: false)", with: ")")
-            // Values added since: a voice's lead (ADR 0599), a talk (0598), a far view (0596) and a
-            // kick's dark (0607).
+            // Values added since: a voice's lead (ADR 0599) and its puffs (0609), a talk (0598), a
+            // far view (0596), and a kick's dark and a strobe's (0607).
             .replacing(", lightDrain: 0.0", with: "")
+            .replacing(", strobeDrain: SIMD4<Float>(0.0, 0.0, 0.0, 0.0)", with: "")
             .replacing(", voiceLead: 0.0", with: "")
+            .replacing(/, voicePuffs: [A-Za-z.]*VoicePuffs\(.*?\)/, with: "")
             .replacing(", spoken: no talk", with: "")
             .replacing(/, farView: [A-Za-z.]*Frame\(.*?\)/, with: "")
             // What the camera would look at reaches nothing under Camera Explore at 0 (ADR 0561).

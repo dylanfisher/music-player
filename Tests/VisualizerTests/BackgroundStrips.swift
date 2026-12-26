@@ -8,13 +8,15 @@ import simd
 @testable import Visualizer
 @testable import VisualizerCorpus
 
-/// What roams outside the body answering the music (ADR 0601, ADR 0602), opt-in: `VISUALIZER_BACKGROUND=
-/// <folder> ./scripts/test --filter '^VisualizerTests\.BackgroundStrips/'`. `_MAP`, a song map's
-/// plist, played by a stand-in for its track, or `_TRACK`, a corpus track of the render lane
-/// `VISUALIZER_CORPUS_LANE`. `_AT=<start>:<seconds>:<between>` picks the frames, `_SEED` the play's
-/// seed, `_LEVER` the lever and `_LEVERS` its values, a sheet each, and `_NAME` the file. The run
-/// starts `_LEAD` seconds before, 40 by default. Prints the lead, the drain and the answers at each
-/// frame, and the GPU time of the drawn ones. Measures only.
+/// What roams outside the body answering the music (ADR 0601, ADR 0602), opt-in:
+/// `VISUALIZER_BACKGROUND=<folder> ./scripts/test --filter
+/// '^VisualizerTests\.BackgroundStrips/'`. `_MAP`, a song map's plist, played by a stand-in for
+/// its track, or `_TRACK`, a corpus track of the render lane `VISUALIZER_CORPUS_LANE`.
+/// `_AT=<start>:<seconds>:<between>` picks the frames, `_SEED` the play's seed, `_LEVER` the
+/// lever and `_LEVERS` its values, a sheet each, and `_NAME` the file. The run starts `_LEAD`
+/// seconds before, 40 by default. Prints the lead, the drain and the answers at each frame, and
+/// the GPU time of the drawn ones. `_VERB`, `strobe` or `cut`, starts that verb of a drop by hand
+/// on the first of them, and `_BODY` holds a formation. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_BACKGROUND"] != nil),
     .serialized, .largeStack)
@@ -88,6 +90,10 @@ struct BackgroundStrips {
         }) {
             var tuning = TuningValues()
             tuning[tune] = lever
+            if let body = Self.value("BODY") {
+                tuning[.formation] = Double(
+                    try #require(Formation.allCases.firstIndex { $0.rawValue == body }))
+            }
             let render = try CorpusRender(
                 particles: 2_000_000, track: track,
                 seed: Self.value("SEED").flatMap(UInt32.init) ?? 7, map: map, width: Self.width,
@@ -125,8 +131,16 @@ struct BackgroundStrips {
                         ))
                 },
                 onStep: { frame, _ in
+                    var random = SeededRandom(seed: 5)
+                    switch frame == first ? Self.value("VERB") : nil {
+                    case "strobe": made.director.dropMoves.verbs.flash(random)
+                    case "cut":
+                        made.director.cellSplit.cut(
+                            random: &random, axis: SIMD3(1, 0, 0), size: 1)
+                    default: break
+                    }
                     guard let direction = made.direction else { return }
-                    drained = max(drained, direction.lightDrain)
+                    drained = max(drained, direction.lightDrain, direction.strobeDrain.w)
                     guard direction.kickWave > 0, start + Double(frame) / Self.fps > at[0] - 8
                     else { return }
                     print(

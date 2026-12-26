@@ -25,12 +25,25 @@ struct LightDrain {
     private var phase: Float = 0
     private var passed: Float = 0
     private var since = Float.infinity
+    /// Whether the last dark was the strobe's, which keeps its own time.
+    private var isStrobes = false
 
     /// How deep a kick of size `kick`, which leads the music by `lead`, may drain music this hard
     /// and calm, 0 to 1.
     static func depth(kick: Float, lead: Float = 0, hardness: Float, calm: Float) -> Float {
         TrackCharacter.smooth(hardness, hards) * max(TrackCharacter.smooth(kick, kicks), lead)
             * (1 - TrackCharacter.smooth(calm, calms))
+    }
+
+    /// A drop's strobe has the cells while it runs: no kick drains them, and none within a flash
+    /// of its last dark. A `dark` of its own within a flash of a kick's is left out.
+    mutating func giveWay(to dark: inout SIMD4<Float>) {
+        guard dark.w > 0 else { return }
+        if !isStrobes, since * DropVerbs.strobeRate < 1 {
+            dark.w = 0
+        } else {
+            (since, isStrobes) = (0, true)
+        }
     }
 
     /// The drain to start this step, 0 for none, where a kick `struck` may drain to `depth`.
@@ -54,7 +67,7 @@ struct LightDrain {
         let lean = 0.5 + 0.35 * sin(rate * passed + phase) + 0.5 * (random.next() - 0.5)
         let size = lever * depth * TrackCharacter.smooth(lean, 0.25...0.75)
         guard size > 0.05 else { return 0 }
-        since = 0
+        (since, isStrobes) = (0, false)
         return size
     }
 }

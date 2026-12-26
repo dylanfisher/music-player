@@ -2,16 +2,26 @@ import Choreography
 import Metal
 import simd
 
-/// The light a hard kick takes from the body, cell by cell (`LightDrain`, ADR 0607): a small grid of
-/// its own in which the cells near the kick, and a few dense ones round it, lose their light and each passes its loss on to the dense
-/// cells beside it, after a wait of its own and less each time, and a pass over the flock's lights
-/// that takes it. Both run only while some cell is dark, the pass before the hit's flash, which so
-/// keeps its peak. Light only: it moves nothing.
+/// The light a hard kick takes from the body, cell by cell (`LightDrain`, ADR 0607): a small grid
+/// of its own in which the cells near the kick, and a few dense ones round it, lose their light
+/// and each passes its loss on to the dense cells beside it, after a wait of its own and less
+/// each time, and a pass over the flock's lights that takes it. A drop's strobe (`DropVerbs`)
+/// darkens it the same way. Both run only while some cell is dark, the pass before the hit's
+/// flash, which so keeps its peak. Light only: it moves nothing.
 final class LightDrainField {
     /// The cells a side, each two of the flock's grid.
     static let cells = 32
     /// The seconds after a kick that some cell may still be dark.
     static let life: Float = 1.1
+    /// What a kick's dark and a strobe's are: the share of the dense cells that start it, the
+    /// seconds a cell takes to be lit again by 1/e, the power of the time it does so by, and the
+    /// loss it starts with. A strobe's starts at fewer places, runs further, and holds and then
+    /// is back at once, before the next flash.
+    private static let kick = SIMD4<Float>(0.035, 0.2, 1, 1)
+    private static let strobe = SIMD4<Float>(0.006, 0.12, 2, 2.6)
+    /// The share of its loss a cell passes on where the body is thin, a kick's and a strobe's.
+    private static let thin = (kick: Float(0.5), strobe: Float(0.8))
+    private var passes = thin.kick
     /// The slots, free of everything the steer's encoder binds.
     static let lanesIndex = 8
     static let (atlasIndex, beforeIndex, afterIndex) = (20, 21, 22)
@@ -21,26 +31,36 @@ final class LightDrainField {
     private var since = Float.infinity
     /// Which kick's dark runs, from 1 on.
     private var count: UInt32 = 0
+    /// What the dark that runs is, and the one before it.
+    private var (now, last) = (kick, kick)
 
     /// Whether a step of `dt` with a drain of `size` runs.
     private func isRunning(_ size: Float) -> Bool { size > 0 || since < Self.life }
 
-    /// Steps the grid on the steer's `encoder` and takes the light, a kick at `place` draining
-    /// `size`, 0 for none; `whole` is the whole step's uniforms and `steering` a part's, bound at
-    /// the end.
+    /// Steps the grid on the steer's `encoder` and takes the light, `kick` the place of a kick
+    /// and how much it drains, 0 for none, and `strobe` a strobe's, which comes first, its place
+    /// in body radii; `whole` is the whole step's uniforms and `steering` a part's, bound at the
+    /// end.
     func encode(
         _ encoder: MTLComputeCommandEncoder, _ renderer: FlockRenderer, atlas: MTLTexture,
-        steering: FlockUniforms, whole: FlockUniforms, size: Float, place: SIMD3<Float>
+        steering: FlockUniforms, whole: FlockUniforms, kick: SIMD4<Float>, strobe: SIMD4<Float>
     ) {
+        let isStrobe = strobe.w > 0
+        let size = isStrobe ? strobe.w : kick.w
         guard isRunning(size), whole.motion.x > 0,
             let field = renderer.pipelines.optional[.drainField],
             renderer.pipelines.optional[.drainParticles] != nil, make(atlas.device)
         else { return }
         let isClear = since >= Self.life
         since = size > 0 ? 0 : since + whole.motion.x
-        if size > 0 { count = count % 2048 + 1 }
+        let (own, reach) = (isStrobe ? Self.strobe : Self.kick, whole.reach.x)
+        if size > 0 {
+            (count, now, last) = (count % 2048 + 1, own, now)
+            passes = isStrobe ? Self.thin.strobe : Self.thin.kick
+        }
         let lanes = [
-            SIMD4(place, size), SIMD4(isClear ? 1 : 0, Float(count), 0, 0),
+            (isStrobe ? strobe * SIMD4(reach, reach, reach, 1) : kick) * SIMD4(1, 1, 1, own.w),
+            SIMD4(isClear ? 1 : 0, Float(count), passes, 0), now, last,
         ]
         FlockRenderer.bind(whole, encoder)
         lanes.withUnsafeBytes {
@@ -80,18 +100,15 @@ final class LightDrainField {
 
     static let source = """
         // The light that drains (`LightDrainField`, ADR 0607). The seconds a cell takes to pass its
-        // loss to the next, to go dark and to be lit again by 1/e.
+        // loss to the next and to go dark.
         constant float drainCrossing = 0.016;
         constant float drainFalls = 0.03;
-        constant float drainLasts = 0.2;
         // The least loss passed on, and the most of its light a particle gives up.
         constant float drainLeast = 0.1;
         constant float drainMost = 0.92;
         // The loss from which a cell gives up the most, so a dark patch is dark through and its edge
         // soft.
         constant float drainWhole = 0.55;
-        // The share of the dense cells near a kick that go dark with it.
-        constant float drainSeeds = 0.035;
 
         // One thread a cell: x the loss that reached it, y the seconds since, z the light it lacks
         // now, w the kick it came of. A cell takes the most of what the cells round it pass on, each
@@ -135,7 +152,7 @@ final class LightDrainField {
                         * (0.6 + 1.1 * float(roll & 1023u) * (1.0 / 1023.0));
                     float reached = there.y + dt - wait;
                     if (reached < 0.0) continue;
-                    float given = there.x * mix(0.5, 0.92, saturate(crowd))
+                    float given = there.x * mix(lanes[1].z, 0.92, saturate(crowd))
                         * (0.8 + 0.2 * float(roll >> 10 & 1023u) * (1.0 / 1023.0));
                     if (given > taken) {
                         taken = given;
@@ -151,7 +168,7 @@ final class LightDrainField {
                     // A few of the body's dense cells further off go with it, so the dark also
                     // starts where the body is, when the kick lands in a gap of it.
                     float seed = exp(-0.07 * away * away) * smoothstep(0.4, 1.2, crowd);
-                    if (float(own >> 10 & 4095u) * (1.0 / 4096.0) < drainSeeds * seed)
+                    if (float(own >> 10 & 4095u) * (1.0 / 4096.0) < lanes[2].x * seed)
                         struck = max(struck, lanes[0].w * (0.6 + 0.4 * float(own >> 22) * (1.0 / 1023.0)));
                     if (struck > max(taken, drainLeast)) {
                         taken = struck;
@@ -160,8 +177,9 @@ final class LightDrainField {
                 }
                 if (taken > drainLeast) here = float4(taken, fresh, 0.0, kick);
             }
+            float4 lasts = here.w == kick ? lanes[2] : lanes[3];
             here.z = here.x * smoothstep(0.0, drainFalls, here.y)
-                * exp(-max(here.y - drainFalls, 0.0) / drainLasts);
+                * exp(-pow(max(here.y - drainFalls, 0.0) / lasts.y, lasts.z));
             after.write(here, at);
         }
 

@@ -348,7 +348,8 @@ extension Director {
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float
     ) {
         dropMoves.acts.step(&direction, dt: dt)
-        dropMoves.verbs.step(&direction, dt: dt)
+        dropMoves.verbs.step(
+            &direction, drain: min(base.float(.lightDrain), 1), dt: dt)
         dropMoves.turns.apply(&direction, build: build.value)
         if dropMoves.shocking {
             direction.burstShock = false

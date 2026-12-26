@@ -79,8 +79,11 @@ extension Director {
         let kickSize = KickWave.size(
             strength: base.float(.kickWave), kick: direction.kick, giveWay: giveWay)
         direction.kickWave = (kickFires || returned) && !kickCalmed ? kickSize : 0
+        if dropMoves.verbs.isStrobing {
+            heardKick.drain.giveWay(to: &direction.strobeDrain)
+        }
         direction.lightDrain = heardKick.drain.step(
-            struck: direction.kickWave > 0,
+            struck: direction.kickWave > 0 && !dropMoves.verbs.isStrobing,
             depth: LightDrain.depth(
                 kick: direction.kick * (1 - giveWay), lead: heardKick.brutal.lead,
                 hardness: shown.hardness, calm: shown.calm),
