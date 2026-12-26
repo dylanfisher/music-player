@@ -124,57 +124,6 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         }
     }
 
-    /// The kernel's pipeline, named for a capture and the perf lane's table.
-    private static func descriptor(_ function: MTLFunction) -> MTLComputePipelineDescriptor {
-        let descriptor = MTLComputePipelineDescriptor()
-        descriptor.label = name
-        descriptor.computeFunction = function
-        return descriptor
-    }
-
-    /// The kernel of `passes` from `library`.
-    static func build(_ passes: AfterSteer, _ device: MTLDevice, _ library: MTLLibrary) throws
-        -> MTLComputePipelineState
-    {
-        try device.makeComputePipelineState(
-            descriptor: descriptor(
-                library.makeFunction(
-                    name: name, constantValues: FlockPipelines.steerValues(passes.code))),
-            options: [], reflection: nil)
-    }
-
-    /// Compiles from `library` before it returns, for tests and tools.
-    static func compileNow(_ device: MTLDevice, _ library: MTLLibrary)
-        -> KernelsOnAsk<AfterSteer>.Compile
-    {
-        let library = FlockSteerPipelines.UncheckedLibrary(library: library)
-        return { passes, done in done(Result { try build(passes, device, library.library) }) }
-    }
-
-    /// Compiles from `library` through Metal's asynchronous calls, off every thread of the app.
-    static func compileAlongside(_ device: MTLDevice, _ library: MTLLibrary)
-        -> KernelsOnAsk<AfterSteer>.Compile
-    {
-        let library = FlockSteerPipelines.UncheckedLibrary(library: library)
-        return { passes, done in
-            library.library.makeFunction(
-                name: name, constantValues: FlockPipelines.steerValues(passes.code)
-            ) {
-                function, error in
-                guard let function else {
-                    done(.failure(error ?? VisualizerError(description: "no \(name)")))
-                    return
-                }
-                device.makeComputePipelineState(descriptor: descriptor(function), options: []) {
-                    pipeline, _, error in
-                    done(
-                        pipeline.map { .success($0) }
-                            ?? .failure(error ?? VisualizerError(description: "no \(name)")))
-                }
-            }
-        }
-    }
-
     static let source = """
         constant bool afterShell [[function_constant(\(constantsIndex))]];
         constant bool afterRifts [[function_constant(\(constantsIndex + 1))]];

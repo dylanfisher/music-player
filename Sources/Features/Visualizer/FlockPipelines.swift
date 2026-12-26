@@ -34,6 +34,8 @@ final class FlockPipelines: @unchecked Sendable {
     let leanSteers: FlockLeanSteers
     /// The passes after the steer that run in a frame as one kernel (ADR 0526).
     let afterSteer: KernelsOnAsk<AfterSteer>
+    /// A hit's strikes without the code of the hits idle in them (ADR 0613).
+    let strikes: KernelsOnAsk<StrikeIdle>
     let gradientPipeline: MTLComputePipelineState
     /// `CellForces`' fields, before the steer.
     let cellForcesPipeline: MTLComputePipelineState
@@ -270,7 +272,13 @@ final class FlockPipelines: @unchecked Sendable {
         optional = FlockOptionalPipelines { name in
             try optionalKernel?(name)
                 ?? AfterSteer.passes.first { $0.kernel.rawValue == name }
-                .map { try AfterSteer.build($0.pass, device, library) }
+                .map {
+                    try KernelsOnAsk<AfterSteer>.build(
+                        AfterSteer.name, $0.pass.code, device, library)
+                }
+                ?? (name == HitStrike.name
+                    ? KernelsOnAsk<StrikeIdle>.build(name, StrikeIdle([]).code, device, library)
+                    : nil)
                 ?? device.makeComputePipelineState(function: function(name))
         }
         sort = try ParticleSort.Pipelines(device: device, library: library)
@@ -296,7 +304,10 @@ final class FlockPipelines: @unchecked Sendable {
         switch stage {
         case .now:
             self.afterSteer = AfterSteer.kernels(
-                waits: true, afterSteer ?? AfterSteer.compileNow(device, library))
+                waits: true,
+                afterSteer ?? KernelsOnAsk.now(AfterSteer.name, device, library) { $0.code })
+            strikes = StrikeIdle.kernels(
+                waits: true, KernelsOnAsk.now(HitStrike.name, device, library) { $0.code })
             var made: [SteerKernel: MTLComputePipelineState] = [:]
             for kernel in SteerKernel.ordered where kernel != SteerKernel(.plain) {
                 made[kernel] = try steer(kernel)
@@ -320,7 +331,9 @@ final class FlockPipelines: @unchecked Sendable {
             }
         case .alongside(let compiler):
             self.afterSteer = AfterSteer.kernels(
-                afterSteer ?? AfterSteer.compileAlongside(device, library))
+                afterSteer ?? KernelsOnAsk.alongside(AfterSteer.name, device, library) { $0.code })
+            strikes = StrikeIdle.kernels(
+                KernelsOnAsk.alongside(HitStrike.name, device, library) { $0.code })
             steers = FlockSteerPipelines(
                 plain: steerPipeline, compile: compiler(device, library, source))
             leanSteers = FlockLeanSteers(

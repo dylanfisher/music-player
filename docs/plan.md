@@ -3064,6 +3064,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     26. Built, 2026-12-26 (ADR 0612): the forces 20 times a second, not 30, and a kick's strikes for
        0.14 s, not 0.08. At 4M 5.95 to 5.19 ms in hard music and 6.47 to 5.52 on the helix; a kick stands
        out more than it did. Judge it live on the drums.
+    27. Built, 2026-12-26 (ADR 0613): a strike in a kernel without the code of the hits idle in it, 0.91 to
+       0.67 ms at 4M in hard music. The frames with a strike are the longest, so the 95th percentile falls
+       by 0.13 to 0.22 ms.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

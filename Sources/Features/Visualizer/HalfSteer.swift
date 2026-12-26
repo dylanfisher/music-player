@@ -43,6 +43,8 @@ struct HalfSteer {
     static let restSteps = 12
     /// Whether the hits are struck between the turns; off, for the tests, the turns shorten.
     var strikes = true
+    /// Strikes with every hit's code in the kernel, for the tests to hold the two apart.
+    var strikesWhole = false
     /// Whether what strikes is all in `HitStrike`; the turns shorten for a hit that isn't.
     private var isPlain = false
     /// Whether the turns stay at `shortTurn` with the strikes between them.

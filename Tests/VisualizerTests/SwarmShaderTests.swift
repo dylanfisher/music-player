@@ -164,7 +164,9 @@ struct SwarmHarness {
         // A pass after the steer is that kernel's set of one, as the app builds it.
         let pipeline =
             try AfterSteer.passes.first { $0.kernel.rawValue == kernel }
-            .map { try AfterSteer.build($0.pass, device, library) }
+            .map {
+                try KernelsOnAsk<AfterSteer>.build(AfterSteer.name, $0.pass.code, device, library)
+            }
             ?? device.makeComputePipelineState(
                 function: FlockRenderer.function(kernel, in: library))
         let commands = try #require(queue.makeCommandBuffer())

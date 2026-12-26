@@ -99,6 +99,7 @@ struct ShaderList {
             ],
             steerKindIndex: FlockPipelines.steerFieldKindIndex,
             steers: Self.afterSteers("flock") + Self.afterSteers("wide")
+                + Self.strikes("flock") + Self.strikes("wide")
                 + [
                     List.Steer(
                         name: "wide", function: FlockPipelines.steerName, library: "wide",
@@ -133,6 +134,15 @@ struct ShaderList {
             List.Steer(
                 name: "\(library) after the steer \(passes.rawValue)", function: AfterSteer.name,
                 library: library, lean: true, constants: passes.code)
+        }
+    }
+
+    /// A hit's strike (ADR 0586): with every hit's code, without each, and without any.
+    static func strikes(_ library: String) -> [List.Steer] {
+        ([[]] + StrikeIdle.groups + [StrikeIdle(StrikeIdle.groups)]).map { idle in
+            List.Steer(
+                name: "\(library) strike without \(idle.rawValue)", function: HitStrike.name,
+                library: library, lean: true, constants: idle.code)
         }
     }
 

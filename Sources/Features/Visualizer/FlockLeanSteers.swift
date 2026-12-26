@@ -129,6 +129,64 @@ final class KernelsOnAsk<Key: Hashable & Sendable>: @unchecked Sendable {
     }
 }
 
+extension KernelsOnAsk {
+    /// The kernel `name` of `library` with the function constants of `code`, named for a capture and
+    /// the perf lane's table.
+    static func build(
+        _ name: String, _ code: [Int: UInt32], _ device: MTLDevice, _ library: MTLLibrary
+    ) throws -> MTLComputePipelineState {
+        try device.makeComputePipelineState(
+            descriptor: descriptor(
+                library.makeFunction(
+                    name: name, constantValues: FlockPipelines.steerValues(code))),
+            options: [], reflection: nil)
+    }
+
+    private static func descriptor(_ function: MTLFunction) -> MTLComputePipelineDescriptor {
+        let descriptor = MTLComputePipelineDescriptor()
+        descriptor.label = function.name
+        descriptor.computeFunction = function
+        return descriptor
+    }
+
+    /// Compiles `name` from `library`, each key by its `code`, before it returns, for tests and
+    /// tools.
+    static func now(
+        _ name: String, _ device: MTLDevice, _ library: MTLLibrary,
+        code: @escaping @Sendable (Key) -> [Int: UInt32]
+    ) -> Compile {
+        let library = FlockSteerPipelines.UncheckedLibrary(library: library)
+        return { key, done in
+            done(Result { try build(name, code(key), device, library.library) })
+        }
+    }
+
+    /// The same through Metal's asynchronous calls, off every thread of the app.
+    static func alongside(
+        _ name: String, _ device: MTLDevice, _ library: MTLLibrary,
+        code: @escaping @Sendable (Key) -> [Int: UInt32]
+    ) -> Compile {
+        let library = FlockSteerPipelines.UncheckedLibrary(library: library)
+        return { key, done in
+            library.library.makeFunction(
+                name: name, constantValues: FlockPipelines.steerValues(code(key))
+            ) {
+                function, error in
+                guard let function else {
+                    done(.failure(error ?? VisualizerError(description: "no \(name)")))
+                    return
+                }
+                device.makeComputePipelineState(descriptor: descriptor(function), options: []) {
+                    pipeline, _, error in
+                    done(
+                        pipeline.map { .success($0) }
+                            ?? .failure(error ?? VisualizerError(description: "no \(name)")))
+                }
+            }
+        }
+    }
+}
+
 /// The steer kernels without the code of a frame's idle features (ADR 0505). The frame steps
 /// with the whole kernel until the lean one is ready, or for good if it doesn't compile.
 struct FlockLeanSteers: Sendable {

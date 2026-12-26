@@ -1,6 +1,9 @@
 import Choreography
+import Log
 import Metal
 import simd
+
+private let logger = moduleLogger()
 
 /// A hit's pushes between a part's turns (ADR 0586). For `HalfSteer.strikeSeconds` after a kick or
 /// a snare each part of the flock is pushed every `HalfSteer.hitTurn`: once at its turn, with every
@@ -19,7 +22,11 @@ import simd
 /// macro-event keep to the turns: the one travels for longer than a hit's first moment, and the
 /// other is a slow spring. While anything else sudden runs, the turns shorten instead
 /// (`HalfSteer.shortTurn`).
+///
+/// Code a strike never runs still takes its registers, so each runs in a kernel without the code of
+/// the hits idle in it (`StrikeIdle`).
 enum HitStrike {
+    static let name = "strikeParticles"
     /// The buffer index of the uniforms of the part's own last turn, whose light the strike
     /// replaces.
     static let wasIndex = 24
@@ -27,6 +34,13 @@ enum HitStrike {
     static let cometsWasIndex = 8
 
     static let source = """
+        constant bool strikeSnare [[function_constant(\(StrikeIdle.constantsIndex))]];
+        constant bool strikeHat [[function_constant(\(StrikeIdle.constantsIndex + 1))]];
+        constant bool strikeShocks [[function_constant(\(StrikeIdle.constantsIndex + 2))]];
+        constant bool strikeComets [[function_constant(\(StrikeIdle.constantsIndex + 3))]];
+        constant bool strikeRelease [[function_constant(\(StrikeIdle.constantsIndex + 4))]];
+        constant bool strikeHeld [[function_constant(\(StrikeIdle.constantsIndex + 5))]];
+
         kernel void strikeParticles(const device float4 *positions [[buffer(0)]],
                                     device float4 *velocities [[buffer(1)]],
                                     constant FlockUniforms &u [[buffer(2)]],
@@ -53,39 +67,41 @@ enum HitStrike {
             float glow;
             float4 waved = waveAt(p, u, glow);
             float hit = 0.0;
-            float3 shock = shockPush(p, identity, shocks, hit);
+            float3 shock = strikeShocks ? shockPush(p, identity, shocks, hit) : 0.0;
             if (u.world.x > 0.0 && worldTakes(identity, positions, velocities, lights, id, u)) {
                 // As its own step takes them (ADR 0573).
                 velocities[id].xyz = v + (0.5 * waved.xyz + 0.6 * shock + roamBurst(p, identity, u)) * dt;
                 return;
             }
-            float2 place = hitPlaced(u)
+            float2 place = (strikeSnare || strikeHat) && hitPlaced(u)
                 ? slowAt(clamp(densityCellOf(p, u), 0.0, u.grid.x - 1.0), cellHit, u).xy : 0.0;
             float3 from = canvasIn(p, u) - u.thrown.xyz;
             float r = length(from);
             if (u.thrown.w < 1.0) thrownBound(u.thrown, from, r);
             float edge = edgePatchOf(from, r, u);
-            float4 snared = snareThrow(p, identity, place, u);
+            float4 snared = strikeSnare ? snareThrow(p, identity, place, u) : 0.0;
             float4 thrown = kickThrow(p, identity, u);
-            float4 released = u.release.x > 0.0 ? releaseThrow(p, identity, u) : 0.0;
-            float lit = snareGlow(p, identity, place, u);
+            float4 released = strikeRelease && u.release.x > 0.0 ? releaseThrow(p, identity, u) : 0.0;
+            float lit = strikeSnare ? snareGlow(p, identity, place, u) : 0.0;
             // The light it has holds the light of its last turn's hits, there.
             float3 there = p - v * dt;
             float dimmed;
             float4 wavedWas = waveAt(there, was, dimmed);
-            float litWas = snareGlow(there, identity, place, was);
-            bool jolted = hatShare(identity, place.y, u) > 0.0;
+            float litWas = strikeSnare ? snareGlow(there, identity, place, was) : 0.0;
+            bool jolted = strikeHat && hatShare(identity, place.y, u) > 0.0;
+            bool joltedWas = strikeHat && hatShare(identity, place.y, was) > 0.0;
             float3 jolt = jolted ? hatJolt(identity, u) : 0.0;
             float jump = jolted ? u.hat.w : 0.0;
             waved = float4(waved.xyz + u.kick.y * p, u.kick.w * waved.w + abs(u.kick.z) * length(p));
             // The speed each hit adds past the top now, and did at its last turn: the waves, thump
             // and hat, the throw's burst, the snare and the release.
             float4 now = float4(waved.w + jump, u.kickThrow.y, u.snare.w * snared.w, released.w);
-            float jumpWas = hatShare(identity, place.y, was) > 0.0 ? was.hat.w : 0.0;
+            float jumpWas = joltedWas ? was.hat.w : 0.0;
             float4 then = float4(
                 was.kick.w * wavedWas.w + abs(was.kick.z) * length(p) + jumpWas, was.kickThrow.y,
-                was.snare.w * snareThrow(there, identity, place, was).w,
-                was.release.x > 0.0 ? releaseThrow(there, identity, was).w : 0.0);
+                strikeSnare ? was.snare.w * snareThrow(there, identity, place, was).w : 0.0,
+                strikeRelease && was.release.x > 0.0
+                    ? releaseThrow(there, identity, was).w : 0.0);
             float thrownWas = kickThrow(there, identity, was).w;
             // The comets, which pass the swimmers by.
             float3 passed = 0.0;
@@ -134,10 +150,12 @@ enum HitStrike {
                 struck = max(struck, saturate(c * \(SwimmerFeel.burst) * hit));
                 glow = dimmed = 0.0;
             } else {
-                cometPush(p, comets, 1.0, passed, hit, head);
-                float3 unused = 0.0;
-                float past = 0.0;
-                cometPush(there, cometsWas, 0.0, unused, past, headWas);
+                if (strikeComets) {
+                    cometPush(p, comets, 1.0, passed, hit, head);
+                    float3 unused = 0.0;
+                    float past = 0.0;
+                    cometPush(there, cometsWas, 0.0, unused, past, headWas);
+                }
                 struck = max(struck, saturate(hit));
                 push = passed + edge * (waved.xyz + thrown.xyz + shock) + breathed.x * p + jolt
                     + u.thrownPull.xyz + snared.xyz + released.xyz;
@@ -148,8 +166,7 @@ enum HitStrike {
                     + pulseOut(p, was).y;
                 own = u.motion.y * densityDragOf(moving.w, u) * (1.0 + u.hits.y * struck);
                 glow = max(max(max(glow, lit), head), jolted ? u.hat.z : 0.0);
-                dimmed = max(max(max(dimmed, litWas), headWas),
-                             hatShare(identity, place.y, was) > 0.0 ? was.hat.z : 0.0);
+                dimmed = max(max(max(dimmed, litWas), headWas), joltedWas ? was.hat.z : 0.0);
             }
             // Under the steer's own limits. A shape or the body round a swimmer may raise its top,
             // which isn't worked out here: the speed it had is held to it, so its top is at least
@@ -166,10 +183,10 @@ enum HitStrike {
                 v *= min(1.0, top / max(length(v), 1e-6));
             }
             // A crash's shell, past any limit, as its own pass throws it.
-            if (u.release.z > 0.0) shellThrown(there, v, identity, swimmer, u);
+            if (strikeRelease && u.release.z > 0.0) shellThrown(there, v, identity, swimmer, u);
             // One held takes its share of it, as of a turn's push (`localTimed`), and the hit's own
             // light frees it.
-            v = mix(moving.xyz, v, localShare(p, identity, struck, local, freeze, u));
+            if (strikeHeld) v = mix(moving.xyz, v, localShare(p, identity, struck, local, freeze, u));
             velocities[id].xyz = v;
             // Its light as `particleLight` and the steer make it, by what changed.
             float3 light = float3(lights[id].rgb);
@@ -190,6 +207,68 @@ enum HitStrike {
         """
 }
 
+/// The hits idle in a strike, now and at the part's last turn, whose code it can do without
+/// (`KernelsOnAsk`). A kick alone is most strikes, and with the code of every other hit in it took
+/// 2.5 times as long (ADR 0613).
+struct StrikeIdle: OptionSet, Hashable, Sendable {
+    var rawValue: UInt8
+
+    static let snare = StrikeIdle(rawValue: 1)
+    static let hat = StrikeIdle(rawValue: 2)
+    /// The shocks of the orbs and of a burst.
+    static let shocks = StrikeIdle(rawValue: 4)
+    static let comets = StrikeIdle(rawValue: 8)
+    /// A drop's release, of the whole body or of its shell.
+    static let release = StrikeIdle(rawValue: 16)
+    /// The flock's own time, which holds none of it back.
+    static let held = StrikeIdle(rawValue: 32)
+
+    /// Every one, in the order of the kernel's constants from `strikeSnare`.
+    static let groups: [StrikeIdle] = [.snare, .hat, .shocks, .comets, .release, .held]
+    static let constantsIndex = AfterSteer.constantsIndex + AfterSteer.passes.count + 1
+
+    /// The kernel's constants, by index: 1 for a hit whose code is in it.
+    var code: [Int: UInt32] {
+        var code: [Int: UInt32] = [:]
+        for (index, group) in Self.groups.enumerated() {
+            code[Self.constantsIndex + index] = contains(group) ? 0 : 1
+        }
+        return code
+    }
+
+    init(rawValue: UInt8) { self.rawValue = rawValue }
+
+    /// Those idle in `strike` with the `shocks` and `comets` of the step, and with the flock's own
+    /// time running if it `holds`: each by the tests its own code makes in the kernel.
+    init(_ strike: HalfSteer.Strike, shocks: [Shock], comets: [Comet], holds: Bool) {
+        self = []
+        let both = [strike.u, strike.was]
+        if both.allSatisfy({ $0.snare.x == 0 && $0.snare.y == 0 && $0.snare.z <= 0 }) {
+            insert(.snare)
+        }
+        if both.allSatisfy({ $0.hat.z <= 0 }) { insert(.hat) }
+        if shocks.allSatisfy({ $0.shape.z <= 0 || $0.shape.w > 0 }) { insert(.shocks) }
+        // One past its flight still swirls.
+        if (comets + strike.comets).allSatisfy({ $0 == .none }) { insert(.comets) }
+        if both.allSatisfy({ $0.release.x <= 0 && $0.release.z <= 0 }) { insert(.release) }
+        if !holds { insert(.held) }
+    }
+
+    /// The kernels, each compiled the first time a strike has its set. `compile` as `KernelsOnAsk`
+    /// takes it.
+    static func kernels(
+        waits: Bool = false, _ compile: @escaping KernelsOnAsk<StrikeIdle>.Compile
+    ) -> KernelsOnAsk<StrikeIdle> {
+        KernelsOnAsk(waits: waits, compile: compile) { idle, error in
+            logger.error(
+                """
+                the strike without \(idle.rawValue, privacy: .public) didn't compile, so the whole \
+                one runs: \(error, privacy: .public)
+                """)
+        }
+    }
+}
+
 extension FlockRenderer {
     private static let noComets = [Comet](repeating: .none, count: FlockEvents.cometCount)
 
@@ -207,7 +286,9 @@ extension FlockRenderer {
                 encoder.setBytes(
                     $0.baseAddress!, length: $0.count, index: HitStrike.cometsWasIndex)
             }
-            encodePass(.strikeParticles, encoder, threads: HalfSteer.partThreads(strike.u))
+            guard let pipeline = strikeKernel(strike, steering) else { continue }
+            encoder.setComputePipelineState(pipeline)
+            dispatch(encoder, pipeline, threads: HalfSteer.partThreads(strike.u))
             let passes = passesAfterSteer(strike.u)
             if !passes.isDisjoint(with: .sudden) {
                 encodeList(encoder, strike.u)
@@ -216,5 +297,17 @@ extension FlockRenderer {
             }
         }
         Self.bind(steering, encoder)
+    }
+
+    /// The kernel without the code of the hits idle in `strike`, the whole one until it is compiled
+    /// or if it failed. Its compile waits for the steer's.
+    private func strikeKernel(_ strike: HalfSteer.Strike, _ steering: FlockUniforms)
+        -> MTLComputePipelineState?
+    {
+        let whole = pipelines.optional[.strikeParticles]
+        guard !halfSteer.strikesWhole, pipelines.steers.isSettled else { return whole }
+        let idle = StrikeIdle(
+            strike, shocks: shocks, comets: comets, holds: localTime.runs(steering, direction))
+        return pipelines.strikes.pipeline(idle) ?? whole
     }
 }
