@@ -225,8 +225,20 @@ import simd
     /// Tracer fire shows a packed body none of which is fast enough to be hot, and leaves the loose
     /// particles dark.
     @Test func tracerFireLightsThePackedParticles() throws {
+        let (packed, loose) = try packedAndLoose(.tracer)
+        #expect(packed > 4 * loose, "\(packed), \(loose)")
+    }
+
+    /// Embers show a packed body too slow to be hot, and leave the loose particles dark.
+    @Test func embersLightThePackedParticles() throws {
+        let (packed, loose) = try packedAndLoose(.ember)
+        #expect(packed > 4 * loose, "\(packed), \(loose)")
+    }
+
+    /// The median light of a slow flock's packed particles and of its loose ones in `palette`.
+    private func packedAndLoose(_ palette: Palette) throws -> (packed: Float, loose: Float) {
         let renderer = try Self.renderer(frames: 60) {
-            $0.tuning[.palette] = Double(Palette.allCases.firstIndex(of: .tracer)!)
+            self.palette(palette)($0)
             $0.tuning[.heat] = 0
         }
         let settle = try #require(renderer.lastStep).steer.z
@@ -238,7 +250,7 @@ import simd
         }
         #expect(packed.count > 500 && loose.count > 500, "\(packed.count), \(loose.count)")
         func usual(_ lights: [Float]) -> Float { lights.sorted()[lights.count / 2] }
-        #expect(usual(packed) > 4 * usual(loose), "\(usual(packed)), \(usual(loose))")
+        return (usual(packed), usual(loose))
     }
 
     /// A layer's accent keeps the palette's brightness: on the dark tracer palette no accented

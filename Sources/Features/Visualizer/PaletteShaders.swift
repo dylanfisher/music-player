@@ -3,6 +3,9 @@ enum PaletteShaders {
     /// The light of a packed particle in tracer fire, as a share of its hue, so a dense body is
     /// seen while none of it is fast enough to be hot.
     static let packedFire: Float = 0.8
+    /// The same in embers, of a packed particle at rest and of one at the flock's pace: the light
+    /// keeps going by speed, or a body packed all through is one flat color.
+    static let packedEmber = SIMD2<Float>(0.25, 0.6)
 
     /// After `hueColor`.
     static let source = """
@@ -11,10 +14,16 @@ enum PaletteShaders {
             return \(packedFire) * smoothstep(0.0, 0.6, crowd);
         }
 
+        // The embers', by its speed as well.
+        static float packedEmber(float crowd, float rate) {
+            return mix(\(packedEmber.x), \(packedEmber.y), smoothstep(0.1, 1.0, rate))
+                * smoothstep(0.0, 0.6, crowd);
+        }
+
         // A particle's color in palette `index` (`Palette`'s order past the director): the
         // orbs' hues; black and white with a few in one saturated hue; tracer fire, dark with
-        // the packed glowing and the fast hot; two hues by crowding; embers by speed; a hue by the
-        // way it heads; mono with the melody's hue.
+        // the packed glowing and the fast hot; two hues by crowding; embers by speed, the
+        // packed glowing red to orange; a hue by the way it heads; mono with the melody's hue.
         // `rate` is its speed over the top speed, unclamped, since the soft limits and the
         // hits let most of the flock past the top.
         static float3 ownColor(uint index, float3 orbHue, float rate, float crowd,
@@ -38,7 +47,9 @@ enum PaletteShaders {
                 float t = saturate((rate - 0.9) / 1.1);
                 t = t * t * 3.0;
                 float3 ramp = saturate(float3(0.35 + t, t - 1.0, t - 2.0));
-                return ramp * ramp;
+                // The slowest packed dark red, the brisk orange.
+                float3 glow = float3(1.0, mix(0.08, 0.3, smoothstep(0.1, 1.0, rate)), 0.03);
+                return max(ramp * ramp, packedEmber(crowd, rate) * glow);
             }
             case 6:
                 // Mono's, the few in the melody's hue.
@@ -98,7 +109,9 @@ enum PaletteShaders {
                 return mix(schemeRun(smoothstep(0.2, 1.0, crowd), u), rare, isRare);
             case 4: {
                 float t = saturate((rate - 0.7) / 1.1);
-                float3 ember = mix(0.6 * u.scheme[3].rgb, dominant, smoothstep(0.0, 0.45, t));
+                // Half the glow: the deep tone has light of its own, and all of it hid the shading.
+                float lit = max(smoothstep(0.0, 0.45, t), 0.5 * packedEmber(crowd, rate));
+                float3 ember = mix(0.6 * u.scheme[3].rgb, dominant, lit);
                 return mix(ember, 1.3 * mix(u.scheme[1].rgb, rare, isRare),
                            smoothstep(0.5, 1.0, t));
             }

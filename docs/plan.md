@@ -3022,6 +3022,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
        its speed freed, while a side is empty: 14% of the light to 25% at 5 s in the worst of four
        runs. Left: a dense body still keeps to its side. Some plays opened nearly black: it was the
        tracer palette, dark but for its fast particles, whose packed ones now glow (ADR 0248).
+       So do the embers', the one other palette too dark, on the slow forms.
     16. Built, 2026-12-25 (ADR 0586): after a kick, each part takes the hit's pushes alone between
        its turns, where the whole steer ran twice as often, and the swimmers read the orbs and
        their shapes from textures. At 2M and 120 Hz, mean / p95: hard 4.4 / 6.3 to 4.0 / 4.6,

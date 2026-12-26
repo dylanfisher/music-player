@@ -369,6 +369,10 @@ to 2.3, and the tracer palette's heat reaches particles up to 0.6 slower by thei
 both wandering. Since 2026-12-26 the tracer palette's packed particles glow in its hue and only
 the loose are dark: a form that holds its particles slow has none fast enough to be hot, and a
 play that opened on one stayed nearly black, 0.0005 to 0.004 of mean light for a minute.
+The embers' packed particles glow too, dark red to orange by themselves and in the main color under
+a scheme: on columns and rings their own ramp had a third of the hues' light. Their glow is weaker
+and goes by speed: at the tracers' 0.8 a body packed all through was one flat color. Of the ten
+palettes on five formations no other was too dark.
 
 **A calm look keeps changing.** A calm track's look holds at most Calm Look's Longest Hold
 (75 s, wandering from 53 to 106), then one axis changes, the formation one time in three,
