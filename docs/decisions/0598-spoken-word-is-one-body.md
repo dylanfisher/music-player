@@ -30,7 +30,8 @@ calm, slow ones, for the cast too. A look holds 80 s.
 depth of its own in a tall, soft body, so there is no skin and the look's own flow runs on inside it.
 Words send slow swellings up it, which are lit, a phrase stretches and leans it, and a pause stands it
 up, still, dimmer and a fifth tighter. After some pauses, about once a minute, it takes another height, girth and bow, over 9 s.
-4% of the particles take no part.
+4% of the particles take no part. The camera stands back for it, and it
+shrinks to as little as half to fit the frame.
 
 ## Alternatives considered
 

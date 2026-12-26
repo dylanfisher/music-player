@@ -236,6 +236,8 @@ package struct SpokenWord: Equatable, Sendable {
     /// and how far they give way.
     static let parting: [Tune] = [.formationPull, .orbAttraction]
     static let partingCut: Float = 0.5
+    /// How far the camera stands back for the whole of the body (`CameraFloor.fill`).
+    static let wider: Float = 0.6
     /// How much more the level must rise for an entrance.
     static let steadier: Float = 0.6
 
@@ -319,6 +321,11 @@ extension Director {
         direction.lowOnset = (direction.lowOnset ?? onset) * left
         direction.voice.w *= left
         direction.body.apart *= left
+        // Framed whole: no nearer than the body asks, and a little wider.
+        direction.body.nearer *= left
+        direction.body.hardness *= left
+        direction.body.aim *= left
+        direction.body.wider = max(direction.body.wider, SpokenWord.wider * spoken.share)
         direction.spoken = spoken.frame
     }
 }

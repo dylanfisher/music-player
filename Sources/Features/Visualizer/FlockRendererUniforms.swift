@@ -520,7 +520,7 @@ extension FlockRenderer {
         Self.encodeVoice(
             &uniforms, direction, lever: base.float(.voiceFigure),
             lit: leadPartView.middle.map { ($0, leadPartView.half) })
-        SpokenBodyShaders.encode(&uniforms, direction?.spoken)
+        SpokenBodyShaders.encode(&uniforms, direction?.spoken, seenBy: pose)
         Self.encodeStrands(&uniforms, direction)
         encodeWorldLane(&uniforms)
         BodyGrowthShaders.encode(

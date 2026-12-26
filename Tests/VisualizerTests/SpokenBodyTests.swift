@@ -24,7 +24,7 @@ import simd
                 try autoreleasepool {
                     var u = renderer.makeUniforms(
                         .untapped, dt: 1 / 60, headroom: 1, width: 64, height: 64)
-                    SpokenBodyShaders.encode(&u, frame)
+                    SpokenBodyShaders.encode(&u, frame, seenBy: nil)
                     if amount == 0 { #expect(u.spoken == (.zero, .zero)) }
                     let commands = try #require(renderer.makeCommandBuffer())
                     renderer.encodeStep(&u, on: commands)

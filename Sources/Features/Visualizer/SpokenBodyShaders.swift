@@ -1,4 +1,5 @@
 import Choreography
+import Foundation
 
 /// The one body the flock is while someone speaks (ADR 0598, `SpokenWord`), read from
 /// `FlockUniforms.spoken`: a force in the steer pass (rule 17). Each particle has a depth of its own
@@ -77,10 +78,24 @@ enum SpokenBodyShaders {
 
         """
 
-    /// `frame` in the uniforms, its lengths in the world's.
-    static func encode(_ uniforms: inout FlockUniforms, _ frame: SpokenWord.Frame?) {
+    /// How much of half the frame's height the body may stand, and the least of its own size that
+    /// makes it.
+    static let fits: Float = 0.8
+    static let leastSize: Float = 0.5
+
+    /// `frame` in the uniforms, its lengths in the world's, shrunk toward what `pose`'s camera sees
+    /// whole when it looks at the body's middle.
+    static func encode(
+        _ uniforms: inout FlockUniforms, _ frame: SpokenWord.Frame?, seenBy pose: CameraRig.Pose?
+    ) {
         guard let frame, frame.amount > 0 else { return }
-        let sphere = FlockRenderer.sphereRadius
+        var sphere = FlockRenderer.sphereRadius
+        if let pose {
+            // Its near side is seen the largest.
+            let away = max(pose.camera.distance - frame.radius * sphere, 0)
+            let seen = away * tan(pose.fieldOfView / 2)
+            sphere *= min(max(fits * seen / (frame.height * sphere), leastSize), 1)
+        }
         uniforms.spoken = (
             SIMD4(frame.height * sphere, frame.radius * sphere, frame.bow * sphere, frame.run),
             SIMD4(frame.lean.x * sphere, frame.lean.y * sphere, frame.stir, frame.amount)
