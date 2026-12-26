@@ -317,15 +317,15 @@ final class FlockPipelines: @unchecked Sendable {
                 done(.success(compiled[kernel]!))
             }
             let libraries = (library, rebuiltLibrary)
-            leanSteers = FlockLeanSteers(waits: true) { kernel, idle, done in
-                let from = kernel.variant == .rebuilt ? libraries.1! : libraries.0
+            leanSteers = FlockLeanSteers(waits: true) { lean, done in
+                let from = lean.kernel.variant == .rebuilt ? libraries.1! : libraries.0
                 done(
                     Result {
                         try device.makeComputePipelineState(
                             descriptor: Self.steerDescriptor(
                                 from.makeFunction(
                                     name: Self.steerName,
-                                    constantValues: Self.steerConstants(kernel, idle: idle)),
+                                    constantValues: lean.constants),
                                 device), options: [], reflection: nil)
                     })
             }
@@ -407,6 +407,10 @@ final class FlockPipelines: @unchecked Sendable {
     /// The first of `SteerIdle.groups`' constants, `steerNotes`, and the rest after it.
     static let steerIdleIndex = 6
     static let steerPackedIndex = steerIdleIndex + SteerIdle.groups.count
+    /// `ShapePair`'s two kinds, `steerPairLow` and `steerPairHigh`.
+    static let steerPairIndex = steerPackedIndex + 1
+    /// The constants that hold a shape's kind; the rest are on or off.
+    static let steerKindIndices = [steerFieldKindIndex, steerPairIndex, steerPairIndex + 1]
 
     /// The shaders' compile options, with the HDR accents' code in (99t6) or without it.
     static func compileOptions(accents: Bool) -> MTLCompileOptions {
@@ -448,7 +452,7 @@ final class FlockPipelines: @unchecked Sendable {
     static func steerValues(_ code: [Int: UInt32]) -> MTLFunctionConstantValues {
         let values = MTLFunctionConstantValues()
         for (index, value) in code {
-            if index == steerFieldKindIndex {
+            if steerKindIndices.contains(index) {
                 var kind = value
                 values.setConstantValue(&kind, type: .uint, index: index)
             } else {
@@ -479,15 +483,24 @@ final class FlockPipelines: @unchecked Sendable {
         return descriptor
     }
 
-    /// The function constants of `kernel`'s variant, without the code of `idle`.
-    static func steerConstants(_ kernel: SteerKernel, idle: SteerIdle = [])
-        -> MTLFunctionConstantValues
-    {
-        steerValues(steerCode(kernel, idle: idle))
+    /// The function constants of `kernel`'s variant, without the code of `idle`, and with `pair`
+    /// without that of every shape but its two.
+    static func steerConstants(
+        _ kernel: SteerKernel, idle: SteerIdle = [], pair: ShapePair? = nil
+    ) -> MTLFunctionConstantValues {
+        steerValues(steerCode(kernel, idle: idle, pair: pair))
     }
 
     /// The same, by index.
-    static func steerCode(_ kernel: SteerKernel, idle: SteerIdle = []) -> [Int: UInt32] {
+    static func steerCode(
+        _ kernel: SteerKernel, idle: SteerIdle = [], pair: ShapePair? = nil
+    ) -> [Int: UInt32] {
+        var code = steerCode(whole: kernel, idle: idle)
+        if let pair { (code[steerPairIndex], code[steerPairIndex + 1]) = (pair.low, pair.high) }
+        return code
+    }
+
+    private static func steerCode(whole kernel: SteerKernel, idle: SteerIdle) -> [Int: UInt32] {
         if let form = kernel.pinned {
             let music = kernel.variant == .music
             return steerCode(
@@ -525,7 +538,7 @@ final class FlockPipelines: @unchecked Sendable {
             ?? steers.pipeline(SteerKernel(kernel.variant, mingle: kernel.mingle))
     }
 
-    private static func kernel(for u: FlockUniforms) -> SteerKernel {
+    static func kernel(for u: FlockUniforms) -> SteerKernel {
         SteerKernel.kernel(
             kinds: u.shapeKinds, weights: SIMD2(u.shapeWeights.x, u.shapeWeights.y),
             field: u.organicA.x > 0, mingle: u.mingle.y > 0)
@@ -545,7 +558,10 @@ final class FlockPipelines: @unchecked Sendable {
         if isPacked { idle.insert(.packed) }
         guard !idle.isEmpty else { return (whole, false) }
         let kernel = Self.kernel(for: u)
-        if let lean = leanSteers.pipeline(kernel, idle) ?? leanSteers.closest(kernel, idle) {
+        let pair = ShapePair(u, in: kernel)
+        if let lean = leanSteers.pipeline(kernel, idle, pair: pair)
+            ?? leanSteers.closest(kernel, idle, pair: pair)
+        {
             return (lean, isPacked)
         }
         // Over the list with all its code, rather than over the whole flock.

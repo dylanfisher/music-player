@@ -567,8 +567,7 @@ enum FlockOneBodyShaders {
         // leaves `hold` as it is.
         static ShapeHold oneBodyAround(float3 p, float3 v, ShapeHold hold,
                                        constant FlockUniforms &u) {
-            if (!steerMusic || (steerOneField && steerFieldKind != 9u && steerFieldKind != 10u)
-                || u.oneBody.x <= 0.0) return hold;
+            if (!steerMusic || !steerTerrain || u.oneBody.x <= 0.0) return hold;
             float weight = 0.0;
             for (uint slot = 0; slot < 2; slot++) {
                 uint kind = uint((slot == 0 ? u.shapeKinds.x : u.shapeKinds.z) + 0.5);

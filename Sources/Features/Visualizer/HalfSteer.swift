@@ -99,7 +99,7 @@ struct HalfSteer {
     private var rests: Bool { unstruck >= Self.restSteps }
     private var isHit: Bool { sinceHit < Self.hitSeconds }
     /// Whether the strikes still give a hit between the turns.
-    private var isStruck: Bool { sinceHit < Self.strikeSeconds }
+    var isStruck: Bool { sinceHit < Self.strikeSeconds }
 
     /// How many parts the flock steps in at a step of `seconds`: 1 is whole.
     func parts(particles: Float, seconds: Float) -> Int {

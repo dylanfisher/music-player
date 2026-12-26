@@ -35,7 +35,7 @@ struct List: Decodable {
     }
     var libraries: [Library]
     var kernels: [String: [String]]
-    var steerKindIndex: Int
+    var steerKindIndices: [Int]
     var steers: [Steer]
     var draws: [Draw]
     var pixelFormat: UInt
@@ -157,7 +157,7 @@ func build(from start: Int, lanes: Int, round: Int, tag: String) throws {
         case .steer(let steer):
             let values = MTLFunctionConstantValues()
             for (index, value) in steer.constants {
-                if index == list.steerKindIndex {
+                if list.steerKindIndices.contains(index) {
                     var kind = value
                     values.setConstantValue(&kind, type: .uint, index: index)
                 } else {

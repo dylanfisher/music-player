@@ -54,6 +54,35 @@ import Testing
         return drawn
     }
 
+    /// The slow trails' accumulator is made half a second into a window, before any trail asks for
+    /// it, and the first trail draws into that one (ADR 0623): made on that frame, it held it up.
+    @Test func theTrailsHaveTheirRoomBeforeTheFirst() throws {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 20_000)
+        try #require(renderer.rasterizes)
+        renderer.tuning[.director] = 0
+        renderer.ambience = Ambience.Frame()
+        let target = try renderer.makeTarget(width: 480, height: 270)
+        func draw(_ frames: Int) throws {
+            let commands = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<frames {
+                renderer.encodeFrame(
+                    into: target, features: FlockRendererTests.loud, dt: 1.0 / 60, headroom: 1,
+                    on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        try draw(29)
+        #expect(renderer.slowTrailsRaster == nil)
+        try draw(1)
+        let room = try #require(renderer.slowTrailsRaster)
+        renderer.ambience.trail = 1
+        renderer.ambience.trailShare = 0.5
+        try draw(2)
+        #expect(renderer.slowTrailsRaster === room && !renderer.slowTrailsClear)
+    }
+
     /// The slow trails are drawn for no more of the flock than the tracers, and for all the
     /// ambience asks with every particle a tracer. Mutation: the ambience's share alone draws
     /// 40% of the flock's trails at a tracers' share of 1%.

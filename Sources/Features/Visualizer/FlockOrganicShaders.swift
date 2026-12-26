@@ -452,7 +452,7 @@ enum FlockOrganicShaders {
                                    thread float &girth) {
             float4 P = u.shapeParams;
             girth = 1.0;
-            if (steerOneField) kind = steerFieldKind;
+            kind = steerKind(kind);
             if (kind == 1u) {
                 // `organicE.w` strands, continuous: strand k at a turn of k over the count, so
                 // a new one is born on the first and drifts off as the count grows. Each its
@@ -631,7 +631,7 @@ enum FlockOrganicShaders {
                 force = -k * off - n * dot(v, n) * 2.0 * sqrt(k);
             }
             // Carried along the guide, each way on its own stretches, and swirled round it.
-            uint form = steerOneField ? steerFieldKind : kind;
+            uint form = steerKind(kind);
             float way = organicWave(x * 0.7, D.y, 13.0) > 0.0 ? 1.0 : -1.0;
             float carry = R * organicCarry * u.organicD.x * way;
             float along = dot(v, tangent);

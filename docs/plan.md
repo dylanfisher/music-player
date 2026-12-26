@@ -3107,6 +3107,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
        where each was read by identity all over memory. A strike leaves out the swimmers and the breath's
        lumps, and the steer the palettes' own colors under a whole scheme. Beethoven's op. 74 at 4M 8.67
        to 7.82 ms, Caspa 8.39 to 7.78, Daft Punk 7.00 to 6.33.
+    33. Built, 2026-12-26 (ADR 0623): the steer knows the two shapes in its slots and holds their code
+       alone, a particle's side in a mingle is worked out once, and a slice's sort waits for a hit's
+       strikes to end. The slow trails' buffer is made before the first trail. The p95 of
+       Beethoven's op. 74 at 4M 8.00 to 6.81 ms, Daft Punk 7.28 to 6.33, Caspa 7.18 to 7.04, and Caspa's
+       longest frame 16.6 to 8.65. These are of frames alone on the GPU, unlike those of 30 to 32.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

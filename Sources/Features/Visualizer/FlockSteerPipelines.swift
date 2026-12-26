@@ -124,7 +124,7 @@ final class FlockSteerPipelines: @unchecked Sendable {
     /// library of their own, once for all of them.
     static func compiler(device: MTLDevice, library: MTLLibrary, source: String) -> Compile {
         let compile = leanCompiler(device: device, library: library, source: source)
-        return { kernel, done in compile(kernel, [], done) }
+        return { kernel, done in compile(LeanSteer(kernel: kernel, idle: []), done) }
     }
 
     /// `compiler(device:library:source:)` for a kernel without the code of its idle features
@@ -141,17 +141,17 @@ final class FlockSteerPipelines: @unchecked Sendable {
                         ?? .failure(error ?? VisualizerError(description: "no rebuilt library")))
             }
         }
-        return { kernel, idle, done in
-            guard kernel.variant != .rebuilt else {
+        return { lean, done in
+            guard lean.kernel.variant != .rebuilt else {
                 rebuilt.use { made in
                     switch made {
-                    case .success(let library): compile(kernel, idle, from: library, device, done)
+                    case .success(let library): compile(lean, from: library, device, done)
                     case .failure(let error): done(.failure(error))
                     }
                 }
                 return
             }
-            compile(kernel, idle, from: library, device, done)
+            compile(lean, from: library, device, done)
         }
     }
 
@@ -205,16 +205,13 @@ final class FlockSteerPipelines: @unchecked Sendable {
     /// A failure already reported with another kernel's, of a library they share.
     private struct ReportedWithAnother: Error {}
 
-    /// Compiles `kernel` without the code of `idle` from `library` through Metal's asynchronous
-    /// calls.
+    /// Compiles `lean` from `library` through Metal's asynchronous calls.
     private static func compile(
-        _ kernel: SteerKernel, _ idle: SteerIdle, from library: UncheckedLibrary,
-        _ device: MTLDevice,
+        _ lean: LeanSteer, from library: UncheckedLibrary, _ device: MTLDevice,
         _ done: @escaping Done
     ) {
         library.library.makeFunction(
-            name: FlockPipelines.steerName,
-            constantValues: FlockPipelines.steerConstants(kernel, idle: idle)
+            name: FlockPipelines.steerName, constantValues: lean.constants
         ) { function, error in
             guard let function else {
                 done(.failure(error ?? VisualizerError(description: "no steer function")))

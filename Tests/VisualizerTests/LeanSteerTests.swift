@@ -41,6 +41,31 @@ import Testing
         }
     }
 
+    /// While two shapes mingle in patches, whichever slot holds which, the kernel with their two
+    /// kinds' code alone steps as the one with every shape's: a rebuilt form beside a shape of the
+    /// music's, two fields, a field beside the fountain, two shapes of places, and one shape alone.
+    @Test(
+        arguments: [
+            (ShapeKind.waveTerrain, ShapeKind.mirror), (.torus, .nova), (.fountain, .galaxy),
+            (.helix, .landscape), (.torus, .none),
+        ], [false, true])
+    func aMinglesTwoShapesStepAsAll(_ kinds: (ShapeKind, ShapeKind), swapped: Bool) throws {
+        let (one, other) = swapped ? (kinds.1, kinds.0) : kinds
+        try Self.expectLeanAsWhole(.sphere, frames: 60) {
+            $0.steerUniforms = { u in
+                u.shapeKinds = SIMD4(Float(one.rawValue), 0, Float(other.rawValue), 0)
+                (u.shapeWeights.x, u.shapeWeights.y) =
+                    (one == .none ? 0 : 0.6, other == .none ? 0 : 0.4)
+                let new = other == .none ? one : other
+                u.mingle = SIMD4(0.5, 1, 0.3, Float(new.rawValue * 16))
+                u.mingleShapes = SIMD4(1, 1, 0.2, 0.12)
+                u.minglePatch = (SIMD4(1, 1.2, 0.5, 0.5), SIMD4(3.1, 7.4, 1.9, 0))
+                let kernel = FlockPipelines.kernel(for: u)
+                #expect(ShapePair(u, in: kernel) == ShapePair(kinds.0, kinds.1))
+            }
+        }
+    }
+
     /// Steps two flocks `frames` steps on the whole kernels, one of them its last on the lean one.
     static func expectLeanAsWhole(
         _ formation: Formation, frames: Int, configure: (FlockRenderer) -> Void
@@ -284,7 +309,7 @@ import Testing
         let built = try FlockPipelines.forDevice(FlockRenderer.systemDevice()).steerPipeline
         let (asked, reports) = (Asked(), Asked())
         let lean = FlockLeanSteers(
-            compile: { _, _, done in asked.add(done) }, report: { _ in reports.add { _ in } })
+            compile: { _, done in asked.add(done) }, report: { _ in reports.add { _ in } })
         for _ in 0..<3 {
             #expect(lean.pipeline(SteerKernel(.plain), .rare) == nil)
             #expect(lean.pipeline(SteerKernel(.plain), .notes) == nil)

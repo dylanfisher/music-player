@@ -50,6 +50,17 @@ enum FlockFormationShaders {
         // audio-reactive kernel, the landscape alone: its code alone, the same way.
         constant uint steerFieldKind [[function_constant(4)]];
         constant bool steerOneField = is_function_constant_defined(steerFieldKind);
+        // The kinds the two slots hold, in either order (`ShapePair`), the lower first, 0 for an
+        // empty slot: their code alone.
+        constant uint steerPairLow [[function_constant(\(FlockPipelines.steerPairIndex))]];
+        constant uint steerPairHigh [[function_constant(\(FlockPipelines.steerPairIndex + 1))]];
+        constant bool steerPair = is_function_constant_defined(steerPairLow);
+        // Whether `kind`'s code is in the kernel at all.
+        constant bool steerFountain = steerOneField ? steerFieldKind == 13u
+            : !steerPair || steerPairLow == 13u || steerPairHigh == 13u;
+        constant bool steerTerrain = steerOneField ? steerFieldKind == 9u || steerFieldKind == 10u
+            : !steerPair || steerPairLow == 9u || steerPairHigh == 9u || steerPairLow == 10u
+                || steerPairHigh == 10u;
         // With a mingle's code (ADR 0281), picked only while a mingle runs: without it none of
         // the mingle's branches is compiled, and each kernel is as it was before the mingle,
         // where a branch that never ran still moved a compiler's rounding of the rest.
@@ -64,6 +75,20 @@ enum FlockFormationShaders {
         constant bool steerFilaments [[function_constant(13)]];
         // Runs over the body's particles alone, by `PackedFlock`'s list.
         constant bool steerPacked [[function_constant(\(FlockPipelines.steerPackedIndex))]];
+
+        // The kind a slot holds, `held` in the uniforms, as one the compiler knows.
+        static uint steerSlot(float held) {
+            uint kind = uint(held + 0.5);
+            if (!steerPair) return kind;
+            return kind == steerPairLow ? steerPairLow : steerPairHigh;
+        }
+
+        // The kind of a shape that is up, which no empty slot's is.
+        static uint steerKind(uint kind) {
+            if (steerOneField) return steerFieldKind;
+            if (!steerPair) return kind;
+            return steerPairLow != 0u && kind == steerPairLow ? steerPairLow : steerPairHigh;
+        }
 
         // How much of the fade a particle's own switch from one shape to the other takes.
         constant float shapeWipeEdge = 0.15;
@@ -159,12 +184,11 @@ enum FlockFormationShaders {
             float shape;
         };
 
-        // 1 everywhere but in a mingle; its pulls give a little at the blend's middle.
-        static MingleOwn mingleOwn(uint id, float3 p, float crowd,
-                                   constant FlockUniforms &u) {
+        // 1 everywhere but in a mingle, by the particle's `side`; its pulls give a little at the
+        // blend's middle.
+        static MingleOwn mingleOwn(float side, constant FlockUniforms &u) {
             MingleOwn own = {float4(1.0), float4(1.0), 1.0};
             if (!mingling(u)) return own;
-            float side = mingleSide(id, p, crowd, u);
             float loose = 1.0 - u.mingleShapes.z;
             own.forces = mix(u.mingleFrom, u.mingleTo, side);
             own.form = mix(u.formFrom, u.formTo, side) * loose;
@@ -176,14 +200,12 @@ enum FlockFormationShaders {
         // second's, 0 to 1. The wipe runs toward the shape of the larger code, whichever slot
         // holds it: the stronger shape is always first, so the slots swap halfway through a
         // fade.
-        static float shapeSecond(float4 h, uint id, float3 p, float crowd,
-                                 constant FlockUniforms &u) {
+        static float shapeSecond(float4 h, float side, constant FlockUniforms &u) {
             float2 weights = u.shapeWeights.xy;
             bool secondLater = u.shapeKinds.z * 16.0 + u.shapeKinds.w
                 > u.shapeKinds.x * 16.0 + u.shapeKinds.y;
-            // A mingle (ADR 0281) gives each particle the new look's shape by its side.
+            // A mingle (ADR 0281) gives each particle the new look's shape by its `side`.
             if (mingling(u) && u.mingle.w >= 0.0) {
-                float side = mingleSide(id, p, crowd, u);
                 if (abs(u.shapeKinds.z * 16.0 + u.shapeKinds.w - u.mingle.w) < 0.5) return side;
                 if (abs(u.shapeKinds.x * 16.0 + u.shapeKinds.y - u.mingle.w) < 0.5)
                     return 1.0 - side;
@@ -206,7 +228,7 @@ enum FlockFormationShaders {
                                  thread float3 &normal, thread float &top) {
             if (!steerPlaces) return float3(0.0);
             // Constant, so the shapes of places' code below is compiled out too.
-            if (steerOneField) kind = steerFieldKind;
+            kind = steerKind(kind);
             if (kind >= 8u) {
                 if (!steerMusic) return float3(0.0);
                 return shapeMusicDelta(kind, variant, p, v, h, a, b, c, u, normal, top);
@@ -342,7 +364,7 @@ enum FlockFormationShaders {
         // own moment as the weights trade, mostly by its place along the shape's own parameter
         // and a little by its own number, so one shape wipes away while the other wipes in,
         // where two springs would hold it at their mean, a blob between the two.
-        static ShapeHold shapeHold(float3 p, float3 v, uint id, float crowd,
+        static ShapeHold shapeHold(float3 p, float3 v, uint id, float side,
                                    constant FlockUniforms &u) {
             ShapeHold hold = {float3(0.0), 0.0, 1.0, float3(0.0), 0.0, 0.0, 1.0};
             if (!steerShapes) return hold;
@@ -350,8 +372,8 @@ enum FlockFormationShaders {
             if (weights.x == 0.0 && weights.y == 0.0) return hold;
             bool held = organicHeld(id, u);
             bool fields = steerField && u.organicA.x > 0.0
-                && (organicHasField(uint(u.shapeKinds.x + 0.5))
-                    || organicHasField(uint(u.shapeKinds.z + 0.5)));
+                && (organicHasField(steerSlot(u.shapeKinds.x))
+                    || organicHasField(steerSlot(u.shapeKinds.z)));
             // A terrain's free particles feel it as one body with them (ADR 0282), and the
             // fountain's jets move every particle (ADR 0283). In the fountain's own kernel they
             // go on, holding nothing, to the one call at the end: a second copy of the jets'
@@ -365,7 +387,7 @@ enum FlockFormationShaders {
             float3 c = cross(a, b);
             float4 h = shapeNumbers(id);
             float total = weights.x + weights.y;
-            float second = shapeSecond(h, id, p, crowd, u);
+            float second = shapeSecond(h, side, u);
             // One call site for both slots, in a loop kept rolled, so the shapes' code is
             // inlined once; the second slot's normal takes over past halfway. A field form
             // (ADR 0276) moves every particle by its slot's share and never falls back to its
@@ -384,12 +406,12 @@ enum FlockFormationShaders {
             for (uint slot = 0; slot < 2; slot++) {
                 float share = slot == 0 ? 1.0 - second : second;
                 if (mingling(u)) {
-                    float free = u.mingle.w == -1.0 ? mingleSide(id, p, crowd, u) : 0.0;
+                    float free = u.mingle.w == -1.0 ? side : 0.0;
                     share = weights[slot] > 0.0 ? share * (1.0 - free) : 0.0;
                 }
                 if (share <= 0.0) continue;
                 float2 kind = slot == 0 ? u.shapeKinds.xy : u.shapeKinds.zw;
-                uint shape = uint(kind.x + 0.5);
+                uint shape = steerKind(uint(kind.x + 0.5));
                 bool leads = slot == 0 || second >= 0.5;
                 if (steerField && u.organicA.x > 0.0 && organicHasField(shape)) {
                     // All of it by the particle's share, so the wipe hands the particle over

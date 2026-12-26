@@ -112,6 +112,7 @@ extension FlockRenderer {
         uniforms.trail.w = lit && !slowTrailsClear || draws ? 1 : 0
         guard uniforms.trail.w > 0, let scene else {
             slowTrailsClear = true
+            makeTrailRoom(uniforms)
             return
         }
         if canRaster(uniforms) {
@@ -146,6 +147,17 @@ extension FlockRenderer {
                 trailing: trailing)
         }
     }
+
+    /// Makes the trails' accumulator before a song asks for it, once the scene has kept its size
+    /// for `trailRoomFrames`: made on a trail's first frame, 60 MB at 3456 by 2234, it took that
+    /// frame from 6 to 16 ms on an M1 Max (ADR 0623).
+    private func makeTrailRoom(_ uniforms: FlockUniforms) {
+        sinceScene = min(sinceScene + 1, Self.trailRoomFrames + 1)
+        guard sinceScene == Self.trailRoomFrames, let scene, canRaster(uniforms) else { return }
+        if let trailRaster, Self.fits(trailRaster, scene) { return }
+        trailRaster = zeroed(Self.trailLength(width: scene.width, height: scene.height))
+    }
+    private static let trailRoomFrames = 30
 
     /// The slow trails drawn by the rasterizer into their own accumulator, which the last
     /// pass fades by `uniforms.fadeKeep` (ADR 0251, ADR 0258). False when the GPU couldn't make

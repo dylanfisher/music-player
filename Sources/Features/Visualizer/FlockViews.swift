@@ -120,6 +120,7 @@ extension FlockRenderer {
         swap(&trailRaster, &targets.trailRaster)
         swap(&slowTrailsClear, &targets.slowTrailsClear)
         swap(&sinceTrail, &targets.sinceTrail)
+        swap(&sinceScene, &targets.sinceScene)
         swap(&drewAccents, &targets.drewAccents)
         lineTiles?.exchange(&targets.lines)
         trailTiles?.exchange(&targets.trails)
@@ -135,6 +136,7 @@ final class ViewTargets {
     fileprivate var trailRaster: MTLBuffer?
     fileprivate var slowTrailsClear = true
     fileprivate var sinceTrail = Float.infinity
+    fileprivate var sinceScene = 0
     fileprivate var drewAccents = false
     fileprivate var lines = LineTiles.Sized()
     fileprivate var trails = LineTiles.Sized()

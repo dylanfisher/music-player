@@ -67,7 +67,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     static let sudden: AfterSteer = [.rifts, .detonation, .slam, .collision, .snap]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
-    static let constantsIndex = FlockPipelines.steerPackedIndex + 1
+    static let constantsIndex = FlockPipelines.steerPairIndex + 2
     static let name = "afterSteerParticles"
 
     /// How many passes are in the set.

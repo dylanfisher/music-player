@@ -436,10 +436,10 @@ extension FlockRenderer {
             && particleCount >= halfSteer.least
     }
 
-    /// Ranks the next slice every so many steps, for the next one to move.
+    /// Ranks the next slice when its turn comes (`SliceTurns`), for the next step to move.
     func encodeSliceRanks(on commands: MTLCommandBuffer) {
-        let steps = sortEvery / ParticleSort.slices
-        guard sinceSort % steps == steps - 1 else { return }
+        let every = sortEvery / ParticleSort.slices
+        guard sliceTurns.takes(every: every, strikes: halfSteer.isStruck) else { return }
         pass(ParticleSort.rankPass, commands) { commands in
             sorter.encodeSliceRanks(
                 (positions, velocities, previous, lights), drawn: particleCount, on: commands)

@@ -39,7 +39,7 @@ struct ShaderList {
         /// The first library's kernels are all built; another's only where `kernels` names them.
         var libraries: [Library]
         var kernels: [String: [String]]
-        var steerKindIndex: Int
+        var steerKindIndices: [Int]
         var steers: [Steer]
         var draws: [Draw]
         var pixelFormat: UInt
@@ -98,8 +98,8 @@ struct ShaderList {
                 "grid": ["lightGrid", "reducedImage"],
                 "clip": ["clipSDR", "clipHLG"],
             ],
-            steerKindIndex: FlockPipelines.steerFieldKindIndex,
-            steers: Self.afterSteers("flock") + Self.afterSteers("wide")
+            steerKindIndices: FlockPipelines.steerKindIndices,
+            steers: Self.afterSteers("flock") + Self.afterSteers("wide") + Self.pairs()
                 + Self.strikes("flock") + Self.strikes("wide")
                 + [
                     List.Steer(
@@ -135,6 +135,24 @@ struct ShaderList {
             List.Steer(
                 name: "\(library) after the steer \(passes.rawValue)", function: AfterSteer.name,
                 library: library, lean: true, constants: passes.code)
+        }
+    }
+
+    /// A mingle's kernels for the two shapes up (ADR 0623), one of each variant that takes a pair.
+    static func pairs() -> [List.Steer] {
+        let up: [(SteerKernel.Variant, ShapeKind, ShapeKind)] = [
+            (.shapes, .torus, .galaxy), (.music, .fountain, .landscape),
+            (.field, .torus, .galaxy), (.musicField, .fountain, .nova),
+            (.fieldOnly, .torus, .nova), (.rebuilt, .waveTerrain, .mirror),
+        ]
+        return up.map { variant, one, other in
+            let pair = ShapePair(one, other)
+            return List.Steer(
+                name: "\(variant) mingle of \(one) and \(other)",
+                function: FlockPipelines.steerName,
+                library: variant == .rebuilt ? "rebuilt" : "flock", lean: true,
+                constants: FlockPipelines.steerCode(
+                    SteerKernel(variant, mingle: true), idle: [.packed, .seldom], pair: pair))
         }
     }
 

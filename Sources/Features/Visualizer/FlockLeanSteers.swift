@@ -88,6 +88,41 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     }
 }
 
+/// The kinds a frame's two shape slots hold, in either order, for a kernel without the code of
+/// any other: a change from one shape to another swaps the slots halfway through.
+struct ShapePair: Hashable, Sendable {
+    var (low, high): (UInt32, UInt32)
+
+    /// `u`'s, nil where `kernel` has no shapes' code, or one kind's alone already.
+    init?(_ u: FlockUniforms, in kernel: SteerKernel) {
+        switch kernel.variant {
+        case .plain, .helix, .sphere, .knot, .landscape: return nil
+        case .shapes, .music, .field, .musicField, .fieldOnly, .rebuilt: break
+        }
+        guard kernel.pinned == nil else { return nil }
+        self.init(UInt32(u.shapeKinds.x + 0.5), UInt32(u.shapeKinds.z + 0.5))
+    }
+
+    init(_ one: ShapeKind, _ other: ShapeKind) {
+        self.init(UInt32(one.rawValue), UInt32(other.rawValue))
+    }
+
+    private init(_ one: UInt32, _ other: UInt32) {
+        (low, high) = (min(one, other), max(one, other))
+    }
+}
+
+/// A steer kernel without the code of `idle`, nor of any shape but `pair`'s.
+struct LeanSteer: Hashable, Sendable {
+    var kernel: SteerKernel
+    var idle: SteerIdle
+    var pair: ShapePair?
+
+    var constants: MTLFunctionConstantValues {
+        FlockPipelines.steerConstants(kernel, idle: idle, pair: pair)
+    }
+}
+
 extension SteerIdle {
     /// The constants of the groups whose code is in helpers that other kernels share: those set
     /// none, and have all of it.
@@ -264,15 +299,9 @@ extension KernelsOnAsk {
 struct FlockLeanSteers: Sendable {
     /// Starts the compile of a kernel without the code of the groups, calling `Done` when it
     /// ends: at once, or later on any thread.
-    typealias Compile =
-        @Sendable (SteerKernel, SteerIdle, @escaping FlockSteerPipelines.Done) -> Void
+    typealias Compile = @Sendable (LeanSteer, @escaping FlockSteerPipelines.Done) -> Void
 
-    private struct Key: Hashable {
-        var kernel: SteerKernel
-        var idle: SteerIdle
-    }
-
-    private let kernels: KernelsOnAsk<Key>
+    private let kernels: KernelsOnAsk<LeanSteer>
 
     /// `report` hears a kernel that didn't compile.
     init(
@@ -280,7 +309,7 @@ struct FlockLeanSteers: Sendable {
         report: @escaping @Sendable (String) -> Void = { logger.error("\($0, privacy: .public)") }
     ) {
         kernels = KernelsOnAsk(
-            waits: waits, compile: { compile($0.kernel, $0.idle, $1) },
+            waits: waits, compile: compile,
             report: { key, error in
                 report(
                     "the steer kernel \(key.kernel) without \(key.idle) didn't compile, so its "
@@ -288,17 +317,22 @@ struct FlockLeanSteers: Sendable {
             })
     }
 
-    /// `kernel` without the code of `idle`, or nil while it compiles, which the first call
-    /// starts, or if it didn't.
-    func pipeline(_ kernel: SteerKernel, _ idle: SteerIdle) -> MTLComputePipelineState? {
-        kernels.pipeline(Key(kernel: kernel, idle: idle))
+    /// `kernel` without the code of `idle`, and of every shape but `pair`'s, or nil while it
+    /// compiles, which the first call starts, or if it didn't.
+    func pipeline(
+        _ kernel: SteerKernel, _ idle: SteerIdle, pair: ShapePair? = nil
+    ) -> MTLComputePipelineState? {
+        kernels.pipeline(LeanSteer(kernel: kernel, idle: idle, pair: pair))
     }
 
     /// While that compiles, the built one without the code of the most of `idle`'s groups, over the
-    /// same particles, or nil if there is none.
-    func closest(_ kernel: SteerKernel, _ idle: SteerIdle) -> MTLComputePipelineState? {
+    /// same particles and with the shapes of `pair`, or nil if there is none.
+    func closest(
+        _ kernel: SteerKernel, _ idle: SteerIdle, pair: ShapePair? = nil
+    ) -> MTLComputePipelineState? {
         kernels.closest { key in
             key.kernel == kernel && idle.isSuperset(of: key.idle)
+                && (key.pair == nil || key.pair == pair)
                 && key.idle.contains(.packed) == idle.contains(.packed)
                 ? key.idle.rawValue.nonzeroBitCount : nil
         }

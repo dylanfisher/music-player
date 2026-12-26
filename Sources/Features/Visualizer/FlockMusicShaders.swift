@@ -96,7 +96,7 @@ enum FlockMusicShaders {
         static float3 shapeMusicDelta(uint kind, float variant, float3 p, float3 v, float4 h,
                                       float3 a, float3 b, float3 c, constant FlockUniforms &u,
                                       thread float3 &normal, thread float &top) {
-            if (steerOneField) kind = steerFieldKind;
+            kind = steerKind(kind);
             float R = u.shapeWeights.z;
             // The pull `shapeHold` multiplies a delta by is the shapes' weight times the
             // formation pull: a flow's delta is over the pull alone, so it keeps its rate.
@@ -282,15 +282,15 @@ enum FlockMusicShaders {
         // number, spreads the start across the fade in, so drops appear in the cloud a few at
         // a time and not as a sheet in one frame (rule 4); a fade out stops them the same way.
         // The fountain's jets (ADR 0283) carry their particles round without a jump.
-        static bool shapeWrap(thread float3 &p, thread float3 &v, uint id,
+        static bool shapeWrap(thread float3 &p, thread float3 &v, uint id, float side,
                               constant FlockUniforms &u) {
-            if (!steerMusic || (steerOneField && steerFieldKind != 13u)) return false;
-            bool first = uint(u.shapeKinds.x + 0.5) == 13u;
-            bool second = uint(u.shapeKinds.z + 0.5) == 13u;
+            if (!steerMusic || !steerFountain) return false;
+            bool first = steerSlot(u.shapeKinds.x) == 13u;
+            bool second = steerSlot(u.shapeKinds.z) == 13u;
             if (!first && !second) return false;
             if (u.shapeLook.w < 0.1 + 0.8 * random01(id * 7u + 203u)) return false;
             float4 h = shapeNumbers(id);
-            float onSecond = shapeSecond(h, id, p, 1.0, u);
+            float onSecond = shapeSecond(h, side, u);
             if (!(onSecond < 0.5 ? first : second)) return false;
             float variant = onSecond >= 0.5 ? u.shapeKinds.w : u.shapeKinds.y;
             if (variant >= 0.5) return false;

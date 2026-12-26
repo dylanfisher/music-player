@@ -98,6 +98,7 @@ final class FlockRenderer {
     /// Sorts a big flock all at once too, for the tests and the perf lane to hold the two apart.
     var sortsWhole = false
     var sinceSort = 0
+    var sliceTurns = SliceTurns()
     /// The density grid's shift in cells (`FlockUniforms.gridShift`); a redraw keeps it.
     private(set) var gridShift = SIMD4<Float>.zero
     /// Set when the count drawn changed while sorted, to put the drawn ones first again.
@@ -231,6 +232,8 @@ final class FlockRenderer {
     /// frame at 60 frames a second on 1080 rows (ADR 0251).
     static let trailReach: Float = 60.0 / 1080
     var slowTrailsClear = true
+    /// The frames without a trail since the scene took its size, for `makeTrailRoom`.
+    var sinceScene = 0
     var sinceTrail = Float.infinity
     let trailPass = MTLRenderPassDescriptor()
     /// Seconds simulated, which move the flow field.
@@ -987,6 +990,7 @@ final class FlockRenderer {
         descriptor.storageMode = .private
         descriptor.usage = [.renderTarget, .shaderRead]
         scene = device.makeTexture(descriptor: descriptor)
+        sinceScene = 0
         return scene
     }
 }

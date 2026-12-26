@@ -329,10 +329,13 @@ struct FormVariety {
             float2 t = float2(dot(yz, turn), dot(yz, float2(-turn.y, turn.x)));
             float2 scale = float2(1.0, shape.x > 1.5 && shape.x < 2.5 ? 1.0 / shape.y : 1.0);
             float2 q = abs(t * scale) / max(r, 1e-4);
-            float2 q7 = pow(q, float2(7.0));
-            float n = pow(dot(q7, q), 0.125);
+            // Without `pow`, a logarithm and a power each.
+            float2 q3 = q * q * q;
+            float2 q7 = q3 * q3 * q;
+            float n = sqrt(sqrt(sqrt(dot(q7, q))));
+            float n3 = n * n * n;
             float rho = r * n;
-            float2 g = sign(t) * scale * q7 / max(pow(n, 7.0), 1e-6);
+            float2 g = sign(t) * scale * q7 / max(n3 * n3 * n, 1e-6);
             float2 back = g.x * turn + g.y * float2(-turn.y, turn.x);
             return float3(rho, back / max(length(back), 1e-6));
         }

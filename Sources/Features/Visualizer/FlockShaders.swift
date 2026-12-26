@@ -640,7 +640,9 @@ enum FlockShaders {
             // a thin shape can't hold the density the flock settles at. A firm lattice or firm
             // columns (ADR 0291) give up both by their firmness: held to a line, the flock's
             // pull toward its density gathered it into beads.
-            ShapeHold hold = canvasHeld(p, v, identity, density / settle, u);
+            // Its side in a mingle, worked out once: the patches' noise is dear.
+            float side = mingling(u) ? mingleSide(identity, p, density / settle, u) : 0.0;
+            ShapeHold hold = canvasHeld(p, v, identity, side, u);
             float pull = (crowding > 0.0 ? u.steer.y
                                          : u.flock.x * (1.0 - hold.bound * u.shapeLook.x))
                 * (1.0 - u.formFirm.w);
@@ -724,7 +726,7 @@ enum FlockShaders {
             // flow, attraction and formations' and shape's pulls. Each term is scaled where the
             // sum takes it, only in the kernels with the mingle's code: the others keep the
             // expressions they had before it.
-            MingleOwn own = mingleOwn(identity, p, density / settle, u);
+            MingleOwn own = mingleOwn(side, u);
             float3 flow = flowPull(flowing, w, u);
             steered += mingling(u) ? own.forces.z * flow : flow;
             // The planets' pull gives way where a cell is already past its settling density, so
@@ -888,7 +890,7 @@ enum FlockShaders {
                 * (kicked.w - u.thrownPull.w), u.snare.w * swept.w + swelled, stored.w, u);
             p += v * (dt - u.dense.z);
             // A stream that re-entered moves its last position too, so nothing draws the jump.
-            if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, stored.w);
+            if (hold.bound > 0.0 && shapeWrap(p, v, identity, side, u)) previous[id] = float4(p, stored.w);
             if (strand.y <= 0.0 && !puffHolds(identity, u)) stopAtTheGuard(p, v, u);
             positions[id] = float4(p, stored.w);
             velocities[id] = float4(v, density);
