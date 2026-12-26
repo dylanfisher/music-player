@@ -3321,14 +3321,15 @@ particles, before the strikes of ADR 0591). They go ahead of what is next:
   0.24, and mirror pulls little, so nothing dense is left. The grid at 119 s didn't come back
   (2026-12-26, one run). **Built** (2026-12-26), unjudged: two palettes mix past no gray, at the panel's
   saturation or more, with most of the white left out (`paletteMix`, `palettesMixing`), as far as Color Schemes holds.
-  **Left**: mingles that keep one dense form. Three trials (2026-12-26), none of which showed on that
+  **Dropped**: mingles that keep one dense form. Three trials (2026-12-26), none of which showed on that
   strip, so all reverted: the dense places turning last out of a look that packs the flock tighter;
   a shape coming in from the rings pulling its own side whole (it pulls at the blend's share, since the
   rings' slot counts in `LookMingle.side`'s ratio); and that side giving up its separation whole. The
   mingle isn't what softens it: with `Direction.mingle` off the frames at 108 and 120 s are as soft.
   Nor is any of the cannon, the body's outline, the orbs, the hits or the larger world alone. Rings
-  held alone from 44 s are dense there. Untried: the mirror's old fold, which had given way to its
-  planes by a twentieth at 96 s, so most of its share still steered as an image.
+  held alone from 44 s are dense there. The mirror's old fold taken out
+  as soon as its planes hold changed nothing either. Two frames in twelve are soft and the rest dense, so
+  it is dropped.
 - **Windowlicker, 0:56.0.** "missed this little drop when the chrous/main hook comes in". At 51.7 s a
   voice and a pitched bass come in together while the drums thin and the level stays flat, so the map
   calls it a breakdown. The bass layer steps up by 0.13, where a layer's return needs 0.3. **To build**:
