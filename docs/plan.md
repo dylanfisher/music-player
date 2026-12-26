@@ -3064,6 +3064,30 @@ every landing, then leftovers by how much picture they buy, and the landing last
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
+25. **The room's lights, and a Visualizer area in Settings** (queued by the owner, 2026-12-25, who
+    tried the lights and said "this looks good"). A working trial is on branch `visualizer-lights`, in
+    the worktree `.claude/worktrees/visualizer-lights`: build on it there, and keep it until this
+    lands. Four commits on 511683620: `ScreenSample` reads points of the frame five times a second,
+    `ScreenColor` picks the one color the eye sees, `ScreenColorLead` sends it a second ahead while a
+    scheme comes in, and `LightsWebhook` posts it to Home Assistant every half second while a song
+    plays. Only `--visualizer-lights <url>` turns it on. To build:
+    - **Settings.** A new Visualizer area in the Settings window has the lights: on or off, and the
+      webhook's address. They replace the launch flag. Which lights follow stays Home Assistant's to
+      choose, in the integration's Configure.
+    - **The visualizer's other big settings**, in the same area. The owner: "big global things, not
+      individual parameters", so the levers stay in the tuning panel. To pick from, not decided: the
+      particle count, a frame rate limit, and which displays it opens on.
+    - **Two very different colors in quick turn.** The owner: "not add our own tween between colors if
+      2 colors in a short update are too different (sometimes the dominant color starts to toggle
+      quickly between two very different colors, and we need our own easing in home assistant.)" Read
+      as: when the color jumps far within a short time of the last, the usual 0.6 s fade isn't used, and
+      the integration's own easing keeps the lights from flipping back and forth. Not built. It goes in
+      `config/custom_components/visualizer_lights/sync.py` in `~/projects/home-assistant`, tested by
+      `tests/visualizer_lights/run`. Confirm the reading with the owner before building it. A deploy
+      there needs a Home Assistant restart, which the owner is asked for first.
+    - **Still open from the trial:** the evening light schedule takes the lights' color for a change by
+      hand and sets their overrides, so it should skip lights the visualizer has; the frame time of the
+      sample isn't measured; and there is no ADR.
 
 **The owner's snapshots, round 16** (2026-12-23 19:49 to 20:05, six notes, all marked reviewed, at
 c976e399e).
