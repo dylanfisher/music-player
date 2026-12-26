@@ -37,7 +37,8 @@ test waited for a kernel to compile in left out:
 
 Let go by a catch, the slowest tenth of the particles, the held ones, go 8% farther in the first three
 frames than in a flock moved whole, 5% in the next four, and the same by the sixteenth: a late step takes the
-share of a frame later. The middle and the fast ones stay within 1%, and so does a flock let go by a rest.
+share of a frame later. The middle and the fast ones stay within 1%, and so does a flock let go by a rest. As
+a freeze breaks, the slowest tenth go 9% farther in the seventh to sixteenth frames, and the rest within 3%.
 
 ## Consequences
 

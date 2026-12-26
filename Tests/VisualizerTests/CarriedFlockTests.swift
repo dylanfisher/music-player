@@ -83,15 +83,22 @@ import simd
         #expect(abs(light[1] / light[0] - 1) < 0.01, "\(light)")
     }
 
-    /// Fails if a flock let go by quiet music's rest or by a catch gets less far in the frames after,
-    /// moved half at a time (ADR 0624), than one moved whole, or goes otherwise while held. The half
-    /// left takes its late step by the share it has a frame later, so the held go up to 8% farther in
-    /// the first three frames.
-    @Test(arguments: [false, true]) func aHeldFlockLetsGoAsFast(caught: Bool) throws {
+    /// Fails if a flock let go by quiet music's rest, a catch or a freeze gets less far in the frames
+    /// after, moved half at a time (ADR 0624), than one moved whole, or goes otherwise while held. The half
+    /// left takes its late step by the share it has a frame later, so the held go up to 9% farther in
+    /// the first frames.
+    @Test(arguments: ["rest", "catch", "freeze"])
+    func aHeldFlockLetsGoAsFast(_ hold: String) throws {
         let made = try (0..<2).map { _ in try HalfSteerTests.flock() }
         let targets = try made.map { try $0.makeTarget(width: 640, height: 360) }
         made[0].carried.movesAll = true
-        for flock in made { flock.sortSteps = 0 }
+        for flock in made {
+            flock.sortSteps = 0
+            guard hold == "freeze" else { continue }
+            // The time its stillness takes to spread.
+            flock.directing = { FlockPerfLane.catches(&$0, seconds: 0.65, spreads: true) }
+            try HalfSteerTests.step(flock, 0..<60)
+        }
         // Held to the first of these frames and up to the second, then let go.
         let reads = [15, 23, 26, 30, 39]
         var places = [[[SIMD4<Float>]]](repeating: [], count: 2)
@@ -99,12 +106,14 @@ import simd
         for at in 0...39 {
             for index in 0..<2 {
                 made[index].directing = {
-                    guard caught else {
+                    if hold == "rest" {
                         ($0.resting.amount, $0.resting.least) = (at <= 23 ? 1 : 0, 0.1)
                         return
                     }
-                    let seconds = 0.7 + Float(max(at - 23, 0)) / 120
-                    FlockPerfLane.catches(&$0, seconds: seconds, spreads: false)
+                    // A catch is still whole at 0.7 s, and a freeze breaks from there on.
+                    let spreads = hold == "freeze"
+                    let seconds = at <= 23 && spreads ? 0.65 : 0.7 + Float(max(at - 23, 0)) / 120
+                    FlockPerfLane.catches(&$0, seconds: seconds, spreads: spreads)
                 }
                 _ = try Self.frame(made[index], at, into: targets[index])
             }
