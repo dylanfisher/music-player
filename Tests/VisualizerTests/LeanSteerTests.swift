@@ -29,6 +29,18 @@ import Testing
         try Self.expectLeanAsWhole(formation, frames: 120) { $0.steerUniforms = Self.busy }
     }
 
+    /// Under all of a track's scheme every palette colors the flock as the whole kernel does, the
+    /// orbs' hues and the melody's gray too, which keep their own.
+    @Test(arguments: 0...9) func aSchemesColorsAreTheSameLean(palette: Int) throws {
+        try Self.expectLeanAsWhole(.sphere, frames: 60) {
+            $0.steerUniforms = { u in
+                u.scheme.0.w = 1
+                (u.palette.x, u.palette.y, u.palette.z) = (3, Float(palette), 0.5)
+                #expect(SteerIdle(u).contains(.ownColors))
+            }
+        }
+    }
+
     /// Steps two flocks `frames` steps on the whole kernels, one of them its last on the lean one.
     static func expectLeanAsWhole(
         _ formation: Formation, frames: Int, configure: (FlockRenderer) -> Void
@@ -220,7 +232,7 @@ import Testing
         renderer.tuning[.director] = 0
         try OrganicShapeTests.step(renderer, frames: 1)
         var still = try #require(renderer.lastStep)
-        still.form = .zero
+        (still.form, still.scheme.0.w) = (.zero, 1)
         #expect(SteerIdle(still) == SteerIdle(SteerIdle.groups))
         let on: [(SteerIdle, (inout FlockUniforms) -> Void)] = [
             (.notes, { $0.notes.2.w = 1 }), (.seldom, { $0.voice.w = 1 }),
@@ -228,6 +240,7 @@ import Testing
             (.seldom, { $0.voiceShape.w = 1 }), (.seldom, { $0.spoken.1.w = 1 }),
             (.seldom, { $0.voiceLit.0.w = 1 }), (.filaments, { $0.fine.z = -1 }),
             (.seldom, { $0.draw.w = 1 }), (.rare, { $0.macro.x = 1 }),
+            (.ownColors, { $0.scheme.0.w = 0.99 }),
             (.rare, { $0.riftPunch.w = 1 }), (.rare, { $0.breath.z = -1 }),
             (.rare, { $0.breath.w = 1 }), (.builds, { $0.release.x = 1 }),
             (.builds, { $0.strands.6.w = 1 }), (.builds, { $0.strands.0.x = 1 }),

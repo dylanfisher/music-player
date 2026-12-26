@@ -9,10 +9,11 @@ import simd
 /// The color the particles hand on, on the GPU (ADR 0588).
 @Suite(.serialized, .largeStack) struct PigmentWiringTests {
     private static func played(
-        _ lever: Double, seconds: Int, merges: Bool = true
+        _ lever: Double, seconds: Int, merges: Bool = true, sorts: Bool = true
     ) throws -> FlockRenderer {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 65536)
         made.tuning[.inheritedColor] = lever
+        if !sorts { made.sortSteps = 0 }
         made.follow(
             track: VisualizedTrack(title: "Pigments", artist: "Test", genre: "Techno"), seed: 7)
         // One by one, a pass's last bit doesn't hang on which others run (ADR 0569).
@@ -39,9 +40,10 @@ import simd
         }
     }
 
-    /// Each particle's pigment by identity, -1 for none.
+    /// Each particle's pigment by identity, -1 for none; the flock is put back in that order.
     private static func pigments(_ made: FlockRenderer) throws -> [Int] {
-        let held = try #require(made.swarmGrid.pigments.held)
+        try made.restoreOrder()
+        let held = try #require(made.sorter.marks[.pigment])
         let read = try #require(
             made.device.makeBuffer(length: held.length, options: .storageModeShared))
         let commands = try #require(made.makeCommandBuffer())
@@ -73,7 +75,6 @@ import simd
             #expect(shares.allSatisfy { $0 < 0.8 }, "\(shares)")
         }
         #expect(most.allSatisfy { $0 > 0.02 }, "\(most)")
-        try made.restoreOrder()
         let places = try made.readPositions()
         var cells: [SIMD3<Int>: [Int]] = [:]
         for (index, place) in places.enumerated() {
@@ -94,19 +95,20 @@ import simd
     }
 
     /// Two runs of a seed give every particle the same pigment, though the sort lays a cell's
-    /// particles out another way each time.
+    /// particles out another way each time, and so does one that never sorts: each keeps its own
+    /// as the sort moves it (ADR 0622).
     @Test func aSeedGivesTheSamePigments() throws {
-        let runs = try (0..<2).map { _ in
-            try Self.pigments(Self.played(1, seconds: 6, merges: false))
+        let runs = try [true, true, false].map {
+            try Self.pigments(Self.played(1, seconds: 6, merges: false, sorts: $0))
         }
-        #expect(runs[0] == runs[1])
+        #expect(runs[0] == runs[1] && runs[0] == runs[2])
     }
 
     /// At 0 no pass runs and no buffer is made; at 1 the same flock moves the same, in other light.
     @Test func atZeroNothingRunsAndTheMotionIsTheSame() throws {
         let off = try Self.played(0, seconds: 3, merges: false)
         let on = try Self.played(1, seconds: 3, merges: false)
-        #expect(off.swarmGrid.pigments.held == nil && !PigmentField.runs(off.direction))
+        #expect(off.sorter.marks[.pigment] == nil && !PigmentField.runs(off.direction))
         #expect(!off.passesAfterSteer(try #require(off.lastStep)).contains(.pigment))
         #expect(on.passesAfterSteer(try #require(on.lastStep)).contains(.pigment))
         #expect(try off.readPositions() == on.readPositions())

@@ -356,9 +356,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterRings && !swimmer) at = ringsStep(at, identity, u);
             if (afterVariety && !swimmer) at = varietyStep(at, stored.w, identity, u, variety);
             if (afterLight) light = formationRelit(light, at.place, moving.w, u);
-            if (afterPigment) light = pigmented(light, pigments[identity], u, pigmentLanes);
+            if (afterPigment) light = pigmented(light, pigments[id], u, pigmentLanes);
             if (afterFlash) {
-                light = flashedLight(light, float4(at.place, stored.w), at.v, identity, u, held,
+                light = flashedLight(light, float4(at.place, stored.w), at.v, id, u, held,
                                      flashGrid);
             }
             if (afterHardForms && !swimmer && formSettles(identity)) {
@@ -425,7 +425,7 @@ extension FlockRenderer {
         if passes.contains(.flash) {
             Self.bind(whole, encoder)
             let stepped = swarmGrid.flash.encode(
-                encoder, whole, atlas: atlas, slots: slots,
+                encoder, whole, atlas: atlas, marks: sorter.marks,
                 overAtlas: { dispatchOverAtlas($0) })
             if !stepped { passes.remove(.flash) }
             Self.bind(steering, encoder)
@@ -434,7 +434,7 @@ extension FlockRenderer {
             Self.bind(whole, encoder)
             let flash = swarmGrid.flash
             let stepped = swarmGrid.pigments.encode(
-                encoder, whole, frame, orbs: orbs.orbs, slots: slots,
+                encoder, whole, frame, orbs: orbs.orbs, marks: sorter.marks,
                 flash: passes.contains(.flash) ? flash : nil,
                 asTheyLie: particleCount >= halfSteer.least && !halfSteer.isOff)
             if !stepped { passes.remove(.pigment) }

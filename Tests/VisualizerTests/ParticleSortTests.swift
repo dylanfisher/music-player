@@ -204,7 +204,8 @@ import Testing
 
     /// Every slice of a sorted flock sorted once more after it moved, with a last block that isn't
     /// whole and a quarter not drawn: each slice comes out in order of cell, holds the particles it
-    /// held, and each particle's place and lights went with it.
+    /// held, and each particle's place, lights and marks went with it, and the marks go back in order
+    /// with the rest.
     @Test func theSlicesAreEachLaidOutByCell() throws {
         let device = try FlockRenderer.systemDevice()
         let (count, drawn) = (100_003, 75_013)
@@ -258,8 +259,13 @@ import Testing
         // Each particle's light is its identity's.
         let lights = (0..<count).map { SIMD2(UInt32($0), UInt32($0)) }
         var made: ParticleSort.Particles?
+        let marks = try ParticleMarks.Kind.allCases.map { try #require(sort.marks.make($0)) }
         try run {
-            try copy(shared(Array(UInt32(0)..<UInt32(count))), sort.identities, on: $0)
+            let numbers = Array(UInt32(0)..<UInt32(count))
+            try copy(shared(numbers), sort.identities, on: $0)
+            // Each particle's flash is its number, and its pigment twice that.
+            try copy(shared(numbers), marks[0], on: $0)
+            try copy(shared(numbers.map { $0 * 2 }), marks[1], on: $0)
             made = sort.encodeSort(
                 (try shared(first), try shared(first), try shared(first), try shared(lights)),
                 drawn: drawn, previous: true, on: $0)
@@ -293,5 +299,13 @@ import Testing
         #expect(bits(try read(particles.velocities, as: SIMD4<Float>.self)) == bits(went))
         #expect(
             try read(particles.lights, as: SIMD2<UInt32>.self).map { Int($0.x) } == after)
+        func marked() throws -> [[Int]] {
+            try ParticleMarks.Kind.allCases.map {
+                try read(try #require(sort.marks[$0]), as: UInt32.self).map(Int.init)
+            }
+        }
+        #expect(try marked() == [after, after.map { $0 * 2 }])
+        try run { _ = sort.encodeRestore(particles, on: $0) }
+        #expect(try marked() == [Array(0..<count), (0..<count).map { $0 * 2 }])
     }
 }

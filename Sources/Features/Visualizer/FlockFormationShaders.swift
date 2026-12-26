@@ -63,7 +63,7 @@ enum FlockFormationShaders {
         constant bool steerSides [[function_constant(10)]];
         constant bool steerFilaments [[function_constant(13)]];
         // Runs over the body's particles alone, by `PackedFlock`'s list.
-        constant bool steerPacked [[function_constant(14)]];
+        constant bool steerPacked [[function_constant(\(FlockPipelines.steerPackedIndex))]];
 
         // How much of the fade a particle's own switch from one shape to the other takes.
         constant float shapeWipeEdge = 0.15;

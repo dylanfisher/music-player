@@ -3,7 +3,7 @@ import Metal
 import simd
 
 /// Color the particles hand on (`Pigments`, ADR 0588) on the GPU. Each keeps one of the scheme's
-/// four colors, by identity, 4 bytes a particle. On a step a sixteenth of the flock votes for its
+/// four colors, 4 bytes a particle (`ParticleMarks`). On a step a sixteenth of the flock votes for its
 /// color in its cell, then looks at the votes in a few places round it and may take the color most
 /// there have, so regions form with a border between them, which the flock's flow bends. A color
 /// under the scheme's share of it gains at its borders, so none takes the whole flock. A pass after
@@ -29,10 +29,8 @@ final class PigmentField {
 
     private let device: MTLDevice
     private var pipelines: FlockOptionalPipelines
-    /// Each particle's pigment, by identity, so a sort leaves it where it is. Made when the first
-    /// step runs and again for each flock made: its `slots` are the flock's it was made for.
-    private(set) var held: MTLBuffer?
-    private var heldSlots: MTLBuffer?
+    /// Each particle's pigment, of the flock's `ParticleMarks`, made when the first step runs.
+    private var held: MTLBuffer?
     /// Each cell's votes, four counts, then the whole flock's and the pigment being given; and the
     /// cells' again, for the looks round.
     private var votes: MTLBuffer?
@@ -60,14 +58,15 @@ final class PigmentField {
     static func runs(_ direction: Direction?) -> Bool { (direction?.pigments.amount ?? 0) > 0.001 }
 
     /// One step of the pigments on the steer's encoder, its buffers and the whole step's uniforms
-    /// `u` bound, for the flock whose sort has these `slots`: `flash` is what a hit or a note lights,
+    /// `u` bound, for the flock with these `marks`: `flash` is what a hit or a note lights,
     /// nil while none runs. With `asTheyLie` the turns go by where the particles lie. False, and
     /// nothing encoded, if the GPU couldn't.
     func encode(
         _ encoder: MTLComputeCommandEncoder, _ u: FlockUniforms, _ frame: Pigments.Frame,
-        orbs: [Orb], slots: MTLBuffer, flash: FlashField?, asTheyLie: Bool
+        orbs: [Orb], marks: ParticleMarks, flash: FlashField?, asTheyLie: Bool
     ) -> Bool {
-        guard hold(slots), let held, let votes, let cells,
+        held = marks.make(.pigment)
+        guard makeVotes(), let held, let votes, let cells,
             let vote = pipelines[.pigmentVote], let fill = pipelines[.pigmentCells],
             let turn = pipelines[.pigmentTurn], pipelines[.pigmentParticles] != nil
         else { return false }
@@ -126,20 +125,15 @@ final class PigmentField {
         }
     }
 
-    /// Makes the buffers for the flock with these `slots` if they are another's; false if the GPU
-    /// couldn't. New ones are zero: no pigment, and no votes.
-    private func hold(_ flock: MTLBuffer) -> Bool {
+    /// Makes the votes the first time, none; false if the GPU couldn't.
+    private func makeVotes() -> Bool {
         if votes == nil {
             let side = FlockRenderer.gridCells
             votes = device.makeBuffer(
                 length: side * side * side * 16 + 32, options: .storageModePrivate)
             cells = FlockRenderer.gridTexture(device)
         }
-        guard heldSlots !== flock else { return true }
-        guard let made = device.makeBuffer(length: flock.length, options: .storageModePrivate)
-        else { return false }
-        (held, heldSlots) = (made, flock)
-        return true
+        return votes != nil && cells != nil
     }
 
     static let source = """
@@ -154,7 +148,7 @@ final class PigmentField {
         // The least caught flash, of 65535, that gives a pigment.
         constant uint pigmentCaught = 9000u;
 
-        // A particle's pigment (`PigmentField`), by identity: the one it has in 2 bits, the one it
+        // A particle's pigment (`PigmentField`), by place: the one it has in 2 bits, the one it
         // had in 2, when it took it in 12, in ticks, and whether it has any in 1.
         static uint pigmentOf(uint held) { return held & 3u; }
         static float pigmentAge(uint held, float clock) {
@@ -200,7 +194,7 @@ final class PigmentField {
                                 uint index [[thread_position_in_grid]]) {
             uint id = index;
             uint had = 0u;
-            if (pigmentTurns(id, identities, u, lanes)) had = held[identities[id]];
+            if (pigmentTurns(id, identities, u, lanes)) had = held[id];
             uint4 vote = uint4(0u);
             if ((had >> 16 & 1u) != 0u) {
                 int cells = int(u.grid.x);
@@ -277,7 +271,7 @@ final class PigmentField {
             uint id = index;
             if (!pigmentTurns(id, identities, u, lanes)) return;
             uint identity = identities[id];
-            uint had = held[identity];
+            uint had = held[id];
             float clock = lanes[0].x;
             float3 p = positions[id].xyz;
             uint now = uint(clock) & 4095u;
@@ -287,7 +281,7 @@ final class PigmentField {
                 float a = sin(q.x + 1.7 * sin(q.y * 0.9 + 0.4)) + sin(q.z * 1.1 + 1.3 * sin(q.x));
                 float b = sin(q.y * 1.2 + 1.5 * sin(q.z + 2.1)) + sin(q.x * 0.8 - q.z + 1.0);
                 uint first = (a > 0.0 ? 1u : 0u) + (b > 0.0 ? 2u : 0u);
-                held[identity] = first | first << 2 | now << 4 | 1u << 16;
+                held[id] = first | first << 2 | now << 4 | 1u << 16;
                 return;
             }
             uint own = pigmentOf(had);
@@ -308,7 +302,7 @@ final class PigmentField {
                     float3 cell = float3(place % cells, place / cells % cells,
                                          place / (cells * cells));
                     center = canvasOut(((cell + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z, u);
-                    isLit = (flashes[identity] & 65535u) > pigmentCaught;
+                    isLit = (flashes[id] & 65535u) > pigmentCaught;
                 }
                 float3 off = p - center;
                 float3 q = off * (4.0 / lanes[2].w) + lanes[3].x * 1.7;
@@ -347,7 +341,7 @@ final class PigmentField {
                 }
             }
             if (next != own) settled = next | own << 2 | now << 4 | 1u << 16;
-            if (settled != had) held[identity] = settled;
+            if (settled != had) held[id] = settled;
         }
 
         static float3 pigmentColor(uint pigment, constant FlockUniforms &u) {

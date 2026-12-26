@@ -40,6 +40,7 @@ enum HitStrike {
         constant bool strikeComets [[function_constant(\(StrikeIdle.constantsIndex + 3))]];
         constant bool strikeRelease [[function_constant(\(StrikeIdle.constantsIndex + 4))]];
         constant bool strikeHeld [[function_constant(\(StrikeIdle.constantsIndex + 5))]];
+        constant bool strikeSwimmers [[function_constant(\(StrikeIdle.constantsIndex + 6))]];
 
         kernel void strikeParticles(const device float4 *positions [[buffer(0)]],
                                     device float4 *velocities [[buffer(1)]],
@@ -118,7 +119,7 @@ enum HitStrike {
             float struck = struckWas * u.hits.x;
             float speed = length(v);
             float2 breathed = pulseOut(p, u);
-            bool swimmer = swims(identity, u);
+            bool swimmer = strikeSwimmers && swims(identity, u);
             if (swimmer) {
                 // The shares of each hit a swimmer takes (`swimFelt`, `swimMusicOf`).
                 float c = u.swimFeel.x;
@@ -225,17 +226,23 @@ struct StrikeIdle: OptionSet, Hashable, Sendable {
     static let release = StrikeIdle(rawValue: 16)
     /// The flock's own time, which holds none of it back.
     static let held = StrikeIdle(rawValue: 32)
+    static let swimmers = StrikeIdle(rawValue: 64)
+    /// The breath's lumps (`pulseOut`), whose code goes by the steer's own constant.
+    static let lumps = StrikeIdle(rawValue: 128)
 
-    /// Every one, in the order of the kernel's constants from `strikeSnare`.
-    static let groups: [StrikeIdle] = [.snare, .hat, .shocks, .comets, .release, .held]
+    /// Every one, in the order of the kernel's constants from `strikeSnare`, but the lumps last.
+    static let groups: [StrikeIdle] = [
+        .snare, .hat, .shocks, .comets, .release, .held, .swimmers, .lumps,
+    ]
     static let constantsIndex = AfterSteer.constantsIndex + AfterSteer.passes.count + 1
 
     /// The kernel's constants, by index: 1 for a hit whose code is in it.
     var code: [Int: UInt32] {
         var code: [Int: UInt32] = [:]
-        for (index, group) in Self.groups.enumerated() {
+        for (index, group) in Self.groups.dropLast().enumerated() {
             code[Self.constantsIndex + index] = contains(group) ? 0 : 1
         }
+        code[SteerIdle.rareIndex] = contains(.lumps) ? 0 : 1
         return code
     }
 
@@ -255,6 +262,8 @@ struct StrikeIdle: OptionSet, Hashable, Sendable {
         if (comets + strike.comets).allSatisfy({ $0 == .none }) { insert(.comets) }
         if both.allSatisfy({ $0.release.x <= 0 && $0.release.z <= 0 }) { insert(.release) }
         if !holds { insert(.held) }
+        if both.allSatisfy({ $0.swim.x <= 0 }) { insert(.swimmers) }
+        if both.allSatisfy({ $0.breath.z == 0 && $0.breath.w == 0 }) { insert(.lumps) }
     }
 
     /// The kernels, each compiled the first time a strike has its set. `compile` as `KernelsOnAsk`

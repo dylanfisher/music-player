@@ -38,18 +38,22 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     /// The filaments, which a look without shapes has past `FlockRenderer.grainCount` particles.
     static let filaments = SteerIdle(rawValue: 128)
 
+    /// The palettes' own colors, idle where the track's scheme gives all of the color, within a
+    /// thousandth.
+    static let ownColors = SteerIdle(rawValue: 512)
+
     /// Not a group: the kernel runs over the body's particles alone, by `PackedFlock`'s list.
     static let packed = SteerIdle(rawValue: 256)
 
     /// Every group, in the order of the kernel's constants from `steerNotes`.
     static let groups: [SteerIdle] = [
-        .notes, .drums, .rare, .forms, .sides, .builds, .seldom, .filaments,
+        .notes, .drums, .rare, .forms, .sides, .builds, .seldom, .filaments, .ownColors,
     ]
 
     init(rawValue: UInt16) { self.rawValue = rawValue }
 
-    /// The groups idle in `u`, each by its own features alone, so a kernel has 255 lean ones at
-    /// most and 256 over `packed`, each compiled when a frame first asks; a song asks for 35 to 65
+    /// The groups idle in `u`, each by its own features alone, so a kernel has 511 lean ones at
+    /// most and 512 over `packed`, each compiled when a frame first asks; a song asks for 35 to 65
     /// in all. Some looks' own code the compiler rounds otherwise by a unit in the last place
     /// without a group's (ADR 0536).
     init(_ u: FlockUniforms) {
@@ -79,6 +83,7 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
             insert(.seldom)
         }
         if u.fine.z == 0 { insert(.filaments) }
+        if u.scheme.0.w >= 0.999 { insert(.ownColors) }
         if u.form == .zero { insert(.forms) }
     }
 }
@@ -86,16 +91,20 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
 extension SteerIdle {
     /// The constants of the groups whose code is in helpers that other kernels share: those set
     /// none, and have all of it.
+    static let rareIndex = 8
     static let shared = """
-        constant bool steerRarePicked [[function_constant(8)]];
+        constant bool steerRarePicked [[function_constant(\(rareIndex))]];
         constant bool steerBuildsPicked [[function_constant(11)]];
         constant bool steerSeldomPicked [[function_constant(12)]];
+        constant bool steerOwnColorsPicked [[function_constant(14)]];
         constant bool steerRare = is_function_constant_defined(steerRarePicked)
             ? steerRarePicked : true;
         constant bool steerBuilds = is_function_constant_defined(steerBuildsPicked)
             ? steerBuildsPicked : true;
         constant bool steerSeldom = is_function_constant_defined(steerSeldomPicked)
             ? steerSeldomPicked : true;
+        constant bool steerOwnColors = is_function_constant_defined(steerOwnColorsPicked)
+            ? steerOwnColorsPicked : true;
 
         """
 }

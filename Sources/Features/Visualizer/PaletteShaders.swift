@@ -20,6 +20,11 @@ enum PaletteShaders {
                 * smoothstep(0.0, 0.6, crowd);
         }
 
+        // Mono's, the few in the melody's hue.
+        static float3 melodyMono(float accent, constant FlockUniforms &u) {
+            return accent < u.stir.y ? hueColor(u.tracer.w, 1.0) * 12.0 : float3(0.4);
+        }
+
         // A particle's color in palette `index` (`Palette`'s order past the director): the
         // orbs' hues; black and white with a few in one saturated hue; tracer fire, dark with
         // the packed glowing and the fast hot; two hues by crowding; embers by speed, the
@@ -52,8 +57,7 @@ enum PaletteShaders {
                 return max(ramp * ramp, packedEmber(crowd, rate) * glow);
             }
             case 6:
-                // Mono's, the few in the melody's hue.
-                return accent < u.stir.y ? hueColor(u.tracer.w, 1.0) * 12.0 : float3(0.4);
+                return melodyMono(accent, u);
             case 7:
                 // Two hues opposite on the wheel, by the particle's own number.
                 return hueColor(accent < 0.5 ? hue : hue + 0.5, saturation);
@@ -145,8 +149,10 @@ enum PaletteShaders {
 
         static float3 paletteColor(uint index, float3 orbHue, float rate, float crowd,
                                    float3 velocity, float accent, constant FlockUniforms &u) {
-            float3 own = ownColor(index, orbHue, rate, crowd, velocity, accent, u);
-            if (u.scheme[0].w <= 0.0) return own;
+            // All of a scheme leaves of the palettes' own the two `schemeColor` hands back.
+            float3 own = steerOwnColors ? ownColor(index, orbHue, rate, crowd, velocity, accent, u)
+                : index == 6u ? melodyMono(accent, u) : orbHue;
+            if (steerOwnColors && u.scheme[0].w <= 0.0) return own;
             float3 schemed = schemeColor(index, own, rate, crowd, velocity, accent, u);
             // Every hue by the way it heads, but in the palettes dark or gray for all but a few.
             bool isDark = index == 1 || index == 2 || index == 4 || index == 6;
@@ -154,7 +160,7 @@ enum PaletteShaders {
                 schemed = mix(schemed, ownColor(5, orbHue, rate, crowd, velocity, accent, u),
                               u.scheme[9].x);
             }
-            return mix(own, schemed, u.scheme[0].w);
+            return steerOwnColors ? mix(own, schemed, u.scheme[0].w) : schemed;
         }
 
         // Warm near and cool far, `far` along the depth fade, or the scheme's two ends, each at the

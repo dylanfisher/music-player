@@ -46,11 +46,9 @@ final class FlashField {
     private var latest = 0
     /// Each cell's light, which the particles' pass samples.
     private(set) var grid: MTLTexture?
-    /// The flash each particle has caught, by identity, so a sort leaves it where it is: 4 bytes
-    /// a particle, 16 MB at 4M. Made when a flash first runs, and again for each flock made: its
-    /// `slots` are the flock's it was made for.
+    /// The flash each particle has caught, of the flock's `ParticleMarks`: 4 bytes a particle, 16 MB
+    /// at 4M, made when a flash first runs.
     private(set) var held: MTLBuffer?
-    private var heldSlots: MTLBuffer?
     /// The densest cell each of the last seeds found, as its rank and index, `seedStride` bytes
     /// apart, and the slot the seed now takes: a slot is cleared as its seed is encoded, when
     /// the GPU may not have lit the flash before it yet.
@@ -154,14 +152,15 @@ final class FlashField {
     }
 
     /// The field's step on the steer's encoder, its uniforms bound, over the density `atlas`,
-    /// for the flock whose sort has these `slots`, and binds what the particles' light reads.
+    /// for the flock with these `marks`, and binds what the particles' light reads.
     /// False, and nothing encoded, if the textures or the particles' flashes can't be made.
     func encode(
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, atlas: MTLTexture,
-        slots flock: MTLBuffer,
+        marks: ParticleMarks,
         overAtlas: (MTLComputeCommandEncoder) -> Void
     ) -> Bool {
-        guard let field = pipelines[.flashField], make(side: atlas.width), hold(flock)
+        held = marks.make(.flash)
+        guard let field = pipelines[.flashField], make(side: atlas.width), held != nil
         else { return false }
         let seedOffset = seedSlot * Self.seedStride
         if steering.flash.z > 0 {
@@ -187,16 +186,6 @@ final class FlashField {
     /// Binds the particles' flashes again after a pass that took their slot.
     func bindHeld(_ encoder: MTLComputeCommandEncoder) {
         encoder.setBuffer(held, offset: 0, index: Self.heldIndex)
-    }
-
-    /// Makes the particles' flashes for the flock with these `slots`, an identity each, if they
-    /// are another's: a new buffer is zero, no flash. False if the GPU couldn't.
-    private func hold(_ flock: MTLBuffer) -> Bool {
-        guard heldSlots !== flock else { return true }
-        guard let made = device.makeBuffer(length: flock.length, options: .storageModePrivate)
-        else { return false }
-        (held, heldSlots) = (made, flock)
-        return true
     }
 
     /// Makes the states and the grid the first time a flash runs; false if the GPU couldn't.
@@ -570,13 +559,12 @@ final class FlashField {
         // its way, so neither the cells nor the lines show. At the hit it is the brightest and
         // in the flash's own hue; along an arm it turns to the particle's own, less saturated and
         // dimmer. Its place and its hit's alpha stay as they were.
-        // `held` is by identity: the light in 16 bits, its turn to its own hue in 7, the flash's
+        // `held` is by place (`ParticleMarks`): the light in 16 bits, its turn to its own hue in 7, the flash's
         // hue in 8, whether it is a note's in 1; 0 for none.
-        __attribute__((noinline))
-        static half4 flashedLight(half4 drawn, float4 stored, float3 velocity, uint identity,
+        static half4 flashedLight(half4 drawn, float4 stored, float3 velocity, uint id,
                                   constant FlockUniforms &u, device uint *held,
                                   texture3d<float, access::sample> lit) {
-            uint had = held[identity];
+            uint had = held[id];
             uint has = (uint(u.flashOrigin.w) & 4u) != 0u ? 0u : had;
             uint own = hash(as_type<uint>(stored.w));
             float3 at = cellOf(stored.xyz, u);
@@ -589,7 +577,7 @@ final class FlashField {
             float4 cell = lit.sample(gridSampler, (at + 0.5) / u.grid.x);
             float given = cell.x + cell.z;
             if (has == 0u && given < 0.004) {
-                if (had != 0u) held[identity] = 0u;
+                if (had != 0u) held[id] = 0u;
                 return drawn;
             }
             float light = float(has & 65535u) * (1.0 / 65535.0);
@@ -615,7 +603,7 @@ final class FlashField {
             has = light < 0.003 ? 0u
                 : uint(rint(light * 65535.0)) | uint(rint(turned * 127.0)) << 16
                     | uint(rint(saturate(hue + 0.5) * 255.0)) << 23 | (noted ? 1u << 31 : 0u);
-            if (has != had) held[identity] = has;
+            if (has != had) held[id] = has;
             float glow = noted ? light : light * u.flash.x;
             if (glow < 0.003) return drawn;
             float3 color = float3(drawn.rgb);

@@ -527,9 +527,8 @@ enum FlockOneBodyShaders {
         // the steer, and only with the Formation Light over 0: in the steer kernel its code moved
         // the compiler's rounding of the sheets' light at 0. A struck particle's flash keeps its
         // light and takes the tone too.
-        __attribute__((noinline)) static half4 formationRelit(half4 light, float3 p,
-                                                              float density,
-                                                              constant FlockUniforms &u) {
+        static half4 formationRelit(half4 light, float3 p, float density,
+                                    constant FlockUniforms &u) {
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             float gray = formationGray(float(light.a), u) * formationLitShare(u);
             float3 lit = formationLit(float3(light.rgb), p, depth, density / u.steer.z, gray, u);

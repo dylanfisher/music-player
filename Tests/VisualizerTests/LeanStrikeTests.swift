@@ -15,10 +15,13 @@ import simd
         try HalfSteerTests.step(made, 0..<1)
         var still = try #require(made.lastStep)
         (still.snare, still.hat, still.release) = (.zero, .zero, .zero)
+        (still.swim.x, still.breath.z, still.breath.w) = (0, 0, 0)
         let changes: [(StrikeIdle, (inout FlockUniforms) -> Void)] = [
             (.snare, { $0.snare.x = -1 }), (.snare, { $0.snare.y = 0.1 }),
             (.snare, { $0.snare.z = 0.1 }), (.hat, { $0.hat.z = 0.1 }),
             (.release, { $0.release.x = 0.1 }), (.release, { $0.release.z = 0.1 }),
+            (.swimmers, { $0.swim.x = 0.1 }), (.lumps, { $0.breath.z = -0.1 }),
+            (.lumps, { $0.breath.w = 0.1 }),
         ]
         let noShocks = [Shock](repeating: .none, count: FlockEvents.shockCount)
         let noComets = [Comet](repeating: .none, count: FlockEvents.cometCount)
@@ -54,8 +57,8 @@ import simd
     /// the kernel and without the idle ones': alike to the rounding, but for the few particles
     /// where the flocks' own density grids part. Fails if the lean kernel gives the third of the
     /// flock it strikes another push or light than the whole one.
-    @Test(arguments: [StrikeIdle.groups.count - 1, 4]) func aLeanStrikeGivesTheSame(
-        _ most: Int
+    @Test(arguments: [false, true]) func aLeanStrikeGivesTheSame(
+        withAnotherHit: Bool
     ) async throws {
         try await FlockPipelines.accentsBuilt()
         let made = try (0..<2).map { _ in try HalfSteerTests.flock() }
@@ -68,7 +71,8 @@ import simd
             let idle = struck.map {
                 StrikeIdle($0, shocks: made[0].shocks, comets: made[0].comets, holds: false)
             }
-            if let first = idle.first, first.rawValue.nonzeroBitCount <= most + 1 { break }
+            let kickAlone: StrikeIdle = [.snare, .hat, .shocks, .comets, .release]
+            if let first = idle.first, !withAnotherHit || !first.isSuperset(of: kickAlone) { break }
             for flock in made { try HalfSteerTests.step(flock, frame..<(frame + 1)) }
             frame += 1
         }

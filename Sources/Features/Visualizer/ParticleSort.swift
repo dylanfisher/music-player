@@ -65,6 +65,9 @@ final class ParticleSort {
         let slots: MTLComputePipelineState
         let take: MTLComputePipelineState
         let put: MTLComputePipelineState
+        let markTake: MTLComputePipelineState
+        let markPut: MTLComputePipelineState
+        let markRestore: MTLComputePipelineState
 
         init(device: MTLDevice, library: MTLLibrary) throws {
             func pipeline(_ name: String) throws -> MTLComputePipelineState {
@@ -82,6 +85,9 @@ final class ParticleSort {
             slots = try pipeline("sortSlots")
             take = try pipeline("sortTake")
             put = try pipeline("sortPut")
+            markTake = try pipeline("markTake")
+            markPut = try pipeline("markPut")
+            markRestore = try pipeline("markRestore")
         }
     }
 
@@ -110,6 +116,8 @@ final class ParticleSort {
     /// encoder and the splat then gathers by.
     private let sources: MTLBuffer
     private let capacity: Int
+    /// What each particle keeps beside its motion, which every sort moves with it.
+    let marks: ParticleMarks
     /// Whether the particles are out of identity order.
     private(set) var sorted = false
     /// The count drawn that the ranks were made for, while they're the particles' as they lie.
@@ -133,6 +141,7 @@ final class ParticleSort {
     init(device: MTLDevice, pipelines: Pipelines, capacity: Int) throws {
         self.pipelines = pipelines
         self.capacity = capacity
+        marks = ParticleMarks(device: device, capacity: capacity)
         guard
             let counts = device.makeBuffer(
                 length: (Self.cells + 1 + Self.blocks) * MemoryLayout<UInt32>.size,
@@ -245,6 +254,10 @@ final class ParticleSort {
         encoder.setBuffer(lost, offset: 0, index: FiniteFlock.index)
         dispatch(encoder, pipelines.take, threads: slice.count)
         dispatch(encoder, pipelines.put, threads: slice.count)
+        marks.encode(
+            encoder, count: slice.count,
+            back: { [self] in dispatch(encoder, pipelines.markPut, threads: slice.count) },
+            move: { dispatch(encoder, pipelines.markTake, threads: slice.count) })
         encoder.endEncoding()
         self.slice = nil
         slotsStale = true
@@ -276,6 +289,9 @@ final class ParticleSort {
         }
         bind(encoder, particles, drawn: drawn, previous: previous)
         dispatch(encoder, pipelines.scatter)
+        encoder.setBuffer(sources, offset: 0, index: Self.sourcesIndex)
+        dispatch(encoder, pipelines.invert)
+        marks.encode(encoder, count: capacity) { dispatch(encoder, pipelines.markTake) }
         encoder.endEncoding()
         sorted = true
         (ranked, slice) = (nil, nil)
@@ -289,6 +305,7 @@ final class ParticleSort {
         guard let encoder = commands.makeComputeCommandEncoder() else { return nil }
         bind(encoder, particles, drawn: capacity, previous: true)
         dispatch(encoder, pipelines.restore)
+        marks.encode(encoder, count: capacity) { dispatch(encoder, pipelines.markRestore) }
         encoder.endEncoding()
         sorted = false
         (ranked, slice) = (nil, nil)
@@ -339,6 +356,7 @@ final class ParticleSort {
         encoder.setBuffer(sources, offset: 0, index: Self.sourcesIndex)
         Self.bindWhole(encoder)
         dispatch(encoder, pipelines.invert)
+        marks.encode(encoder, count: capacity) { dispatch(encoder, pipelines.markTake) }
     }
 
     /// The buffers the splat moved `particles` into, sorted, after `bindSplat` with
@@ -750,5 +768,5 @@ extension ParticleSort {
             slots[identity] = identity;
         }
 
-        """
+        """ + ParticleMarks.source
 }
