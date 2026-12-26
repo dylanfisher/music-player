@@ -22,9 +22,6 @@ final class LightsWebhook {
         let description: String
     }
 
-    /// The seconds the lights fade over, a little over the time from one post to the next.
-    private static let fadeSeconds = 0.6
-
     let address: LightsAddress
     private let endpoint: LightsAddress.Endpoint
     private let interfaces: @Sendable () throws -> [NetworkInterface]
@@ -61,13 +58,13 @@ final class LightsWebhook {
         }
     }
 
-    /// Posts `color`, unless the post before is still on its way.
-    func send(_ color: LightColor) {
+    /// Posts a color and its fade, unless the post before is still on its way.
+    func send(_ next: LightTurn.Send) {
         guard sending == nil else { return }
         sending = Task {
             var failure: String?
             do {
-                try await post(color)
+                try await post(next)
             } catch {
                 failure = "\(error)"
             }
@@ -79,14 +76,15 @@ final class LightsWebhook {
         }
     }
 
-    private func post(_ color: LightColor) async throws {
+    private func post(_ next: LightTurn.Send) async throws {
         let subnets = LocalSubnets(try interfaces())
         guard let interface = subnets.interface(forHost: endpoint.host) else {
             throw Unreachable(description: address.localProblem(on: subnets) ?? "no interface")
         }
         let url = try LocalURL(
             host: endpoint.host, port: endpoint.port, path: LightsAddress.path, on: interface)
-        let body = try JSONEncoder().encode(Message(colors: [color], transition: Self.fadeSeconds))
+        let body = try JSONEncoder().encode(
+            Message(colors: [next.color], transition: next.fadeSeconds))
         try await request(url, Array(body))
     }
 }

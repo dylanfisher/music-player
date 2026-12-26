@@ -90,6 +90,8 @@ import Testing
         for now in [2.0, 2.2, 2.5] { visualizer.lightRoom(color, playing: true, now: now) }
         visualizer.lightRoom(color, playing: false, now: 9)
         visualizer.lightRoom(nil, playing: true, now: 9)
+        // A far color waits until it has held.
+        visualizer.lightRoom(LightColor(SIMD3(0, 0, 1)), playing: true, now: 9)
         #expect(sent == 2)
         visualizer.options.lightsRoom = false
         #expect(!view.samplesScreen)

@@ -20,4 +20,9 @@ public struct LightColor: Equatable, Encodable, Sendable {
         guard sum > 1e-4 else { return nil }
         (x, y) = (sums.x / sum, sums.y / sum)
     }
+
+    /// How far apart two colors look, in CIE u′v′, where a step is about as visible in any hue.
+    func distance(to other: LightColor) -> Float { simd_distance(even, other.even) }
+
+    private var even: SIMD2<Float> { SIMD2(4 * x, 9 * y) / (12 * y - 2 * x + 3) }
 }

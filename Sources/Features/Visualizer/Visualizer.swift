@@ -14,6 +14,7 @@ public final class Visualizer {
     /// How often the room's lights are sent the color.
     static let lightSeconds = 0.5
     private var litAt = -Double.infinity
+    private var lightTurn = LightTurn()
 
     /// How many frames the snapshot's still steps first, so it shows the flock formed.
     static let snapshotSteps = 600
@@ -24,7 +25,7 @@ public final class Visualizer {
     private let marks: ListeningMarks?
     private let snapshots: VisualizerSnapshots?
     private let pausePlayback: () -> Void
-    private let light: (LightColor) -> Void
+    private let light: (LightTurn.Send) -> Void
     /// What Settings ▸ Visualizer says now, which an open window follows at once.
     public var options = VisualizerOptions() {
         didSet { if options != oldValue { applyOptions() } }
@@ -54,8 +55,8 @@ public final class Visualizer {
     /// presets as the player's config keeps them, and `saveTuning` writes them back (ADR 0248);
     /// `settings`, from `--visualizer-settings`, replaces them for this run and is never saved;
     /// `panelLayout` is how the tuning panel was left, collapsed or not and its sections open,
-    /// as the state file keeps it, and `savePanelLayout` writes it back; `light` takes the
-    /// color on screen every `lightSeconds` while a song plays and `options` light the room.
+    /// as the state file keeps it, and `savePanelLayout` writes it back; `light` takes what
+    /// the room's lights are to be sent, while a song plays and `options` light the room.
     public init(
         playedAudio: @escaping () -> (any PlayedAudio)?,
         track: @escaping () -> VisualizedTrack?, song: SongSource? = nil,
@@ -64,7 +65,7 @@ public final class Visualizer {
         saveTuning: @escaping (SavedTuning) throws -> Void,
         settings: VisualizerSettings?, panelLayout: TuningPanelLayout = TuningPanelLayout(),
         savePanelLayout: @escaping (TuningPanelLayout) -> Void = { _ in },
-        light: @escaping (LightColor) -> Void = { _ in }
+        light: @escaping (LightTurn.Send) -> Void = { _ in }
     ) {
         self.light = light
         self.panelLayout = panelLayout
@@ -197,13 +198,14 @@ public final class Visualizer {
         controller?.view?.frameRateLimit = options.frameRateLimit.framesPerSecond
     }
 
-    /// Sends the room's lights `color`, the one on screen, when their turn has come.
+    /// Has `lightTurn` send the room's lights `color`, the one on screen, or not, every
+    /// `lightSeconds`.
     func lightRoom(_ color: LightColor?, playing: Bool, now: Double) {
         guard options.lightsRoom, let color, playing, now - litAt >= Self.lightSeconds else {
             return
         }
         litAt = now
-        light(color)
+        if let send = lightTurn.take(color, at: now) { light(send) }
     }
 
     /// Shows the same picture on every display, or goes back to the window (ADR 0533).

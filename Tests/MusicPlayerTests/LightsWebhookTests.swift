@@ -24,7 +24,10 @@ private actor StandIn {
             LightsAddress(text), interfaces: { [network] },
             post: { await standIn.take($0, $1) })
     }
-    let color = try #require(LightColor(SIMD3(1, 0, 0)))
+    var turn = LightTurn()
+    let red = try #require(LightColor(SIMD3(1, 0, 0)))
+    let taken = turn.take(red, at: 0)
+    let color = try #require(taken)
     let home = try #require(webhook(LightsAddress.example))
     home.send(color)
     // The one before is still on its way, so this one isn't sent.
