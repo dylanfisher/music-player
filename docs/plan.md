@@ -3025,6 +3025,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
        Tried and dropped: 15 steps a second, one encoder for the grids
        and the steer. Left: hits that travel,
        rifts and held slams, which still shorten them; calm's 0.04.
+    19. Built, 2026-12-25 (ADR 0595): a line's tile entry in 8 bytes, not 16, and on a fast display the
+       crowd's balance every other step and a sort every 32. At 2M and 120 Hz, mean / p95: hard 0.12 /
+       0.19 ms less, calm 0.12 / 0.40, a burst 0.07 / 0.07, a sphere 0.26 / 0.41. Left: the slow
+       trails' planes in 16 bits, and the steer's own arithmetic.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

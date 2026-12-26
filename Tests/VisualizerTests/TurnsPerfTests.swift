@@ -27,8 +27,8 @@ import Testing
 /// and shows the noise; `whole` steps every particle's forces each frame, a large known cost;
 /// `overlap` lets a frame start before the one before has ended (ADR 0580); `columns` adds up every
 /// spot a column at a time (ADR 0582); `heavy` draws every 60th frame nine times over, to show that a
-/// miss is counted. A change under test adds its own in
-/// `change`.
+/// miss is counted; `sort8` sets `FlockRenderer.sortSteps` to 8. A change under test adds its own in
+/// `change`. The state `burst` fires a burst each second.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF_TURNS"] != nil),
     .serialized, .largeStack)
@@ -46,6 +46,8 @@ struct TurnsPerfTests {
         case "overlap": way.order = nil
         case "heavy": way.extra = 8
         case "columns": way.renderer.lineTiles?.longStreak = .infinity
+        case let name where name.hasPrefix("sort"):
+            way.renderer.sortSteps = try #require(Int(name.dropFirst(4)))
         case let name: Issue.record("no way \(name)")
         }
     }
@@ -74,6 +76,7 @@ struct TurnsPerfTests {
                 live: source(20 + Double(frame) / 120), mode: .live, smoothingSeconds: 0,
                 dt: 1 / 120)
             FlockPerfLane.excite(state, frame: frame, features: &features, on: renderer)
+            if state == "burst" && frame % 120 == 0 { renderer.fire(.burst) }
             frame += 1
             return features
         }

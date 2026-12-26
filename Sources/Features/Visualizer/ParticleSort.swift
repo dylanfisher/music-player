@@ -323,6 +323,13 @@ final class ParticleSort {
     }
 }
 
+extension FlockRenderer {
+    /// Every how many steps the particles are sorted now: twice `sortSteps` for a big flock on a
+    /// fast display, whose steps move them half as far (ADR 0595). A sort makes its frame and the
+    /// one before, which ranks the particles, longer.
+    var sortEvery: Int { trailTurns.turn == 0 ? sortSteps : 2 * sortSteps }
+}
+
 extension ParticleSort {
     /// The sort's kernels, the last part of `FlockShaders.source`, and the one-threadgroup
     /// scan the tiles share.

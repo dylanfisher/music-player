@@ -283,6 +283,47 @@ import simd
         #expect(flock.parts(particles: held.grid.w, seconds: 1.0 / 60) == 2)
     }
 
+    /// Fails if a block's shares of the crowd's balance over a turn aren't the turn's steps, or come
+    /// in every step on a fast display (ADR 0595).
+    @Test(arguments: [2, 3, 4, 8]) func eachBlockTakesItsWholeBalance(_ parts: Int) throws {
+        let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 64)
+        let library = try made.device.makeLibrary(
+            source: FlockShaders.source + """
+                kernel void probeShares(device float *out [[buffer(0)]],
+                                        constant FlockUniforms &u [[buffer(2)]],
+                                        uint at [[thread_position_in_grid]]) {
+                    out[at] = balanceShares(at * \(HalfSteer.block)u, u);
+                }
+                """, options: FlockPipelines.compileOptions(accents: false))
+        let pipeline = try made.device.makeComputePipelineState(
+            function: FlockRenderer.function("probeShares", in: library))
+        let out = try #require(made.device.makeBuffer(length: 4 * 24, options: .storageModeShared))
+        for rate in [Float(60), 120] {
+            var u = made.makeUniforms(
+                FlockRendererTests.quiet, dt: 1 / rate, headroom: 1, width: 64, height: 64)
+            var whole = [Float](repeating: 0, count: 24)
+            for step in 0..<parts {
+                (u.motion.x, u.dense.z) = (Float(parts) / rate, Float(parts - 1) / rate)
+                u.dense.w = Float(parts * HalfSteer.laneParts + step)
+                let commands = try #require(made.makeCommandBuffer())
+                let encoder = try #require(commands.makeComputeCommandEncoder())
+                encoder.setComputePipelineState(pipeline)
+                encoder.setBuffer(out, offset: 0, index: 0)
+                encoder.setBytes(&u, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+                encoder.dispatchThreadgroups(
+                    MTLSize(width: 1, height: 1, depth: 1),
+                    threadsPerThreadgroup: MTLSize(width: 24, height: 1, depth: 1))
+                encoder.endEncoding()
+                commands.commit()
+                commands.waitUntilCompleted()
+                let shares = out.contents().bindMemory(to: Float.self, capacity: 24)
+                for block in 0..<24 { whole[block] += shares[block] }
+                #expect(shares[step] == (rate > 90 && parts % 2 == 0 ? 2 : 1))
+            }
+            #expect(whole.allSatisfy { $0 == Float(parts) }, "\(rate) Hz: \(whole)")
+        }
+    }
+
     /// Fails if a part sees the density grid at only a few places in its cell (ADR 0277): each
     /// part's own shifts are as even as a flock's stepped whole.
     @Test(arguments: [1, 2, 3, 4, 6, 8]) func eachPartSeesTheGridEvenly(_ parts: Int) {

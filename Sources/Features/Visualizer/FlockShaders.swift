@@ -715,7 +715,7 @@ enum FlockShaders {
                 steered += u.species.x * u.speciesBand[kind]
                     * speciesPull(q, kind, speciesForces, u) / (density + 1.0);
             }
-            if (balances) pull *= 1.0 - u.dense.z / dt; // the last step's share; `packFlock` gave the rest
+            if (balances) pull *= min(balanceShares(id, u) * (1.0 - u.dense.z / dt), 1.0); // `carriedOn` gave the rest
             steered += pull * crowding * gradient / (density + 1.0);
             if (steerRare && u.selfHold.x > 0.0) steered += selfHeldPull(q, density, settle, holdField, u);
             // In a mingle (ADR 0281) the particle steers by its side's look: its own pace, spin,

@@ -93,7 +93,7 @@ final class FlockRenderer {
     var identities: MTLBuffer { sorter.identities }
     /// Whether the particles lie out of identity order, for a test.
     var particlesSorted: Bool { sorter.sorted }
-    /// Every how many steps the particles are sorted; 0 for never, for a test.
+    /// Every how many steps the particles are sorted (`sortEvery`); 0 for never, for a test.
     var sortSteps = ParticleSort.steps
     private var sinceSort = 0
     /// The density grid's shift in cells (`FlockUniforms.gridShift`); a redraw keeps it.
@@ -729,21 +729,21 @@ final class FlockRenderer {
     /// one frame takes the whole sort and the next step's scatter finds them where they were
     /// ranked.
     private func encodeRanks(on commands: MTLCommandBuffer) {
-        guard sortSteps > 1, !sortDue, sinceSort == sortSteps - 1 else { return }
+        guard sortSteps > 1, !sortDue, sinceSort == sortEvery - 1 else { return }
         pass("cell rank", commands) { commands in
             _ = sorter.encodeRanks(
                 (positions, velocities, previous, lights), drawn: particleCount, on: commands)
         }
     }
 
-    /// Sorts the particles by cell every `sortSteps` steps, from the ranks the step before made
+    /// Sorts the particles by cell every `sortEvery` steps, from the ranks the step before made
     /// (`encodeRanks`), in the splat, which moves each as it reads it, and at once after a
     /// change of the count drawn; with the sort off, such a change puts them back in identity
     /// order. A step that moves the flock writes every
     /// drawn particle's previous position anew, so the sort needn't move them.
     private func encodeOrder(movesPrevious: Bool, on commands: MTLCommandBuffer) {
         sinceSort += 1
-        let sorts = sortSteps > 0 && (sortDue || sinceSort >= sortSteps)
+        let sorts = sortSteps > 0 && (sortDue || sinceSort >= sortEvery)
         guard sorts || sortDue else { return }
         defer {
             sinceSort = 0

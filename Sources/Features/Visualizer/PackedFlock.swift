@@ -68,6 +68,18 @@ enum PackedFlock {
                 && !(u.swim.x > 0.0 && swims(identity, u));
         }
 
+        // The steps' shares of that balance block `id`'s particles take in this one: 1, or on a fast
+        // display 2 in every other step from their turn on, as often as a 60 Hz display steps, so
+        // half the crowd's cells are read and half its speeds written (ADR 0595).
+        constant float longestPaired = \(TrailTurns.longest);
+        static float balanceShares(uint id, constant FlockUniforms &u) {
+            uint2 part = uint2(uint(u.dense.w)) / uint2(\(HalfSteer.laneParts)u, 1u);
+            part.y %= \(HalfSteer.laneParts)u;
+            if (part.x % 2u != 0u || u.motion.x - u.dense.z >= longestPaired) return 1.0;
+            uint since = part.x + part.y - id / \(HalfSteer.block)u % part.x;
+            return since % 2u == 0u ? 2.0 : 0.0;
+        }
+
         // A step of `dt` of that balance on a particle at `p` going at `v`, as the steer's own:
         // cohesion where it is sparser than the flock settles at, separation where denser.
         static float3 balanced(float3 p, float3 v, float dt,

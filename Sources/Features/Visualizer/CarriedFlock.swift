@@ -125,9 +125,10 @@ struct CarriedFlock {
                               texture3d<float, access::sample> field,
                               constant FlockUniforms &u) {
             float dt = u.motion.x - u.dense.z;
-            if (balancesEachStep(identities[id], u)
+            float shares = balanceShares(id, u);
+            if (shares > 0.0 && balancesEachStep(identities[id], u)
                 && !(u.world.x > 0.0 && worldFar(identities[id], stored.xyz, u))) {
-                moving.xyz = balanced(stored.xyz, moving.xyz, dt, atlas, field, u);
+                moving.xyz = balanced(stored.xyz, moving.xyz, shares * dt, atlas, field, u);
                 velocities[id] = moving;
             }
             stored.xyz += moving.xyz * dt;
@@ -221,7 +222,7 @@ struct CarriedFlock {
                 line = spotLine(line, as_type<float>(range.y));
             }
             placeLine(line, drawn, linePad(line, range, longStreak), lane, counts, starts, list,
-                      spilled, tileCount, spillRoom, 0u, u, longStreak);
+                      spilled, tileCount, spillRoom, 0u, u, longStreak, range.x == 0u);
         }
 
         // `tileLinesCarried` where the flock's own time holds some of it back or a change of speed
@@ -293,7 +294,7 @@ struct CarriedFlock {
                 line = spotLine(line, as_type<float>(range.y));
             }
             placeLine(line, drawn, linePad(line, range, longStreak), lane, counts, starts, list,
-                      spilled, tileCount, spillRoom, 0u, u, longStreak);
+                      spilled, tileCount, spillRoom, 0u, u, longStreak, range.x == 0u);
         }
 
         """

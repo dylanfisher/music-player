@@ -116,12 +116,16 @@ import simd
                 let (x, y) = across ? (step, minor) : (minor, step)
                 if x >= 0, x < width, y >= 0, y < height { want.insert(y * width + x) }
             }
+            // In a tile it runs straight from the first of them to the last, so one between may lie
+            // a row off (ADR 0595), but there is one a step.
             let got = Self.lit(tiled.pixels, width: width, height: height)
+            func step(_ pixel: Int) -> Int { across ? pixel % width : pixel / width }
+            let rows = across ? width : 1
+            #expect(got.map(step).sorted() == want.map(step).sorted(), "\(from) to \(to)")
             #expect(
-                got == want,
-                "\(width)x\(height) \(from) to \(to): \(got.symmetricDifference(want).count) pixels differ"
-            )
-            for pixel in want {
+                got.allSatisfy { at in [0, -rows, rows].contains { want.contains(at + $0) } },
+                "\(width)x\(height) \(from) to \(to): a pixel over a row off")
+            for pixel in got {
                 #expect(
                     abs(tiled.pixels[4 * pixel] - 1 / Float(last - first + 1)) < 0.001,
                     "\(width)x\(height) \(from) to \(to): pixel \(pixel)")
