@@ -3143,6 +3143,47 @@ particles, Roger Fisher "Love Alive"). They go ahead of what is next:
   1:50 the body's large-scale jerk halved, from 13.9 to 6.8. Measured on hits made up from the
   track's map, not its sound.
 
+**The owner's snapshots, round 26** (2026-12-25 20:09 to 20:25, five notes, all marked reviewed, 2M
+particles). They go ahead of what is next, in this order:
+
+1. **Alan Watts "Whose game is it?", 0:21.9** (sheets, speech). "we should look at spoken word traks like
+   this one and make sure we have a good visualization for it. right now it is doing big drastic drops
+   constantly, when really it should be a simpler, more cohesive, almost storytelling like figure or
+   shape. i imagine quite a different visual reaction to just spoken word. use your judgement for what
+   might work. as always, this is an emergent behavior based on analysis of a track with all (or mostly)
+   - or some parts as spoken word". The map calls the pauses breakdowns and the talk after them drops,
+   and gives it drops 0.87 and pace 0.98. Its stored `speech` score tells it apart: a mean of 202 to 209
+   of 255 on two talks, about 100 or less on music.
+2. **Leadbelly "In The Pines", 1:52.4** (galaxy). "voice and vocals aren't really represented very well
+   yet", with another agent's review to weigh, "but use your judegment". Its points, checked in the
+   code: the syllables are multiplied by the live detector's confidence, which seldom holds on a mix
+   (`VocalDetector`, ADR 0485); gaps under 6 s are joined, so the figure doesn't breathe between lines;
+   it is a soft ball of 12% of the particles; and `LeadPart` backs off while it is out. **To build**:
+   where the map says someone sings, trust it; a voice that reaches out of the body as the lead line
+   does; a breath in the gap before a line; the rest of the flock making room. Then syllables as soft
+   puffs that leave a trail. Left for later: consonants and vowels, stacked harmonies, a separated vocal.
+3. **Lab Rat XL "Lab Rat 3", 1:34.4** (sheets). "really exciting movement and pulsing of the main shape,
+   it works well here. i could imagine the background particles also interacting with the beat in some
+   more subtle way, like through color, or subtle shift in direction, etc. come up with some more unique
+   ideas [...] using just some parts of the song (a particular drum, synth, voice, etc) to help
+   differentiate it". **To build**: what roams outside the body follows one part of the music that the
+   body answers least, by a turn, a color or a gathering, never with the kick.
+4. **Aphex Twin "CheetahT2 (Ld Spectrum)", 2:51.4** (rings). "when we zoom out a certain level and it
+   starts to look clear that there is a foreground dense obvious shape and a background, if the two
+   started intermingling a bit more [...] i don't like the fuzz of particles that stick around the dense
+   ringed shape and make it look set apart from the background. at this scale, i'd like to see more
+   particles escaping the dense shape and intereact with the background sometimes".
+5. **peakgabber "Untitled35", 3:28.2** (rings, calm 0.80; the two faint clouds right of the ball). "the two
+   forms on the right that have what seems like their own particle simulations are intersting, they are
+   shooting out their own particles in interesting ways. this makes me think of creating species or
+   flocks or physical force entities that allow these types of behaviors to happen more emergently, and
+   allow the bigger flock to be pulled apart, deconstructed, reconsutrcted, etc into other entities. this
+   is also in line with the overall direction i've been leaning towards which is less predefined shapes
+   and looks, and more interchangeable emergent behaviors that continue to produce new and unique and
+   surprising results". **To build**, after 3 and 4, on what roams outside (`LargerWorld`, `OpenSpace`):
+   bodies with a pull, a temper and a size of their own, which take particles from the flock, trade
+   them, part and join it again.
+
 **The owner's snapshots, round 25** (2026-12-25 19:55 to 20:05, five notes, all marked reviewed, 2M
 particles, before the strikes of ADR 0591). They go ahead of what is next:
 
