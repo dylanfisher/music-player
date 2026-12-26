@@ -568,7 +568,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(EscapeStrandShaders.membership)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(EscapeStrandShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(DensityDrag.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.withGrowth)\(EdgePatchShaders.source)\(RiftPunchShaders.source)\(CellSplitShaders.withHardForms)\(CellForces.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(EscapeStrandShaders.membership)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(EscapeStrandShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(CometPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(DensityDrag.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.withGrowth)\(EdgePatchShaders.source)\(RiftPunchShaders.source)\(CellSplitShaders.withHardForms)\(CellForces.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -801,9 +801,8 @@ enum FlockShaders {
                 acceleration += u.wind.w * (1.0 - max(hold.organic, formBody.y)) * (drift - v);
             }
 
-            // A shock kicks outward what its shell passes; a comet pushes out from its path
-            // and drags along it what its head and wake pass, the wake fading toward its end.
-            // Either is a hit, which the particle keeps in its light's alpha, fading.
+            // A shock kicks outward what its shell passes, and a comet what is near its path
+            // (`cometPush`). Either is a hit, which the particle keeps in its light's alpha, fading.
             float hit = glowed;
             float edge = edgePatchOf(from, r, u); // the share of a hit's push it keeps (ADR 0491)
             // The snare's throw casts particles across the frame, each its own way (ADR 0370): read
@@ -826,36 +825,7 @@ enum FlockShaders {
             // A hat jolts a scattered share and lights it (ADR 0326).
             float sparkled = hatShare(identity, place.y, u);
             acceleration += edge * (1.0 - u.swimMusic.z) * shockPush(p, identity, shocks, hit);
-            #pragma clang loop unroll(disable)
-            for (uint index = 0; index < cometCount; index++) {
-                Comet comet = comets[index];
-                if (comet.shape.y <= 0.0 && comet.swirl.x <= 0.0) continue;
-                float3 offset = p - comet.head.xyz;
-                float along = dot(offset, comet.direction.xyz);
-                float3 aside = offset - along * comet.direction.xyz;
-                float wake = comet.shape.z;
-                float back = clamp(-along, 0.0, wake);
-                float3 fromPath = offset + back * comet.direction.xyz;
-                float near = exp(-dot(fromPath, fromPath) / (comet.head.w * comet.head.w))
-                    * (wake > 0.0 ? 1.0 - back / wake : 1.0);
-                acceleration += near * (comet.direction.w * aside / max(length(aside), 1e-4)
-                                        + comet.shape.x * comet.direction.xyz);
-                hit = max(hit, comet.shape.y * near);
-                // Around the head, out past its radius, lit and whitened past any hit so the
-                // comet shows.
-                float head = length(offset) / (1.5 * comet.head.w);
-                glow = max(glow, comet.shape.w * exp(-head * head));
-                // Its swirl stays along all the path it flew, turning what is near it around
-                // the path, after the comet has gone.
-                if (comet.swirl.x > 0.0) {
-                    float3 behind = offset + clamp(-along, 0.0, comet.swirl.y)
-                        * comet.direction.xyz;
-                    float reach = 2.0 * comet.head.w;
-                    float swirl = comet.swirl.x * exp(-dot(behind, behind) / (reach * reach));
-                    acceleration += swirl * cross(comet.direction.xyz,
-                                                  aside / max(length(aside), 1e-4));
-                }
-            }
+            cometPush(p, comets, 1.0 - u.swimMusic.z, acceleration, hit, glow);
             // A piano's struck notes: glints (ADR 0253) or answers on the form (ADR 0441).
             if (steerNotes)
                 pianoNotes(p, identity, hold, back * gradient, u, acceleration, glow, hit);

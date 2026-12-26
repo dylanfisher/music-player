@@ -68,7 +68,7 @@ import simd
     }
 
     /// Fails if a kick's strikes and the turns after them give a part less or more of a push than
-    /// the turns alone, or a part waits longer for it than with turns half as long.
+    /// the turns alone, or a part waits longer for it than with a hit's own short turns.
     @Test func strikesAndTurnsTogetherGiveTheWholePush() throws {
         let made = try Self.flock()
         try Self.step(made, 0..<1)
@@ -84,8 +84,7 @@ import simd
             u.kickThrow.x = push
             flock.hears(strike: true, hit: index == 8, plain: true, seconds: 1.0 / 120)
             let next = flock.next(u)
-            let struck = flock.strike?.strike
-            for part in [next, struck].compactMap({ $0 }) {
+            for part in [next].compactMap({ $0 }) + flock.struck.map(\.u) {
                 #expect(Int(part.dense.w) / HalfSteer.laneParts == 4)
                 let turn = Int(part.dense.w) % HalfSteer.laneParts
                 given[turn] += part.kickThrow.x * part.motion.x
@@ -103,6 +102,8 @@ import simd
         try await FlockPipelines.accentsBuilt()
         let made = try Self.flock()
         try Self.step(made, 0..<120)
+        // A strike changes a velocity between turns.
+        made.halfSteer.strikes = false
         // The crowd's balance, which every particle takes each step, is off: a change of velocity
         // is then a turn's.
         made.steerUniforms = { ($0.steer.y, $0.flock.x) = (0, 0) }
@@ -151,14 +152,14 @@ import simd
     }
 
     /// How far a kick stands out from the motion round it: the fast particles' speed at its peak, in
-    /// the 40 ms after it starts, over their speed 70 ms after, the mean of eight kicks.
+    /// the 40 ms after it starts, over their speed 70 ms after, the mean of sixteen kicks.
     static func punch(inParts: Bool, strikes: Bool = true) throws -> Float {
         let made = try flock(inParts: inParts)
         made.halfSteer.strikes = strikes
         var (kicks, frame, since) = ([Float](), 0, Int.max / 2)
         var peak: Float = 0
         var struck = 0
-        while kicks.count < 8, frame < 2400 {
+        while kicks.count < 16, frame < 2400 {
             var live = DirectorTests.hard(Double(frame) / 120)
             let beat = 120 * 60.0 / 138
             if Int(Double(frame) / beat) != Int(Double(frame - 1) / beat) {
@@ -169,7 +170,7 @@ import simd
             made.encodeStep(features: live, dt: 1.0 / 120, on: commands)
             commands.commit()
             commands.waitUntilCompleted()
-            if made.halfSteer.strike != nil { struck += 1 }
+            if !made.halfSteer.struck.isEmpty { struck += 1 }
             since += 1
             if frame > 360, since > 12, made.direction?.kickWave ?? 0 > 0.2 {
                 (since, peak) = (0, 0)
@@ -182,9 +183,9 @@ import simd
             }
             frame += 1
         }
-        try #require(kicks.count == 8, "\(kicks.count) kicks")
+        try #require(kicks.count == 16, "\(kicks.count) kicks")
         #expect((struck >= 40) == (inParts && strikes), "\(struck) strikes")
-        return kicks.reduce(0, +) / 8
+        return kicks.reduce(0, +) / 16
     }
 
     /// Fails if stepping the flock in parts smears a kick, as it did before a hit shortened the
@@ -197,8 +198,50 @@ import simd
         print("a kick's peak over its trough: \(whole) whole, \(parts) in parts, \(short) short")
         #expect(whole > 1.02)
         #expect(parts - 1 > 0.8 * (short - 1))
-        // 0.88 of it now, 0.61 with a hit's turns as long as the others.
+        // 0.61 of it with a hit's turns as long as the others and no strikes.
         #expect(parts - 1 > 0.75 * (whole - 1))
+    }
+
+    /// How far the fast particles' speed rises in the 0.4 s after `event` and a kick with it and
+    /// each 0.1 s after, over its speed before, the mean of four.
+    static func rise(_ event: FlockRenderer.HandEvent, strikes: Bool) throws -> Float {
+        let made = try flock()
+        made.halfSteer.strikes = strikes
+        var (rises, struck): (Float, Int) = (0, 0)
+        try step(made, 0..<240)
+        for round in 0..<4 {
+            let start = 240 + round * 96
+            func fast() throws -> Float {
+                let speeds = try made.readVelocities().map { simd_length($0.lowHalf) }.sorted()
+                return speeds[speeds.count * 95 / 100]
+            }
+            let before = try fast()
+            made.fire(event)
+            var most: Float = 0
+            for frame in start..<(start + 48) {
+                made.directing = { if frame % 12 == 0 { $0.kickWave = 0.6 } }
+                try step(made, frame..<(frame + 1))
+                if !made.halfSteer.struck.isEmpty { struck += 1 }
+                if frame % 3 == 2 { most = max(most, try fast()) }
+            }
+            rises += most / before / 4
+            made.directing = nil
+            try step(made, (start + 48)..<(start + 96))
+        }
+        #expect((struck > 0) == strikes, "\(event): \(struck) strikes")
+        return rises
+    }
+
+    /// Fails if a drop's hits come softer with the turns kept long and the strikes between them
+    /// (`HitStrike`) than with short turns, as before the strikes held them.
+    @Test(arguments: [FlockRenderer.HandEvent.burst, .comet, .slam, .detonation])
+    func aDropHitsAsHardByStrikes(_ event: FlockRenderer.HandEvent) async throws {
+        try await FlockPipelines.accentsBuilt()
+        let (new, old) = (
+            try Self.rise(event, strikes: true), try Self.rise(event, strikes: false)
+        )
+        print("\(event) raises the fast particles to \(new) by strikes, \(old) by short turns")
+        #expect(new - 1 > 0.8 * (old - 1))
     }
 
     /// A hit is felt by the whole flock sooner: the turns are short from the step it starts for a few
@@ -214,6 +257,11 @@ import simd
         #expect(parts(hit: true) == 2)
         let after = (0..<30).map { _ in parts(hit: false) }
         #expect(after.prefix(6).allSatisfy { $0 == 2 } && after.last == 4, "\(after)")
+        // One that strikes can give between the turns leaves them long.
+        flock.hears(strike: true, hit: true, plain: true, seconds: 1.0 / 120)
+        #expect(flock.parts(particles: 2_000_000, seconds: 1.0 / 120) == 4)
+        flock.hears(strike: true, plain: true, short: true, seconds: 1.0 / 120)
+        #expect(flock.parts(particles: 2_000_000, seconds: 1.0 / 120) == 4)
     }
 
     /// Fails if the parts don't follow the display's rate, or a small flock or a slow display
@@ -237,7 +285,7 @@ import simd
 
     /// Fails if a part sees the density grid at only a few places in its cell (ADR 0277): each
     /// part's own shifts are as even as a flock's stepped whole.
-    @Test(arguments: [1, 2, 3, 4]) func eachPartSeesTheGridEvenly(_ parts: Int) {
+    @Test(arguments: [1, 2, 3, 4, 6, 8]) func eachPartSeesTheGridEvenly(_ parts: Int) {
         var shift = SIMD4<Float>.zero
         var seen: [SIMD4<Float>] = []
         for step in 0..<(parts * 16) {

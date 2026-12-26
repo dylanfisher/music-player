@@ -1,3 +1,4 @@
+import Choreography
 import Metal
 import simd
 
@@ -9,14 +10,20 @@ import simd
 /// particles then move on as the parts between turns do (`CarriedFlock`).
 ///
 /// In it are a kick's waves, thump and throw, the thrown body's pull, the snare's throw, the
-/// orbs' shocks, a drop's release of the whole body, the breath, the hat's jolt and the swimmers'
-/// shoot-off. A new sudden push of the steer's belongs here and in `HalfSteer.joined`'s `push`s.
-/// One the flock's own time holds back takes its share of it (`LocalTimeShaders`).
-/// While anything else sudden runs, the turns shorten instead (`HalfSteer.hitTurn`).
+/// shocks of the orbs and of a burst, the comets, a drop's release of the whole body or of its
+/// shell, the breath, the hat's jolt and the swimmers' shoot-off. A new sudden push of the steer's
+/// belongs here and in `HalfSteer.joined`'s `push`s. One the flock's own time holds back takes its
+/// share of it (`LocalTimeShaders`). A slam, a chain of detonations, a collision and a snap are
+/// passes after the steer, which run over the struck part too (`AfterSteer.sudden`). A flash and a
+/// macro-event keep to the turns: the one travels for longer than a hit's first moment, and the
+/// other is a slow spring. While anything else sudden runs, the turns shorten instead
+/// (`HalfSteer.shortTurn`).
 enum HitStrike {
     /// The buffer index of the uniforms of the part's own last turn, whose light the strike
     /// replaces.
     static let wasIndex = 24
+    /// And of the comets of that turn, whose light it replaces too.
+    static let cometsWasIndex = 8
 
     static let source = """
         kernel void strikeParticles(const device float4 *positions [[buffer(0)]],
@@ -24,6 +31,8 @@ enum HitStrike {
                                     constant FlockUniforms &u [[buffer(2)]],
                                     device half4 *lights [[buffer(5)]],
                                     constant Shock *shocks [[buffer(6)]],
+                                    constant Comet *comets [[buffer(7)]],
+                                    constant Comet *cometsWas [[buffer(\(cometsWasIndex))]],
                                     const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                     constant FlockUniforms &was [[buffer(\(wasIndex))]],
                                     constant float4 *local
@@ -77,6 +86,10 @@ enum HitStrike {
                 was.snare.w * snareThrow(there, identity, place, was).w,
                 was.release.x > 0.0 ? releaseThrow(there, identity, was).w : 0.0);
             float thrownWas = kickThrow(there, identity, was).w;
+            // The comets, which pass the swimmers by.
+            float3 passed = 0.0;
+            float head = 0.0;
+            float headWas = 0.0;
             float3 push;
             float lift;
             float liftWas;
@@ -120,8 +133,12 @@ enum HitStrike {
                 struck = max(struck, saturate(c * \(SwimmerFeel.burst) * hit));
                 glow = dimmed = 0.0;
             } else {
+                cometPush(p, comets, 1.0, passed, hit, head);
+                float3 unused = 0.0;
+                float past = 0.0;
+                cometPush(there, cometsWas, 0.0, unused, past, headWas);
                 struck = max(struck, saturate(hit));
-                push = edge * (waved.xyz + thrown.xyz + shock) + breathed.x * p + jolt
+                push = passed + edge * (waved.xyz + thrown.xyz + shock) + breathed.x * p + jolt
                     + u.thrownPull.xyz + snared.xyz + released.xyz;
                 float4 of = float4(edge, 0.0, 1.0, 1.0);
                 lift = dot(of, now) + edge * thrown.w + u.kick.w * u.thrownPull.w
@@ -129,8 +146,8 @@ enum HitStrike {
                 liftWas = dot(of, then) + edge * thrownWas + was.kick.w * was.thrownPull.w
                     + pulseOut(p, was).y;
                 own = u.motion.y * densityDragOf(moving.w, u) * (1.0 + u.hits.y * struck);
-                glow = max(max(glow, lit), jolted ? u.hat.z : 0.0);
-                dimmed = max(max(dimmed, litWas),
+                glow = max(max(max(glow, lit), head), jolted ? u.hat.z : 0.0);
+                dimmed = max(max(max(dimmed, litWas), headWas),
                              hatShare(identity, place.y, was) > 0.0 ? was.hat.z : 0.0);
             }
             // Under the steer's own limits. A shape or the body round a swimmer may raise its top,
@@ -147,6 +164,8 @@ enum HitStrike {
                 v += push * dt;
                 v *= min(1.0, top / max(length(v), 1e-6));
             }
+            // A crash's shell, past any limit, as its own pass throws it.
+            if (u.release.z > 0.0) shellThrown(there, v, identity, swimmer, u);
             // One held takes its share of it, as of a turn's push (`localTimed`), and the hit's own
             // light frees it.
             v = mix(moving.xyz, v, localShare(p, identity, struck, local, freeze, u));
@@ -171,16 +190,30 @@ enum HitStrike {
 }
 
 extension FlockRenderer {
+    private static let noComets = [Comet](repeating: .none, count: FlockEvents.cometCount)
+
     /// The strike of the step on the steer's encoder, its buffers and textures bound, before the
     /// list and the parts that move on; nothing where no part has one.
     func encodeStrike(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
-        guard var (strike, was) = halfSteer.strike else { return }
+        guard !halfSteer.struck.isEmpty else { return }
         let length = MemoryLayout<FlockUniforms>.stride
-        encoder.setBytes(&strike, length: length, index: 2)
-        encoder.setBytes(&was, length: length, index: HitStrike.wasIndex)
         bindLocalTime(encoder, steering)
-        encodePass(.strikeParticles, encoder, threads: HalfSteer.partThreads(strike))
-        var steering = steering
-        encoder.setBytes(&steering, length: length, index: 2)
+        for strike in halfSteer.struck {
+            var was = strike.was
+            Self.bind(strike.u, encoder)
+            encoder.setBytes(&was, length: length, index: HitStrike.wasIndex)
+            (strike.comets.isEmpty ? Self.noComets : strike.comets).withUnsafeBytes {
+                encoder.setBytes(
+                    $0.baseAddress!, length: $0.count, index: HitStrike.cometsWasIndex)
+            }
+            encodePass(.strikeParticles, encoder, threads: HalfSteer.partThreads(strike.u))
+            let passes = passesAfterSteer(strike.u)
+            if !passes.isDisjoint(with: .sudden) {
+                encodeList(encoder, strike.u)
+                encodeSudden(
+                    passes.intersection([.sudden, .world]), encoder, strike.u, strikes: true)
+            }
+        }
+        Self.bind(steering, encoder)
     }
 }

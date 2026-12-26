@@ -144,3 +144,9 @@ gives each a frame in turn, for the work; `blocks` two seconds each at the displ
 the same, presented in a window, and counts the refreshes missed. That one needs the Mac unlocked and
 its display awake, and fails where no frame is shown. `VISUALIZER_PERF_WAYS` names the
 old way, and `same` shows the noise.
+
+**A slow frame after a pause is the GPU's clock.** The lane waits for a kernel that a state is the
+first to need, 430 ms of the CPU's time where the swimmers join. The clock falls while the GPU has
+nothing to do, and the frame after took 7 to 19 ms. 150 ms asleep before any frame slows the next
+ten as much, and with the kernels already built the same frame took 4.5. The app builds them aside
+and draws on, so it has no such frame.

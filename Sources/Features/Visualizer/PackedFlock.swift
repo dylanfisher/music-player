@@ -149,11 +149,16 @@ extension FlockRenderer {
     }
 
     private func encodePacked(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
-        encoder.setBuffer(packed, offset: 0, index: PackedFlock.index)
         carried.stepped(steering, waits: !carried.isOff && steering.dense.w > 0)
+        encoder.setBuffer(packed, offset: 0, index: PackedFlock.index)
         guard PackedFlock.runs(steering) else { return }
-        encodePass(.clearPacked, encoder, threads: PackedFlock.header)
-        encodePass(.packFlock, encoder, threads: HalfSteer.partThreads(steering))
+        encodeList(encoder, steering)
         if steering.dense.w > 0, carried.isOff { encodeCarry(encoder) }
+    }
+    /// Lists the part of the flock the step of `u`, bound, takes.
+    func encodeList(_ encoder: MTLComputeCommandEncoder, _ u: FlockUniforms) {
+        encoder.setBuffer(packed, offset: 0, index: PackedFlock.index)
+        encodePass(.clearPacked, encoder, threads: PackedFlock.header)
+        encodePass(.packFlock, encoder, threads: HalfSteer.partThreads(u))
     }
 }

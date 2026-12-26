@@ -1,9 +1,10 @@
+import Choreography
 import Foundation
 import simd
 
 /// The flock's forces at about 30 steps a second, whatever the display's rate (ADR 0536, ADR
-/// 0558). A big flock's steer and the passes after it take most of the frame, and the forces
-/// change little from one frame to the next. So the flock takes turns: each step steers one part of
+/// 0558, ADR 0591). A big flock's steer and the passes after it take most of the frame, and the
+/// forces change little from one frame to the next. So the flock takes turns: each step steers one part of
 /// it, with the seconds of every part's step, and moves the others on at the velocity they have
 /// (`CarriedFlock`).
 /// Every particle still moves each step. The parts are blocks of particles in the sort's order,
@@ -13,7 +14,7 @@ struct HalfSteer {
     /// The part of a step a turn may be short of one more, since frames are never quite even.
     static let slack: Float = 0.25
     /// The most parts, which a 240 Hz display takes.
-    static let most = 8
+    static let most = 16
     /// The particles in a row that take their turn together.
     static let block = 32
 
@@ -23,112 +24,170 @@ struct HalfSteer {
     var isOff = false
     /// The seconds between one block's turns, nearly: the parts are as many steps as fit. A
     /// variable for the tests and the perf lane alone.
+    /// 1/20 s took 0.2 ms more off, but a kick stood out a tenth less (ADR 0591).
     var turn: Float = 1 / 30
-    /// How many times longer a turn is while nothing strikes the flock (ADR 0565): slow forces lose
-    /// nothing by it, and the step of a hit is back to `turn`. 1 never is, for the tests and the
-    /// perf lane.
-    var restTurns: Float = 2
-    /// The steps without a strike before the turns lengthen, so a run of hits keeps them short.
-    static let restSteps = 12
-    /// How long after a hit starts the turns are shorter, and how short: at `turn` a kick's push
-    /// reached the last of the flock 25 ms late and stood out less from the motion round it.
+    /// The same with nothing striking the flock, where slower forces don't show; and while a flash
+    /// travels, whose light a part takes at its turns alone, while a burst or a comet
+    /// scatters the flock, which flew wider with longer ones, or while a hit runs that no strike
+    /// gives.
+    static let restTurn: Float = 1 / 15
+    static let shortTurn: Float = 1 / 30
+    /// The seconds between the times a part feels the hits, at its turn or by a strike between two
+    /// (`HitStrike`): while any runs, or a kick's speed fell slower than it had, and in the
+    /// `hitSeconds` after one starts.
+    static let strikeTurn: Float = 1 / 40
+    static let hitTurn: Float = 1 / 60
     static let hitSeconds: Float = 0.08
-    var hitTurn: Float = 1 / 60
-    /// Whether a kick or a snare alone leaves the turns as they are and strikes each part between
-    /// its turns instead (`HitStrike`); off for the tests and the perf lane.
+    /// The steps with nothing striking the flock before it rests: the steps a turn's hits cover.
+    static let restSteps = 12
+    /// Whether the hits are struck between the turns; off, for the tests, the turns shorten.
     var strikes = true
-    /// Whether the hit running is one a strike gives whole.
+    /// Whether what strikes is all in `HitStrike`; the turns shorten for a hit that isn't.
     private var isPlain = false
-    /// The uniforms of this step's strike, and of the last turn of the part it strikes; nil for
-    /// none.
-    private(set) var strike: (strike: FlockUniforms, was: FlockUniforms)?
+    /// Whether the turns stay at `shortTurn` with the strikes between them.
+    private var staysShort = false
+
+    /// A strike of one part: its uniforms, and those and the comets, empty for none, of the last
+    /// time the part felt the hits.
+    struct Strike {
+        var u: FlockUniforms
+        var was: FlockUniforms
+        var comets: [Comet]
+    }
+    /// This step's.
+    private(set) var struck: [Strike] = []
     /// The seconds since a hit started.
     private var sinceHit = Float.infinity
     /// The steps since the last strike.
     private var unstruck = 0
-    /// The parts before they last grew, and the steps since, for `next`.
-    private var grewFrom = 1
-    private var sinceGrown = 0
-    private var lastParts = 1
     /// The display's interval, so one late frame doesn't change the parts; nil goes by the
     /// step's own seconds.
     var tick: Float?
     /// The steps since the flock last stepped whole.
     private var count = 0
-    /// Those steps' uniforms before `joined`, the latest last, and as many older ones at most.
-    private var before: [FlockUniforms] = []
-    /// The parts each of those steps had if it struck one, or 0.
-    private var struck: [Int] = []
 
-    /// How many parts the flock steps in at a step of `seconds`: 1 is whole. Two long steps in a
-    /// row, frames held for two of the display's, go by their own seconds.
+    /// A part of the flock, one of `parts`.
+    private struct Part {
+        var parts: Int
+        var number: Int
+        /// Whether all of `other` is in it.
+        func holds(_ other: Part) -> Bool {
+            other.parts % parts == 0 && other.number % parts == number
+        }
+    }
+    /// A step the flock took in parts: its uniforms before `joined`, its comets, the part steered
+    /// and those struck.
+    private struct Step {
+        var u: FlockUniforms
+        var comets: [Comet]
+        var steered: Part
+        var struck: [Part]
+    }
+    /// The latest last, and at most as many older ones.
+    private var before: [Step] = []
+    /// The parts `next` took, for `stepped` to note.
+    private var taken: (steered: Part, struck: [Part])?
+
+    /// How many steps of `seconds` fit in `turn`. Two long steps in a row, frames held for two of
+    /// the display's, go by their own seconds.
+    private func fitting(_ turn: Float, _ seconds: Float) -> Int {
+        let steady = min(seconds, before.last?.u.motion.x ?? seconds)
+        let interval = max(tick ?? steady, steady > 1.5 * (tick ?? steady) ? steady : 0)
+        return min(max(Int(turn / interval + Self.slack), 1), Self.most)
+    }
+
+    /// Whether nothing has struck the flock for a while, and whether a hit has just started.
+    private var rests: Bool { unstruck >= Self.restSteps }
+    private var isHit: Bool { sinceHit < Self.hitSeconds }
+
+    /// How many parts the flock steps in at a step of `seconds`: 1 is whole.
     func parts(particles: Float, seconds: Float) -> Int {
         guard !isOff, seconds > 0, particles >= Float(least) else { return 1 }
-        let steady = min(seconds, before.last?.motion.x ?? seconds)
-        let interval = max(tick ?? steady, steady > 1.5 * (tick ?? steady) ? steady : 0)
-        func fitting(_ turn: Float) -> Int {
-            min(max(Int(turn / interval + Self.slack), 1), Self.most)
+        if isHit || !rests, !isPlain || !strikes {
+            return fitting(min(isHit ? Self.hitTurn : Self.shortTurn, turn), seconds)
         }
-        guard sinceHit < Self.hitSeconds else {
-            return fitting(unstruck >= Self.restSteps ? turn * restTurns : turn)
-        }
-        // A strike comes half a turn after the turn, so it takes an even number of parts.
-        let whole = fitting(turn)
-        return strikes && isPlain && whole % 2 == 0 ? whole : fitting(min(hitTurn, turn))
+        if rests, !isHit { return fitting(max(Self.restTurn, turn), seconds) }
+        let whole = fitting(staysShort ? min(Self.shortTurn, turn) : turn, seconds)
+        // An even number, which the strikes can halve.
+        return whole > 3 ? whole - whole % 2 : whole
+    }
+
+    /// The steps from one time a part feels the hits to the next, of its `parts`; nil where a part
+    /// feels them at its turns alone.
+    private func between(parts: Int, seconds: Float) -> Int? {
+        // Turns that stay short need none past a hit's first moment.
+        guard strikes, isPlain, isHit || !rests && !staysShort else { return nil }
+        let steps = min(fitting(isHit ? Self.hitTurn : Self.strikeTurn, seconds), parts)
+        return (1...steps).last { parts % $0 == 0 }
     }
 
     /// Hears whether the step to come, of `seconds`, strikes the flock, whether a hit starts in
-    /// it, and whether what strikes is `plain`: all of it in `HitStrike`.
+    /// it, whether what strikes is `plain`, all of it in `HitStrike`, and whether the turns stay
+    /// `short` all the same.
     mutating func hears(
-        strike: Bool, hit: Bool = false, plain: Bool = false, seconds: Float = 0
+        strike: Bool, hit: Bool = false, plain: Bool = false, short: Bool = false,
+        seconds: Float = 0
     ) {
-        isPlain = plain
+        (isPlain, staysShort) = (plain, short)
         unstruck = strike ? 0 : unstruck + 1
         sinceHit = hit ? 0 : sinceHit + seconds
     }
 
     /// The steer's uniforms for the next part, or nil where the flock steps whole.
     mutating func next(_ u: FlockUniforms) -> FlockUniforms? {
-        strike = nil
+        (struck, taken) = ([], nil)
         let parts = parts(particles: u.grid.w, seconds: u.motion.x)
         guard parts > 1 else { return nil }
-        // Just after the parts grew, twofold, a part last had its turn as long ago as before.
-        let (from, since) = parts > lastParts ? (lastParts, 0) : (grewFrom, sinceGrown)
-        let steps = since < from ? min(from, parts) : parts
-        // A part struck half a turn ago has had that half's share of the hits.
-        let half = parts / 2
-        let wasStruck = struck.count >= half && struck[struck.count - half] == parts
-        var joined = Self.joined(before.suffix(steps - 1), u, hits: wasStruck ? half : steps)
-        joined.dense.w = Float(parts * Self.laneParts + count % parts)
-        if strikes, isPlain, sinceHit < Self.hitSeconds, parts % 2 == 0, before.count >= half {
-            var between = Self.joined(before.suffix(half - 1), u, hits: half)
-            between.dense.w = Float(parts * Self.laneParts + (count + half) % parts)
-            strike = (between, before[before.count - half])
+        let part = Part(parts: parts, number: count % parts)
+        // Just after the parts grew, a part last had its turn as long ago as before.
+        let steps = since(part, most: parts) { $0.steered.holds(part) }
+        let hits = min(sinceFelt(part), steps)
+        var joined = Self.joined(before.suffix(steps - 1).map(\.u), u, hits: hits)
+        joined.dense.w = Float(parts * Self.laneParts + part.number)
+        var others: [Part] = []
+        if let between = between(parts: parts, seconds: u.motion.x) {
+            for ago in stride(from: between, to: parts, by: between) {
+                let other = Part(parts: parts, number: (count + parts - ago) % parts)
+                let steps = sinceFelt(other)
+                guard steps <= before.count else { continue }
+                var u = Self.joined(before.suffix(steps - 1).map(\.u), u, hits: steps)
+                u.dense.w = Float(parts * Self.laneParts + other.number)
+                let was = before[before.count - steps]
+                struck.append(Strike(u: u, was: was.u, comets: was.comets))
+                others.append(other)
+            }
         }
+        taken = (part, others)
         return joined
     }
 
+    /// How many steps ago the last step that `took` was, `most` if none was sooner.
+    private func since(_ part: Part, most: Int, _ took: (Step) -> Bool) -> Int {
+        for (ago, step) in before.suffix(most - 1).reversed().enumerated() where took(step) {
+            return ago + 1
+        }
+        return most
+    }
+
+    /// The steps whose hits `part` has yet to feel, this one among them.
+    private func sinceFelt(_ part: Part) -> Int {
+        since(part, most: part.parts) { step in
+            step.steered.holds(part) || step.struck.contains { $0.holds(part) }
+        }
+    }
+
     /// Notes the step of `u`, before `next` changed them, by a part or whole.
-    mutating func stepped(_ u: FlockUniforms, inParts: Bool) {
+    mutating func stepped(_ u: FlockUniforms, inParts: Bool, comets: [Comet] = []) {
         guard u.motion.x > 0 else { return }
-        guard inParts else {
-            (count, before, struck, strike) = (0, [], [], nil)
-            (lastParts, grewFrom, sinceGrown) = (1, 1, 0)
+        guard inParts, let taken else {
+            (count, before, struck) = (0, [], [])
             return
         }
-        let parts = parts(particles: u.grid.w, seconds: u.motion.x)
-        if parts > lastParts { (grewFrom, sinceGrown) = (lastParts, 0) }
-        if parts < lastParts { grewFrom = parts }
-        sinceGrown += 1
-        lastParts = parts
         count += 1
-        before.append(u)
-        struck.append(strike == nil ? 0 : parts)
+        before.append(
+            Step(u: u, comets: comets, steered: taken.steered, struck: taken.struck))
         // Many at a time: each one dropped moves all the rest, 3 KB a step.
-        if before.count >= 2 * Self.most {
-            before.removeFirst(Self.most)
-            struck.removeFirst(Self.most)
-        }
+        if before.count >= 2 * Self.most { before.removeFirst(Self.most) }
     }
 
     /// `u` over its own seconds and those of the steps in `earlier`: the accelerations that give
@@ -136,7 +195,7 @@ struct HalfSteer {
     /// hit's light fades over them all. Of a hit's own pushes only the last `hits` steps' count,
     /// where a strike gave the earlier ones.
     static func joined(
-        _ earlier: ArraySlice<FlockUniforms>, _ u: FlockUniforms, hits: Int
+        _ earlier: [FlockUniforms], _ u: FlockUniforms, hits: Int
     ) -> FlockUniforms {
         var joined = u
         // With no steps before it, a flock that has just stepped whole takes `u`'s own.
@@ -194,6 +253,8 @@ extension FlockRenderer {
         if whole.motion.x > 0 {
             halfSteer.hears(
                 strike: isStruck(whole), hit: startsHit, plain: isPlain(whole),
+                short: events.scatter > 0 || comets.contains { $0.shape != .zero }
+                    || passesAfterSteer(whole).contains(.flash),
                 seconds: whole.motion.x)
         }
         var joined = halfSteer.next(whole)
@@ -205,7 +266,9 @@ extension FlockRenderer {
         {
             joined = nil
         }
-        halfSteer.stepped(whole, inParts: joined != nil)
+        halfSteer.stepped(
+            whole, inParts: joined != nil,
+            comets: comets.contains { $0.shape != .zero } ? comets : [])
         return joined
     }
 
@@ -219,14 +282,13 @@ extension FlockRenderer {
     /// Whether a strike gives all of what a hit does in the step of `u` that the flock feels sooner
     /// than at its turn.
     private func isPlain(_ u: FlockUniforms) -> Bool {
-        let others: AfterSteer = [
-            .shell, .rifts, .detonation, .slam, .collision, .snap, .flash,
-        ]
+        let passes = passesAfterSteer(u)
+        // The flock's own time takes a turn's pushes back whole, and a chain finds its places
+        // after the strike.
+        let isHeld = passes.contains(.localTime) && !passes.isDisjoint(with: .sudden)
         return pipelines.optional[.strikeParticles] != nil
-            && u.kickTravel.x == 0 && u.macro.x == 0
-            && shocks.allSatisfy { $0.shape.w >= 0 }
-            && comets.allSatisfy { $0.shape == .zero }
-            && passesAfterSteer(u).isDisjoint(with: others)
+            && u.kickTravel.x == 0 && !passes.contains(.rifts) && !isHeld
+            && detonation.find == nil
     }
 
     /// Whether anything sudden pushes or lights the flock in the step of `u`: a hit's own forces, a

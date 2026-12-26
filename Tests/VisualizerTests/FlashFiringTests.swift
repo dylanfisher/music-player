@@ -117,9 +117,10 @@ import simd
 
     /// A flock steered by halves (ADR 0536) is lit as one steered whole: the light the flash
     /// adds is within a tenth over its life, and steps no more from one step to the next. Fails
-    /// if a half's light ages by one step's seconds, or twice.
+    /// if a half's light ages by one step's seconds, or twice. Over three hits, since each flash
+    /// takes its own way through the flock: one alone gave a fifth less, another a fifth more.
     @Test func theLightOfAFlockSteeredByHalvesIsTheWholeOnes() throws {
-        func added(halves: Bool) throws -> [Float] {
+        func added(halves: Bool, hit: Int) throws -> [Float] {
             let made = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: 32_768)
             made.tuning.silenceSwarm()
@@ -128,11 +129,11 @@ import simd
             made.halfSteer.least = 1
             made.halfSteer.isOff = !halves
             var sums: [Float] = []
-            for frame in 0..<66 {
+            for frame in 0..<(hit + 60) {
                 // After the flock has spread: a hit in the clumps it starts as fills them.
                 made.directing = {
                     $0.flash.level = 1
-                    $0.flash.size = frame == 6 ? 1 : 0
+                    $0.flash.size = frame == hit ? 1 : 0
                 }
                 let commands = try #require(made.makeCommandBuffer())
                 made.encodeStep(
@@ -143,10 +144,12 @@ import simd
             }
             return sums
         }
-        let (whole, halves) = (try added(halves: false), try added(halves: true))
-        let (one, two) = (whole.reduce(0, +), halves.reduce(0, +))
-        func most(_ sums: [Float]) -> Float {
-            zip(sums[20...], sums[19...]).map { abs($0 - $1) / $1 }.max()!
+        let hits = [6, 40, 60]
+        let whole = try hits.map { try added(halves: false, hit: $0) }
+        let halves = try hits.map { try added(halves: true, hit: $0) }
+        let (one, two) = (whole.joined().reduce(0, +), halves.joined().reduce(0, +))
+        func most(_ runs: [[Float]]) -> Float {
+            runs.flatMap { zip($0[20...], $0[19...]).map { abs($0 - $1) / $1 } }.max()!
         }
         print("light whole \(one), by halves \(two); steps \(most(whole)), \(most(halves))")
         #expect(abs(one - two) < 0.1 * one, "\(one), \(two)")

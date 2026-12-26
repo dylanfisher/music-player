@@ -53,3 +53,4 @@ A sudden force added to the steer or the swimmers has to be added to the strike 
 `HalfSteer.joined`, or half the flock feels it a turn late. In the first 0.08 s after a kick the passes
 after the steer now step at the rate they have the rest of the time. Without its kernel the turns
 shorten as before.
+Since ADR 0591 a strike gives nearly every hit.

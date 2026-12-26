@@ -3018,6 +3018,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
        out. The slow frames: some 5 in a row anywhere, every pass 1.5 to 2 times as long at once,
        are the test's GPU clock or another program. One of 7 to 19 ms is ours: the frame the
        swimmers first join. Left: that frame; a frame's gaps between encoders, 0.35.
+    18. Built, 2026-12-25 (ADR 0591): strikes for nearly every hit, a burst, a comet and a slam too, so
+       they no longer shorten the turns. A burst each second at 2M and 120 Hz, mean / p95, in one run
+       before the last changes: 4.3 / 6.5 to 4.0 / 5.0. The frame the swimmers first join is slow in the
+       tests alone. Left out: 20 steps a second in place of 30, 0.2 ms more, since kicks stood out less.
+       Tried and dropped: 15 steps a second, one encoder for the grids
+       and the steer. Left: hits that travel,
+       rifts and held slams, which still shorten them; calm's 0.04.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

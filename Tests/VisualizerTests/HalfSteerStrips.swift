@@ -43,7 +43,7 @@ struct HalfSteerStrips {
                 device: FlockRenderer.systemDevice(), particleCount: 2_000_000)
             made.halfSteer.isOff = way == "every"
             if way == "halves" { made.halfSteer.turn = 1 / 60 }
-            if way == "steady" { made.halfSteer.restTurns = 1 }
+            if way == "steady" { made.halfSteer.turn = 1 / 30 }
             made.halfSteer.tick = Float(1 / Self.fps)
             if let formation = Formation(rawValue: body) {
                 made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)

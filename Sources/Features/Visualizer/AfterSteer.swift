@@ -63,6 +63,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.flyby, .flybyParticles), (.notes, .pianoNoteParticles), (.localTime, .localTimeParticles),
     ]
 
+    /// The hits among them whose pushes a strike gives between a part's turns too (`HitStrike`).
+    static let sudden: AfterSteer = [.detonation, .slam, .collision, .snap]
+
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
     static let constantsIndex = FlockPipelines.steerPackedIndex + 1
     static let name = "afterSteerParticles"
@@ -96,9 +99,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     struct Pick {
         /// Runs the passes one by one, for the tests and the perf lane to hold the two apart.
         var isOff = false
-        /// Those of `AfterSteer.ahead` and the rest.
+        /// Those of `AfterSteer.ahead`, the rest, and the hits that a strike gave a share of.
         fileprivate(set) var ahead = Set()
         fileprivate(set) var rest = Set()
+        fileprivate(set) var sudden = Set()
     }
 
     struct Set {
@@ -475,15 +479,42 @@ extension FlockRenderer {
                 encoder, find, atlas: atlas, toEye: pose?.camera.back ?? SIMD3(0, 0, 1)
             ) { dispatchOverAtlas($0) }
         }
+        // Where a strike gave some of a hit since the last turn, the hits' passes take the rest.
+        if steering.swimMusic.z > 0, !passes.isDisjoint(with: .sudden) {
+            let world = passes.intersection(.world)
+            encodeSudden(
+                passes.intersection(.sudden).union(world), encoder, steering, strikes: false)
+            passes.subtract(.sudden)
+            Self.bind(steering, encoder)
+        }
         let ahead = passes.ahead
         encodePasses(ahead, encoder, steering, \.ahead)
         let rest = passes.subtracting(ahead)
         encodePasses(
-            rest.isEmpty ? [] : rest.union(passes.intersection(.world)), encoder, steering, \.rest)
+            rest.isSubset(of: .world) ? [] : rest.union(passes.intersection(.world)), encoder,
+            steering, \.rest)
         encodeSpeedTrails(encoder, steering)
     }
 
-    private static func bind(_ uniforms: FlockUniforms, _ encoder: MTLComputeCommandEncoder) {
+    /// The hits among the passes over the part of the flock listed, for the seconds of `u` its
+    /// hits cover. A strike's particles move on after it (`CarriedFlock`), so it leaves their
+    /// places alone.
+    func encodeSudden(
+        _ passes: AfterSteer, _ encoder: MTLComputeCommandEncoder, _ u: FlockUniforms,
+        strikes: Bool
+    ) {
+        let step = u.motion.x - u.dense.z
+        var hits = u
+        hits.motion.x *= 1 - u.swimMusic.z
+        // The lanes lie between the hit now and a step ago, by the earlier steps' share.
+        hits.dense.z = hits.motion.x - step
+        var bound = hits
+        if strikes { bound.dense.z = bound.motion.x }
+        Self.bind(bound, encoder)
+        encodePasses(passes, encoder, hits, \.sudden)
+    }
+
+    static func bind(_ uniforms: FlockUniforms, _ encoder: MTLComputeCommandEncoder) {
         withUnsafeBytes(of: uniforms) {
             encoder.setBytes($0.baseAddress!, length: $0.count, index: 2)
         }
