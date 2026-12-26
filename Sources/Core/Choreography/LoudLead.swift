@@ -98,6 +98,10 @@ struct LoudLead {
     /// what they throw, of the light taken away; and how hard the track must be. A loud part of any
     /// track gets a part of it.
     static let gray: Float = 0.75
+    /// The seconds of it over which most of the color comes back, and how much of it: held for a
+    /// minute, an orange without its color is a brown.
+    static let wears: ClosedRange<Float> = 3...8
+    static let worn: Float = 0.75
     static let oneHue: Float = 0.7
     static let dims: Float = 0.3
     static let hards: ClosedRange<Float> = 0.25...0.65
@@ -109,6 +113,9 @@ struct LoudLead {
     private(set) var strain: Float = 0
     /// How hard the edge is held, times the lever.
     private(set) var edge: Float = 0
+    /// How many seconds the picture has been taken for, run down half as fast once it isn't,
+    /// so a drop between two such parts doesn't start it over.
+    private(set) var held: Float = 0
     /// Whether this step answered a hit, and how many have been, for the tests.
     private(set) var struck = false
     private(set) var hits = 0
@@ -164,6 +171,8 @@ struct LoudLead {
         }
         ease(&drums, moment.drums)
         ease(&strain, moment.strain)
+        let taken = max(drums, strain) > 0.2
+        held = min(max(held + (taken ? dt : -dt / 2), 0), Self.wears.upperBound)
         (sinceHit, age) = (sinceHit + dt, age + dt)
         gesture.step(dt: dt)
         throwing *= exp(-dt / Self.throwSeconds)
@@ -290,7 +299,8 @@ struct LoudLead {
         direction.hueBand *= 1 - Self.oneHue * edge
         // Two palettes mixing for a minute under it left the picture pale.
         let mixing = direction.look.palettesMixing * direction.schemeShare
-        direction.saturation *= 1 - Self.gray * edge * (1 - mixing)
+        let gray = Self.gray * (1 - Self.worn * TrackCharacter.smooth(held, Self.wears))
+        direction.saturation *= 1 - gray * edge * (1 - mixing)
         // Steady: light that rose on each hit would flash the whole picture four times a second.
         direction.light *= 1 - Self.dims * dark * drums
         direction.loudLead = max(drums, strain)

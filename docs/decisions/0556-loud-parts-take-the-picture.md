@@ -56,3 +56,10 @@ ways". In a replay of its map a hit about three times a second threw up to 80% o
 half a second apart now share one way that turns by at most a radian a second and take a part of the
 flock (`Gesture`, [ADR 0542](0542-each-bass-note-moves-its-own-part.md)). A hit
 alone takes a part too. A solo's keep more of their own side and of the body.
+
+## Amended 2026-12-26: the color comes back in a long part
+
+In Josh Wink's "Don't Laugh" the drums lead for most of a minute, and the color stayed at a third of its own:
+an orange body was brown and a violet one gray. The color's loss is for a solo, so three quarters of it
+wears off from 3 to 8 s in, and
+a break in it runs that back at half the pace. The light, the edge and the hits stay as they are.

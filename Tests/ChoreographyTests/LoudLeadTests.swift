@@ -97,6 +97,23 @@ import Testing
         #expect(guitar.contains { $0.step.dropAct.act != .push && $0.step.dropAct.amount > 0.15 })
     }
 
+    /// A solo loses its color, and gets most of it back if it goes on; the edge stays as hard.
+    @Test func aLongPartGetsItsColorBack() {
+        var loud = LoudLead()
+        func saturation(after seconds: Int) -> (color: Float, edge: Float) {
+            for _ in 0..<seconds * 60 {
+                loud.step(LoudLead.Moment(drums: 1, strain: 0), seed: 7, dt: 1 / 60)
+            }
+            var direction = Direction(base: TuningValues())
+            let was = direction.saturation
+            loud.apply(to: &direction, lever: 1, hard: 1, beat: 0.5, hasPush: true)
+            return (direction.saturation / was, loud.edge)
+        }
+        let (early, late) = (saturation(after: 3), saturation(after: 6))
+        #expect(early.color < 0.3 && late.color > 0.75)
+        #expect(abs(early.edge - late.edge) < 0.01)
+    }
+
     @Test func atZeroAndOnACalmTrackNothingChanges() throws {
         let map = Self.map { _ in Self.solo }
         let off = Self.run(map) { ($0[.loudLead], $0[.dropRunUp]) = (0, 0) }
