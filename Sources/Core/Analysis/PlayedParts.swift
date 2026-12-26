@@ -118,18 +118,18 @@ extension DeepMap {
 
     /// Each bar's figure, for the bars `Loops` lists, in its order. A track with no bars has none,
     /// nor has a map made before they were kept.
-    struct Figures: Sendable, Equatable, Codable {
+    package struct Figures: Sendable, Equatable, Codable {
         /// One bar: the pitch in each 16th as a MIDI key to half a semitone, nil where the tracker
         /// isn't sure of one.
-        struct Bar: Sendable, Equatable {
-            var bass: [Float?]
-            var melody: [Float?]
+        package struct Bar: Sendable, Equatable {
+            package var bass: [Float?]
+            package var melody: [Float?]
         }
 
         /// The codes a semitone.
         static let codesASemitone: Float = 2
 
-        let bars: [Bar]
+        package let bars: [Bar]
 
         enum CodingKeys: String, CodingKey, CaseIterable { case steps, bass, melody }
 
@@ -142,7 +142,7 @@ extension DeepMap {
             }
         }
 
-        init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             // How many steps each bar has, a byte each, then a byte a step.
             let steps = try container.decode(Data.self, forKey: .steps)
@@ -160,7 +160,7 @@ extension DeepMap {
             }
         }
 
-        func encode(to encoder: any Encoder) throws {
+        package func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(Data(bars.map { UInt8($0.bass.count) }), forKey: .steps)
             try container.encode(Data(bars.flatMap { $0.bass.map(Self.code) }), forKey: .bass)

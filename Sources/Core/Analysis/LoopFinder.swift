@@ -145,7 +145,7 @@ extension DeepMap {
 
         /// The seconds each bar starts at, and the last one's end.
         package let starts: [Double]
-        let endSeconds: Double
+        package let endSeconds: Double
         /// A bar's likeness to those 1, 2, 4 and 8 before it, a bar after another.
         let alike: Data
         /// How strongly each bar repeats, 0 to 1, and the loop's length there, in bars.

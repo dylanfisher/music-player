@@ -62,6 +62,9 @@ package struct LeadVoice: Equatable, Sendable {
         case surge
         /// The sound's warmth, by how far it stands from neither warm nor cool.
         case timbre
+        /// The bass, by how far it leads the parts (`BassLead`), once it plays notes to follow. Last,
+        /// since it takes a channel only as the section's pick, over the rest. Never the hue.
+        case bass
 
         package var label: String { row.label }
         /// Whether it may lead `channel`.
@@ -146,6 +149,10 @@ package struct LeadVoice: Equatable, Sendable {
                 Row(
                     label: "timbre", channels: [.hue], floor: LeadVoice.floor,
                     keep: LeadVoice.keep)
+            case .bass:
+                Row(
+                    label: "bass line", channels: [.shape, .place], floor: LeadVoice.floor,
+                    keep: LeadVoice.keep, fast: true)
             }
         }
     }

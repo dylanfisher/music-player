@@ -13,7 +13,9 @@ extension Director {
     /// map (ADR 0347); none without one, where the lead voice chooses as the table orders.
     var leadPicks: LeadVoice.Picks {
         guard wasPlanning, let plan else { return LeadVoice.Picks() }
-        return plan.score.leads[plan.section]
+        var picks = plan.score.leads[plan.section]
+        if bassLead.leads { (picks[.shape], picks[.place]) = (.bass, .bass) }
+        return picks
     }
 
     /// What each driver reports to the lead voice after this step heard `features`.
@@ -34,6 +36,7 @@ extension Director {
         // A sound neither warm nor cool says nothing of the hue.
         reports[.timbre] = colorist.ramp * abs(2 * colorist.warmth - 1)
         reports[.accents] = trackers.pattern.confidence
+        reports[.bass] = features.isTapped ? bassLead.pitched : 0
         reports[.surge] = trackers.surging ? trackers.pattern.fourOnTheFloorConfidence : 0
         return reports
     }
@@ -44,8 +47,9 @@ extension Director {
     /// the melody's register at the map's `position`, nil with none (`LeadRegister`).
     mutating func stepLeads(
         _ features: LiveFeatures, _ direction: Direction, _ planned: SongPlan.Step,
-        _ began: Bool, _ position: Double?, _ dt: Float
+        _ began: Bool, _ position: Double?, _ base: TuningValues, _ dt: Float
     ) {
+        stepBassLead(at: position, lever: base.float(.bassLead), dt)
         let reports = leadReports(features)
         let starts = sectionStarts(entered: planned.entered != nil, began: began)
         if let line = leadVoice.step(reports, sectionStart: starts, picks: leadPicks, dt: dt) {
@@ -78,14 +82,14 @@ extension Director {
         case .layers: presence.sum() / 4
         case .accents: min(max(trackers.pattern.accent / 2, 0), 1)
         case .surge: 1
-        case .piano, .motif, .acid, .melody, .riff, .sweep, .key, .timbre:
+        case .piano, .motif, .acid, .melody, .riff, .sweep, .key, .timbre, .bass:
             leadKey(driver, features).map { (PitchMap.side(of: $0) + 1) / 2 }
         }
     }
 
     /// The key `driver` gives now, a MIDI number: the piano's strongest note struck last, the
     /// synth's motif's, the melody's, the melody's at the riff's last change, the sweep's
-    /// resonance; nil for a driver with no pitch or none heard.
+    /// resonance, the bass's note as it is written; nil for a driver with no pitch or none heard.
     func leadKey(_ driver: LeadVoice.Driver, _ features: LiveFeatures) -> Float? {
         guard features.isTapped else { return nil }
         let key: Float? =
@@ -97,6 +101,9 @@ extension Director {
             case .sweep:
                 features.sweep.resonanceHz > 0
                     ? PitchMap.key(ofFrequency: features.sweep.resonanceHz) : nil
+            case .bass:
+                features.sweep.bassHz > 0
+                    ? BassLead.written + PitchMap.key(ofFrequency: features.sweep.bassHz) : nil
             case .acid, .key, .layers, .accents, .surge, .timbre: nil
             }
         // A key off the keyboard the analysis hears, or not a number, is no note: a follow
@@ -148,7 +155,7 @@ extension Director {
                 case .riff: riffHue
                 case .key: keyHue
                 case .timbre: color.hue(warmth: color.warmth)
-                case .layers, .motif, .sweep, .accents, .surge: nil
+                case .layers, .motif, .sweep, .accents, .surge, .bass: nil
                 }
             }, strength: base.float(.leadVoice), reach: leadChannels.register.hueReach, dt: dt)
         return answerBudget.quiet.followed(led, dt: dt)

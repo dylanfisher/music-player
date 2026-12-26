@@ -333,8 +333,11 @@ extension Director {
                 * line
                 * (BassNotes.least
                     + (1 - BassNotes.least)
-                        * TrackCharacter.smooth(strength - voice, BassNotes.leads))
+                        * max(
+                            TrackCharacter.smooth(strength - voice, BassNotes.leads),
+                            bassLead.leading))
         }
+        size *= bassLead.kept(answerBudget.share(.bass))
         let open =
             (1 - min(max(heldShare(direction), 0), 1))
             * (1 - BassNotes.chainCut * min(max(direction.detonation.amount, impacts.amount), 1))

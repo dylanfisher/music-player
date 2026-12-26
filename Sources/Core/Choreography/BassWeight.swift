@@ -59,9 +59,8 @@ extension Director {
         bassWeight.step(
             position == nil ? nil : plan?.map.deep?.bassPitch, at: position ?? 0,
             lever: answerBudget.lever(.pulse, .pulseAnswer, base), beat: clock.beatSeconds, dt: dt)
-        let swings = pulseAnswer.lead?.kind == .wobble || pulseAnswer.lead?.kind == .beating
         bassWeight.apply(
-            to: &direction, swung: swings ? pulseAnswer.share : 0,
+            to: &direction, swung: pulseAnswer.isBass ? pulseAnswer.share : 0,
             textured: min(acidRise.texture, 1))
     }
 }

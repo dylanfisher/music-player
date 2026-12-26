@@ -24,12 +24,13 @@ struct AnswerBudget {
     /// The answers the budget shares out.
     enum Answer: Int, CaseIterable {
         case kick, snare, tomClap, light, outline, crash, swell, acid, pulse, moment, turn
-        case entrance, hats, voice, line
+        case entrance, hats, voice, line, bass
     }
 
     /// The drums, which lead in this order where they sound, and the answers that may lead
     /// where no drum does, the most wanting first. The light and the outline never lead, and the
-    /// hats, the voice and a line only by the map's courses (`CourseLeads`).
+    /// hats, the voice and a line only by the map's courses (`CourseLeads`), and the bass only while
+    /// it leads the parts (`BassLead`).
     static let drums: [Answer] = [.kick, .snare, .tomClap]
     static let textures: [Answer] = [.crash, .swell, .acid, .pulse, .moment, .turn, .entrance]
     /// The share a held-back answer eases to in the quietest part, and the light's, in music with
@@ -77,6 +78,8 @@ struct AnswerBudget {
     var big = BigHits()
     private var since = [Float](repeating: .infinity, count: Answer.allCases.count)
     private var section: Int?
+    /// The part's answer that had the lead by its claim a step ago.
+    private var claimed: Answer?
 
     func share(_ answer: Answer) -> Float {
         max(shares[answer.rawValue], BigHits.lifted.contains(answer) ? big.lift : 0)
@@ -99,11 +102,14 @@ struct AnswerBudget {
     /// the light on their hits are held back no further than one less `entered`, how whole the
     /// drums that just came in are kept (`DrumEntrance.full`), at once; and drums heard as far as
     /// `present` keep `DrumPresence.budgetShare` of their size. A `line` that leads (`LeadPart`)
-    /// has the others leave it room, and may lead a loud part over its drums.
+    /// has the others leave it room, and may lead a loud part over its drums; a `bass` that
+    /// leads the parts has them leave it as much. The answer of the part with the most `claim`
+    /// (`PartClaims`), nil where none has it, leads but while the drums that just came in are kept whole.
     mutating func step(
         energy: Float, wants: [Float], section: Int?, lever: Float, beat: Float, dt: Float,
         returns: Bool = false, loudness: Float = 0, drumsLead: Float = 0, leads: Answer? = nil,
-        courses: [Float?]? = nil, entered: Float = 0, present: Float = 0, line: Float = 0
+        courses: [Float?]? = nil, entered: Float = 0, present: Float = 0, line: Float = 0,
+        bass: Float = 0, claim: Answer? = nil
     ) {
         guard lever > 0 || restraint > 0 || shares.contains(where: { $0 != 1 }) else { return }
         let held = Self.heldBars * Float(Director.barBeats) * beat
@@ -123,8 +129,10 @@ struct AnswerBudget {
                 drumsFirst: max(loudness, drumsLead) * (1 - line) >= Self.drumsFirst)
         }
         // A lead whose driver falls silent holds until another sounds: a lull's kick leads
-        // the beat coming back.
-        if section != self.section || lead.map(sounding) != true {
+        // the beat coming back. A part leads by its claim only while it has it, and what sounds
+        // then takes over at once.
+        let lapsed = claimed != nil && claimed != claim && lead == claimed
+        if section != self.section || lead.map(sounding) != true || lapsed {
             self.section = section
             let sounds =
                 strongest ?? Self.drums.first(where: sounding)
@@ -137,6 +145,8 @@ struct AnswerBudget {
         if let entered = Self.drums.first(where: { silent.contains($0) && sounding($0) }) {
             lead = entered
         }
+        claimed = lever > 0 && entered < 0.5 ? claim : nil
+        if let claimed { (lead, since[claimed.rawValue]) = (claimed, 0) }
         if let leads, lever > 0 { (lead, since[leads.rawValue]) = (leads, 0) }
         if returns, lever > 0 { shares[Answer.kick.rawValue] = 1 }
         let seconds = max(beat, Self.leastEaseSeconds)
@@ -146,7 +156,8 @@ struct AnswerBudget {
         let sooner = BigHits.sooner * big.power
         let open = TrackCharacter.smooth(max(energy, loud) + sooner, Self.opens)
         let restraintShare = SongCues.share(dt, Self.restraintSeconds)
-        restraint += (lever * max(1 - open, Self.lineRoom * line) - restraint) * restraintShare
+        restraint +=
+            (lever * max(1 - open, Self.lineRoom * max(line, bass)) - restraint) * restraintShare
         self.drumsLead += (drumsLead - self.drumsLead) * restraintShare
         for answer in Answer.allCases {
             let isDrum = Self.drums.contains(answer)
@@ -251,7 +262,8 @@ extension Director {
             entered: base.float(.entranceAnswer) * entranceAnswer.kit.full,
             present: base.float(.drumPresence) * heardKick.presence.heard,
             line: leadPart.leading
-                * (1 - (1 - LeadPart.voiceBudget) * min(voiceLeads, 1)))
+                * (1 - (1 - LeadPart.voiceBudget) * min(voiceLeads, 1)),
+            bass: bassLead.room, claim: bassLead.leads ? .bass : nil)
         let hits = heardSnare.verbs.hits
         answerBudget.apply(to: &direction, tomClapped: hits.tom > 0 || hits.clap > 0)
         direction.budget = answerBudget.restraint

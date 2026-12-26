@@ -208,7 +208,7 @@ package struct Director {
     var random: SeededRandom
     /// The seed the track's picks start from, which each section's look is drawn from.
     var trackSeed: UInt32
-    var scoreFollow = ScoreFollow()
+    var scoreFollow = ScoreFollow(), bassLead = BassLead()
     /// Each wanderer's two rates and phases.
     private var rates = SIMD16<Float>.zero
     private var rates2 = SIMD16<Float>.zero
@@ -975,7 +975,7 @@ package struct Director {
         stepScheme(
             &direction, at: planning ? mappedPosition : nil, began: began, base: base, dt: dt)
         stepPiano(&direction, features: features, dt: dt, base: base)
-        stepLeads(features, direction, planned, began, planning ? mappedPosition : nil, dt)
+        stepLeads(features, direction, planned, began, planning ? mappedPosition : nil, base, dt)
         direction.baseHue = leadHue(direction, base: base, dt: dt)
         direction.hueFree = hueLead.free
         direction.spin = spin.value

@@ -212,7 +212,8 @@ extension Director {
         let map = position == nil ? nil : plan?.map
         let course = LeadPart.counted(map?.deep?.lead?.value(at: position ?? 0) ?? 0)
         let driver = leadVoice.lead(of: .shape)
-        let sung = driver?.isFast == true && driver != .piano ? leadChannels.shape.pull : 0
+        let isLine = driver?.isFast == true && driver != .piano && driver != .bass
+        let sung = isLine ? leadChannels.shape.pull : 0
         let synth = map.map { LineStrands.synth($0, at: position ?? 0) } ?? LineStrands.unmapped
         lineStrands.step(
             LineStrands.Moment(

@@ -241,6 +241,11 @@ extension Tune {
             "How hard each bass note moves its own part of the body, apart from where the kicks "
                 + "land: low notes low on it and high ones high, for as long as they sound. A part "
                 + "of the track keeps its side, so the same note moves the same place. 0 for none."
+        case .bassLead:
+            "How far the bass takes the lead where it is what moves most in the music: its notes "
+                + "keep their whole size, the form leans and moves with them, and the other answers "
+                + "leave it room. A held note leads nothing, and a voice level with it keeps the "
+                + "lead. 0 for never."
         case .catchRelease:
             "How far an uneven part of the flock stops when the sound stops, a bass note holds, the "
                 + "drums are about to come in or, now and then, a snare lands. Some of it keeps moving, "

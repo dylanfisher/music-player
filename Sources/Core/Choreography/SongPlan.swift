@@ -158,6 +158,9 @@ package struct SongPlan {
     /// How strongly each reading with a course stands in each section (`CourseLeads`, ADR
     /// 0504), nil for a map with none.
     let courseLeads: [[Float?]]?
+    /// How far each part asks to lead, bar by bar, and which does (`PartClaims`, ADR 0635); nil
+    /// before the deep map.
+    let partClaims: PartClaims?
     /// Each section's traits as a shift from the track's (`PartReading.shifts(in:)`, ADR 0461).
     let partShifts: [TrackCharacter.Traits]
     /// The map's beat, its one grid or its spans (ADR 0529).
@@ -295,6 +298,7 @@ package struct SongPlan {
                 of: map, events: FoundDrops.opening(events, in: map), fakes: score.fakes),
             kits: kits ?? [], bar: bar)
         courseLeads = CourseLeads.strengths(in: map)
+        partClaims = PartClaims(map: map)
         breakPeak = BreakIntensity.peak(in: map, events: events + score.fakes)
         firstPeak = QuietBuild.firstPeak(in: map, events: events)
         partShifts = PartReading.shifts(in: map)

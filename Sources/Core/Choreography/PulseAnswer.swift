@@ -73,6 +73,9 @@ struct PulseAnswer {
             * TrackCharacter.smooth(lead.confidence, Self.sure)
     }
 
+    /// Whether what leads is the bass's own movement, a wobble or a Reese's beating.
+    var isBass: Bool { lead?.kind == .wobble || lead?.kind == .beating }
+
     /// Steps `dt` at the map's `position`, nil with no map, under Pulse Answer `lever`. A pulse
     /// locked to the beat takes its phase from a locked `clock`, so it lands on the beat;
     /// otherwise its phase runs at its own rate.
@@ -166,7 +169,8 @@ extension Director {
         let kept = pulseAnswer.kept(drives: drives) * (1 - answerBudget.quiet.hold)
         pulseAnswer.step(
             plan?.map.deep?.pulses ?? [], at: position,
-            lever: base.float(.pulseAnswer) * max(answerBudget.share(.pulse), kept),
+            lever: base.float(.pulseAnswer)
+                * max(answerBudget.share(.pulse), kept, pulseAnswer.isBass ? bassLead.leading : 0),
             clock: clock, dt: dt)
         let open = pulseAnswer.share > 0 ? 1 - min(max(heldShare(direction), 0), 1) : 1
         pulseAnswer.apply(to: &direction, open: open, weight: bassWeight.value, drives: drives)
