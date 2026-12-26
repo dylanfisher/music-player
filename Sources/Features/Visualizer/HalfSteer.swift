@@ -2,13 +2,13 @@ import Choreography
 import Foundation
 import simd
 
-/// The flock's forces at about 30 steps a second, whatever the display's rate (ADR 0536, ADR
-/// 0558, ADR 0591). A big flock's steer and the passes after it take most of the frame, and the
-/// forces change little from one frame to the next. So the flock takes turns: each step steers one part of
-/// it, with the seconds of every part's step, and moves the others on at the velocity they have
-/// (`CarriedFlock`).
+/// The flock's forces at about 20 steps a second, whatever the display's rate (ADR 0536, ADR
+/// 0558, ADR 0612). A big flock's steer and the passes after it take most of the frame, and the
+/// forces change little from one frame to the next. So the flock takes turns: each step steers one
+/// part of it, with the seconds of every part's step, and moves the others on at the velocity they
+/// have (`CarriedFlock`).
 /// Every particle still moves each step. The parts are blocks of particles in the sort's order,
-/// four at 120 Hz and two at 60. Only a flock of `least` or more takes it; a smaller one steps
+/// six at 120 Hz and three at 60. Only a flock of `least` or more takes it; a smaller one steps
 /// whole.
 struct HalfSteer {
     /// The part of a step a turn may be short of one more, since frames are never quite even.
@@ -24,8 +24,7 @@ struct HalfSteer {
     var isOff = false
     /// The seconds between one block's turns, nearly: the parts are as many steps as fit. A
     /// variable for the tests and the perf lane alone.
-    /// 1/20 s took 0.2 ms more off, but a kick stood out a tenth less (ADR 0591).
-    var turn: Float = 1 / 30
+    var turn: Float = 1 / 20
     /// The same with nothing striking the flock, where slower forces don't show; and while a flash
     /// travels, whose light a part takes at its turns alone, while a burst or a comet
     /// scatters the flock, which flew wider with longer ones, or while a hit runs that no strike
@@ -33,9 +32,13 @@ struct HalfSteer {
     static let restTurn: Float = 1 / 15
     static let shortTurn: Float = 1 / 30
     /// The seconds between the times a part feels the hits, at its turn or by a strike between two
-    /// (`HitStrike`), in the `hitSeconds` after one starts; past them its turns are enough.
+    /// (`HitStrike`), in the `strikeSeconds` after one starts, and how long a hit no strike gives
+    /// shortens the turns.
     static let hitTurn: Float = 1 / 60
     static let hitSeconds: Float = 0.08
+    /// How long the strikes give a hit: past `hitSeconds`, where turns alone smeared what a kick
+    /// adds over the next one's start (ADR 0612).
+    static let strikeSeconds: Float = 0.14
     /// The steps with nothing striking the flock before it rests: the steps a turn's hits cover.
     static let restSteps = 12
     /// Whether the hits are struck between the turns; off, for the tests, the turns shorten.
@@ -97,6 +100,8 @@ struct HalfSteer {
     /// Whether nothing has struck the flock for a while, and whether a hit has just started.
     private var rests: Bool { unstruck >= Self.restSteps }
     private var isHit: Bool { sinceHit < Self.hitSeconds }
+    /// Whether the strikes still give a hit between the turns.
+    private var isStruck: Bool { sinceHit < Self.strikeSeconds }
 
     /// How many parts the flock steps in at a step of `seconds`: 1 is whole.
     func parts(particles: Float, seconds: Float) -> Int {
@@ -104,7 +109,7 @@ struct HalfSteer {
         if isHit || !rests, !isPlain || !strikes {
             return fitting(min(isHit ? Self.hitTurn : Self.shortTurn, turn), seconds)
         }
-        if rests, !isHit { return fitting(max(Self.restTurn, turn), seconds) }
+        if rests, !isStruck { return fitting(max(Self.restTurn, turn), seconds) }
         let whole = fitting(staysShort ? min(Self.shortTurn, turn) : turn, seconds)
         // An even number, which the strikes can halve.
         return whole > 3 ? whole - whole % 2 : whole
@@ -113,7 +118,7 @@ struct HalfSteer {
     /// The steps from one time a part feels the hits to the next, of its `parts`; nil where a part
     /// feels them at its turns alone.
     private func between(parts: Int, seconds: Float) -> Int? {
-        guard strikes, isPlain, isHit else { return nil }
+        guard strikes, isPlain, isStruck else { return nil }
         let steps = min(fitting(Self.hitTurn, seconds), parts)
         return (1...steps).last { parts % $0 == 0 }
     }

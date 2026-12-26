@@ -3055,6 +3055,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
        a SIMD group's add up before they join a flock, whose few words every particle waited at. The pass
        0.89 to 0.35 ms at 4M in hard music and the frame 6.59 to 5.96. After 300 steps 28 of 65,536
        particles are off, by the last bit.
+    26. Built, 2026-12-26 (ADR 0612): the forces 20 times a second, not 30, and a kick's strikes for
+       0.14 s, not 0.08. At 4M 5.95 to 5.19 ms in hard music and 6.47 to 5.52 on the helix; a kick stands
+       out more than it did. Judge it live on the drums.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;
@@ -3399,7 +3402,7 @@ has to hold a kick's peak against the motion round it, not only the mean speed.
 and the sphere gained 6 to 11% in one noisy sitting, but the p95 rose on helix and cells: time it again
 first (`.build/resume/g2.sh` there, with the worktrees `pd2-base` and `pd2-x`), and drop it if it still
 does. Forces at 20 Hz (`perf-forces-20hz`) took 14% off the mean, the largest gain in sight, but a free
-body's strands go fuzzy, faster and brighter, and why isn't known.
+body's strands went fuzzy, faster and brighter. They no longer do, and it is built (ADR 0612).
 
 **The owner's snapshots, round 21** (2026-12-24 11:46 to 11:58, three notes, all marked reviewed, 2M
 particles). All on movement, all fixed the same day

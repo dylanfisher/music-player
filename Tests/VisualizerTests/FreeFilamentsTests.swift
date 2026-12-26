@@ -62,6 +62,43 @@ import Testing
         #expect(vortex.fine.z == 0, "\(vortex.fine)")
     }
 
+    /// Fails if a particle that a sheet pulls swings through it wider each turn instead of settling
+    /// in it, at any length of turn the flock takes, in loud music (ADR 0612).
+    @Test(arguments: [1.0 / 120, 1.0 / 30, HalfSteer().turn, HalfSteer.restTurn] as [Float])
+    func aSheetHoldsWhatItPulls(_ turn: Float) throws {
+        let device = try FlockRenderer.systemDevice()
+        let library = try device.makeLibrary(
+            source: FlockShaders.source + """
+                kernel void probeSheet(device float2 *out [[buffer(0)]],
+                                       constant float &dt [[buffer(1)]]) {
+                    float place = 0.02;
+                    float speed = 0.0;
+                    for (float t = 0.0; t < 1.0; t += dt) {
+                        float x = place * filamentScale / filamentCapture;
+                        speed -= filamentPull(0.65, 2.0 * x, 2.0, speed, dt) * dt;
+                        place += speed * dt;
+                    }
+                    out[0] = float2(place, speed);
+                }
+                """, options: FlockPipelines.compileOptions(accents: false))
+        let pipeline = try device.makeComputePipelineState(
+            function: FlockRenderer.function("probeSheet", in: library))
+        let out = try #require(device.makeBuffer(length: 8, options: .storageModeShared))
+        let commands = try #require(device.makeCommandQueue()?.makeCommandBuffer())
+        let encoder = try #require(commands.makeComputeCommandEncoder())
+        encoder.setComputePipelineState(pipeline)
+        encoder.setBuffer(out, offset: 0, index: 0)
+        var dt = turn
+        encoder.setBytes(&dt, length: 4, index: 1)
+        let one = MTLSize(width: 1, height: 1, depth: 1)
+        encoder.dispatchThreadgroups(one, threadsPerThreadgroup: one)
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        let end = out.contents().load(as: SIMD2<Float>.self)
+        #expect(abs(end.x) < 0.001 && abs(end.y) < 0.02, "\(end)")
+    }
+
     /// A free look's flock on busy music with distinct bands after `seconds` and again 5 s on,
     /// the director off and the swarm's frame `SwarmPhysics`', its field turning if `turns`.
     static func walls(

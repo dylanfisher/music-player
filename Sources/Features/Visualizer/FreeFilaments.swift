@@ -113,6 +113,17 @@ enum FreeFilaments {
             return float4(gradient, value);
         }
 
+        // The pull toward a sheet `place` capture widths away, times the top speed, on a particle
+        // moving across it at `speed`: the spring and its damping as they stand at the end of the
+        // turn, not its start. Taken at the start, a turn of 1/20 s is too long for so stiff a
+        // spring, and the particle swings through the sheet faster each time (ADR 0612).
+        static float filamentPull(float strength, float place, float top, float speed, float dt) {
+            float held = filamentDamping
+                + filamentSpring * top * (filamentScale / filamentCapture) * dt;
+            return strength * (filamentSpring * place + held * speed)
+                / (1.0 + strength * held * dt);
+        }
+
         // The pull toward the field's zero: a spring on the distance to it, the field's value
         // over its slope, that gives out a capture width away, and a damping of the speed
         // across it, so the particles settle into the sheet instead of swinging through it.
@@ -126,8 +137,8 @@ enum FreeFilaments {
             float x = field.w / slope / filamentCapture;
             float near = exp(-0.5 * x * x);
             float top = max(u.motion.y, 1e-3);
-            return -u.fine.z * near
-                * (filamentSpring * top * x + filamentDamping * dot(w, across)) * across;
+            float pull = filamentPull(u.fine.z * near, top * x, top, dot(w, across), u.motion.x);
+            return -pull * across;
         }
 
         // The same pull toward the field turned `u.fine.w` times over, `u.fine.z` its strength
@@ -147,8 +158,8 @@ enum FreeFilaments {
             float torn = max(smoothstep(filamentTorn.x, filamentTorn.y, facing), saturate(struck));
             float near = exp(-0.5 * x * x) * (1.0 - min(u.fine.w * filamentTearing, 1.0) * torn);
             float top = max(u.motion.y, 1e-3);
-            return u.fine.z * near
-                * (filamentSpring * top * x + filamentDamping * dot(w, across)) * across;
+            float pull = filamentPull(-u.fine.z * near, top * x, top, dot(w, across), u.motion.x);
+            return -pull * across;
         }
 
         """

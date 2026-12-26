@@ -2,10 +2,10 @@ import Choreography
 import Metal
 import simd
 
-/// A hit's pushes between a part's turns (ADR 0586). For `HalfSteer.hitSeconds` after a kick or a
-/// snare each part of the flock is pushed twice a turn: once at its turn, with every force, and
-/// once half a turn later by this pass, which gives the hit's pushes and light alone. So a hit
-/// comes as soon as with turns half as long, and the slow forces and the passes after the steer,
+/// A hit's pushes between a part's turns (ADR 0586). For `HalfSteer.strikeSeconds` after a kick or
+/// a snare each part of the flock is pushed every `HalfSteer.hitTurn`: once at its turn, with every
+/// force, and between two turns by this pass, which gives the hit's pushes and light alone. So a
+/// hit comes as soon as with turns that short, and the slow forces and the passes after the steer,
 /// most of a step's time, keep the long ones. The pass changes velocities and lights; the
 /// particles then move on as the parts between turns do (`CarriedFlock`).
 ///

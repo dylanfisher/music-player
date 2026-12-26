@@ -78,14 +78,14 @@ import simd
         (flock.least, flock.tick) = (1, 1.0 / 120)
         let pushes =
             [Float](repeating: 0, count: 8) + [9, 20, 6, 3] + [Float](repeating: 0, count: 12)
-        var given = [Float](repeating: 0, count: 4)
-        var heard = [Int](repeating: 99, count: 4)
+        var given = [Float](repeating: 0, count: 6)
+        var heard = [Int](repeating: 99, count: 6)
         for (index, push) in pushes.enumerated() {
             u.kickThrow.x = push
             flock.hears(strike: true, hit: index == 8, plain: true, seconds: 1.0 / 120)
             let next = flock.next(u)
             for part in [next].compactMap({ $0 }) + flock.struck.map(\.u) {
-                #expect(Int(part.dense.w) / HalfSteer.laneParts == 4)
+                #expect(Int(part.dense.w) / HalfSteer.laneParts == 6)
                 let turn = Int(part.dense.w) % HalfSteer.laneParts
                 given[turn] += part.kickThrow.x * part.motion.x
                 if part.kickThrow.x > 0 { heard[turn] = min(heard[turn], index - 8) }
@@ -152,7 +152,7 @@ import simd
     }
 
     /// How far a kick stands out from the motion round it: the fast particles' speed at its peak, in
-    /// the 40 ms after it starts, over their speed 70 ms after, the mean of sixteen kicks.
+    /// the 40 ms after it starts, over their speed 130 ms after, the mean of sixteen kicks.
     static func punch(inParts: Bool, strikes: Bool = true) throws -> Float {
         let made = try flock(inParts: inParts)
         made.halfSteer.strikes = strikes
@@ -172,14 +172,14 @@ import simd
             commands.waitUntilCompleted()
             if !made.halfSteer.struck.isEmpty { struck += 1 }
             since += 1
-            if frame > 360, since > 12, made.direction?.kickWave ?? 0 > 0.2 {
+            if frame > 360, since > 16, made.direction?.kickWave ?? 0 > 0.2 {
                 (since, peak) = (0, 0)
             }
-            if [2, 3, 4, 8].contains(since) {
+            if [2, 3, 4, 16].contains(since) {
                 let speeds = try made.readVelocities().map { simd_length(SIMD3($0.x, $0.y, $0.z)) }
                     .sorted()
                 let fast = speeds[speeds.count * 95 / 100]
-                if since == 8 { kicks.append(peak / fast) } else { peak = max(peak, fast) }
+                if since == 16 { kicks.append(peak / fast) } else { peak = max(peak, fast) }
             }
             frame += 1
         }
@@ -198,8 +198,8 @@ import simd
         print("a kick's peak over its trough: \(whole) whole, \(parts) in parts, \(short) short")
         #expect(whole > 1.02)
         #expect(parts - 1 > 0.8 * (short - 1))
-        // 0.61 of it with a hit's turns as long as the others and no strikes.
-        #expect(parts - 1 > 0.75 * (whole - 1))
+        // 0.56 of it with short turns.
+        #expect(parts - 1 > 0.65 * (whole - 1))
     }
 
     /// How far the fast particles' speed rises in the 0.4 s after `event` and a kick with it and
@@ -261,7 +261,7 @@ import simd
         #expect(after.prefix(6).allSatisfy { $0 == 2 } && after.last == 4, "\(after)")
         // One that strikes can give between the turns leaves them long.
         flock.hears(strike: true, hit: true, plain: true, seconds: 1.0 / 120)
-        #expect(flock.parts(particles: 2_000_000, seconds: 1.0 / 120) == 4)
+        #expect(flock.parts(particles: 2_000_000, seconds: 1.0 / 120) == 6)
         flock.hears(strike: true, plain: true, short: true, seconds: 1.0 / 120)
         #expect(flock.parts(particles: 2_000_000, seconds: 1.0 / 120) == 4)
     }

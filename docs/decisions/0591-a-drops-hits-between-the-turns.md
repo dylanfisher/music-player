@@ -1,7 +1,7 @@
 # 0591. A drop's hits between the turns of the forces
 
 - **Date:** 2026-12-25
-- **Status:** accepted
+- **Status:** accepted; the turn's length and the kick's strikes are ADR 0612's
 
 ## Context
 
