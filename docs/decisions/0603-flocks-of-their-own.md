@@ -29,6 +29,11 @@ own buffers, so nothing more is bound.
   body and how far off, whether it seeks the others, and how strongly and how late, 0.02 to 0.34 s, it
   answers the kick, the bass and the line. A kick throws a third of what it holds, the bass swells it
   and the line turns it. Never the flock whole, and nothing is thrown on calm music.
+- **Its wisps are fine and unlike.** Each has a length, a bend, a thickness and a direction of its own, in
+  four threads that part. The first strips drew thick strokes in rows.
+- **Its light stays under the body's.** A crowded wisp dims, and by how quiet the music is, from the
+  live intensity, a flock keeps down to 0.3 of its light, since the body is dim there. The mood's calm
+  alone missed it: it read 0 in a quiet part whose flocks outshone the body.
 - **How likely they are is a leaning** of the track, the look and the part: it sets how dense a crowd must
   be, and lets up to 8% more of the flock out. Under about half of all looks have none.
 - **The throws are no strike's** (`HitStrike`). They rise over 0.03 s and come late, and each part of the

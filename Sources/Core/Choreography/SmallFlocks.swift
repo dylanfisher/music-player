@@ -48,6 +48,8 @@ package struct SmallFlocks {
         /// How far the body and what is round it mingle, 0 to 1: by how small the body is on the
         /// screen (ADR 0604).
         package var mingle: Float = 0
+        /// How quiet the music is, 0 to 1, where their light keeps under the dim body's.
+        package var quiet: Float = 0
         package var tempers: [Temper] = []
         package var answers: [Answer] = []
     }
@@ -113,7 +115,8 @@ package struct SmallFlocks {
     /// how loud the bass and the line are; none of them throws on `calm` music. `smallness` is how
     /// small the body is on the screen, where they are likelier.
     mutating func step(
-        changes: Int, seed: UInt32, energy: Float, calm: Float, kickSize: Float,
+        changes: Int, seed: UInt32, energy: Float, calm: Float, intensity: Float = 1,
+        kickSize: Float,
         bands: SIMD2<Float>, smallness: Float = 0, lever: Float, dt: Float
     ) {
         let lever = min(max(lever, 0), 1)
@@ -129,6 +132,8 @@ package struct SmallFlocks {
             frame.tempers = (0..<Self.most).map { _ in temper() }
         }
         if isNew || changes != self.changes { look = random.next() }
+        let quiet = max(min(max(calm, 0), 1), 1 - TrackCharacter.smooth(intensity, Self.loudens))
+        if isNew { frame.quiet = quiet }
         (self.seed, self.changes) = (seed, changes)
 
         let step = dt / Self.openSeconds
@@ -140,6 +145,7 @@ package struct SmallFlocks {
         let open = lever * TrackCharacter.smooth(leaning, Self.opens)
         frame.open += SongCues.share(dt, Self.easeSeconds) * (open - frame.open)
         frame.extra = Self.mostExtra * frame.open * frame.weight
+        frame.quiet += SongCues.share(dt, Self.easeSeconds) * (quiet - frame.quiet)
         hear(kick: kickSize * (1 - min(max(calm, 0), 1)), bands: bands, dt: dt)
         frame.answers = frame.tempers.map { answer($0) }
     }
@@ -189,7 +195,7 @@ extension Director {
             changes: looks.changes, seed: trackSeed,
             energy: PartReading(plan: plan, position: position, live: intensity.value).energy,
             calm: TrackCharacter.smooth(shown.calm, Ambience.calmRange),
-            kickSize: direction.kickWave,
+            intensity: intensity.value, kickSize: direction.kickWave,
             bands: SIMD2(
                 low / Float(Orbs.lowBands.count), line / Float(SmallFlocks.lineBands.count)),
             smallness: farView.smallness,
@@ -199,6 +205,8 @@ extension Director {
 }
 
 extension SmallFlocks {
+    /// The intensity over which music is no longer quiet.
+    static let loudens: ClosedRange<Float> = 0.45...0.85
     /// The bands a line plays in, about 300 Hz to 3 kHz.
     static let lineBands = 6...11
 }

@@ -446,7 +446,7 @@ final class LargerWorldGrid {
             // where one would cross the frame in a stroke.
             light *= mix(1.0, called && random01(hash(identity ^ 0x0578A5E1u) + 2u) < \(looseShare) ? \(looseGain)
                          : \(gain), out) * smoothstep(0.35, 1.1, depth);
-            \(flocks ? "if (held) light *= mix(1.0, flockLight(flock, sums), out);" : "")
+            \(flocks ? "if (held) light *= mix(1.0, flockLight(identity, flock, sums, world), out);" : "")
             lights[id] = half4(half3(light), half(struck));
         }
 

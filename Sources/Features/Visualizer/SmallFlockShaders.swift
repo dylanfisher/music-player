@@ -37,8 +37,11 @@ enum SmallFlockShaders {
     static let least: Float = 0.012
     /// The share of what may be out that no flock calls, so there is loose dust between them.
     static let stray: Float = 0.22
-    static let wisps: Float = 18
-    static let crowdDims: Float = 0.42
+    static let wisps: Float = 34
+    static let threads = 4
+    /// The light a flock's particles keep on quiet music, where the body is dim.
+    static let quietLight: Float = 0.3
+    static let crowdDims: Float = 0.6
     /// The share of the called that is on its way back to the body where the two mingle wholly.
     static let returns: Float = 0.3
     /// How fast a full throw moves a particle, a second, and the share of a flock's it takes.
@@ -62,7 +65,7 @@ enum SmallFlockShaders {
             + zip(frame.tempers, answers).flatMap { temper, answer in
                 [
                     answer, SIMD4(temper.size, temper.spin, temper.pace, temper.drawn),
-                    SIMD4(temper.far, temper.stretch, temper.loose, 0),
+                    SIMD4(temper.far, temper.stretch, temper.loose, frame.quiet),
                 ]
             }
     }
@@ -235,6 +238,9 @@ enum SmallFlockShaders {
             return found;
         }
 
+        static uint flockKey(uint identity, uint s) { return hash(identity ^ (0x0603A5E1u + 977u * s)); }
+        static uint wispOf(uint key) { return uint(\(wisps) * pow(random01(key), 1.5)); }
+
         // The pull of flock `s` on a particle of its own at `q` going at `v`, to its place among the
         // wisps, and the throw its answer gives some of them.
         static float3 flockPull(uint identity, float3 q, float3 v, float turns, uint s,
@@ -242,13 +248,15 @@ enum SmallFlockShaders {
                                 thread float &gap, thread float &struck) {
             SmallFlock b = flockOf(sums, flocksNow, s);
             constant float4 *temper = flockLanes(world, s);
-            uint key = hash(identity ^ (0x0603A5E1u + 977u * s));
+            uint key = flockKey(identity, s);
             float clock = 0.05 * world[2].x;
             float3 axis = b.round.xyz;
             float3 along = b.along.xyz;
             float3 across = normalize(cross(axis, along) + float3(1e-4));
-            // The wisp it is in, the first with the most, each turning at its own speed.
-            uint wisp = uint(\(wisps) * pow(random01(key), 1.7));
+            // The wisp it is in, the first with the most, each turning at its own speed, and which of
+            // the wisp's threads, which part and cross as they go.
+            uint wisp = wispOf(key);
+            uint strand = hash(key + 3u) % \(threads)u;
             uint its = hash(wisp + 64u * s + 0x51u);
             float loose = temper[2].z;
             bool arm = random01(its + 9u) < 0.12 + 0.3 * loose;
@@ -261,13 +269,18 @@ enum SmallFlockShaders {
                            + axis * dot(axis, out) * (1.0 - turn.x));
             // Along the wisp, bent, thin at its ends.
             float3 own = spaceSpread(key + 20u);
-            float3 way = organicWave3(1.9 * out / b.at.w + float(wisp), clock) + 0.5 * along
-                + 1.4 * spaceSpread(its + 30u);
+            float3 way = organicWave3(1.9 * out / b.at.w + 9.0 * random01(its + 13u), clock) + 0.4 * along
+                + 1.5 * spaceSpread(its + 30u) + 0.9 * spaceSpread(its + 60u + 7u * strand);
             way /= max(length(way), 1e-3);
-            float reaches = (0.35 + 0.6 * random01(its + 7u)) * (arm ? 1.6 : 1.0) * swell;
+            // No two of a length, a bend or a thickness: most are short and fine.
+            float size = random01(its + 7u);
+            float reaches = (0.18 + 0.85 * size * size) * (arm ? 1.6 : 1.0) * swell;
             float3 bent = organicWave3(1.5 * out / b.at.w + 2.6 * own.x * way, 2.0 * clock);
-            float thin = (0.08 + 0.16 * loose) * swell * (1.0 - 0.75 * abs(own.x));
-            float3 place = b.at.xyz + out + reaches * (1.3 * own.x * way + 1.3 * own.x * own.x * bent)
+            float wide = random01(its + 12u);
+            float thin = (0.04 + 0.2 * wide * wide + 0.12 * loose) * swell * (1.0 - 0.75 * abs(own.x));
+            float bends = 0.6 + 2.2 * random01(its + 14u);
+            float3 place = b.at.xyz + out + 0.22 * reaches * spaceSpread(its + 90u + 7u * strand)
+                + reaches * (1.3 * own.x * way + bends * own.x * own.x * bent)
                 + thin * (own.y * across + own.z * axis);
             float3 to = place - q;
             gap = length(to);
@@ -330,10 +343,14 @@ enum SmallFlockShaders {
         }
 
         // The light of each of flock `s`'s particles: less the more of them lie on one another, whose
-        // light adds up, as a far smaller body's would.
-        static float flockLight(uint s, const device float4 *sums) {
+        // light adds up, most in the wisps with the most; and less on quiet music, where the body is dim.
+        static float flockLight(uint identity, uint s, const device float4 *sums,
+                                constant float4 *world) {
             SmallFlock b = flockOf(sums, flocksNow, s);
-            return 1.0 / (1.0 + \(crowdDims) * b.going.w / max(b.at.w * b.at.w, 0.01));
+            float2 wisp = (float(wispOf(flockKey(identity, s))) + float2(0.0, 1.0)) / \(wisps);
+            float2 before = pow(wisp, 0.66667);
+            float crowd = (0.5 + 14.0 * (before.y - before.x)) * b.going.w / max(b.at.w * b.at.w, 0.01);
+            return mix(1.0, \(quietLight), flockLanes(world, s)[2].w) / (1.0 + \(crowdDims) * crowd);
         }
 
         // Adds a particle at `q` going at `v` to what flock `s` holds, unless it is still on its way.

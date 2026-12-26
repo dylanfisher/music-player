@@ -156,12 +156,14 @@ struct LargerWorldStrips {
         let far = made.direction?.farView ?? FarView.Frame()
         return String(
             format: "out %d seen %d called %.2f reach %.2f eye %.2f asked %.2f framed %.2f "
-                + "place %.2f of %.2f in %.2f orbit %.3f visit %d open %.2f flocks %@", out, seen,
+                + "place %.2f of %.2f in %.2f orbit %.3f visit %d open %.2f quiet %.2f flocks %@",
+            out, seen,
             made.largerWorld.space.share, made.occupancyCount.reach ?? 0, made.pose?.depth ?? 0,
             made.pose?.asked ?? 0, made.pose?.framedDistance ?? 0,
             made.direction?.body.place.fill ?? 0, made.direction?.body.place.share ?? 0,
             far.near, far.orbit, made.direction?.largerWorld.space.visit.isOn == true ? 1 : 0,
             made.direction?.largerWorld.flocks.open ?? 0,
+            made.direction?.largerWorld.flocks.quiet ?? 0,
             try SmallFlockWiringTests.flocks(made).map {
                 String(format: "%.2f/%.2f@%.1f", $0.mass, $0.size, simd_length($0.at))
             }.joined(separator: " "))
