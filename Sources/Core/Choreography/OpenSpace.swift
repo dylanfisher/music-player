@@ -37,6 +37,27 @@ package struct OpenSpace {
         /// The showing's own number, which strews its masses anew.
         package var showing: Float = 0
         package var masses = [Mass](repeating: Mass(), count: OpenSpace.masses)
+        var visit = Visit()
+    }
+
+    /// Some of what is out there called past the camera in a view from far off (`FarView`, ADR 0596).
+    /// The smallest mass with any in it gets a place beyond the eye, to one side of it, and each
+    /// particle makes for its own spot there at its own pace, so they pass one after another.
+    struct Visit: Equatable, Sendable {
+        var isOn = false
+        /// Which side of the eye they pass, round the frame, and how far off it, in the world.
+        var angle: Float = 0
+        var aside: Float = 0
+
+        static let asides: ClosedRange<Float> = 0.45...0.85
+        /// How far past the eye its middle lies, and half its length and its width.
+        static let past: Float = 0.7
+        static let length: Float = 1.1
+        static let width: Float = 0.35
+        /// How fast its way turns round the body, a second.
+        static let turning: Float = 0.35
+        /// The least share of what is out that is worth calling.
+        static let least: Float = 0.1
     }
 
     package static let masses = 3
@@ -149,6 +170,8 @@ package struct OpenSpaceView {
         var aspect: Float
         var halfHeight: Float
         var facing: simd_float3x3
+        /// Where the eye is in the world.
+        var eyeAt: SIMD3<Float>
         /// How far off the eye stands, in the body's reaches, and how many times wider the body's
         /// space is than high.
         var eye: Float
@@ -175,6 +198,12 @@ package struct OpenSpaceView {
             self.reach = reach / halfHeight
             eye = middle.w / reach
             (self.facing, self.stretch, self.lit) = (facing, max(stretch, 1), lit)
+            // Everything on the line of sight's end is seen at no depth and off neither way.
+            func part(_ row: SIMD4<Float>) -> SIMD3<Float> { SIMD3(row.x, row.y, row.z) }
+            let seen = simd_float3x3(
+                rows: [part(rows.columns.0), part(rows.columns.1), part(rows.columns.3)])
+            guard abs(seen.determinant) > 1e-6 else { return nil }
+            eyeAt = -(seen.inverse * SIMD3(middle.x, middle.y, middle.w))
         }
 
         init(
@@ -183,6 +212,7 @@ package struct OpenSpaceView {
         ) {
             (self.middle, self.reach, self.aspect) = (middle, reach, aspect)
             (self.halfHeight, self.facing, self.eye) = (halfHeight, facing, eye)
+            eyeAt = eye * reach * halfHeight * facing.columns.2
         }
 
         /// The room between the body's edge and the frame's on the way `angle`, in half heights.
@@ -245,7 +275,23 @@ package struct OpenSpaceView {
     package private(set) var share: Float = 0
     package private(set) var places = [Place](repeating: Place(), count: OpenSpace.masses)
 
+    /// The mass on a visit, nil with none.
+    private var visiting: Int?
+
     package init() {}
+
+    /// The place of a mass on `visit`: past the eye, long along the line of sight.
+    private static func visited(_ visit: OpenSpace.Visit, _ view: View) -> Place {
+        let (right, up, back) = (
+            view.facing.columns.0, view.facing.columns.1, view.facing.columns.2
+        )
+        let flat = cos(visit.angle) * right + sin(visit.angle) * up
+        let at = view.eyeAt + OpenSpace.Visit.past * back + visit.aside * flat
+        return Place(
+            way: simd_normalize(at), far: min(simd_length(at), furthest),
+            along: simd_normalize(back + 0.3 * flat), length: OpenSpace.Visit.length,
+            width: OpenSpace.Visit.width)
+    }
 
     package mutating func step(_ frame: OpenSpace.Frame, _ view: View, weight: Float, dt: Float) {
         let follow = SongCues.share(max(dt, 0), Self.seconds)
@@ -254,6 +300,13 @@ package struct OpenSpaceView {
         let (right, up, back) = (
             view.facing.columns.0, view.facing.columns.1, view.facing.columns.2
         )
+        if !frame.visit.isOn {
+            visiting = nil
+        } else if visiting == nil {
+            visiting = frame.masses.indices.filter {
+                frame.masses[$0].share >= OpenSpace.Visit.least
+            }.min { frame.masses[$0].share < frame.masses[$1].share }
+        }
         for (index, mass) in frame.masses.enumerated() {
             let found = view.way(for: mass)
             let room = min(max(found.room, 0.3) * view.halfHeight, Self.widest)
@@ -261,16 +314,17 @@ package struct OpenSpaceView {
             let far = found.edge * view.halfHeight + mass.out * room
             let at = far * flat + mass.depth * room * back
             let turned = found.angle + mass.slant
-            let target = Place(
+            var target = Place(
                 way: simd_normalize(at), far: min(simd_length(at), Self.furthest),
                 along: simd_normalize(
                     cos(turned) * right + sin(turned) * up + 0.4 * mass.depth * back),
                 length: mass.length * room, width: mass.width * room)
+            if index == visiting { target = Self.visited(frame.visit, view) }
             guard wasOut else {
                 places[index] = target
                 continue
             }
-            let most = Self.turning * max(dt, 0)
+            let most = (index == visiting ? OpenSpace.Visit.turning : Self.turning) * max(dt, 0)
             places[index].way = Self.turn(places[index].way, to: target.way, by: most, 2 * follow)
             places[index].along = Self.turn(
                 places[index].along, to: target.along, by: most, 2 * follow)

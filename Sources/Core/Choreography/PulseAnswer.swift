@@ -235,5 +235,6 @@ extension Director {
         stepTracerShowing(&direction, base, dt)
         stepLoudLead(&direction, features, at: position, base, dt)
         stepLocalTime(&direction, features, at: position, base, dt)
+        stepFarView(&direction, at: position, base, dt)
     }
 }

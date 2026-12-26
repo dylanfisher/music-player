@@ -219,9 +219,17 @@ struct CameraLook {
         // A cut takes its view whole, and no eased move follows it to bring the point level.
         if inputs.move.cut { point = Self.level(point, back: facing.columns.2) }
         let place = place(inputs, facing: facing).map { Self.level($0, back: facing.columns.2) }
-        guard place != nil || given != 0 else { return }
+        // With nothing else to look at, a view from far off goes round the densest part. The body
+        // keeps its place on the frame, which that part takes (`FarView`).
+        let pivot = place == nil && inputs.knot != nil ? inputs.far.pivot * open : 0
+        guard place != nil || given != 0 || pivot > 0 || point != .zero else { return }
         let share = place == nil ? 0 : inputs.move.subject.share * open
-        let aim = SIMD4((place ?? .zero) * share, share)
+        var aim = SIMD4((place ?? .zero) * share, share)
+        if pivot > 0, let knot = inputs.knot {
+            let reach = inputs.floor.reach ?? FlockSpace.sphereRadius
+            let near = min(1, Self.most * reach / max(simd_length(knot), 1e-3))
+            aim = SIMD4(Self.level(knot * near, back: facing.columns.2) * pivot, 0)
+        }
         let seconds = Self.seconds + (Self.calmSeconds - Self.seconds) * inputs.calm
         let off = SIMD4(point, given) - aim
         let push = (speed + off / seconds) * inputs.dt
@@ -230,7 +238,9 @@ struct CameraLook {
         speed = (speed - push / seconds) * left
         (point, given) = (SIMD3(next.x, next.y, next.z), next.w)
         // Home: the middle again, to the bit.
-        if share == 0, abs(given) < 1e-4, simd_length(point) < 1e-4, simd_length(speed) < 1e-4 {
+        if share == 0, pivot == 0, abs(given) < 1e-4, simd_length(point) < 1e-4,
+            simd_length(speed) < 1e-4
+        {
             (point, given, speed) = (.zero, 0, .zero)
         }
     }

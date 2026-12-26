@@ -3238,7 +3238,7 @@ particles, before the strikes of ADR 0591). They go ahead of what is next:
 - **To build for both: a far view that lives.** In both the camera turned at 0.02 to 0.04 a second.
   Seen from far off, it goes slowly round the densest part, drifts back in sooner, and hits reach
   further the smaller the body is on the screen; now and then what is out there comes past the camera.
-  Leanings of the track, not a sequence.
+  Leanings of the track, not a sequence. **Built** (`FarView`, ADR 0596), unjudged.
 - **Windowlicker, 0:56.0.** "missed this little drop when the chrous/main hook comes in". At 51.7 s a
   voice and a pitched bass come in together while the drums thin and the level stays flat, so the map
   calls it a breakdown. The bass layer steps up by 0.13, where a layer's return needs 0.3. **To build**:

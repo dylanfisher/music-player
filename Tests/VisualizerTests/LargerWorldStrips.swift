@@ -12,7 +12,9 @@ import simd
 /// ./scripts/test --filter '^VisualizerTests\.LargerWorldStrips/'`, 2M particles at 60 Hz, the
 /// lever at 0 and at 1, the same seed and music. `_BODY` a formation or `free`; `_MUSIC` hard or
 /// calm; `_MAP` a song map's plist, played by a stand-in for the track; `_SIZE` the frame,
-/// `_SEED` the play's, `_COMPOSED` for compositions alone, `_AT=<start>:<seconds>:<between>` the frames, `_NAME` the file, `_LEVERS`.
+/// `_SEED` the play's, `_COMPOSED` for compositions alone, `_AT=<start>:<seconds>:<between>` the frames, `_NAME` the file, `_LEVERS`
+/// what the lever is set to, or the one `_TUNE` names, as `cameraExplore` (ADR 0596). `_PLACE=<fill>` holds
+/// a composition that small in from 6 s before the first still.
 /// Prints how many are out, how many of them the frame holds, how far the body's light reaches
 /// and how far off the camera is. Measures only.
 @Suite(
@@ -44,7 +46,7 @@ struct LargerWorldStrips {
                 device: FlockRenderer.systemDevice(), particleCount: 2_000_000)
             made.halfSteer.tick = Float(1 / Self.fps)
             made.canvas.compilesNow = true
-            made.tuning[.largerWorld] = lever
+            made.tuning[Self.value("TUNE").flatMap(Tune.init) ?? .largerWorld] = lever
             if let formation = Formation(rawValue: body) {
                 made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
             }
@@ -54,12 +56,20 @@ struct LargerWorldStrips {
                 seed: UInt32(Self.value("SEED") ?? "7") ?? 7)
             if let map { made.useMap(map) }
             made.director.ikebana.always = Self.value("COMPOSED") != nil
+            var isPlaced = false
+            if let fill = Self.value("PLACE").flatMap(Float.init) {
+                var place = Ikebana.Placement(
+                    share: 1, way: simd_normalize(SIMD2(-0.8, 0.5)), fill: fill, off: 0.3)
+                (place.growth.scale, place.growth.length) = (1.86, 1.1)
+                made.directing = { if isPlaced { $0.body.place = place } }
+            }
             let target = try made.makeTarget(width: size[0], height: size[1])
             var shaping = AudioShaping()
             var row: [(CGImage, String)] = []
             let from = map == nil ? 0 : max(at[0] - 40, 0)
             for frame in 0...Int((at[0] + at[1] - from) * Self.fps) {
                 let seconds = from + Double(frame) / Self.fps
+                isPlaced = seconds >= at[0] - 6
                 let live =
                     map.map { LocalTimeStrips.music($0, seconds) }
                     ?? (music == "calm"
@@ -123,9 +133,13 @@ struct LargerWorldStrips {
             let clip = step.viewProjection * SIMD4(place.x, place.y, place.z, 1)
             if clip.w > 0.1, abs(clip.x) < clip.w, abs(clip.y) < clip.w { seen += 1 }
         }
+        let far = made.direction?.farView ?? FarView.Frame()
         return String(
-            format: "out %d seen %d called %.2f reach %.2f eye %.2f", out, seen,
-            made.largerWorld.space.share,
-            made.occupancyCount.reach ?? 0, made.pose?.depth ?? 0)
+            format: "out %d seen %d called %.2f reach %.2f eye %.2f asked %.2f framed %.2f "
+                + "place %.2f of %.2f in %.2f orbit %.3f visit %d", out, seen,
+            made.largerWorld.space.share, made.occupancyCount.reach ?? 0, made.pose?.depth ?? 0,
+            made.pose?.asked ?? 0, made.pose?.framedDistance ?? 0,
+            made.direction?.body.place.fill ?? 0, made.direction?.body.place.share ?? 0,
+            far.near, far.orbit, made.direction?.largerWorld.space.visit.isOn == true ? 1 : 0)
     }
 }

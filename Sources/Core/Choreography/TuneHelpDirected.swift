@@ -347,7 +347,8 @@ extension Tune {
                 + "part, each track's own leanings and what it hasn't shown lately, or stays, and "
                 + "may take a returning section's moves again, changed. Now and then it glides "
                 + "into the shape and looks round, and rarely it rolls, turns over the top or "
-                + "passes through the form. 0 does none of these."
+                + "passes through the form; from far off it circles the densest part, drifts back "
+                + "in, and hits push harder. 0 does none of these."
         case .melodyColor:
             "The most times an hour the melody palette comes in: black and white with the "
                 + "few saturated streaks in the hue of the note the melody holds, once the note "

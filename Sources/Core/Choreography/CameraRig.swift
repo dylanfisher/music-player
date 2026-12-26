@@ -105,6 +105,8 @@ package struct CameraRig {
         package var knot: SIMD3<Float>?
         package var lead: SIMD3<Float>?
         package var bound = FlockSpace.sphereRadius
+        /// How a view from far off goes on (`FarView`).
+        var far = FarView.Frame()
         /// The pose's own values, each 0 by default: the point looked at, off the flock's
         /// center; the roll about the line of sight; and the lens hold, 0 to 1, the share of
         /// the way the field of view follows the distance so what the target's distance was
@@ -151,6 +153,7 @@ package struct CameraRig {
             glideSeconds = direction == nil ? 0 : t.float(.cameraGlide)
             nearSeconds = glideSeconds * min(t.float(.cameraExplore), 1)
             overheadRelease = direction == nil ? 0 : 1
+            far = direction?.farView ?? FarView.Frame()
         }
     }
 
@@ -173,12 +176,14 @@ package struct CameraRig {
         package var cut: Bool
         /// The camera's matrix, without the aim.
         package var viewProjection: simd_float4x4
+        /// The floored distance but for a far view's drift in (`FarView`), which the rig sets.
+        package var asked: Float = 0
     }
 
     /// The pose for `inputs`, the orbit and the flow's turn stepped by its `dt`.
     package mutating func step(_ inputs: Inputs) -> Pose {
         if inputs.orbits {
-            orbitAngle += inputs.dt * inputs.orbitSpeed
+            orbitAngle += inputs.dt * (inputs.orbitSpeed + inputs.far.orbit)
             orbitElevation = CameraCuts.wrapAngle(
                 orbitElevation + inputs.dt * inputs.elevationSpeed)
         }
@@ -204,9 +209,11 @@ package struct CameraRig {
         flowTurn = CameraFraming.turned(flowTurn, by: organic.turn * inputs.dt, about: inputs.axis)
         // Over the top the framing lets go, but not of the tunnel's mouth.
         let kept = CameraOverhead.hold(above: shape.above, release: inputs.overheadRelease)
+        // From far off it lets most of the orbit by.
+        let holds = kept * (1 - FarView.letBy * inputs.far.pivot)
         let framed = activeFraming.apply(
             to: rawCamera, azimuth: azimuth, elevation: elevation, axis: inputs.axis,
-            turn: flowTurn, hold: kept + (1 - kept) * organic.hard.mouth)
+            turn: flowTurn, hold: holds + (1 - holds) * organic.hard.mouth)
         // The camera stays outside the flock where the frame measures as fog, unless the
         // formation is seen from inside, a takeover zooms into its field or a field form's
         // view stands in its radii; a drop's compression is framed on the gathered mass.
@@ -233,13 +240,13 @@ package struct CameraRig {
             close: closeness.value, hardness: body.hardness)
         // A build's push (ADR 0318, ADR 0344) acts after the floor, which on hard music
         // otherwise holds the eye where the push would close in.
-        var floored =
-            neared(
-                inputs.floor.framed(
-                    framed.distance, fieldOfView: inputs.fieldOfView, outside: outside,
-                    fill: fill, loose: inputs.loose, calm: inputs.calm, explored: explored,
-                    placed: placed, placedFill: placedFill,
-                    compression: inputs.compression), inputs) * move.push
+        let asked = inputs.floor.framed(
+            framed.distance, fieldOfView: inputs.fieldOfView, outside: outside,
+            fill: fill, loose: inputs.loose, calm: inputs.calm, explored: explored,
+            placed: placed, placedFill: placedFill, compression: inputs.compression)
+        let drifted = inputs.far.drifted(
+            asked, reach: inputs.floor.reach, fieldOfView: inputs.fieldOfView)
+        var floored = neared(drifted, inputs) * move.push
         var way = framed.orientation
         if inputs.nearSeconds > 0 {
             way = bias.follow(
@@ -272,7 +279,7 @@ package struct CameraRig {
         (camera.target, camera.roll) = (inputs.target + rare.target, inputs.roll + move.roll)
         look.step(
             inputs, open: outside * (1 - min(inputs.wide, 1)), facing: camera.facing)
-        if look.given > 0 { camera.target += look.point }
+        camera.target += look.point
         if looked != .zero {
             // The eye stays where the way without the wander puts it; only the aim turns.
             var unturned = (orientation * InsideLook.turn(looked).inverse).act(SIMD3(0, 0, 1))
@@ -296,6 +303,8 @@ package struct CameraRig {
             let place = body.place.aim(aspect: min(inputs.aspect, Self.broadest), fill: placedFill)
             aim += (place - aim) * placed
         }
+        // Nearer, a small body's place would have it half out of the frame.
+        aim *= 1 - FarView.centered * inputs.far.near
         // The body's own place gives way to what is looked at, or the two would add up.
         if look.given > 0 { aim *= 1 - look.given }
         // As it does while the camera passes through, or the body would be off the frame's side.
@@ -305,7 +314,8 @@ package struct CameraRig {
             aim: Self.kept(aim + inputs.compressionAim, aspect: inputs.aspect), outside: outside,
             framedDistance: framed.distance,
             floored: floored, depth: depth, cut: cut,
-            viewProjection: camera.viewProjection(fieldOfView: fieldOfView, aspect: inputs.aspect))
+            viewProjection: camera.viewProjection(fieldOfView: fieldOfView, aspect: inputs.aspect),
+            asked: asked)
     }
 
     /// The widest frame an aim is given for. In a wider one, as across two displays (ADR 0533),

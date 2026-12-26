@@ -74,7 +74,7 @@ package struct Director {
     package internal(set) var leadVoice = LeadVoice()
     var hueLead = HueLead()
     var schemePlace = ColorSchemePlace(), schemeWalk = SchemeWalk(), largerWorld = LargerWorld()
-    var quick: Float = 0, speedFall = SpeedFall(), pigments = Pigments()
+    var quick: Float = 0, speedFall = SpeedFall(), pigments = Pigments(), farView = FarView()
     var leadChannels = LeadChannels()
     /// The track's cast (99u2), nil before a track starts.
     package internal(set) var cast: TrackCast?

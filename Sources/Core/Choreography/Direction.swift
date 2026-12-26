@@ -259,6 +259,8 @@ package struct Direction: Equatable {
     package var escapeStrands = EscapeStrands.Frame()
     /// What lives past the old edge now (ADR 0573), its weight 0 for nothing.
     package var largerWorld = LargerWorld.Frame()
+    /// How a view from far off goes on (ADR 0596), none at Camera Explore 0.
+    var farView = FarView.Frame()
     /// The share of the edge a hit pushes now (ADR 0491), and the seed its patches are drawn
     /// from, new on each kick; both 0 at Edge Patches 0.
     package var edgePatches: Float = 0

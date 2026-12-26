@@ -246,6 +246,7 @@ extension Director {
     /// and how much of a wide canvas it was drawn for.
     package mutating func saw(_ pose: CameraRig.Pose, reach: Float?, wide: Float) {
         cuts.rare.seen = (pose.floored / (reach ?? FlockSpace.sphereRadius), wide)
+        farView.saw(pose, reach: reach, wide: wide)
     }
 }
 

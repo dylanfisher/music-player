@@ -299,7 +299,8 @@ package struct Ikebana {
 
     /// `direction` with the showing in by its share: the body's place, its bound more uneven,
     /// and what pares back.
-    func apply(to direction: inout Direction) {
+    /// A camera drifted `near` to it, 0 to 1 (`FarView`), sees it larger, so it keeps its light.
+    func apply(to direction: inout Direction, near: Float = 0) {
         let share = share
         guard share > 0 else { return }
         direction.body.place = active.place
@@ -321,7 +322,8 @@ package struct Ikebana {
         gather(&direction, by: share * (1 - calm))
         // A small body holds as many particles on far fewer pixels: its light comes down, so
         // what is in it still shows.
-        let small = min(active.place.fill / CameraFloor.fill, 1)
+        var small = min(active.place.fill / CameraFloor.fill, 1)
+        small += (1 - small) * near
         direction.light *= 1 + (small - 1) * share
         let pare = active.pare * share
         guard pare > 0 else { return }
@@ -364,7 +366,7 @@ extension Director {
                     plan: plan, position: position, live: intensity.value,
                     isBreakdown: cues.isBreakdown)),
             lever: base.float(.ikebana), dt: dt)
-        ikebana.apply(to: &direction)
+        ikebana.apply(to: &direction, near: farView.frame.near)
         ambience.emptied = ikebana.share
         direction.ikebana = ikebana.share
     }
