@@ -17,6 +17,7 @@ extension SongPlan {
             case bass = "bass return"
             case drumsLayer = "drums return"
             case bassLayer = "bass layer return"
+            case together = "parts coming in"
         }
 
         var seconds: Double

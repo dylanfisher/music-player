@@ -31,6 +31,64 @@ package enum LayerReturns {
     /// How far before the low stretch a return looks for the part as strong as after it.
     static let reachSeconds = 30
 
+    /// The most a part is before it joins the others (about 20 of the layer's 255), the least
+    /// it is once in, and the seconds it stays that.
+    static let absent: Float = 0.08
+    static let joined: Float = 0.1
+    static let joinedHeldSeconds = 8
+
+    /// Where the voice and the bass come in together, each from near nothing within
+    /// `withinSeconds` of the other and staying: neither rises `leastRise` alone, as where
+    /// "Windowlicker"'s hook comes in while the drums thin. Without a bass layer the pitched
+    /// bass's stretches stand for the bass, at the least it could be in. A step's rise is the
+    /// two parts' rises added.
+    package static func together(in map: SongMap) -> [Step] {
+        guard let voice = map.layers?.voice else { return [] }
+        let pitched = map.deep?.bassPitch.map { course in
+            (0..<voice.strength.count).map { second in
+                course.present.contains {
+                    $0.startSeconds <= Double(second) && Double(second) < $0.endSeconds
+                } ? joined : 0
+            }
+        }
+        guard let bass = map.layers?.bass.map(strengths) ?? pitched else { return [] }
+        let other = entries(of: bass)
+        var steps: [Step] = []
+        for first in entries(of: strengths(voice)) {
+            guard
+                let second = other.first(where: {
+                    abs($0.seconds - first.seconds) <= Double(withinSeconds)
+                }),
+                steps.last.map({ first.seconds - $0.seconds >= Double(joinedHeldSeconds) }) ?? true
+            else { continue }
+            steps.append(
+                Step(
+                    seconds: max(first.seconds, second.seconds), rise: first.rise + second.rise,
+                    entry: true))
+        }
+        return steps
+    }
+
+    private static func strengths(_ layer: SoundLayers.Layer) -> [Float] {
+        layer.strength.map { Float($0) / 255 }
+    }
+
+    /// Each time a part of `strength` a second comes in from near nothing and stays.
+    private static func entries(of strength: [Float]) -> [Step] {
+        guard strength.count >= lowSeconds + joinedHeldSeconds else { return [] }
+        return (lowSeconds...(strength.count - joinedHeldSeconds)).compactMap { second in
+            let low = strength[(second - lowSeconds)..<second]
+            let up = strength[second..<(second + joinedHeldSeconds)]
+            guard low.allSatisfy({ $0 < absent }), up.allSatisfy({ $0 >= joined }) else {
+                return nil
+            }
+            let level = up.reduce(0, +) / Float(up.count)
+            return Step(
+                seconds: Double(second) + Double(1 - min(strength[second] / level, 1)),
+                rise: level - low.reduce(0, +) / Float(low.count), entry: true)
+        }
+    }
+
     /// Each step of `layer`: the part held under the stretch's most for `lowSeconds`, then up
     /// `leastRise` over that within `withinSeconds` and held; an entry held longer. Two
     /// within a held stretch are one, the first.
@@ -62,5 +120,17 @@ package enum LayerReturns {
             second = up + held - 1
         }
         return steps
+    }
+}
+
+extension SongMap {
+    /// The map with each breakdown of `indices` read as a main part: parts come in where it
+    /// starts (`LayerReturns.together(in:)`), so it is nothing to calm down in.
+    package func heardAsMain(_ indices: [Int]) -> SongMap {
+        var map = self
+        for index in indices where map.sections[index].kind == .breakdown {
+            map.sections[index].kind = .main
+        }
+        return map
     }
 }

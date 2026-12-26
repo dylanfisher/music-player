@@ -43,8 +43,14 @@ extension SongPlan {
     /// A light burst comes with a layer return where the section's intensity reaches this.
     static let layerBurstIntensity: Float = 0.6
 
-    /// The returns the director answers: the drums' and the bass's layer returns, and the
-    /// deep map's bass returns a bar or more from them, in order.
+    /// The size of parts coming in together that rose `leastTogether` between them, and of
+    /// ones that rose `mostTogether`, before the music's own intensity (`DropStature`): under
+    /// a layer return's, as each part is small.
+    static let togetherSizes: ClosedRange<Float> = 0.6...1
+    static let togetherRises: ClosedRange<Float> = 0.2...0.6
+
+    /// The returns the director answers: the drums' and the bass's layer returns, parts
+    /// coming in together, and the deep map's bass returns a bar or more from them, in order.
     static func returns(of map: SongMap, events: [Event]) -> [BassReturn] {
         let layered = layerReturns(of: map, events: events)
         let bar = map.beat.barSeconds
@@ -54,7 +60,8 @@ extension SongPlan {
         return (layered + bass).sorted { $0.seconds < $1.seconds }
     }
 
-    /// The drums' and the bass's layer returns (`LayerReturns`), on the grid's nearest beat:
+    /// The drums' and the bass's layer returns and the parts coming in together
+    /// (`LayerReturns`), on the grid's nearest beat:
     /// none within a bar of a planned event or a fake drop, with one inside its low stretch,
     /// which is the event's own, or with the music stopped over that stretch, a drop's rest;
     /// of two within a bar, the larger. Sized by the rise, with a light burst in an intense
@@ -64,10 +71,12 @@ extension SongPlan {
         let beat = map.beat
         let bar = beat.barSeconds
         let low = Double(LayerReturns.lowSeconds)
-        let found = [(layers.drums, BassReturn.Part.drumsLayer), (layers.bass, .bassLayer)]
+        let found =
+            [(layers.drums, BassReturn.Part.drumsLayer), (layers.bass, .bassLayer)]
             .flatMap { layer, part in
                 layer.map { LayerReturns.steps(of: $0).map { (step: $0, part: part) } } ?? []
             }
+            + LayerReturns.together(in: map).map { (step: $0, part: BassReturn.Part.together) }
         var kept: [(step: LayerReturns.Step, part: BassReturn.Part, seconds: Double)] = []
         for (step, part) in found.sorted(by: { $0.step.seconds < $1.step.seconds }) {
             let seconds =
@@ -93,13 +102,31 @@ extension SongPlan {
         }
         let least = LayerReturns.leastRise
         return kept.map { step, part, seconds in
-            let sure = min(max((step.rise - least) / least, 0), 1)
+            let rises = part == .together ? togetherRises : least...(2 * least)
+            let sizes = part == .together ? togetherSizes : layerReturnSizes
+            let sure = min(
+                max((step.rise - rises.lowerBound) / (rises.upperBound - rises.lowerBound), 0), 1)
+            // A layer's step is large enough to say how big it is; small parts are sized by
+            // the music they come into too, so quiet music gets a soft change.
+            let own =
+                part == .together
+                ? DropStature.least + (1 - DropStature.least) * DropStature.of(map, at: seconds)
+                : 1
             let section = map.sections[map.section(at: seconds)]
             return BassReturn(
                 seconds: seconds,
-                size: layerReturnSizes.lowerBound
-                    + (layerReturnSizes.upperBound - layerReturnSizes.lowerBound) * sure,
+                size: (sizes.lowerBound + (sizes.upperBound - sizes.lowerBound) * sure) * own,
                 burst: section.intensity >= layerBurstIntensity, part: part)
+        }
+    }
+
+    /// The sections of `map` that parts coming in together start, within a bar.
+    static func entered(_ map: SongMap, returns: [BassReturn]) -> [Int] {
+        let bar = map.beat.barSeconds
+        return map.sections.indices.filter { index in
+            returns.contains {
+                $0.part == .together && abs($0.seconds - map.sections[index].startSeconds) <= bar
+            }
         }
     }
 

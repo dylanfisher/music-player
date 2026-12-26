@@ -93,6 +93,38 @@ import Testing
         #expect(plan(before: .main).map(\.kind) == [.drop(rank: 1)])
     }
 
+    /// The voice and the bass coming in together at 30 s, each by under 0.3, are one arrival,
+    /// smaller than a layer's return, and the breakdown they start is heard as a main part;
+    /// the voice alone, or parts that leave after 4 s, are none.
+    @Test func smallPartsComingInTogetherAreAnArrival() throws {
+        func part(from: Int = 30, to: Int = 60) -> SoundLayers.Layer {
+            Self.layer { (from..<to).contains($0) ? 0.19 : 0.02 }
+        }
+        func map(_ layers: SoundLayers) -> SongMap {
+            var map = SongPlanTests.map(
+                duration: Self.duration,
+                [
+                    SongPlanTests.Part(start: 0, kind: .main, intensity: 0.8),
+                    SongPlanTests.Part(start: 30, kind: .breakdown, intensity: 0.64),
+                ])
+            map.layers = layers
+            return map
+        }
+        let together = map(SoundLayers(voice: part(), bass: part()))
+        let plan = SongPlan(map: together, families: [], phraseBeats: 16)
+        let back = try #require(plan.score.bassReturns.first)
+        #expect(plan.score.bassReturns.count == 1 && back.part == .together)
+        #expect(abs(back.seconds - 30) <= Self.beat && back.size < 0.8, "\(back)")
+        #expect(plan.map.sections.map(\.kind) == [.main, .main])
+        for layers in [
+            SoundLayers(voice: part()),
+            SoundLayers(voice: part(to: 34), bass: part(to: 34)),
+            SoundLayers(voice: part(), bass: part(from: 40)),
+        ] {
+            #expect(SongPlan.layerReturns(of: map(layers), events: []).isEmpty)
+        }
+    }
+
     /// The director answers a drums return in an intense part on its beat with the return's
     /// lift and a light burst; at Bass Return 0 with neither.
     @Test func theDirectorAnswersAReturnWithALightBurst() throws {

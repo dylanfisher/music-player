@@ -3165,6 +3165,7 @@ particles, before the strikes of ADR 0591). They go ahead of what is next:
   voice and a pitched bass come in together while the drums thin and the level stays flat, so the map
   calls it a breakdown. The bass layer steps up by 0.13, where a layer's return needs 0.3. **To build**:
   parts coming in together count as an arrival, sized as the small drop it is.
+  Built 2026-12-25, unjudged: the voice and the bass (`LayerReturns.together`).
 - **Liked, to keep: Windowlicker 4:25.3** (nova, medium tier, camera 0.52 off and coming out, turning at
   0.22 a second): "this camera momvement is really good". **And 5:11.4** (sub-flocks out of cells, mono,
   law bright): "excellent light and spark effects here".

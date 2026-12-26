@@ -68,16 +68,20 @@ struct Score: Equatable {
             ? FoundDrops(map: map).joined(mapped, fakes: read, seed: seed) : (mapped, read)
         let roots = SongPlan.roots(of: sections, at: looks ?? starts, deep: map.deep)
         let streams = sections.map { stream(seed: seed, start: $0.startSeconds) }
+        let returns = SongPlan.returns(of: map, events: events + fakes)
+        // A part that others come into is nothing to calm down in: its role and its leads
+        // are read from the map that says so, as the plan's is (`SongPlan.init`).
+        let heard = map.heardAsMain(SongPlan.entered(map, returns: returns))
         let roles = roles(
-            of: sections, roots: roots, top: events.first { $0.size == 1 }?.section,
+            of: heard.sections, roots: roots, top: events.first { $0.size == 1 }?.section,
             reading: reading)
         return Score(
             starts: starts, looks: looks, roots: roots, streams: streams, events: events,
             fakes: fakes,
-            bassReturns: SongPlan.returns(of: map, events: events + fakes), roles: roles,
+            bassReturns: returns, roles: roles,
             ending: ending(of: map),
             leads: leads(
-                of: map, roles: roles, roots: roots, streams: streams, reading: reading))
+                of: heard, roles: roles, roots: roots, streams: streams, reading: reading))
     }
 
     /// The events of `map`: its drops by rank, or a track's largest rises where it has no drop

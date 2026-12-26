@@ -228,7 +228,6 @@ package struct SongPlan {
         findsDrops: Bool = true, following old: SongPlan? = nil
     ) {
         self.phraseBeats = phraseBeats
-        self.map = map
         let beat = map.beat
         self.beat = beat
         everyPhrases = Phrases.every(of: beat)
@@ -241,6 +240,10 @@ package struct SongPlan {
         dropLed = Self.leadsWithDrops(families: families, reading: reading)
         score = Score.lay(
             map: map, reading: reading, dropLed: dropLed, seed: seed, findsDrops: findsDrops)
+        // From here a section that parts come into is a main part, not a breakdown. The
+        // events and their build-ups are laid from the map as analyzed.
+        let map = map.heardAsMain(Self.entered(map, returns: score.bassReturns))
+        self.map = map
         camera = CameraPlan.lay(score: score, beatSeconds: beat.beatSeconds ?? 0.5)
         evenCamera = CameraPlan.lay(
             score: score, beatSeconds: beat.beatSeconds ?? 0.5, leanings: false)
