@@ -111,7 +111,7 @@ final class TemperField {
                     Float(step % PigmentField.turns), Float(step % 65536),
                     1 - exp(-frame.rate * dt * Float(PigmentField.turns)), given == nil ? 0 : 1),
                 SIMD4(0, 0, 0, given?.reach ?? 0),
-                SIMD4(keep, asTheyLie ? 1 : 0, Float(gifts % 1024), 0),
+                SIMD4(keep, asTheyLie ? 1 : 0, Float(gifts % 1024), frame.soft),
                 SIMD4(given?.temper ?? SIMD3(0, 0, 1), 0),
             ], index: Self.lanesIndex)
         encoder.setBuffer(marks[.temper], offset: 0, index: Self.heldIndex)

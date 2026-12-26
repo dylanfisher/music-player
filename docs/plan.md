@@ -3301,8 +3301,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     flock. but rather than just a single focused flock there are many"). A and B are built, 2026-12-26
     (ADR 0629, lever Many Flocks); C and D are not.
     - **How A and B came out.** At 1 there are up to 19 separate bodies of 0.3 to 33% of the flock beside the
-      one at 0, and by the counts they part and join. On calm music the largest stays inside the body, and
-      threads show more than flocks. A look whose body swims has hardly any, since swimmers are left out.
+      one at 0, and by the counts they part and join. A build gathers them and a drop throws them with the
+      body. Quiet, soft music has one wide one over the body and up to four small ones, under a fifth of
+      the flock. A look whose body swims has hardly any, since swimmers are left out.
       Not yet seen by the owner, nor timed on `mbp2021`.
     - **What there is.** Flocks of their own (ADR 0603) live outside the body only, hold at most 14% of the
       particles (`LargerWorld.most` and `SmallFlocks.mostExtra`), and are 24 at most. A particle in one is

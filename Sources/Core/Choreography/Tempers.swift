@@ -26,18 +26,27 @@ package struct Tempers {
         package var most: Float = 0
         /// How readily a particle takes on its neighbors' temper, in chances a second.
         package var rate: Float = 0
+        /// How soft the music is, 0 to 1, eased (`softness`): the more, the wider and fewer the flocks.
+        package var soft: Float = 0
         /// What is given in this step, nil for nothing, and how many were before it.
         package var gift: Gift?
         package var gifts = 0
 
         package var description: String {
             weight == 0
-                ? "no tempers" : "tempers \(weight) most \(most) rate \(rate) gifts \(gifts)"
+                ? "no tempers"
+                : "tempers \(weight) most \(most) rate \(rate) soft \(soft) gifts \(gifts)"
         }
     }
 
     /// The most of the flock that may be out, where the leanings all say so.
     static let mostShare: Float = 0.7
+    /// How much of that soft music leaves: with more, the few soft forms it has go to threads.
+    static let calmKeeps: Float = 0.27
+    /// The part's energy and the music's hardness between which it goes from soft to not: a quiet part
+    /// of hard music is half as soft.
+    static let softEnergies: ClosedRange<Float> = 0.3...0.7
+    static let softHardness: ClosedRange<Float> = 0.2...0.5
     /// The sum of the track's, the look's and the part's leanings where none leaves and where all
     /// that may do.
     static let opens: ClosedRange<Float> = 0.22...0.8
@@ -46,6 +55,9 @@ package struct Tempers {
     static let hitGift: Float = 0.24
     /// How far a new temper reaches: most of them little, a few large.
     static let reaches: ClosedRange<Float> = 0.25...1.1
+    /// The least it reaches in soft music, and the share of the gifts that come there.
+    static let softReach: Float = 0.7
+    static let softGifts: Float = 0.5
     /// The chances a second a temper is taken on, on quiet and on full music.
     static let rates: ClosedRange<Float> = 0.8...2
     /// How long the leanings take to follow, and how long the flocks out there have to come home
@@ -71,6 +83,13 @@ package struct Tempers {
         mostShare * TrackCharacter.smooth(0.45 * track + 0.3 * look + 0.25 * part, opens)
     }
 
+    /// How soft music of `calm`, `hardness` and a part's `energy` is.
+    static func softness(energy: Float, hardness: Float, calm: Float) -> Float {
+        let quiet = 1 - TrackCharacter.smooth(energy, softEnergies)
+        let hard = TrackCharacter.smooth(hardness, softHardness)
+        return max(quiet * (1 - 0.5 * hard), min(max(calm, 0), 1))
+    }
+
     private static func leaning(_ seed: UInt32, _ number: Int, _ kind: UInt32) -> Float {
         var random = SeededRandom(
             seed: seed ^ salt ^ kind ^ UInt32(truncatingIfNeeded: number &* 0x9E37_79B9))
@@ -80,8 +99,8 @@ package struct Tempers {
     /// Follows the director: `changes` counts the changes of look and `section` is the part's number.
     /// `hit` is the size of the kick or snare starting now, 0 for none.
     mutating func step(
-        seed: UInt32, changes: Int, section: Int, energy: Float, calm: Float, hit: Float,
-        lever: Float, dt: Float
+        seed: UInt32, changes: Int, section: Int, energy: Float, calm: Float, hardness: Float,
+        hit: Float, lever: Float, dt: Float
     ) {
         let lever = min(max(lever, 0), 1)
         guard lever > 0 || frame.weight > 0 else {
@@ -105,10 +124,17 @@ package struct Tempers {
         guard dt > 0 else { return }
         let step = dt / Self.homeSeconds
         frame.weight = lever > 0 ? min(frame.weight + step, 1) : max(frame.weight - step, 0)
-        let most = lever * Self.share(track: likes, look: look, part: part)
+        let soft = Self.softness(energy: energy, hardness: hardness, calm: calm)
+        frame.soft =
+            isNew ? soft : frame.soft + SongCues.share(dt, Self.easeSeconds) * (soft - frame.soft)
+        let most =
+            lever * Self.share(track: likes, look: look, part: part)
+            * (1 - (1 - Self.calmKeeps) * soft)
         frame.most += SongCues.share(dt, Self.easeSeconds) * (most - frame.most)
         frame.rate = between(Self.rates, energy)
-        stored += dt * between(Self.gifts, energy) + Self.hitGift * min(max(hit, 0), 1)
+        stored +=
+            (dt * between(Self.gifts, energy) + Self.hitGift * min(max(hit, 0), 1))
+            * (1 - (1 - Self.softGifts) * frame.soft)
         guard stored >= need, lever > 0 else { return }
         frame.gift = gift()
         frame.gifts += 1
@@ -130,9 +156,10 @@ package struct Tempers {
 
     private mutating func gift() -> Gift {
         let size = random.next()
+        let least =
+            Self.reaches.lowerBound + (Self.softReach - Self.reaches.lowerBound) * frame.soft
         return Gift(
-            reach: Self.reaches.lowerBound
-                + (Self.reaches.upperBound - Self.reaches.lowerBound) * size * size,
+            reach: least + (Self.reaches.upperBound - least) * size * size,
             temper: way())
     }
 }
@@ -148,7 +175,8 @@ extension Director {
             seed: trackSeed, changes: looks.changes,
             section: section.map { plan?.roots[$0] ?? $0 } ?? 0,
             energy: PartReading(plan: plan, position: position, live: intensity.value).energy,
-            calm: shown.calm, hit: max(direction.kickWave, direction.flash.size),
+            calm: shown.calm, hardness: shown.hardness,
+            hit: max(direction.kickWave, direction.flash.size),
             lever: base.float(.manyFlocks), dt: dt)
         direction.tempers = tempers.frame
     }

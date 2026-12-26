@@ -254,6 +254,7 @@ enum TemperShaders {
                                     device float4 *previous [[buffer(4)]],
                                     device half4 *lights [[buffer(5)]],
                                     constant Shock *shocks [[buffer(6)]],
+                                    constant Comet *comets [[buffer(7)]],
                                     const device uint *votes [[buffer(\(TemperField.votesIndex))]],
                                     const device uint *tempers [[buffer(\(TemperField.heldIndex))]],
                                     constant float4 *lanes [[buffer(\(TemperField.lanesIndex))]],
@@ -287,9 +288,13 @@ enum TemperShaders {
             float fast = 0.5 + 0.5 * temper.y;
             float top = max(u.motion.y * (u.limits.y > 0.5 ? u.softSpeed.y : 1.0), 1e-3);
 
+            // In quiet, soft music they hold as a few wide soft bodies: thinner, with hardly a strand, and
+            // drawn to what lies farther off, since over a cell or two a thin one falls into threads.
+            float soft = saturate(1.25 * lanes[3].w - 0.25); // none of it in music hardly soft
+
             // What is round it: those like it, the body and the way the others go.
             float3 place = q / temperReach * 0.5 + 0.5;
-            float reach = 1.9 / float(temperSide);
+            float reach = (1.9 + 3.0 * soft) / float(temperSide);
             float4 near = like.sample(worldSampler, place);
             float4 moved = going.sample(worldSampler, place);
             float4 dx = like.sample(worldSampler, place + float3(reach, 0, 0))
@@ -306,10 +311,10 @@ enum TemperShaders {
             float body = max(near.w, 0.0);
 
             // Like keeps with like, up to how tight it is, and parts from the body and the unlike.
-            float settle = 0.7 + 2.3 * tight * tight;
+            float settle = mix(0.7 + 2.3 * tight * tight, 0.3, 0.9 * soft);
             float crowd = (settle - alike) / max(settle, alike);
             // Drawn together only as hard as the music's flock goes, or a quiet part's would knot.
-            float drawn = (1.0 + 1.4 * tight) * saturate(1.4 * top);
+            float drawn = (1.0 + 1.4 * tight) * max(saturate(1.4 * top), 0.7 * soft);
             float3 a = (crowd > 0.0 ? drawn : 3.0) * crowd * toLike / (alike + 0.3);
             a -= 1.1 * toBody / (body + 0.4);
             // It lines up with them, the more of what is round it is like it.
@@ -325,7 +330,10 @@ enum TemperShaders {
             a += (0.4 + 1.1 * abs(temper.z)) * (temper.z < 0.0 ? -1.0 : 1.0) * swing
                 * cross(pole, v);
             // A slow flow, each flock in its own part of it, and the sheets that make its strands.
-            a += 0.5 * pace * flowAt(p + 2.0 * temper, u.motion.w, 1.3);
+            a += (0.5 - 0.3 * soft) * pace * flowAt(p + 2.0 * temper, u.motion.w, 1.3);
+            // Where they are soft each also drifts a way of its own, so a thin stretch stays a wisp with
+            // some width and doesn't draw into a bright line.
+            a += 3.0 * soft * pace * throwTurn(identity * 71u + 9u);
             float3 folds = 3.6 * q + 6.0 * temper + 0.05 * u.motion.w;
             float4 field = filamentNoise<true>(folds, 0.04 * u.motion.w);
             float slope = max(length(field.xyz), 1e-2);
@@ -333,7 +341,7 @@ enum TemperShaders {
             // What crosses a sheet tears it, so strands lie along the way the flock goes and no walls
             // of cells stand (ADR 0520).
             float crosses = abs(dot(v, field.xyz)) / (slope * max(length(v), 1e-3));
-            float grip = 0.5 * exp(-0.5 * off * off) * (1.0 - float(lights[id].a))
+            float grip = 0.5 * (1.0 - 0.9 * soft) * exp(-0.5 * off * off) * (1.0 - float(lights[id].a))
                 * (1.0 - smoothstep(0.35, 0.8, crosses));
             a -= filamentPull(grip, top * off, top, dot(v, field.xyz / slope), dt)
                 * field.xyz / slope;
@@ -348,7 +356,8 @@ enum TemperShaders {
             a -= (1.6 * max(r - far, 0.0) + smoothstep(0.7 * far, far, r) * 0.5 * max(outward, 0.0))
                 * way;
 
-            // The music that reaches it: the kick's and the snare's pushes and a hit's, as the body's.
+            // The music that reaches it, by what reaches the body: the kick's and the snare's pushes, a
+            // hit's and a comet's, a build's rise, a drop's release, the breath and the hats.
             float hit = 0.0;
             float glow;
             float4 kicked = waveAt(p, u, glow) + float4(u.kick.y * p, abs(u.kick.z) * length(p));
@@ -356,11 +365,15 @@ enum TemperShaders {
             float4 swept = snareThrow(p, identity, 0.0, u);
             a += kicked.xyz + thrown.xyz + swept.xyz;
             a += (1.0 - u.swimMusic.z) * shockPush(p, identity, shocks, hit);
+            cometPush(p, comets, 1.0 - u.swimMusic.z, a, hit, glow);
+            float sparkled = hatShare(identity, 0.0, u);
+            float4 built = buildAndBreath(p, identity, sparkled, u, glow);
+            a += built.xyz;
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
 
             float3 gone = v + a * dt;
             float most = top * (1.0 + u.hits.y * struck) + u.kick.w * kicked.w + thrown.w
-                + u.snare.w * swept.w;
+                + u.snare.w * swept.w + built.w + pulseOut(p, u).y + (sparkled > 0.0 ? u.hat.w : 0.0);
             speed = length(gone);
             if (speed > most) gone *= (most + (speed - most) * exp(-4.0 * dt)) / speed;
             v = gone;

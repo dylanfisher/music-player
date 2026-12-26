@@ -37,6 +37,8 @@ import simd
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 20_000)
         made.tuning[.director] = 1
         made.tuning[.boundOutline] = lever
+        // The flocks out of the body (ADR 0629) have no outline.
+        made.tuning[.manyFlocks] = 0
         if !grows { made.directing = { $0.body.free = FreeGrowth.Frame() } }
         // The scene is quiet, where the budget of answers holds the outline back (ADR 0482):
         // Answer Budget 0 measures the outline lever alone.
@@ -74,6 +76,7 @@ import simd
                 device: FlockRenderer.systemDevice(), particleCount: 20_000)
             made.tuning[.director] = 1
             made.tuning[.formClarity] = clarity
+            made.tuning[.manyFlocks] = 0
             made.tuning[.macroEvents] = 0
             made.tuning[.fieldTakeovers] = 0
             made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .tunnel)!)

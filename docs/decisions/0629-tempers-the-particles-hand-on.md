@@ -24,11 +24,14 @@ picture, and Populations (ADR 0457) made three round balls.
   list, a count or a center.
 - **The form lets go.** One with a temper of its own leaves the steer's list (`PackedFlock`) and steps in
   `temperParticles`: toward the like, off the body and the unlike, in line with those round it, at its
-  temper's pace and turn. Nothing of the form, the bound or the orbs reaches it. One place in the shaders says
-  so, `formLetsGo`, by the particle's mark alone: whether it holds a temper of its own, all or nothing.
-- **How much may be out is a leaning** of the track, the look and the part, from none to 70%. The body gives
-  way less the nearer the flock is to it, and past it takes back what comes near. One with none like it
-  round it drifts home, and only near the body can it be the body's again.
+  temper's pace and turn. Nothing of the form, the bound or the orbs reaches it. One place in the shaders
+  says so, `formLetsGo`, by the particle's mark alone, all or nothing.
+- **How much may be out is a leaning** of the track, the look and the part, from none to 70%. The body gives way
+  less the nearer the flock is to it, and past it takes back what comes near. One with none like it round it
+  drifts home, and only near the body can it be the body's again.
+- **Soft music keeps its body.** How soft it is goes by how quiet the part is, less on hard music, or by calm if
+  that is more: a Scarlatti sonata reads 0.19 calm, and at 60% out its few soft forms went to threads. There at
+  most 19% may leave, by fewer and wider gifts, and a flock is thin and wide with hardly a strand.
 - **The music feeds it.** Time and the kicks and snares build up to a new temper for one uneven place, most
   of them small, round one of the body's particles picked by lot, and no more of the body than may still go.
 
@@ -36,25 +39,22 @@ The lever is Many Flocks, default 1. At 0 nothing runs, nothing is made, and `pa
 
 **What others may read:** the tempers (`ParticleMarks`, `.temper`), and on the steer's encoder the textures
 `TemperField.likeIndex` (the tempers' sum, and the body's density in w) and `goingIndex` (the flocks' summed
-velocity, and their density in w), in the density an even body would have. **What it reads:** the kick's,
-the snare's and the shocks' pushes, the sudden hits, the pigments and the flash, as the body does.
+velocity, and their density in w), in the density an even body would have. **What it reads:** the
+music's pushes and light as the body does, by the same functions, a build's rise and a drop's release too.
 
 ## Alternatives considered
 
-- **Four kinds, as the pigments have** — rejected: a count, and two flocks of a kind far apart would be alike
-  by accident of the number.
+- **Four kinds, as the pigments have** — rejected: a count, and flocks far apart would be alike by accident.
 - **A mean of the neighbors' tempers** — rejected as for the colors: all of them turn to one.
-- **The steer with a weight on its form** — rejected: any change there moves the rounding at 0, and the
-  steer is full (ADR 0505).
+- **The steer with a weight on its form** — rejected: it moves the rounding at 0, and the steer is full (ADR 0505).
 - **The pigments' own pass** — not shared: their grid ends at the old edge, where the flocks go past it. The
   turns are shared (`pigmentTurns`).
 
 ## Consequences
 
 - 8 bytes a particle, the mark and the list, and about 6 MB for the grid, made when it first runs.
-- Free for others: 9 bits of the mark, kept by the hand-on, and five numbers of the lanes. A pass that sets
+- Free for others: 9 bits of the mark, kept by the hand-on, and four numbers of the lanes. A pass that sets
   them for the whole flock can go with the sixteenth that votes, but at Many Flocks 0 none of it runs.
 - Swimmers and those called into the larger world take on no temper, so a look whose body swims has few flocks.
-- The camera doesn't see them past the first grid, as with ADR 0603, and the two kinds of flock live side by
-  side. Those 24 may go if the owner finds these enough.
+- The camera doesn't see them past the first grid, as with ADR 0603, whose 24 may go if these are enough.
 - A flock's bass, line and drums are the body's: a temper doesn't lean to one yet (entry 28 C).
