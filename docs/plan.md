@@ -3143,6 +3143,32 @@ particles, Roger Fisher "Love Alive"). They go ahead of what is next:
   1:50 the body's large-scale jerk halved, from 13.9 to 6.8. Measured on hits made up from the
   track's map, not its sound.
 
+**The owner's snapshots, round 25** (2026-12-25 19:55 to 20:05, five notes, all marked reviewed, 2M
+particles, before the strikes of ADR 0591). They go ahead of what is next:
+
+- **Dylan Fisher "Metallic Sphere", 2:19.3** (cells, calm 0.64). "this newer zoomed out view where
+  little pieces of the particles fill up the canvas is working well, but i think it would look better if
+  the camera is encouraged to very slowly pan around the densest core shape, to help it feel more
+  dynamic. like a very slow orbit around the dense or interesting shape, with the smaller strands filling
+  and extending elsewhere".
+- **Aphex Twin "Windowlicker", 1:28.8** (field, 23 s into a 52 s mingle, camera 3.35 body radii off,
+  5% of the cells lit). "again, this zoomed out view looks cool, but we need more dynamic elements to
+  keep it interesting. i think slowly zooming back in, or having particles come at us towards the camera
+  could help, or we just don't sit at this zoomed out view for very long. or - if we do zoom out like
+  this, we increase the intensity of the physics/blasts/hits etc so that they look impactful when zoomed
+  out, too".
+- **To build for both: a far view that lives.** In both the camera turned at 0.02 to 0.04 a second.
+  Seen from far off, it goes slowly round the densest part, drifts back in sooner, and hits reach
+  further the smaller the body is on the screen; now and then what is out there comes past the camera.
+  Leanings of the track, not a sequence.
+- **Windowlicker, 0:56.0.** "missed this little drop when the chrous/main hook comes in". At 51.7 s a
+  voice and a pitched bass come in together while the drums thin and the level stays flat, so the map
+  calls it a breakdown. The bass layer steps up by 0.13, where a layer's return needs 0.3. **To build**:
+  parts coming in together count as an arrival, sized as the small drop it is.
+- **Liked, to keep: Windowlicker 4:25.3** (nova, medium tier, camera 0.52 off and coming out, turning at
+  0.22 a second): "this camera momvement is really good". **And 5:11.4** (sub-flocks out of cells, mono,
+  law bright): "excellent light and spark effects here".
+
 **The owner's snapshots, round 24** (2026-12-25 13:44 to 13:47, three notes, all marked reviewed, 2M
 particles). They go ahead of what is next:
 
