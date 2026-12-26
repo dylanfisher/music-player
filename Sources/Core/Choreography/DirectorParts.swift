@@ -282,6 +282,7 @@ extension Director {
             assembling: looks.mingle != nil && base.float(.lookBlend) > 0,
             travels: !macro.isActive && !field.isActive && !ikebana.holds
                 && cuts.rare.seen.wide == 0,
+            swings: !macro.isActive && !field.isActive && cuts.rare.seen.wide == 0,
             passes: cuts.rare.seen.reaches >= CameraRare.passReaches
                 && looks.shape.inside < 0.3
                 && CameraFloor.placeable(direction.look.shape, organic: direction.shapeOrganic)
@@ -312,6 +313,7 @@ extension Director {
                 draw: LoopDraw(loops: read, seed: cuts.seed), seconds: position, share: loops)
         }
         cuts.course.pull = cuts.loop.hold
+        cuts.micro.share = base.float(.microCuts)
         cuts.rare.isOn = base.float(.cameraExplore) > 0
         cuts.explore.step(
             dt: dt, moment: moment,
@@ -328,6 +330,7 @@ extension Director {
         }
         if let started = cuts.started { note(CameraCuts.startedNote + started.rawValue) }
         if let bars = cuts.loop.began { note(LoopCuts.note + "\(bars)") }
+        if cuts.micro.began { note(MicroCuts.note) }
         if let ended = cuts.stay.ended { note(CameraStay.note + String(format: "%.1f s", ended)) }
         if let kind = cuts.rareStarted { note(CameraRare.note + "\(kind)") }
         if let recall = cuts.memory.brought { note(CameraMemory.note + recall.rawValue) }

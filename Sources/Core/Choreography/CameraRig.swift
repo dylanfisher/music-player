@@ -281,10 +281,15 @@ package struct CameraRig {
         }
         // A wide canvas takes no cut: its view turns and nears slowly.
         let cut = move.cut && inputs.wide < 0.5
-        let orientation = held(
+        var orientation = held(
             glided(way, inputs), dt: inputs.dt, cut: cut, wide: inputs.wide)
         follow(orientation, inputs)
         floored = eased(floored, inputs, cut: cut)
+        if !move.laid.isLevel {
+            orientation = move.laid.applied(to: orientation, wide: inputs.wide)
+            follow(orientation, inputs)
+            floored *= 1 + (move.laid.near - 1) * (1 - min(inputs.wide, 1))
+        }
         // The rare moves' turn is laid over the finished way, eased as it is.
         let rare = move.rare.applied(
             to: orientation, distance: inputs.eyeDistance ?? floored,

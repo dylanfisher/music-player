@@ -15,6 +15,7 @@ extension Director {
         trackers.advance(
             melody: features.melody, chroma: features.pitchClasses, drums: features.drums,
             melodyBeat: beat, drumBeat: beat, melodySeconds: seconds, seconds: seconds)
+        if features.isTapped { cuts.hear(features, riff: trackers.riff) }
         riffSteps.step(riff: trackers.riff, melody: features.isTapped ? features.melody : .none)
     }
 }

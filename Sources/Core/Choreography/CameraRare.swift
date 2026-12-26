@@ -269,7 +269,8 @@ extension CameraCuts {
     mutating func stepRare(_ moment: Moment, free: Bool) {
         rareStarted = nil
         guard free, moment.downbeat, moment.travels, course.share > 0, activeSequence == nil,
-            !loop.isOn, tween == nil, !moment.assembling, moment.opening == nil,
+            !loop.isOn, tween == nil, !laid.goesHome, !moment.assembling,
+            moment.opening == nil,
             !CameraRare.holdsStill(moment.formation)
         else { return }
         let entered = moment.sectionStart ? 0.3 + 0.7 * course.energy : 0
@@ -283,5 +284,12 @@ extension CameraCuts {
                 bar: Self.barSeconds(moment)),
             share: min(course.share, 1), recalled: memory.takeRare())
         if let rareStarted { memory.noted(rareStarted) }
+    }
+
+    /// Steps the turn the rare moves have given the view.
+    mutating func turnRare(_ moment: Moment, dt: Float) {
+        rare.step(
+            dt: dt, cut: frame.cut, standsUp: !rare.isOn || CameraRare.standsUp(moment.formation))
+        frame.rare = rare.frame
     }
 }

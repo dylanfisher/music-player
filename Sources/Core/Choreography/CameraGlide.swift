@@ -55,6 +55,8 @@ struct CameraGlide: Equatable {
     /// The view's turning speed, an axis times radians a second, in world space.
     private(set) var turning = SIMD3<Float>.zero
 
+    init(turning: SIMD3<Float> = .zero) { self.turning = turning }
+
     /// The way to show `dt` after `shown`, following `target` with a time constant of
     /// `seconds`: the closed form of a critically damped spring toward a target held over the
     /// step, so a long frame neither overshoots nor diverges. With no way shown yet the view

@@ -372,6 +372,11 @@ extension Tune {
                 + "the same bars had before, likelier the stronger the loop; now and then one is "
                 + "drawn again. Where it doesn't loop, runs of cuts come half as often. 0, or a "
                 + "track with no bars, cuts as before."
+        case .microCuts:
+            "In a fill, a roll or a riff's stabs, hits may shift the view by a few degrees and a "
+                + "little of its distance, less the closer they come and each leaning on from the "
+                + "last, and a hard one on the bar may be a full cut. The trails go on through "
+                + "them, and calm music gets none. 0 for no such shifts."
         case .melodyColor:
             "The most times an hour the melody palette comes in: black and white with the "
                 + "few saturated streaks in the hue of the note the melody holds, once the note "

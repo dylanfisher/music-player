@@ -178,6 +178,7 @@ extension CameraCuts {
         _ moment: Moment, due: Bool, free: Bool, blocked: Bool, idle: Bool, drawn: Float
     ) -> Bool {
         loop.began = nil
+        let blocked = blocked || moment.holding
         guard let heard = loop.heard, heard.share > 0, free, let tier, tier != .calm else {
             loop.leave()
             return false

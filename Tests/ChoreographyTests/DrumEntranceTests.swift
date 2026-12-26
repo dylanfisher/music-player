@@ -204,6 +204,8 @@ import Testing
         base[.inheritedColor] = 0
         // Nor a hard kick's dark (ADR 0607).
         base[.lightDrain] = 0
+        // Nor the camera's small cuts on a run of hits (ADR 0633).
+        base[.microCuts] = 0
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             // A free body's growth, which Bound Outline scales, came after (ADR 0614).

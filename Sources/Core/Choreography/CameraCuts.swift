@@ -41,8 +41,9 @@ package struct CameraCuts {
         var subject = CameraSubject.Frame()
         /// How far it stands close on a hard edge, 0 to 1, where the floor lets it (`stepClose`).
         var close: Float = 0
-        /// The turn the rare moves have given the view (`CameraRare`).
+        /// The turn the rare moves have given the view (`CameraRare`), and what is laid over it.
         var rare = CameraRare.Frame()
+        var laid = CameraLaid.Frame()
 
         package init(angle: Float = 0, elevation: Float = 0, distance: Float = 1, cut: Bool = false)
         {
@@ -113,8 +114,8 @@ package struct CameraCuts {
         /// Whether a new look is assembling out of the old one (`SlowChange`): no section or phrase
         /// starts an eased turn or a jump to a view meanwhile (ADR 0553).
         var assembling = false
-        /// Whether a rare move may start, and be one through the look; seconds to any next build.
-        var travels = false
+        /// Whether a rare move may start, or a small cut, and be one through the look; seconds to a build.
+        var travels = false, swings = false
         var passes = false
         var toBuild: Float?
         /// The seconds left of the track's opening, before its map's first planned drop
@@ -346,10 +347,11 @@ package struct CameraCuts {
     /// Rows a lead or the drop would take that are left out; only for a still that shows a
     /// row by its absence.
     var offRows: Set<Pattern> = []
-    /// The opening's eased moves, the stay after a run of cuts (ADR 0428) and a loop's own cuts.
+    /// The opening's eased moves, the stay after a run of cuts (ADR 0428), a loop's own cuts and a
+    /// run of hits', and what they lay over the camera's way.
     var openingMoves: OpeningMoves
-    var stay = CameraStay()
-    var loop = LoopCuts()
+    var stay = CameraStay(), loop = LoopCuts()
+    var micro = MicroCuts(seed: 0), laid = CameraLaid()
 
     init(seed: UInt32) {
         self.seed = seed
@@ -379,8 +381,7 @@ package struct CameraCuts {
         rare.reseed(seed)
         memory = CameraMemory()
         (tier, tierSeconds, sawSection, paths, sectionJump) = (nil, 0, false, 0, false)
-        waiting = false
-        standsFar = false
+        (waiting, standsFar) = (false, false)
         sought()
         (stay, loop) = (CameraStay(), LoopCuts())
         (restBeats, density) = (0, 0)
@@ -433,8 +434,7 @@ package struct CameraCuts {
 
     /// The frame for a step of `dt` at `moment`, cutting or tweening by `rate`, 0 for off.
     package mutating func step(dt: Float, moment: Moment, rate: Float) -> Frame {
-        seconds += dt
-        course.since += dt
+        (seconds, course.since) = (seconds + dt, course.since + dt)
         (started, riffTurned, memory.brought) = (nil, false, nil)
         if moment.leads.riffChanged { riffChanged = true }
         let jumping = dropJumps
@@ -452,10 +452,9 @@ package struct CameraCuts {
             cutDistance = 1
             (activeSequence, tween, stutter, eighth) = (nil, nil, nil, nil)
             (waiting, sequenceCuts, restBeats) = (false, 0, 0)
-            (path, pathing) = (nil, 0)
+            (path, pathing, quickening, standsFar) = (nil, 0, 0, false)
             loop.leave()
-            stay = CameraStay()
-            (quickening, standsFar) = (0, false)
+            (stay, laid) = (CameraStay(), CameraLaid())
             return frame
         }
         let tier = decideTier(moment, dt: dt)
@@ -491,7 +490,8 @@ package struct CameraCuts {
         memory.enter(course.share > 0 ? moment.planned?.visit : nil)
         stepRare(moment, free: !held && !moment.holding && !waiting && !building && !breaking)
         // Nothing else moves while a rare move does.
-        let cadence = held || rare.holds
+        let taken = held || rare.holds
+        let cadence = taken
         let blocked = cadence || moment.holding
         if !building, activeSequence?.pattern == .build { finishSequence(returning: false) }
 
@@ -515,7 +515,7 @@ package struct CameraCuts {
         let rested = restBeats == 0
         if soft != .calm { leavePath() }
         let looping = stepLoop(
-            moment, due: due, free: !building && !breaking && !settling, blocked: blocked,
+            moment, due: due, free: !building && !breaking && !settling, blocked: taken,
             idle: activeSequence == nil && !waiting, drawn: opened)
         if looping {
             // The loop's cuts have the camera.
@@ -577,6 +577,8 @@ package struct CameraCuts {
         }
         if jumping { jumpFar(moment) }
         if standsFar, !blocked { returnFromFar() }
+        let free = !taken && !building && !breaking && !settling && !waiting && !standsFar
+        stepLaid(moment, dt: dt, rate: opened, free: free)
 
         if due { riffChanged = false }
         if frame.cut {
@@ -585,9 +587,7 @@ package struct CameraCuts {
         }
         density += ((frame.cut ? 1 : 0) - density * dt) / Self.densitySeconds
         advanceTween(dt: dt)
-        rare.step(
-            dt: dt, cut: frame.cut, standsUp: !rare.isOn || CameraRare.standsUp(moment.formation))
-        frame.rare = rare.frame
+        turnRare(moment, dt: dt)
         followPath(soft, moment: moment, dt: dt)
 
         // Between cuts the camera closes in, eased out over the push; music that doesn't cut
