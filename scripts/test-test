@@ -84,6 +84,26 @@ printf '%s\n' "$dead" >"$lock/pid"
 ./scripts/test --gpu-lock "$lock" true || fail "could not clear a stale lock"
 [ ! -e "$lock" ] || fail "stale lock was not removed after re-acquisition and release"
 
+# On the Mac model whose GPU these tests hung, a filter that names a GPU target or no target at all
+# is refused before anything runs, and one that names another target isn't. `swift` is a stand-in,
+# so no test ever runs here.
+mkdir "$scratch/bin"
+cat >"$scratch/bin/sysctl" <<'SH'
+#!/bin/bash
+if [ "$*" = "-n hw.model" ]; then echo Mac17,6; else exec /usr/sbin/sysctl "$@"; fi
+SH
+printf '#!/bin/bash\necho "swift ran: $*"\n' >"$scratch/bin/swift"
+chmod +x "$scratch/bin/sysctl" "$scratch/bin/swift"
+for filter in '^VisualizerTests\.HalfSteer' HalfSteer; do
+  out=$(PATH=$scratch/bin:$PATH ./scripts/test --filter "$filter" 2>&1)
+  status=$?
+  [ "$status" = 3 ] || fail "--filter $filter exited $status on the Mac whose GPU hung: $out"
+  ! grep -q "swift ran" <<<"$out" || fail "--filter $filter ran on the Mac whose GPU hung"
+done
+out=$(PATH=$scratch/bin:$PATH ./scripts/test --filter '^ChoreographyTests\.LoudLight' 2>&1) ||
+  fail "a filter of a target with no GPU was refused: $out"
+grep -q "swift ran" <<<"$out" || fail "a filter of a target with no GPU ran nothing: $out"
+
 # Each test's time from a stand-in log: a plain test, a parameterized one, a failure with issues,
 # and neither the skipped test nor the run's summary.
 cat >"$scratch/log" <<'LOG'

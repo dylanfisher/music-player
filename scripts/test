@@ -37,7 +37,10 @@
 # reports a GPU target over its budget as not checked instead of failing it. Under
 # TEST_FULL_GATE, which the full gate sets, the plain form times the GPU targets a second time
 # without their soak tests and fails one over its budget at any load. The <args> form takes the
-# GPU lock when its arguments name a GPU target.
+# GPU lock when its arguments name a GPU target, or no test target at all.
+#
+# No GPU target runs on a Mac of the model in gpu_hangs_on, whose GPU these tests have hung;
+# TEST_GPU_HERE=1 runs one there anyway, for whoever looks for the cause (docs/testing.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ "${1-}" != --gpu-lock ]; then ./scripts/landed-first "$@"; fi
@@ -108,8 +111,7 @@ EOF
   $(gpu_targets | paste -sd' ' -).
   A failure in a test that doesn't read what you changed: rerun it once alone with
   ./scripts/test --filter '^<Target>\.' or --filter '<testName>'. If it passes alone, it was
-  the load: say so in your report, with both results. If it fails alone, it is real. A filter
-  takes the GPU lock only when it names a GPU target. (docs/testing.md)
+  the load: say so in your report, with both results. If it fails alone, it is real. (docs/testing.md)
 EOF
 }
 
@@ -195,6 +197,22 @@ check_budgets() {
     echo "over the GPU budget:$over" >&2
     return 1
   fi
+}
+
+# The Mac model whose GPU stopped responding twice on 2026-12-26, minutes into a run of
+# VisualizerTests: the first time the kernel panicked, the second it had to be restarted by force.
+gpu_hangs_on=Mac17,6
+
+# refuse_gpu <what> — ends the run, saying why, on a Mac of that model.
+refuse_gpu() {
+  if [ -n "${TEST_GPU_HERE:-}" ] || [ "$(sysctl -n hw.model)" != "$gpu_hangs_on" ]; then return 0; fi
+  cat >&2 <<EOF
+✘ $1: GPU tests don't run on this Mac. They hung its GPU twice on 2026-12-26 and the cause isn't
+  known yet. Run them on the other Mac: ./scripts/remote mbp2021 ./scripts/test …
+  A test that uses no GPU runs here when the filter names its target: --filter '^ChoreographyTests\.'
+  (docs/testing.md, "Not on the primary Mac")
+EOF
+  exit 3
 }
 
 # gpu_lock_path — the GPU lock, one for every worktree of this repo.
@@ -304,16 +322,24 @@ rm -f "$logs/gpu-budget-unchecked"
 
 if [ "${#args[@]}" -gt 0 ]; then
   load_line "at the start"
-  # Arguments that name a GPU target take the GPU lock, as a run of the target does (ADR 0270);
-  # a filter that names only a test or suite doesn't.
+  # Arguments that name a GPU target take the GPU lock, as a run of the target does (ADR 0270),
+  # and so do those that name no target, such as a filter of a suite alone: it may be a GPU one,
+  # and two GPU runs were side by side when the GPU hung.
+  gpu= named=
   for target in $(gpu_targets); do
-    if [[ " ${args[*]} " == *"$target"* ]]; then
-      gpu_lock=$(gpu_lock_path)
-      acquire_gpu_lock "$gpu_lock" "$target"
-      trap 'rm -rf "$gpu_lock"' EXIT
-      break
-    fi
+    if [[ " ${args[*]} " == *"$target"* ]]; then gpu=$target; break; fi
   done
+  for target in Tests/*/; do
+    target=${target#Tests/}
+    if [[ " ${args[*]} " == *"${target%/}"* ]]; then named=1; break; fi
+  done
+  if [ -z "$named" ]; then gpu="a filter that names no test target"; fi
+  if [ -n "$gpu" ]; then
+    refuse_gpu "$gpu"
+    gpu_lock=$(gpu_lock_path)
+    acquire_gpu_lock "$gpu_lock" "$gpu"
+    trap 'rm -rf "$gpu_lock"' EXIT
+  fi
   status=0
   swift_test "${args[@]}" || status=$?
   load_line "at the end"
@@ -436,6 +462,9 @@ test_targets() {
     echo "XCTest tests, which scripts/test doesn't run: $(git grep --untracked -l '^import XCTest' -- Tests)" >&2
     return 1
   fi
+  for target in $(gpu_targets); do
+    if grep -qx "$target" <<<"$1"; then refuse_gpu "$target"; fi
+  done
   swift build --build-tests
   bin=$(swift build --build-tests --show-bin-path)
   helper=$(dirname "$(xcrun --find swift)")/../libexec/swift/pm/swiftpm-testing-helper

@@ -40,8 +40,8 @@ section says ahead of time which tests that hits and what to do about it.
 MetalKit. Only one of them runs at a time across all of this repo's worktrees: each takes a lock
 in `/tmp`, so a parallel agent's run waits for it and says so
 ([ADR 0270](decisions/0270-soak-tests-and-gpu-test-lock.md)). `./scripts/test --filter` takes
-the lock only when its arguments name a GPU target, so filter a GPU test as
-`'^VisualizerTests\.<test>'`, not by the test's name alone.
+the lock when its arguments name a GPU target, or no target at all, so name the target:
+`'^VisualizerTests\.<test>'`.
 
 **Renderers alive at once.** A test with `.largeStack` waits for one of sixteen places before it
 runs, so about sixteen renderers have their buffers on the GPU at a time. Without it a full run
@@ -119,6 +119,10 @@ a test that failed without it too. For a branch that lands on a phase branch:
 - **Not beside the open player.** GPU tests refuse to start on a Mac where MusicPlayer is open: a
   full run on 2026-12-26 took the owner's visualizer to 30 frames a second. Run them on the other
   Mac, or with `GPU_BESIDE_PLAYER=1` where nobody is watching.
+- **Not on the primary Mac** (Mac17,6) until the cause is found. On 2026-12-26 its GPU stopped
+  responding twice, minutes into a run of VisualizerTests: the first ended in a kernel panic, the
+  second in a forced restart. `scripts/test` refuses GPU targets there, so run them with
+  `./scripts/remote mbp2021 …`, one at a time. `TEST_GPU_HERE=1` is for whoever looks for the cause.
 - **Keep the GPU's queue short.** Ask for the few suites the question needs, in one command.
 
 Landing on main still takes the full gate.
