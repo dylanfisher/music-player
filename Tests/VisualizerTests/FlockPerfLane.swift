@@ -115,6 +115,14 @@ enum FlockPerfLane {
                 Self.catches(&$0, seconds: Float(frame % 180) / 120, spreads: state == "freeze")
                 frame += 1
             }
+        case "lead", "voice":
+            // The leading line's part drawn out (ADR 0557), and with a voice whose syllables let
+            // puffs go (ADR 0609).
+            var sung = VoicePuffs()
+            var at: Float = 0
+            renderer.directing = {
+                Self.leads(&$0, sung: &sung, at: &at, sings: state == "voice")
+            }
         case "cannon", "hardforms":
             // A cannon through the rings (ADR 0511) and hard forms on the sphere (ADR 0514),
             // kept up by `hold`; nothing that takes the whole flock, which lets either go.
@@ -127,6 +135,26 @@ enum FlockPerfLane {
             guard let formation = Formation(rawValue: state) else { break }
             renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         }
+    }
+
+    /// The part held out whole, and where a voice `sings` a loud, held note every 0.4 s.
+    static func leads(
+        _ direction: inout Direction, sung: inout VoicePuffs, at seconds: inout Float, sings: Bool
+    ) {
+        var frame = LeadPart.Frame()
+        (frame.hold, frame.before, frame.share) = (1, 1, 1)
+        frame.holds = SIMD8(repeating: 1)
+        (frame.root, frame.way) = (SIMD3(0.4, 0, 0), SIMD3(1, 0, 0))
+        (frame.length, frame.width, frame.strands) = (1.2, 0.7, 5)
+        direction.leadPart = frame
+        guard sings else { return }
+        seconds += 1 / 120
+        let syllable = exp(-seconds.truncatingRemainder(dividingBy: 0.4) / 0.09)
+        sung.step(
+            VoicePuffs.Moment(
+                voice: 1, isSinging: true, syllable: syllable, band: 1, loudness: 1, calm: 0,
+                beatSeconds: 0.6, seed: 3), lever: 1, dt: 1 / 120)
+        direction.voicePuffs = sung
     }
 
     /// A catch over 1.5 s, as the director makes one: held for 0.7 s, then let go, its streaks all
