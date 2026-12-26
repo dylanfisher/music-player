@@ -34,6 +34,9 @@ own buffers, so nothing more is bound.
 - **Its light stays under the body's.** A crowded wisp dims, and by how quiet the music is, from the
   live intensity, a flock keeps down to 0.3 of its light, since the body is dim there. The mood's calm
   alone missed it: it read 0 in a quiet part whose flocks outshone the body.
+- **Each has a color of the scheme's by chance**, and what roams free takes them in slow patches. In
+  the body only the pigments (ADR 0588) undo what the wash toward white and the layers' opposite hues
+  gray, and they leave the outside alone. The gray palettes stay so.
 - **How likely they are is a leaning** of the track, the look and the part: it sets how dense a crowd must
   be, and lets up to 8% more of the flock out. Under about half of all looks have none.
 - **The throws are no strike's** (`HitStrike`). They rise over 0.03 s and come late, and each part of the

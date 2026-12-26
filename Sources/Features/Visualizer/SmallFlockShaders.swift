@@ -39,6 +39,8 @@ enum SmallFlockShaders {
     static let stray: Float = 0.22
     static let wisps: Float = 34
     static let threads = 4
+    /// The share of the flocks in the scheme's accent.
+    static let rareShare: Float = 0.2
     /// The light a flock's particles keep on quiet music, where the body is dim.
     static let quietLight: Float = 0.3
     static let crowdDims: Float = 0.6
@@ -240,6 +242,38 @@ enum SmallFlockShaders {
 
         static uint flockKey(uint identity, uint s) { return hash(identity ^ (0x0603A5E1u + 977u * s)); }
         static uint wispOf(uint key) { return uint(\(wisps) * pow(random01(key), 1.5)); }
+
+        // `light` in the scheme's colors, as bright to the eye, for a particle at `q` that flock `s`
+        // holds, or any other out there with `held` false. The pigments leave alone what is outside,
+        // and only they bring back in the body what the wash toward white and the layers' opposite
+        // hues gray. A flock has a color it draws, taken on by what comes to it on the way; the rest
+        // go by slow patches. The palettes of gray keep theirs.
+        static float3 roamHued(float3 light, float3 q, uint s, bool held, const device float4 *sums,
+                               constant float4 *world, constant FlockUniforms &u) {
+            uint from = uint(u.palette.x);
+            uint to = uint(u.palette.y);
+            float share = u.scheme[0].w
+                * mix(from == 1u || from == 6u ? 0.0 : 1.0, to == 1u || to == 6u ? 0.0 : 1.0,
+                      u.palette.z);
+            if (share <= 0.0) return light;
+            float3 wave = organicWave3(0.7 * q, 0.01 * u.motion.w);
+            float run = saturate(0.4 + 0.7 * wave.x);
+            float rare = smoothstep(0.55, 0.85, wave.y);
+            if (held) {
+                SmallFlock b = flockOf(sums, flocksNow, s);
+                uint its = hash(as_type<uint>(flockLanes(world, s)[2].x));
+                float near = smoothstep(3.0, 1.2, length(q - b.at.xyz) / max(b.at.w, 0.05));
+                run = mix(run, random01(its), near);
+                rare = mix(rare, random01(its + 1u) < \(rareShare) ? 1.0 : 0.0, near);
+            }
+            float3 color = mix(schemeRun(run, u), u.scheme[2].rgb, rare);
+            color /= max(max(color.r, max(color.g, color.b)), 1e-4);
+            color = mix(color, float3(1.0), 0.45 * saturate(u.tracer.y));
+            float3 eye = float3(0.2289746, 0.6917385, 0.0792869);
+            float high = max(light.r, max(light.g, light.b));
+            color *= min(dot(light, eye) / max(dot(color, eye), 1e-4), 1.6 * high);
+            return mix(light, color, 0.85 * share);
+        }
 
         // The pull of flock `s` on a particle of its own at `q` going at `v`, to its place among the
         // wisps, and the throw its answer gives some of them.

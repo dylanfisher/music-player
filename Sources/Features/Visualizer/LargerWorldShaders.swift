@@ -434,6 +434,7 @@ final class LargerWorldGrid {
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             float3 light = particleLight(positions[id], velocities[id], depth, u,
                                          orbHue(p, u, orbs));
+            \(flocks ? "if (out > 0.0) light = mix(light, roamHued(light, q, flock, held, sums, world, u), out);" : "")
             float brightest = max(light.r, max(light.g, light.b));
             light = washed(light, saturate(u.flock.w * struck + 0.25 * glow), u.tint.x,
                            float3(brightest), false)

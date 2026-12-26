@@ -40,8 +40,9 @@ import simd
         }.sorted { $0.mass > $1.mass }
     }
 
-    private static func run(lever: Double, inParts: Bool, mingle: Float = 0) throws -> FlockRenderer
-    {
+    private static func run(
+        lever: Double, inParts: Bool, mingle: Float = 0, prepare: (FlockRenderer) -> Void = { _ in }
+    ) throws -> FlockRenderer {
         let made = try HalfSteerTests.flock(count: 65536, inParts: inParts)
         made.tuning[.smallFlocks] = lever
         // A track and a look that lean to them.
@@ -51,6 +52,7 @@ import simd
             $0.largerWorld.flocks.extra = SmallFlocks.mostExtra
             $0.largerWorld.flocks.mingle = mingle
         }
+        prepare(made)
         made.follow(track: VisualizedTrack(title: "flocks", artist: nil, genre: nil), seed: 7)
         var shaping = AudioShaping()
         for frame in 0..<1200 {
@@ -98,6 +100,33 @@ import simd
         print("fuzz apart and mingled: \(counts), \(try Self.flocks(mingled))")
         #expect(Double(counts.1) < 0.95 * Double(counts.0))
         #expect(try !Self.flocks(mingled).isEmpty)
+    }
+
+    /// Most of what is outside has a scheme's color where the wash toward white had left it gray.
+    @Test func theFlocksAreColored() throws {
+        func vivid(lever: Double) throws -> Float {
+            let made = try Self.run(lever: lever, inParts: false) { made in
+                made.tuning[.palette] = Double(Palette.allCases.firstIndex(of: .hues)!)
+                let before = made.directing
+                made.directing = {
+                    before?(&$0)
+                    ($0.ambience.white, $0.whiteness) = (1, 0)
+                }
+            }
+            let edge = LargerWorldGrid.border * FlockSpace.gridHalfWidth * 1.1
+            let each = try zip(made.readPositions(), made.readLights()).compactMap {
+                place, light -> Float? in
+                let rgb = SIMD3(light.x, light.y, light.z)
+                guard simd_length(SIMD3(place.x, place.y, place.z)) > edge, rgb.max() > 0 else {
+                    return nil
+                }
+                return (rgb.max() - rgb.min()) / rgb.max()
+            }
+            return try #require(each.sorted().dropFirst(each.count / 2).first)
+        }
+        let (without, with) = try (vivid(lever: 0), vivid(lever: 1))
+        print("vivid outside without and with: \(without) \(with)")
+        #expect(with > without + 0.2)
     }
 
     /// At 0 the larger world's own kernel runs, and no particle past its share may leave.
