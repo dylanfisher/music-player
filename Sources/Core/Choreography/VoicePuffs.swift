@@ -77,7 +77,8 @@ package struct VoicePuffs: Equatable, Sendable {
     /// slowly behind the last, so what it carried out comes home and isn't put back.
     package private(set) var room: Float = 0
     private var count: UInt32 = 0
-    private var since: Float = .infinity
+    /// Finite, since `Direction` carries it.
+    private var since: Float = 1000
     /// The pulse's peak while a syllable sounds, 0 between two, and its lowest since.
     private var peak: Float = 0
     private var low: Float = 0
