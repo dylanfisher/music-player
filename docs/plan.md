@@ -3159,6 +3159,23 @@ particles). They go ahead of what is next, in this order:
   body answers a kick. **To build with 3 below**: a kick that leads the music, at any drive, answered in
   ways that take turns.
 
+- **Added at 20:33 to 20:38**, three more:
+  - **Grad_U "A3", 0:14.4** (sub-flocks). "this shape looks fantastic, and the overall composition is
+    good, but i'm left wishing the background was again a bit more integrated. it makes me wonder if we
+    can try to incorporate (sometimes, emergent, not always) behaviors where there are multiple flocks
+    behing controlled/directed like the main flock, but each one has different particle counts, and
+    slightly different parameters/forces, so that as a view you can understand they are part of the same
+    system, but being effected in slightly differnt ways. i don't think there should be a limit
+    necessarily on how many of these they are, its just a matter of if they are able to emerge naturally
+    based on the overall forces". The same wish as 5 below, asked for twice in one evening: build them as
+    one, next after the far view.
+  - **Kode9 + The Space Ape "9 Samurai", 0:14.7** (torus, an intro before a drop at 18.1 s, budget 0.21).
+    "sometimes the snares don't hit here. most do, then a few are skipped. its better to be consistent
+    and hit on all of them in a situation like this, wheres theres a relativesly short punchy drum section
+    before a change in song structure (in this case a drop)".
+  - **Liked, to keep: Grad_U "A2", 4:10.3** (wave terrain, camera 0.43 off, turning slowly):
+    "excellent camera movement and particle behavior here".
+
 1. **Alan Watts "Whose game is it?", 0:21.9** (sheets, speech). "we should look at spoken word traks like
    this one and make sure we have a good visualization for it. right now it is doing big drastic drops
    constantly, when really it should be a simpler, more cohesive, almost storytelling like figure or
