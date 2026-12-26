@@ -24,7 +24,7 @@ looks on calm music up to 0.25 on fast, by the shown pace (0.3 to 0.8). Per show
 - **how long**: the tracer's lengthening (`Tracers.longer`, 3) times 1.5 to 3, under the
   same 48-pixel cap;
 - **what color**: a hue of their own (0.45), white (0.3), or the palette's (0.25);
-- **the body under them**: its light down by 0.4 to 0.75, the tracers' line light
+- **the body under them**: its light down by 0.4 to 0.6, the tracers' line light
   (`Tracers.light`) up by as much, so the lines keep their light over a dark body;
 - **monochrome**: half the showings turn the palette to mono (`LookDirector.usePalette`)
   as they grow in, unless it is mono, tracer fire or the melody's already.
@@ -64,3 +64,10 @@ stay capped at the tracers' share, so a showing with few tracers has few trails.
 mono (rule 15, `TrackCastTests`), and when it falls back the palette eases to the one the look
 had before, if still mono; the look's stored palette is the one the cast test reads, and the
 picture mixes two palettes only, so an overlay was not available.
+
+## Amendment, 2026-12-26: few lines are bright ones
+
+Loud parts went nearly black under a showing: Don't Laugh 1:12 (seed 73), one line in 2,000 particles,
+and Glob 2:25 (seed 114). A line was no brighter for being one of few, and the body gave up as much as
+0.75 of its light. A line is now brighter as the root of how far its share is under 0.01, by at most 4
+times, and the body dims by at most 0.6. Both stretches show about 1.3 to 1.5 times the light.

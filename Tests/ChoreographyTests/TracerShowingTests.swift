@@ -83,7 +83,11 @@ import Testing
         #expect(abs(direction.light - 2 * (1 - drawn.dim)) < 1e-6)
         let frame = direction.tracerShowing
         #expect(frame.share == 1 && frame.longer == drawn.longer)
-        #expect(abs(frame.light * (1 - drawn.dim) - 1) < 1e-5)
+        let each = TracerShowing.lineLight(at: drawn.share)
+        #expect(abs(frame.light * (1 - drawn.dim) - each) < 1e-4 * each)
+        // The fewest lines are the brightest; many are as bright as ever.
+        #expect(TracerShowing.lineLight(at: 0.0005) == TracerShowing.brightest)
+        #expect(TracerShowing.lineLight(at: 0.03) == 1)
         #expect(frame.tint == drawn.tint && frame.hue == drawn.hue)
         #expect(direction.value(of: .tracerShowings) == 1)
         // The tracers off, or every particle one as before ADR 0434, are left alone.

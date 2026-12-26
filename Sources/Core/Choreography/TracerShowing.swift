@@ -11,8 +11,8 @@ import Foundation
 /// Per showing it draws how many particles are tracers (a sparse share, from a handful of lines
 /// to a moderate share), how much longer their lines are, their color (a hue of their own, the
 /// palette's, or white), how far the body dims under them, and whether the palette turns
-/// monochrome. The tracers' line keeps its light while the body dims, so the lines read over a
-/// dark body. The strobe is left to the look. A showing is likelier on faster music.
+/// monochrome. The tracers' line keeps its light while the body dims, and the fewer lines there
+/// are the brighter each is, so they read over a dark body. The strobe is left to the look. A showing is likelier on faster music.
 ///
 /// A showing grows in over `easeBars`, holds through the look, and falls back with it; a new
 /// showing drawn while one is in waits until it has fallen back, so no drawn value changes
@@ -67,7 +67,11 @@ package struct TracerShowing {
     /// What the tracers' lengthening is multiplied by; the 48-pixel cap still holds.
     static let longers: ClosedRange<Float> = 1.5...3
     /// How far the body's light falls under the lines.
-    static let dims: ClosedRange<Float> = 0.4...0.75
+    static let dims: ClosedRange<Float> = 0.4...0.6
+    /// The tracers' share under which each line is brighter, as the root of how few there are, and
+    /// at most by how much: at the fewest, lines as bright as ever left next to nothing to see.
+    static let sparse: Float = 0.01
+    static let brightest: Float = 4
     /// The chances of a hue of their own and of white; the rest keep the palette's color.
     static let hueChance: Float = 0.45
     static let whiteChance: Float = 0.3
@@ -168,6 +172,11 @@ package struct TracerShowing {
         range.lowerBound + (range.upperBound - range.lowerBound) * x
     }
 
+    /// How much brighter each line is where the tracers are `share` of the flock.
+    static func lineLight(at share: Float) -> Float {
+        min(max((sparse / max(share, 1e-6)).squareRoot(), 1), brightest)
+    }
+
     /// Whether the showing is falling back or out.
     var falling: Bool { target == 0 }
 
@@ -184,7 +193,8 @@ package struct TracerShowing {
         direction.tracers += (active.share - direction.tracers) * share
         direction.light *= 1 - dim
         direction.tracerShowing = Frame(
-            share: share, longer: 1 + (active.longer - 1) * share, light: 1 / (1 - dim),
+            share: share, longer: 1 + (active.longer - 1) * share,
+            light: (1 + (Self.lineLight(at: active.share) - 1) * share) / (1 - dim),
             tint: active.tint * share, hue: active.hue)
     }
 }
