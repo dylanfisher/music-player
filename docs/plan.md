@@ -3007,7 +3007,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
        0.4, and the last pass, 0.2, not looked at. On a wide canvas
        a display could stay dark for 6 s in calm music, and for 3.3 s before this pass; the pull
        toward one that stays empty now builds (ADR 0538). Hard
-       music from seed 42 still leaves one dark for 10 s; to be fixed by itself.
+       music from seed 42 still left one dark for 10 s. Measured again 2026-12-26, with the flocks past
+       the edge in: past the first 10 s, over ten runs of 60 s on two real tracks and generated music,
+       no half was under a tenth of the other's light for more than 0.3 s. Left: the body alone, still
+       opening from a ball, leaves one side to loose dust until about 18 s in.
     16. Built, 2026-12-25 (ADR 0586): after a kick, each part takes the hit's pushes alone between
        its turns, where the whole steer ran twice as often, and the swimmers read the orbs and
        their shapes from textures. At 2M and 120 Hz, mean / p95: hard 4.4 / 6.3 to 4.0 / 4.6,
