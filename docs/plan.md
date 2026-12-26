@@ -3527,7 +3527,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **Judge on** the table for E, and a strip or a log each for A to C.
 
 **How 26 to 38 meet, and their order** (2026-12-26). None of them calls another. They meet in what the
-particles and the grid hold: the loop's strength, expectation, the figures and each part's claim in the music;
+particles and the grid hold: the loop's strength, the figures and each part's claim in the music;
 and the alarm, the temper, the light and the density in the flock. One may leave something there and another take it up. A break in a loop may
 feed the predator, its alarm loosens tempers, loosened pieces may live on as flocks and carry light out, and in
 a calm part they may drift home. That is one course among many, and nobody should build it as one. If it shows on
