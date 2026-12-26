@@ -80,7 +80,9 @@ enum LookAround {
                                constant FlockUniforms &u [[buffer(2)]],
                                device uint *bare [[buffer(\(LineTiles.bareIndex))]],
                                uint2 at [[thread_position_in_grid]]) {
-            if (any(at >= uint2(around.get_width(), around.get_height()))) return;
+            // Past the frame's edge in the last tiles. It leaves only after the barrier, which every
+            // thread of a group has to reach, or the GPU may wait for it for good.
+            bool outside = any(at >= uint2(around.get_width(), around.get_height()));
             // Read only in a lit tile, or a pixel into one beside it: a tile with none but dark ones
             // round it is 0 once and then left.
             uint aroundSide = blockSide * (blocks.get_height() > around.get_height() ? 2u : 1u);
@@ -95,7 +97,7 @@ enum LookAround {
             }
             bool known = (bare[number] & darkAround) != 0u;
             threadgroup_barrier(mem_flags::mem_device);
-            if (dark != 0u && known) return;
+            if (outside || (dark != 0u && known)) return;
             if (all(at % (tileSide / aroundSide) == 0u)) {
                 bare[number] = (bare[number] & darkTile) | (dark != 0u ? darkAround : 0u);
             }
