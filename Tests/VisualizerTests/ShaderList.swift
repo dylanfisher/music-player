@@ -67,6 +67,7 @@ struct ShaderList {
         let lit = [
             ("drawVertex", "drawFragment", MTLBlendFactor.one),
             ("spriteVertex", "spriteFragment", .one), ("screenVertex", "toneFragment", nil),
+            ("litTileVertex", "toneFragment", nil),
             ("screenVertex", "fadeFragment", .blendColor),
         ]
         func draws(_ name: String, clearsAlpha: Bool) -> [List.Draw] {
@@ -150,7 +151,8 @@ struct ShaderList {
     /// none first, the whole kernel; the melody's, the drums' and the sides' in every mix, with
     /// the rest of the groups together or with none of them.
     static let idle: [SteerIdle] = [[], .packed].flatMap { (packed: SteerIdle) in
-        [[], [.rare, .forms, .builds, .seldom, .filaments]].flatMap { (others: SteerIdle) in
+        [[], [.rare, .forms, .builds, .seldom, .filaments, .ownColors]].flatMap {
+            (others: SteerIdle) in
             [[], .sides].flatMap { (sides: SteerIdle) in
                 [[], .notes, .drums, [.notes, .drums]].map { (heard: SteerIdle) in
                     packed.union(others).union(sides).union(heard)

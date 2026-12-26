@@ -144,7 +144,10 @@ func build(from start: Int, lanes: Int, round: Int, tag: String) throws {
         guard let function = library.makeFunction(name: name + tag) else {
             throw Failure(description: "no function \(name)")
         }
-        return function
+        // As `FlockRenderer.function`: macOS 12 stops the process at one with constants left unset.
+        guard !function.functionConstantsDictionary.isEmpty else { return function }
+        return try library.makeFunction(
+            name: name + tag, constantValues: MTLFunctionConstantValues())
     }
     func run(_ job: Job, in wanted: List.Library) throws {
         let library = try library(wanted)

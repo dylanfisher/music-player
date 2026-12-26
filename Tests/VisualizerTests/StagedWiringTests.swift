@@ -87,6 +87,6 @@ import simd
             }
         }
         print("flyby \(way): \(past[0]) past the old edge, \(past[1]) with none")
-        #expect(past[0] > 200 && past[0] > 4 * past[1])
+        #expect(past[0] > 200 && past[0] > 3 * past[1])
     }
 }

@@ -343,6 +343,8 @@ import simd
             clock.picked = picked
             return picked
         }
+        // The other by the same pick, since the lean kernels round otherwise (ADR 0620).
+        made[1].steerKernel = { pipelines, u in pipelines.steer(for: u) }
         var plain: MTLComputePipelineState?
         for frame in 0..<12 {
             for renderer in made { try OrganicShapeTests.step(renderer, frames: 1) }
