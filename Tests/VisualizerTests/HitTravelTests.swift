@@ -223,6 +223,10 @@ import simd
             made.tuning[.hitTravelSpeed] = 1
             // A bare drum loop with no hats can read as a swell (ADR 0550), which moves the body.
             (made.tuning[.swellStir], made.tuning[.wobbleRock]) = (0, 0)
+            // A round body, which the throw's band and the front cross evenly. A calm free look's
+            // own shape (ADR 0614) lies unevenly in the band and has thin parts the front crosses
+            // slower; what its edge lets a kick do is `theEdgeLetsAKickThrough`'s.
+            made.directing = { $0.body.free = FreeGrowth.Frame() }
             var first: Int?
             var lanes = SIMD4<Float>.zero
             var way = SIMD3<Float>.zero

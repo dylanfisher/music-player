@@ -120,6 +120,46 @@ import simd
         #expect(grown.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
     }
 
+    /// The grown body's edge takes nothing back from a kick: a kick flings the hardest thrown
+    /// twentieth as far in 100 ms with the growth on as with it dropped at the kick, on one
+    /// flock, grown alike until then. Fails if the edge holds what a hit flings as it holds the
+    /// rest: 0.142 against 0.147 (mutation: `held` 1 in `growthPull`).
+    @Test func theEdgeLetsAKickThrough() throws {
+        let kick = 660
+        func flock(thrown: Bool, grown: Bool) throws -> [SIMD4<Float>] {
+            let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 16384)
+            made.tuning.silenceSwarm()
+            made.tuning[.director] = 1
+            // The throw across the whole body, and nothing else that moves it (`HitTravelTests`).
+            for lever: Tune in [.edgePatches, .smallFlocks, .bassNotes, .swellStir, .wobbleRock] {
+                made.tuning[lever] = 0
+            }
+            let commands = try #require(made.makeCommandBuffer())
+            for frame in 0..<(kick + 6) {
+                if frame == kick - 1 {
+                    if !thrown { made.tuning[.kickThrow] = 0 }
+                    if !grown { made.steerUniforms = { $0.strands.3.w = 0 } }
+                }
+                made.encodeStep(features: HitTravelTests.features(frame), dt: 1 / 60, on: commands)
+                if frame == kick - 2 { #expect(made.lastStep?.strands.3.w ?? 0 > 0.4) }
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try made.readPositions()
+        }
+        func flung(grown: Bool) throws -> Float {
+            let moved = zip(
+                try flock(thrown: true, grown: grown), try flock(thrown: false, grown: grown)
+            ).map { simd_length($0 - $1) }.sorted(by: >)
+            let hardest = moved.prefix(moved.count / 20)
+            return hardest.reduce(0, +) / Float(hardest.count)
+        }
+        let (held, free) = (try flung(grown: true), try flung(grown: false))
+        print("growth: a kick flings \(held) held, \(free) free")
+        #expect(free > 0.05)
+        #expect(held > 0.98 * free, "\(held) of \(free)")
+    }
+
     /// A second mass draws its share of the flock out to its own middle; without one next to
     /// nothing lies there.
     @Test func aSecondMassStandsApart() throws {

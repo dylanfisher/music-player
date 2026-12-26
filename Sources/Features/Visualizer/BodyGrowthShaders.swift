@@ -61,6 +61,10 @@ enum BodyGrowthShaders {
     static let band: Float = 0.14
     static let pull: Float = 5
     static let stop: Float = 6
+    /// The speeds, in reaches a second, over which the edge lets go of a particle a hit flung:
+    /// held as hard as the rest, a kick's hardest thrown twentieth went 4% less far (ADR 0614).
+    /// Most of a calm flock's own speeds are under them, and a throw brings its particles back.
+    static let flung: ClosedRange<Float> = 0.4...1
     /// The push out, in reaches a second squared, how far it turns aside, and how far out it
     /// takes the first and the last of the particles by their numbers, in reaches.
     static let push: Float = 0.9
@@ -182,7 +186,9 @@ enum BodyGrowthShaders {
             float edge = saturate((\(soft) - deep) / \(soft));
             float over = min(max(\(0.5 * soft) - deep, 0.0) * 4.0, 1.0);
             float leaving = max(-dot(v, in) / reach, 0.0);
-            float3 pulled = (\(pull) * over + \(stop) * edge * leaving) * in;
+            float held = 1.0 - smoothstep(\(flung.lowerBound), \(flung.upperBound),
+                                          length(v) / max(u.reach.x, 1e-3));
+            float3 pulled = held * (\(pull) * over + \(stop) * edge * leaving) * in;
             // Each particle's own way out turns the same way as its neighbors', by the noise's
             // slope, and its own number says how far it goes.
             float end = mix(\(ends.lowerBound), \(ends.upperBound), own) * u.strands[5].w;

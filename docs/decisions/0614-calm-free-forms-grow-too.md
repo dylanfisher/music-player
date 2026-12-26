@@ -35,6 +35,10 @@ look that hands them 60% or more of the flock (`SwimmerShowing`) kept the sphere
 the sphere's spring back from a swimmer and gives it the same field, in compositions as well. Their
 separation, cells and pace are their own. On a wide canvas they are held as before.
 
+**The edge lets go of what a hit flings.** It held a flung particle as hard as the rest, and a
+kick's hardest thrown twentieth went 4% less far in 100 ms. It now eases off a particle from 0.4 to
+1 reach a second, and they go as far as with no growth.
+
 ## Alternatives considered
 
 - **More compositions** — rejected: they also hold the camera and move the body off centre.
@@ -50,4 +54,5 @@ separation, cells and pace are their own. On a wide canvas they are held as befo
 - A composition that starts on calm music takes its place in the noise from the free body, so its
   shape is no longer the one its own stream drew.
 - Close to the camera an edge can run straight for a short way, along the noise's cells.
+- A kick that travels (Hits Travel) takes longer to cross a grown body, whose parts are thin.
 - Judged on stills of two calm songs at five seeds, unjudged in motion.

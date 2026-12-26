@@ -38,10 +38,10 @@ import simd
 
     /// The flock's clumping and the frame's contrast once a second from 6 s to 20 s of
     /// `formation` held by the panel on a track of `seed`, each from the lowest, with the levers
-    /// in `held` at 0.
-    static func measures(_ formation: Formation, seed: UInt32 = 5, held: [Tune] = []) throws -> (
-        clumping: [Float], contrast: [Float]
-    ) {
+    /// in `held` at 0 and, unless `grown`, without a calm free look's own shape (ADR 0614).
+    static func measures(
+        _ formation: Formation, seed: UInt32 = 5, held: [Tune] = [], grown: Bool = true
+    ) throws -> (clumping: [Float], contrast: [Float]) {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: FlockEventsTests.fieldParticles)
         renderer.follow(track: VisualizedTrack(title: "Calm", artist: nil, genre: nil), seed: seed)
@@ -52,6 +52,7 @@ import simd
         // The look as one whole body: a split parts it (ADR 0509).
         tuning[.cellSplit] = 0
         for lever in held { tuning[lever] = 0 }
+        if !grown { renderer.directing = { $0.body.free = FreeGrowth.Frame() } }
         renderer.tuning = tuning
         var clumping: [Float] = []
         var contrast: [Float] = []
@@ -79,12 +80,14 @@ import simd
     /// measured 0.37 against 0.25, where the cells look before it gathered the flock had 0.14.
     /// The frame's contrast doesn't tell them apart once the camera is inside the flock, and
     /// it was highest for one compact object on black (ADR 0275). Each look's frames past a
-    /// contrast of 3, the overwhelming clumping, are at most a tenth. A soak test: 3 s on a
+    /// contrast of 3, the overwhelming clumping, are at most a tenth. Both bodies are round: the
+    /// clumping reads an uneven extent as clumps, so the shells' own shape (ADR 0614) took them
+    /// from 0.41 to 0.53, and the cells stayed at 0.63. A soak test: 3 s on a
     /// quiet machine, and fewer particles or seconds leave the two medians too close to tell
     /// apart.
     @Test(.soak) func aCellsShowingClumpsAndAnotherCalmOneDoesNot() throws {
-        let cells = try Self.measures(.cells, held: Self.clumpsEveryLook)
-        let shells = try Self.measures(.shells, held: Self.clumpsEveryLook)
+        let cells = try Self.measures(.cells, held: Self.clumpsEveryLook, grown: false)
+        let shells = try Self.measures(.shells, held: Self.clumpsEveryLook, grown: false)
         let cellsMedian = cells.clumping[cells.clumping.count / 2]
         let shellsMedian = shells.clumping[shells.clumping.count / 2]
         #expect(

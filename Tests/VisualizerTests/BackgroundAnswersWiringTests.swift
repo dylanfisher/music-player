@@ -9,15 +9,33 @@ import simd
 /// A leading kick's answers outside the body on the GPU (ADR 0601).
 @Suite(.serialized, .largeStack) struct BackgroundAnswersWiringTests {
     /// The mean outward speed of those outside the body and the mean speed of the rest, after 15 s
-    /// of calm music with `answers` given over its last 0.1 s.
+    /// of calm music with `answers` given over its last 0.1 s, over two tracks' seeds: one's
+    /// 2,000 outside, most thrown little and a few far, read 0.8 to 1.3 times as fast in parts
+    /// as whole, by seed, whatever the body's shape.
     private static func run(_ answers: BackgroundAnswers.Frame, inParts: Bool) throws -> (
         outside: Float, body: Float
     ) {
+        var (outside, body): ([Float], [Float]) = ([], [])
+        for seed: UInt32 in [11, 5] {
+            let speeds = try speeds(answers, inParts: inParts, seed: seed)
+            outside += speeds.outside
+            body += speeds.body
+        }
+        #expect(outside.count > 100)
+        return (
+            outside.reduce(0, +) / Float(max(outside.count, 1)),
+            body.reduce(0, +) / Float(body.count)
+        )
+    }
+
+    private static func speeds(
+        _ answers: BackgroundAnswers.Frame, inParts: Bool, seed: UInt32
+    ) throws -> (outside: [Float], body: [Float]) {
         let made = try HalfSteerTests.flock(count: 65536, inParts: inParts)
         made.tuning[.escapeStrands] = 0
         // What the flocks out there hold keeps to them (ADR 0603).
         made.tuning[.smallFlocks] = 0
-        made.follow(track: VisualizedTrack(title: "world", artist: nil, genre: nil), seed: 11)
+        made.follow(track: VisualizedTrack(title: "world", artist: nil, genre: nil), seed: seed)
         var frame = 0
         made.directing = { direction in
             if frame >= 900, frame < 906 { direction.largerWorld.answers = answers }
@@ -46,11 +64,7 @@ import simd
                 body.append(simd_length(v))
             }
         }
-        #expect(outside.count > 100)
-        return (
-            outside.reduce(0, +) / Float(max(outside.count, 1)),
-            body.reduce(0, +) / Float(body.count)
-        )
+        return (outside, body)
     }
 
     /// A burst throws those outside outward and leaves the body alone, as far whether the flock
