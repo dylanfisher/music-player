@@ -2,14 +2,14 @@ import Choreography
 import Foundation
 import Metal
 
-/// The colors on screen for the room's lights (`ScreenColors`): twice a second the GPU writes the
+/// The color on screen for the room's lights (`ScreenColor`): five times a second the GPU writes the
 /// light the last pass draws at `columns` by `rows` points of the frame into `buffer`, and the
-/// command buffer's completion handler picks the colors, so nothing waits on the GPU. One
+/// command buffer's completion handler picks the color, so nothing waits on the GPU. One
 /// sample is on the GPU at a time; `lock` guards the rest of its state.
 final class ScreenSample: @unchecked Sendable {
     static let columns = 128
     static let rows = 72
-    static let between = 0.5
+    static let between = 0.2
 
     let pipeline: MTLComputePipelineState
     let buffer: MTLBuffer
@@ -17,7 +17,7 @@ final class ScreenSample: @unchecked Sendable {
     private var pending = false
     private weak var carrier: MTLCommandBuffer?
     private var sampledAt = -Double.infinity
-    private var screen = ScreenColors()
+    private var screen = ScreenColor()
 
     init(device: MTLDevice, library: MTLLibrary) throws {
         pipeline = try device.makeComputePipelineState(
@@ -26,7 +26,7 @@ final class ScreenSample: @unchecked Sendable {
             let buffer = device.makeBuffer(
                 length: Self.columns * Self.rows * MemoryLayout<SIMD4<Float>>.stride,
                 options: .storageModeShared)
-        else { throw VisualizerError(description: "The GPU couldn't hold the colors on screen.") }
+        else { throw VisualizerError(description: "The GPU couldn't hold the color on screen.") }
         self.buffer = buffer
     }
 
@@ -49,12 +49,12 @@ final class ScreenSample: @unchecked Sendable {
             let points = buffer.contents().bindMemory(to: SIMD4<Float>.self, capacity: count)
             screen.take(
                 UnsafeBufferPointer(start: points, count: count).lazy
-                    .map { SIMD3($0.x, $0.y, $0.z) })
+                    .map { SIMD3($0.x, $0.y, $0.z) }, columns: Self.columns)
         }
     }
 
-    /// The colors, the main one first; none before the first sample.
-    var colors: [SIMD3<Float>] { lock.withLock { screen.colors } }
+    /// The color, nil before the first sample.
+    var color: SIMD3<Float>? { lock.withLock { screen.color } }
 }
 
 extension FlockRenderer {

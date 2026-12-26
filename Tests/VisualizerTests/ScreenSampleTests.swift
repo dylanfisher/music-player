@@ -26,7 +26,7 @@ import simd
             commands.waitUntilCompleted()
             #expect(commands.error == nil)
         }
-        let main = try #require(sample.colors.first)
+        let main = try #require(sample.color)
         // The scheme is still easing in, so it's the one shown and not the one asked for.
         let shown = ColorScheme.wheelHue(made.schemeShow.colors.dominant)
         let off = KeyHue.wrapped(ColorScheme.wheelHue(main) - shown)

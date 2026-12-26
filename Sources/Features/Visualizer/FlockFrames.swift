@@ -41,7 +41,7 @@ enum FrameInput: Sendable {
     case frameLog(FrameLog)
     /// The display the window is on, and whether the window fills it.
     case display(FrameDisplay)
-    /// Sample the colors on screen for the room's lights.
+    /// Sample the color on screen for the room's lights.
     case lights
     /// What changed of the other displays that show the flock (ADR 0533).
     case others([OtherDisplay.State])
@@ -86,8 +86,8 @@ struct FrameReport: Sendable {
     var captions = 0
     /// Whether the audition's mode is on, for the window's mark.
     var auditioning = false
-    /// The colors on screen, the main one first; none unless the room's lights take them.
-    var screenColors: [LightColor] = []
+    /// The color on screen, nil unless the room's lights take it.
+    var screenColor: LightColor?
 }
 
 /// The flock's frames (ADR 0278): the renderer, with its director, the audio analysis, the
@@ -140,7 +140,7 @@ final class FlockFrames: RenderBody {
     private var framesPerSecond = 60
     private var position = PlayPosition()
     private var panelShown = false
-    /// The colors on screen for the room's lights, nil when they take none.
+    /// The color on screen for the room's lights, nil when they take none.
     private var screenSample: ScreenSample?
     /// When the density field's thinning changed and a map or its layers arrived, the frame
     /// before's CPU time and this frame's wait for its drawable, for a snapshot (ADR 0410).
@@ -482,7 +482,7 @@ final class FlockFrames: RenderBody {
             screenSample = try ScreenSample(
                 device: renderer.device, library: renderer.pipelines.library)
         } catch {
-            problem("the room's lights get no colors: \(error)")
+            problem("the room's lights get no color: \(error)")
         }
     }
 
@@ -661,7 +661,7 @@ final class FlockFrames: RenderBody {
             particles: renderer.particleCount,
             panel: panel ? self.panel : nil, caption: audition.caption,
             captions: audition.captions, auditioning: audition.isOn,
-            screenColors: screenSample?.colors.compactMap(LightColor.init) ?? [])
+            screenColor: screenSample?.color.flatMap(LightColor.init))
     }
 
     /// Builds the particles again when the Particles parameter asks for another count.
