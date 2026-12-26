@@ -12,7 +12,7 @@ import Testing
 /// field stands (ADR 0520), no body grows (ADR 0525), no bass note moves it (ADR 0542), it keeps its
 /// own time (ADR 0547), no line moves the strands (ADR 0554) or has a part of its own (ADR 0557), nothing slams
 /// it (ADR 0562), nothing leaves the body (ADR 0573), no color is handed on
-/// (ADR 0588), and no rift runs and the piano's pushes stay in the steer (ADR 0499).
+/// (ADR 0588), no note is driven after the steer (ADR 0593), and no rift runs and the piano's pushes stay in the steer (ADR 0499).
 /// Fails if one of them runs at its lever's 0, as a pass, a texture or a branch taken.
 @Suite(.largeStack) struct LeverZeroPassesTests {
     @Test func noPassRunsForALeverAtZero() throws {
@@ -70,6 +70,7 @@ import Testing
             #expect(!SwellSoundShaders.runs(made.direction?.swellSound), "frame \(frame)")
             #expect(!BassNoteShaders.runs(made.direction?.bassNotes), "frame \(frame)")
             #expect(!LeadPartShaders.runs(made.direction?.leadPart), "frame \(frame)")
+            #expect(!NoteLeadShaders.runs(step), "frame \(frame)")
             #expect(!SlamShaders.runs(made.slamFrame), "frame \(frame)")
             #expect(made.stagedFrame == .init(), "frame \(frame)")
             #expect(made.direction?.hardForms == .init(), "frame \(frame)")

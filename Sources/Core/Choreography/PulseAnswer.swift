@@ -220,6 +220,7 @@ extension Director {
         stepNoteChain(&direction, base, dt)
         stepPigments(&direction, at: position, base, dt)
         stepSnareBarrage(&direction, features, at: position, base, dt)
+        quietDrums(&direction)
         stepBudget(&direction, at: position, base, dt)
         stepDrumVerbs(&direction, dt)
         flashDrums(&direction, base)

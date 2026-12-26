@@ -97,7 +97,9 @@ enum LocalTimeShaders {
             if (id >= uint(u.grid.w) || (coasting && !partCoasts(id, u))) return;
             float4 stored = positions[id];
             float3 was = coasting ? previous[id].xyz : stored.xyz;
-            float share = localShare(was, identities[id], float(lights[id].a), lanes, freeze, u);
+            // A solo piano's note wakes its place as a hit does (ADR 0593).
+            float lit = max(float(lights[id].a), noteWakes(was, u));
+            float share = localShare(was, identities[id], lit, lanes, freeze, u);
             if (!coasting) kept[id] = half4(half3(velocities[id].xyz), half(share));
             else if (share < 1.0) positions[id] = float4(mix(was, stored.xyz, share), stored.w);
         }

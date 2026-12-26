@@ -516,7 +516,7 @@ extension Director {
         let clear = Detonation.clearBars * bar
         let isHit =
             live.onsets.max() > 0.5
-            || DetonationCue.hit(live.isTapped ? live.drums : .none) > 0
+            || DetonationCue.hit(live.isTapped ? piano.lead.heard(live.drums) : .none) > 0
         let hold = answerBudget.quiet.hold
         let hasHits =
             shown.calm < LookDirector.calmLooks && max(leadIn.build.value, build.value) < 0.3
@@ -618,7 +618,7 @@ extension Director {
         let fits = due.kind == .collision ? 0.7 + 0.3 * impactBody : 1
         guard
             due.draw(trackSeed) < due.chance * fits * min(impacts.picks.readiness(kind), 1.3)
-                * min(Impacts.Levers(base).of(due.kind), 1)
+                * min(Impacts.Levers(base).of(due.kind), 1) * piano.lead.left
         else { return false }
         let lead = Float(due.lands - position)
         impacts.stage(due.kind, size: due.size, lead: lead, lands: due.lands, seed: trackSeed)

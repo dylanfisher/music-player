@@ -313,7 +313,7 @@ package struct Director {
             field.sought()
             dropMoves.sought()
         }
-        var features = live
+        var features = soloed(live, at: position, dt: dt)
         if let heard {
             let share = 1 - exp(-dt / Self.heardSeconds)
             features.level = heard.level + (live.level - heard.level) * share
@@ -627,7 +627,7 @@ package struct Director {
                 jumped: jumped, dt: dt,
                 phraseDownbeat: phrases != nil ? phrased : nil),
             chance: shown.calm >= LookDirector.calmLooks || holdsLook || looks.auditioned
-                ? 0 : orchestratedNow.macroEvents * answerBudget.quiet.rare)
+                ? 0 : orchestratedNow.macroEvents * answerBudget.quiet.rare * piano.lead.left)
         if let text = gathered.note { note(text) }
         direction.macro = gathered.frame
         if gathered.frame.release > 0, direction.burst == 0 { burst(.macro) }

@@ -526,7 +526,8 @@ final class FlashField {
                 bool note = struck >= flashNotes;
                 float3 off = float3(cell - start);
                 float3 p = off + struck * 1.7;
-                float away = length(canvasOut(off, u)) / (note ? flashNoteCore : flashCore);
+                float away = length(canvasOut(off, u)) / (note
+                    ? flashNoteCore * mix(1.0, \(PianoFormShaders.leadPatch), u.riftPunch.w) : flashCore);
                 away *= 1.0 + flashUneven * (sin(p.x * 0.9) * sin(p.y * 0.8 + p.z * 0.3)
                                              + sin(p.z) * sin(p.x * 0.6 + p.y * 0.5));
                 float share = saturate(1.0 - away * away);
@@ -671,7 +672,9 @@ extension FlockRenderer {
                     + uniforms.reach.x * place
             }
             struck = FlashField.Start(
-                at: place, size: size * PianoFormShaders.light(kind), isNote: true)
+                at: place,
+                size: size
+                    * PianoFormShaders.light(kind, lead: direction.pianoLanes.lead), isNote: true)
         }
         (uniforms.flash, uniforms.flashOrigin) = swarmGrid.flash.uniform(
             frame: frame, at: at, struck: struck, dt: dt)

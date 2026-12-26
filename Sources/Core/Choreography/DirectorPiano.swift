@@ -22,7 +22,7 @@ extension Director {
         piano.form.follow(seed: trackSeed, changes: looks.changes, formation: looks.look.formation)
         piano.form.answer(
             keys: piano.laneKeys, struck: piano.laneStruck, strikes: piano.strikeCount, dt: dt,
-            lever: answers)
+            lever: answers, lead: piano.lead.share * min(answers, 1))
         direction.pianoLanes = answers > 0 ? piano.form.lanes : .glints
     }
 }

@@ -45,6 +45,20 @@ enum PianoFormShaders {
     static let pulseHit: Float = 0.2
     /// The share of a glint's light each kind gives at its place: the run's at its front.
     static let lights = SIMD4<Float>(0.25, 0.35, 1, 0.6)
+    /// Where a piano is all the music has (`NoteLead`, ADR 0593), whose notes `NoteLeadShaders`
+    /// moves: how many times as wide a swell's and a press's light is, how much of it goes with the
+    /// move, and the seconds it fades over.
+    static let leadReach: Float = 1.6
+    static let leadGlow: Float = 2.8
+    static let leadFades: Float = 0.35
+    /// The share of a hit it gives what it moves there, whatever its size: past
+    /// `LocalTimeShaders.struck`, or the rest that quiet music brings the flock (ADR 0548) takes back
+    /// most of a soft note's push.
+    static let leadHit: Float = 0.6
+    /// The share of a glint's light a note's flash (`FlashField`) has there, whatever its kind, and
+    /// how many times as wide its patch is.
+    static let leadFlash: Float = 1
+    static let leadPatch: Float = 1.7
     /// `kind`'s share of a glint's light.
     static func light(_ kind: PianoForm.Kind) -> Float {
         switch kind {
@@ -55,6 +69,11 @@ enum PianoFormShaders {
         case .press: lights.w
         case .pulse: pulseLight
         }
+    }
+
+    /// The same where a piano leads alone by `lead`.
+    static func light(_ kind: PianoForm.Kind, lead: Float) -> Float {
+        light(kind) + (max(leadFlash, light(kind)) - light(kind)) * lead
     }
 
     /// The share of a hit each kind gives what it moves, which lifts its top speed so it
@@ -83,6 +102,16 @@ enum PianoFormShaders {
         // and back and the particle comes back as far as it went.
         static float during(float age, float seconds) { return age < seconds ? 1.0 : 0.0; }
 
+        // The light of a note of `size` a piano alone plays, `across` its square distance aside, on
+        // the place `NoteLeadShaders` moves.
+        static float ledAt(float across, float3 offset, float size, float age,
+                           constant FlockUniforms &u) {
+            float radius = max(u.reach.x, 1e-3)
+                * (\(NoteLeadShaders.radius) + \(NoteLeadShaders.radiusBySize) * size);
+            float facing = smoothstep(-0.35, 0.15, -dot(offset, u.noteShape.xyz) / radius);
+            return size * facing * exp(-1.4 * across / (radius * radius)) * exp(-age / \(leadFades));
+        }
+
         // The piano's notes on the particle `identity` at `p`, which `hold` binds to a shape
         // or not, where the flock's density rises along `gradient`: adds to its
         // acceleration, its glow and its hit.
@@ -91,6 +120,10 @@ enum PianoFormShaders {
                                thread float3 &acceleration, thread float &glow,
                                thread float &hit) {
             float unlit = glow;
+            // How far a piano leads alone.
+            float lead = u.riftPunch.w;
+            float wider = mix(1.0, \(leadReach), lead);
+            float led = 0.0;
             #pragma clang loop unroll(disable)
             for (uint index = 0; index < 4; index++) {
                 float4 note = u.notes[index];
@@ -124,12 +157,14 @@ enum PianoFormShaders {
                 float facing = smoothstep(-0.2, 0.4, -dot(normal, u.noteShape.xyz));
                 float own = 0.85 + 0.3 * random01(identity * 29u + 701u);
                 if (kind == 1u) {
-                    float reach = \(swellReach);
+                    float reach = \(swellReach) * wider;
                     float near = facing * exp(-across / (reach * reach));
                     float swell = outAndBack(age, \(swellSeconds));
                     acceleration += \(swellPush) * own * size * swell * near * normal;
+                    led = max(led, ledAt(across, offset, size, age, u));
                     glow = max(glow, \(lights.x) * note.w * near);
-                    hit = max(hit, \(hits.x) * size * during(age, \(swellSeconds)) * near);
+                    hit = max(hit, mix(\(hits.x) * size, \(leadHit), lead)
+                                       * during(age, \(swellSeconds)) * min(near * (1.0 + lead), 1.0));
                 } else if (kind == 2u) {
                     // Wider as it goes, as far as the plume spreads, so what it threw is
                     // brought back.
@@ -177,16 +212,18 @@ enum PianoFormShaders {
                     side -= dot(side, u.noteShape.xyz) * u.noteShape.xyz;
                     if (dot(side, side) < 1e-6) side = cross(u.noteShape.xyz, float3(0, 1, 0));
                     side = normalize(side + 1e-6);
-                    float reach = \(pressReach);
+                    float reach = \(pressReach) * wider;
                     float near = exp(-across / (reach * reach));
                     float press = outAndBack(age, \(pressSeconds));
                     acceleration -= \(pressPush) * own * size * press * near * side;
+                    led = max(led, ledAt(across, offset, size, age, u));
                     glow = max(glow, \(lights.w) * note.w * near);
-                    hit = max(hit, \(hits.w) * size * during(age, \(pressSeconds)) * near);
+                    hit = max(hit, mix(\(hits.w) * size, \(leadHit), lead)
+                                       * during(age, \(pressSeconds)) * min(near * (1.0 + lead), 1.0));
                 }
             }
             // Under Flash Travel a note's light is a chain's (`FlashField`), not a pool's.
-            if (u.riftPunch.z > 0.0) glow = unlit;
+            if (u.riftPunch.z > 0.0) glow = max(unlit, lead * \(leadGlow) * led);
         }
 
         """

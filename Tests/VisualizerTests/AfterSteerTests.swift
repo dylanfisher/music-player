@@ -109,6 +109,8 @@ import simd
         made.steerUniforms = { u in
             u.release.z = 0.6
             (u.riftPunch.x, u.riftPunch.y) = (1, 4)
+            // A swell of a piano alone, a tenth of a second old (ADR 0593).
+            (u.riftPunch.w, u.notes.0, u.noteAnswers.x) = (1, SIMD4(0.2, 0.1, 0, 24), 4.1)
             (u.rifts.0, u.rifts.1) = (SIMD4(0.2, 0, 0, 2), SIMD4(0, 1, 0, 0.5))
             (u.rifts.2, u.rifts.3) = (SIMD4(0.1, 0, 0, 0), SIMD4(0.3, 3, 0.8, 0))
             (u.outline, u.outlineShape) = (SIMD4(0, 1, 0, 1), SIMD4(0.4, 0.2, 0, 0))

@@ -32,6 +32,25 @@ extension PianoForm {
     /// punch half again as strong as a full one threw its plume past where its pull back
     /// reaches, and the plume stayed out.
     static let sizes: ClosedRange<Float> = 0.4...1.05
+    /// While a piano leads alone (ADR 0593): the half widths of the frame its notes' places span, by
+    /// pitch across and by a draw of the key's own up and down, so a phrase coming back lands where
+    /// it did and no scale runs along a line.
+    static let leadBox = SIMD2<Float>(0.34, 0.42)
+    /// How much of the keys' range spans it, since a piece keeps to the middle octaves, and how far
+    /// a place's height is its pitch's.
+    static let leadSpan: Float = 1.6
+    static let leadRise: Float = 0.35
+    /// The seconds since the last note under which a note goes on in the same way as it, out along
+    /// the form's normal, smaller by up to `quickest`: bulges side by side going two ways read as
+    /// jerky.
+    static let runs: ClosedRange<Float> = 0.1...0.35
+    static let quickest: Float = 0.6
+    /// The share of the other notes that press the form in rather than swell it out.
+    static let presses: Float = 0.35
+    /// The size of the softest note there against the hardest, and the strengths between.
+    static let leadSoft: Float = 0.5
+    static let leadHard: ClosedRange<Float> = 0.15...0.8
+    static let leadSalt: UInt32 = 0x0593_1EAD
     /// The places' stream's salt, apart from the draw of kinds.
     static let placeSalt: UInt32 = 0x0450_51A3
 
@@ -69,8 +88,10 @@ extension PianoForm {
     /// for every note, at its place on the diagonal and its glint's size, as ADR 0441's
     /// measures of each kind read it.
     mutating func answer(
-        keys: SIMD4<Float>, struck: SIMD4<Float>, strikes: Int, dt: Float, lever: Float
+        keys: SIMD4<Float>, struck: SIMD4<Float>, strikes: Int, dt: Float, lever: Float,
+        lead: Float = 0
     ) {
+        self.lead = pinned == nil ? lead : 0
         let isNew = strikes != lastStruckCount
         var fresh = 0
         if isNew {
@@ -89,7 +110,8 @@ extension PianoForm {
                 suited: Self.characterKinds(for: formation))
             : nil
         step(
-            strikes: strikes, key: keys[0], dt: dt, lever: lever, chosen: chosen,
+            strikes: strikes, key: keys[0], dt: dt, lever: lever,
+            chosen: isNew ? led(chosen, gap: gap, chord: chord) : nil,
             shift: max(fresh, 1))
         sinceStrike = isNew ? 0 : sinceStrike + dt
         if isNew {
@@ -101,7 +123,11 @@ extension PianoForm {
                     ? SIMD2<Float>.zero
                     : Self.chordSpread
                         * SIMD2(2 * placeRandom.next() - 1, 2 * placeRandom.next() - 1)
-                places[Int(keys[lane].rounded())] = anchor + jitter
+                let key = Int(keys[lane].rounded())
+                places[key] = anchor + jitter
+                paces[key] =
+                    1 - (1 - Self.quickest) * self.lead
+                    * (chord ? 0 : 1 - TrackCharacter.smooth(gap, Self.runs))
             }
         }
         lastKeys = keys
@@ -121,17 +147,41 @@ extension PianoForm {
             scales[lane] =
                 (Self.sizes.lowerBound + (Self.sizes.upperBound - Self.sizes.lowerBound)
                     * strength)
-                / glint
+                / glint * (paces[Int(keys[lane].rounded())] ?? 1)
+                * (1 - lead * (1 - Self.leadSoft)
+                    * (1 - TrackCharacter.smooth(strength, Self.leadHard)))
         }
     }
 
-    /// A new place for a note of `key`: part of its place on the diagonal and a draw.
+    /// The kind of a new note that would be `chosen`, nil for the look's turn, `gap` seconds after
+    /// the last: the more a piano leads alone, the likelier a punch or a glint, which leaves its
+    /// push to a rift somewhere else on the form (ADR 0499), is a swell or a press at its place.
+    private mutating func led(_ chosen: Kind?, gap: Float, chord: Bool) -> Kind? {
+        guard lead > 0 else { return chosen }
+        let (turns, presses) = (leadRandom.next() < lead, leadRandom.next() < Self.presses)
+        guard turns, chosen != .pulse, chosen != .swell else { return chosen }
+        let runsOn = gap < Self.runs.upperBound && !chord
+        return presses && !runsOn ? .press : .swell
+    }
+
+    /// Where a note of `key` lands while a piano leads alone.
+    func leadPlace(of key: Float) -> SIMD2<Float> {
+        let across = min(max(PitchMap.side(of: key) * Self.leadSpan, -1), 1)
+        var random = SeededRandom(
+            seed: (seed ?? 1) ^ Self.leadSalt ^ (UInt32(max(key.rounded(), 0)) &* 0x9E37_79B1))
+        return Self.leadBox
+            * SIMD2(across, Self.leadRise * across + (1 - Self.leadRise) * (2 * random.next() - 1))
+    }
+
+    /// A new place for a note of `key`: part of its place on the diagonal and a draw, and the more a
+    /// piano leads alone the more a place of the key's own.
     private mutating func drawPlace(of key: Float) -> SIMD2<Float> {
         let diagonal = PitchMap.place(of: key)
         let draw = SIMD2(placeRandom.next(), placeRandom.next())
         let box = simd_max(simd_abs(diagonal), Self.leastBox)
         let toward = SIMD2<Float>(diagonal.x < 0 ? -1 : 1, diagonal.y < 0 ? -1 : 1)
-        return toward * box * (1 - (1 + Self.across) * draw)
+        let drawn = toward * box * (1 - (1 + Self.across) * draw)
+        return drawn * (1 - lead) + leadPlace(of: key) * lead
     }
 }
 

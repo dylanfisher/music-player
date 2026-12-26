@@ -1,3 +1,4 @@
+import Choreography
 import simd
 
 extension FlockRenderer {
@@ -37,5 +38,26 @@ extension FlockRenderer {
                 noteLight * glints[4 * lane + 2])
         }
         return (note(0), note(1), note(2), note(3))
+    }
+
+    /// The body radii off the body's middle that the frame's half width and half height stand for
+    /// where a piano leads alone.
+    static let leadRadii = SIMD2<Float>(1.9, 1.6)
+
+    /// `notes` moved by `lead` (`NoteLead`) from their places on the frame to the same ones on a
+    /// body of radius `reach` round `centre`, as the `camera` sees it: a body off the frame's middle
+    /// or small on it was missed by most of its notes.
+    static func onBody(
+        _ notes: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>), glints: SIMD16<Float>,
+        lead: Float, centre: SIMD3<Float>, reach: Float, camera: FlockCamera
+    ) -> (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) {
+        guard lead > 0 else { return notes }
+        func moved(_ note: SIMD4<Float>, _ lane: Int) -> SIMD4<Float> {
+            guard note.w > 0 else { return note }
+            let at = reach * leadRadii * SIMD2(glints[4 * lane], glints[4 * lane + 1])
+            let place = SIMD4(centre + at.x * camera.right + at.y * camera.up, note.w)
+            return note + (place - note) * lead
+        }
+        return (moved(notes.0, 0), moved(notes.1, 1), moved(notes.2, 2), moved(notes.3, 3))
     }
 }

@@ -71,7 +71,7 @@ package struct PianoForm {
     /// Set by a test or a measure to hold one draw whatever the look.
     var pinned: Draw?
     private var random = SeededRandom(seed: 1)
-    private var seed: UInt32?
+    private(set) var seed: UInt32?
     private var changes: Int?
     /// The look's notes so far.
     private var notes = 0
@@ -91,6 +91,12 @@ package struct PianoForm {
     var lastKeys = SIMD4<Float>.zero
     var placeRandom = SeededRandom(seed: 1)
     var places: [Int: SIMD2<Float>] = [:]
+    /// While a piano leads alone: the stream that turns a punch into a swell or a press, and how
+    /// large each key's last note may be, less in a fast run.
+    var leadRandom = SeededRandom(seed: 1)
+    var paces: [Int: Float] = [:]
+    /// How far the piano leads (`NoteLead`), at Piano Answers.
+    var lead: Float = 0
     var chordPlace: SIMD2<Float>?
     /// Each lane's move on the frame from its key's place on `PitchMap`'s diagonal, x and y,
     /// and what its light and push are multiplied by.
@@ -105,7 +111,9 @@ package struct PianoForm {
             self.seed = seed
             random = SeededRandom(seed: seed ^ Self.salt)
             placeRandom = SeededRandom(seed: seed ^ Self.placeSalt)
+            leadRandom = SeededRandom(seed: seed ^ Self.leadSalt)
             places.removeAll()
+            paces.removeAll()
             self.changes = nil
         }
         if let pinned {
@@ -170,6 +178,9 @@ package struct PianoForm {
         /// note's character (`PianoForm.answer`): none for the glints.
         package var offsets = SIMD8<Float>.zero
         package var scales = SIMD4<Float>(repeating: 1)
+        /// How far the piano is all the music has (`NoteLead`), which the answers' push, reach
+        /// and light grow by.
+        package var lead: Float = 0
 
         /// Every lane a glint: the direction before ADR 0441.
         package static let glints = Lanes()
@@ -181,6 +192,6 @@ package struct PianoForm {
     var lanes: Lanes {
         Lanes(
             kinds: kinds, ages: simd_min(ages, SIMD4(repeating: Self.oldest)), offsets: offsets,
-            scales: scales)
+            scales: scales, lead: lead)
     }
 }

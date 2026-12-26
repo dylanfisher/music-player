@@ -167,6 +167,7 @@ extension TuningValues {
             .replacing(", budget: 0.0,", with: ",")
             .replacing(", edgeHold: 0.0,", with: ",")
             .replacing(", acidPath: false", with: "")
+            .replacing(", lead: 0.0)", with: ")")
             .replacing(", drumVerbs: 0.0,", with: ",")
             .replacing(", swimmerShowing: 0.0,", with: ",")
             .replacing(", wider: 0.0,", with: ",")

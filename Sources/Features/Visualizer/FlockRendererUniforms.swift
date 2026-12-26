@@ -547,9 +547,12 @@ extension FlockRenderer {
             SIMD4(centers[2], FormBody.scale(parts))
         )
         Self.encodeMingle(&uniforms, direction?.mingle ?? .none)
-        uniforms.notes = Self.notes(
-            direction.map { $0.pianoLanes.placed($0.glints) } ?? .zero,
-            viewProjection: pose.viewProjection)
+        let glints = direction.map { $0.pianoLanes.placed($0.glints) } ?? .zero
+        uniforms.notes = Self.onBody(
+            Self.notes(glints, viewProjection: pose.viewProjection), glints: glints,
+            lead: direction?.pianoLanes.lead ?? 0,
+            centre: SIMD3(uniforms.thrown.x, uniforms.thrown.y, uniforms.thrown.z),
+            reach: uniforms.reach.x, camera: pose.camera)
         uniforms.noteShape = SIMD4(Self.lookWay(pose.viewProjection), Self.noteReach)
         uniforms.noteAnswers = PianoFormShaders.lanes(direction?.pianoLanes ?? .glints)
         (uniforms.riftPunch, uniforms.rifts) = RiftPunchShaders.uniforms(
@@ -558,6 +561,7 @@ extension FlockRenderer {
             centre: SIMD3(uniforms.thrown.x, uniforms.thrown.y, uniforms.thrown.z),
             reach: uniforms.reach.x, right: pose.camera.right, up: pose.camera.up,
             look: SIMD3(uniforms.noteShape.x, uniforms.noteShape.y, uniforms.noteShape.z))
+        uniforms.riftPunch.w = direction?.pianoLanes.lead ?? 0
         encodeFlash(
             &uniforms, dt: dt, camera: pose.camera, wave: events.newWave,
             lever: direction == nil ? 0 : base.float(.flashTravel))

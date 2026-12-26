@@ -72,6 +72,8 @@ struct PianoKeys {
     /// frame heard them, which the form's answers are shaped by (`PianoForm.shape`).
     private(set) var laneKeys = SIMD4<Float>.zero
     private(set) var laneStruck = SIMD4<Float>.zero
+    /// How far the piano is all the music has (ADR 0593).
+    var lead = NoteLead()
     /// What each note does to the form (ADR 0441).
     var form = PianoForm()
 

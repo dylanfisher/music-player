@@ -46,6 +46,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
 
     /// The color each particle was handed (ADR 0588), before the flash, over `PigmentField`'s steps.
     static let pigment = AfterSteer(rawValue: 1 << 21)
+    /// A solo piano's notes (ADR 0593), before the flock's own time, which it wakes its places from.
+    static let notes = AfterSteer(rawValue: 1 << 22)
 
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
@@ -58,7 +60,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.detonation, .detonateParticles), (.dropAct, .dropActParticles),
         (.bass, .bassParticles), (.lead, .leadParticles), (.slam, .slamParticles),
         (.collision, .collideParticles), (.snap, .snapParticles),
-        (.flyby, .flybyParticles), (.localTime, .localTimeParticles),
+        (.flyby, .flybyParticles), (.notes, .pianoNoteParticles), (.localTime, .localTimeParticles),
     ]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
@@ -190,8 +192,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterCollision [[function_constant(\(constantsIndex + 17))]];
         constant bool afterSnap [[function_constant(\(constantsIndex + 18))]];
         constant bool afterFlyby [[function_constant(\(constantsIndex + 19))]];
-        constant bool afterLocalTime [[function_constant(\(constantsIndex + 20))]];
-        constant bool afterWorld [[function_constant(\(constantsIndex + 21))]];
+        constant bool afterNotes [[function_constant(\(constantsIndex + 20))]];
+        constant bool afterLocalTime [[function_constant(\(constantsIndex + 21))]];
+        constant bool afterWorld [[function_constant(\(constantsIndex + 22))]];
         constant bool afterReadsLight = afterRifts || afterLight || afterPigment || afterFlash;
         constant bool afterWritesLight = afterRifts || afterLight || afterPigment || afterFlash;
 
@@ -309,6 +312,11 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
+        static ParticleStep notesStep(ParticleStep at, uint identity, constant FlockUniforms &u) {
+            noteDriven(at.place, at.v, identity, u);
+            return at;
+        }
+
         static ParticleStep localTimeStep(ParticleStep at, float3 was, half4 held) {
             localTimed(at.place, at.v, was, held);
             return at;
@@ -407,6 +415,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterCollision) at = collisionStep(at, identity, u, collision);
             if (afterSnap) at = snapStep(at, identity, u, snap);
             if (afterFlyby) at = flybyStep(at, identity, u, flyby);
+            if (afterNotes) at = notesStep(at, identity, u);
             if (afterLocalTime) at = localTimeStep(at, previous[id].xyz, kept[id]);
             positions[id] = float4(at.place, stored.w);
             velocities[id] = float4(at.v, moving.w);
@@ -431,7 +440,7 @@ extension FlockRenderer {
     /// stack, the forms' variety, the older formations' light (ADR 0298), the pigments (ADR 0588),
     /// the flash (ADR 0460), the hard forms (ADR 0514), a chain of detonations (ADR 0540), a drop's act (ADR 0543), the
     /// bass's notes (ADR 0542), the leading line's part (ADR 0557), a slam (ADR 0562), a collision or a snap
-    /// (ADR 0566), a flyby (ADR 0577) and the flock's own time (ADR 0547), in that order, and after them the
+    /// (ADR 0566), a flyby (ADR 0577), a solo piano's notes (ADR 0593) and the flock's own time (ADR 0547), in that order, and after them the
     /// streaks a change of speed leaves (ADR 0589). Two or more run as
     /// one kernel once it is compiled, or as two where that is faster (`AfterSteer.ahead`), and one
     /// by one until then or if it failed, to the bit the same. The flash's field steps first: it
@@ -511,6 +520,7 @@ extension FlockRenderer {
         if stagedFrame.runs(.collision) { passes.insert(.collision) }
         if stagedFrame.runs(.snap) { passes.insert(.snap) }
         if stagedFrame.runs(.flyby) { passes.insert(.flyby) }
+        if NoteLeadShaders.runs(u) { passes.insert(.notes) }
         if localTime.runs(u, direction) { passes.insert(.localTime) }
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
             passes.remove(pass)

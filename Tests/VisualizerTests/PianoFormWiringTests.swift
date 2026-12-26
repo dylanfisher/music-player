@@ -75,11 +75,13 @@ import simd
     }
 
     /// The director over `frames.max()` frames on `formation`, `kind` pinned for every note
-    /// (nil for Piano Answers at 0, the glint), and Piano Notes at 0 from the note on when not
-    /// `answered`.
+    /// (nil for Piano Answers at 0, the glint) unless not `pinned`, as the director draws them,
+    /// with the piano leading by `lead` (`NoteLead`) where one is given,
+    /// and Piano Notes at 0 from the note on when not `answered`.
     static func run(
         _ kind: PianoForm.Kind?, on formation: Formation, frames: [Int], answered: Bool,
-        slow: Double = TuningValues()[.slowBody], seed: UInt32 = 1
+        slow: Double = TuningValues()[.slowBody], seed: UInt32 = 1, pinned: Bool = true,
+        lead: Float? = nil
     ) throws -> Run {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: particles)
         made.tuning.silenceSwarm()
@@ -95,13 +97,14 @@ import simd
         made.tuning[.slowBody] = slow
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         made.tuning[.pianoAnswers] = kind == nil ? 0 : 1
+        if let lead { made.directing = { $0.pianoLanes.lead = lead } }
         made.follow(track: VisualizedTrack(title: "piano", artist: nil, genre: nil), seed: seed)
         var positions: [[SIMD3<Float>]] = []
         var step: FlockUniforms?
         let wanted = Set([strike - 1] + frames.map { strike + $0 })
         var commands = try #require(made.makeCommandBuffer())
         for frame in 0...(wanted.max()!) {
-            if frame == 1, let kind {
+            if frame == 1, pinned, let kind {
                 made.director.piano.form.pinned = PianoForm.Draw(
                     first: kind, second: kind, every: 0)
             }

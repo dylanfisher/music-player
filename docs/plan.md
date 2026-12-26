@@ -3164,6 +3164,9 @@ particles). They go ahead of what is next:
   local, soft answer whose size and place follow the note, with no return to a round hole through
   the middle. And a drop's size follows how intense it is in itself, as well as beside its track: a
   slightly louder passage of quiet music gets a small, soft change.
+- **Built, unjudged** (2026-12-25, ADR 0593): the notes and the drops. The drops were the found swells
+  (`FoundDrops`), each a whole burst; they are now about a third the size here, and a piano sets off no
+  chain.
 
 **The owner's snapshots, round 20** (2026-12-24 10:40, one note, marked reviewed, 2M particles). Each is
 a direction, not a rule.
