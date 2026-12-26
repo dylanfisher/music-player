@@ -1681,6 +1681,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
      [ADR 0579](decisions/0579-a-dense-body-shaded-by-its-folds.md)), unseen live. It is the last pass
      and not the particles: giving their own hues back in a crowd cost 2 to 5% of the light and showed
      no more hues, so it was left out.
+     Since 2026-12-26 a build gathers the body by patches, so its folds stay before the drop (ADR 0392).
    - **One dense shape on a bigger canvas.** **Built 2026-12-24** (ADR 0578, in Larger World),
      unseen live: up to three uneven masses of wisps drift slowly to what the view leaves empty, on
      calm music too, and next to none in about one look in seven. Weak: in loud parts they are

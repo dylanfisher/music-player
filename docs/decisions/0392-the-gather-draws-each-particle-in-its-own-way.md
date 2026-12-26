@@ -62,3 +62,17 @@ runs there. These were measured with the burst's spread at 0.3, before ADR 0391 
 - The gathered body's points lie in a cube; the flock's own forces blur it. Check the stills
   for a square body.
 - The steer kernel changed: the soak runs on `mbp2021` before landing.
+
+## Amendment, 2026-12-26: a point for a patch, not for each particle
+
+A point of each particle's own is a random offset per particle, and over the seconds of a build it
+blurred every fold into an even cloud of one color with a fuzzy edge, before the drops of "Wake Me"
+(4 s) and "Chubrub" (1 s). By the spread of the log density of 8-pixel cells against the cells
+round them, the flock's unevenness fell from 0.35 to 0.10 there, and only to 0.19 at Build Rise 0;
+the drawing kept what little the flock had.
+
+The point is now the patch's (`gatherPatch`): 0.65 units out at most, smooth over the place, so
+neighbors are drawn to the same side and patches fold against each other, plus 0.06 of the
+particle's own. The unevenness holds at 0.24 and the edge is hard. The body gathers as tight, and
+for two seconds before the drop it fills less of the frame. Patches 1.1 units long drew the whole
+body to one small ball; a pull of 16 with points 1.1 out gathered nothing.

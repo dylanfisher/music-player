@@ -951,12 +951,14 @@ import simd
         #expect(ReleaseShell.lane(0.8, number: 3, reach: 1, radius: 2) == drop)
     }
 
-    /// A build's gather (ADR 0392) draws each particle in by its own strength toward a point
-    /// of its own: 50 frames of a rise's pull, set on the steer pass, move the stored flock in
+    /// A build's gather (ADR 0392) draws the body in by patches, each particle by a strength of
+    /// its own: 50 frames of a rise's pull, set on the steer pass, move the stored flock in
     /// toward the center against the same run without it, but unevenly, so the best affine map
-    /// of where the particles were explains under 0.7 of their moves (0.60 here; 0.84 with
-    /// every particle pulled alike to the center). Fails if `risePull` pulls every particle
-    /// alike (strength 1 and no point of its own), a shrink of the whole body.
+    /// of where the particles were explains under 0.7 of their moves (0.42 here; 0.84 with
+    /// every particle pulled alike to the center), and neighbors go together, so the folds they
+    /// draw stay: within a tenth of a unit their moves differ by under a quarter of what they do
+    /// over the body (0.19 here; 0.31 with a point of each particle's own, an even cloud). Fails
+    /// if `risePull` pulls every particle alike, or each to a point of its own.
     @Test func aBuildsGatherDrawsParticlesInEachByItsOwnStrength() throws {
         func run(pulled: Bool) throws -> [SIMD3<Float>] {
             let made = try renderer(particles: 16384)
@@ -975,6 +977,15 @@ import simd
         #expect(
             mean(inward) > 0.05 * FlockSpace.sphereRadius, "a mean move of \(mean(inward)) in")
         #expect(affine < 0.7, "an affine map explains \(affine) of the moves")
+        let cells = Dictionary(grouping: moves.indices) { index in
+            SIMD3<Int32>((still[index] * 10).rounded(.down))
+        }.values.filter { $0.count >= 8 }
+        func spread(_ of: [SIMD3<Float>]) -> Float {
+            let middle = of.reduce(.zero, +) / Float(of.count)
+            return mean(of.map { simd_length_squared($0 - middle) })
+        }
+        let apart = mean(cells.map { cell in spread(cell.map { moves[$0] }) }) / spread(moves)
+        #expect(apart < 0.25, "neighbors' moves differ by \(apart) of the body's")
     }
 
     /// A director-heard hat's sparkle (ADR 0326) jolts a scattered share of the stored flock:

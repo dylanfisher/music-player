@@ -15,8 +15,12 @@ enum BuildRise {
     /// particle of the mean strength.
     static let gather: Float = 24
     /// How far from the center, along each axis at most, the point a particle is drawn to
-    /// lies, in units: each its own (ADR 0392).
-    static let gatherAside: Float = 0.5
+    /// lies, in units (ADR 0392): one for a patch of the body, by where the particle is, and a
+    /// little of its own.
+    static let gatherAside: Float = 0.65
+    static let gatherOwn: Float = 0.06
+    /// The patches' length, in units: how far apart two places drawn to the same side are.
+    static let gatherPatch: Float = 0.7
     /// How far the gather's strengths spread about their mean of 1 (`spreadStrength`). Its
     /// whole spread, or a point of its own a unit out, left the body no smaller after a build,
     /// since most particles are pulled weakly, and the point's spread does more of the work.
@@ -63,6 +67,20 @@ enum BuildRise {
     }
 
     static let source = """
+        // The side of the center the patch of the body at `p` is drawn to, -1 to 1 on each axis,
+        // smooth over the place, so neighbors go together and the body gathers in folds: with a
+        // point of each particle's own it went to an even cloud. Along each axis a smoothed
+        // triangle wave across its own way, picked by the build's `number`, not a sine, for the
+        // reason `throwStrength` gives.
+        static float3 gatherPatch(float3 p, uint number) {
+            uint seed = number * 6151u + 71u;
+            float3 at = float3(dot(p, normalize(throwTurn(seed) + 1e-3)),
+                               dot(p, normalize(throwTurn(seed + 1u) + 1e-3)),
+                               dot(p, normalize(throwTurn(seed + 2u) + 1e-3)));
+            float3 tip = abs(2.0 * fract(at / \(gatherPatch) + random3(seed + 3u)) - 1.0);
+            return 2.0 * tip * tip * (3.0 - 2.0 * tip) - 1.0;
+        }
+
         // The acceleration the build's rise gives particle `identity` at `p`: in toward the
         // climbing center in proportion to its distance and to its own strength (ADR 0392), and
         // around the line of sight, which `u.noteShape` holds.
@@ -71,7 +89,8 @@ enum BuildRise {
             float3 from = p - u.lift.xyz;
             uint number = uint(u.lift.w);
             float strength = spreadStrength(p, identity, number * 7883u + 31u, \(gatherSpread));
-            float3 own = \(gatherAside) * throwTurn(identity * 53u + number * 3001u);
+            float3 own = \(gatherAside) * gatherPatch(p, number)
+                + \(gatherOwn) * throwTurn(identity * 53u + number * 3001u);
             return -u.pulse.x * strength * (from - own) + u.pulse.y * cross(view, from);
         }
 
