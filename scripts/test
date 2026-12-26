@@ -40,6 +40,7 @@
 # GPU lock when its arguments name a GPU target.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [ "${1-}" != --gpu-lock ]; then ./scripts/landed-first "$@"; fi
 # The most memory a test process may take, in MB, before it's killed: a quarter of this Mac's,
 # several times what the largest target takes (ADR 0213).
 memory=${TEST_TARGET_MB:-$(($(sysctl -n hw.memsize) / 4194304))}

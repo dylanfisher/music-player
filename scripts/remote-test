@@ -13,7 +13,7 @@ root=$(mktemp -d)
 copy=$root/$(basename "$(pwd)")
 planted=remote-test-planted.flac
 gone=docs/remote-test-gone.md
-trap 'rm -rf "$root" .build/remote/localhost "$planted" .build/remote-test-send "$gone"' EXIT
+trap 'rm -rf "$root" .build/remote/localhost "$planted" .build/remote-test-send "$gone" Sources/remote-test-gone' EXIT
 problems=0
 
 fail() {
@@ -46,6 +46,16 @@ out=$(./scripts/remote --back out/said.txt localhost \
 [ "$(cat .build/remote/localhost/out/said.txt 2>/dev/null)" = sent ] ||
   fail "the --back file didn't come home with the command's env: $out"
 [ ! -e "$REMOTE_GPU_LOCK" ] || fail "the lock outlived the run"
+
+# A whole slow target is refused on work that hasn't landed, and one suite of it isn't.
+touch Sources/remote-test-gone
+for words in "--filter ^ChoreographyTests\\." "--filter VisualizerTests" "bash .build/full-run.sh"; do
+  # shellcheck disable=SC2086 # split on purpose
+  ./scripts/landed-first $words 2>/dev/null && fail "a whole target ran before landing: $words"
+done
+./scripts/landed-first --filter '^VisualizerTests\.(LeanSteerTests|HalfSteerTests)/' ||
+  fail "one suite was refused"
+rm -f Sources/remote-test-gone
 
 ./scripts/remote localhost exit 3 >/dev/null 2>&1
 status=$?

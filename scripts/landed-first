@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Refuses a run of a whole slow test target on work that hasn't landed (docs/testing.md, "What a
+# landing waits for"): a landing waits for the suites of what it changed, and the whole targets
+# run afterwards, on the landed branch. The rule was written down many times and still broken, so
+# scripts/test and scripts/remote ask here first.
+#   ./scripts/landed-first <a test command's words>   exits 2, saying why, or 0
+# WHOLE_RUN=1 lets one through. The full gate doesn't come here.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+words=" $* "
+whole='--filter[ =]['"'"'"]?\^?(Choreography|Visualizer)Tests(\\+\.)?(\.\*)?/?\$?['"'"'"]?( |$)|full-run\.sh'
+if [ -n "${WHOLE_RUN:-}" ] || [ -n "${TEST_FULL_GATE:-}" ] || ! [[ $words =~ $whole ]]; then exit 0; fi
+# A copy on another Mac has no .git: scripts/remote asked before it sent the command.
+git rev-parse --git-dir >/dev/null 2>&1 && [ -e .git ] || exit 0
+if [ -z "$(git status --porcelain -- Sources Tests Package.swift)" ] &&
+  [ -n "$(git for-each-ref --contains HEAD --format='%(refname)' refs/heads/main 'refs/heads/phase/')" ]; then
+  exit 0
+fi
+cat >&2 <<'EOF'
+✗ This runs a whole slow test target on work that hasn't landed. Land first: run only the suites of
+  what you changed (--filter '^VisualizerTests\.(ThisTests|ThatTests)/'), land, then run the whole
+  target on the landed branch in the background. (docs/testing.md, "What a landing waits for")
+EOF
+exit 2

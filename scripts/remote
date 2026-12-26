@@ -96,6 +96,7 @@ if [ $# -lt 2 ]; then
   exit 2
 fi
 host=$1; shift
+./scripts/landed-first "$@"
 # ssh gives up on a host that stops answering for a minute instead of waiting on a dead
 # connection forever.
 ssh=${REMOTE_SSH:-ssh}

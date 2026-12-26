@@ -107,6 +107,9 @@ a test that failed without it too. For a branch that lands on a phase branch:
   the background; what they find is fixed by a commit of its own, or the landing is reverted.
   A `--filter` run takes the `*Alone` suites along with the rest, and they fail there, so skip them
   and run them after: `--filter '^VisualizerTests\.' --skip 'Alone/'`, then `--filter 'Alone/'`.
+- **The scripts hold this.** `scripts/test` and `scripts/remote` refuse a whole ChoreographyTests or
+  VisualizerTests run on work that isn't on main or a phase branch yet (`scripts/landed-first`).
+  `WHOLE_RUN=1` lets one through, for a change that nothing smaller can check.
 - **One failure, one question first:** does it fail on the landing branch too? Run that suite there,
   alone, before looking for a cause. If it does, note it in the plan, land, and fix it by itself.
 - **A slow row is timed again before anyone looks into it.** `perf-lane ratchet` does so itself.
