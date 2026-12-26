@@ -13,7 +13,7 @@ import simd
 /// plist, played by a stand-in for its track, or `_TRACK`, a corpus track of the render lane
 /// `VISUALIZER_CORPUS_LANE`. `_AT=<start>:<seconds>:<between>` picks the frames, `_SEED` the play's
 /// seed, `_LEVER` the lever and `_LEVERS` its values, a sheet each, and `_NAME` the file. The run
-/// starts 40 s before. Prints the lead and the answers at each
+/// starts `_LEAD` seconds before, 40 by default. Prints the lead, the drain and the answers at each
 /// frame, and the GPU time of the drawn ones. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_BACKGROUND"] != nil),
@@ -62,7 +62,7 @@ struct BackgroundStrips {
         let at = (Self.value("AT") ?? "112:1.92:0.12").split(separator: ":").compactMap {
             Double($0)
         }
-        let start = max(at[0] - 40, 0)
+        let start = max(at[0] - (Self.value("LEAD").flatMap(Double.init) ?? 40), 0)
         let frames = Int((at[0] + at[1] - start) * Self.fps)
         var (map, track, features): (SongMap, VisualizedTrack, [LiveFeatures])
         if let id = Self.value("TRACK") {
@@ -95,6 +95,7 @@ struct BackgroundStrips {
             let made = render.renderer
             made.halfSteer.tick = Float(1 / Self.fps)
             var (stills, times): ([(CGImage, String)], [Double]) = ([], [])
+            var drained: Float = 0
             _ = try render.run(
                 features: features, framesPerSecond: Self.fps,
                 position: { start + Double($0) / Self.fps }, draws: { $0 >= first - 60 },
@@ -103,10 +104,11 @@ struct BackgroundStrips {
                 onHeld: { frame, _ in
                     let answers = made.direction?.largerWorld.answers ?? .init()
                     let text = String(
-                        format: "%.2fs lead %.2f fl %.1f bu %.0f tr %.2f li %.2f",
+                        format: "%.2fs lead %.2f fl %.1f bu %.0f tr %.2f li %.2f dr %.2f",
                         start + Double(frame) / Self.fps, made.director.heardKick.brutal.lead,
                         answers.flash, answers.burst,
-                        answers.trail * answers.trailLight, made.direction?.light ?? 0)
+                        answers.trail * answers.trailLight, made.direction?.light ?? 0, drained)
+                    drained = 0
                     let part = made.direction?.largerWorld.part ?? .init()
                     print(
                         String(
@@ -121,6 +123,19 @@ struct BackgroundStrips {
                             try StillImage.image(
                                 try render.pixels(), width: Self.width, height: Self.height), text
                         ))
+                },
+                onStep: { frame, _ in
+                    guard let direction = made.direction else { return }
+                    drained = max(drained, direction.lightDrain)
+                    guard direction.kickWave > 0, start + Double(frame) / Self.fps > at[0] - 8
+                    else { return }
+                    print(
+                        String(
+                            format:
+                                "background kick %.2fs kick %.2f hard %.2f calm %.2f drain %.2f",
+                            start + Double(frame) / Self.fps, direction.kick,
+                            made.director.shown.hardness, made.director.shown.calm,
+                            direction.lightDrain))
                 })
             times.sort()
             print(

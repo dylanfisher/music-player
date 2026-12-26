@@ -285,6 +285,10 @@ extension Tune {
                 + "least, such as the hats, a clap, a synth's line, a voice or a pad, for bars at a "
                 + "time. They show it softly, by turning, by a hue that crosses them and by "
                 + "gathering and letting go. 0 leaves them to drift."
+        case .lightDrain:
+            "How deep a kick darkens the cells near it on hard, driven music. They lose their light "
+                + "very fast and pass the loss on to the dense cells beside them, less at each, while "
+                + "the rest of the body stays lit. 0 takes no light."
         case .edgePatches:
             "How far a hit throws out only a few soft patches of the flock's edge, each at its "
                 + "own strength and new on each kick, about a third of the edge. Fast, hard music "

@@ -215,7 +215,9 @@ extension TuningValues {
             .replacing(/, shapeSeed: [-0-9.e]+/, with: "")
             .replacing(", music: 0.0, musicDrums: 0.0)", with: ")")
             .replacing(", note: false)", with: ")")
-            // Values added since: a voice's lead (ADR 0599), a talk (0598) and a far view (0596).
+            // Values added since: a voice's lead (ADR 0599), a talk (0598), a far view (0596) and a
+            // kick's dark (0607).
+            .replacing(", lightDrain: 0.0", with: "")
             .replacing(", voiceLead: 0.0", with: "")
             .replacing(", spoken: no talk", with: "")
             .replacing(/, farView: [A-Za-z.]*Frame\(.*?\)/, with: "")
@@ -264,6 +266,8 @@ extension TuningValues {
         base[.cameraExplore] = 0
         // Nor what may live past the old edge (ADR 0573).
         base[.largerWorld] = 0
+        // Nor a hard kick's dark (ADR 0607).
+        base[.lightDrain] = 0
         // Nor values that drift together (ADR 0585).
         base[.sharedDrift] = 0
         // Nor what the readings move drawn per track (ADR 0587).

@@ -431,8 +431,8 @@ extension ReleaseShell {
     /// The shell's source and the kernel of every pass after the steer, one piece of the steer
     /// pass's: one more there is past what the compiler type-checks in time.
     static let withAfterSteer =
-        source + BackgroundAnswerShaders.source + LargerWorldGrid.source + HitStrike.source
-        + FuzzHome.source
+        source + LightDrainField.source + BackgroundAnswerShaders.source + LargerWorldGrid.source
+        + HitStrike.source + FuzzHome.source
         + AfterSteer.source
 }
 
@@ -453,6 +453,9 @@ extension FlockRenderer {
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, whole: FlockUniforms
     ) {
         encodeFuzz(encoder, steering)
+        swarmGrid.flash.drain.encode(
+            encoder, self, atlas: atlas, steering: steering, whole: whole,
+            size: direction?.lightDrain ?? 0, place: events.newWave ?? .zero)
         var passes = passesAfterSteer(steering)
         if passes.contains(.flash) {
             Self.bind(whole, encoder)

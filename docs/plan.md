@@ -3232,6 +3232,7 @@ particles). They go ahead of what is next, in this order:
     goal of our emergent behavior". So: find what switches the dense parts off here and stop it; where hard
     techno wants the dark, a cell loses its light fast and that loss passes to the cells beside it, the way
     `FlashTravel` and the chain pass light on. With the brutal kick's answers. The cause isn't known yet.
+    - **Built, unjudged** (2026-12-25, ADR 0607): the dark that passes from cell to cell, by Light Drain.
   - **Liked, to keep: Grad_U "A2", 4:10.3** (wave terrain, camera 0.43 off, turning slowly):
     "excellent camera movement and particle behavior here".
 

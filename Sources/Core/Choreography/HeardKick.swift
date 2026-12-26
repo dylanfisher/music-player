@@ -26,6 +26,8 @@ struct HeardKick {
     var lone = LoneKick()
     /// How far a kick leads the music, and what else then answers it.
     var brutal = BrutalKick()
+    /// The light a hard kick takes from the body.
+    var drain = LightDrain()
     /// Whether a kick was heard in this step.
     private(set) var struck = false
     /// The floor the drums playing set under it.

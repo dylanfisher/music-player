@@ -37,6 +37,8 @@ final class FlashField {
     static let (nearIndex, stepIndex) = (10, 11)
     static let blockCells = 8
 
+    /// The dark a hard kick leaves, which runs just before.
+    let drain = LightDrainField()
     private let device: MTLDevice
     private var pipelines: FlockOptionalPipelines
     /// Each cell's flash and its age, two of them so a step reads the last one's.
