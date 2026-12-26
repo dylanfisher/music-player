@@ -10,52 +10,105 @@ private let logger = moduleLogger()
 /// 460 bytes of each particle's values went out to memory and back. A group is idle only while
 /// the uniforms switch every one of its features off, so leaving its code out changes nothing.
 struct SteerIdle: OptionSet, Hashable, Sendable {
-    var rawValue: UInt8
+    var rawValue: UInt16
 
     /// The piano's notes and the melody's path.
     static let notes = SteerIdle(rawValue: 1)
     /// The snare's throw. The hat stays in every kernel, on in most busy music.
     static let drums = SteerIdle(rawValue: 2)
-    /// The mirror, the lightning, the species' populations, the flock's hold on itself and the
-    /// travelling kick, off by default, so a snare doesn't bring its code in. The filaments and
-    /// the species, on through calm music, stay in every kernel, and a macro-event too.
+    /// The mirror, the lightning, a macro-event, the pulse's lumps and what a solo piano's notes
+    /// wake: each on for a few moments of a song, so a snare doesn't bring their code in.
     static let rare = SteerIdle(rawValue: 4)
     /// The older formations (ADR 0248).
     static let forms = SteerIdle(rawValue: 8)
 
-    /// The voice's figure and the stereo image, apart from the notes, since a wide mix is on
-    /// far longer than a piano plays.
+    /// The stereo image, apart from the notes, since a wide mix is on far longer than a piano
+    /// plays.
     static let sides = SteerIdle(rawValue: 16)
 
+    /// What a build or its drop brings: the second mass, the escape field, the throw, the
+    /// particles that take their speed back for a hit, and a scheme's hues by heading.
+    static let builds = SteerIdle(rawValue: 32)
+
+    /// What most songs never switch on (ADR 0620): the voice's figure, light and puffs, the
+    /// spoken body, the stereo sides' pull, the species' populations, the flock's hold on itself,
+    /// the travelling kick, the grain, and two of the older formations.
+    static let seldom = SteerIdle(rawValue: 64)
+
+    /// The filaments, which a look without shapes has past `FlockRenderer.grainCount` particles.
+    static let filaments = SteerIdle(rawValue: 128)
+
     /// Not a group: the kernel runs over the body's particles alone, by `PackedFlock`'s list.
-    static let packed = SteerIdle(rawValue: 32)
+    static let packed = SteerIdle(rawValue: 256)
 
     /// Every group, in the order of the kernel's constants from `steerNotes`.
-    static let groups: [SteerIdle] = [.notes, .drums, .rare, .forms, .sides]
+    static let groups: [SteerIdle] = [
+        .notes, .drums, .rare, .forms, .sides, .builds, .seldom, .filaments,
+    ]
 
-    init(rawValue: UInt8) { self.rawValue = rawValue }
+    init(rawValue: UInt16) { self.rawValue = rawValue }
 
-    /// The groups idle in `u`, each by its own features alone, so a kernel has 31 lean ones at
-    /// most and 32 over `packed`, each compiled when a frame first asks. Some looks' own code the
-    /// compiler rounds otherwise by a unit in the last place without a group's (ADR 0536).
+    /// The groups idle in `u`, each by its own features alone, so a kernel has 255 lean ones at
+    /// most and 256 over `packed`, each compiled when a frame first asks; a song asks for 35 to 65
+    /// in all. Some looks' own code the compiler rounds otherwise by a unit in the last place
+    /// without a group's (ADR 0536).
     init(_ u: FlockUniforms) {
         self = []
         let notes = [u.notes.0, u.notes.1, u.notes.2, u.notes.3]
         if notes.allSatisfy({ $0.w <= 0 }), u.melodyPath.w <= 0 { insert(.notes) }
-        if u.voice.w <= 0, max(u.voiceShape.w, u.spoken.1.w) <= 0,
-            u.stereoSides.w <= 0, u.stereoSide.w == 0,
-            u.stereoLight.x <= 0,
-            u.stereoLight.y <= 0, u.stereoLight.z == 0
+        if u.stereoSide.w == 0, u.stereoLight.x <= 0, u.stereoLight.y <= 0,
+            u.stereoLight.z == 0
         {
             insert(.sides)
         }
         if u.snare.x == 0, u.snare.y == 0, u.snare.z <= 0 { insert(.drums) }
-        if u.fold.x <= 0, u.lightning.x <= 0, u.population.x <= 0, u.selfHold.x <= 0,
-            u.kickTravel.x <= 0
+        if u.fold.x <= 0, u.lightning.x <= 0, u.macro.x <= 0, u.riftPunch.w <= 0,
+            u.breath.z == 0, u.breath.w == 0
         {
             insert(.rare)
         }
+        if u.release.x <= 0, u.strands.6.w <= 0, u.strands.0.x <= 0, u.densityDrag.y <= 0,
+            u.scheme.9.x <= 0
+        {
+            insert(.builds)
+        }
+        let voices = max(u.voice.w, u.voiceShape.w, u.spoken.1.w, u.voiceLit.0.w)
+        if voices <= 0, u.stereoSides.w <= 0, u.population.x <= 0, u.selfHold.x <= 0,
+            u.kickTravel.x <= 0, u.draw.w <= 0, u.form.x <= 0, u.form.w <= 0
+        {
+            insert(.seldom)
+        }
+        if u.fine.z == 0 { insert(.filaments) }
         if u.form == .zero { insert(.forms) }
+    }
+}
+
+extension SteerIdle {
+    /// The constants of the groups whose code is in helpers that other kernels share: those set
+    /// none, and have all of it.
+    static let shared = """
+        constant bool steerRarePicked [[function_constant(8)]];
+        constant bool steerBuildsPicked [[function_constant(11)]];
+        constant bool steerSeldomPicked [[function_constant(12)]];
+        constant bool steerRare = is_function_constant_defined(steerRarePicked)
+            ? steerRarePicked : true;
+        constant bool steerBuilds = is_function_constant_defined(steerBuildsPicked)
+            ? steerBuildsPicked : true;
+        constant bool steerSeldom = is_function_constant_defined(steerSeldomPicked)
+            ? steerSeldomPicked : true;
+
+        """
+}
+
+extension FlockRenderer {
+    /// The shaders' function `name`, or why there's none. One that shares helpers with the steer
+    /// has `SteerIdle.shared`'s constants, which Metal builds only from a set of values, here none.
+    static func function(_ name: String, in library: MTLLibrary) throws -> MTLFunction {
+        guard let made = library.makeFunction(name: name) else {
+            throw VisualizerError(description: "The visualizer's shaders have no \(name).")
+        }
+        guard !made.functionConstantsDictionary.isEmpty else { return made }
+        return try library.makeFunction(name: name, constantValues: MTLFunctionConstantValues())
     }
 }
 
@@ -119,6 +172,16 @@ final class KernelsOnAsk<Key: Hashable & Sendable>: @unchecked Sendable {
             }
         }
         return lock.withLock { slots[key]?.pipeline }
+    }
+
+    /// The built kernel `rank` puts highest, nil if it gives every one none.
+    func closest(_ rank: (Key) -> Int?) -> MTLComputePipelineState? {
+        lock.withLock {
+            slots.compactMap { key, slot in
+                slot.pipeline.flatMap { made in rank(key).map { ($0, made) } }
+            }
+            .max { $0.0 < $1.0 }?.1
+        }
     }
 
     private func set(_ key: Key, _ slot: Slot) {
@@ -220,5 +283,15 @@ struct FlockLeanSteers: Sendable {
     /// starts, or if it didn't.
     func pipeline(_ kernel: SteerKernel, _ idle: SteerIdle) -> MTLComputePipelineState? {
         kernels.pipeline(Key(kernel: kernel, idle: idle))
+    }
+
+    /// While that compiles, the built one without the code of the most of `idle`'s groups, over the
+    /// same particles, or nil if there is none.
+    func closest(_ kernel: SteerKernel, _ idle: SteerIdle) -> MTLComputePipelineState? {
+        kernels.closest { key in
+            key.kernel == kernel && idle.isSuperset(of: key.idle)
+                && key.idle.contains(.packed) == idle.contains(.packed)
+                ? key.idle.rawValue.nonzeroBitCount : nil
+        }
     }
 }

@@ -102,7 +102,7 @@ struct PulseBreath {
         // The pulse's swell at `p`, the body's and a lump's (ADR 0465): x the acceleration out from
         // the center per unit of distance, y the speed it lets past the top speed.
         static float2 pulseOut(float3 p, constant FlockUniforms &u) {
-            if (u.breath.z == 0.0 && u.breath.w == 0.0)
+            if (!steerRare || (u.breath.z == 0.0 && u.breath.w == 0.0))
                 return float2(u.breath.x, length(p * u.breath.y));
             float3 q = canvasIn(p, u) / \(FlockSpace.sphereRadius);
             float noise = partNoise(
@@ -124,7 +124,7 @@ struct PulseBreath {
         ) {
             float4 shaped = float4(pulseOut(p, u).x * p, 0.0);
             if (u.pulse.x > 0.0) shaped.xyz += risePull(p, identity, u);
-            if (u.release.x > 0.0) shaped += releaseThrow(p, identity, u);
+            if (steerBuilds && u.release.x > 0.0) shaped += releaseThrow(p, identity, u);
             if (sparkled > 0.0) {
                 shaped.xyz += hatJolt(identity, u);
                 glow = max(glow, u.hat.z);

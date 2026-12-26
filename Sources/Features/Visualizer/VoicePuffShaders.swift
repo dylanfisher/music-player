@@ -45,7 +45,7 @@ enum VoicePuffShaders {
         // (`puffsDrift`) in place of the guard: in the guard, the wider edge moved the compiler's
         // rounding in the leaner kernels. None the larger world may have.
         static bool puffHolds(uint identity, constant FlockUniforms &u) {
-            return u.voiceLit[0].w > 0.0 && random01(identity * 61u + 3406u) < \(loose)
+            return steerSeldom && u.voiceLit[0].w > 0.0 && random01(identity * 61u + 3406u) < \(loose)
                 && !(u.world.x > 0.0 && worldRoams(identity, u));
         }
 

@@ -129,6 +129,7 @@ enum FlockShaders {
             float4 scheme[10], spoken[2], voiceLit[2];
         };
 
+        \(SteerIdle.shared)
         struct Orb {
             float4 center;
             float4 axis;
@@ -514,7 +515,7 @@ enum FlockShaders {
             // where a denser flock would merge them into felt (ADR 0407). At the count or
             // under, all of them are the share and nothing changes.
             float grainShare = \(FlockRenderer.grainCount) / u.grid.w;
-            if (grainShare < 1.0 && u.draw.w > 0.0) {
+            if (steerSeldom && grainShare < 1.0 && u.draw.w > 0.0) {
                 float dim = 1.0 - u.draw.w;
                 law *= fract(stored.w * 4099.0) < grainShare
                     ? (1.0 - (1.0 - grainShare) * dim) / grainShare : dim;
@@ -687,8 +688,8 @@ enum FlockShaders {
                 float slimeRoom = 1.0 - smoothstep(0.5 * settle, 1.2 * settle, density);
                 steered += u.wave.z * slimeRoom * u.motion.y * 4.0 * slope / (length(slope) + 0.2);
             }
-            if (u.fine.z > 0.0) steered += filamentsAt(q, w, u); // ADR 0425
-            if (u.fine.z < 0.0) // ADR 0520
+            if (steerFilaments && u.fine.z > 0.0) steered += filamentsAt(q, w, u); // ADR 0425
+            if (steerFilaments && u.fine.z < 0.0) // ADR 0520
                 steered += tornFilamentsAt(q, w, flowing, max(glowed, float(lights[id].a)), u);
             // A free particle under a shape is among fewer than the flock's whole, so its cells
             // escape at the density its share would settle at, or none ever would.
@@ -718,7 +719,7 @@ enum FlockShaders {
             }
             if (balances) pull *= min(balanceShares(id, u) * (1.0 - u.dense.z / dt), 1.0); // `carriedOn` gave the rest
             steered += pull * crowding * gradient / (density + 1.0);
-            if (steerRare && u.selfHold.x > 0.0) steered += selfHeldPull(q, density, settle, holdField, u);
+            if (steerSeldom && u.selfHold.x > 0.0) steered += selfHeldPull(q, density, settle, holdField, u);
             // In a mingle (ADR 0281) the particle steers by its side's look: its own pace, spin,
             // flow, attraction and formations' and shape's pulls. Each term is scaled where the
             // sum takes it, only in the kernels with the mingle's code: the others keep the
@@ -752,7 +753,7 @@ enum FlockShaders {
             // place inside a beat, past it and back.
             // The spring and the bound's wall below act whole under the soft limits.
             float3 held = 0.0;
-            if (u.macro.x > 0.0) {
+            if (steerRare && u.macro.x > 0.0) {
                 float stiffer = 1.0 + 3.0 * u.macroAt.w;
                 acceleration *= 1.0 - 0.85 * saturate(u.macro.x);
                 formed *= 1.0 - 0.85 * saturate(u.macro.x);
@@ -777,7 +778,7 @@ enum FlockShaders {
             float boundSoft = u.body.x;
             float wall = u.reach.x * boundScale * (1.0 - boundSoftStart * boundSoft);
             float3 walled = boundSpring(from, r, wall, boundSoft, u);
-            if (steerRare && u.selfHold.x > 0.0) walled *= 1.0 - u.selfHold.x; // the flock holds itself
+            if (steerSeldom && u.selfHold.x > 0.0) walled *= 1.0 - u.selfHold.x; // the flock holds itself
             acceleration -= walled; held -= walled;
             float3 braked = gridEdgeBrake(p, v, dt, u);
             acceleration -= braked; held -= braked;
@@ -819,7 +820,7 @@ enum FlockShaders {
             // A travelling kick's waves push and light their band as its front passes
             // (`KickTravel`), in place of the spheres'.
             float4 travelledWave = 0.0;
-            if (steerRare && u.kickTravel.x > 0.0) {
+            if (steerSeldom && u.kickTravel.x > 0.0) {
                 glow = max(snareGlow(p, identity, place, u), stereoGlow(place.y, identity, u));
                 travelledWave = travelledWaves(p, hitFront, u, glow);
             }
@@ -833,12 +834,12 @@ enum FlockShaders {
             // The kick's waves carry what they pass outward, and its thump pushes the flock out
             // from the center as it rises and back as it falls (ADR 0292): forces the flock's
             // own answer. Each adds speed, of which the allowance's share passes the top speed.
-            float4 kicked = steerRare && u.kickTravel.x > 0.0 ? travelledWave : waved;
+            float4 kicked = steerSeldom && u.kickTravel.x > 0.0 ? travelledWave : waved;
             kicked = edge * (kicked + float4(u.kick.y * p, abs(u.kick.z) * length(p)));
             // The thrown body's centre's acceleration, so the flock goes with its bound (ADR 0334).
             kicked += u.thrownPull;
             // And the kick's, each its own way (`KickThrow`), or as its front comes (`KickTravel`).
-            float4 thrownKick = edge * (steerRare && u.kickTravel.x > 0.0
+            float4 thrownKick = edge * (steerSeldom && u.kickTravel.x > 0.0
                 ? kickTravelled(p, identity, gridAt(p, hitFront, u).xy, u, glow)
                 : kickThrow(p, identity, u));
             acceleration += kicked.xyz + swept.xyz + thrownKick.xyz;
@@ -846,8 +847,7 @@ enum FlockShaders {
             float4 built = buildAndBreath(p, identity, sparkled, u, glow);
             acceleration += built.xyz;
             if (steerNotes && u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
-            if (steerSides)
-                acceleration += sidePulls(p, v, identity, u);
+            if (steerSeldom) acceleration += sidePulls(p, v, identity, u);
             float2 strand = strandAt(from, r, stored.w, u);
             if (strand.y > 0.0) acceleration += strandPull(p, v, from, r, wall, dt, strand.x, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
@@ -862,14 +862,14 @@ enum FlockShaders {
             float top = u.motion.y * speedFactor * (1.0 + u.hits.y * struck);
             if (mingling(u)) top *= own.forces.x;
             float floorSpeed = u.motion.z * speedFactor;
-            if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
+            if (steerRare && u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top) + u.kick.w * kicked.w + u.snare.w * swept.w;
             float swelled = (sparkled > 0.0 ? u.hat.w : 0.0) + pulseOut(p, u).y;
             top += swelled + built.w + thrownKick.w;
 
             float3 banded = boundBand(from, r, v + acceleration * dt, wall, boundSoft, top,
                                       boundScale, stored.w, strand.y > 0.0, dt, u); // the last
-            if (steerRare && u.selfHold.x > 0.0) banded *= 1.0 - u.selfHold.x;
+            if (steerSeldom && u.selfHold.x > 0.0) banded *= 1.0 - u.selfHold.x;
             acceleration -= banded; held -= banded;
             if (u.limits.y > 0.5) {
                 float3 scaled = steering - held - banded - formed;
@@ -904,14 +904,19 @@ enum FlockShaders {
                            float3(brightest), false)
                 * (1.0 + u.hits.z * struck + glow);
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
-            if (steerRare && u.population.x > 0.0) light *= ownLight(stored.w, glow, u);
-            lights[id] = half4(half3(steerSides ? voiceLight(spokenLight(stereoTone(light, place.y, u), p, u), p, u) : light),
-                               half(struck));
+            if (steerSeldom && u.population.x > 0.0) light *= ownLight(stored.w, glow, u);
+            if (steerSides) light = stereoTone(light, place.y, u);
+            if (steerSeldom) light = voiceLight(spokenLight(light, p, u), p, u);
+            lights[id] = half4(half3(light), half(struck));
         }
         """ + accents + denseLight + drawing + ParticleSort.source + ReleaseShell.withAfterSteer
         + GridSplat.source
 
     /// `source` and the lines' tiles, compiled where the GPU draws them; if they fail to
     /// compile, `source` alone is, and the lines are drawn as lines (ADR 0251).
-    static let tileSource = source + tiles
+    static let tileSource = WideCanvasShaders.defining(simdMacro, source + tiles)
+
+    /// Set where the GPU is one of Apple's, all of which add up over a SIMD group. A kernel whose
+    /// threads all add to a few counters adds its group's sum there: they queue on each address.
+    static let simdMacro = "FLOCK_SIMD_SUMS"
 }

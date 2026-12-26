@@ -406,7 +406,7 @@ final class FlockPipelines: @unchecked Sendable {
     static let steerMingleIndex = 5
     /// The first of `SteerIdle.groups`' constants, `steerNotes`, and the rest after it.
     static let steerIdleIndex = 6
-    static let steerPackedIndex = 11
+    static let steerPackedIndex = steerIdleIndex + SteerIdle.groups.count
 
     /// The shaders' compile options, with the HDR accents' code in (99t6) or without it.
     static func compileOptions(accents: Bool) -> MTLCompileOptions {
@@ -545,7 +545,9 @@ final class FlockPipelines: @unchecked Sendable {
         if isPacked { idle.insert(.packed) }
         guard !idle.isEmpty else { return (whole, false) }
         let kernel = Self.kernel(for: u)
-        if let lean = leanSteers.pipeline(kernel, idle) { return (lean, isPacked) }
+        if let lean = leanSteers.pipeline(kernel, idle) ?? leanSteers.closest(kernel, idle) {
+            return (lean, isPacked)
+        }
         // Over the list with all its code, rather than over the whole flock.
         if isPacked, let packed = leanSteers.pipeline(kernel, .packed) { return (packed, true) }
         // The whole flock's kernel would step what is out in the larger world a second time.

@@ -42,7 +42,7 @@ enum NoteLeadShaders {
         // How far the notes a solo piano sounds wake the place `p`, 0 to 1, from the rest quiet music
         // brings (ADR 0548), which would hold what they drive: until it has come back and slowed.
         static float noteWakes(float3 p, constant FlockUniforms &u) {
-            if (u.riftPunch.w <= 0.0) return 0.0;
+            if (!steerRare || u.riftPunch.w <= 0.0) return 0.0;
             float wakes = 0.0;
             #pragma clang loop unroll(disable)
             for (uint index = 0u; index < 4u; index++) {

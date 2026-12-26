@@ -231,7 +231,11 @@ import simd
             })
         let made = [try Self.flock(pipelines), try Self.flock(pipelines)]
         made[0].afterSteer.isOff = true
-        for flock in made { try Self.step(flock, 0..<30) }
+        for flock in made {
+            // Its lean kernels compile alongside, and round otherwise from the frame they come in.
+            flock.steerKernel = { pipelines, u in pipelines.steerOrPlain(for: u) }
+            try Self.step(flock, 0..<30)
+        }
         // One ask for each of the two kernels.
         #expect(asked.count == 2)
         #expect(try made[0].readVelocities() == made[1].readVelocities())

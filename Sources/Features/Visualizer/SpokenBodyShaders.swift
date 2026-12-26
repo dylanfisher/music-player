@@ -32,7 +32,7 @@ enum SpokenBodyShaders {
 
         // `light` as the words light the body: each swelling, and less in a pause.
         static float3 spokenLight(float3 light, float3 p, constant FlockUniforms &u) {
-            if (u.spoken[1].w <= 0.0) return light;
+            if (!steerSeldom || u.spoken[1].w <= 0.0) return light;
             float wave = spokenWave((canvasIn(p, u) - u.thrown.xyz) / u.spoken[0].y, u);
             float lit = \(hushed) + u.spoken[1].z * \(said) * smoothstep(-0.5, 0.7, wave);
             return light * mix(1.0, lit, u.spoken[1].w);
@@ -72,7 +72,7 @@ enum SpokenBodyShaders {
         // What the voice's figure, the stereo image and the spoken body add.
         static float3 sidePulls(float3 p, float3 v, uint identity, constant FlockUniforms &u) {
             float3 pulls = voicePull(p, identity, u) + stereoPull(p, identity, u);
-            if (u.spoken[1].w > 0.0) pulls += spokenPull(p, v, identity, u);
+            if (steerSeldom && u.spoken[1].w > 0.0) pulls += spokenPull(p, v, identity, u);
             return pulls;
         }
 

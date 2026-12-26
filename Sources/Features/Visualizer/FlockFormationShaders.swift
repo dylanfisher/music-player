@@ -56,14 +56,14 @@ enum FlockFormationShaders {
         constant bool steerMingle [[function_constant(5)]];
         // With the code of the features `SteerIdle` groups (ADR 0505), each compiled out of the
         // kernels picked while its uniforms are 0: the melody's, the drums', the rarer looks',
-        // the older formations' and the voice's and the stereo sides'.
+        // the older formations', the stereo sides' and the filaments', and `SteerIdle.shared`'s.
         constant bool steerNotes [[function_constant(6)]];
         constant bool steerDrums [[function_constant(7)]];
-        constant bool steerRare [[function_constant(8)]];
         constant bool steerForms [[function_constant(9)]];
         constant bool steerSides [[function_constant(10)]];
+        constant bool steerFilaments [[function_constant(13)]];
         // Runs over the body's particles alone, by `PackedFlock`'s list.
-        constant bool steerPacked [[function_constant(11)]];
+        constant bool steerPacked [[function_constant(14)]];
 
         // How much of the fade a particle's own switch from one shape to the other takes.
         constant float shapeWipeEdge = 0.15;

@@ -400,6 +400,7 @@ enum SmallFlockShaders {
             }
             int4 at = int4(rint(float4(q, 1.0) * \(scale)));
             int4 going = int4(rint(float4(v, 0.0) * \(scale)));
+            #ifdef \(FlockShaders.simdMacro)
             for (uint left = simd_or(joins ? 1u << s : 0u); left != 0u; left &= left - 1u) {
                 uint flock = ctz(left);
                 bool its = joins && s == flock;
@@ -414,6 +415,16 @@ enum SmallFlockShaders {
                                               memory_order_relaxed);
                 }
             }
+            #else
+            if (!joins) return;
+            uint to = (flocksAt + s * \(sumLanes)) * 4u;
+            for (uint value = 0; value < 4u; value++) {
+                atomic_fetch_add_explicit(&adds[to + value], at[value], memory_order_relaxed);
+                if (value == 3u) break;
+                atomic_fetch_add_explicit(&adds[to + 4u + value], going[value],
+                                          memory_order_relaxed);
+            }
+            #endif
         }
 
         """

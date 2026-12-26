@@ -379,14 +379,6 @@ final class FlockRenderer {
         try seed()
     }
 
-    /// The shaders' function `name`, or why there's none.
-    static func function(_ name: String, in library: MTLLibrary) throws -> MTLFunction {
-        guard let made = library.makeFunction(name: name) else {
-            throw VisualizerError(description: "The visualizer's shaders have no \(name).")
-        }
-        return made
-    }
-
     private static func particleBuffers(_ device: MTLDevice, _ count: Int) throws -> (
         MTLBuffer, MTLBuffer, MTLBuffer, MTLBuffer
     ) {

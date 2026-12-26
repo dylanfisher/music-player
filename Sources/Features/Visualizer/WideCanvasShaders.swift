@@ -10,7 +10,12 @@ import simd
 enum WideCanvasShaders {
     static let macro = "CANVAS_WIDE"
     /// `source` with the wide canvas's code in.
-    static func wide(_ source: String) -> String { "#define \(macro) 1\n" + source }
+    static func wide(_ source: String) -> String { defining(macro, source) }
+
+    /// `source` with `macro` set.
+    static func defining(_ macro: String, _ source: String) -> String {
+        "#define \(macro) 1\n" + source
+    }
 
     /// The lanes: the horizontal's unit way, and one less the stretch's inverse; the stretch less
     /// one, how much more often than the body's the noise is read along the width, the lean and

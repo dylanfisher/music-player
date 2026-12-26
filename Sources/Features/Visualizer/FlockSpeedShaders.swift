@@ -162,7 +162,7 @@ enum FlockSpeedShaders {
         // light alone: the steer sums a throw's speed into the top, and reading that too would
         // round the sum another way at Slow Body 0.
         static float accentGiven(float struck, constant FlockUniforms &u) {
-            if (u.densityDrag.y <= 0.0) return 0.0;
+            if (!steerBuilds || u.densityDrag.y <= 0.0) return 0.0;
             return smoothstep(0.0, \(accentWhole), struck);
         }
 

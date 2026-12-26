@@ -213,8 +213,10 @@ final class PigmentField {
                 }
             }
             // The flock's four totals once a SIMD group: every thread adding to them waited its turn.
+            #ifdef \(FlockShaders.simdMacro)
             vote = simd_sum(vote);
             if (!simd_is_first()) return;
+            #endif
             for (uint pigment = 0u; pigment < 4u; pigment++) {
                 if (vote[pigment] == 0u) continue;
                 atomic_fetch_add_explicit(&votes[pigmentTotals(u) + pigment], vote[pigment],

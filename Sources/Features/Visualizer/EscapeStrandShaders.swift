@@ -44,7 +44,9 @@ enum EscapeStrandShaders {
         static float partNoise(float3 x, uint seed);
 
         // Whether the escape field is out.
-        static bool strandsOut(constant FlockUniforms &u) { return u.strands[0].x > 0.0; }
+        static bool strandsOut(constant FlockUniforms &u) {
+            return steerBuilds && u.strands[0].x > 0.0;
+        }
 
         // How far over its own threshold the escape field stands for the particle numbered
         // `number` on the unit way `way`, below 0 where it doesn't.

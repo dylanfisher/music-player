@@ -115,7 +115,7 @@ enum BodyGrowthShaders {
 
         // Whether the particle numbered `number` is of the second mass.
         static bool inSecondMass(float number, constant FlockUniforms &u) {
-            return u.strands[6].w > 0.0 && fract(number * 2749.0) < u.strands[6].w;
+            return steerBuilds && u.strands[6].w > 0.0 && fract(number * 2749.0) < u.strands[6].w;
         }
 
         // The field at `q` in reaches from the middle, over 0 inside the body, and its slope;

@@ -150,7 +150,7 @@ enum PaletteShaders {
             float3 schemed = schemeColor(index, own, rate, crowd, velocity, accent, u);
             // Every hue by the way it heads, but in the palettes dark or gray for all but a few.
             bool isDark = index == 1 || index == 2 || index == 4 || index == 6;
-            if (u.scheme[9].x > 0.0 && !isDark) {
+            if (steerBuilds && u.scheme[9].x > 0.0 && !isDark) {
                 schemed = mix(schemed, ownColor(5, orbHue, rate, crowd, velocity, accent, u),
                               u.scheme[9].x);
             }

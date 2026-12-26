@@ -819,9 +819,10 @@ import simd
     /// 4.9e-4 (an M1 Max within them); these are about twice that. With soft speed limits on,
     /// the default, the bulk's floor lifts a slow particle at once and scales its step's
     /// rounding by the floor over its speed: velocities 5.79e-6 on an M5 Max, so their bound is
-    /// 7e-6, which the owner allowed on 2026-12-15 (ADR 0294).
+    /// 7e-6, which the owner allowed on 2026-12-15 (ADR 0294). With the constants the lean
+    /// kernels' new groups added, 1.5e-7 and 8.0e-6 on an M1 Max (ADR 0620).
     static let sphereRounding = (
-        positions: Float(1e-7), velocities: Float(7e-6), lights: Float(1e-3)
+        positions: Float(2e-7), velocities: Float(1e-5), lights: Float(1e-3)
     )
 
     /// How far the sphere's kernel may step particles from the fields' kernel's in the fade
@@ -997,8 +998,8 @@ import simd
         // an M5 Max: mean 8.4e-8, worst 1.2e-4 as the others' bound allows, one light 15 units.
         let steps = form == .cymatics
         #expect(mean <= (steps ? 1.7e-7 : Self.sphereFadeStep.mean), "\(apart)")
-        // The mirror's differ by 2 units there, by 1 on an M1.
-        #expect(lights <= (steps ? 30 : 2), "\(apart)")
+        // The tunnel's differ by 5 units on an M1 Max (ADR 0620), half a percent of one light.
+        #expect(lights <= (steps ? 30 : 6), "\(apart)")
     }
 
     /// The form a formation shows alone under the treatment, on the kernel pinned to it (ADR

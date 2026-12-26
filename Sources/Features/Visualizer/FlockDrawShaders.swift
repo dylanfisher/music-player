@@ -834,30 +834,33 @@ extension FlockShaders {
                                 constant uint2 &target [[buffer(6)]],
                                 uint2 index [[thread_position_in_grid]]) {
             uint2 place = index * whiteStride;
-            if (any(place >= target)) return;
-            float4 trailed;
-            float3 light = tonedPixel(float2(place) + 0.5, false, ~0u, scene, trail, tiled,
-                                      looked, held, heldLooked, u, orbs, trails, bares, reaches, trailed);
+            bool inside = all(place < target);
+            float4 trailed = 0.0;
+            float3 light = inside
+                ? tonedPixel(float2(place) + 0.5, false, ~0u, scene, trail, tiled, looked, held,
+                             heldLooked, u, orbs, trails, bares, reaches, trailed) : 0.0;
             uint slot = (index.x + index.y) % whiteSlots;
-            atomic_fetch_add_explicit(&whites[slot], 1u, memory_order_relaxed);
             // A color at its whole counts by how light the eye finds it, by chance of its place: a red
             // body counted as white took the whole picture down, its hits with it.
             float bright = max(light.r, max(light.g, light.b));
             float seen = dot(light, focusLuminance) / max(bright, 1e-4);
             float counted = mix(0.35, 1.0, smoothstep(0.1, 0.75, seen));
             float chance = fract(float(index.x) * 0.7548777 + float(index.y) * 0.5698403);
-            if (bright >= nearWhite && chance < counted) {
-                atomic_fetch_add_explicit(&whites[whiteSlots + slot], 1u, memory_order_relaxed);
-            }
-            if (max(light.r, max(light.g, light.b)) >= brightLight) {
-                atomic_fetch_add_explicit(&whites[3u * whiteSlots + slot], 1u,
+            bool4 is = bool4(true, bright >= nearWhite && chance < counted,
+                             max(trailed.r, max(trailed.g, trailed.b)) >= trailLit,
+                             bright >= brightLight);
+            uint4 more = uint4(is && inside);
+            bool adds = true;
+            #ifdef \(simdMacro)
+            more = simd_sum(more);
+            adds = simd_is_first();
+            #endif
+            for (uint value = 0u; adds && value < 4u; value++) {
+                if (more[value] == 0u) continue;
+                atomic_fetch_add_explicit(&whites[value * whiteSlots + slot], more[value],
                                           memory_order_relaxed);
             }
-            if (max(trailed.r, max(trailed.g, trailed.b)) >= trailLit) {
-                atomic_fetch_add_explicit(&whites[2u * whiteSlots + slot], 1u,
-                                          memory_order_relaxed);
-            }
-            if (any(place % focusStride != 0u)) return;
+            if (!inside || any(place % focusStride != 0u)) return;
             uint2 cell = min(uint2(float2(place) * float2(focusCells) / float2(target)),
                              focusCells - 1u);
             float luma = dot(clamp(light, 0.0, 1.0), focusLuminance);

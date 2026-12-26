@@ -3097,6 +3097,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
        from a sixteenth of the threads. Beethoven's op. 74 at 4M 11.74 to 9.14 ms and its p99 20.98 to
        12.20, Caspa 11.12 to 8.95 and 20.86 to 12.66. Next: the passes after the steer and the mingling
        shapes' forces, most of what is left there; and a state like these songs in the lane.
+    31. Built, 2026-12-26 (ADR 0620): the steer leaves out what songs seldom switch on, a build's
+       features and the filaments, each a group of its own, and takes the closest kernel built while its
+       own compiles. Beethoven's op. 74 at 4M 9.14 to 8.67 ms, Caspa 8.95 to 8.39, Daft Punk 7.17 to
+       7.00. Kernels compiled for a song's own still values won more but seldom fitted for long. The lane
+       has a state `song`.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

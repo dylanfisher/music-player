@@ -28,7 +28,7 @@ enum FlockPerfLane {
     }
     static let states = [
         "hard", "calm", "burst", "takeover", "lightning", "macro", "shape", "landscape", "helix",
-        "cells", "zoom", "compress", "sphere",
+        "cells", "zoom", "compress", "sphere", "song",
     ]
 
     /// The device tier of the Mac it runs on, which the app draws by default, and 2M.
@@ -123,6 +123,14 @@ enum FlockPerfLane {
             renderer.directing = {
                 Self.leads(&$0, sung: &sung, at: &at, sings: state == "voice")
             }
+        case "song":
+            // A loud song's own moment, mingling out of the helix.
+            renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .helix)!)
+            var frame = 0
+            renderer.directing = {
+                Self.plays(&$0, frame: frame)
+                frame += 1
+            }
         case "cannon", "hardforms":
             // A cannon through the rings (ADR 0511) and hard forms on the sphere (ADR 0514),
             // kept up by `hold`; nothing that takes the whole flock, which lets either go.
@@ -155,6 +163,33 @@ enum FlockPerfLane {
                 voice: 1, isSinging: true, syllable: syllable, band: 1, loudness: 1, calm: 0,
                 beatSeconds: 0.6, seed: 3), lever: 1, dt: 1 / 120)
         direction.voicePuffs = sung
+    }
+
+    /// Two looks half way through a mingle, a flash twice a second, pigments, a drop's act, a bass
+    /// note, the leading line's part and an open rift, at once. Whole songs took 1.3 to 2.4 times
+    /// as long as "hard" while no row had any of these (ADR 0618).
+    static func plays(_ direction: inout Direction, frame: Int) {
+        var sung = VoicePuffs()
+        var seconds: Float = 0
+        leads(&direction, sung: &sung, at: &seconds, sings: false)
+        var from = Look.start
+        from.formation = .helix
+        direction.mingle = .between(
+            .of(from), .of(.start), share: 0.5, loud: 0.5, turns: Float(frame % 600) / 600,
+            values: LookMingle.Values(bars: 8, sideBars: 4, loosest: 0.4, edge: 0.19))
+        (direction.flash.level, direction.flash.size) = (1, frame % 60 == 0 ? 1 : 0)
+        (direction.pigments.amount, direction.pigments.rate) = (1, 3)
+        var act = DropActs.Frame()
+        (act.amount, act.before, act.act, act.seed) = (0.8, 0.8, .stretch, 11)
+        direction.dropAct = act
+        var lump = direction.bassNotes.lumps[0]
+        (lump.place, lump.radius, lump.seed) = ([0.5, 0, 0.2], 0.5, 9)
+        (lump.push, lump.before) = (1, 1)
+        direction.bassNotes.lumps[0] = lump
+        var rift = RiftPunches.Rift()
+        (rift.place, rift.axis, rift.bend) = ([0.1, 0, 0], [0, 1, 0], [0.05, 0, 0])
+        (rift.length, rift.width, rift.strength) = (0.5, 0.1, 1)
+        direction.riftPunches.rifts[0] = rift
     }
 
     /// A catch over 1.5 s, as the director makes one: held for 0.7 s, then let go, its streaks all
