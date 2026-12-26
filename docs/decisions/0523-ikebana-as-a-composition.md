@@ -58,3 +58,12 @@ At 0 the director's pinned hash holds.
 
 - A small body holds its particles on few pixels, so its light falls with its size.
 - Every range above is a guess from stills on generated music.
+
+## Amendment, 2026-12-26: the place gives where the frame is empty
+
+An uneven body's densest part may lie further out than the place drawn for it: on two songs it stood
+cut off at the edge for 25 s in loud music with nothing else in the picture. `PlaceEase` in the rig
+reads the last count: with that part past 0.4 of the half frame, over 1% of the flock off the frame
+and under a third of the frame lit, the place comes in as one move of at most 0.06 frame halves a
+second. It keeps its side, and a body whole in the frame keeps its place. Drawing every place nearer
+was rejected: it would move the compositions that work. It is under Camera Explore.

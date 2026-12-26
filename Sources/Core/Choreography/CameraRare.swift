@@ -243,8 +243,11 @@ extension CameraRare.Frame {
 
 extension Director {
     /// Tells the director the pose the last frame was drawn from, of a flock that reaches `reach`,
-    /// and how much of a wide canvas it was drawn for.
-    package mutating func saw(_ pose: CameraRig.Pose, reach: Float?, wide: Float) {
+    /// how much of a wide canvas it was drawn for, and its mean `light`, nil for none counted.
+    package mutating func saw(
+        _ pose: CameraRig.Pose, reach: Float?, wide: Float, light: Float?
+    ) {
+        cuts.explore.light = light
         cuts.rare.seen = (pose.floored / (reach ?? FlockSpace.sphereRadius), wide)
         farView.saw(pose, reach: reach, wide: wide)
     }

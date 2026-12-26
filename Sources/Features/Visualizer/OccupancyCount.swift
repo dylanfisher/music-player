@@ -42,6 +42,8 @@ final class OccupancyCount: @unchecked Sendable {
     private var lastCells: [Float]?
     private var lastKnot: SIMD3<Float>?
     private var lastMass: SIMD3<Float>?
+    private var lastDense: SIMD2<Float>?
+    private var lastOffFrame: Float?
     private var lastFigure: SIMD3<Float>?
     private var lastContrast: Float?
     private var lastReach: Float?
@@ -138,6 +140,7 @@ final class OccupancyCount: @unchecked Sendable {
         let mass = view.flatMap {
             CameraKnot.mass(cells, across: Self.screenColumns, view: $0)
         }
+        let dense = view.flatMap { _ in CameraKnot.dense(cells, across: Self.screenColumns) }
         // The contrast: the frame cells' spread over their mean.
         let mean = Float(total) / Float(Self.screenCells)
         var squares: Float = 0
@@ -158,12 +161,15 @@ final class OccupancyCount: @unchecked Sendable {
         let reach = CameraFloor.reach(
             of: Array(UnsafeBufferPointer(start: shells, count: Self.reachBins)),
             width: FlockSpace.gridHalfWidth / Float(Self.reachBins))
+        let whole = (0..<Self.reachBins).reduce(0) { $0 + Int(shells[$1]) }
+        let offFrame = whole > 0 ? 1 - Float(total) / Float(whole) : nil
         let slabs = depths.contents().bindMemory(to: UInt32.self, capacity: FocalShell.depthBins)
         let depthBins = (0..<FocalShell.depthBins).map { Float(slabs[$0]) }
         lock.lock()
         defer { lock.unlock() }
         guard number == generation else { return }
         (lastDepths, lastKnot, lastFigure, lastMass) = (depthBins, knot, figure, mass)
+        (lastDense, lastOffFrame) = (dense, offFrame)
         last = Float(occupied) / Float(sphereCells)
         lastLit = Float(lit) / Float(Self.screenCells)
         lastSides = 2 * halves / Float(Self.screenCells)
@@ -258,6 +264,21 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return lastMass
+    }
+
+    /// Where that is on the frame, -1 to 1 right and up; nil too with Camera Explore at 0.
+    var dense: SIMD2<Float>? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastDense
+    }
+
+    /// The share of the flock off the frame at the last count, or nil before the first is read or for
+    /// an empty grid.
+    var offFrame: Float? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastOffFrame
     }
 
     /// The middle of the figure the flock made on the frame at the last count (`CameraFigure`), which

@@ -152,7 +152,7 @@ import simd
         #expect(director.cuts.rare.seen.reaches < CameraRare.passReaches)
         var rig = CameraRig()
         let pose = rig.step(CameraRig.Inputs())
-        director.saw(pose, reach: 0.5 * pose.floored, wide: 1)
+        director.saw(pose, reach: 0.5 * pose.floored, wide: 1, light: nil)
         #expect(director.cuts.rare.seen == (2, 1))
     }
 }

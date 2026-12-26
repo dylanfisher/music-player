@@ -1470,6 +1470,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
    - Slices, each judged on a few stills, the lever at 0 against 1:
      1. **The composition alone**, no shader: the body held off centre, its side, height and
         room drawn per showing so no two are alike. Judge a calm and a medium track.
+        Since 2026-12-26 a body cut off by an empty frame's edge comes slowly in (`PlaceEase`).
         Built: 2026-12-23, Ikebana, default 1 (ADR 0523), judged on stills of generated music:
         15 to 30% of looks, on free forms, cells and field forms seen from outside. Left: a calm
         free form is the plainest; every range is a guess.

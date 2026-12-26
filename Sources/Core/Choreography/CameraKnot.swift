@@ -49,6 +49,11 @@ package struct CameraKnot {
     /// a row, as `view` saw them; nil for an empty frame. A cell counts by the square of what it
     /// holds, so the dense body is found and not the dust round it.
     package static func mass(_ cells: [Float], across: Int, view: View) -> SIMD3<Float>? {
+        dense(cells, across: across).map { view.place(at: $0) }
+    }
+
+    /// Where that is on the frame, -1 to 1 right and up.
+    package static func dense(_ cells: [Float], across: Int) -> SIMD2<Float>? {
         let size = SIMD2(Float(across), Float(cells.count / across))
         var (sum, middle) = (Float(0), SIMD2<Float>.zero)
         for index in cells.indices {
@@ -56,7 +61,7 @@ package struct CameraKnot {
             sum += weight
             middle += weight * (SIMD2(Float(index % across), Float(index / across)) + 0.5) / size
         }
-        return sum > 0 ? view.place(at: 2 * middle / sum - 1) : nil
+        return sum > 0 ? 2 * middle / sum - 1 : nil
     }
 
     /// The knot of the `cells` counted, rows from the bottom, `across` a row, as `view` saw them;

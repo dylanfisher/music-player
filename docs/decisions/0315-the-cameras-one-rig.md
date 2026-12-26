@@ -71,3 +71,12 @@ pace 0.5 to 0.8, calm 0.25 to 0.5, `CameraExplore.lean`) the wait before a shot 
 2.5 times as fast and the shot lasts up to 1.5 times as long. Both sit under Camera Explore:
 at 0 neither runs, and at a lean of 0 the shot's timing is as before, bit for bit, so the
 director's pinned hash holds. Nothing answers a hit; the cuts' split-second move is unchanged.
+
+## Amendment, 2026-12-26: a look round from inside that sees nothing
+
+A form gathered into thin lines, as the rings in loud music, is a hollow from inside: 10 to 30% of the
+flock was in view and the picture had a sixth of its light for 25 s. The shot now glides out, over its
+usual 7 s, once the picture has held under 0.35 of the light it had before for 4 s
+(`CameraExplore.darkShare`). The light is the last counted frame's mean (`WhiteCount`). The share of
+the flock in view was rejected as the sign: a view from inside a calm haze, which the owner likes, may
+show as little of it.

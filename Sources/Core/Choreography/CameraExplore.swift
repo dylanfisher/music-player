@@ -44,6 +44,19 @@ struct CameraExplore {
     /// Acid at 5:01, a part at 0.07 on a track whose calm is 0.09.
     static let leanEnergies: ClosedRange<Float> = 0.15...0.4
 
+    /// The share of the light the picture had before the shot under which there is next to nothing to
+    /// see from inside, and how many seconds of that end the shot: a form gathered into thin lines
+    /// is a hollow from there.
+    static let darkShare: Float = 0.35
+    static let darkSeconds: Float = 4
+    /// How long the light before the shot is averaged over.
+    static let lightSeconds: Float = 8
+
+    /// The mean light of the last frame counted (`Director.saw`), nil before there is one.
+    var light: Float?
+    private var lightBefore: Float?
+    private var dark: Float = 0
+
     private var random: SeededRandom
     private(set) var stage = Stage.waiting
     private var elapsed: Float = 0
@@ -96,6 +109,8 @@ struct CameraExplore {
             tier != nil && tier != .hard && moment.preparation < CameraCuts.preparing
             && moment.opening == nil && !moment.formation.views.isEmpty
         depthShown = depth
+        follow(dt: dt)
+        let sees = dark < Self.darkSeconds
         let counted = stage == .waiting ? dt * (1 + Self.waitLift * lean) : dt
         elapsed += counted
         switch stage {
@@ -111,13 +126,13 @@ struct CameraExplore {
                     draw(0...6.3), draw(0...6.3), draw(0...6.3), draw(0...6.3))
             }
         case .entering:
-            if !allowed {
+            if !allowed || !sees {
                 leave()
             } else if elapsed >= Self.enterSeconds {
                 (stage, elapsed) = (.exploring, 0)
             }
         case .exploring:
-            if !allowed || elapsed >= length { leave() }
+            if !allowed || !sees || elapsed >= length { leave() }
         case .leaving:
             if elapsed >= Self.leaveSeconds {
                 (stage, elapsed, length) = (.waiting, 0, draw(Self.waitSeconds))
@@ -138,6 +153,18 @@ struct CameraExplore {
         } else if stage != .waiting {
             turn = simd_normalize(CameraGlide.rotation(turning(depth: depth) * dt) * turn)
         }
+    }
+
+    /// Follows the light: what it is before a shot, and how long it has been dark in one.
+    private mutating func follow(dt: Float) {
+        guard let light else { return }
+        guard stage != .waiting, let before = lightBefore else {
+            let before = lightBefore ?? light
+            lightBefore = before + (light - before) * SongCues.share(dt, Self.lightSeconds)
+            dark = 0
+            return
+        }
+        dark = light < Self.darkShare * before ? dark + dt : max(dark - dt, 0)
     }
 
     /// Starts the glide out from where the share is, so it doesn't jump.

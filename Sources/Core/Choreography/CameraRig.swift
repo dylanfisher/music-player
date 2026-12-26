@@ -24,6 +24,8 @@ package struct CameraRig {
     private(set) var look = CameraLook()
     /// The spoken figure as it is looked at (ADR 0598).
     private var figureView = FigureView()
+    /// What a composition's place gives where it leaves the frame next to empty.
+    private(set) var placeEase = PlaceEase()
     /// How close to a hard edge the floor lets the eye stand (`CameraFloor.closer`), which the
     /// counted fog takes back.
     private var closeness = Glide()
@@ -107,6 +109,12 @@ package struct CameraRig {
         package var knot: SIMD3<Float>?
         package var lead: SIMD3<Float>?
         package var bound = FlockSpace.sphereRadius
+        /// Where the densest part was on the frame at the last count, right and up in frame halves,
+        /// nil with Camera Explore at 0; the share of the frame's cells lit; and the share of the flock
+        /// off the frame.
+        package var dense: SIMD2<Float>?
+        package var lit: Float = 1
+        package var offFrame: Float = 0
         /// How far someone speaks, 0 to 1, and the middle of the figure the flock made on the frame at
         /// the last count (`CameraFigure`).
         var talk: Float = 0
@@ -309,7 +317,12 @@ package struct CameraRig {
         var aim = body.aim * aimed
         if placed > 0 {
             let place = body.place.aim(aspect: min(inputs.aspect, Self.broadest), fill: placedFill)
-            aim += (place - aim) * placed
+            placeEase.step(
+                dense: inputs.wide > 0 ? nil : inputs.dense, lit: inputs.lit,
+                outside: inputs.offFrame, dt: inputs.dt)
+            aim += (place + placeEase.shift - aim) * placed
+        } else {
+            placeEase = PlaceEase()
         }
         // Nearer, a small body's place would have it half out of the frame.
         aim *= 1 - FarView.centered * inputs.far.near

@@ -27,6 +27,8 @@ final class WhiteCount: @unchecked Sendable {
     static let cellCopies = 8
     /// Every how many pixels a side one's luminance is summed, a multiple of `stride`.
     static let focusStride = 8
+    /// How many of the pixels counted there are for one whose luminance is summed.
+    static let focusEvery = (focusStride / stride) * (focusStride / stride)
     /// The counters: the values' slots, then the frame's cells, each's copies side by side.
     static var counters: Int { values * slots + FocusFigure.cells * cellCopies }
 
@@ -38,6 +40,7 @@ final class WhiteCount: @unchecked Sendable {
     private var lastWhite: Float?
     private var lastTrails: Float?
     private var lastBright: Float?
+    private var lastLight: Float?
     /// The last count's frame cells, and their figure, worked out when first asked for.
     private var cells = [UInt32](repeating: 0, count: FocusFigure.cells)
     private var cellsFresh = false
@@ -86,6 +89,8 @@ final class WhiteCount: @unchecked Sendable {
             let first = Self.values * Self.slots + index * Self.cellCopies
             cells[index] = (first..<first + Self.cellCopies).reduce(0) { $0 + counts[$1] }
         }
+        let sampled = Self.lightScale * Float(max(sums[0], 1)) / Float(Self.focusEvery)
+        lastLight = cells.reduce(0) { $0 + Float($1) } / sampled
         cellsFresh = true
         unseen = true
     }
@@ -124,6 +129,9 @@ final class WhiteCount: @unchecked Sendable {
         defer { lock.unlock() }
         return lastWhite
     }
+
+    /// The mean luminance of the last frame counted, 0 to 1, nil before the first.
+    var light: Float? { lock.withLock { lastLight } }
 
     /// The share of the last frame counted past `HighlightRoom.bright`, nil before the first.
     var bright: Float? { lock.withLock { lastBright } }

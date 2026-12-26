@@ -259,6 +259,8 @@ extension FlockRenderer {
         camera.wide = canvas.share
         (camera.knot, camera.lead) = (occupancyCount.knot, leadPartView.middle)
         camera.figure = occupancyCount.figure
+        (camera.dense, camera.lit) = (occupancyCount.dense, litShare ?? 1)
+        camera.offFrame = occupancyCount.offFrame ?? 0
         camera.bound = Self.sphereRadius * ambience.reach
         camera.eyeDistance = eyeDistance
         camera.aspect = Float(width) / Float(max(height, 1))
@@ -270,7 +272,9 @@ extension FlockRenderer {
             pose = pinned
         }
         self.pose = pose
-        director.saw(pose, reach: cameraFloor.reach, wide: canvas.share)
+        director.saw(
+            pose, reach: cameraFloor.reach, wide: canvas.share,
+            light: views.part == nil ? whiteCount.light : nil)
         // A cut moves the camera in one frame (ADR 0250); the scene's trails, drawn from the
         // last camera, start over.
         if pose.cut { (trailWeight, slowTrailsClear) = (0, true) }
