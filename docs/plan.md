@@ -3143,7 +3143,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
     4x's slice 1 goes with 4w's drops. The cursor orb and live keys are skipped for now, and the recorder, the bust, notes and
     stems wait until after landing. When all is done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
-    Added 2026-12-26 by the owner: 26 to 38, before 23. Their order, and how they meet, is after 38.
+    Added 2026-12-26 by the owner: 26 to 39, before 23. Their order, and how they meet, is after 39.
 23. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
     version bump, `main`. The owner pushes.
 24. **Deferred until after the performance passes** (item 21), specs at the end of this
@@ -3526,9 +3526,54 @@ every landing, then leftovers by how much picture they buy, and the landing last
       more of the length of 208 of 348 tracks, which can't be right.
     - **Judge on** the table for E, and a strip or a log each for A to C.
 
-**How 26 to 38 meet, and their order** (2026-12-26). None of them calls another. They meet in what the
+39. **A shape is something the flock takes up, not a place it is sent to** (the owner, 2026-12-26: "our goal
+    has shifted a bit to try to push the emergent behavior rather than predefined scenes"; on the three slices
+    below: "lets queue up those 3 items in the order you propose"). Not built.
+    - **What there is.**
+      - A section's change draws a new formation out of 22, never the one up or the last (`LookDirector.change`),
+        unless it returns to an earlier look. In a mingle noise and crowding say which look a particle is on, and
+        the share runs on a curve whose length and pauses are drawn as it starts (`MingleHold`). A boundary may
+        cut it short. Nothing else in the music or the flock moves it.
+      - A field form takes up to 85% of a particle's own steering, by its prominence (`shapeGiving`). In 87 of the
+        owner's snapshots with one wholly up, it leaves a median 41% at its heart, and 16% or less in the strongest tenth.
+        The sheets, lattice, rings and columns take none and pull everywhere instead. 4aa's A put two moods
+        under this and they couldn't be seen.
+      - Free looks aim for 18 to 32% of a track, and about 5 to 10% on the sharpest music (`FreeTime`, `SoftVisits`).
+        174 of 226 snapshots are in a shape (moments the owner chose, not a sample).
+      - What hits leave on a shape heals in seconds once the formation changes (`ShapeMemory.leftSeconds`).
+    - **A. A grip that can be lost.** Each particle has a grip on the form. A hit or a throw loosens it where it
+      lands, by its size. It comes back over bars, sooner among neighbors that hold. Where it is low the form pulls
+      less and gives the particle its own steering back, so the flock's forces and its temper (28 A) act there,
+      beside places that still hold an edge. The older formations' pull takes it too. 28 B's flocks leave where it is
+      low, and B below starts there. If 28 B needs it sooner, build it there, once.
+    - **B. A form that spreads.** Which form a particle is on is kept with it and taken from its neighbors, as a
+      pigment is (ADR 0588), in place of the curve, the pauses and the noise. The new form starts where the grip is
+      low or a hit lands. Hits and loud parts feed it, and in a quiet one it may stall or the old form may take
+      places back. A section offers a form and leans the flock to it, and doesn't say when it is done.
+    - **C. The director sets pressures, and a form is one of the things that may come.** A section's change moves
+      the grip, the flock's order, its spread and its temper first. A new form is offered by chance, leaned by how
+      far the music turned, so one form may last a track that keeps changing it. A section that returns brings its
+      pressures back. The kept looks and the style's relay lean which form is offered. The free looks' aims rise as
+      far as the free flock shows edges of its own, and the band goes if nothing needs it (prune as you go).
+    - **Look out for:**
+      - The shapes give most of the hard edges the owner asks for. Free looks chosen by the relay ended in "a
+        formless ball" (ADR 0454), and calm free forms were one round body (ADR 0614). No shape is deleted here.
+      - The grip goes in places, never all over: a hard track's form at half its prominence is a dim haze
+        (ADR 0359), and a shape must still read (rule 16). Hits keep their snap.
+      - A form handed on can take the whole body in 25 s, as one color did in ADR 0588's trial, or never finish. The
+        shader holds two shapes, so a third waits until one has died out.
+      - The spread, the pace and the light mix by the share, which B no longer sets. Counted on the GPU it arrives
+        late, so one seed might not repeat (rule 5). Settle that before building B.
+      - The steer pass is full (ADR 0505), and a change in it moves its rounding, so 0 is no longer the old
+        picture (ADR 0588). Work in a pass outside it, 28 A's if it can be shared.
+    - **Judge on** strips at 0 and at 1. A: eight bars of kicks on a torus and a lattice, on a hard and a medium
+      track: do pieces leave and come back, and does the shape read? B: one change on a medium and a calm track:
+      does it grow from places, and does a loud part move it? C: rule 18's check, 4 or 5 unlike tracks and one of
+      them three times.
+
+**How 26 to 39 meet, and their order** (2026-12-26). None of them calls another. They meet in what the
 particles and the grid hold: the loop's strength, the figures and each part's claim in the music;
-and the alarm, the temper, the light and the density in the flock. One may leave something there and another take it up. A break in a loop may
+and the alarm, the temper, the grip, the light and the density in the flock. One may leave something there and another take it up. A break in a loop may
 feed the predator, its alarm loosens tempers, loosened pieces may live on as flocks and carry light out, and in
 a calm part they may drift home. That is one course among many, and nobody should build it as one. If it shows on
 track after track, that is a fault. So each slice says what it writes there and what it reads, and is also looked
@@ -3539,10 +3584,12 @@ at once with the last one landed beside it at 1, since what they do together is 
    `LoopFinder`, so it starts when 32's work there has landed.
 3. 28 A and B, then 27 A again on those flocks, 27 B and C. They change the steer's passes, so they start once the performance branch
    in `AfterSteer` and the waves has landed. 26 C and D can be built beside them.
-4. 37 with 28 C, one temper for both, once 28 A shows and 36 says who claims what. Then 38 A to C.
-5. 30 and 29 B, which use 27's field and 28's tempers.
-6. 28 D with 33, then 31, then 27 D.
-7. 38 D and E last, when the rest has settled what is read.
+4. 39 A, then 39 B, then 39 C, each once the one before it shows. A and B change the same passes as 28 A and B, so they
+   start when those have landed.
+5. 37 with 28 C, one temper for both, once 28 A shows and 36 says who claims what. Then 38 A to C.
+6. 30 and 29 B, which use 27's field and 28's tempers.
+7. 28 D with 33, then 31, then 27 D.
+8. 38 D and E last, when the rest has settled what is read.
 
 Each slice has a lever, default 1, that at 0 is the old picture to the bit (rule 2). It gets the one smoke test,
 the lever at 0 and what it is judged on. The loop reading, 32's size, 35's hits and 36's claims have exact
