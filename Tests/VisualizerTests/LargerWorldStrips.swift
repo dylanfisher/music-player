@@ -71,6 +71,9 @@ struct LargerWorldStrips {
                     guard $0.largerWorld.flocks.weight > 0 else { return }
                     $0.largerWorld.flocks.open = open
                     $0.largerWorld.flocks.extra = open * SmallFlocks.mostExtra
+                    if let mingle = Self.value("MINGLE").flatMap(Float.init) {
+                        $0.largerWorld.flocks.mingle = mingle
+                    }
                 }
             }
             let target = try made.makeTarget(width: size[0], height: size[1])

@@ -3263,6 +3263,8 @@ particles). They go ahead of what is next, in this order:
    started intermingling a bit more [...] i don't like the fuzz of particles that stick around the dense
    ringed shape and make it look set apart from the background. at this scale, i'd like to see more
    particles escaping the dense shape and intereact with the background sometimes".
+   **Built, unjudged** (2026-12-25): the fuzz goes home or lifts off, and streams run between the body
+   and the flocks out there (ADR 0604, under Flocks of their own).
 5. **peakgabber "Untitled35", 3:28.2** (rings, calm 0.80; the two faint clouds right of the ball). "the two
    forms on the right that have what seems like their own particle simulations are intersting, they are
    shooting out their own particles in interesting ways. this makes me think of creating species or

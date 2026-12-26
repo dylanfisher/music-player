@@ -432,6 +432,7 @@ extension ReleaseShell {
     /// pass's: one more there is past what the compiler type-checks in time.
     static let withAfterSteer =
         source + BackgroundAnswerShaders.source + LargerWorldGrid.source + HitStrike.source
+        + FuzzHome.source
         + AfterSteer.source
 }
 
@@ -451,6 +452,7 @@ extension FlockRenderer {
     func encodeAfterSteer(
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, whole: FlockUniforms
     ) {
+        encodeFuzz(encoder, steering)
         var passes = passesAfterSteer(steering)
         if passes.contains(.flash) {
             Self.bind(whole, encoder)

@@ -45,6 +45,9 @@ package struct SmallFlocks {
         package var open: Float = 0
         /// How many more of the flock may be out for them, as a share of the flock.
         package var extra: Float = 0
+        /// How far the body and what is round it mingle, 0 to 1: by how small the body is on the
+        /// screen (ADR 0604).
+        package var mingle: Float = 0
         package var tempers: [Temper] = []
         package var answers: [Answer] = []
     }
@@ -56,6 +59,7 @@ package struct SmallFlocks {
     /// The sum of the track's, the look's and the part's leanings where none gathers and where all
     /// that can do.
     static let opens: ClosedRange<Float> = 0.36...0.72
+    static let farLeaning: Float = 0.15
     static let sizes: ClosedRange<Float> = 0.2...0.48
     static let spins: ClosedRange<Float> = 0.12...0.85
     static let paces: ClosedRange<Float> = 0.02...0.14
@@ -106,10 +110,11 @@ package struct SmallFlocks {
 
     /// Follows the director: a new seed draws the track's tempers and leaning, a new count of
     /// changes of look leans it again. `kickSize` is the kick starting now, 0 for none, and `bands`
-    /// how loud the bass and the line are; none of them throws on `calm` music.
+    /// how loud the bass and the line are; none of them throws on `calm` music. `smallness` is how
+    /// small the body is on the screen, where they are likelier.
     mutating func step(
         changes: Int, seed: UInt32, energy: Float, calm: Float, kickSize: Float,
-        bands: SIMD2<Float>, lever: Float, dt: Float
+        bands: SIMD2<Float>, smallness: Float = 0, lever: Float, dt: Float
     ) {
         let lever = min(max(lever, 0), 1)
         guard lever > 0 || frame.weight > 0 else {
@@ -130,6 +135,8 @@ package struct SmallFlocks {
         frame.weight = min(max(lever > 0 ? 1 : 0, frame.weight - step), frame.weight + step)
         let leaning =
             0.55 * likes + 0.45 * look + 0.15 * (min(max(energy, 0), 1) - 0.5)
+            + Self.farLeaning * smallness
+        frame.mingle = smallness * lever * frame.weight
         let open = lever * TrackCharacter.smooth(leaning, Self.opens)
         frame.open += SongCues.share(dt, Self.easeSeconds) * (open - frame.open)
         frame.extra = Self.mostExtra * frame.open * frame.weight
@@ -185,6 +192,7 @@ extension Director {
             kickSize: direction.kickWave,
             bands: SIMD2(
                 low / Float(Orbs.lowBands.count), line / Float(SmallFlocks.lineBands.count)),
+            smallness: farView.smallness,
             lever: base.float(.largerWorld) > 0 ? base.float(.smallFlocks) : 0, dt: dt)
         direction.largerWorld.flocks = largerWorld.flocks.frame
     }

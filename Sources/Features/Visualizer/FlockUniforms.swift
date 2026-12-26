@@ -299,7 +299,8 @@ struct FlockUniforms {
     /// plane; w: its spread, 0 to 1 (ADR 0430).
     var snareAxis = SIMD4<Float>.zero
     /// The flock's whole-body pulse: x the build's pull toward `lift` and y its turn about
-    /// the line of sight (ADR 0325, `BuildRise`), 0 for none; zw unused.
+    /// the line of sight (ADR 0325, `BuildRise`), 0 for none; z how far the body and what is
+    /// round it mingle (ADR 0604, `FuzzHome`), 0 for none; w unused.
     var pulse = SIMD4<Float>.zero
     /// The hat's sparkle (ADR 0326, `HatSparkle.uniform`): x the acceleration along a jolted
     /// particle's own way, y which share it jolts, z its light, w the speed it adds past the

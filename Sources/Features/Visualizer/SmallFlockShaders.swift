@@ -38,7 +38,9 @@ enum SmallFlockShaders {
     /// The share of what may be out that no flock calls, so there is loose dust between them.
     static let stray: Float = 0.22
     static let wisps: Float = 18
-    static let crowdDims: Float = 0.28
+    static let crowdDims: Float = 0.42
+    /// The share of the called that is on its way back to the body where the two mingle wholly.
+    static let returns: Float = 0.3
     /// How fast a full throw moves a particle, a second, and the share of a flock's it takes.
     static let thrown: Float = 21
     static let thrownShare: Float = 0.34
@@ -208,11 +210,14 @@ enum SmallFlockShaders {
         // Which flock holds particle `identity`, at `q`, most: `flocksMost` for none. A full one has
         // little hold on more, or the largest took them all and no other gathered. A called one
         // feels them all from afar, another only one it passes.
-        static uint flockFor(uint identity, float3 q, bool called, float turns,
-                             const device float4 *sums, float clock) {
+        // With `mingle` some of the called go back to the body for a while: `back`, along the stream
+        // of the one that would hold them.
+        static uint flockFor(uint identity, float3 q, bool called, float turns, float mingle,
+                             const device float4 *sums, float clock, thread bool &back) {
             // Its own likings, drawn anew every so often, each at its own time.
             uint lot = hash(identity * 31u + uint(clock / (16.0 + 22.0 * turns) + 5.0 * turns));
             if (called && random01(lot + 97u) < \(stray)) return flocksMost;
+            back = called && random01(lot + 131u) < \(returns) * mingle;
             uint found = flocksMost;
             float best = 0.05;
             for (uint s = 0; s < flocksMost; s++) {
@@ -256,7 +261,8 @@ enum SmallFlockShaders {
                            + axis * dot(axis, out) * (1.0 - turn.x));
             // Along the wisp, bent, thin at its ends.
             float3 own = spaceSpread(key + 20u);
-            float3 way = organicWave3(1.9 * out / b.at.w + float(wisp), clock) + 0.6 * along;
+            float3 way = organicWave3(1.9 * out / b.at.w + float(wisp), clock) + 0.5 * along
+                + 1.4 * spaceSpread(its + 30u);
             way /= max(length(way), 1e-3);
             float reaches = (0.35 + 0.6 * random01(its + 7u)) * (arm ? 1.6 : 1.0) * swell;
             float3 bent = organicWave3(1.5 * out / b.at.w + 2.6 * own.x * way, 2.0 * clock);
@@ -284,6 +290,43 @@ enum SmallFlockShaders {
                 struck = saturate(temper[0].x * near);
             }
             return smoothstep(0.0, 0.5, b.along.w) * a;
+        }
+
+        // Between the body and flock `s` what goes over, or `back`, runs as a stream: drawn in
+        // toward a slow bent line from one to the other, wide at its ends, each to a place of its own
+        // across it. What goes back slows as the body's own flow takes it.
+        static float3 streamPull(uint identity, float3 q, float3 v, float turns, uint s, bool back,
+                                 const device float4 *sums, constant FlockUniforms &u) {
+            SmallFlock b = flockOf(sums, flocksNow, s);
+            float whole = max(length(b.at.xyz), 1e-3);
+            float3 way = b.at.xyz / whole;
+            float along = dot(q, way) / whole;
+            float r = length(q);
+            float3 a = 0.0;
+            float inner = 0.7 * u.reach.x;
+            float on = smoothstep(0.1, 0.35, along) * smoothstep(1.05, 0.8, along)
+                * smoothstep(0.8 * inner, 1.3 * inner, r)
+                * smoothstep(0.9, 1.7, length(q - b.at.xyz) / max(b.at.w, 0.05));
+            float3 bend = organicWave3(1.4 * along * way + 3.1 * float(s), 0.06 * u.motion.w);
+            bend -= dot(bend, way) * way;
+            float arch = 4.0 * along * (1.0 - along);
+            float3 own = spaceSpread(hash(identity ^ 0x0604B1Eu));
+            own -= dot(own, way) * way;
+            // Folds of its own, so it frays and never thins to a line.
+            float3 folds = organicWave3(2.1 * q + 2.0 * own, 0.09 * u.motion.w);
+            float3 line = along * whole * way + 0.26 * whole * arch * bend
+                + (0.13 + 0.3 * (1.0 - arch)) * (own + 0.45 * (folds - dot(folds, way) * way));
+            float3 aside = line - q;
+            aside -= dot(aside, way) * way;
+            float off = length(aside);
+            float3 across = v - dot(v, way) * way;
+            a += on * 1.6 * ((0.25 + 0.3 * turns) * smoothstep(0.0, 0.25, off) * aside / max(off, 1e-3)
+                             - across);
+            if (back) {
+                float pace = (0.25 + 0.35 * turns) * smoothstep(inner * 0.6, inner * 1.2, r);
+                a += 1.6 * smoothstep(0.5 * inner, inner, r) * (-pace * q / max(r, 1e-3) - (v - across));
+            }
+            return u.pulse.z * a;
         }
 
         // The light of each of flock `s`'s particles: less the more of them lie on one another, whose

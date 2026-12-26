@@ -379,7 +379,7 @@ final class LargerWorldGrid {
             pushed += 0.6 * (1.0 - u.swimMusic.z) * shockPush(p, identity, shocks, hit);
             a += called ? 0.3 * pushed : pushed;
             \(flocks ? flockStep : "")
-            if (called\(flocks ? " && !held" : "")) {
+            if (called\(flocks ? " && !held && !back" : "")) {
                 float3 to = spacePlace(identity, world) - p;
                 float gap = length(to);
                 float pace = (0.22 + 0.3 * two) * (1.0 + saturate(gap - 0.5)) * (1.0 + u.roam[0].y);
@@ -457,8 +457,9 @@ final class LargerWorldGrid {
     /// One held keeps to its flock as a called one does to its mass, and turns home less soon.
     private static let flockHeld = """
         bool isOut = called;
-        uint flock = flockFor(identity, q, called, two, sums, u.motion.w);
-        bool held = flock < flocksMost;
+        bool back = false;
+        uint flock = flockFor(identity, q, called, two, u.pulse.z, sums, u.motion.w, back);
+        bool held = flock < flocksMost && !back;
         called = called || held;
         """
     private static let flockStep = """
@@ -467,6 +468,9 @@ final class LargerWorldGrid {
             float struck;
             a += flockPull(identity, q, v, two, flock, sums, world, gap, struck);
             glow += 0.8 * struck;
+        }
+        if (u.pulse.z > 0.0 && flock < flocksMost) {
+            a += streamPull(identity, q, v, two, flock, back, sums, u);
         }
         """
 
@@ -510,6 +514,7 @@ extension FlockRenderer {
         guard hasFlocks else { return }
         largerWorld.heard.hear(world.flocks, dt: uniforms.motion.x)
         uniforms.world.w = 1 + world.flocks.extra / LargerWorld.most
+        uniforms.pulse.z = world.flocks.mingle
     }
 
     /// Whether flocks of their own are let be out there (ADR 0603), and their kernels were built.

@@ -12,7 +12,7 @@ enum FlockOptionalKernel: String, CaseIterable {
     case flashField, flashParticles, swimParticles, fillSwimShapes
     case clearPacked, packFlock
     case carryFlock, strikeParticles, worldSettle, worldParticles
-    case settleFlocks, leadFlocks, flockedParticles
+    case settleFlocks, leadFlocks, flockedParticles, fuzzParticles
     case ringSpreadParticles, formVarietyParticles, outlineParticles, growParticles
     case splitParticles, cannonParticles, hardFormParticles, riftParticles
     case releaseShellParticles, lightFormations, holdLevel
@@ -40,7 +40,7 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .releaseShellParticles, .growParticles, .carryFlock, .strikeParticles: []
         case .pigmentVote, .pigmentCells, .pigmentTurn, .pigmentParticles: [.inheritedColor]
         case .worldSettle, .worldParticles: [.largerWorld]
-        case .settleFlocks, .leadFlocks, .flockedParticles: [.smallFlocks]
+        case .settleFlocks, .leadFlocks, .flockedParticles, .fuzzParticles: [.smallFlocks]
         case .splitParticles: [.cellSplit]
         case .holdLevel: [.selfHeld, .cellSplit]
         case .cannonParticles: [.cannon]

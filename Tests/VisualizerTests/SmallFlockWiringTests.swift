@@ -40,7 +40,8 @@ import simd
         }.sorted { $0.mass > $1.mass }
     }
 
-    private static func run(lever: Double, inParts: Bool) throws -> FlockRenderer {
+    private static func run(lever: Double, inParts: Bool, mingle: Float = 0) throws -> FlockRenderer
+    {
         let made = try HalfSteerTests.flock(count: 65536, inParts: inParts)
         made.tuning[.smallFlocks] = lever
         // A track and a look that lean to them.
@@ -48,6 +49,7 @@ import simd
             guard $0.largerWorld.flocks.weight > 0 else { return }
             $0.largerWorld.flocks.open = 1
             $0.largerWorld.flocks.extra = SmallFlocks.mostExtra
+            $0.largerWorld.flocks.mingle = mingle
         }
         made.follow(track: VisualizedTrack(title: "flocks", artist: nil, genre: nil), seed: 7)
         var shaping = AudioShaping()
@@ -80,10 +82,29 @@ import simd
         #expect(simd_distance(again[0].at, flocks[0].at) < 0.1)
     }
 
+    /// Mingling (ADR 0604) leaves less of the body sparse beside what is dense, and the flocks live on.
+    @Test func minglingSendsTheFuzzHome() throws {
+        func sparse(_ made: FlockRenderer) throws -> Int {
+            let settle = try #require(made.lastStep).steer.z
+            let edge = LargerWorldGrid.border * FlockSpace.gridHalfWidth
+            return try zip(made.readPositions(), made.readVelocities()).count { place, moving in
+                simd_length(SIMD3(place.x, place.y, place.z)) < edge
+                    && moving.w < 0.5 * FuzzHome.loose * settle
+            }
+        }
+        let apart = try Self.run(lever: 1, inParts: false)
+        let mingled = try Self.run(lever: 1, inParts: false, mingle: 1)
+        let counts = try (sparse(apart), sparse(mingled))
+        print("fuzz apart and mingled: \(counts), \(try Self.flocks(mingled))")
+        #expect(Double(counts.1) < 0.95 * Double(counts.0))
+        #expect(try !Self.flocks(mingled).isEmpty)
+    }
+
     /// At 0 the larger world's own kernel runs, and no particle past its share may leave.
     @Test func aLeverOf0RunsNone() throws {
         let made = try Self.run(lever: 0, inParts: false)
         #expect(try #require(made.lastStep).world.w == 0)
+        #expect(try #require(made.lastStep).pulse.z == 0)
         #expect(made.direction?.largerWorld.flocks == SmallFlocks.Frame())
     }
 }

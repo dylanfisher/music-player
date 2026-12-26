@@ -646,7 +646,7 @@ extension FlockRenderer {
         _ uniforms: inout FlockUniforms, _ direction: Direction?, dt: Float, up: SIMD3<Float>
     ) {
         let rise = BuildRise.uniform(rise: direction?.rise ?? 0)
-        uniforms.pulse = SIMD4(rise.x, rise.y, 0, 0)
+        uniforms.pulse = SIMD4(rise.x, rise.y, uniforms.pulse.z, 0)
         uniforms.hat = hatSparkle.uniform(dt: dt)
         // The body's edge, past the radius that holds `CameraFloor.reachShare` of its light.
         let edge = min((cameraFloor.reach ?? .infinity) * ReleaseShell.edge, uniforms.reach.x)
