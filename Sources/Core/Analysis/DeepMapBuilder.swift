@@ -160,6 +160,8 @@ enum DeepMapBuilder {
             tail: edge(frames, input, at: durationSeconds - edgeSeconds),
             drops: drops)
         deep.reverb = reverb.course
+        deep.loops = LoopFinder.loops(
+            beat, input, frameSeconds: frameSeconds, durationSeconds: durationSeconds)
         return deep
     }
 

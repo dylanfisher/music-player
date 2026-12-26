@@ -85,6 +85,8 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// How far one melodic line leads (`LeadLine`, ADR 0557), present where it does for whole
     /// phrases; nil where none does.
     package var lead: Course?
+    /// How strongly each bar repeats the ones before it (`LoopFinder`, ADR 0627); nil without bars.
+    package var loops: Loops?
 
     /// Every course the map has.
     private var courses: [Course] {
@@ -118,7 +120,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         case grain, grainConfidence, moments, loudnessRangeDB, arc, arcConfidence, peakSeconds
         case units, surprise, head, tail
         case drops, acid, hats, kick, snare, tomClap, breaks, mids, highs, reverb
-        case register, bassPitch, sweep, distortion, lead
+        case register, bassPitch, sweep, distortion, lead, loops
     }
 
     init(
@@ -201,6 +203,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         sweep = try container.decodeIfPresent(Course.self, forKey: .sweep)
         distortion = try container.decodeIfPresent(Course.self, forKey: .distortion)
         lead = try container.decodeIfPresent(Course.self, forKey: .lead)
+        loops = try container.decodeIfPresent(Loops.self, forKey: .loops)
         let unit: ClosedRange<Float> = 0...1
         guard chordChangesPerBar.isFinite, chordChangesPerBar >= 0,
             [
@@ -230,6 +233,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
             && pulses.allSatisfy { $0.endSeconds <= durationSeconds + 1 }
             && drops.allSatisfy { $0.seconds <= durationSeconds }
             && courses.allSatisfy { $0.fits(durationSeconds: durationSeconds) }
+            && loops?.fits(durationSeconds: durationSeconds) ?? true
             && bars.map { $0.firstDownbeat < min($0.beatsPerBar, $0.grid.count) } ?? true
     }
 }
