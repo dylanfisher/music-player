@@ -303,11 +303,17 @@ package struct CameraFloor: Equatable {
     /// put it at `look`: a flock seen from farther covers less of the frame, so each pixel holds
     /// more of its light, by the square of the distance. The light was set for a camera no
     /// nearer than the panel's nearest, so a nearer look counts as that.
+    /// It takes no more than `leastLight` leaves.
     package static func light(look: Float, floored: Float) -> Float {
         let set = max(look, Float(Tune.cameraDistance.range.lowerBound))
         guard floored > set else { return 1 }
-        return set * set / (floored * floored)
+        return max(set * set / (floored * floored), leastLight)
     }
+
+    /// The least of the light a camera held farther out than its look leaves. A look that near
+    /// has the eye inside the flock, whose light on a pixel falls by less than the square, and a
+    /// small body on black in a loud part was at a tenth of its light.
+    static let leastLight: Float = 0.3
 }
 
 /// A value that follows its aim with an eased start and end and never overshoots: a critically

@@ -56,7 +56,9 @@ At 0 the director's pinned hash holds.
 
 ## Consequences
 
-- A small body holds its particles on few pixels, so its light falls with its size.
+- A small body holds its particles on few pixels, so its light falls with its size, by the camera's
+  distance alone and never under 0.3 (`CameraFloor.light`). Until 2026-12-26 the showing dimmed it by
+  its fill too: Bios-Fear's drop stood at a tenth of its light for 35 s (1:35 to 2:05).
 - Every range above is a guess from stills on generated music.
 
 ## Amendment, 2026-12-26: the place gives where the frame is empty

@@ -168,6 +168,15 @@ import simd
         return applied
     }
 
+    /// A showing leaves the light to the camera, which dims a body it stands far from once, and
+    /// never to nothing.
+    @Test func aSmallBodyIsDimmedOnceAndNeverAway() {
+        let direction = Direction(base: TuningValues())
+        #expect(Self.applied(0, direction).light == direction.light)
+        #expect(CameraFloor.light(look: 1.5, floored: 3.1) == CameraFloor.leastLight)
+        #expect(CameraFloor.light(look: 1.5, floored: 1.8) < 0.7)
+    }
+
     /// On music that isn't calm a showing slows and quiets the flock, whose hits keep their
     /// pace, so its body has edges; calm music's motion is left as it is.
     @Test func aShowingGathersTheFlockOnMusicThatIsntCalm() {
