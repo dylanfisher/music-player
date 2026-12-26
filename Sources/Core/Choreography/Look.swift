@@ -219,6 +219,8 @@ package struct LookShape: Equatable {
     package var formed: Float {
         min(max(shapes.weights.sum() + sheets + lattice + rings + columns, 0), 1)
     }
+    /// How much of it is a free flock's, which no fold and no takeover holds either.
+    var free: Float { min(max(1 - formed - mirror - takeover, 0), 1) }
 
     package static func of(_ look: Look) -> LookShape {
         var shape = LookShape()

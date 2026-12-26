@@ -162,6 +162,8 @@ package struct Ikebana {
         var beat: Float
         /// The body's length and droop the music asks for (`GrowthCourse.target`).
         var growth = SIMD2<Float>(GrowthCourse.part.lowerBound, 0)
+        /// The body's own growth with no composition, whose field a showing goes on from.
+        var free = FreeGrowth.Frame()
     }
 
     private(set) var stage = Stage.idle
@@ -176,8 +178,8 @@ package struct Ikebana {
     private var random = SeededRandom(seed: 1)
     /// The growths' draws, in a stream of their own, the shown one, and its field's drift.
     private var growing = SeededRandom(seed: 1)
-    private var growth = BodyGrowth()
-    private var drift = SIMD3<Float>.zero
+    private(set) var growth = BodyGrowth()
+    private(set) var drift = SIMD3<Float>.zero
     private(set) var course = GrowthCourse()
     private var seed: UInt32?
     private var lever: Float = 0
@@ -270,6 +272,9 @@ package struct Ikebana {
             let room = moment.toDrop > 2 * seconds + clear + Self.leastHold
             if moment.outside > Self.outside, room, !moment.drops {
                 (stage, clock) = (.growing, 0)
+                if moment.free.share > 0 {
+                    (growth.place, drift) = (moment.free.growth.place, moment.free.drift)
+                }
             } else if clock >= Self.waitSeconds {
                 stage = .idle
             }
@@ -364,8 +369,15 @@ extension Director {
                 beat: clock.beatSeconds,
                 growth: GrowthCourse.target(
                     plan: plan, position: position, live: intensity.value,
-                    isBreakdown: cues.isBreakdown)),
+                    isBreakdown: cues.isBreakdown),
+                free: direction.body.free),
             lever: base.float(.ikebana), dt: dt)
+        // A free body lengthens and hangs with the music as a composition's does.
+        direction.body.free.growth.length *= ikebana.course.shown.x
+        direction.body.free.growth.droop = ikebana.course.shown.y
+        if ikebana.share > 0 {
+            shapes.body.free.adopt(ikebana.growth, drift: ikebana.drift)
+        }
         ikebana.apply(to: &direction, near: farView.frame.near)
         ambience.emptied = ikebana.share
         direction.ikebana = ikebana.share

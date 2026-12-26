@@ -279,5 +279,6 @@ struct IdleSleep {
         // spread is there to keep open, so each gives way by the depth.
         direction.orchestrated.densityDrag *= 1 - d
         direction.body.outline.amount *= 1 - d
+        direction.body.free.share *= 1 - d
     }
 }

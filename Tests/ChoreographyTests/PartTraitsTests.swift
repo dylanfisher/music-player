@@ -136,7 +136,7 @@ extension TuningValues {
     /// walls (ADR 0513), the hard view of the tunnel and its framing (ADR 0531), the composition
     /// (ADR 0523), the cannon with its framing (ADR 0511), the track's own colors (ADR 0567), the
     /// camera's rare moves (ADR 0583), a freeze and the streaks of a change of speed (ADR 0589)
-    /// and the colors the particles hand on (ADR 0588)
+    /// and the colors the particles hand on (ADR 0588), and a free body's growth (ADR 0614)
     /// left out while they are 0, so a run with them off spells what it did before they were
     /// added. The columns' pillars
     /// and the rings' hoops, deleted (ADR 0353, 0354), are spelled as before too: the names
@@ -177,6 +177,7 @@ extension TuningValues {
             .replacing(", detonation: no detonation,", with: ",")
             .replacing(", dropAct: no act,", with: ",")
             .replacing(", rare: level", with: "")
+            .replacing(", free: not grown", with: "")
             .replacing(
                 ", momentum: no spin, swellSound: no swell's sound, shapeMemory: no marks, slam: no slam, staged: nothing staged, cometAside: to no side, turnWait: 0.0,",
                 with: ","

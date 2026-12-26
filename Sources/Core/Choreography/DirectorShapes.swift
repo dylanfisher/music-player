@@ -93,6 +93,7 @@ extension Director {
         direction.accentPace = base.isOn(.softLimits) ? body.given : .zero
         (moment.clarity, moment.axis) = (base.float(.formClarity), looks.geometry.axis)
         (moment.still, moment.hardViews) = (cuts.still, base.float(.hardViews))
+        moment.free = looks.shape.free
         let driven = shapes.advance(moment, look: look)
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
             (driven.params, driven.music, driven.organic, driven.mix)
@@ -106,6 +107,7 @@ extension Director {
         direction.body = driven.body
         // Bound Outline is the outline's top; its 0 keeps the sphere (`BoundOutline`).
         direction.body.outline.amount *= base.float(.boundOutline)
+        direction.body.free.share *= base.float(.boundOutline) * spoken.left
         // Hard music's band turns the flock back on a sphere: drawn out along the tunnel, the
         // outline's own band, which holds a fast flock too, takes its place (ADR 0513).
         direction.body.band *= 1 - direction.body.outline.walls * base.float(.boundOutline)

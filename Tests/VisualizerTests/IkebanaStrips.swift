@@ -12,7 +12,8 @@ import Testing
 /// `course`, a build and a breakdown, the director on, a look held and every showing a composition, four
 /// seeds. Each `<formation>-<music>-<lever>.png` has a row a seed, at 14, 20 and 26 s.
 /// `VISUALIZER_IKEBANA_FORMS`, `_MUSIC`, `_LEVERS`, `_SEEDS`, `_SECONDS` and `_PARTICLES`
-/// narrow it, and `_TUNE`, as `slowBody=1`, sets the panel. Measures only.
+/// narrow it, and `_TUNE`, as `slowBody=1`, sets the panel. A song's map as `_MUSIC`, a path to a
+/// `.plist`, is played from `_FROM` seconds in. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_IKEBANA"] != nil),
     .serialized, .largeStack)
@@ -39,7 +40,8 @@ struct IkebanaStrips {
                             Formation(rawValue: form)!, music, seed: UInt32($0)!,
                             lever: Double(lever)!, particles: particles)
                     }
-                    let name = "\(form)-\(music)-\(lever).png"
+                    let played = URL(fileURLWithPath: music).deletingPathExtension()
+                    let name = "\(form)-\(played.lastPathComponent)-\(lever).png"
                     try Self.write(rows, to: out.appendingPathComponent(name))
                 }
             }
@@ -59,24 +61,34 @@ struct IkebanaStrips {
             let pair = held.split(separator: "=").map(String.init)
             tuning[Tune(rawValue: pair[0])!] = Double(pair[1])!
         }
+        let map =
+            try music.hasSuffix(".plist")
+            ? PropertyListDecoder().decode(
+                SongMap.self, from: Data(contentsOf: URL(fileURLWithPath: music))) : nil
+        let from = map == nil ? 0 : Double(list("FROM", "40")[0])!
         let render = try CorpusRender(
             particles: particles,
             track: music == "medium"
                 ? VisualizedTrack(title: "Medium", artist: "Test", genre: "House")
                 : OrganicStills.track(music == "hard" ? "hard" : "calm"),
-            seed: seed, map: nil, width: CannonStrips.width, height: CannonStrips.height,
+            seed: seed, map: map, width: CannonStrips.width, height: CannonStrips.height,
             tuning: tuning)
         let source: (Double) -> LiveFeatures =
             switch music {
             case "medium": { CellFoamTests.busy($0) }
             case "hard": { DirectorTests.hard($0) }
             case "course": { Self.course($0) }
-            default: { DirectorTests.ambient($0) }
+            default:
+                { seconds in
+                    map.map { LocalTimeStrips.music($0, from + seconds) }
+                        ?? DirectorTests.ambient(seconds)
+                }
             }
         var stills: [(CGImage, String)] = []
         _ = try render.run(
             features: (0...held.max()!).map { source(Double($0) / fps) }, framesPerSecond: fps,
-            draws: { held.contains($0) }, holds: { held.contains($0) },
+            position: map.map { _ in { from + Double($0) / fps } }, draws: { held.contains($0) },
+            holds: { held.contains($0) },
             onHeld: { frame, _ in
                 let made = render.renderer
                 let showing = made.director.ikebana

@@ -253,7 +253,7 @@ extension FlockRenderer {
         camera.floor = cameraFloor
         let shownBody = body.step(
             toward: direction?.body ?? .neutral, dt: dt,
-            facing: pose?.camera.facing ?? matrix_identity_float3x3)
+            facing: pose?.camera.facing ?? matrix_identity_float3x3, canvas: canvas.share > 0)
         camera.body = shownBody
         camera.punch = t.float(.cameraPunch) * kick * beat * (1 - canvas.share)
         camera.wide = canvas.share
@@ -525,7 +525,8 @@ extension FlockRenderer {
         Self.encodeStrands(&uniforms, direction)
         encodeWorldLane(&uniforms)
         BodyGrowthShaders.encode(
-            &uniforms, shownBody.place.widened(by: canvas, look.shape), up: pose.camera.up)
+            &uniforms, shownBody.place.over(shownBody.free).widened(by: canvas, look.shape),
+            up: pose.camera.up)
         // The mirror's fold would show one half's body on the other display.
         uniforms.fold.x *= 1 - canvas.share
         WideCanvasShaders.encode(&uniforms, canvas, axis: canvasAxis, up: pose.camera.up)

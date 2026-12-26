@@ -9,11 +9,13 @@ import simd
 
 /// Bound Outline (ADR 0462) reaches the pass after the steer: on calm music with the director
 /// on, the flock stretches along the outline's long axis, where with the lever at 0 the sphere
-/// holds it as round as its forms make it.
+/// holds it as round as its forms make it, and a free look's body grows (ADR 0614).
 @Suite(.serialized, .largeStack) struct BoundOutlineWiringTests {
     struct Run {
         var amount: Float
         var marker: Float
+        /// How far the last step's body gives up the bound for a growth of its own.
+        var grown: Float
         var axis: SIMD3<Float>
         /// Every particle's place from the flock's centre.
         var points: [SIMD3<Float>]
@@ -31,10 +33,11 @@ import simd
         }
     }
 
-    static func run(lever: Double) throws -> Run {
+    static func run(lever: Double, grows: Bool = false) throws -> Run {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 20_000)
         made.tuning[.director] = 1
         made.tuning[.boundOutline] = lever
+        if !grows { made.directing = { $0.body.free = FreeGrowth.Frame() } }
         // The scene is quiet, where the budget of answers holds the outline back (ADR 0482):
         // Answer Budget 0 measures the outline lever alone.
         made.tuning[.answerBudget] = 0
@@ -59,6 +62,7 @@ import simd
         let outline = made.body.shown.outline
         return Run(
             amount: outline.amount, marker: made.direction?.value(of: .boundOutline) ?? -1,
+            grown: try #require(made.lastStep).strands.3.w,
             axis: outline.axis, points: points.map { $0 - centre })
     }
 
@@ -118,6 +122,11 @@ import simd
         #expect(sphere.amount == 0 && sphere.marker == 0)
         #expect(outlined.amount > 0.5 && outlined.marker > 0.5, "\(outlined.amount)")
         #expect(stretched > 1.08 * round, "\(round) to \(stretched)")
-        #expect(outlined.points.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+        let grown = try Self.run(lever: 1, grows: true)
+        // The growth's pass runs on the free body alone, in place of the outline's.
+        #expect(grown.grown > 0.5 && outlined.grown == 0, "\(grown.grown)")
+        for run in [outlined, grown] {
+            #expect(run.points.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+        }
     }
 }

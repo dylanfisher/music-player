@@ -734,8 +734,9 @@ extension Tune {
         case .boundOutline:
             "How far the flock's edge leaves the sphere on calm music, stretched along a slowly "
                 + "turning axis and gently lobed, its band thinning a slow flock out too, so the "
-                + "form isn't shut in a bowl. Hard music and one showing in ten keep the sphere. "
-                + "0 keeps the old edge throughout."
+                + "form isn't shut in a bowl; a calm free look also grows long, flat, hollow or "
+                + "to one side, drawn anew each showing. Hard music keeps the sphere, and 0 keeps "
+                + "it throughout."
         case .focalShell:
             "How much the light gathers in a thin band through the flock's depth, the rest "
                 + "dimmed and the total kept, so one slice of a shape stands sharp. The director "

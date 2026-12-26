@@ -206,7 +206,10 @@ import Testing
         base[.lightDrain] = 0
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
-            for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {
+            // A free body's growth, which Bound Outline scales, came after (ADR 0614).
+            var direction = frame.element.direction
+            direction.body.free = FreeGrowth.Frame()
+            for byte in PartTraitsTests.text(of: direction).utf8 {
                 print = (print ^ UInt64(byte)) &* 0x100_0000_01b3
             }
         }

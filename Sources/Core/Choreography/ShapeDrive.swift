@@ -67,6 +67,8 @@ package struct ShapeDrive {
         var hardViews: Float = 0
         /// How far the camera rests on a hard track's quiet stretch (`CameraCuts.still`).
         var still: Float = 0
+        /// How far the look has no formation of its own (`LookShape.free`).
+        var free: Float = 0
         /// The formations' axis, which the tunnel's walls run along.
         var axis = SIMD3<Float>(0, 1, 0)
     }
@@ -277,7 +279,7 @@ package struct ShapeDrive {
             organic: framed,
             body: body.advance(
                 dt: dt, intensity: moment.intensity, calm: max(moment.calm, moment.bodyCalm),
-                swinging: moment.calm, walls: walls))
+                swinging: moment.calm, free: moment.free, walls: walls))
     }
 
     /// The variants each shape draws from: a helix's two or three strands, the knots of the

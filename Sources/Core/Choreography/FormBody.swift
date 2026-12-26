@@ -50,6 +50,8 @@ package struct FormBody {
         package var band: Float = 0
         /// The bound's outline (`BoundOutline`): the sphere with no showing.
         package var outline = BoundOutline.Frame.neutral
+        /// How the body grows out of round with no composition up (`FreeGrowth`).
+        package var free = FreeGrowth.Frame()
         /// How far apart the flock's parts are, 0 for one bound to 1 for its parts apart
         /// (`centers`), and how many parts, 2 to 3, eased, so the particles move between
         /// parts a few at a time.
@@ -85,9 +87,11 @@ package struct FormBody {
             self.shown = shown
         }
 
-        /// `facing` is the camera's right, up and back, for a composition's second mass.
+        /// `facing` is the camera's right, up and back, for a composition's second mass, and
+        /// `canvas` whether a wide canvas gives the body a growth of its own.
         package mutating func step(
-            toward target: Frame, dt: Float, facing: simd_float3x3 = matrix_identity_float3x3
+            toward target: Frame, dt: Float, facing: simd_float3x3 = matrix_identity_float3x3,
+            canvas: Bool = false
         ) -> Frame {
             let dt = max(dt, 0)
             // In steps no longer than a tenth of a second, so a long frame stays stable.
@@ -108,6 +112,7 @@ package struct FormBody {
             shown.swing += (target.swing - shown.swing) * SongCues.share(dt, 1 / Self.rate)
             shown.band += (target.band - shown.band) * showing
             shown.outline = BoundOutline.follow(shown.outline, toward: target.outline, by: showing)
+            shown.free = .follow(shown.free, toward: target.free, holds: canvas, by: showing)
             shown.held += (target.held - shown.held) * SongCues.share(dt, 1 / Self.rate)
             shown.place = Ikebana.Placement.follow(
                 shown.place, toward: target.place, by: SongCues.share(dt, 1 / Self.rate),
@@ -210,6 +215,7 @@ package struct FormBody {
     private var banding = SeededRandom(seed: 1)
     /// The outline's draws, in a stream of their own as well.
     private var outline = BoundOutline()
+    var free = FreeGrowth()
     private var split = Split()
     /// A showing's split: how far apart at most, how many parts, the period its parts drift
     /// apart and merge again over, its plane, and the seconds since it began.
@@ -242,6 +248,7 @@ package struct FormBody {
         splitting = SeededRandom(seed: seed ^ 0x0276_5B17)
         banding = SeededRandom(seed: seed ^ 0x0346_BA4D)
         outline.reseed(seed)
+        free.reseed(seed)
         let span = Self.periods.upperBound - Self.periods.lowerBound
         period = SIMD2(
             Self.periods.lowerBound + span * random.next(),
@@ -261,6 +268,7 @@ package struct FormBody {
         drawn.hardness = 1 - drawn.softness
         drawn.band = banding.next() < Self.wallShare ? 0 : 1
         outline.draw()
+        free.draw()
         let whole = splitting.next() < Self.wholeShare
         let parts: Float = splitting.next() < 0.5 ? 2 : 3
         let span = Self.splitPeriods.upperBound - Self.splitPeriods.lowerBound
@@ -308,14 +316,16 @@ package struct FormBody {
     /// `intensity` on music `calm`, and returns the frame. Under Slow Body `calm` is the
     /// body's, and `swinging` the music's own, which the push reads.
     /// While the tunnel's `walls` show, the flock stays one body, whose bound the outline draws
-    /// out along them (ADR 0513).
+    /// out along them (ADR 0513). `free` is how far the look has no formation of its own.
     package mutating func advance(dt: Float, intensity: Float = 0.5, calm: Float = 0) -> Frame {
         advance(
-            dt: dt, intensity: intensity, calm: calm, swinging: calm, walls: BoundOutline.Walls())
+            dt: dt, intensity: intensity, calm: calm, swinging: calm, free: 1,
+            walls: BoundOutline.Walls())
     }
 
     mutating func advance(
-        dt: Float, intensity: Float, calm: Float, swinging: Float, walls: BoundOutline.Walls
+        dt: Float, intensity: Float, calm: Float, swinging: Float, free: Float,
+        walls: BoundOutline.Walls
     ) -> Frame {
         let dt = max(dt, 0)
         seconds += dt
@@ -329,6 +339,7 @@ package struct FormBody {
         shown.hardness += (drawn.hardness - shown.hardness) * showing
         shown.band += (drawn.band - shown.band) * showing
         shown.outline = outline.advance(dt: dt, calm: calm, band: drawn.band, walls: walls)
+        shown.free = self.free.advance(dt: dt, calm: calm, free: free)
         split.seconds += dt
         var parts = parts(at: split.seconds)
         parts.apart *= 1 - walls.share
