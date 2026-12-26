@@ -103,6 +103,13 @@ done
 out=$(PATH=$scratch/bin:$PATH ./scripts/test --filter '^ChoreographyTests\.LoudLight' 2>&1) ||
   fail "a filter of a target with no GPU was refused: $out"
 grep -q "swift ran" <<<"$out" || fail "a filter of a target with no GPU ran nothing: $out"
+# A copy on another Mac, with no .git: a filter of a suite alone runs, for scripts/remote has the lock.
+mkdir -p "$scratch/copy/Tests/VisualizerTests"
+cp -R scripts "$scratch/copy/"
+printf '#!/bin/bash\nexec /usr/sbin/sysctl "$@"\n' >"$scratch/bin/sysctl"
+out=$(cd "$scratch/copy" && PATH=$scratch/bin:$PATH ./scripts/test --filter HalfSteer 2>&1) ||
+  fail "a filter of a suite alone failed in a copy with no .git: $out"
+grep -q "swift ran" <<<"$out" || fail "a filter of a suite alone ran nothing in a copy: $out"
 
 # Each test's time from a stand-in log: a plain test, a parameterized one, a failure with issues,
 # and neither the skipped test nor the run's summary.
