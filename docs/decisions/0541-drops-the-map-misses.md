@@ -1,7 +1,7 @@
 # 0541. Drops found in the map's intensity
 
 - **Date:** 2026-12-23
-- **Status:** accepted, unseen live
+- **Status:** accepted; how intense the music is sizes them too, [ADR 0593](0593-what-the-music-has-little-else-of-leads.md)
 
 ## Context
 

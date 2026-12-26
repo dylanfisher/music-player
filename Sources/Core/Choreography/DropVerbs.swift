@@ -40,6 +40,8 @@ struct DropVerbs {
         var calm: Float = 0
         /// How gentle the track is (`SlowChange.gentle`).
         var gentle: Float = 0
+        /// How well the music's drums suit a chain (`DetonationCue.fits`).
+        var drums: Float = 1
         /// The verbs that can't run now.
         var closed: Set<Verb> = []
     }
@@ -81,7 +83,8 @@ struct DropVerbs {
         case .shatter: return 0.9 * size * apart
         case .squeeze: return (0.3 + 0.4 * size) * apart
         case .cut: return (0.35 + 0.65 * min(moment.body, 1)) * apart
-        case .chain: return 0.8 * size * apart
+        case .chain:
+            return 0.8 * size * apart * TrackCharacter.smooth(moment.drums, DetonationCue.suited)
         case .recolor: return 0.6
         case .strobe: return size >= strobeSize ? 0.3 * (1 - moment.calm) * apart : 0
         }
@@ -185,7 +188,7 @@ extension Director {
             drop,
             DropVerbs.Moment(
                 size: drop.size, isHeld: drop.isHeld, side: dropMoves.turns.side, body: body,
-                calm: shown.calm, gentle: gentle, closed: closed),
+                calm: shown.calm, gentle: mildness(drop), drums: detonationCue.fits, closed: closed),
             seed: trackSeed)
         // Below 1 the lever leaves that share of drops their act.
         guard verb != .act, random.next() < lever else { return false }

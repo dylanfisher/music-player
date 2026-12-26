@@ -65,14 +65,19 @@ struct BigHits {
         return mixes.isEmpty ? 0 : IntensityMix.absolute(mixes[mixes.count * 9 / 10])
     }
 
+    /// How hard or how drummed music is in itself, whichever is more, however loud or calm.
+    static func driven(hardness: Float, drums: Float) -> Float {
+        max(
+            TrackCharacter.smooth(hardness, Self.hards),
+            TrackCharacter.smooth(drums, Self.drummed))
+    }
+
     /// Reads the music's power: how `loud` it is, by the map or the live reading, how hard or
     /// drummed, `drums` their usual strength where the map's layers say, and how calm.
     mutating func read(loud: Float, hardness: Float, drums: Float, calm: Float) {
         power =
             loud
-            * max(
-                TrackCharacter.smooth(hardness, Self.hards),
-                TrackCharacter.smooth(drums, Self.drummed))
+            * Self.driven(hardness: hardness, drums: drums)
             * (1 - TrackCharacter.smooth(calm, Self.calms))
     }
 

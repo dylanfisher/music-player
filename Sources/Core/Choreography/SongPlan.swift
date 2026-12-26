@@ -41,6 +41,8 @@ package struct SongPlan {
         var from: Double? = nil
         /// How much the music round a found swell swells, 0 to 1 (`FoundDrops.swelling`).
         var swelling: Float = 0
+        /// How intense it is in itself, 0 to 1 (`DropStature`).
+        var stature: Float = 1
         /// Whether it waits for its cycle's turn (`TurnHold`), so it is answered small.
         var isHeld = false
 

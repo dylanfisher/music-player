@@ -34,12 +34,14 @@ struct DetonationCue {
     static let endChance: Float = 0.6
     static let rollBars: Double = 1
     static let rests: ClosedRange<Float> = 3...16
-    /// How far a build and an intro suit a chain, against any other part, and the softest music
-    /// against the hardest.
+    /// How far a build and an intro suit a chain, against any other part; the track's hardness and
+    /// the drums' strength in the part from which it suits one at all, and at which as well as it
+    /// may; and how well a part must for its drums to heat the flock as they are (ADR 0593).
     static let suitsBuild: Float = 0.35
     static let suitsIntro: Float = 0.7
-    static let suitsSoft: Float = 0.55
-    static let hardness: ClosedRange<Float> = 0.2...0.6
+    static let hardness: ClosedRange<Float> = 0.1...0.5
+    static let drums: ClosedRange<Float> = 0.1...0.35
+    static let suited: ClosedRange<Float> = 0...0.2
     static let salt: UInt32 = 0x0540_C0E5
 
     /// What a step reads of the music.
@@ -81,18 +83,22 @@ struct DetonationCue {
     /// The loudest level a drum has been heard at, forgotten slowly.
     private var loudest: Float = 0
     private var rest: Float = 0
+    /// How well the part suited a chain at the last step.
+    private(set) var fits: Float = 0
     private var random = SeededRandom(seed: 1)
     private var seed: UInt32?
     private var end: Double?
     /// The seconds from the running chain's start to it.
     private var length: Double = 0
 
-    /// How well a part of `kind`, nil for none known, of a track this hard suits a chain.
-    static func fits(_ kind: SongSection.Kind?, hardness: Float) -> Float {
+    /// How well a part of `kind`, nil for none known, of a track this hard suits a chain, with
+    /// drums as strong as `drums`, nil where no map tells. None does on a soft track or with no
+    /// drums of its own, whether a drop's verb or the drums heard would start the chain: the
+    /// tracker hears some toms or claps in a piano's notes.
+    static func fits(_ kind: SongSection.Kind?, hardness: Float, drums: Float? = nil) -> Float {
         let part: Float = kind == .build ? suitsBuild : kind == .intro ? suitsIntro : 1
-        return part
-            * (suitsSoft
-                + (1 - suitsSoft) * TrackCharacter.smooth(hardness, Self.hardness))
+        return part * TrackCharacter.smooth(hardness, Self.hardness)
+            * (drums.map { TrackCharacter.smooth($0, Self.drums) } ?? 1)
     }
 
     /// The end of the stretch at `position` that is a chain's: a whole fill, a roll's last bar.
@@ -114,6 +120,7 @@ struct DetonationCue {
             self = Self()
             (seed, random) = (moment.seed, SeededRandom(seed: moment.seed ^ Self.salt))
         }
+        fits = moment.fits
         guard dt > 0, moment.lever > 0 else { return call }
         rest = max(rest - dt, 0)
         loudest = max(loudest - Self.forgets * dt, 0)
@@ -124,7 +131,7 @@ struct DetonationCue {
             loudest = max(loudest, moment.level, moment.loudest)
             call.hit =
                 (0.35 + 0.65 * size) * force(moment.level) * (0.35 + 0.65 * moment.fits)
-            heat += Self.heats * call.hit
+            heat += Self.heats * call.hit * TrackCharacter.smooth(moment.fits, Self.suited)
             sinceHit = 0
         }
         if isRunning {
@@ -230,7 +237,11 @@ extension Director {
             DetonationCue.Moment(
                 drums: features.isTapped ? features.drums : .none, level: features.level,
                 loudest: plan?.loudest ?? 0,
-                fits: DetonationCue.fits(kind, hardness: character.traits.hardness),
+                fits: DetonationCue.fits(
+                    kind, hardness: character.traits.hardness,
+                    drums: position.flatMap { at in
+                        plan?.map.layers?.drums?.strength(at: at)
+                    }),
                 moments: plan?.map.deep?.moments ?? [], position: position,
                 isBreakbeat: feel?.rhythm == .breakbeat, free: free, beat: beat,
                 seed: trackSeed, lever: lever),

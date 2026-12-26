@@ -24,6 +24,8 @@ import Testing
             .replacingOccurrences(of: ", isHeld: false", with: "")
             // Nor a return for the camera's memory (ADR 0583).
             .replacingOccurrences(of: ", returns: [:]", with: "")
+            // Nor how intense a drop is in itself, which it is whole until it fires (ADR 0593).
+            .replacingOccurrences(of: ", stature: 1.0", with: "")
     }
 
     /// A map with a drop and no deep map, and one with sure bars and the drums' courses. The

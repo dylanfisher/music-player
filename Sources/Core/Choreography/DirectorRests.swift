@@ -18,7 +18,7 @@ extension Director {
         if planned.sought { restWait = nil }
         if let fired = planned.fired {
             guard fired.restTimed else {
-                guard isIdle else { return fired }
+                guard isIdle else { return sized(fired, at: position) }
                 noteScore(SongPlan.describe(fired, .skipped)!)
                 return nil
             }
@@ -31,7 +31,7 @@ extension Director {
         let late = position.map { $0 >= waiting.seconds + plan.seconds(ofBeats: 1) } == true
         guard heard || late else { return nil }
         restWait = nil
-        return waiting
+        return sized(waiting, at: position)
     }
 
     /// Writes what became of the plan's events to the log (ADR 0312).

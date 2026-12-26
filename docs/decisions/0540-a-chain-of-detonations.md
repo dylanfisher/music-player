@@ -1,7 +1,8 @@
 # 0540. Dense pockets of the flock go off in a chain
 
 - **Date:** 2026-12-23
-- **Status:** accepted; amended twice the same day, after the owner saw it live
+- **Status:** accepted; amended twice the same day, after the owner saw it live; what music a chain
+  suits is now [0593](0593-what-the-music-has-little-else-of-leads.md)'s
 
 ## Context
 

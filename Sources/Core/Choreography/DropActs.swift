@@ -440,9 +440,9 @@ extension Director {
                 stands: base.float(.cameraCuts) <= 0,
                 steady: base.float(.lookBlend) > 0
                     ? max(
-                        SlowChange.steadies.gentle * gentle,
+                        SlowChange.steadies.gentle * mildness(drop),
                         keeps ? 0 : SlowChange.steadies.changing) : 0,
-                gentle: base.float(.lookBlend) > 0 ? gentle : 0,
+                gentle: base.float(.lookBlend) > 0 ? mildness(drop) : 0,
                 turnCeiling: base.float(.cameraTurnCeiling), beat: beat),
             at: clock.beats, seed: seed, keeps: keeps, random: &random)
         // The burst's shock would throw apart what a pull draws together.

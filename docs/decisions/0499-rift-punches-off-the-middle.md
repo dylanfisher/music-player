@@ -1,7 +1,7 @@
 # 0499. Rift punches off the middle
 
 - **Date:** 2026-12-21
-- **Status:** accepted
+- **Status:** accepted; a piano alone moves its notes' own places instead, [ADR 0593](0593-what-the-music-has-little-else-of-leads.md)
 
 ## Context
 
