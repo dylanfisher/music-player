@@ -15,6 +15,8 @@ import simd
     ) {
         let made = try HalfSteerTests.flock(count: 65536, inParts: inParts)
         made.tuning[.escapeStrands] = 0
+        // What the flocks out there hold keeps to them (ADR 0603).
+        made.tuning[.smallFlocks] = 0
         made.follow(track: VisualizedTrack(title: "world", artist: nil, genre: nil), seed: 11)
         var frame = 0
         made.directing = { direction in

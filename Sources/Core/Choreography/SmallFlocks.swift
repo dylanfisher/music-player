@@ -115,7 +115,7 @@ package struct SmallFlocks {
     /// how loud the bass and the line are; none of them throws on `calm` music. `smallness` is how
     /// small the body is on the screen, where they are likelier.
     mutating func step(
-        changes: Int, seed: UInt32, energy: Float, calm: Float, intensity: Float = 1,
+        changes: Int, seed: UInt32, energy: Float, calm: Float, intensity: Float,
         kickSize: Float,
         bands: SIMD2<Float>, smallness: Float = 0, lever: Float, dt: Float
     ) {

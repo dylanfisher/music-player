@@ -25,7 +25,8 @@ answered by what is outside it (`BackgroundAnswers`):
 - the outside flashes, no oftener than a drop's strobe (`DropVerbs`), the body as lit as before;
 - some of the outside bursts outward and is drawn back before the next kick, by forces alone, in the
   strikes between the turns too (ADR 0591);
-- its streaks reach back to where each particle was at the kick, and fade and draw in by the next.
+- its streaks reach back to where each particle was at the kick, and are gone 0.8 beats after it. Lasting
+  to the next, with 80% of what may be outside let out and not 55%, they filled the dark round the body.
 
 How likely each is drifts over bars, each at its own rates, and each kick draws against that. So they
 mix, and 15 to 35% of the kicks get none of them.

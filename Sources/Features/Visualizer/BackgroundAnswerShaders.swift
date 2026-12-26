@@ -11,6 +11,8 @@ enum BackgroundAnswerShaders {
     /// The density of the outer cells, in the unit of `LargerWorldGrid.evenOver`, half of whose light
     /// a mass's streaks give up.
     static let thick: Float = 1.5
+    /// What a burst keeps of its push on those the flocks out there hold.
+    static let heldShare: Float = 0.12
 
     /// Puts `world`'s answers in the uniforms: `roam`'s first x the push, y the draw back, z the kick's
     /// number and w how many times their own light those outside have, 0 for no answer; the second
@@ -40,7 +42,9 @@ enum BackgroundAnswerShaders {
         }
         // The push outward of a kick that leads the music on particle `identity` at `p`: on some of
         // those outside, more of them on some sides, each at its own strength and somewhat its own
-        // way, so no shell goes out.
+        // way, so no shell goes out. Those called out are the flocks' (ADR 0603), which have throws
+        // of their own: the likelier flocks are, the less it does to them, here and in the strike
+        // between the turns, or no flock stays whole.
         static float3 roamBurst(float3 p, uint identity, constant FlockUniforms &u) {
             if (u.roam[0].x == 0.0) return 0.0;
             float3 q = canvasIn(p, u);
@@ -51,7 +55,9 @@ enum BackgroundAnswerShaders {
             float side = smoothstep(-0.5, 0.5, uneven.x);
             if (random01(key) > 0.15 + 0.75 * side) return 0.0;
             float own = random01(key + 1u);
-            return u.roam[0].x * (0.2 + 1.3 * own * own) * (0.4 + 0.6 * side)
+            float left = worldCalled(identity, u)
+                ? mix(1.0, \(heldShare), smoothstep(1.0, 1.5, u.world.w)) : 1.0;
+            return left * u.roam[0].x * (0.2 + 1.3 * own * own) * (0.4 + 0.6 * side)
                 * smoothstep(0.6, 1.0, r) * normalize(way + 0.8 * uneven);
         }
         // What those outside at `q` do for the part of the music they follow: they turn, one stream

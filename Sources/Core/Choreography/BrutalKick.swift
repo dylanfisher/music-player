@@ -219,9 +219,9 @@ package struct BackgroundAnswers {
         frame.back =
             Self.back * burst * TrackCharacter.smooth(beats, 0.2...0.5) * fall(1.2...2)
         let trails = sizes[Answer.trails.rawValue]
-        // They draw in as they fade, or the next kick would switch them off.
-        frame.trail = trails > 0 ? min(age, Self.trailSeconds) * fall(0.5...1.05) : 0
-        frame.trailLight = Self.trailLight * trails * fall(0.35...1.1)
+        // Gone well before the next kick, so the dark round the body comes back between them.
+        frame.trail = trails > 0 ? min(age, Self.trailSeconds) * fall(0.3...0.8) : 0
+        frame.trailLight = Self.trailLight * trails * fall(0.15...0.7)
         if beats > 2.5 {
             (age, frame) = (.infinity, Frame())
             sizes = sizes.map { _ in 0 }
@@ -230,6 +230,10 @@ package struct BackgroundAnswers {
 }
 
 extension Director {
+    /// The share of what may be outside that a kick leading wholly lets out: more fills the dark
+    /// round the body.
+    static let opened: Float = 0.55
+
     /// Hears how far the kick leads the music now, and gives the body's own punch its weight.
     mutating func hearBrutalKick(
         _ direction: inout Direction, heard: Bool, features: LiveFeatures, lever: Float,
@@ -263,8 +267,8 @@ extension Director {
         guard direction.largerWorld.weight > 0, brutal.lead > 0 else { return }
         direction.largerWorld.answers = brutal.answers.frame
         direction.largerWorld.answers.lead = brutal.lead
-        direction.largerWorld.share = max(direction.largerWorld.share, 0.8 * brutal.lead)
+        direction.largerWorld.share = max(direction.largerWorld.share, Self.opened * brutal.lead)
         direction.largerWorld.space.share = max(
-            direction.largerWorld.space.share, 0.8 * brutal.lead)
+            direction.largerWorld.space.share, Self.opened * brutal.lead)
     }
 }
