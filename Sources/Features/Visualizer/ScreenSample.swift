@@ -42,17 +42,19 @@ final class ScreenSample: @unchecked Sendable {
         }
     }
 
-    /// Reads the sample the GPU finished; one that `failed` changes nothing.
+    /// Reads the sample the GPU finished; one that `failed` changes nothing. The color is picked
+    /// outside the lock, which each frame takes: it is 2 ms of work in a debug build. Nothing
+    /// writes `buffer` or `screen` meanwhile, since `pending` is still set.
     func finish(failed: Bool) {
-        lock.withLock {
-            pending = false
-            guard !failed else { return }
+        var next = lock.withLock { screen }
+        if !failed {
             let count = Self.columns * Self.rows
             let points = buffer.contents().bindMemory(to: SIMD4<Float>.self, capacity: count)
-            screen.take(
+            next.take(
                 UnsafeBufferPointer(start: points, count: count).lazy
                     .map { SIMD3($0.x, $0.y, $0.z) }, columns: Self.columns)
         }
+        lock.withLock { (pending, screen) = (false, next) }
     }
 
     /// The color, nil before the first sample.
