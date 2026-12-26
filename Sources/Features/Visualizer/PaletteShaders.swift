@@ -1,11 +1,20 @@
 /// The particles' palettes in the shaders (ADR 0248), and the track's scheme over them (ADR 0567).
 enum PaletteShaders {
+    /// The light of a packed particle in tracer fire, as a share of its hue, so a dense body is
+    /// seen while none of it is fast enough to be hot.
+    static let packedFire: Float = 0.8
+
     /// After `hueColor`.
     static let source = """
+        // Tracer fire's light on a particle this crowded, 0 on a loose one.
+        static float packedFire(float crowd) {
+            return \(packedFire) * smoothstep(0.0, 0.6, crowd);
+        }
+
         // A particle's color in palette `index` (`Palette`'s order past the director): the
         // orbs' hues; black and white with a few in one saturated hue; tracer fire, dark with
-        // the fast hot; two hues by crowding; embers by speed; a hue by the way it heads; mono
-        // with the melody's hue.
+        // the packed glowing and the fast hot; two hues by crowding; embers by speed; a hue by the
+        // way it heads; mono with the melody's hue.
         // `rate` is its speed over the top speed, unclamped, since the soft limits and the
         // hits let most of the flock past the top.
         static float3 ownColor(uint index, float3 orbHue, float rate, float crowd,
@@ -17,9 +26,10 @@ enum PaletteShaders {
                 // The few in the hue bright enough to show as streaks against the gray.
                 return accent < u.stir.y ? hueColor(hue, 1.0) * 12.0 : float3(0.4);
             case 2: {
-                // Dark, and only the fastest hot.
+                // Dark where loose, its own hue where packed, and only the fastest hot.
                 float hot = smoothstep(1.5, 2.1, rate + u.reach.w * accent);
-                return mix(float3(0.03), hueColor(hue, 1.0) * 2.0, hot * hot);
+                float3 body = float3(0.03) + packedFire(crowd) * hueColor(hue, 1.0);
+                return mix(body, hueColor(hue, 1.0) * 2.0, hot * hot);
             }
             case 3:
                 return mix(hueColor(hue, saturation), hueColor(hue + 0.5, saturation),
@@ -81,7 +91,8 @@ enum PaletteShaders {
                 return accent < u.stir.y ? rare * 12.0 : float3(0.4);
             case 2: {
                 float hot = smoothstep(1.5, 2.1, rate + u.reach.w * accent);
-                return mix(0.08 * u.scheme[3].rgb, mix(dominant, rare, isRare) * 2.0, hot * hot);
+                float3 body = 0.08 * u.scheme[3].rgb + packedFire(crowd) * dominant;
+                return mix(body, mix(dominant, rare, isRare) * 2.0, hot * hot);
             }
             case 3:
                 return mix(schemeRun(smoothstep(0.2, 1.0, crowd), u), rare, isRare);

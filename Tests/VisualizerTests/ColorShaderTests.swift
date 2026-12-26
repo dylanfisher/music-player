@@ -222,6 +222,25 @@ import simd
         #expect(colored.light < plain.light * 1.01, "\(colored.light) against \(plain.light)")
     }
 
+    /// Tracer fire shows a packed body none of which is fast enough to be hot, and leaves the loose
+    /// particles dark.
+    @Test func tracerFireLightsThePackedParticles() throws {
+        let renderer = try Self.renderer(frames: 60) {
+            $0.tuning[.palette] = Double(Palette.allCases.firstIndex(of: .tracer)!)
+            $0.tuning[.heat] = 0
+        }
+        let settle = try #require(renderer.lastStep).steer.z
+        var (packed, loose): ([Float], [Float]) = ([], [])
+        for (light, velocity) in zip(try renderer.readLights(), try renderer.readVelocities()) {
+            let crowd = velocity.w / settle - 1
+            if crowd > 0.6 { packed.append(Self.rgb(light).max()) }
+            if crowd < 0 { loose.append(Self.rgb(light).max()) }
+        }
+        #expect(packed.count > 500 && loose.count > 500, "\(packed.count), \(loose.count)")
+        func usual(_ lights: [Float]) -> Float { lights.sorted()[lights.count / 2] }
+        #expect(usual(packed) > 4 * usual(loose), "\(usual(packed)), \(usual(loose))")
+    }
+
     /// A layer's accent keeps the palette's brightness: on the dark tracer palette no accented
     /// particle is brighter than it was.
     @Test func theLayersAccentsKeepTheirPalettesBrightness() throws {

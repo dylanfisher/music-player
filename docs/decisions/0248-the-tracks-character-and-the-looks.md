@@ -366,7 +366,9 @@ a change of track fades them within 0.3 s, and a share of the run draws dark.
 **Tracers.** In the mono and tracer palettes a saturated particle's streak is drawn up to
 Tracer Length times longer, by its own number; the mono accents' share is multiplied by 0.4
 to 2.3, and the tracer palette's heat reaches particles up to 0.6 slower by their own number,
-both wandering.
+both wandering. Since 2026-12-26 the tracer palette's packed particles glow in its hue and only
+the loose are dark: a form that holds its particles slow has none fast enough to be hot, and a
+play that opened on one stayed nearly black, 0.0005 to 0.004 of mean light for a minute.
 
 **A calm look keeps changing.** A calm track's look holds at most Calm Look's Longest Hold
 (75 s, wandering from 53 to 106), then one axis changes, the formation one time in three,
