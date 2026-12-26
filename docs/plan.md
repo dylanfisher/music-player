@@ -3185,6 +3185,14 @@ particles). They go ahead of what is next, in this order:
     only the start of the rise, so the same snare scored 0.01 to 1 by chance. It now takes the highest rise
     while it waits for the ring: those at 7.8, 9.5 and 11.2 s go from 0.18, 0.01 and 0.28 to 1.
     `analysisRevision` is 18, so each track is mapped again when next played.
+  - **Aphex Twin "Windowlicker", 2:14.2** (columns out of cells, a drop's section, intensity 0.91, build
+    9872a2dff). "the flashing to black the main pixels isn't working well here. i could see a similar technique
+    being used for some really hard sharp techno, but even then i'd rather it look more organic - like you
+    de-energize the cells very quickly and it radiates to close cells, liek the chain lighting does. right now
+    the turning off of the light on the dense areas looks too different than other effects, and not matching the
+    goal of our emergent behavior". So: find what switches the dense parts off here and stop it; where hard
+    techno wants the dark, a cell loses its light fast and that loss passes to the cells beside it, the way
+    `FlashTravel` and the chain pass light on. With the brutal kick's answers. The cause isn't known yet.
   - **Liked, to keep: Grad_U "A2", 4:10.3** (wave terrain, camera 0.43 off, turning slowly):
     "excellent camera movement and particle behavior here".
 
