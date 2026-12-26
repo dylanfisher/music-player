@@ -63,13 +63,19 @@ package struct LeadVoice: Equatable, Sendable {
         /// The sound's warmth, by how far it stands from neither warm nor cool.
         case timbre
         /// The bass, by how far it leads the parts (`BassLead`), once it plays notes to follow. Last,
-        /// since it takes a channel only as the section's pick, over the rest. Never the hue.
+        /// since it takes a channel only as the pick, over the rest. Never the hue.
         case bass
+        /// The voice, by how far it leads the parts and a pitch of its own is heard (`PartLeads`).
+        case voice
 
         package var label: String { row.label }
         /// Whether it may lead `channel`.
         func leads(_ channel: Channel) -> Bool {
             Self.channels[rawValue] & (1 << UInt8(channel.rawValue)) != 0
+        }
+        /// Whether it may lead `channel` as the pick alone, not by the table's order.
+        func leadsPicked(_ channel: Channel) -> Bool {
+            Self.pickedChannels[rawValue] & (1 << UInt8(channel.rawValue)) != 0
         }
         /// The confidence at which it may take a channel, and under which it loses one.
         var floor: Float { Self.floors[rawValue] }
@@ -85,18 +91,23 @@ package struct LeadVoice: Equatable, Sendable {
             var floor: Float
             var keep: Float
             var fast = false
+            /// The channels it leads as the pick alone.
+            var picked: Set<Channel> = []
         }
 
         /// The table's channels, one bit a channel, and confidences, one lane a driver, worked
         /// out once in values that a step reads without allocating or retaining.
         static let count = allCases.count
-        static let channels = table { driver in
-            driver.row.channels.reduce(UInt8(0)) { $0 | 1 << UInt8($1.rawValue) }
-        }
+        static let channels = table { bits($0.row.channels) }
+        static let pickedChannels = table { bits($0.row.picked) }
         static let floors = table { $0.row.floor }
         static let keeps = table { $0.row.keep }
         static let fasts = allCases.reduce(UInt16(0)) {
             $1.row.fast ? $0 | 1 << UInt16($1.rawValue) : $0
+        }
+
+        private static func bits(_ channels: Set<Channel>) -> UInt8 {
+            channels.reduce(UInt8(0)) { $0 | 1 << UInt8($1.rawValue) }
         }
 
         private static func table<Lane: SIMDScalar>(_ value: (Driver) -> Lane) -> SIMD16<Lane> {
@@ -114,7 +125,7 @@ package struct LeadVoice: Equatable, Sendable {
             case .motif:
                 Row(
                     label: "motif", channels: [.shape, .place], floor: Melody.clear,
-                    keep: Melody.unclear, fast: true)
+                    keep: Melody.unclear, fast: true, picked: [.hue])
             case .acid:
                 Row(
                     label: "acid line", channels: [.hue], floor: LeadVoice.floor,
@@ -151,8 +162,12 @@ package struct LeadVoice: Equatable, Sendable {
                     keep: LeadVoice.keep)
             case .bass:
                 Row(
-                    label: "bass line", channels: [.shape, .place], floor: LeadVoice.floor,
-                    keep: LeadVoice.keep, fast: true)
+                    label: "bass line", channels: [], floor: LeadVoice.floor,
+                    keep: LeadVoice.keep, fast: true, picked: [.shape, .place])
+            case .voice:
+                Row(
+                    label: "voice", channels: [], floor: LeadVoice.floor, keep: LeadVoice.keep,
+                    fast: true, picked: [.hue, .shape, .place])
             }
         }
     }
@@ -218,17 +233,20 @@ package struct LeadVoice: Equatable, Sendable {
         for index in 0..<Channel.count {
             let channel = Channel(rawValue: index)!
             let lead = leads[index]
-            let holds = lead.map { reports[$0] >= $0.keep } ?? false
             let pick = picks[channel]
+            func mayLead(_ driver: Driver) -> Bool {
+                driver.leads(channel) || driver == pick && driver.leadsPicked(channel)
+            }
+            let holds = lead.map { reports[$0] >= $0.keep && mayLead($0) } ?? false
             // The score's pick takes its channel once it is over its floor, within its section
             // too: what the map hears there may only be heard live some seconds in.
-            let takes = pick.map { $0 != lead && $0.leads(channel) && reports[$0] >= $0.floor }
+            let takes = pick.map { $0 != lead && mayLead($0) && reports[$0] >= $0.floor }
             if sectionStart || !holds || takes == true {
                 var chosen: Driver?
                 // The pick first, then the table's order.
                 for raw in -1..<Driver.count {
                     guard let driver = raw < 0 ? pick : Driver(rawValue: raw) else { continue }
-                    if driver.leads(channel)
+                    if mayLead(driver)
                         && (holds && driver == lead || reports[driver] >= driver.floor)
                     {
                         chosen = driver

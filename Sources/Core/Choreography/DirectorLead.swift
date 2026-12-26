@@ -11,24 +11,38 @@ extension Director {
 
     /// The score's picks for the section the position is in while the director plans from the
     /// map (ADR 0347); none without one, where the lead voice chooses as the table orders.
-    var leadPicks: LeadVoice.Picks {
+    /// The part that leads by its claim comes before the score's pick, where what it `reports` is
+    /// enough to have the channel or to keep it.
+    func leadPicks(_ reports: LeadVoice.Reports = LeadVoice.Reports()) -> LeadVoice.Picks {
         guard wasPlanning, let plan else { return LeadVoice.Picks() }
         var picks = plan.score.leads[plan.section]
         if bassLead.leads { (picks[.shape], picks[.place]) = (.bass, .bass) }
+        for channel in LeadVoice.Channel.allCases {
+            let claimed = partLeads.drivers(of: channel).first {
+                reports[$0] >= (leadVoice.lead(of: channel) == $0 ? $0.keep : $0.floor)
+            }
+            if let claimed { picks[channel] = claimed }
+        }
         return picks
     }
 
     /// What each driver reports to the lead voice after this step heard `features`.
-    func leadReports(_ features: LiveFeatures) -> LeadVoice.Reports {
+    func leadReports(_ features: LiveFeatures, at position: Double? = nil) -> LeadVoice.Reports {
         var reports = LeadVoice.Reports()
         // The piano's own confidence, not the glints' weight, which Piano Notes scales; and
         // none before a note this track, when the piano has no hue to give.
         reports[.piano] = piano.struck ? piano.confidence : 0
-        reports[.motif] = features.isTapped ? features.synth.motifConfidence : 0
+        reports[.motif] =
+            features.isTapped ? max(features.synth.motifConfidence, partLeads.motif) : 0
         reports[.acid] = acidRise.leading
-        reports[.melody] = melody.confidence
+        reports[.melody] = max(melody.confidence, partLeads.line)
         reports[.riff] = trackers.riff.figureConfidence
-        reports[.sweep] = features.isTapped ? features.sweep.confidence : 0
+        let swept = position.flatMap { plan?.map.deep?.sweep?.isPresent(at: $0) } == true
+        reports[.sweep] =
+            features.isTapped
+            ? partLeads.claimed(
+                features.sweep.confidence, trust: SweepReading.trust, by: [.synth, .bass],
+                isBorneOut: swept) : 0
         reports[.key] = colorist.key.confidence
         // The layers recolor only over a kick (`Colorist.step`), so the kick gates them.
         let presence = colorist.layers.presence
@@ -37,7 +51,12 @@ extension Director {
         reports[.timbre] = colorist.ramp * abs(2 * colorist.warmth - 1)
         reports[.accents] = trackers.pattern.confidence
         reports[.bass] = features.isTapped ? bassLead.pitched : 0
-        reports[.surge] = trackers.surging ? trackers.pattern.fourOnTheFloorConfidence : 0
+        reports[.voice] = features.isTapped ? partLeads.voice : 0
+        reports[.surge] =
+            trackers.surging
+            ? partLeads.claimed(
+                trackers.pattern.fourOnTheFloorConfidence, trust: DrumTracker.kickTrust,
+                by: [.drums], isBorneOut: position != nil) : 0
         return reports
     }
 
@@ -49,10 +68,12 @@ extension Director {
         _ features: LiveFeatures, _ direction: Direction, _ planned: SongPlan.Step,
         _ began: Bool, _ position: Double?, _ base: TuningValues, _ dt: Float
     ) {
-        stepBassLead(at: position, lever: base.float(.bassLead), dt)
-        let reports = leadReports(features)
+        stepPartLeads(features, at: position, base, dt)
+        let reports = leadReports(features, at: position)
         let starts = sectionStarts(entered: planned.entered != nil, began: began)
-        if let line = leadVoice.step(reports, sectionStart: starts, picks: leadPicks, dt: dt) {
+        if let line = leadVoice.step(
+            reports, sectionStart: starts, picks: leadPicks(reports), dt: dt)
+        {
             note(line)
         }
         let presence = colorist.layers.presence
@@ -82,7 +103,7 @@ extension Director {
         case .layers: presence.sum() / 4
         case .accents: min(max(trackers.pattern.accent / 2, 0), 1)
         case .surge: 1
-        case .piano, .motif, .acid, .melody, .riff, .sweep, .key, .timbre, .bass:
+        case .piano, .motif, .acid, .melody, .riff, .sweep, .key, .timbre, .bass, .voice:
             leadKey(driver, features).map { (PitchMap.side(of: $0) + 1) / 2 }
         }
     }
@@ -104,6 +125,7 @@ extension Director {
             case .bass:
                 features.sweep.bassHz > 0
                     ? BassLead.written + PitchMap.key(ofFrequency: features.sweep.bassHz) : nil
+            case .voice: partLeads.voiceKey
             case .acid, .key, .layers, .accents, .surge, .timbre: nil
             }
         // A key off the keyboard the analysis hears, or not a number, is no note: a follow
@@ -133,7 +155,9 @@ extension Director {
 
     /// The base hue through the lead voice, from `direction`'s wandered hue and colorist's
     /// frame, at the panel's Lead voice in `base`; slower in a slow build (`QuietBuild`).
-    mutating func leadHue(_ direction: Direction, base: TuningValues, dt: Float) -> Float {
+    mutating func leadHue(
+        _ direction: Direction, _ features: LiveFeatures, base: TuningValues, dt: Float
+    ) -> Float {
         let color = direction.color
         // Under a scheme every pitch turns it the same way, less far.
         func pitched(_ hue: Float) -> Float {
@@ -144,6 +168,11 @@ extension Director {
         }
         let (pianoHue, melodyHue) = (pitched(piano.hue), pitched(melody.hue))
         let keyHue = keyHue(color, base: base)
+        let voiceHue = partLeads.voiceKey.map { pitched(PitchMap.hue(ofKey: $0)) }
+        // Asked only while a synth's claim has the hue by its motif.
+        let motifHue =
+            leadVoice.lead(of: .hue) == .motif
+            ? leadKey(.motif, features).map { pitched(PitchMap.hue(ofKey: $0)) } : nil
         let riffHue = riffSteps.key.map { pitched(PitchMap.hue(ofKey: $0)) }
         let led = hueLead.step(
             wandered: direction.baseHue, color: color, voice: leadVoice,
@@ -155,7 +184,9 @@ extension Director {
                 case .riff: riffHue
                 case .key: keyHue
                 case .timbre: color.hue(warmth: color.warmth)
-                case .layers, .motif, .sweep, .accents, .surge, .bass: nil
+                case .voice: voiceHue
+                case .motif: motifHue
+                case .layers, .sweep, .accents, .surge, .bass: nil
                 }
             }, strength: base.float(.leadVoice), reach: leadChannels.register.hueReach, dt: dt)
         return answerBudget.quiet.followed(led, dt: dt)

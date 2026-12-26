@@ -38,16 +38,22 @@ lowest notes are off `LiveFeatures.noteKeys`. With no pitch to read it moves its
 With no bass or drums layer, as below macOS 27, it leads 6, 23, 19 and 0%. At Bass Lead 0 a run is the old one
 to the bit.
 
+**The other parts** (`PartLeads`, Part Leads, default 1) lead the budget and the lead voice by the same claims.
+A voice leads by its own pitch, not the mix's melody, and over loud drums; a synth's motif may have the hue; the
+sweep and the surge count whole where their part leads and the map bears them out; an instrument coming in wanes
+as anything new does. What the owner asked for the drums stays: their floor, the lead for one coming in, and the
+light of their flash where they are the most present thing. In "Billie Jean" the voice then has the hue half
+of the time, where nothing had it for 71%, and the hue's lead changes 32 times instead of 50.
+
 ## Alternatives considered
 
 - **The bass's layer over the others' for a lead** — rejected: it would lead most of "Billie Jean".
 - **A share of all the motion there is** — rejected: the drums strike most often in nearly every bar.
 - **The low band's rises as the bass's rhythm** — rejected: under a Reese it moves by a few hundredths, and
   most rises are the kick's.
-- **Claims worked out live** — rejected for now: the figures need the bars, which only the map has.
 
 ## Consequences
 
-- With no map the bass never leads.
+- With no map the bass never leads, and the old rules, kept for that and for the levers at 0, choose the rest.
 - A Reese, whose movement is in its tone and not its notes, claims less than it is heard to.
 - The bass's notes are smaller than before under another part's lead in a quiet part.

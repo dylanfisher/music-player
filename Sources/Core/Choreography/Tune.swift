@@ -47,8 +47,8 @@ package enum Tune: String, CaseIterable {
         cellSplit, gritAnswer, cannon, hardForms, formClarity, hardViews, nearBreath,
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
         loudLead, dropRunUp, dropVerbs, momentum, swellStir, wobbleRock, shapeMemory,
-        bassNotes, bassLead, catchRelease, speedTrails, spreadingFreeze, quietRest, lineStrands,
-        leadLine, spokenWord, ownRhythm,
+        bassNotes, bassLead, partLeads, catchRelease, speedTrails, spreadingFreeze, quietRest,
+        lineStrands, leadLine, spokenWord, ownRhythm,
         slam, collision,
         snap, flyby,
         largerWorld, smallFlocks, manyFlocks, backgroundPart, lightDrain
@@ -609,6 +609,8 @@ package enum Tune: String, CaseIterable {
         case .bassNotes: Self.number("Bass notes", .director, 0...1, 1)
         // How far a bass with the most to say leads the picture (ADR 0635).
         case .bassLead: Self.number("Bass lead", .director, 0...1, 1)
+        // How far the other parts lead by the same measure (ADR 0635).
+        case .partLeads: Self.number("Part leads", .director, 0...1, 1)
         // How far a region of the flock slows when it is caught (ADR 0547), and how far quiet music
         // lets the flock settle (ADR 0548); 0 for neither.
         case .catchRelease: Self.number("Catch and release", .director, 0...1, 1)

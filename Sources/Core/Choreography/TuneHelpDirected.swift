@@ -246,6 +246,11 @@ extension Tune {
                 + "keep their whole size, the form leans and moves with them, and the other answers "
                 + "leave it room. A held note leads nothing, and a voice level with it keeps the "
                 + "lead. 0 for never."
+        case .partLeads:
+            "How far the voice, a lead line, the piano, a synth and the drums lead by the same "
+                + "measure as the bass: what moves most and is newest has the color and the form, a "
+                + "voice by its own pitch, however loud the drums. 0 for a fixed order of what each "
+                + "tracker is sure of."
         case .catchRelease:
             "How far an uneven part of the flock stops when the sound stops, a bass note holds, the "
                 + "drums are about to come in or, now and then, a snare lands. Some of it keeps moving, "

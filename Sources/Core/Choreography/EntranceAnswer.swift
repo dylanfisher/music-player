@@ -18,6 +18,8 @@ struct EntranceAnswer {
 
     /// The bars an entrance leads for.
     static let leadBars = 8.0
+    /// The bars one that fades leads for at most, by when a twentieth of it is left.
+    static let fadedBars = 24.0
     /// The bars a lead eases in over, on its notes and broad, and out over.
     static let noteEaseBars: Float = 0.25
     static let broadEaseBars: Float = 2
@@ -67,15 +69,18 @@ struct EntranceAnswer {
 
     /// Steps `dt` at the map's `position`, nil with no map, under Entrance Answer `lever`,
     /// on a track seeded `seed`, and returns the entrance crossed this step, if any, to swell.
+    /// As far as it `fades`, a lead wanes from its first bar on, to nothing by its last, as the
+    /// news of any part does (`PartClaims`), in place of a whole one cut off after `leadBars`.
     mutating func step(
         _ entrances: [InstrumentEntrances.Entrance], at position: Double?, lever: Float,
-        seed: UInt32, barSeconds: Float, dt: Float
+        seed: UInt32, barSeconds: Float, fades: Float = 0, dt: Float
     ) -> InstrumentEntrances.Entrance? {
         defer { last = position }
         guard lever > 0 || max(share, crowd, broad, hats, abs(view)) > 0 else { return nil }
         let bar = Double(barSeconds)
         func inside(_ entrance: InstrumentEntrances.Entrance, _ at: Double, lead: Bool) -> Bool {
-            let led = lead ? entrance.seconds + Self.leadBars * bar : .infinity
+            let bars = fades > 0 ? Self.fadedBars : Self.leadBars
+            let led = lead ? entrance.seconds + bars * bar : .infinity
             return entrance.seconds <= at && at < min(entrance.exit ?? .infinity, led)
         }
         let lead = position.flatMap { at in
@@ -88,7 +93,9 @@ struct EntranceAnswer {
             if share == 0 || family == nil { hue = Self.hue(of: lead.family, seed: seed) }
             family = lead.family
         }
-        let target: Float = lead == nil ? 0 : lever
+        let since = lead.flatMap { lead in position.map { Float(($0 - lead.seconds) / bar) } } ?? 0
+        let new = 1 + fades * (exp(-since / PartClaims.newBars) - 1)
+        let target: Float = lead == nil ? 0 : lever * new
         let bars =
             target > share
             ? (family?.isBroad == true ? Self.broadEaseBars : Self.noteEaseBars)
@@ -97,7 +104,7 @@ struct EntranceAnswer {
         share += (target - share) * ease
         if share < 1e-4 && target == 0 { share = 0 }
         func follow(_ level: inout Float, _ leads: Bool, in bars: Float) {
-            let target = leads ? lever : 0
+            let target = leads ? lever * new : 0
             level +=
                 (target - level)
                 * SongCues.share(dt, (target > level ? bars : Self.outBars) * barSeconds)
@@ -106,7 +113,7 @@ struct EntranceAnswer {
         follow(&broad, lead?.family.isBroad == true, in: Self.broadEaseBars)
         follow(&hats, lead?.family == .hats, in: Self.noteEaseBars)
         let suits: Float = lead.map { $0.family.isClose ? lever : -lever } ?? 0
-        view += (suits - view) * SongCues.share(dt, Self.viewBars * barSeconds)
+        view += (suits * new - view) * SongCues.share(dt, Self.viewBars * barSeconds)
         if abs(view) < 1e-4 && suits == 0 { view = 0 }
         if let family {
             hue = KeyHue.glide(hue, toward: Self.hue(of: family, seed: seed), share: ease)
@@ -124,11 +131,11 @@ struct EntranceAnswer {
 
     /// Leans `direction`'s hue and lifts its notes by the share, strengthens its flow by a broad
     /// lead, opens its grain by the hats' or the crowd, the larger, and loosens it; sets the
-    /// marker.
-    func apply(to direction: inout Direction) {
+    /// marker. The hue leans only as far as no part has it by its claim, `hueFree` (`PartLeads`).
+    func apply(to direction: inout Direction, hueFree: Float = 1) {
         direction.instrumentEntrance = max(share, crowd)
         if share > 0, let family {
-            let lean = Self.hueLean * share
+            let lean = Self.hueLean * share * hueFree
             let (from, to) = (2 * Float.pi * direction.baseHue, 2 * Float.pi * hue)
             let mixed =
                 atan2(
@@ -172,13 +179,14 @@ extension Director {
         let lever = answerBudget.lever(.entrance, .entranceAnswer, base)
         let entered = entranceAnswer.step(
             plan?.entrances ?? [], at: position, lever: lever, seed: trackSeed,
-            barSeconds: Float(Director.barBeats) * clock.beatSeconds, dt: dt)
+            barSeconds: Float(Director.barBeats) * clock.beatSeconds,
+            fades: min(partLeads.lever, 1), dt: dt)
         if let entered {
             swellAim = max(
                 swellAim, lever * entered.size * SongPlan.lesserSize * base.float(.arrivalSwell))
             note("entrance: \(entered.description)")
         }
-        entranceAnswer.apply(to: &direction)
+        entranceAnswer.apply(to: &direction, hueFree: 1 - partLeads.hue)
         cuts.viewLean = entranceAnswer.view
     }
 }

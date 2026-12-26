@@ -44,21 +44,32 @@ struct BassLead: Equatable {
 }
 
 extension Director {
-    /// Steps the bass's lead (`BassLead`) at the map's `position`, nil with none, and notes a lead
-    /// that changes. Out of line, so `step`'s frame stays small.
-    @inline(never) mutating func stepBassLead(at position: Double?, lever: Float, _ dt: Float) {
-        let claims = position == nil ? nil : plan?.partClaims
+    /// Steps the bass's lead (`BassLead`) and the other parts' (`PartLeads`) at the map's `position`,
+    /// nil with none, and notes a lead that changes. Out of line, so `step`'s frame stays small.
+    @inline(never) mutating func stepPartLeads(
+        _ features: LiveFeatures, at position: Double?, _ base: TuningValues, _ dt: Float
+    ) {
+        let claims = position == nil || isIdle ? nil : plan?.partClaims
         let bar = position.flatMap { claims?.bar(at: $0) }
-        let was = bassLead.leads
+        let part = bar.flatMap { claims?.leads[$0] }
         var (claim, sure): (Float, Float) = (0, 0)
         if let claims, let bar {
             claim = claims.claims[bar][PartClaims.Part.bass.rawValue]
             sure = claims.sure[bar]
         }
+        let (bassLed, led) = (bassLead.leads, partLeads.part)
         bassLead.step(
-            leads: bar.map { claims?.leads[$0] == .bass } == true && !isIdle, claim: claim,
-            sure: sure, lever: lever, dt: dt)
-        if bassLead.leads != was {
+            leads: part == .bass, claim: claim, sure: sure, lever: base.float(.bassLead), dt: dt)
+        let hue = leadVoice.lead(of: .hue)
+        partLeads.step(
+            part, pitchHz: features.isTapped ? features.vocal.open.pitchHz : 0,
+            isSure: melody.confidence >= Melody.clear,
+            plays: features.isTapped && features.synth.motifConfidence >= Melody.clear,
+            hasHue: hue.map { partLeads.drivers(of: .hue).contains($0) } == true,
+            lever: base.float(.partLeads), dt: dt)
+        if partLeads.part != led {
+            note("\(part.map { "\($0)" } ?? "no part") leads")
+        } else if partLeads.lever == 0, bassLead.leads != bassLed {
             note(bassLead.leads ? "bass leads" : "bass gives up the lead")
         }
     }

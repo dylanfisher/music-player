@@ -3494,8 +3494,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
       song and a piano: how many agree, and how far apart. No GPU. This has exact answers and gets tests.
 36. **Who leads, by one measure, and the bass is asked** (the third; the owner, on the bass: "i want to make sure
     it doesn't overwhelm or take over leading where it shouldn't. director should be smart - is this a bass riff, or
-    appropriate time for bass to lead, etc"). **A and B are built (2026-12-26, ADR 0635)**, unseen live, under
-    Bass Lead; C isn't.
+    appropriate time for bass to lead, etc"). **Built (2026-12-26, ADR 0635)**, unseen live: A and B under
+    Bass Lead, C under Part Leads. The old rules stay for a track with no map and for the lever at 0, so
+    nothing is pruned until the owner keeps it. "The Voodoo Curse", "In the Pines" and the Scarlatti weren't run.
     - **What there is.** `LeadVoice`, `CourseLeads`, `ScoreLeads` and `BackgroundPart` each pick a lead by rules of
       their own, and the bass is a candidate in none. It is clearly the strongest layer for 14% of the time, and
       in some section of 120 of the 348 tracks with layers. There the kick leads the budget about half the time

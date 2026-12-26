@@ -185,7 +185,8 @@ extension Director {
         synthSwell.step(
             features, lever: answerBudget.lever(.swell, .swellAnswer, base), acid: acidRise.rise,
             dt: dt)
-        acidRise.apply(to: &direction, swell: synthSwell, seconds: trackSeconds)
+        acidRise.apply(
+            to: &direction, swell: synthSwell, seconds: trackSeconds, hueFree: 1 - partLeads.hue)
         synthSwell.apply(
             to: &direction, giveWay: max(heldShare(direction), leadIn.build.value))
         stepLeadPart(&direction, features, at: position, base, dt)

@@ -140,9 +140,11 @@ struct AcidRise {
     /// the larger of the two leading each, never their sum (rule 12): both raise the light and
     /// lower the white-hot threshold, so the larger is taken; the flow's scale, which
     /// they move apart, changes hands at rest (`SwellAnswer.weights`). The line takes the melody's
-    /// path `seconds` into the track; sets the marker.
+    /// path `seconds` into the track; sets the marker. The swell pulls the hue only as far as no
+    /// part has it by its claim, `hueFree` (`PartLeads`).
     func apply(
-        to direction: inout Direction, swell: SwellAnswer = SwellAnswer(), seconds: Float = 0
+        to direction: inout Direction, swell: SwellAnswer = SwellAnswer(), seconds: Float = 0,
+        hueFree: Float = 1
     ) {
         direction.answers.y = rise
         let lit = max(rise, swell.share)
@@ -156,7 +158,7 @@ struct AcidRise {
         if gathered > 0 {
             direction.baseHue = KeyHue.pull(
                 direction.baseHue, toward: direction.color.hue(warmth: swell.reading.level),
-                share: SwellAnswer.hueReach * gathered)
+                share: SwellAnswer.hueReach * gathered * hueFree)
             direction.flowScale = Self.kept(
                 direction.flowScale * exp2(-SwellAnswer.broader * gathered), in: .flowScale)
         }

@@ -104,12 +104,14 @@ struct AnswerBudget {
     /// `present` keep `DrumPresence.budgetShare` of their size. A `line` that leads (`LeadPart`)
     /// has the others leave it room, and may lead a loud part over its drums; a `bass` that
     /// leads the parts has them leave it as much. The answer of the part with the most `claim`
-    /// (`PartClaims`), nil where none has it, leads but while the drums that just came in are kept whole.
+    /// (`PartClaims`), nil where none has it, leads while it sounds, but while the drums that just came in are kept whole.
+    /// `drumsFirst`, where the parts' claims say, is whether the drums have the most, in place of
+    /// the loudness's rule.
     mutating func step(
         energy: Float, wants: [Float], section: Int?, lever: Float, beat: Float, dt: Float,
         returns: Bool = false, loudness: Float = 0, drumsLead: Float = 0, leads: Answer? = nil,
         courses: [Float?]? = nil, entered: Float = 0, present: Float = 0, line: Float = 0,
-        bass: Float = 0, claim: Answer? = nil
+        bass: Float = 0, claim: Answer? = nil, drumsFirst: Bool? = nil
     ) {
         guard lever > 0 || restraint > 0 || shares.contains(where: { $0 != 1 }) else { return }
         let held = Self.heldBars * Float(Director.barBeats) * beat
@@ -126,12 +128,15 @@ struct AnswerBudget {
         let strongest = courses.flatMap {
             Self.strongest(
                 $0, sounding: sounding,
-                drumsFirst: max(loudness, drumsLead) * (1 - line) >= Self.drumsFirst)
+                drumsFirst: drumsFirst.map { $0 || entered >= 0.5 }
+                    ?? (max(loudness, drumsLead) * (1 - line) >= Self.drumsFirst))
         }
         // A lead whose driver falls silent holds until another sounds: a lull's kick leads
         // the beat coming back. A part leads by its claim only while it has it, and what sounds
-        // then takes over at once.
-        let lapsed = claimed != nil && claimed != claim && lead == claimed
+        // then takes over at once, as a drum does once the drums have the most claim.
+        let lapsed =
+            claimed != nil && claimed != claim && lead == claimed
+            || drumsFirst == true && lead.map(Self.drums.contains) != true
         if section != self.section || lead.map(sounding) != true || lapsed {
             self.section = section
             let sounds =
@@ -145,8 +150,8 @@ struct AnswerBudget {
         if let entered = Self.drums.first(where: { silent.contains($0) && sounding($0) }) {
             lead = entered
         }
-        claimed = lever > 0 && entered < 0.5 ? claim : nil
-        if let claimed { (lead, since[claimed.rawValue]) = (claimed, 0) }
+        claimed = claim.flatMap { lever > 0 && entered < 0.5 && sounding($0) ? $0 : nil }
+        if let claimed { lead = claimed }
         if let leads, lever > 0 { (lead, since[leads.rawValue]) = (leads, 0) }
         if returns, lever > 0 { shares[Answer.kick.rawValue] = 1 }
         let seconds = max(beat, Self.leastEaseSeconds)
@@ -205,8 +210,10 @@ struct AnswerBudget {
         direction.orchestrated[.hitLight] = MomentAnswer.scaled(
             direction.orchestrated[.hitLight], light, in: .hitLight)
         direction.hatSparkle *= share(.hats)
-        // The lead drum's own flash keeps its light as far as the drums lead the part.
-        let flashLeads = lead == (direction.flash.fromSnare ? .snare : .kick)
+        // The lead drum's own flash keeps its light as far as the drums lead the part, and any
+        // drum's while another part leads by its claim, so a loud kick is seen under a voice.
+        let flashLeads =
+            lead == (direction.flash.fromSnare ? .snare : .kick) || claimed != nil
         let flash = flashLeads ? light + (1 - light) * drumsLead : light
         direction.flash.level *= flash
         direction.flash.size *= flash
@@ -242,6 +249,7 @@ extension Director {
         want(.hats, direction.hatSparkle)
         want(.voice, base.float(.voiceFigure) > 0 ? voice.weight : 0)
         want(.line, leadPart.leading >= LeadPart.leastLead ? leadPart.frame.hold : 0)
+        want(.bass, bassLead.leads ? 1 : 0)
         // The map knows the kick's return, so its first hit is already whole (ADR 0504).
         let kickReturns =
             position.map { at in
@@ -263,7 +271,8 @@ extension Director {
             present: base.float(.drumPresence) * heardKick.presence.heard,
             line: leadPart.leading
                 * (1 - (1 - LeadPart.voiceBudget) * min(voiceLeads, 1)),
-            bass: bassLead.room, claim: bassLead.leads ? .bass : nil)
+            bass: bassLead.room, claim: bassLead.leads ? .bass : partLeads.answer,
+            drumsFirst: partLeads.part.map { $0 == .drums })
         let hits = heardSnare.verbs.hits
         answerBudget.apply(to: &direction, tomClapped: hits.tom > 0 || hits.clap > 0)
         direction.budget = answerBudget.restraint

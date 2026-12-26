@@ -168,15 +168,15 @@ import Testing
             return director
         }
         let planned = played(TuningValues(), map: map)
-        #expect(planned.leadPicks == Self.picks(map)[1])
-        #expect(planned.leadPicks[.hue] == .melody)
+        #expect(planned.leadPicks() == Self.picks(map)[1])
+        #expect(planned.leadPicks()[.hue] == .melody)
         #expect(
             planned.log.lines.contains {
                 $0.contains("section 2 of 3") && $0.contains("hue melody")
             })
         var off = TuningValues()
         off[.planFromMap] = 0
-        #expect(played(off, map: map).leadPicks == Picks())
-        #expect(played(TuningValues(), map: nil).leadPicks == Picks())
+        #expect(played(off, map: map).leadPicks() == Picks())
+        #expect(played(TuningValues(), map: nil).leadPicks() == Picks())
     }
 }

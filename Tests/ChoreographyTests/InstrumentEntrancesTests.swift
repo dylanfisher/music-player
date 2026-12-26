@@ -88,6 +88,8 @@ import Testing
         {
             var base = TuningValues()
             base[.entranceAnswer] = lever
+            // Under Part Leads the lead wanes instead (ADR 0635, `PartClaimsTests`).
+            base[.partLeads] = 0
             var director = Director(seed: 3)
             director.useMap(map)
             var frames: [Direction] = []
