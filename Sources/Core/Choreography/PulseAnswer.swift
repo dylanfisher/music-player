@@ -239,6 +239,7 @@ extension Director {
         stepSmallFlocks(&direction, features, at: position, base, dt)
         stepBackgroundPart(&direction, features, at: position, base, dt)
         stepFarView(&direction, at: position, base, dt)
+        stepLoudLight(&direction, live, at: position, base, dt)
         speak(&direction, onset: features.onsets.x)
     }
 }

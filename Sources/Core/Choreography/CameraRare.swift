@@ -248,6 +248,7 @@ extension Director {
         _ pose: CameraRig.Pose, reach: Float?, wide: Float, light: Float?
     ) {
         cuts.explore.light = light
+        loudLight.seen = light
         cuts.rare.seen = (pose.floored / (reach ?? FlockSpace.sphereRadius), wide)
         farView.saw(pose, reach: reach, wide: wide)
     }

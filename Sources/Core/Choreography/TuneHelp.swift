@@ -276,8 +276,8 @@ extension Tune {
                 + "loosened."
         case .intensityLight:
             "How many stops the intensity moves the light: at 1.5 the most intense part is "
-                + "about three times as bright as the middle, the quietest about 0.7 times: a quiet "
-                + "part's wide field carries its light."
+                + "about three times as bright as the middle, the quietest about 0.7 times. A loud "
+                + "part whose picture stays dark is raised until it shows."
         case .intensityWhite:
             "How far intense parts go toward white."
         case .burstIntensity:
