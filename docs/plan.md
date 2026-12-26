@@ -3269,7 +3269,10 @@ particles). They go ahead of what is next, in this order:
    ideas [...] using just some parts of the song (a particular drum, synth, voice, etc) to help
    differentiate it". **To build**: what roams outside the body follows one part of the music that the
    body answers least, by a turn, a color or a gathering, never with the kick.
-   - **Built, unjudged** (2026-12-25, ADR 0602): Background Part.
+   - **Built, unjudged** (2026-12-25, ADR 0602): Background Part. At "Wake Me" 1:06 it hardly showed:
+     150,000 to 200,000 particles are in sight out there, but all outside a mass or two are near black.
+     Since 2026-12-26 its turn and gathering are twice as strong and its hue clearer, by no more light;
+     in the strips the hue crossing the masses is what shows.
 4. **Aphex Twin "CheetahT2 (Ld Spectrum)", 2:51.4** (rings). "when we zoom out a certain level and it
    starts to look clear that there is a foreground dense obvious shape and a background, if the two
    started intermingling a bit more [...] i don't like the fuzz of particles that stick around the dense

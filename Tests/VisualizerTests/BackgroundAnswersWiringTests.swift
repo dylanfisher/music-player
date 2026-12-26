@@ -114,7 +114,7 @@ import simd
         }
         var part = BackgroundPart.Frame()
         let none = try lights(part)
-        (part.turn, part.front, part.tint, part.hue) = (3, 1.3, 1, 1.0 / 3)
+        (part.turn, part.front, part.tint, part.hue) = (5, 1.3, 1, 1.0 / 3)
         let green = try lights(part)
         print("background part: none \(none) green \(green)")
         #expect(green.outside.y > none.outside.y + 0.1)

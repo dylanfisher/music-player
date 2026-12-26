@@ -45,13 +45,15 @@ import Testing
     @Test func itsWaysComeAndGo() {
         var background = BackgroundPart()
         let frames = Self.run(&background, [.hats], seconds: 120)
-        for value in [
-            frames.map { abs($0.turn) }, frames.map(\.tint), frames.map { abs($0.gather) },
+        for (value, top) in [
+            (frames.map { abs($0.turn) }, BackgroundPart.turnRate),
+            (frames.map(\.tint), BackgroundPart.tint),
+            (frames.map { abs($0.gather) }, BackgroundPart.gather),
         ] {
             let late = value.dropFirst(900)
             let (most, least) = (late.max()!, late.min()!)
             #expect(most > 0.2 && least < 0.02, "\(most) \(least)")
-            #expect(zip(value, value.dropFirst()).allSatisfy { abs($1 - $0) < 0.3 })
+            #expect(zip(value, value.dropFirst()).allSatisfy { abs($1 - $0) < 0.2 * top })
         }
     }
 

@@ -46,9 +46,9 @@ package struct BackgroundPart {
     static let easeSeconds: Float = 1.5
     /// How soon a hit of each part falls by e, in beats.
     static let falls: [Float] = [0.35, 0.8, 0.5, 0.6, 1]
-    static let turnRate: Float = 1.5
-    static let tint: Float = 0.75
-    static let gather: Float = 0.7
+    static let turnRate: Float = 3
+    static let tint: Float = 0.9
+    static let gather: Float = 1.6
     /// The bars over which how far each way shows comes and goes.
     static let bars: ClosedRange<Float> = 8...20
     /// The beats a hue's front takes across the world.
@@ -172,8 +172,10 @@ package struct BackgroundPart {
         // The next front sets out with a hit once the last has crossed.
         frame.front = min(frame.front + 2.6 * dt / (crossBeats * beat), 1.3)
         if hearing.hit > 0.2, frame.front >= 1.3 { frame.front = -1.3 }
-        frame.tint = Self.tint * weight * leaning(.hue) * (0.35 + 0.65 * max(pulse, tone))
-        let wanted = hue + 0.3 + 0.35 * tone
+        frame.tint =
+            Self.tint * weight * leaning(.hue) * (0.35 + 0.65 * max(min(1.8 * pulse, 1), tone))
+        // Near enough to the body's not to add up to white with it where their lines cross.
+        let wanted = hue + 0.2 + 0.15 * tone
         frame.hue = wanted - wanted.rounded(.down)
         frame.gather =
             Self.gather * weight * soft * leaning(.gather) * (pulse + 0.6 * tone - 0.45)

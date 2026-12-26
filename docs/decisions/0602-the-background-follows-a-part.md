@@ -34,4 +34,7 @@ Lever Background Part, default 1. At 0 the picture is as before.
 ## Consequences
 
 With no map a voice and the snares aren't told apart from the rest, so it follows the hats, a line or a
-pad. In a view the body fills there is little to see it in.
+pad. In a view the body fills there is little to see it in. The hue stays within a third of the wheel of the
+body's and no brighter than the light it replaces: further round, it added up to white where hard
+music's lines cross (2026-12-26). What is outside is mostly near black, so the hue on its masses shows
+most.
