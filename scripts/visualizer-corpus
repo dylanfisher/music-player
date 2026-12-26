@@ -110,7 +110,7 @@ render() {
   tracks=$(IFS=, && echo "$*")
   VISUALIZER_CORPUS_RENDER=$mode VISUALIZER_CORPUS_TRACKS=${tracks:-} \
     VISUALIZER_CORPUS_COMMIT=$(git rev-parse --short HEAD) \
-    ./scripts/test --filter CorpusRenderTests
+    ./scripts/test --filter '^VisualizerTests\.CorpusRenderTests/'
 }
 
 # corpus <mode> [id...] — the opt-in corpus suite in that mode, for those tracks or all.
@@ -120,7 +120,7 @@ corpus() {
   tracks=$(IFS=, && echo "$*")
   VISUALIZER_CORPUS=$mode VISUALIZER_CORPUS_TRACKS=${tracks:-} \
     VISUALIZER_CORPUS_COMMIT=$(git rev-parse --short HEAD) \
-    ./scripts/test --filter CorpusRunTests
+    ./scripts/test --filter '^VisualizerCorpusTests\.CorpusRunTests/'
 }
 
 case "${1-}" in
@@ -171,7 +171,7 @@ case "${1-}" in
     for id in "$@"; do backs+=(--back "visualizer-corpus/$id/$mode"); done
     ./scripts/remote --send visualizer-corpus/lane "${backs[@]}" "$host" \
       VISUALIZER_CORPUS_RENDER="$mode" VISUALIZER_CORPUS_TRACKS="$(IFS=, && echo "$*")" \
-      VISUALIZER_CORPUS_LANE=.build/visualizer-corpus/lane ./scripts/test --filter CorpusRenderTests
+      VISUALIZER_CORPUS_LANE=.build/visualizer-corpus/lane ./scripts/test --filter '^VisualizerTests\.CorpusRenderTests/'
     ;;
   picture-baseline)
     [ $# -ge 2 ] || usage
