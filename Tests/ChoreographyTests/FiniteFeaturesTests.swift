@@ -17,6 +17,8 @@ import Testing
             + [
                 \.level, \.piano, \.stereo.width, \.stereo.onsetBias, \.stereo.widening,
                 \.vocal.confidence, \.vocal.pitchHz, \.vocal.syllable, \.vocal.vibrato,
+                \.vocal.open.band, \.vocal.open.syllable, \.vocal.open.vibrato,
+                \.vocal.open.pitchHz,
                 \.accents.hiHatPulse, \.accents.hiHatRate, \.accents.accentStrength,
                 \.synth.acidFrequency, \.synth.acidResonance, \.synth.acidSweepVelocity,
                 \.synth.motifConfidence, \.synth.motifFrequency, \.synth.motifResonance,
