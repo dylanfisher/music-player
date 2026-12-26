@@ -34,6 +34,8 @@ struct HeardSnare {
     var verbs = DrumVerbs()
     /// The barrage of comets at a peak (ADR 0501), kept here for the same reason.
     var barrage = SnareBarrage()
+    /// The snares of a punchy passage (`SteadySnare`), kept here for the same reason.
+    var steady = SteadySnare()
     /// The repeats of a delay (ADR 0506), kept here for the same reason.
     var echo = EchoAnswer()
 
@@ -117,6 +119,7 @@ extension Director {
             hardCut: TrackCharacter.smooth(shown.hardness, LookDirector.hardCuts))
         let snared = direction.snareTwist != 0
         stepFlash(&direction, snared: snared, giveWay: giveWay, dt: dt, base: base)
+        (heardSnare.steady.sense, heardSnare.steady.part) = (sense, direction.snarePart)
         heardSnare.tomClap.apply(
             to: &direction,
             snareSize: KickWave.size(strength: base.float(.snareTwist), kick: 1, giveWay: giveWay)

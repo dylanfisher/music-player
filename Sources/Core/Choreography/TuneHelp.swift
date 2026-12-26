@@ -549,6 +549,10 @@ extension Tune {
             "How hard the kick and the snare hit wherever drums are playing, however quiet the "
                 + "rest is, as in a drum break or a track's first bars. The director lowers it "
                 + "on calm music and in a slow build. 0 leaves them to how loud the part is."
+        case .steadySnare:
+            "How evenly the snares hit where a hard track plays its drums with little else, "
+                + "more so as a drop or a new part nears: every snare throws at least a plain "
+                + "size. 0 sizes each by how loud the part is, as before."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

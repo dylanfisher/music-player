@@ -3177,6 +3177,9 @@ particles). They go ahead of what is next, in this order:
     "sometimes the snares don't hit here. most do, then a few are skipped. its better to be consistent
     and hit on all of them in a situation like this, wheres theres a relativesly short punchy drum section
     before a change in song structure (in this case a drop)".
+    **Built, unjudged** (2026-12-25): Steady snare (lever 1). In a hard track's sparse drum passage,
+    more so as the next section nears, every snare or clap throws at least half of Snare twist.
+    A snare the tracker itself misses (confidence under 0.25) still gets nothing.
   - **Liked, to keep: Grad_U "A2", 4:10.3** (wave terrain, camera 0.43 off, turning slowly):
     "excellent camera movement and particle behavior here".
 
