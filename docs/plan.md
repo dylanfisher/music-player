@@ -3073,18 +3073,20 @@ every landing, then leftovers by how much picture they buy, and the landing last
     plays. Only `--visualizer-lights <url>` turns it on. To build:
     - **Settings.** A new Visualizer area in the Settings window has the lights: on or off, and the
       webhook's address. They replace the launch flag. Which lights follow stays Home Assistant's to
-      choose, in the integration's Configure.
+      choose, in the integration's Configure. The address is an ordinary setting, not a secret (the
+      owner, 2026-12-25), while it has the integration's fixed ID, which Home Assistant answers from
+      the local network alone.
     - **The visualizer's other big settings**, in the same area. The owner: "big global things, not
-      individual parameters", so the levers stay in the tuning panel. To pick from, not decided: the
-      particle count, a frame rate limit, and which displays it opens on.
+      individual parameters", so the levers stay in the tuning panel. All three
+      proposed, the owner said (2026-12-25): the particle count, a frame rate limit, and which
+      displays it opens on.
     - **Two very different colors in quick turn.** The owner: "not add our own tween between colors if
       2 colors in a short update are too different (sometimes the dominant color starts to toggle
-      quickly between two very different colors, and we need our own easing in home assistant.)" Read
-      as: when the color jumps far within a short time of the last, the usual 0.6 s fade isn't used, and
-      the integration's own easing keeps the lights from flipping back and forth. Not built. It goes in
-      `config/custom_components/visualizer_lights/sync.py` in `~/projects/home-assistant`, tested by
-      `tests/visualizer_lights/run`. Confirm the reading with the owner before building it. A deploy
-      there needs a Home Assistant restart, which the owner is asked for first.
+      quickly between two very different colors, and we need our own easing in home assistant.)" The
+      owner then left how and where to us: "do whatever is easiest" (2026-12-25). So in the player,
+      which sends the fade's seconds with each color: a color far from the last one sent waits until it
+      has held for a moment, then goes with a longer fade. The integration takes any `transition`
+      already, so Home Assistant needs no change and no restart. Not built.
     - **Still open from the trial:** the evening light schedule takes the lights' color for a change by
       hand and sets their overrides, so it should skip lights the visualizer has; the frame time of the
       sample isn't measured; and there is no ADR.
