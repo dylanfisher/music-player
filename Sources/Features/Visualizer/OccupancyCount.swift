@@ -40,6 +40,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var lastSides: SIMD2<Float>?
     private var lastMiddle: SIMD3<Float>?
     private var lastKnot: SIMD3<Float>?
+    private var lastFigure: SIMD3<Float>?
     private var lastContrast: Float?
     private var lastReach: Float?
     private var lastFog: Float?
@@ -125,10 +126,12 @@ final class OccupancyCount: @unchecked Sendable {
                     (Float(index % Self.screenColumns) + 0.5) / Float(Self.screenColumns) * 2 - 1,
                     (Float(index / Self.screenColumns) + 0.5) / Float(Self.screenRows) * 2 - 1)
         }
+        let cells = (0..<Self.screenCells).map { Float(flags[$0]) }
         let knot = view.flatMap {
-            CameraKnot.find(
-                (0..<Self.screenCells).map { Float(flags[$0]) }, across: Self.screenColumns,
-                view: $0, last: self.knot)
+            CameraKnot.find(cells, across: Self.screenColumns, view: $0, last: self.knot)
+        }
+        let figure = view.flatMap {
+            CameraFigure.middle(cells, across: Self.screenColumns, view: $0)
         }
         // The contrast: the frame cells' spread over their mean.
         let mean = Float(total) / Float(Self.screenCells)
@@ -155,7 +158,7 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard number == generation else { return }
-        (lastDepths, lastKnot) = (depthBins, knot)
+        (lastDepths, lastKnot, lastFigure) = (depthBins, knot, figure)
         last = Float(occupied) / Float(sphereCells)
         lastLit = Float(lit) / Float(Self.screenCells)
         lastSides = 2 * halves / Float(Self.screenCells)
@@ -234,6 +237,15 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return lastKnot
+    }
+
+    /// The middle of the figure the flock made on the frame at the last count (`CameraFigure`), which
+    /// a talk is looked at by; nil before the first is read, for an empty frame and with Camera
+    /// Explore at 0.
+    var figure: SIMD3<Float>? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastFigure
     }
 
     /// The last count's lit share of the frame, or nil before the first is read.

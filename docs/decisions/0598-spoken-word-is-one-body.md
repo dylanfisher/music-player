@@ -30,8 +30,11 @@ calm, slow ones, for the cast too. A look holds 80 s.
 depth of its own in a tall, soft body, so there is no skin and the look's own flow runs on inside it.
 Words send slow swellings up it, which are lit, a phrase stretches and leans it, and a pause stands it
 up, still, dimmer and a fifth tighter. After some pauses, about once a minute, it takes another height, girth and bow, over 9 s.
-4% of the particles take no part. The camera stands back for it, and it
-shrinks to as little as half to fit the frame.
+4% of the particles take no part. It shrinks to as little as half to fit the frame.
+
+**The camera looks at the figure as the count sees it** (`CameraFigure`), not at the body it is drawn
+to: a helix's flow carries particles up past the body's top, so the figure stood up to 0.44 of the half
+frame too high and was cut off. It turns by as much as someone speaks, over 3.6 s, so no word moves it.
 
 ## Alternatives considered
 

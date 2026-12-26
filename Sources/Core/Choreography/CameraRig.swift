@@ -22,6 +22,8 @@ package struct CameraRig {
     private var overhead = OverheadView()
     /// The point looked at off the flock's middle (ADR 0561).
     private(set) var look = CameraLook()
+    /// The spoken figure as it is looked at (ADR 0598).
+    private var figureView = FigureView()
     /// How close to a hard edge the floor lets the eye stand (`CameraFloor.closer`), which the
     /// counted fog takes back.
     private var closeness = Glide()
@@ -105,6 +107,10 @@ package struct CameraRig {
         package var knot: SIMD3<Float>?
         package var lead: SIMD3<Float>?
         package var bound = FlockSpace.sphereRadius
+        /// How far someone speaks, 0 to 1, and the middle of the figure the flock made on the frame at
+        /// the last count (`CameraFigure`).
+        var talk: Float = 0
+        package var figure: SIMD3<Float>?
         /// How a view from far off goes on (`FarView`).
         var far = FarView.Frame()
         /// The pose's own values, each 0 by default: the point looked at, off the flock's
@@ -154,6 +160,7 @@ package struct CameraRig {
             nearSeconds = glideSeconds * min(t.float(.cameraExplore), 1)
             overheadRelease = direction == nil ? 0 : 1
             far = direction?.farView ?? FarView.Frame()
+            talk = direction?.spoken.amount ?? 0
         }
     }
 
@@ -279,7 +286,8 @@ package struct CameraRig {
         (camera.target, camera.roll) = (inputs.target + rare.target, inputs.roll + move.roll)
         look.step(
             inputs, open: outside * (1 - min(inputs.wide, 1)), facing: camera.facing)
-        camera.target += look.point
+        figureView.step(inputs)
+        camera.target += look.point + figureView.point
         if looked != .zero {
             // The eye stays where the way without the wander puts it; only the aim turns.
             var unturned = (orientation * InsideLook.turn(looked).inverse).act(SIMD3(0, 0, 1))

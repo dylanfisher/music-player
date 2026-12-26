@@ -325,6 +325,8 @@ extension Director {
         direction.body.nearer *= left
         direction.body.hardness *= left
         direction.body.aim *= left
+        // The figure is what is looked at (`FigureView`), or the two would add up.
+        direction.camera.subject.share *= left
         direction.body.wider = max(direction.body.wider, SpokenWord.wider * spoken.share)
         direction.spoken = spoken.frame
     }
