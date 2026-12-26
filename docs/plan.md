@@ -3146,6 +3146,19 @@ particles, Roger Fisher "Love Alive"). They go ahead of what is next:
 **The owner's snapshots, round 26** (2026-12-25 20:09 to 20:25, five notes, all marked reviewed, 2M
 particles). They go ahead of what is next, in this order:
 
+- **Added at 20:42: Josh Wink "Don't Laugh (Richie Hawtin mix)", 1:54.4** (cells, intensity 0.99,
+  hardness 0.83). "the kick drum in this song is so loud, isolated, and brutal sounding i could see it
+  reflected in the visual even more. just punching the particles over and over would get repetitive,
+  though, so we should have a variety of ways to keep reflecting the intensity of the solo drum while it
+  lasts. this could be in more extreme flashing/strobe, flashing of just hte background particles,
+  explosions or other effects of just the background particles, trails of just the background particles
+  that stick and fade to the beat, etc. these are just a few quick ideas but there are many many ways we
+  can push this futher. again, this is especially obvious on a techno track like this where the kick drum
+  is so extreme and the main focus of the track at this point (in addition to the hight pitch synth)".
+  `LoneKick` gives way over a drive of 0.5, so it helps in a breakdown alone, and nothing outside the
+  body answers a kick. **To build with 3 below**: a kick that leads the music, at any drive, answered in
+  ways that take turns.
+
 1. **Alan Watts "Whose game is it?", 0:21.9** (sheets, speech). "we should look at spoken word traks like
    this one and make sure we have a good visualization for it. right now it is doing big drastic drops
    constantly, when really it should be a simpler, more cohesive, almost storytelling like figure or
