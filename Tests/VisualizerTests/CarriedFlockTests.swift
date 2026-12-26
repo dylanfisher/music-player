@@ -83,20 +83,73 @@ import simd
         #expect(abs(light[1] / light[0] - 1) < 0.01, "\(light)")
     }
 
+    /// Fails if a flock let go by quiet music's rest or by a catch gets less far in the frames after,
+    /// moved half at a time (ADR 0624), than one moved whole, or goes otherwise while held. The half
+    /// left takes its late step by the share it has a frame later, so the held go up to 8% farther in
+    /// the first three frames.
+    @Test(arguments: [false, true]) func aHeldFlockLetsGoAsFast(caught: Bool) throws {
+        let made = try (0..<2).map { _ in try HalfSteerTests.flock() }
+        let targets = try made.map { try $0.makeTarget(width: 640, height: 360) }
+        made[0].carried.movesAll = true
+        for flock in made { flock.sortSteps = 0 }
+        // Held to the first of these frames and up to the second, then let go.
+        let reads = [15, 23, 26, 30, 39]
+        var places = [[[SIMD4<Float>]]](repeating: [], count: 2)
+        var left = 0
+        for at in 0...39 {
+            for index in 0..<2 {
+                made[index].directing = {
+                    guard caught else {
+                        ($0.resting.amount, $0.resting.least) = (at <= 23 ? 1 : 0, 0.1)
+                        return
+                    }
+                    let seconds = 0.7 + Float(max(at - 23, 0)) / 120
+                    FlockPerfLane.catches(&$0, seconds: seconds, spreads: false)
+                }
+                _ = try Self.frame(made[index], at, into: targets[index])
+            }
+            left += made[1].carried.behind == nil ? 0 : 1
+            guard reads.contains(at) else { continue }
+            for index in 0..<2 { places[index].append(try made[index].readPositions()) }
+        }
+        #expect(left >= 30, "\(left)")
+        // The way a frame of the slow particles, the held among them, of the middle one and of the
+        // fast ones, in each stretch.
+        let ways = places.map { read in
+            (1..<reads.count).map { stretch in
+                let way = zip(read[stretch - 1], read[stretch]).map { simd_distance($0, $1) }
+                    .sorted()
+                let frames = Float(reads[stretch] - reads[stretch - 1])
+                return [10, 50, 95].map { way[way.count * $0 / 100] / frames }
+            }
+        }
+        for (whole, half) in zip(ways[0].joined(), ways[1].joined()) {
+            #expect((0.97...1.1).contains(half / whole), "\(ways)")
+        }
+        #expect(ways[0][3][0] > 1.5 * ways[0][0][0], "\(ways)")
+    }
+
     /// Fails if a frame that draws half of the flock and leaves the other where it was (ADR 0615)
     /// draws another picture, or takes the flock elsewhere, than one that moves it all: with a kick,
-    /// a burst, which changes the parts, slow trails or the slices of a sort on the way.
-    @Test(arguments: ["kick", "burst", "trails", "sorts"]) func theHalfLeftCatchesUp(
-        _ state: String
-    ) async throws {
+    /// a burst, which changes the parts, slow trails or the slices of a sort on the way, or as quiet
+    /// music's rest holds it (ADR 0624), or a catch, with its streaks and slow trails.
+    @Test(arguments: ["kick", "burst", "trails", "sorts", "rest", "catch and trails"])
+    func theHalfLeftCatchesUp(_ state: String) async throws {
         try await FlockPipelines.accentsBuilt()
         let made = try (0..<2).map { _ in try HalfSteerTests.flock() }
         let targets = try made.map { try $0.makeTarget(width: 640, height: 360) }
         made[0].carried.movesAll = true
         for flock in made {
             if state != "sorts" { flock.sortSteps = 0 }
-            if state == "trails" {
+            let (rests, trails) = (state == "rest", state.hasSuffix("trails"))
+            let caught = state.hasPrefix("catch")
+            if rests || trails {
                 flock.directing = {
+                    if caught { FlockPerfLane.catches(&$0, seconds: 0.4, spreads: false) }
+                    if rests {
+                        ($0.resting.amount, $0.resting.least, $0.resting.movers) = (1, 0.1, 0.1)
+                    }
+                    guard trails else { return }
                     ($0.ambience.trail, $0.ambience.trailShare, $0.ambience.trailSeconds) = (
                         1, 1, 4
                     )

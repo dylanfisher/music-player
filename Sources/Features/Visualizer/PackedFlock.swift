@@ -112,6 +112,14 @@ enum PackedFlock {
                          + part.y % \(HalfSteer.laneParts)u) * \(HalfSteer.block)u;
         }
 
+        // The share of its velocity a particle moved at in the last step, 1 but where its own time
+        // runs slower (ADR 0547), so a held one's streak is as short as its step. Its slow trail reads
+        // the velocity still: read slowed, a caught region would draw trails it hadn't.
+        static float movedShare(float3 v, float3 p, float3 before, constant FlockUniforms &u) {
+            if (u.densityDrag.w <= 0.0) return 1.0;
+            return min(length(p - before) * u.densityDrag.w / max(length(v), 1e-6), 1.0);
+        }
+
         // The seconds particle `id` is behind the rest (`CarriedFlock.Behind`): `behind`'s x in the
         // half its y numbers.
         static float secondsBehind(uint id, constant float2 &behind) {

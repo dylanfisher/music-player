@@ -14,21 +14,14 @@ extension FlockShaders {
         #endif
         };
 
-        \(SpeedTrailShaders.drawing)\(BackgroundAnswerShaders.drawing)// The share of its velocity a particle moved at in the last step, 1 but where its own time
-        // runs slower (ADR 0547), so a held one's streak is as short as its step. Its slow trail reads
-        // the velocity still: read slowed, a caught region would draw trails it hadn't.
-        static float movedShare(float3 v, float3 p, float3 before, constant FlockUniforms &u) {
-            return min(length(p - before) * u.densityDrag.w / max(length(v), 1e-6), 1.0);
-        }
-
-        // Where a particle's streak starts: back along its velocity over the frames its streak
+        \(SpeedTrailShaders.drawing)\(BackgroundAnswerShaders.drawing)// Where a particle's streak starts: back along its velocity over the frames its streak
         // spans (mode 0), or back toward where it was last frame (modes 1 and 2), which at one
         // frame meets the streak drawn the frame before.
         static float3 streakTail(float3 p, float4 velocity, float4 before, float trailed,
                                  constant FlockUniforms &u, float longer = 1.0) {
             float frames = u.look.y * longer;
             float3 behind = velocity.xyz * trailed;
-            if (u.densityDrag.w > 0.0) velocity.xyz *= movedShare(velocity.xyz, p, before.xyz, u);
+            velocity.xyz *= movedShare(velocity.xyz, p, before.xyz, u);
             if (u.draw.x < 0.5) return p - velocity.xyz * (u.limits.z * frames) - behind;
             return p - (p - before.xyz) * frames - behind;
         }

@@ -371,7 +371,13 @@ extension FlockShaders {
             if (index < lineCount && (identities[id] + drawn - range.x) % drawn < range.y) {
                 float4 stored = positions[id];
                 float3 moving = velocities[id].xyz;
-                stored.xyz += moving * secondsBehind(id, behind);
+                float late = secondsBehind(id, behind);
+                // With no part that coasts, `previous` has where each was. The half behind, held by
+                // the flock's own time, goes on by the share of its way it last went.
+                float3 lies = stored.xyz;
+                bool held = late > 0.0 && steered.dense.w == 0.0;
+                if (held) late *= movedShare(moving, lies, previous[id].xyz, u);
+                stored.xyz += moving * late;
                 float speed = length(moving);
                 float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
                     * exp2(-u.trail.z * fract(stored.w * 6151.0))
@@ -382,7 +388,7 @@ extension FlockShaders {
                 float earlier = u.dense.z / max(u.motion.x - u.dense.z, 1e-6);
                 float3 from = partCoasts(id, steered)
                     ? stored.xyz - moving * (steered.motion.x - steered.dense.z)
-                    : previous[id].xyz;
+                    : held ? lies : previous[id].xyz;
                 from -= earlier * (stored.xyz - from);
                 float4 tail = u.viewProjection * float4(from, 1.0);
                 if (weight > 1e-3 && head.w > 0.0 && tail.w > 0.0) {

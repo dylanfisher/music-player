@@ -20,16 +20,17 @@ enum LocalTimeShaders {
     /// The hit's light on a particle from which it starts to take its step whole, and does.
     static let struck: ClosedRange<Float> = 0.12...0.5
 
-    /// The lanes, for a pass over the particles steered this step or over those that `coasts`.
+    /// The lanes, for a pass over the particles steered this step or over those that `coasts`; or
+    /// before the steer moves on a half that is a step behind, which it `catchesUp`.
     static func lanes(
         _ caught: CatchRelease.Frame, _ rest: QuietRest.Frame, _ freeze: SpreadingFreeze.Frame,
-        coasts: Bool = false
+        coasts: Bool = false, catchesUp: Bool = false
     ) -> [SIMD4<Float>] {
         [
             SIMD4(caught.way, caught.amount),
             SIMD4(caught.edge, caught.least, caught.movers, caught.seed + caught.drifted),
             SIMD4(rest.amount, rest.least, rest.movers, rest.seed + rest.drifted),
-            SIMD4(freeze.amount, freeze.least, freeze.movers, coasts ? 1 : 0),
+            SIMD4(freeze.amount, freeze.least, freeze.movers, coasts ? 1 : catchesUp ? -1 : 0),
         ]
     }
 
@@ -80,7 +81,9 @@ enum LocalTimeShaders {
         }
 
         // Before the steer: keeps the velocity and the share of the step of each particle it steers.
-        // Or holds back the parts of the flock that `carryFlock` moved on with no forces.
+        // Or holds back the parts of the flock that `carryFlock` moved on with no forces. The steer
+        // moves a particle a step behind on by all of that step (`gridShift`), so what is held back of
+        // it is taken off its place first.
         kernel void noteLocalTime(device float4 *positions [[buffer(0)]],
                                   const device float4 *velocities [[buffer(1)]],
                                   constant FlockUniforms &u [[buffer(2)]],
@@ -96,13 +99,17 @@ enum LocalTimeShaders {
             if (!coasting) id = turnsAt(id, u);
             if (id >= uint(u.grid.w) || (coasting && !partCoasts(id, u))) return;
             float4 stored = positions[id];
-            float3 was = coasting ? previous[id].xyz
-                                  : stored.xyz + velocities[id].xyz * u.gridShift.w;
+            float3 late = coasting ? 0.0 : velocities[id].xyz * u.gridShift.w;
+            float3 was = coasting ? previous[id].xyz : stored.xyz + late;
             // A solo piano's note wakes its place as a hit does (ADR 0593).
             float lit = max(float(lights[id].a), noteWakes(was, u));
             float share = localShare(was, identities[id], lit, lanes, freeze, u);
-            if (!coasting) kept[id] = half4(half3(velocities[id].xyz), half(share));
-            else if (share < 1.0) positions[id] = float4(mix(was, stored.xyz, share), stored.w);
+            if (!coasting) {
+                kept[id] = half4(half3(velocities[id].xyz), half(share));
+                if (lanes[3].w < -0.5 && share < 1.0 && u.gridShift.w > 0.0) {
+                    positions[id].xyz = stored.xyz - late * (1.0 - share);
+                }
+            } else if (share < 1.0) positions[id] = float4(mix(was, stored.xyz, share), stored.w);
         }
 
         // After the steer and its passes: what a particle at `was` before the step, `kept` its
@@ -169,7 +176,7 @@ extension FlockRenderer {
         guard steering.densityDrag.w > 0, localTime.runs(steering, direction), let direction else {
             return
         }
-        bindLocalTime(encoder, steering)
+        bindLocalTime(encoder, steering, catchesUp: true)
         encodeShares(encoder, steering)
         guard steering.dense.w > 0 else { return }
         let lanes = LocalTimeShaders.lanes(
@@ -189,10 +196,13 @@ extension FlockRenderer {
     }
 
     /// Binds the lanes of the flock's own time and its freeze; with nothing held, lanes of zeros.
-    func bindLocalTime(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
+    func bindLocalTime(
+        _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, catchesUp: Bool = false
+    ) {
         let held = localTime.runs(steering, direction) ? direction : nil
         LocalTimeShaders.lanes(
-            held?.catching ?? .init(), held?.resting ?? .init(), held?.freeze ?? .init()
+            held?.catching ?? .init(), held?.resting ?? .init(), held?.freeze ?? .init(),
+            catchesUp: catchesUp
         ).withUnsafeBytes {
             encoder.setBytes(
                 $0.baseAddress!, length: $0.count, index: LocalTimeShaders.lanesIndex)

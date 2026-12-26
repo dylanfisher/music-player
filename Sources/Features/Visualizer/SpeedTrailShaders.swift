@@ -26,6 +26,9 @@ enum SpeedTrailShaders {
         ]
     }
 
+    /// Whether `lanes` start the lags, of every particle, anew.
+    static func starts(_ lanes: [SIMD4<Float>]) -> Bool { lanes.count > 1 && lanes[1].y > 0 }
+
     static let source = """
         // Whether a particle has a trail or a dimming to work out.
         static bool speedTrails(uint identity, constant float4 *lanes) {
@@ -33,10 +36,11 @@ enum SpeedTrailShaders {
         }
 
         // What the draws read in the w of `before`, a particle's place before the step, now at
-        // `place` and going at `moving`; its lag moves on.
+        // `place` and going at `moving`; its lag moves on, by the seconds `late` too where the last
+        // frame left it.
         static float speedTrailed(float3 place, float4 moving, float3 before, uint identity,
                                   device half *lags, constant float4 *lanes,
-                                  constant FlockUniforms &u) {
+                                  constant FlockUniforms &u, float late = 0.0) {
             float dt = u.motion.x - u.dense.z;
             float way = length(moving.xyz) * dt;
             float lack = way > 1e-5 ? 1.0 - min(length(place - before) / way, 1.0) : 0.0;
@@ -44,7 +48,7 @@ enum SpeedTrailShaders {
             float left = rint(63.0 * lanes[1].z * lack);
             if (random01(identity * 67u + 589u) >= lanes[0].x) return -left;
             float held = lanes[1].y > 0.5 ? 0.0 : float(lags[identity]);
-            held += (lack - held) * (1.0 - exp(-dt / lanes[1].x));
+            held += (lack - held) * (1.0 - exp(-(dt + late) / lanes[1].x));
             lags[identity] = half(held);
             float seconds = lack > held ? lanes[0].y * (lack - held)
                                         : lanes[0].z * 4.0 * (1.0 - held) * (held - lack);

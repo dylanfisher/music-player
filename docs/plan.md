@@ -3112,6 +3112,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
        strikes to end. The slow trails' buffer is made before the first trail. The p95 of
        Beethoven's op. 74 at 4M 8.00 to 6.81 ms, Daft Punk 7.28 to 6.33, Caspa 7.18 to 7.04, and Caspa's
        longest frame 16.6 to 8.65. These are of frames alone on the GPU, unlike those of 30 to 32.
+    34. Built, 2026-12-26 (ADR 0624): a flock that quiet music, a catch or a freeze holds is drawn and
+       moved half at a time, as any other. Beethoven's op. 74, held in 87% of its
+       frames, 5.76 to 5.47 ms at 4M, its p95 6.77 to 6.49.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;
