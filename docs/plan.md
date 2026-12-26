@@ -3426,7 +3426,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     owner asked for on 2026-12-26: "places where we have a good understanding of a track (drums, bass, voice,
     lead synth, etc) but aren't making use of it fully". On the result: "we should do all 3, and the smaller
     gaps", with everything already analyzed "incorporated into the director decision making as much as possible,
-    so that our overall visualization and coordination [is] smart"). Not built. The counts in 34 to 38 are over
+    so that our overall visualization and coordination [is] smart"). **Built (2026-12-26, ADR 0631), unseen live**
+    (see below). The counts in 34 to 38 are over
     the 412 stored maps of recent revisions, read only. Who leads in them is worked out from the code's rules in
     a script, not logged from the app.
     - **What is wrong.** `DeepMap.acid` is present for a median 98% of a track, and for at least 96% of each
@@ -3443,8 +3444,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **Look out for:** Acid Rise has given nearly every tonal track some light, texture and hue all along.
       Compare the picture's light before and after, and if a track goes flat, give that to whoever leads there.
     - **Judge on** the course over Alphawave (6:21), one more 303 track, a solo piano, a song and a pad. No GPU.
+    - **Measured:** the course is over 0.3 for 12% of Higher State and for at most 1% of six other tracks; the
+      piano, the pad and one song have none. No track went flat. Alphawave isn't in the corpus, so it is unjudged.
 35. **The map keeps what each part plays** (the second; the owner: "we want drum and [hit] figures ... to be
-    useful"). Not built. The map's pass hears every kick, snare, tom and clap with its strength
+    useful"). **A is built (2026-12-26, ADR 0632)**, with the hats too, and nothing reads it yet; B to D are not
+    built. The map's pass hears every kick, snare, tom and clap with its strength
     (`CourseCollector.hits`) and keeps hits a bar only. `LoopFinder` works out each bar's figure in 16 steps
     and keeps only how alike the bars are. The bass's pitch and the melody's are kept as a mean a second, so
     nothing can tell a riff from a held note.

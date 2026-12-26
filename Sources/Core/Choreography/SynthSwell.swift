@@ -91,8 +91,8 @@ struct SynthSwell {
 ///   harden; and the hue drifts from cool to hot on the timbre's wheel as the swell climbs.
 /// - Loosening: the noise rises and the alignment falls past rest, the orbs let go, the body
 ///   spreads a little and its edge softens.
-/// The saturation and a little light follow the level. The light, the white edge, the flow's
-/// scale and the hue are the acid rise's too: the larger of the two leads each (rule 12,
+/// The saturation and a little light follow the level. The light, the white edge and the flow's
+/// scale are the acid rise's too: the larger of the two leads each (rule 12,
 /// `AcidRise.apply`). Each is a directed value the swell scales (rule 7), forces, light and
 /// colour only (rule 17). At Swell Answer 0 nothing changes. Values in, values out.
 struct SwellAnswer {

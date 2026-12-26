@@ -14,16 +14,16 @@ import Foundation
 ///   sweep covers more octaves (`SweepReading.extentOctaves`), eased over `textureSeconds`; where
 ///   the map says the filter really sweeps there, against the track's own range of extents,
 ///   only as far as the sweep's reading is trusted (`SweepReading.trust`, ADR 0507);
-/// - the base hue is pulled from cool toward hot by where the filter is, on the timbre's
-///   wheel (`Colorist.hue(warmth:)`);
 /// - the light gains a little, and the white-hot threshold falls in the top third only;
 /// - the edge a kick throws out widens (`EdgePatches`), under Edge Patches.
-/// While the line is heard, it takes the melody's path (`MelodyPath`): the path's point rises
-/// with the filter, and the path's few percent of particles follow it. The melody's point eases
-/// out to rest before the line's eases in, as Pulse Answer hands the breath over, so the two
-/// never sum on the path (rule 12). Each scales a value the director already gives (rule 7)
-/// and moves only forces and colour (rule 17). At Acid Rise 0 nothing changes. Values in,
-/// values out.
+/// The base hue goes from cool toward hot by where the filter is, on the timbre's wheel
+/// (`Colorist.hue(warmth:)`), while the line leads the hue (`LeadVoice`, `leading`), and no
+/// further (ADR 0631). While the line is heard, it takes the melody's path (`MelodyPath`): the
+/// path's point rises with the filter, and the path's few percent of particles follow it. The
+/// melody's point eases out to rest before the line's eases in, as Pulse Answer hands the
+/// breath over, so the two never sum on the path (rule 12). Each scales a value the director
+/// already gives (rule 7) and moves only forces and colour (rule 17). At Acid Rise 0 nothing
+/// changes. Values in, values out.
 struct AcidRise {
     /// The seconds the rise and the filter's place ease over: about a 16th at 128 BPM, so they
     /// follow the sweep, not each note.
@@ -45,8 +45,6 @@ struct AcidRise {
     /// The seconds the texture eases over: slower than the rise, since a turbulence's scale
     /// changed fast sweeps the field across the flock.
     static let textureSeconds: Float = 1
-    /// How far a whole rise pulls the base hue toward the filter's.
-    static let hueReach: Float = 1
     /// The seconds the line's hold of the melody's path eases over.
     static let strandSeconds: Float = 1
     /// The bars the long term averages the course over, ending `aheadBars` from now, so the
@@ -74,6 +72,10 @@ struct AcidRise {
     private(set) var long: Float = 0
     /// How far the sweep's extent is taken against the course of it, eased.
     private(set) var sweptScale = CourseScale()
+
+    /// How far the line leads, 0 to 1, as it reports to the lead voice: how far it is heard,
+    /// eased, by Acid Rise and the budget's share of it, so one held back leads nothing.
+    var leading: Float { strand * lever }
 
     /// What `synth` says the rise is heading for under Acid Rise `lever`, read live alone.
     static func target(_ synth: SynthFeatures, lever: Float) -> Float {
@@ -136,9 +138,9 @@ struct AcidRise {
 
     /// Answers on `direction` by the rise, sharing channels with the synth `swell` (ADR 0468),
     /// the larger of the two leading each, never their sum (rule 12): both raise the light and
-    /// lower the white-hot threshold, so the larger is taken; the flow's scale and the hue,
-    /// which they move apart, change hands at rest (`SwellAnswer.weights`). The line takes the
-    /// melody's path `seconds` into the track; sets the marker.
+    /// lower the white-hot threshold, so the larger is taken; the flow's scale, which
+    /// they move apart, changes hands at rest (`SwellAnswer.weights`). The line takes the melody's
+    /// path `seconds` into the track; sets the marker.
     func apply(
         to direction: inout Direction, swell: SwellAnswer = SwellAnswer(), seconds: Float = 0
     ) {
@@ -151,11 +153,6 @@ struct AcidRise {
         }
         let weights = swell.weights
         let gathered = max(swell.order, 0) * weights.swell
-        if rise > 0 {
-            direction.baseHue = KeyHue.pull(
-                direction.baseHue, toward: direction.color.hue(warmth: open),
-                share: Self.hueReach * rise * weights.acid)
-        }
         if gathered > 0 {
             direction.baseHue = KeyHue.pull(
                 direction.baseHue, toward: direction.color.hue(warmth: swell.reading.level),

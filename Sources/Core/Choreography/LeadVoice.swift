@@ -34,6 +34,10 @@ package struct LeadVoice: Equatable, Sendable {
         case piano
         /// The synth tracker's motif, by its confidence.
         case motif
+        /// The acid line, by how far it is heard as one, as far as Acid Rise and its share of the
+        /// answers let it (`AcidRise.leading`). Before the melody, which can follow the same
+        /// notes: what moves in the line is its filter, so the hue is the filter's.
+        case acid
         /// The analysis's melody, by `Melody.confidence`.
         case melody
         /// The riff, a figure of the melody's notes that repeats, by its figure's confidence
@@ -108,6 +112,10 @@ package struct LeadVoice: Equatable, Sendable {
                 Row(
                     label: "motif", channels: [.shape, .place], floor: Melody.clear,
                     keep: Melody.unclear, fast: true)
+            case .acid:
+                Row(
+                    label: "acid line", channels: [.hue], floor: LeadVoice.floor,
+                    keep: LeadVoice.keep)
             case .melody:
                 Row(
                     label: "melody", channels: [.hue, .shape, .place], floor: Melody.clear,

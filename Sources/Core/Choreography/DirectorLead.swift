@@ -23,6 +23,7 @@ extension Director {
         // none before a note this track, when the piano has no hue to give.
         reports[.piano] = piano.struck ? piano.confidence : 0
         reports[.motif] = features.isTapped ? features.synth.motifConfidence : 0
+        reports[.acid] = acidRise.leading
         reports[.melody] = melody.confidence
         reports[.riff] = trackers.riff.figureConfidence
         reports[.sweep] = features.isTapped ? features.sweep.confidence : 0
@@ -77,7 +78,7 @@ extension Director {
         case .layers: presence.sum() / 4
         case .accents: min(max(trackers.pattern.accent / 2, 0), 1)
         case .surge: 1
-        case .piano, .motif, .melody, .riff, .sweep, .key, .timbre:
+        case .piano, .motif, .acid, .melody, .riff, .sweep, .key, .timbre:
             leadKey(driver, features).map { (PitchMap.side(of: $0) + 1) / 2 }
         }
     }
@@ -96,7 +97,7 @@ extension Director {
             case .sweep:
                 features.sweep.resonanceHz > 0
                     ? PitchMap.key(ofFrequency: features.sweep.resonanceHz) : nil
-            case .key, .layers, .accents, .surge, .timbre: nil
+            case .acid, .key, .layers, .accents, .surge, .timbre: nil
             }
         // A key off the keyboard the analysis hears, or not a number, is no note: a follow
         // that took one would hold it for good.
@@ -142,6 +143,7 @@ extension Director {
             target: { driver in
                 switch driver {
                 case .piano: pianoHue
+                case .acid: color.hue(warmth: acidRise.open)
                 case .melody: melodyHue
                 case .riff: riffHue
                 case .key: keyHue

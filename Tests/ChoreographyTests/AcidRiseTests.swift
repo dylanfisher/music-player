@@ -76,19 +76,51 @@ struct AcidRiseTests {
         #expect(Self.held(open: 0.9, lever: 0).direction == still)
     }
 
-    /// An open filter with its resonance heard makes the turbulence finer and faster and turns
-    /// the hue toward hot; a closed one leaves them; a wider sweep swings the texture further.
-    @Test func anOpenFilterTurnsTheTextureAndHue() {
+    /// The line leads the hue through the lead voice, and keeps it as a melody comes in,
+    /// where it is heard as an acid line, and the hue goes to its filter's; a tone that rings and
+    /// stays where it is leads nothing, nor does a line at Acid Rise 0.
+    @Test(.largeStack) func theLineTakesTheHueAsALead() {
+        func played(travel: Float, lever: Double = 1, open: Float = 1) -> (
+            lead: LeadVoice.Driver?, hue: Float
+        ) {
+            var base = TuningValues()
+            base[.acidRise] = lever
+            // A scheme can place cool and hot close together.
+            base[.colorSchemes] = 0
+            var director = Director(seed: 3)
+            director.startTrack(nil, seed: 3)
+            var hue: Float = 0
+            LeadVoiceTests.play(&director, to: 40, base: base) { seconds in
+                // The melody comes in with the line heard, since a lead holds while it is sure.
+                var features = LeadVoiceTests.wandering(seconds)
+                if seconds < 10 { features.melody.confidence = 0 }
+                features.synth.acidResonance = 1
+                features.synth.acidFrequency = open
+                features.synth.acidTravel = travel
+                return features
+            } each: { _, direction, _ in
+                hue = direction.baseHue
+            }
+            return (director.leadVoice.lead(of: .hue), hue)
+        }
+        let open = played(travel: 1)
+        let closed = played(travel: 1, open: 0)
+        #expect(open.lead == .acid && closed.lead == .acid)
+        #expect(abs(KeyHue.wrapped(open.hue - closed.hue)) > 0.1, "\(open), \(closed)")
+        #expect(played(travel: 0).lead == .melody)
+        #expect(played(travel: 1, lever: 0).lead == .melody)
+    }
+
+    /// An open filter with its resonance heard makes the turbulence finer and faster; a closed one
+    /// leaves it; a wider sweep swings the texture further. The hue is the lead voice's to give.
+    @Test func anOpenFilterTurnsTheTexture() {
         let still = Direction(base: TuningValues())
         let open = Self.held(open: 0.9).direction
         let closed = Self.held(open: 0).direction
         #expect(open.flowScale > still.flowScale * 1.3)
         #expect(open.flowSpeed > still.flowSpeed * 1.3)
-        func toward(_ hue: Float, _ target: Float) -> Float { abs(KeyHue.wrapped(target - hue)) }
-        let hot = Colorist.hue(warmth: 0.9)
-        #expect(toward(open.baseHue, hot) < toward(still.baseHue, hot) - 0.05)
         #expect(closed.flowScale == still.flowScale && closed.flowSpeed == still.flowSpeed)
-        #expect(closed.baseHue == still.baseHue && closed.light == still.light)
+        #expect(open.baseHue == still.baseHue && closed.light == still.light)
         var wide = SweepReading.none
         wide.extentOctaves = 2
         let swept = Self.held(open: 0.9, sweep: wide).direction
@@ -145,7 +177,7 @@ struct AcidRiseTests {
         var wide = SweepReading.none
         wide.extentOctaves = 2
         var last: Direction?
-        var steps = SIMD4<Float>.zero
+        var steps = SIMD3<Float>.zero
         for index in 0..<(6 * 60) {
             var synth = SynthFeatures.zero
             if index >= 60 {
@@ -160,18 +192,16 @@ struct AcidRiseTests {
             if let last {
                 steps = pointwiseMax(
                     steps,
-                    SIMD4(
+                    SIMD3(
                         abs(direction.flowScale - last.flowScale),
-                        abs(KeyHue.wrapped(direction.baseHue - last.baseHue)),
                         abs(direction.light - last.light),
                         abs(direction.melodyPath.w - last.melodyPath.w)))
             }
             last = direction
         }
         #expect(steps.x > 0 && steps.x < 0.04)
-        #expect(steps.y > 0 && steps.y < 0.05)
-        #expect(steps.z > 0 && steps.z < 0.02)
-        #expect(steps.w > 0 && steps.w < 0.05)
+        #expect(steps.y > 0 && steps.y < 0.02)
+        #expect(steps.z > 0 && steps.z < 0.05)
     }
 
     /// A course of 120 s whose line opens from 0.2 to 0.9 over the first 90 s and holds,
