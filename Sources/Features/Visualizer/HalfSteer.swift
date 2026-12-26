@@ -213,6 +213,7 @@ struct HalfSteer {
         joined.snare.x = push { $0.snare.x }
         joined.kickThrow.x = push { $0.kickThrow.x }
         joined.hat.x = push { $0.hat.x }
+        joined.roam.0.x = push { $0.roam.0.x }
         joined.swim.y = push { $0.swim.y }
         joined.swimFeel.y = push { $0.swimFeel.y }
         joined.thrownPull = hits.reduce(.zero) { $0 + $1.thrownPull * $1.motion.x } / seconds
@@ -295,7 +296,7 @@ extension FlockRenderer {
         let pushes = [
             u.kick.y, u.kick.z, u.snare.x, u.snare.z, u.kickThrow.x, u.hat.x, u.hat.z,
             u.kickTravel.x, u.release.x, u.lightning.x, u.macro.x, u.pulse.x, u.notes.0.w,
-            u.notes.1.w, u.notes.2.w, u.notes.3.w,
+            u.notes.1.w, u.notes.2.w, u.notes.3.w, u.roam.0.x,
         ]
         return pushes.contains { $0 != 0 } || simd_length(u.thrownPull) > 0
             || shocks.contains { $0.shape != .zero } || comets.contains { $0.shape != .zero }

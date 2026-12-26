@@ -11,7 +11,8 @@ import simd
 ///
 /// In it are a kick's waves, thump and throw, the thrown body's pull, the snare's throw, the
 /// shocks of the orbs and of a burst, the comets, a drop's release of the whole body or of its
-/// shell, the breath, the hat's jolt and the swimmers' shoot-off. A new sudden push of the steer's
+/// shell, the breath, the hat's jolt, the swimmers' shoot-off and a leading kick's burst outside
+/// the body (`BackgroundAnswerShaders`). A new sudden push of the steer's
 /// belongs here and in `HalfSteer.joined`'s `push`s. One the flock's own time holds back takes its
 /// share of it (`LocalTimeShaders`). A slam, a chain of detonations, a collision and a snap are
 /// passes after the steer, which run over the struck part too (`AfterSteer.sudden`). A flash and a
@@ -55,7 +56,7 @@ enum HitStrike {
             float3 shock = shockPush(p, identity, shocks, hit);
             if (u.world.x > 0.0 && worldTakes(identity, positions, velocities, lights, id, u)) {
                 // As its own step takes them (ADR 0573).
-                velocities[id].xyz = v + (0.5 * waved.xyz + 0.6 * shock) * dt;
+                velocities[id].xyz = v + (0.5 * waved.xyz + 0.6 * shock + roamBurst(p, identity, u)) * dt;
                 return;
             }
             float2 place = hitPlaced(u)

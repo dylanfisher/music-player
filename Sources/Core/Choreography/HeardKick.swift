@@ -24,6 +24,10 @@ struct HeardKick {
     private var waiting: Float?
     /// The floor a heavy kick over little else sets under the director's kick.
     var lone = LoneKick()
+    /// How far a kick leads the music, and what else then answers it.
+    var brutal = BrutalKick()
+    /// Whether a kick was heard in this step.
+    private(set) var struck = false
     /// The floor the drums playing set under it.
     var presence = DrumPresence()
 
@@ -70,6 +74,7 @@ struct HeardKick {
                 waiting = nil
             }
         }
+        struck = now
         hearing = sinceKick <= Self.silentBeats * moment.beatSeconds
         return Heard(now: now, hearing: hearing)
     }

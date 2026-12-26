@@ -540,10 +540,10 @@ extension Tune {
             "How fast the kick's front crosses the body, in the body's widths a beat; each "
                 + "look crosses a little faster or slower than another."
         case .loneKick:
-            "A heavy kick heard with little else playing, as when a song breaks down to its "
-                + "kick, throws the flock about as hard as a loud part's kick, where otherwise "
-                + "the quiet would leave it barely moving. 0 leaves the kick to the music's "
-                + "drive."
+            "A heavy kick heard with little else playing hits as hard in a breakdown as in a loud "
+                + "part. One that leads loud hard music hits harder still, and what roams outside "
+                + "the body answers it in ways that vary: flashes, bursts and streaks. "
+                + "0 leaves the kick to the music's drive."
         case .drumPresence:
             "How hard the kick and the snare hit wherever drums are playing, however quiet the "
                 + "rest is, as in a drum break or a track's first bars. The director lowers it "

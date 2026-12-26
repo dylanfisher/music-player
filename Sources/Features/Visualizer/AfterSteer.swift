@@ -431,7 +431,7 @@ extension ReleaseShell {
     /// The shell's source and the kernel of every pass after the steer, one piece of the steer
     /// pass's: one more there is past what the compiler type-checks in time.
     static let withAfterSteer =
-        source + LargerWorldGrid.source + HitStrike.source
+        source + BackgroundAnswerShaders.source + LargerWorldGrid.source + HitStrike.source
         + AfterSteer.source
 }
 

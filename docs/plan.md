@@ -3193,6 +3193,7 @@ particles). They go ahead of what is next, in this order:
   `LoneKick` gives way over a drive of 0.5, so it helps in a breakdown alone, and nothing outside the
   body answers a kick. **To build with 3 below**: a kick that leads the music, at any drive, answered in
   ways that take turns.
+  - **Built, unjudged** (2026-12-25, ADR 0601): the kick, by Lone Kick.
 
 - **Added at 20:33 to 20:38**, three more:
   - **Grad_U "A3", 0:14.4** (sub-flocks). "this shape looks fantastic, and the overall composition is

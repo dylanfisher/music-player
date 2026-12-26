@@ -44,10 +44,14 @@ extension Director {
         _ direction: inout Direction, kickFires: Bool, features: LiveFeatures, beat: Float,
         dt: Float, base: TuningValues
     ) {
+        let lever = direction.value(of: .loneKick) ?? base.float(.loneKick)
+        hearBrutalKick(
+            &direction, heard: kickFires && heardKick.hearing, features: features, lever: lever,
+            beat: beat, dt: dt)
         heardKick.lone.step(
             heard: kickFires && heardKick.hearing,
-            strength: features.isTapped ? features.drums.kick : 0, drive: drive,
-            lever: direction.value(of: .loneKick) ?? base.float(.loneKick), beat: beat, dt: dt)
+            strength: features.isTapped ? features.drums.kick : 0, drive: drive, lever: lever,
+            beat: beat, dt: dt)
         direction.kick = max(direction.kick, heardKick.lone.floor)
     }
 }

@@ -346,10 +346,11 @@ final class LargerWorldGrid {
             if (called) {
                 float3 to = spacePlace(identity, world) - p;
                 float gap = length(to);
-                float pace = (0.22 + 0.3 * two) * (1.0 + saturate(gap - 0.5));
+                float pace = (0.22 + 0.3 * two) * (1.0 + saturate(gap - 0.5)) * (1.0 + u.roam[0].y);
                 float speed = length(v);
                 // Thrown, it coasts before its place takes it back.
-                float grip = 1.6 * (1.0 - 0.9 * smoothstep(0.9, 1.8, speed));
+                float grip = 1.6 * (1.0 + 0.7 * u.roam[0].y)
+                    * (1.0 - 0.9 * smoothstep(0.9, 1.8, speed) * (1.0 - saturate(u.roam[0].y)));
                 a += grip * (pace * smoothstep(0.0, 0.3, gap) * to / max(gap, 1e-3) - v);
                 // A share of them, others every few seconds.
                 float lot = fract(number * 3571.0 + 0.618 * floor(0.2 * u.motion.w + two));
@@ -359,6 +360,7 @@ final class LargerWorldGrid {
                 }
             }
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
+            a += roamBurst(p, identity, u);
 
             v += a * dt;
             float speed = length(v);
@@ -372,7 +374,7 @@ final class LargerWorldGrid {
             }
             positions[id] = float4(p, number);
             // The heat of its color reads the body's density: as in the body's thin parts.
-            velocities[id] = float4(v, (called ? 1.1 : 0.6) * u.steer.z);
+            velocities[id] = float4(v, roamCrowd(called, density, u) * u.steer.z);
 
             // To one of the cells round it, by its nearness to each, drawn anew each step: counted
             // whole in its own, the flocks took straight edges along the cells.
@@ -447,6 +449,7 @@ extension FlockRenderer {
         uniforms.world = SIMD4(
             world.weight, world.share,
             largerWorld.space.share, 0)
+        BackgroundAnswerShaders.encode(&uniforms, world.answers)
     }
 
     /// Steps the outer world on the steer's encoder, after the list of the flock and before the

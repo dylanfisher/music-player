@@ -32,6 +32,8 @@ package struct LargerWorld {
         package var wake: Float = 0
         /// What is usually out in the empty part of a view (ADR 0578).
         package var space = OpenSpace.Frame()
+        /// What a kick that leads the music does to those out there (ADR 0601).
+        package var answers = BackgroundAnswers.Frame()
 
         package var description: String {
             weight == 0

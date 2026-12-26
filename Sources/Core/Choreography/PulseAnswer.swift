@@ -235,6 +235,7 @@ extension Director {
         stepTracerShowing(&direction, base, dt)
         stepLoudLead(&direction, features, at: position, base, dt)
         stepLocalTime(&direction, features, at: position, base, dt)
+        stepBrutalKick(&direction, dt)
         stepFarView(&direction, at: position, base, dt)
         speak(&direction, onset: features.onsets.x)
     }

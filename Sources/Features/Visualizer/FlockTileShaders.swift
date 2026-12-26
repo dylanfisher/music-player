@@ -333,7 +333,7 @@ extension FlockShaders {
                 bool sprite = range.x != 0u && identities[id] < range.x;
                 // Read only by the streaks along it: 32 MB a frame at 2M particles.
                 float4 velocity = 0.0;
-                if (sprite || u.draw.x < 0.5 || u.densityDrag.w != 0.0) velocity = velocities[id];
+                if (sprite || u.draw.x < 0.5 || u.densityDrag.w != 0.0 || u.roam[0].w != 0.0) velocity = velocities[id];
                 drawn = particleLine(line, positions[id], velocity, previous[id], lights[id],
                                      sprite, range, u);
             }
