@@ -15,7 +15,7 @@ enum FlockOptionalKernel: String, CaseIterable {
     case ringSpreadParticles, formVarietyParticles, outlineParticles, growParticles
     case splitParticles, cannonParticles, hardFormParticles, riftParticles
     case releaseShellParticles, lightFormations, holdLevel
-    case findPocket, detonateParticles, dropActParticles, bassParticles, leadParticles
+    case findPocket, stepChain, detonateParticles, dropActParticles, bassParticles, leadParticles
     case slamParticles, collideParticles, snapParticles, flybyParticles, flybyWorld
     case pianoNoteParticles
     case noteLocalTime, localTimeParticles, trailSpeeds, spreadFreeze
@@ -44,7 +44,7 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .cannonParticles: [.cannon]
         case .hardFormParticles: [.hardForms]
         case .riftParticles: [.riftPunch]
-        case .findPocket, .detonateParticles: [.chainDetonation]
+        case .findPocket, .stepChain, .detonateParticles: [.chainDetonation]
         case .dropActParticles:
             [.dropActs, .momentum, .swellStir, .wobbleRock, .shapeMemory, .loudLead]
         case .bassParticles: [.bassNotes]

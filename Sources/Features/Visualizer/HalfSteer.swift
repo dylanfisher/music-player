@@ -280,12 +280,12 @@ extension FlockRenderer {
     /// than at its turn.
     private func isPlain(_ u: FlockUniforms) -> Bool {
         let passes = passesAfterSteer(u)
-        // The flock's own time takes a turn's pushes back whole, and a chain finds its places
+        // The flock's own time takes a turn's pushes back whole, and a chain finds its first place
         // after the strike.
         let isHeld = passes.contains(.localTime) && !passes.isDisjoint(with: .sudden)
         return pipelines.optional[.strikeParticles] != nil
             && u.kickTravel.x == 0 && !passes.contains(.rifts) && !isHeld
-            && detonation.find == nil
+            && !detonation.starts
     }
 
     /// Whether anything sudden pushes or lights the flock in the step of `u`: a hit's own forces, a

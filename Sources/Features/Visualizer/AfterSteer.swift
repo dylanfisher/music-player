@@ -268,9 +268,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         }
 
         static ParticleStep detonationStep(ParticleStep at, uint identity,
-                                           constant FlockUniforms &u, constant float4 *pockets,
-                                           const device uint *places) {
-            detonated(at.place, at.v, identity, u, pockets, places);
+                                           constant FlockUniforms &u,
+                                           const device Chain &chain) {
+            detonated(at.place, at.v, identity, u, chain);
             return at;
         }
 
@@ -343,9 +343,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 [[buffer(\(CannonShaders.index)), function_constant(afterCannon)]],
             constant float4 *forms
                 [[buffer(\(HardFormShaders.index)), function_constant(afterHardForms)]],
-            constant float4 *pockets
-                [[buffer(\(DetonationShaders.index)), function_constant(afterDetonation)]],
-            const device uint *places
+            const device Chain &chain
                 [[buffer(\(DensePockets.index)), function_constant(afterDetonation)]],
             constant float4 *act
                 [[buffer(\(DropActShaders.index)), function_constant(afterDropAct)]],
@@ -411,7 +409,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterHardForms && !swimmer && formSettles(identity)) {
                 at = hardFormStep(at, identity, u, forms);
             }
-            if (afterDetonation) at = detonationStep(at, identity, u, pockets, places);
+            if (afterDetonation) at = detonationStep(at, identity, u, chain);
             if (afterDropAct) at = dropActStep(at, moving.w, identity, u, act);
             if (afterBass) at = bassStep(at, moving.w, identity, swimmer, u, lumps);
             if (afterLead && !swimmer) at = leadStep(at, identity, u, lead);
@@ -472,11 +470,10 @@ extension FlockRenderer {
             Self.bind(steering, encoder)
             if passes.contains(.flash) { flash.bindHeld(encoder) }
         }
-        if passes.contains(.detonation), let find = detonation.find,
-            whole.motion.x > 0
-        {
+        if passes.contains(.detonation), whole.motion.x > 0 {
             swarmGrid.pockets.encode(
-                encoder, find, atlas: atlas, toEye: pose?.camera.back ?? SIMD3(0, 0, 1)
+                encoder, detonation, dt: whole.motion.x, atlas: atlas,
+                toEye: pose?.camera.back ?? SIMD3(0, 0, 1)
             ) { dispatchOverAtlas($0) }
         }
         // Where a strike gave some of a hit since the last turn, the hits' passes take the rest.
@@ -538,7 +535,7 @@ extension FlockRenderer {
         if u.flash.y > 0 { passes.insert(.flash) }
         if PigmentField.runs(direction) { passes.insert(.pigment) }
         if HardFormShaders.runs(direction?.hardForms) { passes.insert(.hardForms) }
-        if DetonationShaders.runs(detonation) { passes.insert(.detonation) }
+        if detonation.isAlive { passes.insert(.detonation) }
         if DropActShaders.runs(direction?.dropAct) || MomentumShaders.runs(direction?.momentum)
             || SwellSoundShaders.runs(direction?.swellSound)
             || ShapeMemoryShaders.runs(direction?.shapeMemory)
@@ -614,8 +611,7 @@ extension FlockRenderer {
             bind(HardFormShaders.lanes(frame), HardFormShaders.index)
         }
         if passes.contains(.detonation) {
-            bind(DetonationShaders.lanes(detonation, steering), DetonationShaders.index)
-            encoder.setBuffer(swarmGrid.pockets.places, offset: 0, index: DensePockets.index)
+            encoder.setBuffer(swarmGrid.pockets.chain, offset: 0, index: DensePockets.index)
         }
         if passes.contains(.dropAct), let frame = direction?.dropAct {
             bind(

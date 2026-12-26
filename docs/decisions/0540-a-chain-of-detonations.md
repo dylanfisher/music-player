@@ -2,7 +2,8 @@
 
 - **Date:** 2026-12-23
 - **Status:** accepted; amended twice the same day, after the owner saw it live; what music a chain
-  suits is now [0593](0593-what-the-music-has-little-else-of-leads.md)'s
+  suits is now [0593](0593-what-the-music-has-little-else-of-leads.md)'s, and how it goes on after
+  its start [0594](0594-a-chain-follows-the-flock.md)'s
 
 ## Context
 

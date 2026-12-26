@@ -3,9 +3,10 @@ import Testing
 @testable import Analysis
 @testable import Choreography
 
-/// When the director sets off a chain of detonations (ADR 0540): by chance on drums as thick and
-/// loud as a fill's, a pocket a hit, each chain its own course; never on a plain beat, over
-/// or soon after a burst or a comet, before the last chain has settled, or at the lever's 0.
+/// When the director sets off a chain of detonations (ADR 0540) and what the music gives it: by
+/// chance on drums as thick and loud as a fill's; never on a plain beat, over or soon after a burst
+/// or a comet, before the last chain has settled, or at the lever's 0. How it goes on is the
+/// flock's, on the GPU (`DetonationWiringTests`).
 @Suite(.largeStack) struct DetonationTests {
     static let fps = 60.0
     static let beat = 60.0 / 138
@@ -31,8 +32,8 @@ import Testing
 
     struct Seen {
         var starts: [Double] = []
-        /// Each blast's second and radius.
-        var blasts: [(seconds: Double, radius: Float, isLast: Bool)] = []
+        /// How long each lasted.
+        var lengths: [Double] = []
         var events: [Double] = []
     }
 
@@ -49,10 +50,10 @@ import Testing
             let direction = director.step(
                 features: music(now, runs: runs), occupancy: 0.3, dt: Float(1 / fps), base: base)
             if director.detonation.isRunning, !wasRunning { seen.starts.append(now) }
-            wasRunning = director.detonation.isRunning
-            for pocket in direction.detonation.pockets where pocket.since == 0 {
-                seen.blasts.append((now, pocket.radius, pocket.isLast))
+            if wasRunning, !director.detonation.isRunning, let start = seen.starts.last {
+                seen.lengths.append(now - start)
             }
+            wasRunning = director.detonation.isRunning
             if direction.burst > 0 || direction.comet > 0 { seen.events.append(now) }
             if lever == 0 { #expect(direction.detonation == .init()) }
         }
@@ -61,21 +62,20 @@ import Testing
 
     @Test func thickDrumsMaySetOffAChain() {
         let runs = [30.0, 50]
-        var (starts, counts) = (0, Set<Int>())
+        var (starts, lengths) = (0, Set<Double>())
         for seed in UInt32(5)...8 {
             let seen = Self.seen(runs: runs, seed: seed)
             starts += seen.starts.count
             for start in seen.starts {
                 #expect(runs.contains { start >= $0 && start < $0 + 4.1 * Self.beat })
                 #expect(seen.events.allSatisfy { start - $0 > 8 * Self.beat || $0 > start })
-                counts.insert(
-                    seen.blasts.filter { $0.seconds > start && $0.seconds < start + 9 }.count)
             }
+            lengths.formUnion(seen.lengths)
         }
-        print("detonations: \(starts) of 8 runs, blasts \(counts)")
-        #expect((3...8).contains(starts) && counts.count > 1)
-        #expect(Self.seen(runs: []).blasts.isEmpty)
-        #expect(Self.seen(runs: runs, lever: 0).blasts.isEmpty)
+        print("detonations: \(starts) of 8 runs, seconds \(lengths)")
+        #expect((3...8).contains(starts) && lengths.count > 1)
+        #expect(Self.seen(runs: []).starts.isEmpty)
+        #expect(Self.seen(runs: runs, lever: 0).starts.isEmpty)
     }
 
     /// A quiet run in a build on a soft track, as Love Alive's at 1:23 against its loudest, sets
@@ -99,37 +99,35 @@ import Testing
         #expect(started(level: 0.8, fits: DetonationCue.fits(.main, hardness: 0.8)) >= 15)
     }
 
-    /// The seconds after its start and the radius of each blast of a chain by hand, with a drum
-    /// on each of `drums`.
-    static func byHand(_ chain: inout Detonation, drums: [Double] = []) -> [(Double, Float)] {
-        var blasts: [(Double, Float)] = []
+    /// The seconds a chain by hand runs, with a drum of `size` on each of `drums`, and the hit and
+    /// the seed it starts with.
+    static func byHand(_ chain: inout Detonation, drums: [Double] = [], size: Float = 0.9)
+        -> (seconds: Double, hit: Float, seed: Float)
+    {
         // The drums were there already as it was fired.
-        if !drums.isEmpty { chain.step(hit: 0.9, seed: 3, beat: 0.5, lever: 1, dt: 1 / 60) }
+        if !drums.isEmpty { chain.step(hit: size, seed: 3, beat: 0.5, lever: 1, dt: 1 / 60) }
         chain.fire()
+        var one = (seconds: 0.0, hit: Float(0), seed: Float(0))
         for frame in 0..<(14 * 60) {
             let now = Double(frame) / 60
             let hit = drums.contains { $0 > now - 1 / 60.0 && $0 <= now }
-            chain.step(hit: hit ? 0.9 : 0, seed: 3, beat: 0.5, lever: 1, dt: 1 / 60)
-            blasts += chain.frame.pockets.filter { $0.since == 0 }.map { (now, $0.radius) }
+            chain.step(hit: hit ? size : 0, seed: 3, beat: 0.5, lever: 1, dt: 1 / 60)
+            if chain.frame.starts { (one.hit, one.seed) = (chain.frame.hit, chain.frame.seed) }
+            if chain.isRunning { one.seconds = now }
         }
-        return blasts
+        return one
     }
 
-    /// One chain after another differs in how many blasts it has, when they come and which is
-    /// the largest; and where drums are heard, each blast by hand is a drum's.
-    @Test func noTwoChainsRunTheSame() {
+    /// Each chain by hand starts at once with a draw of its own, on the drum heard last, and one
+    /// the drums set off cools sooner once they stop.
+    @Test func aChainFollowsTheDrums() {
         var chain = Detonation()
-        let chains = (0..<30).map { _ in Self.byHand(&chain) }
-        #expect(Set(chains.map(\.count)).count >= 5, "\(chains.map(\.count))")
-        let lastIsLargest = chains.filter { one in one.allSatisfy { $0.1 <= one.last!.1 } }
-        #expect((6...22).contains(lastIsLargest.count), "\(lastIsLargest.count) of 30")
-        #expect(Set(chains.map { $0.map { Int($0.0 * 60) } }).count >= 28)
-        let drums = [0.2, 0.45, 1.0, 1.25, 1.4, 1.9, 2.2, 2.7, 3.0, 3.3]
-        for _ in 0..<10 {
-            let blasts = Self.byHand(&chain, drums: drums).filter { $0.0 < 3.3 }
-            #expect(!blasts.isEmpty)
-            #expect(blasts.allSatisfy { blast in drums.contains { abs($0 - blast.0) < 0.02 } })
-        }
+        #expect(Set((0..<20).map { _ in Self.byHand(&chain).seed }).count >= 19)
+        let steady = Self.byHand(&chain, drums: (0..<30).map { 0.25 * Double($0) })
+        let stopped = Self.byHand(&chain, drums: [0.1])
+        #expect(steady.seconds > stopped.seconds + 0.3 && stopped.seconds > 0.6)
+        let quiet = Self.byHand(&chain, drums: [0.1], size: 0.3)
+        #expect(quiet.hit > 0 && quiet.hit < stopped.hit / 2)
     }
 
     /// A quiet drum blows softer than a loud one the tracker is as sure of, and the chains of a
@@ -157,14 +155,14 @@ import Testing
         #expect(chain.force == 0)
     }
 
-    /// A mapped fill's chain that keeps its end ends on the beat after it, however many hits it has.
-    @Test func aFillsLastBlastIsItsEnd() {
+    /// A mapped fill's chain that keeps its end stays hot until the beat after it, whose drum is its
+    /// last and lights nothing more, as large as that drum is.
+    @Test func aFillsLastDrumEndsItsChain() {
         let fill = DeepMap.Moment(kind: .fill, seconds: 10, endSeconds: 12, confidence: 1)
         var chains = 0
         for seed in UInt32(1)...12 {
             var (cue, chain) = (DetonationCue(), Detonation())
-            var last: Double?
-            var (finds, pockets) = (0, Set<Int>())
+            var last: (seconds: Double, spreads: Bool)?
             for frame in 0..<(20 * 60) {
                 let now = Double(frame) / 60
                 var drums = DrumReading.none
@@ -174,19 +172,15 @@ import Testing
                         drums: drums, moments: [fill], position: now, free: now >= 9.9, beat: 0.5,
                         seed: seed, lever: 1), isRunning: chain.isRunning, dt: 1 / 60)
                 chain.step(
-                    starts: call.starts && call.hasEnd, hasEnd: true, hit: call.hit,
-                    ends: call.ends, left: call.left, seed: seed, beat: 0.5, lever: 1, dt: 1 / 60)
-                finds += chain.frame.find == nil ? 0 : 1
-                pockets.formUnion(chain.frame.pockets.map(\.place))
-                if chain.frame.pockets.contains(where: { $0.isLast && $0.since == 0 }) {
-                    last = now
-                }
+                    starts: call.starts && call.hasEnd, hasEnd: call.hasEnd, hit: call.hit,
+                    ends: call.ends, spread: call.spread, seed: seed, beat: 0.5, lever: 1,
+                    dt: 1 / 60)
+                if chain.frame.runs, chain.frame.hit > 0 { last = (now, chain.frame.spreads) }
             }
-            // Each pocket is looked for once, the first with the others.
-            #expect(finds == pockets.count)
             if let last {
                 chains += 1
-                #expect(abs(last - 12) < 0.02, "seed \(seed) at \(last)")
+                #expect(abs(last.seconds - 12) < 0.15, "seed \(seed) at \(last)")
+                #expect(!last.spreads)
             }
         }
         #expect((3...11).contains(chains), "\(chains) of 12 fills")

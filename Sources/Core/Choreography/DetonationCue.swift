@@ -5,8 +5,8 @@ import Foundation
 /// flock, never the hats: each by its strength, how loud it is against the whole track and how
 /// well the part suits one (`fits`), and the heat leaks away over a few beats, so only drums that
 /// come thick and loud build it up. On each hit a hot flock may go off, by chance, and the hotter
-/// it is the further a blast is likely to spread. A fill or a roll the map has only helps, and may
-/// lend its end to the last blast. Values in, values out.
+/// it is the longer the chain stays hot. A fill or a roll the map has only helps, and may
+/// lend its end to the chain. Values in, values out.
 struct DetonationCue {
     /// What a whole hit heats the flock, the beats the heat leaks away over, and what a mapped fill
     /// or a breakbeat adds. Four on the floor under a clap keeps it under `hot`'s start.
@@ -17,7 +17,7 @@ struct DetonationCue {
     /// The heat a hit may set the flock off from, and at which it is as likely as it gets.
     static let hot: ClosedRange<Float> = 0.4...0.9
     static let chance: Float = 0.3
-    /// How likely a blast sets off another, cool and hot.
+    /// How readily a blast sets off another, cool and hot.
     static let spreads: ClosedRange<Float> = 0.3...0.9
     /// A hit this soon after another is the same one, a kick with its snare.
     static let againSeconds: Float = 0.07
@@ -64,16 +64,14 @@ struct DetonationCue {
         var lever: Float
     }
 
-    /// This step's hit, 0 to 1, whether a chain starts, whether its end is known, and whether it
-    /// is now.
+    /// This step's hit, 0 to 1, whether a chain starts, whether the chain has a known end, and
+    /// whether it is now.
     struct Call: Equatable {
         var hit: Float = 0
         var starts = false
         var hasEnd = false
         var ends = false
-        /// The seconds to its known end.
-        var left: Float?
-        /// How likely each blast is to set off another.
+        /// How readily each blast sets off another.
         var spread: Float = 0
     }
 
@@ -138,10 +136,7 @@ struct DetonationCue {
             if let end {
                 let left = moment.position.map { end - $0 } ?? 0
                 // Over at its end, or where a seek back leaves the end further than a chain runs.
-                call.ends = left <= 0 || left > length + 1
-                call.left = Float(max(left, 0))
-                // The last pocket has time to gather before the end.
-                if left < Double(Detonation.gatherSeconds) { call.hit = 0 }
+                (call.hasEnd, call.ends) = (true, left <= 0 || left > length + 1)
             }
             return call
         }
@@ -165,7 +160,6 @@ struct DetonationCue {
         {
             (call.hasEnd, end) = (true, fill.end)
             length = fill.end - position
-            call.left = Float(length)
         }
         heat = 0
         let bars =
@@ -253,7 +247,8 @@ extension Director {
         let share = max(answerBudget.share(.tomClap), answerBudget.share(.snare))
         detonation.step(
             starts: call.starts, hasEnd: call.hasEnd, hit: call.hit * share, ends: call.ends,
-            left: call.left, spread: call.spread, seed: trackSeed, beat: beat, lever: lever, dt: dt)
+            spread: call.starts ? call.spread : 0.8, seed: trackSeed, beat: beat, lever: lever,
+            dt: dt)
         direction.detonation = detonation.frame
         guard detonation.frame.amount > 0 else { return }
         let open = 1 - Detonation.held * detonation.frame.amount

@@ -3188,6 +3188,7 @@ particles). They go ahead of what is next:
 - **To build after it: a chain that doesn't look scripted**, on any track. Its blasts' number, size,
   spacing, place and end should come from the drums that set it off and the flock's own state, so
   no two run alike, and one that finds nothing to spread to dies out.
+  Built: 2026-12-25 ([ADR 0594](decisions/0594-a-chain-follows-the-flock.md)), unjudged.
 - **The same track, 1:32.3.** "i could see a bit of the piano notes here, but the intensity needs to
   be increased quite a bit to be more obvious. i do like the color changes so far".
 - **What the snapshot and the map hold.** Four notes were answering, 0.19 to 0.56 s old, so they are

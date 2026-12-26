@@ -1,94 +1,184 @@
 import CoreGraphics
 import Foundation
+import Metal
 import Testing
+import simd
 
 @testable import Analysis
 @testable import Choreography
 @testable import Visualizer
 @testable import VisualizerCorpus
 
-/// A chain of detonations (ADR 0540) as stills, opt-in: `VISUALIZER_DETONATION=<folder>
-/// ./scripts/test --filter '^VisualizerTests\.DetonationStrips/'`. Generated hard music with the
-/// director on and a formation held, a chain fired by hand after 10 s, two bodies and two seeds,
-/// 2M particles: a sheet of frames through it seen from a medium camera and one from a close
-/// one on the last pocket, `<body>-<seed>-<camera>.png`, and each frame alone beside it.
-/// `VISUALIZER_DETONATION_EVERY` spaces the frames, `_BODIES` holds other formations and
-/// `_LEVER` sets Chain Detonation. Measures only.
+/// Chains of detonations (ADR 0540) measured and as stills, opt-in: `VISUALIZER_DETONATION=<folder>
+/// ./scripts/test --filter '^VisualizerTests\.DetonationStrips/'`. A chain fired as key E does in
+/// each of `runs`: generated hard music with no drums heard, in four states of the flock, and
+/// written drums over song maps from the folder `VISUALIZER_DETONATION_MAPS`. Prints each blast's
+/// second, size, radius and place, and the light through it, and draws `<run>.png`, a sheet of
+/// frames from a medium camera. `VISUALIZER_DETONATION_EVERY` spaces the frames, `_LEVER` sets
+/// Chain Detonation and `_RUNS` picks runs. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_DETONATION"] != nil),
     .serialized, .largeStack)
 struct DetonationStrips {
     static let environment = ProcessInfo.processInfo.environment
     static let fps = 60.0
-    static let (width, height) = (1280, 720)
-    static let fires = 600
-    static let bodies = (environment["VISUALIZER_DETONATION_BODIES"] ?? "sphere,ribbons")
-        .split(separator: ",").map(String.init)
-    static let every = environment["VISUALIZER_DETONATION_EVERY"].flatMap(Int.init) ?? 5
-    static let last = environment["VISUALIZER_DETONATION_LAST"].flatMap(Int.init) ?? 200
+    static let (width, height) = (960, 540)
+    static let every = environment["VISUALIZER_DETONATION_EVERY"].flatMap(Int.init) ?? 6
     static let lever = environment["VISUALIZER_DETONATION_LEVER"].flatMap(Double.init) ?? 1
+    static let maps = environment["VISUALIZER_DETONATION_MAPS"]
 
-    @Test(arguments: bodies, [7, 21] as [UInt32]) func drawAChain(_ body: String, seed: UInt32)
-        throws
-    {
+    struct Run: CustomTestStringConvertible {
+        var name: String
+        var seed: UInt32
+        /// The formation held, nil for the director's own look.
+        var body: Formation?
+        /// The song map played and the second of it the chain is fired at.
+        var map: String?
+        /// When it is fired: after this many seconds of the run, or at this second of the song.
+        var fires: Double
+        var testDescription: String { name }
+    }
+
+    static let runs: [Run] = [
+        Run(name: "sphere", seed: 7, body: .sphere, fires: 8),
+        Run(name: "sphere-later", seed: 7, body: .sphere, fires: 11.3),
+        Run(name: "ribbons", seed: 21, body: .ribbons, fires: 8),
+        Run(name: "torus", seed: 33, body: .torus, fires: 8),
+        Run(name: "wake-me", seed: 5, map: "wake-me", fires: 205),
+        Run(name: "chubrub", seed: 6, map: "chubrub", fires: 55),
+        Run(name: "one-more-time", seed: 7, map: "one-more-time", fires: 62.1),
+        Run(name: "glob", seed: 8, map: "glob", fires: 100),
+    ].filter {
+        ($0.map == nil || maps != nil)
+            && environment["VISUALIZER_DETONATION_RUNS"]?.split(separator: ",").map(String.init)
+                .contains($0.name) ?? true
+    }
+
+    /// Drums written over `map` at `seconds`: a kick and a snare on the beats, the sixteenths of a
+    /// break at drum and bass tempo, and the snares of the map's fills and rolls, each growing to
+    /// its end, as loud as the map is there.
+    static func written(_ map: SongMap, at seconds: Double) -> LiveFeatures {
+        let level = map.frame(at: seconds).level
+        var live = LiveFeatures(
+            bands: SIMD16(repeating: 0.75 * level), level: level, onsets: .zero, isTapped: true)
+        let bpm = map.deep?.tempoSpans.last { $0.startSeconds <= seconds }?.bpm ?? 125
+        let sixteenth = 15 / bpm
+        let now = Int((seconds / sixteenth).rounded(.down))
+        guard now != Int(((seconds - 1 / fps) / sixteenth).rounded(.down)) else { return live }
+        let (step, isFast) = (now % 16, bpm > 160)
+        let kicks: Set<Int> = isFast ? [0, 10] : [0, 4, 8, 12]
+        let ghosts: Set<Int> = isFast ? [7, 9, 15] : []
+        if kicks.contains(step) { (live.drums.kick, live.drums.kickConfidence) = (0.9, 0.9) }
+        if step == 4 || step == 12 { live.drums.snare = 0.8 }
+        if ghosts.contains(step) { live.drums.snare = 0.4 }
+        for roll in map.deep?.moments ?? [] where roll.kind == .fill || roll.kind == .roll {
+            if let end = roll.endSeconds, seconds >= roll.seconds, seconds < end {
+                live.drums.snare =
+                    0.4 + 0.6 * Float((seconds - roll.seconds) / (end - roll.seconds))
+            }
+        }
+        if live.drums.snare > 0 { live.drums.snareConfidence = 0.5 }
+        live.onsets = SIMD3(live.drums.kick, live.drums.snare, 0)
+        return live
+    }
+
+    struct Blast {
+        var seconds: Double
+        var size: Float
+        var radius: Float
+        /// In the flock's own space, in body radii.
+        var place: SIMD3<Float>
+    }
+
+    @Test(arguments: runs) func drawAChain(_ run: Run) async throws {
         let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_DETONATION"]))
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        var tuning = TuningValues()
+        try await FlockPipelines.accentsBuilt()
+        let map = try run.map.map {
+            try PropertyListDecoder().decode(
+                SongMap.self,
+                from: Data(
+                    contentsOf: URL(fileURLWithPath: Self.maps ?? "")
+                        .appendingPathComponent("\($0).plist")))
+        }
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 1_000_000)
         for held in [Tune.macroEvents, .fieldTakeovers, .cannon, .ikebana, .directorComet] {
-            tuning[held] = 0
+            made.tuning[held] = 0
         }
-        tuning[.chainDetonation] = Self.lever
-        tuning[.formation] = Double(
-            try #require(Formation.allCases.firstIndex { $0.rawValue == body }))
-        let render = try CorpusRender(
-            particles: 2_000_000,
-            track: VisualizedTrack(title: "Hard", artist: "Test", genre: "Techno"),
-            seed: seed, map: nil, width: Self.width, height: Self.height, tuning: tuning)
-        let made = render.renderer
-        let medium = ChainStrips.pose(at: 3, from: .zero)
-        made.pinnedPose = medium
-        var sheets: [String: [(CGImage, String)]] = [:]
-        func isHeld(_ frame: Int) -> Bool {
-            let since = frame - Self.fires
-            return since >= 0 && since <= Self.last && since % Self.every == 0
+        made.tuning[.chainDetonation] = Self.lever
+        if let body = run.body {
+            made.tuning[.formation] = Double(try #require(Formation.allCases.firstIndex(of: body)))
         }
-        func keep(_ camera: String, _ frame: Int) throws {
-            let image = try StillImage.image(
-                try render.pixels(), width: Self.width, height: Self.height)
-            let state = made.detonation.pockets.map {
-                String(
-                    format: "%@%.0f/%.0f", $0.isLast ? "L" : "", 100 * $0.force.gather,
-                    100 * $0.force.blast)
-            }.joined(separator: " ")
-            let label = "\(body) \(seed) +\((frame - Self.fires) * 1000 / 60) ms \(state)"
-            try StillImage.writePNG(
-                image, to: out.appendingPathComponent("\(body)-\(seed)-\(camera)-\(frame).png"))
-            sheets[camera, default: []].append((image, label))
-        }
-        _ = try render.run(
-            features: (0..<1000).map { DirectorTests.hard(Double($0) / Self.fps) },
-            framesPerSecond: Self.fps, last: Self.fires + Self.last + 1, draws: isHeld,
-            holds: isHeld,
-            onHeld: { frame, _ in
-                try keep("medium", frame)
-                let places = made.detonation.pockets.compactMap {
-                    made.swarmGrid.pockets.middle($0.place)
+        made.follow(
+            track: VisualizedTrack(title: run.name, artist: "Test", genre: "Techno"),
+            seed: run.seed)
+        if let map { made.useMap(map) }
+        made.pinnedPose = ChainStrips.pose(at: 3, from: .zero)
+        let target = try made.makeTarget(width: Self.width, height: Self.height)
+        let begins = map == nil ? 0 : run.fires - 8
+        let fires = Int((run.fires - begins) * Self.fps)
+        var blasts: [Blast] = []
+        var stills: [(CGImage, String)] = []
+        var lights: [(Double, Float)] = []
+        var speeds: [(Double, Float)] = []
+        for frame in 0..<(fires + 300) {
+            let seconds = begins + Double(frame) / Self.fps
+            let since = Double(frame - fires) / Self.fps
+            if frame == fires { made.fire(.detonation) }
+            if map != nil { made.songPosition = SongPosition(seconds: seconds, seeks: 0) }
+            let features = map.map { Self.written($0, at: seconds) } ?? DirectorTests.hard(seconds)
+            let commands = try #require(made.makeCommandBuffer())
+            made.encodeFrame(
+                into: target, features: features, dt: Float(1 / Self.fps), headroom: 1,
+                on: commands)
+            commands.commit()
+            await commands.completed()
+            guard frame >= fires - 30 else { continue }
+            if frame >= fires { blasts += Self.blown(made, since: since) }
+            if (frame - fires) % 3 == 0 {
+                let pixels = try made.pixels(of: target)
+                var light: Float = 0
+                for index in stride(from: 0, to: pixels.count, by: 4) {
+                    light += pixels[index] + pixels[index + 1] + pixels[index + 2]
                 }
-                print("\(body) \(seed) \(frame): \(places) reach \(made.lastStep?.reach.x ?? 0)")
-                made.pinnedPose = ChainStrips.pose(at: 1.3, from: places.last ?? .zero)
-                let commands = try #require(made.makeCommandBuffer())
-                made.encodeFrame(
-                    into: render.target, features: .untapped, dt: 0, headroom: 1, on: commands)
-                commands.commit()
-                commands.waitUntilCompleted()
-                try keep("close", frame)
-                made.pinnedPose = medium
-            },
-            onStep: { frame, _ in
-                if frame == Self.fires - 1 { made.fire(.detonation) }
-            })
-        for (camera, stills) in sheets {
-            try Self.write(stills, to: out.appendingPathComponent("\(body)-\(seed)-\(camera).png"))
+                lights.append((since, light / Float(3 * pixels.count / 4)))
+                if frame >= fires, (frame - fires) % Self.every == 0 {
+                    stills.append(
+                        (
+                            try StillImage.image(pixels, width: Self.width, height: Self.height),
+                            "\(run.name) +\(Int(since * 1000)) ms, \(blasts.count) blown"
+                        ))
+                }
+            }
+            if (frame - fires) % 12 == 0 {
+                let all = try made.readVelocities()
+                let sum = all.reduce(Float(0)) { $0 + simd_length(SIMD3($1.x, $1.y, $1.z)) }
+                speeds.append((since, sum / Float(all.count)))
+            }
+        }
+        func shown(_ all: [(Double, Float)]) -> String {
+            all.map { String(format: "%.2f:%.4f", $0.0, $0.1) }.joined(separator: " ")
+        }
+        for blast in blasts {
+            print(
+                "blast,\(run.name),"
+                    + String(
+                        format: "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f", blast.seconds, blast.size,
+                        blast.radius, blast.place.x, blast.place.y, blast.place.z))
+        }
+        print("light,\(run.name),\(shown(lights))")
+        print("speed,\(run.name),\(shown(speeds))")
+        try Self.write(stills, to: out.appendingPathComponent("\(run.name).png"))
+    }
+
+    /// The blasts of the last step.
+    static func blown(_ made: FlockRenderer, since: Double) -> [Blast] {
+        let reach = max(made.lastStep?.reach.x ?? 1, 1e-3)
+        guard made.detonation.isAlive else { return [] }
+        return made.swarmGrid.pockets.pockets.filter { $0.since == 0 }.map {
+            Blast(
+                seconds: since, size: $0.size, radius: $0.radius, place: $0.middle / reach)
         }
     }
 

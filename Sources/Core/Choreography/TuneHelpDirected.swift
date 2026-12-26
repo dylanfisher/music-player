@@ -172,9 +172,9 @@ extension Tune {
                 + "drops that cross it. It does nothing in a frame up to 16:9. 0 keeps the "
                 + "flock in the middle."
         case .chainDetonation:
-            "How often, and how hard, drums that come thick and loud set off dense pockets of "
-                + "the flock, one a hit: each draws together, bursts unevenly and presses on the "
-                + "next, their number and sizes new each time. E sets one off by hand; 0 for none."
+            "How often, and how hard, drums that come thick and loud set off a dense pocket of "
+                + "the flock, whose front may set off others where it finds the flock dense, on the "
+                + "drums that follow. E sets one off by hand; 0 for none."
         case .collision:
             "How often, and how hard, a track's largest drop parts the body in two through the build "
                 + "and throws the halves together on the beat, so a ragged sheet sprays out sideways. "

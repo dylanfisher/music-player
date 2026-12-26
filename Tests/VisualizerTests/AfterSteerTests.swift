@@ -46,11 +46,8 @@ import simd
                 corner: SIMD3(repeating: -$0), size: [1, 1], hardEnd: $0 > 0, fill: 1)
         }
         var chain = Detonation.Frame()
-        var (gathers, blows) = (Detonation.Pocket(), Detonation.Pocket())
-        (gathers.radius, gathers.force.gather) = (0.3, 1)
-        (blows.radius, blows.force.blast, blows.force.hollow, blows.seed) = (0.4, 1, 1, 9)
-        chain.pockets = [gathers, blows]
-        chain.find = Detonation.Find(place: 0, earlier: [], seed: 3)
+        (chain.isAlive, chain.starts, chain.runs, chain.spreads) = (true, true, true, true)
+        (chain.hit, chain.heat, chain.force, chain.strength, chain.seed) = (1, 1, 1, 1, 9)
         var act = DropActs.Frame()
         (act.amount, act.before, act.act, act.seed) = (0.8, 0.8, .stretch, 11)
         (act.lobes, act.quick) = (11, 0.6)
