@@ -3327,7 +3327,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
 29. **A flock that settles into a loop** (the first of five the owner took on 2026-12-26: "i like each of
     those idea. i think its worth adding each to the plan where appropriate, but i want to make sure we
     are always remembering and working around the idea of emergent behavior, and a set of particles that
-    live within a system"; rule 18 holds the rest of it). Not built. In a loop the news is the small change:
+    live within a system"; rule 18 holds the rest of it). A built, 2026-12-26 (ADR 0630), unseen live; B
+    not. The hits' ways repeat, but on eight rounds of "Higher State" (3:37) the body looked much the same at 0
+    and at 1. In a loop the news is the small change:
     a hat comes in, a filter opens, one part stops.
     - **What there is.** `SectionTurns` answers a layer's step or a surprising bar by thresholds. The
       camera remembers sections; a riff that returns brings nothing back (4x, slice 6).

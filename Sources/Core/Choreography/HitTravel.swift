@@ -55,6 +55,8 @@ package struct HitTravel {
     /// The last kick's way, and whether it entered at the edge.
     var way = SIMD3<Float>(1, 0, 0)
     private(set) var out: Float = 0
+    /// The entries a loop's kicks take again (ADR 0630).
+    private var loop = LoopHits<(way: SIMD3<Float>, out: Float)>(answer: 1)
 
     /// Follows the director: a new `seed` starts the stream over from it; a new count of
     /// `changes` of look draws a pace.
@@ -62,6 +64,7 @@ package struct HitTravel {
         if seed != self.seed {
             self.seed = seed
             random = SeededRandom(seed: seed ^ Self.salt)
+            loop.clear()
         }
         if changes != self.changes {
             let width = Self.paces.upperBound - Self.paces.lowerBound
@@ -71,12 +74,14 @@ package struct HitTravel {
     }
 
     /// Draws the next kick's entry: at the edge one time in `edgeShare`, else at the core;
-    /// and a way any way round in the camera's plane, leaning out of it by up to `lean`.
-    mutating func drawWay() -> SIMD3<Float> {
+    /// and a way any way round in the camera's plane, leaning out of it by up to `lean`. A kick at
+    /// `hit` that repeats another enters as that one did; the stream goes on as if it hadn't.
+    mutating func drawWay(at hit: LoopHit? = nil) -> SIMD3<Float> {
         out = random.next() < Self.edgeShare ? 1 : 0
         let turn = 2 * Float.pi * random.next()
         let lean = Self.lean * (2 * random.next() - 1)
         way = simd_normalize(SIMD3(cos(turn), sin(turn), lean))
+        (way, out) = loop.take((way, out), at: hit)
         return way
     }
 
@@ -101,7 +106,7 @@ extension Director {
         heardSnare.travel.follow(seed: trackSeed, changes: looks.changes)
         let share = base.float(.hitsTravel)
         if direction.kickWave > 0, share > 0 {
-            _ = heardSnare.travel.drawWay()
+            _ = heardSnare.travel.drawWay(at: loopHit(base))
             if bassNotes.frame.amount > 0, let side = bassNotes.side {
                 heardSnare.travel.keepClear(of: side)
             }

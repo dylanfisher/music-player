@@ -62,10 +62,13 @@ package struct SnareSpray {
     private var changes = 0
     /// The last snare's way, in radians from the camera's right toward its up.
     private var angle: Float = 0
+    /// The throws a loop's snares take again (ADR 0630), of the look on screen.
+    private var loop = LoopHits<(way: SIMD2<Float>, sign: Float)>(answer: 2)
 
     /// Follows the director: a new `seed` starts the stream over from it; a new count of
     /// `changes` of look draws again.
     mutating func follow(seed: UInt32, changes: Int) {
+        if seed != self.seed || changes != self.changes { loop.clear() }
         if seed != self.seed {
             self.seed = seed
             random = SeededRandom(seed: seed ^ 0x0430_5A4E)
@@ -113,8 +116,12 @@ package struct SnareSpray {
     /// The way of the snare heard now, `sense` 1 or -1 (`HeardSnare.step`), as x along the
     /// camera's right and y along its up, a unit; and the sign its size takes, which the
     /// renderer turns the way by: `sense` for `.sides` and `.around`, whose way is the
-    /// camera's right, else 1.
-    mutating func next(sense: Float) -> (way: SIMD2<Float>, sign: Float) {
+    /// camera's right, else 1. A snare at `hit` that repeats another is thrown as that one was.
+    mutating func next(sense: Float, at hit: LoopHit? = nil) -> (way: SIMD2<Float>, sign: Float) {
+        loop.take(step(sense: sense), at: hit)
+    }
+
+    private mutating func step(sense: Float) -> (way: SIMD2<Float>, sign: Float) {
         switch draw.scheme {
         case .sides, .around:
             return (SIMD2(1, 0), sense)

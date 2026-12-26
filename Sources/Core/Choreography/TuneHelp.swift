@@ -538,6 +538,11 @@ extension Tune {
                 + "fade to the particles' colors, mostly within half a second. A piano note's "
                 + "light runs as a smaller chain from its place, and the director weakens the "
                 + "drums' on calm music. 0 lights none, and a note lights a round pool."
+        case .loopHits:
+            "Where the song loops, a hit moves the flock the way the same hit did the round before: "
+                + "the side a snare throws it to and what a leading kick does outside the body. A "
+                + "stronger loop repeats more, and a bar that differs draws anew. 0 draws every hit "
+                + "anew, as before."
         case .hitTravelSpeed:
             "How fast the kick's front crosses the body, in the body's widths a beat; each "
                 + "look crosses a little faster or slower than another."

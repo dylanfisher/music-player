@@ -12,10 +12,12 @@ struct LoopDraw {
 
     let loops: DeepMap.Loops
     let seed: UInt32
+    /// How far the loops are followed, 0 to 1.
+    var share: Float = 1
 
     /// How far bar `bar` repeats the one before it, 0 to 1.
     func hold(_ bar: Int) -> Float {
-        TrackCharacter.smooth(loops.strengths[bar], Self.strengths)
+        min(share, 1) * TrackCharacter.smooth(loops.strengths[bar], Self.strengths)
     }
 
     /// The bar whose draw `slot` takes on bar `bar`: its own, or the one it repeats. `apart` is the

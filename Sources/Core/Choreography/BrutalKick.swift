@@ -104,10 +104,10 @@ struct BrutalKick {
     }
 
     /// The answers' step, `struck` by a kick that may be answered, `open` as far as nothing else
-    /// holds the flock.
-    mutating func step(struck: Bool, open: Float, beat: Float, dt: Float) {
+    /// holds the flock, the kick at `hit` in a loop.
+    mutating func step(struck: Bool, open: Float, beat: Float, dt: Float, at hit: LoopHit? = nil) {
         answers.step(
-            struck: struck, size: lead >= Self.least ? lead * open : 0, beat: beat, dt: dt)
+            struck: struck, size: lead >= Self.least ? lead * open : 0, beat: beat, dt: dt, at: hit)
     }
 }
 
@@ -152,6 +152,8 @@ package struct BackgroundAnswers {
 
     private(set) var frame = Frame()
     private var random = SeededRandom(seed: 1)
+    /// The draws a loop's kicks take again (ADR 0630).
+    private var loop = LoopHits<(answers: [Float], idle: Float, number: Float)>(answer: 3)
     private var sizes = [Float](repeating: 0, count: Answer.allCases.count)
     private var rates = [SIMD2<Float>](repeating: .zero, count: Answer.allCases.count)
     private var phases = [SIMD2<Float>](repeating: .zero, count: Answer.allCases.count)
@@ -163,6 +165,7 @@ package struct BackgroundAnswers {
 
     mutating func follow(seed: UInt32) {
         random = SeededRandom(seed: seed)
+        loop.clear()
         for index in rates.indices {
             let bars = Self.bars
             func rate() -> Float {
@@ -180,29 +183,34 @@ package struct BackgroundAnswers {
         return 0.5 + 0.3 * sin(at.x) + 0.2 * sin(at.y)
     }
 
-    /// What this kick of `size` draws.
-    private mutating func strike(_ size: Float) {
+    /// What this kick of `size` at `hit` draws. How likely each answer is drifts on beneath a loop's.
+    private mutating func strike(_ size: Float, at hit: LoopHit?) {
         // The same count of numbers each time, whatever they are.
-        let draws = (0..<sizes.count).map { _ in random.next() }
-        let idle = random.next()
-        frame.number = Float(Int(random.next() * 4095))
+        let own = (
+            answers: (0..<sizes.count).map { _ in random.next() }, idle: random.next(),
+            number: Float(Int(random.next() * 4095))
+        )
+        let draws = loop.take(own, at: hit)
+        frame.number = draws.number
         age = 0
         let isBare =
-            idle < Self.bare.upperBound - (Self.bare.upperBound - Self.bare.lowerBound) * size
+            draws.idle < Self.bare.upperBound - (Self.bare.upperBound - Self.bare.lowerBound) * size
         for answer in Answer.allCases {
-            let drawn = leaning(answer) + 0.4 * (draws[answer.rawValue] - 0.5)
+            let drawn = leaning(answer) + 0.4 * (draws.answers[answer.rawValue] - 0.5)
             sizes[answer.rawValue] = isBare ? 0 : size * TrackCharacter.smooth(drawn, 0.3...0.6)
         }
         let flash = sizes[Answer.flash.rawValue]
         if flash > 0, flashAge * DropVerbs.strobeRate >= 1 { (flashAge, flashSize) = (0, flash) }
     }
 
-    mutating func step(struck: Bool, size: Float, beat: Float, dt: Float) {
+    mutating func step(
+        struck: Bool, size: Float, beat: Float, dt: Float, at hit: LoopHit? = nil
+    ) {
         guard dt > 0 else { return }
         if size == 0, age == .infinity { return }
         let beat = max(beat, 0.1)
         passed += dt / (Float(Director.barBeats) * beat)
-        if struck, size > 0 { strike(size) }
+        if struck, size > 0 { strike(size, at: hit) }
         let before = age
         age += dt
         flashAge += dt
@@ -256,13 +264,14 @@ extension Director {
     /// Answers the kick outside the body, last of the answers: it opens the world out there wider
     /// while it leads, and stays out for a burst or a comet (rule 8).
     @inline(never) mutating func stepBrutalKick(
-        _ direction: inout Direction, _ dt: Float
+        _ direction: inout Direction, _ base: TuningValues, _ dt: Float
     ) {
         let beat = clock.beatSeconds
         let isCalm = isCalmed(direction, beats: afterDrop.waveCalmBeats, beat: beat)
         heardKick.brutal.step(
             struck: heardKick.struck && !isCalm,
-            open: 1 - min(max(heldShare(direction, field: 0.5), 0), 1), beat: beat, dt: dt)
+            open: 1 - min(max(heldShare(direction, field: 0.5), 0), 1), beat: beat, dt: dt,
+            at: heardKick.struck ? loopHit(base) : nil)
         let brutal = heardKick.brutal
         guard direction.largerWorld.weight > 0, brutal.lead > 0 else { return }
         direction.largerWorld.answers = brutal.answers.frame

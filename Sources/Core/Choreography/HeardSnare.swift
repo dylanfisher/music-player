@@ -111,7 +111,7 @@ extension Director {
             * max(heardSnare.spray.scale, DrumPresence.snareScale * drumsLeading(base))
         direction.snareTwist = 0
         if let sense, !calmed, !heardSnare.tomClap.hushesSnare {
-            let thrown = heardSnare.spray.next(sense: sense)
+            let thrown = heardSnare.spray.next(sense: sense, at: loopHit(base))
             (direction.snareTwist, direction.snareWay) = (thrown.sign * snareSize, thrown.way)
         }
         let hat = heardHat.step(drums: drums, dt: dt)
