@@ -250,7 +250,7 @@ package struct CameraCuts {
     var random: SeededRandom
     /// The distance the last jump or tween set, which the push moves from.
     var cutDistance: Float = 1
-    private var sinceCut: Float = 0
+    var sinceCut: Float = 0
     private var seconds: Float = 0
     /// How far the camera follows the cuts' push rather than the slow swing, eased over
     /// `cuttingSeconds` as the character changes.
@@ -325,7 +325,6 @@ package struct CameraCuts {
     /// Whether the last look that had settled has a hard edge, and how far the look is a figure read
     /// whole, eased.
     var hasEdge = false, wholeness: Float = 0
-
     /// The medium tier's draws, apart from the hard tier's so a track that reads medium for a
     /// while doesn't change the sequences it draws once it reads hard.
     var softRandom: SeededRandom
@@ -347,9 +346,10 @@ package struct CameraCuts {
     /// Rows a lead or the drop would take that are left out; only for a still that shows a
     /// row by its absence.
     var offRows: Set<Pattern> = []
-    /// The opening's eased moves and the stay after a run of cuts (ADR 0428).
+    /// The opening's eased moves, the stay after a run of cuts (ADR 0428) and a loop's own cuts.
     var openingMoves: OpeningMoves
     var stay = CameraStay()
+    var loop = LoopCuts()
 
     init(seed: UInt32) {
         self.seed = seed
@@ -382,9 +382,8 @@ package struct CameraCuts {
         waiting = false
         standsFar = false
         sought()
-        stay = CameraStay()
-        restBeats = 0
-        density = 0
+        (stay, loop) = (CameraStay(), LoopCuts())
+        (restBeats, density) = (0, 0)
         shot = CameraShot(offAxis: .pi / 2, around: 0)
     }
 
@@ -399,6 +398,7 @@ package struct CameraCuts {
     /// isn't held to it.
     mutating func sought() {
         timing.toPreparation = nil
+        loop.leave()
         endSequence()
     }
 
@@ -450,14 +450,10 @@ package struct CameraCuts {
         guard rate > 0 else {
             frame = Frame()
             cutDistance = 1
-            activeSequence = nil
-            waiting = false
-            sequenceCuts = 0
-            restBeats = 0
-            tween = nil
-            stutter = nil
-            eighth = nil
+            (activeSequence, tween, stutter, eighth) = (nil, nil, nil, nil)
+            (waiting, sequenceCuts, restBeats) = (false, 0, 0)
             (path, pathing) = (nil, 0)
+            loop.leave()
             stay = CameraStay()
             (quickening, standsFar) = (0, false)
             return frame
@@ -467,7 +463,8 @@ package struct CameraCuts {
         openingMoves.step(dt: dt, moving: tween != nil)
         stay.step(dt: dt, barSeconds: Self.barSeconds(moment), edge: moment.edge)
         // In an opening a sequence is drawn at a share of the rate (ADR 0428).
-        let drawn = moment.opening != nil ? OpeningMoves.cutShare * rate : rate
+        let opened = moment.opening != nil ? OpeningMoves.cutShare * rate : rate
+        let drawn = opened * loop.leaves
         // For a track's first seconds the softer tiers do what music that isn't hard always
         // did (`settleSeconds`), and so does calm music while no shape with views shows: the
         // path turns about a shape's views, and on the flock's own looks its turn evened out
@@ -516,9 +513,13 @@ package struct CameraCuts {
         if !isHard || cadence { waiting = false }
         if moment.beatBegan, restBeats > 0 { restBeats -= 1 }
         let rested = restBeats == 0
-
         if soft != .calm { leavePath() }
-        if !isHard, old {
+        let looping = stepLoop(
+            moment, due: due, free: !building && !breaking && !settling, blocked: blocked,
+            idle: activeSequence == nil && !waiting, drawn: opened)
+        if looping {
+            // The loop's cuts have the camera.
+        } else if !isHard, old {
             stepSettling(moment, blocked: blocked, rate: rate, dt: dt)
         } else if !isHard {
             stepSofter(
@@ -574,13 +575,12 @@ package struct CameraCuts {
                 startGentleTween(moment)
             }
         }
-
         if jumping { jumpFar(moment) }
         if standsFar, !blocked { returnFromFar() }
 
         if due { riffChanged = false }
         if frame.cut {
-            sequenceCuts += 1
+            sequenceCuts += looping ? 0 : 1
             stay.cut()
         }
         density += ((frame.cut ? 1 : 0) - density * dt) / Self.densitySeconds

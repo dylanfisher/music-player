@@ -269,7 +269,7 @@ extension CameraCuts {
     mutating func stepRare(_ moment: Moment, free: Bool) {
         rareStarted = nil
         guard free, moment.downbeat, moment.travels, course.share > 0, activeSequence == nil,
-            tween == nil, !moment.assembling, moment.opening == nil,
+            !loop.isOn, tween == nil, !moment.assembling, moment.opening == nil,
             !CameraRare.holdsStill(moment.formation)
         else { return }
         let entered = moment.sectionStart ? 0.3 + 0.7 * course.energy : 0

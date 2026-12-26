@@ -68,6 +68,8 @@ struct CameraCourse {
     static let kept = 5
     static let takes: Float = 0.85
     static let fades: Float = 0.75
+    /// How many times its weight more a place like one of them gets in a loop that holds.
+    static let returns: Float = 10
     static let alikeTurn: Float = 0.7
     static let alikeNear: Float = 0.25
     /// The candidates drawn where no shape's views say where it reads from.
@@ -96,6 +98,9 @@ struct CameraCourse {
     /// The part's energy, 0 to 1, and the seconds since the camera last set off.
     var energy: Float = 0.5
     var since: Float = 0
+    /// How far a loop holds, 0 to 1 (`LoopCuts.hold`): the places just seen come to weigh more, not
+    /// less, all but the one the camera stands at.
+    var pull: Float = 0
 
     init(seed: UInt32) {
         random = SeededRandom(seed: seed ^ Self.salt)
@@ -123,10 +128,12 @@ struct CameraCourse {
                 + Self.nearWeight * near * min(max(nearness, -1), 1)
                 - Self.turnWeight * abs(turn - min(max(roams, 0), 1)))
         var age: Float = 1
-        for last in recent.reversed() {
+        for (back, last) in recent.reversed().enumerated() {
             let turned = acos(min(max(simd_dot(place.way, last.way), -1), 1)) / Self.alikeTurn
             let nearer = (place.distance / last.distance - 1) / Self.alikeNear
-            weight *= 1 - Self.takes * age * exp(-turned * turned - nearer * nearer)
+            let held = back == 0 ? 0 : pull
+            let gives = Self.returns * held - Self.takes * (1 - held)
+            weight *= 1 + gives * age * exp(-turned * turned - nearer * nearer)
             age *= Self.fades
         }
         return weight

@@ -92,9 +92,9 @@ struct CameraStay {
     /// Whether the cuts of the last `runBars` make a run.
     var isRun: Bool { cuts.count >= Self.runCuts }
 
-    /// Starts a stay where the cuts made a run; the run's cuts count no more.
-    mutating func begin() {
-        guard isRun else { return }
+    /// Starts a stay where the cuts made a run, or came `asRun`; the run's cuts count no more.
+    mutating func begin(asRun: Bool = false) {
+        guard isRun || asRun else { return }
         (left, waiting, waited, lasted) = (Self.stayBars, true, 0, 0)
         cuts = []
     }

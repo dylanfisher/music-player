@@ -53,7 +53,8 @@ extension Director {
             isLocked: clock.isLocked, mids: mids.value, spinRate: shapes.spinRate,
             keyPull: direction.color.keyPull, beatPhase: clock.phase, look: looks.look,
             lookReason: looks.lastReason, lookChanges: looks.changes, beats: clock.beats,
-            preparation: preparation, cameraSequence: cuts.activeSequence != nil,
+            preparation: preparation,
+            cameraSequence: cuts.activeSequence != nil || cuts.loop.isOn,
             cameraTween: cuts.isTweening, dropMove: dropMoves.last, dropMoves: dropMoves.count,
             leads: leadVoice, cast: cast, scheme: direction.scheme, channels: leadChannels)
     }

@@ -367,6 +367,11 @@ extension Tune {
                 + "into the shape and looks round, and rarely it rolls, turns over the top or "
                 + "passes through the form; from far off it circles the densest part, drifts back "
                 + "in, and hits push harder. 0 does none of these."
+        case .loopCuts:
+            "Where the song loops, the camera cuts every 1, 2 or 4 bars and goes back to the views "
+                + "the same bars had before, likelier the stronger the loop; now and then one is "
+                + "drawn again. Where it doesn't loop, runs of cuts come half as often. 0, or a "
+                + "track with no bars, cuts as before."
         case .melodyColor:
             "The most times an hour the melody palette comes in: black and white with the "
                 + "few saturated streaks in the hue of the note the melody holds, once the note "

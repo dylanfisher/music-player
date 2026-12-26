@@ -304,9 +304,18 @@ extension Director {
         let settled = cuts.tierSeconds >= CameraCuts.settleSeconds
         cuts.course.share = settled ? min(base.float(.cameraExplore), 1) : 0
         cuts.course.energy = energy
+        let loops = base.float(.loopCuts)
+        cuts.loop.orbited += base.isOn(.cameraOrbit) ? dt * direction.orbitSpeed : 0
+        cuts.loop.heard = position.flatMap { position in
+            guard loops > 0, let read = plan?.map.deep?.loops else { return nil }
+            return LoopCuts.Heard(
+                draw: LoopDraw(loops: read, seed: cuts.seed), seconds: position, share: loops)
+        }
+        cuts.course.pull = cuts.loop.hold
         cuts.rare.isOn = base.float(.cameraExplore) > 0
         cuts.explore.step(
-            dt: dt, moment: moment, tier: ikebana.holds || cuts.rare.holds ? nil : cuts.tier,
+            dt: dt, moment: moment,
+            tier: ikebana.holds || cuts.rare.holds || cuts.loop.isOn ? nil : cuts.tier,
             depth: base.float(.cameraExplore),
             lean: CameraExplore.lean(
                 pace: shown.pace, calm: shown.calm, partEnergy: energy,
@@ -318,6 +327,7 @@ extension Director {
             direction.fieldOfView += (base.float(.fieldOfView) - direction.fieldOfView) * cuts.still
         }
         if let started = cuts.started { note(CameraCuts.startedNote + started.rawValue) }
+        if let bars = cuts.loop.began { note(LoopCuts.note + "\(bars)") }
         if let ended = cuts.stay.ended { note(CameraStay.note + String(format: "%.1f s", ended)) }
         if let kind = cuts.rareStarted { note(CameraRare.note + "\(kind)") }
         if let recall = cuts.memory.brought { note(CameraMemory.note + recall.rawValue) }

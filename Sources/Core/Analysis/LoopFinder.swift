@@ -207,6 +207,14 @@ extension DeepMap {
             return low
         }
 
+        /// The bar that bar `bar` repeats: a loop's length before it, or where that is under `apart`
+        /// bars, as many rounds of the loop as make them up. Nil before the first round.
+        package func repeated(_ bar: Int, apart: Int = 1) -> Int? {
+            var back = lengths[bar]
+            while back < apart { back *= 2 }
+            return bar >= back ? bar - back : nil
+        }
+
         func fits(durationSeconds: Double) -> Bool { endSeconds <= durationSeconds }
     }
 }
