@@ -135,6 +135,8 @@ final class FlockFrames: RenderBody {
     /// The audition of looks (ADR 0447), and the play's seed its rolls are drawn from.
     private(set) var audition = LookAudition()
     private var seed: UInt32 = 0
+    /// Whether a frame has drawn the flock, after which it is never started over.
+    private var flockSeen = false
     /// The screen's headroom, and the one the frame is drawn for, which follows it (ADR 0532).
     private var headroom: Float = 1
     private var follow = HeadroomFollow()
@@ -259,6 +261,7 @@ final class FlockFrames: RenderBody {
             case .track(let track, let seed):
                 renderer.follow(track: track, seed: seed)
                 self.seed = seed
+                if track != nil, !flockSeen { startFlock(seed: seed) }
                 journal.record(.track, at: CACurrentMediaTime())
             case .output(let audio): output.audio = audio
             case .headroom(let headroom): self.headroom = headroom
@@ -311,6 +314,15 @@ final class FlockFrames: RenderBody {
         }
     }
 
+    /// Starts the flock as the first track's play draws it (ADR 0626).
+    private func startFlock(seed: UInt32) {
+        do {
+            try renderer.start(seed: seed)
+        } catch {
+            problem("\(error)")
+        }
+    }
+
     /// What the window shows; the tap is on while it's open. Closed, it lets go of the layer,
     /// so the view, on main, frees it.
     func window(open: Bool, visible: Bool, miniaturized: Bool) {
@@ -350,6 +362,7 @@ final class FlockFrames: RenderBody {
         let nominal = nominalSeconds
         journalFrame(before: now, nominal: max(nominal, pacer.hold(within: limit)?.interval ?? 0))
         applyParticles(tuning)
+        flockSeen = true
         renderer.tuning = tuning
         renderer.halfSteer.tick = Float(nominal)
         (cpu, drawableWait, drawableID) = (FrameJournal.CPU(), nil, nil)
@@ -718,6 +731,7 @@ final class FlockFrames: RenderBody {
     /// `width` by `height`, mapped for SDR, for `--snapshot-of visualizer`.
     func still(afterSteps steps: Int, width: Int, height: Int) throws -> CGImage {
         applyParticles(tuning)
+        flockSeen = true
         renderer.tuning = tuning
         guard let commands = renderer.makeCommandBuffer() else {
             throw VisualizerError(description: "The GPU couldn't step the flock.")

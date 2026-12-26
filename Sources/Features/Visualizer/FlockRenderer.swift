@@ -112,7 +112,7 @@ final class FlockRenderer {
     private var gradientPipeline: MTLComputePipelineState { pipelines.gradientPipeline }
     private(set) var pipelines: FlockPipelines
     var canvas = CanvasState()
-    private let seedPipeline: MTLComputePipelineState
+    let seedPipeline: MTLComputePipelineState
     private let drawPipeline: MTLRenderPipelineState
     private let spritePipeline: MTLRenderPipelineState
     let fadePipeline: MTLRenderPipelineState
@@ -192,6 +192,8 @@ final class FlockRenderer {
     /// The track the director last heard of, and the seed it came with, nil before one.
     var track: VisualizedTrack?
     var trackSeed: UInt32?
+    /// The seed the flock started from (`FlockStart`), nil for the start every test draws.
+    var startSeed: UInt32?
     /// The song's map of the track, once the app hands it over, and the seconds into the track
     /// played now, which the director plans from (ADR 0249).
     var songMap: SongMap?
@@ -379,7 +381,7 @@ final class FlockRenderer {
         tonePass.colorAttachments[0].storeAction = .store
         seedPipeline = pipelines.seedPipeline
         pipelines.optional.holdOff(&tuning)
-        try seed()
+        try seedFlock()
     }
 
     private static func particleBuffers(_ device: MTLDevice, _ count: Int) throws -> (
@@ -393,26 +395,6 @@ final class FlockRenderer {
                 length: count * 4 * MemoryLayout<UInt16>.size, options: .storageModePrivate)
         else { throw VisualizerError(description: "The GPU couldn't hold the particles.") }
         return (positions, velocities, previous, lights)
-    }
-
-    private func seed() throws {
-        guard let commands = queue.makeCommandBuffer(),
-            let encoder = commands.makeComputeCommandEncoder()
-        else { throw VisualizerError(description: "The GPU couldn't seed the particles.") }
-        var count = UInt32(capacity)
-        encoder.setComputePipelineState(seedPipeline)
-        encoder.setBuffer(positions, offset: 0, index: 0)
-        encoder.setBuffer(velocities, offset: 0, index: 1)
-        encoder.setBytes(&count, length: MemoryLayout<UInt32>.size, index: 2)
-        encoder.setBuffer(previous, offset: 0, index: 3)
-        encoder.setBuffer(lights, offset: 0, index: 4)
-        encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
-        encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
-        dispatch(encoder, seedPipeline)
-        encoder.endEncoding()
-        commands.commit()
-        commands.waitUntilCompleted()
-        try Self.check(commands.status, commands.error, doing: "seed the particles")
     }
 
     /// Throws when a command buffer the GPU finished failed: a GPU can make the buffers and
@@ -439,7 +421,7 @@ final class FlockRenderer {
             (sinceSort, sortDue, carried) = (0, false, CarriedFlock(isOff: carried.isOff))
             (capacity, particleCount) = (count, count)
             trailWeight = 0
-            try seed()
+            try seedFlock()
             try lineTiles?.rebuild(particles: count)
             try trailTiles?.rebuild(particles: count)
             // The slow trails' lines were the old particles'.

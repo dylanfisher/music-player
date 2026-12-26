@@ -178,32 +178,7 @@ enum FlockShaders {
             return float3(r * cos(angle), r * sin(angle), z) * pow(c, 1.0 / 3.0);
         }
 
-        // Starts the flock as a few swirling clumps, from a hash of each index so a run repeats.
-        kernel void seedParticles(device float4 *positions [[buffer(0)]],
-                                  device float4 *velocities [[buffer(1)]],
-                                  constant uint &count [[buffer(2)]],
-                                  device float4 *previous [[buffer(3)]],
-                                  device half4 *lights [[buffer(4)]],
-                                  device uint *slots [[buffer(\(ParticleSort.slotsIndex))]],
-                                  device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-                                  uint id [[thread_position_in_grid]]) {
-            if (id >= count) return;
-            // Its alpha holds what's left of the last hit, which the first step reads.
-            lights[id] = half4(0.0h);
-            uint clump = hash(id * 3u + 1u) % 6u;
-            float3 center = inBall(random01(clump * 7u + 11u), random01(clump * 7u + 12u),
-                                   random01(clump * 7u + 13u)) * 0.6;
-            float3 axis = normalize(inBall(random01(clump * 7u + 14u),
-                                           random01(clump * 7u + 15u), 1.0) + 0.001);
-            float3 offset = inBall(random01(id * 5u + 101u), random01(id * 5u + 102u),
-                                   random01(id * 5u + 103u)) * 0.35;
-            positions[id] = float4(center + offset, random01(id * 5u + 104u));
-            previous[id] = positions[id];
-            // Its identity, which the sort keeps with it.
-            identities[id] = id;
-            slots[id] = id;
-            velocities[id] = float4(cross(axis, offset) * 0.6, 0.0);
-        }
+        \(FlockStart.source)
 
         // The grid cell a point is in, in cell units, cell centers at whole numbers.
         static float3 cellOf(float3 p, constant FlockUniforms &u) {
