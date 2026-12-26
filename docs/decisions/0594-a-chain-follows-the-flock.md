@@ -22,7 +22,8 @@ pre-scripted". Measured over eight chains of ADR 0540:
 sends a front out through the flock. A kernel scores the cells on it by how dense the flock is
 there and how fast the front drives it outward, times the chain's heat. A cell goes off where that
 beats a lot of its place's own. So a thin or still flock ends a chain after one blast, and a dense,
-driven one carries it on. A front may set off one each way, which is how a chain branches.
+driven one carries it on. A front may set off one each way, which is how a chain branches, and
+each pocket lit leaves the next less likely.
 
 **The drums time and size it.** A chain blows on the hit that starts it, at once. A pocket a front
 lit is drawn in and blows on the next drum, sized by that drum, by the density it stands in and by

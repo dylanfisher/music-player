@@ -318,8 +318,8 @@ final class DensePockets {
 
         static void blowPocket(device Pocket &pocket, float hit, float heat, float lever) {
             float charge = pocket.state.y;
-            pocket.lean.w = lever * saturate(hit * (0.5 + 0.5 * charge) * (0.7 + 0.3 * heat));
-            float weight = saturate(hit * charge * (0.5 + 0.5 * heat));
+            pocket.lean.w = lever * saturate(hit * (0.5 + 0.5 * charge) * (0.8 + 0.2 * heat));
+            float weight = saturate(hit * charge * (0.65 + 0.35 * heat));
             pocket.state.z = weight;
             pocket.force.w = \(mix(blastRadii, "weight"));
             pocket.middle.w = 0.0;
