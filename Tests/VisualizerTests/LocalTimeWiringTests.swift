@@ -62,4 +62,41 @@ import simd
         #expect(!made.passesAfterSteer(try #require(made.lastStep)).contains(.localTime))
         #expect(Self.middle(try Self.moves(made).moved) > 0.5 * free)
     }
+
+    /// Fails if a strike (`HitStrike`) throws a held flock with the whole of a pass after the steer,
+    /// not the share a turn gives it.
+    @Test func aStrikeTakesAHeldShareOfASlam() async throws {
+        try await FlockPipelines.accentsBuilt()
+        func thrown(held: Bool) throws -> Float {
+            let made = try DetonationWiringTests.flock(.halves)
+            for lever in [Tune.catchRelease, .quietRest] { made.tuning[lever] = 0 }
+            for frame in 0..<360 { try DetonationWiringTests.step(made, frame, fps: 120) }
+            var caught = CatchRelease.Frame()
+            (caught.amount, caught.edge, caught.least, caught.movers) = (1, -9, 0.05, 0)
+            func directs(kick: Bool) {
+                made.directing = { [caught] in
+                    if held { $0.catching = caught }
+                    if kick { $0.kickWave = 0.6 }
+                }
+            }
+            directs(kick: false)
+            for frame in 360..<366 { try DetonationWiringTests.step(made, frame, fps: 120) }
+            let before = try made.readVelocities()
+            made.fire(.slam)
+            var struck = 0
+            for frame in 366..<374 {
+                directs(kick: frame == 366)
+                try DetonationWiringTests.step(made, frame, fps: 120)
+                if !made.halfSteer.struck.isEmpty { struck += 1 }
+            }
+            #expect(struck > 0)
+            return Self.middle(
+                zip(try made.readVelocities(), before).map {
+                    simd_distance($0.lowHalf, $1.lowHalf)
+                })
+        }
+        let (held, free) = (try thrown(held: true), try thrown(held: false))
+        print("a slam throws a held flock \(held), a free one \(free)")
+        #expect(held < 0.35 * free)
+    }
 }

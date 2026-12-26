@@ -61,10 +61,11 @@ final class PigmentField {
 
     /// One step of the pigments on the steer's encoder, its buffers and the whole step's uniforms
     /// `u` bound, for the flock whose sort has these `slots`: `flash` is what a hit or a note lights,
-    /// nil while none runs. False, and nothing encoded, if the GPU couldn't.
+    /// nil while none runs. With `asTheyLie` the turns go by where the particles lie. False, and
+    /// nothing encoded, if the GPU couldn't.
     func encode(
         _ encoder: MTLComputeCommandEncoder, _ u: FlockUniforms, _ frame: Pigments.Frame,
-        orbs: [Orb], slots: MTLBuffer, flash: FlashField?
+        orbs: [Orb], slots: MTLBuffer, flash: FlashField?, asTheyLie: Bool
     ) -> Bool {
         guard hold(slots), let held, let votes, let cells,
             let vote = pipelines[.pigmentVote], let fill = pipelines[.pigmentCells],
@@ -89,7 +90,7 @@ final class PigmentField {
             SIMD4(
                 Float(step % Self.turns), Float(step % 65536),
                 1 - exp(-frame.rate * dt * Float(Self.turns)), isNew ? 1 + giving.pick : 0),
-            patch, SIMD4(Float(given % 1024), 0, 0, 0),
+            patch, SIMD4(Float(given % 1024), asTheyLie ? 1 : 0, 0, 0),
         ]
         bind(encoder)
         guard dt > 0 else { return true }
@@ -103,7 +104,8 @@ final class PigmentField {
             index: Self.foundIndex)
         encoder.setTexture(cells, index: Self.cellsIndex)
         let group = MTLSize(width: Self.group, height: 1, depth: 1)
-        let threads = MTLSize(width: Int(u.grid.w) / Self.group + 1, height: 1, depth: 1)
+        let groups = Int(u.grid.w) / (asTheyLie ? Self.turns * Self.group : Self.group) + 1
+        let threads = MTLSize(width: groups, height: 1, depth: 1)
         encoder.setComputePipelineState(vote)
         encoder.dispatchThreadgroups(threads, threadsPerThreadgroup: group)
         encoder.setComputePipelineState(fill)
@@ -173,11 +175,18 @@ final class PigmentField {
             return float4(0.65 * left, u.scheme[1].w, 0.35 * left, 1.6 * u.scheme[2].w);
         }
 
-        // Whether the particle takes its turn on this step, by identity: where it lies goes by the
-        // sort, which orders a cell's particles as the GPU comes to them.
-        static bool pigmentTurns(uint id, const device uint *identities, constant FlockUniforms &u,
-                                 constant float4 *lanes) {
-            return id < uint(u.grid.w) && identities[id] % \(turns)u == uint(lanes[1].x);
+        // Whether thread `id`'s particle takes its turn on this step, by identity: where it lies goes
+        // by the sort, which orders a cell's particles as the GPU comes to them. A big flock's
+        // forces go by that already (`HalfSteer`), so there each thread takes one whose turn it is,
+        // four in a row as they lie: 15 in 16 of the threads had nothing to do, for 0.4 ms at 4M.
+        static bool pigmentTurns(thread uint &id, const device uint *identities,
+                                 constant FlockUniforms &u, constant float4 *lanes) {
+            uint turn = uint(lanes[1].x);
+            if (lanes[3].y > 0.0) {
+                id = (id / 4u * \(turns)u + turn) * 4u + id % 4u;
+                return id < uint(u.grid.w);
+            }
+            return id < uint(u.grid.w) && identities[id] % \(turns)u == turn;
         }
 
         // A sixteenth of the flock's votes, each in its cell and in the flock's total. Counts are
@@ -188,18 +197,29 @@ final class PigmentField {
                                 const device uint *held [[buffer(\(heldIndex))]],
                                 constant float4 *lanes [[buffer(\(lanesIndex))]],
                                 const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-                                uint id [[thread_position_in_grid]]) {
-            if (!pigmentTurns(id, identities, u, lanes)) return;
-            uint had = held[identities[id]];
-            if ((had >> 16 & 1u) == 0u) return;
-            int cells = int(u.grid.x);
-            int3 cell = int3(round(cellOf(positions[id].xyz, u)));
-            if (any(cell < 0) || any(cell >= cells)) return;
-            uint place = uint(cell.x + cells * (cell.y + cells * cell.z));
-            atomic_fetch_add_explicit(&votes[4u * place + pigmentOf(had)], 64u,
-                                      memory_order_relaxed);
-            atomic_fetch_add_explicit(&votes[pigmentTotals(u) + pigmentOf(had)], 16u,
-                                      memory_order_relaxed);
+                                uint index [[thread_position_in_grid]]) {
+            uint id = index;
+            uint had = 0u;
+            if (pigmentTurns(id, identities, u, lanes)) had = held[identities[id]];
+            uint4 vote = uint4(0u);
+            if ((had >> 16 & 1u) != 0u) {
+                int cells = int(u.grid.x);
+                int3 cell = int3(round(cellOf(positions[id].xyz, u)));
+                if (all(cell >= 0) && all(cell < cells)) {
+                    uint place = uint(cell.x + cells * (cell.y + cells * cell.z));
+                    atomic_fetch_add_explicit(&votes[4u * place + pigmentOf(had)], 64u,
+                                              memory_order_relaxed);
+                    vote[pigmentOf(had)] = 16u;
+                }
+            }
+            // The flock's four totals once a SIMD group: every thread adding to them waited its turn.
+            vote = simd_sum(vote);
+            if (!simd_is_first()) return;
+            for (uint pigment = 0u; pigment < 4u; pigment++) {
+                if (vote[pigment] == 0u) continue;
+                atomic_fetch_add_explicit(&votes[pigmentTotals(u) + pigment], vote[pigment],
+                                          memory_order_relaxed);
+            }
         }
 
         // A cell's votes for the looks round, and what is kept of them: an eighth goes each step.
@@ -251,7 +271,8 @@ final class PigmentField {
                                 const device uint *found [[buffer(\(foundIndex))]],
                                 constant float4 *lanes [[buffer(\(lanesIndex))]],
                                 const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
-                                uint id [[thread_position_in_grid]]) {
+                                uint index [[thread_position_in_grid]]) {
+            uint id = index;
             if (!pigmentTurns(id, identities, u, lanes)) return;
             uint identity = identities[id];
             uint had = held[identity];

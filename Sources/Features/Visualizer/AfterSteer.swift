@@ -64,7 +64,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     ]
 
     /// The hits among them whose pushes a strike gives between a part's turns too (`HitStrike`).
-    static let sudden: AfterSteer = [.detonation, .slam, .collision, .snap]
+    static let sudden: AfterSteer = [.rifts, .detonation, .slam, .collision, .snap]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
     static let constantsIndex = FlockPipelines.steerPackedIndex + 1
@@ -378,7 +378,11 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterSnap) at = snapStep(at, identity, u, snap);
             if (afterFlyby) at = flybyStep(at, identity, u, flyby);
             if (afterNotes) at = notesStep(at, identity, u);
-            if (afterLocalTime) at = localTimeStep(at, previous[id].xyz, kept[id]);
+            if (afterLocalTime) {
+                // A strike's particles move on after it, so it holds back their velocities alone.
+                float3 was = u.dense.z < u.motion.x ? previous[id].xyz : stored.xyz;
+                at = localTimeStep(at, was, kept[id]);
+            }
             positions[id] = float4(at.place, stored.w);
             velocities[id] = float4(at.v, moving.w);
             if (afterWritesLight) lights[id] = light;
@@ -431,7 +435,8 @@ extension FlockRenderer {
             let flash = swarmGrid.flash
             let stepped = swarmGrid.pigments.encode(
                 encoder, whole, frame, orbs: orbs.orbs, slots: slots,
-                flash: passes.contains(.flash) ? flash : nil)
+                flash: passes.contains(.flash) ? flash : nil,
+                asTheyLie: particleCount >= halfSteer.least && !halfSteer.isOff)
             if !stepped { passes.remove(.pigment) }
             Self.bind(steering, encoder)
             if passes.contains(.flash) { flash.bindHeld(encoder) }

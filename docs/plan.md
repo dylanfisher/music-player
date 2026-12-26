@@ -3091,6 +3091,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
     29. Built, 2026-12-26 (ADR 0616): a comet or a burst no longer shortens the forces' turns. In a
        stretch with comets 4M went from 5.94 to 5.03 ms and its p95 from 6.97 to 6.15, 2M from 3.45 to 2.91.
        A flash still shortens them. The growth's pass was timed in calm music: 0.14 ms at 4M, so it stays.
+    30. Built, 2026-12-26 (ADR 0618): the first timing of whole songs, five of them. They take up to twice
+       the lane's `hard` state, since flashes, rifts, the flock's own time, a drop's act and the lead run at
+       once there. A flash, a rift or a held flock no longer shortens the turns, and the pigments vote
+       from a sixteenth of the threads. Beethoven's op. 74 at 4M 11.74 to 9.14 ms and its p99 20.98 to
+       12.20, Caspa 11.12 to 8.95 and 20.86 to 12.66. Next: the passes after the steer and the mingling
+       shapes' forces, most of what is left there; and a state like these songs in the lane.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

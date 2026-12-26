@@ -79,21 +79,25 @@ import simd
         let pushes =
             [Float](repeating: 0, count: 8) + [9, 20, 6, 3] + [Float](repeating: 0, count: 12)
         var given = [Float](repeating: 0, count: 6)
+        // A rift's, by a pass that takes the seconds its hits cover.
+        var parted = given
         var heard = [Int](repeating: 99, count: 6)
         for (index, push) in pushes.enumerated() {
-            u.kickThrow.x = push
+            (u.kickThrow.x, u.rifts.0.w) = (push, push)
             flock.hears(strike: true, hit: index == 8, plain: true, seconds: 1.0 / 120)
             let next = flock.next(u)
             for part in [next].compactMap({ $0 }) + flock.struck.map(\.u) {
                 #expect(Int(part.dense.w) / HalfSteer.laneParts == 6)
                 let turn = Int(part.dense.w) % HalfSteer.laneParts
                 given[turn] += part.kickThrow.x * part.motion.x
+                parted[turn] += part.rifts.0.w * part.motion.x * (1 - part.swimMusic.z)
                 if part.kickThrow.x > 0 { heard[turn] = min(heard[turn], index - 8) }
             }
             flock.stepped(u, inParts: true)
         }
         let whole = pushes.reduce(0, +) / 120
         #expect(given.allSatisfy { abs($0 - whole) < 1e-4 * whole }, "\(given) of \(whole)")
+        #expect(parted.allSatisfy { abs($0 - whole) < 1e-4 * whole }, "\(parted) of \(whole)")
         #expect(heard.max() == 1, "\(heard)")
     }
 
@@ -262,8 +266,6 @@ import simd
         // One that strikes can give between the turns leaves them long.
         flock.hears(strike: true, hit: true, plain: true, seconds: 1.0 / 120)
         #expect(flock.parts(particles: 2_000_000, seconds: 1.0 / 120) == 6)
-        flock.hears(strike: true, plain: true, short: true, seconds: 1.0 / 120)
-        #expect(flock.parts(particles: 2_000_000, seconds: 1.0 / 120) == 4)
     }
 
     /// Fails if the parts don't follow the display's rate, or a small flock or a slow display

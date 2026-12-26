@@ -25,9 +25,8 @@ struct HalfSteer {
     /// The seconds between one block's turns, nearly: the parts are as many steps as fit. A
     /// variable for the tests and the perf lane alone.
     var turn: Float = 1 / 20
-    /// The same with nothing striking the flock, where slower forces don't show; and while a flash
-    /// travels, whose light a part takes at its turns alone, or while a hit runs that no strike
-    /// gives.
+    /// The same with nothing striking the flock, where slower forces don't show; and while a hit
+    /// runs that no strike gives.
     static let restTurn: Float = 1 / 15
     static let shortTurn: Float = 1 / 30
     /// The seconds between the times a part feels the hits, at its turn or by a strike between two
@@ -46,8 +45,6 @@ struct HalfSteer {
     var strikesWhole = false
     /// Whether what strikes is all in `HitStrike`; the turns shorten for a hit that isn't.
     private var isPlain = false
-    /// Whether the turns stay at `shortTurn` with the strikes between them.
-    private var staysShort = false
 
     /// A strike of one part: its uniforms, and those and the comets, empty for none, of the last
     /// time the part felt the hits.
@@ -111,7 +108,7 @@ struct HalfSteer {
             return fitting(min(isHit ? Self.hitTurn : Self.shortTurn, turn), seconds)
         }
         if rests, !isStruck { return fitting(max(Self.restTurn, turn), seconds) }
-        let whole = fitting(staysShort ? min(Self.shortTurn, turn) : turn, seconds)
+        let whole = fitting(turn, seconds)
         // An even number, which the strikes can halve.
         return whole > 3 ? whole - whole % 2 : whole
     }
@@ -125,13 +122,11 @@ struct HalfSteer {
     }
 
     /// Hears whether the step to come, of `seconds`, strikes the flock, whether a hit starts in
-    /// it, whether what strikes is `plain`, all of it in `HitStrike`, and whether the turns stay
-    /// `short` all the same.
+    /// it, and whether what strikes is `plain`, all of it in `HitStrike`.
     mutating func hears(
-        strike: Bool, hit: Bool = false, plain: Bool = false, short: Bool = false,
-        seconds: Float = 0
+        strike: Bool, hit: Bool = false, plain: Bool = false, seconds: Float = 0
     ) {
-        (isPlain, staysShort) = (plain, short)
+        isPlain = plain
         unstruck = strike ? 0 : unstruck + 1
         sinceHit = hit ? 0 : sinceHit + seconds
     }
@@ -224,6 +219,12 @@ struct HalfSteer {
         joined.swimFeel.y = push { $0.swimFeel.y }
         joined.thrownPull = hits.reduce(.zero) { $0 + $1.thrownPull * $1.motion.x } / seconds
         joined.thrownPull.w = u.thrownPull.w
+        // A pass after the steer takes these over the hits' seconds alone.
+        let felt = hits.reduce(0) { $0 + $1.motion.x }
+        for rift in [\FlockUniforms.rifts.0.w, \.rifts.4.w, \.rifts.8.w, \.rifts.12.w] {
+            joined[keyPath: rift] =
+                hits.reduce(0) { $0 + $1[keyPath: rift] * $1.motion.x } / max(felt, 1e-6)
+        }
         return joined
     }
 
@@ -257,7 +258,6 @@ extension FlockRenderer {
         if whole.motion.x > 0 {
             halfSteer.hears(
                 strike: isStruck(whole), hit: startsHit, plain: isPlain(whole),
-                short: passesAfterSteer(whole).contains(.flash),
                 seconds: whole.motion.x)
         }
         var joined = halfSteer.next(whole)
@@ -275,23 +275,18 @@ extension FlockRenderer {
         return joined
     }
 
-    /// Whether a kick, a snare or a tom, a comet or a burst starts in this step.
+    /// Whether a kick, a snare or a tom, a comet, a burst or a note's rift starts in this step.
     private var startsHit: Bool {
         guard let direction else { return false }
         return direction.kickWave > 0 || direction.snareTwist != 0 || direction.comet > 0
-            || direction.burst > 0
+            || direction.burst > 0 || direction.riftPunches.edge != nil
     }
 
     /// Whether a strike gives all of what a hit does in the step of `u` that the flock feels sooner
     /// than at its turn.
     private func isPlain(_ u: FlockUniforms) -> Bool {
-        let passes = passesAfterSteer(u)
-        // The flock's own time takes a turn's pushes back whole, and a chain finds its first place
-        // after the strike.
-        let isHeld = passes.contains(.localTime) && !passes.isDisjoint(with: .sudden)
-        return pipelines.optional[.strikeParticles] != nil
-            && u.kickTravel.x == 0 && !passes.contains(.rifts) && !isHeld
-            && !detonation.starts
+        // A chain finds its first place after the strike.
+        pipelines.optional[.strikeParticles] != nil && u.kickTravel.x == 0 && !detonation.starts
     }
 
     /// Whether anything sudden pushes or lights the flock in the step of `u`: a hit's own forces, a

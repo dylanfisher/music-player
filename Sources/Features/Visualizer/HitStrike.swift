@@ -17,9 +17,9 @@ private let logger = moduleLogger()
 /// shell, the breath, the hat's jolt, the swimmers' shoot-off and a leading kick's burst outside
 /// the body (`BackgroundAnswerShaders`). A new sudden push of the steer's
 /// belongs here and in `HalfSteer.joined`'s `push`s. One the flock's own time holds back takes its
-/// share of it (`LocalTimeShaders`). A slam, a chain of detonations, a collision and a snap are
-/// passes after the steer, which run over the struck part too (`AfterSteer.sudden`). A flash and a
-/// macro-event keep to the turns: the one travels for longer than a hit's first moment, and the
+/// share of it (`LocalTimeShaders`). A slam, a chain of detonations, a collision, a snap and a rift
+/// are passes after the steer, which run over the struck part too (`AfterSteer.sudden`). A flash and
+/// a macro-event keep to the turns: the one travels for longer than a hit's first moment, and the
 /// other is a slow spring. While anything else sudden runs, the turns shorten instead
 /// (`HalfSteer.shortTurn`).
 ///
@@ -296,8 +296,10 @@ extension FlockRenderer {
             let passes = passesAfterSteer(strike.u)
             if !passes.isDisjoint(with: .sudden) {
                 encodeList(encoder, strike.u)
+                if passes.contains(.localTime) { encodeShares(encoder, strike.u) }
                 encodeSudden(
-                    passes.intersection([.sudden, .world]), encoder, strike.u, strikes: true)
+                    passes.intersection([.sudden, .world, .localTime]), encoder, strike.u,
+                    strikes: true)
             }
         }
         Self.bind(steering, encoder)

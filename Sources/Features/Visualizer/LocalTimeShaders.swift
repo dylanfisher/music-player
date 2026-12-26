@@ -169,9 +169,8 @@ extension FlockRenderer {
         guard steering.densityDrag.w > 0, localTime.runs(steering, direction), let direction else {
             return
         }
-        encoder.setBuffer(localTime.kept, offset: 0, index: LocalTimeShaders.index)
         bindLocalTime(encoder, steering)
-        encodePass(.noteLocalTime, encoder, threads: HalfSteer.partThreads(steering))
+        encodeShares(encoder, steering)
         guard steering.dense.w > 0 else { return }
         let lanes = LocalTimeShaders.lanes(
             direction.catching, direction.resting, direction.freeze, coasts: true)
@@ -180,6 +179,13 @@ extension FlockRenderer {
         } else {
             encodeHeldBack(encoder, lanes, freezeGrid.state)
         }
+    }
+
+    /// Keeps the velocity and share of each particle of the part that `u`, bound, steps or
+    /// strikes, the lanes bound.
+    func encodeShares(_ encoder: MTLComputeCommandEncoder, _ u: FlockUniforms) {
+        encoder.setBuffer(localTime.kept, offset: 0, index: LocalTimeShaders.index)
+        encodePass(.noteLocalTime, encoder, threads: HalfSteer.partThreads(u))
     }
 
     /// Binds the lanes of the flock's own time and its freeze; with nothing held, lanes of zeros.
