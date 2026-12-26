@@ -36,6 +36,16 @@ final class ParticleSort {
     static let splatLightsIndex = 21
     /// The buffer index `sortInvert` writes each place's particle at, and the splat reads it.
     static let sourcesIndex = 22
+    /// The buffer index the sort's kernels read the slice they sort at.
+    static let sliceIndex = 24
+    /// The slices a big flock is sorted in, one at a time (`encodeSliceRanks`): every so manyth of
+    /// the steer's blocks, so a particle keeps its turn (`HalfSteer`) and its half (`LineTurns`).
+    /// Eight made the splat 0.06 ms longer, its neighbors in memory in more cells.
+    static let slices = 4
+
+    /// The names of the renderer's passes of the sort's two halves.
+    static let rankPass = "cell rank"
+    static let sortPass = "cell sort"
 
     typealias Particles = (
         positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
@@ -53,6 +63,8 @@ final class ParticleSort {
         let restore: MTLComputePipelineState
         let invert: MTLComputePipelineState
         let slots: MTLComputePipelineState
+        let take: MTLComputePipelineState
+        let put: MTLComputePipelineState
 
         init(device: MTLDevice, library: MTLLibrary) throws {
             func pipeline(_ name: String) throws -> MTLComputePipelineState {
@@ -68,6 +80,8 @@ final class ParticleSort {
             restore = try pipeline("sortRestore")
             invert = try pipeline("sortInvert")
             slots = try pipeline("sortSlots")
+            take = try pipeline("sortTake")
+            put = try pipeline("sortPut")
         }
     }
 
@@ -100,6 +114,21 @@ final class ParticleSort {
     private(set) var sorted = false
     /// The count drawn that the ranks were made for, while they're the particles' as they lie.
     private(set) var ranked: Int?
+    /// The slice ranked for `encodeSlice` to move, and the one ranked last.
+    private(set) var slice: Slice?
+    private var lastSlice = 0
+
+    /// Every `slices`th block of the first `drawn` places, from the block `number` on.
+    struct Slice {
+        var number: Int
+        var drawn: Int
+        /// The particles in it: whole blocks but for the flock's last.
+        var count: Int {
+            let blocks = drawn / HalfSteer.block
+            let whole = (blocks - number + slices - 1) / slices * HalfSteer.block
+            return blocks % slices == number ? whole + drawn % HalfSteer.block : whole
+        }
+    }
 
     init(device: MTLDevice, pipelines: Pipelines, capacity: Int) throws {
         self.pipelines = pipelines
@@ -162,13 +191,21 @@ final class ParticleSort {
     func encodeRanks(_ particles: Particles, drawn: Int, on commands: MTLCommandBuffer) -> Bool {
         guard let encoder = commands.makeComputeCommandEncoder() else { return false }
         bind(encoder, particles, drawn: drawn, previous: true)
+        encodeRanks(encoder, count: capacity)
+        encoder.endEncoding()
+        (ranked, slice) = (drawn, nil)
+        return true
+    }
+
+    /// The passes of `encodeRanks` over the `count` particles of what is bound.
+    private func encodeRanks(_ encoder: MTLComputeCommandEncoder, count: Int) {
         // Cleared in compute: a blit between the frame's compute passes made the first frame
         // that ranked after the warm-up 3 ms longer.
         encoder.setComputePipelineState(pipelines.clear)
         encoder.dispatchThreadgroups(
             MTLSize(width: (Self.cells + 1 + Self.blocks + 255) / 256, height: 1, depth: 1),
             threadsPerThreadgroup: MTLSize(width: 256, height: 1, depth: 1))
-        dispatch(encoder, pipelines.count)
+        dispatch(encoder, pipelines.count, threads: count)
         // The counts made into where each cell starts: each block summed, the blocks' sums
         // scanned by one threadgroup, then each block scanned from its start.
         let group = MTLSize(width: LineTiles.scanThreads, height: 1, depth: 1)
@@ -180,9 +217,52 @@ final class ParticleSort {
             MTLSize(width: 1, height: 1, depth: 1), threadsPerThreadgroup: group)
         encoder.setComputePipelineState(pipelines.starts)
         encoder.dispatchThreadgroups(blocks, threadsPerThreadgroup: group)
+    }
+
+    /// Ranks the next slice of `particles`, already sorted once with `drawn` of them drawn, for
+    /// `encodeSlice` to move in the next step. The whole flock at once made one frame in 32 take
+    /// up to twice as long as the rest (ADR 0611).
+    func encodeSliceRanks(_ particles: Particles, drawn: Int, on commands: MTLCommandBuffer) {
+        guard sorted, let encoder = commands.makeComputeCommandEncoder() else { return }
+        lastSlice = (lastSlice + 1) % Self.slices
+        let next = Slice(number: lastSlice, drawn: drawn)
+        bind(encoder, particles, next)
+        encodeRanks(encoder, count: next.count)
+        encoder.setBuffer(sources, offset: 0, index: Self.sourcesIndex)
+        dispatch(encoder, pipelines.invert, threads: next.count)
         encoder.endEncoding()
-        ranked = drawn
-        return true
+        (ranked, slice) = (nil, next)
+    }
+
+    /// Moves the particles of the slice ranked in the step before to their places in it: laid
+    /// out in order in the spare buffers, then put back. For a step that writes their previous
+    /// positions anew. One whose place is not a number, which the splat's sample may miss, is put
+    /// back in the body and counted in `lost`, as `FiniteFlock` does.
+    func encodeSlice(_ particles: Particles, lost: MTLBuffer, on commands: MTLCommandBuffer) {
+        guard let slice, let encoder = commands.makeComputeCommandEncoder() else { return }
+        bind(encoder, particles, slice)
+        encoder.setBuffer(sources, offset: 0, index: Self.sourcesIndex)
+        encoder.setBuffer(lost, offset: 0, index: FiniteFlock.index)
+        dispatch(encoder, pipelines.take, threads: slice.count)
+        dispatch(encoder, pipelines.put, threads: slice.count)
+        encoder.endEncoding()
+        self.slice = nil
+        slotsStale = true
+    }
+
+    private func bind(
+        _ encoder: MTLComputeCommandEncoder, _ particles: Particles, _ slice: Slice
+    ) {
+        bind(encoder, particles, drawn: slice.drawn, previous: false)
+        var sizes = SIMD4(UInt32(slice.drawn), UInt32(slice.drawn), 0, UInt32(slice.count))
+        encoder.setBytes(&sizes, length: MemoryLayout<SIMD4<UInt32>>.size, index: 9)
+        var lanes = SIMD2(UInt32(slice.number), UInt32(Self.slices))
+        encoder.setBytes(&lanes, length: MemoryLayout<SIMD2<UInt32>>.size, index: Self.sliceIndex)
+    }
+
+    private static func bindWhole(_ encoder: MTLComputeCommandEncoder) {
+        var lanes = SIMD2<UInt32>(0, 1)
+        encoder.setBytes(&lanes, length: MemoryLayout<SIMD2<UInt32>>.size, index: sliceIndex)
     }
 
     /// Encodes the second half of a sort, after `encodeRanks` on the same particles as they
@@ -198,7 +278,7 @@ final class ParticleSort {
         dispatch(encoder, pipelines.scatter)
         encoder.endEncoding()
         sorted = true
-        ranked = nil
+        (ranked, slice) = (nil, nil)
         slotsStale = false
         return swap(particles)
     }
@@ -211,7 +291,7 @@ final class ParticleSort {
         dispatch(encoder, pipelines.restore)
         encoder.endEncoding()
         sorted = false
-        ranked = nil
+        (ranked, slice) = (nil, nil)
         slotsStale = false
         return swap(particles)
     }
@@ -257,6 +337,7 @@ final class ParticleSort {
         encoder.setBuffer(spareIdentities, offset: 0, index: Self.spareIdentitiesIndex)
         encoder.setBuffer(ranks, offset: 0, index: Self.ranksIndex)
         encoder.setBuffer(sources, offset: 0, index: Self.sourcesIndex)
+        Self.bindWhole(encoder)
         dispatch(encoder, pipelines.invert)
     }
 
@@ -292,6 +373,7 @@ final class ParticleSort {
     private func bind(
         _ encoder: MTLComputeCommandEncoder, _ particles: Particles, drawn: Int, previous: Bool
     ) {
+        Self.bindWhole(encoder)
         var sizes = SIMD4(UInt32(drawn), UInt32(capacity), previous ? 1 : 0, 0)
         encoder.setBuffer(particles.positions, offset: 0, index: 0)
         encoder.setBuffer(particles.velocities, offset: 0, index: 1)
@@ -311,14 +393,15 @@ final class ParticleSort {
         encoder.setBuffer(spareIdentities, offset: 0, index: Self.spareIdentitiesIndex)
     }
 
-    /// One thread a particle the buffers hold, in whole threadgroups.
+    /// `threads`, or one a particle the buffers hold, in whole threadgroups.
     private func dispatch(
-        _ encoder: MTLComputeCommandEncoder, _ pipeline: MTLComputePipelineState
+        _ encoder: MTLComputeCommandEncoder, _ pipeline: MTLComputePipelineState,
+        threads: Int? = nil
     ) {
         let width = min(256, pipeline.maxTotalThreadsPerThreadgroup)
         encoder.setComputePipelineState(pipeline)
         encoder.dispatchThreadgroups(
-            MTLSize(width: (capacity + width - 1) / width, height: 1, depth: 1),
+            MTLSize(width: ((threads ?? capacity) + width - 1) / width, height: 1, depth: 1),
             threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
     }
 }
@@ -328,6 +411,34 @@ extension FlockRenderer {
     /// fast display, whose steps move them half as far (ADR 0595). A sort makes its frame and the
     /// one before, which ranks the particles, longer.
     var sortEvery: Int { trailTurns.turn == 0 ? sortSteps : 2 * sortSteps }
+
+    /// Whether the flock, a big one sorted before, is sorted a slice at a time.
+    var sortsInSlices: Bool {
+        !sortsWhole && sorter.sorted && !sortDue && sortSteps >= 2 * ParticleSort.slices
+            && particleCount >= halfSteer.least
+    }
+
+    /// Ranks the next slice every so many steps, for the next one to move.
+    func encodeSliceRanks(on commands: MTLCommandBuffer) {
+        let steps = sortEvery / ParticleSort.slices
+        guard sinceSort % steps == steps - 1 else { return }
+        pass(ParticleSort.rankPass, commands) { commands in
+            sorter.encodeSliceRanks(
+                (positions, velocities, previous, lights), drawn: particleCount, on: commands)
+        }
+    }
+
+    /// Moves the slice ranked in the step before; a step of zero, which keeps the last streaks,
+    /// leaves it for the next.
+    func encodeSlice(rests: Bool, on commands: MTLCommandBuffer) {
+        // Each slice has had its turn; the flock is not due a whole sort when it next takes one.
+        if sinceSort >= sortEvery { sinceSort = 0 }
+        guard !rests, sorter.slice != nil else { return }
+        pass(ParticleSort.sortPass, commands) { commands in
+            sorter.encodeSlice(
+                (positions, velocities, previous, lights), lost: splat.finite.lost, on: commands)
+        }
+    }
 }
 
 extension ParticleSort {
@@ -347,6 +458,13 @@ extension ParticleSort {
                 * \(FlockRenderer.gridCells)u + uint(cell.x);
         }
 
+        // The place of the particle that thread `at` of a pass over `slice` takes: every
+        // `slice.y`th block of the steer's from `slice.x` on; 0 and 1 are the flock whole.
+        static uint sortPlace(uint at, constant uint2 &slice) {
+            return (at / \(HalfSteer.block)u * slice.y + slice.x) * \(HalfSteer.block)u
+                + at % \(HalfSteer.block)u;
+        }
+
         // Counts each cell's particles, and gives each its cell and its place among them.
         // `sizes` holds the identities drawn, the particles the buffers hold, and whether the
         // scatter moves the drawn particles' previous positions. Each run of a SIMD group's
@@ -357,16 +475,18 @@ extension ParticleSort {
                               constant uint4 &sizes [[buffer(9)]],
                               const device uint *identities [[buffer(\(identitiesIndex))]],
                               device uint2 *ranks [[buffer(\(ranksIndex))]],
-                              uint id [[thread_position_in_grid]],
+                              constant uint2 &slice [[buffer(\(sliceIndex))]],
+                              uint at [[thread_position_in_grid]],
                               uint lane [[thread_index_in_simdgroup]],
                               uint width [[threads_per_simdgroup]]) {
+            uint id = sortPlace(at, slice);
             bool held = id < sizes.y;
             uint cell = held ? sortCell(positions[id].xyz, identities[id], sizes.x) : ~0u;
             // The runs' masks are 32 lanes wide: a wider SIMD group (an AMD GPU's 64) takes an
             // atomic a particle instead.
             if (width > 32u) {
                 if (held) {
-                    ranks[id] = uint2(cell, atomic_fetch_add_explicit(&counts[cell], 1u,
+                    ranks[at] = uint2(cell, atomic_fetch_add_explicit(&counts[cell], 1u,
                                                                       memory_order_relaxed));
                 }
                 return;
@@ -384,7 +504,7 @@ extension ParticleSort {
                                                  memory_order_relaxed);
             }
             base = simd_shuffle(base, ushort(start));
-            if (held) ranks[id] = uint2(cell, base + lane - start);
+            if (held) ranks[at] = uint2(cell, base + lane - start);
         }
 
         // The inclusive scan of `sums`, one per thread, by one threadgroup.
@@ -495,9 +615,11 @@ extension ParticleSort {
                                constant uint4 &sizes [[buffer(9)]],
                                const device uint2 *ranks [[buffer(\(ranksIndex))]],
                                device uint *sources [[buffer(\(sourcesIndex))]],
-                               uint id [[thread_position_in_grid]]) {
+                               constant uint2 &slice [[buffer(\(sliceIndex))]],
+                               uint at [[thread_position_in_grid]]) {
+            uint id = sortPlace(at, slice);
             if (id >= sizes.y) return;
-            uint2 rank = ranks[id];
+            uint2 rank = ranks[at];
             sources[min(starts[min(rank.x, sortCells)] + rank.y, sizes.y - 1u)] = id;
         }
 
@@ -522,6 +644,55 @@ extension ParticleSort {
             toLights[at] = lights[id];
             toIdentities[at] = identity;
             if (sizes.w == 2u) slots[identity] = at;
+        }
+
+        // A slice's `sizes.w` particles laid out in their order at the front of the spare
+        // buffers, and put back from there in its places.
+        kernel void sortTake(const device float4 *positions [[buffer(0)]],
+                             const device float4 *velocities [[buffer(1)]],
+                             const device half4 *lights [[buffer(5)]],
+                             constant uint4 &sizes [[buffer(9)]],
+                             device float4 *toPositions [[buffer(10)]],
+                             device float4 *toVelocities [[buffer(11)]],
+                             device half4 *toLights [[buffer(13)]],
+                             const device uint *identities [[buffer(\(identitiesIndex))]],
+                             device uint *toIdentities [[buffer(\(spareIdentitiesIndex))]],
+                             const device uint *sources [[buffer(\(sourcesIndex))]],
+                             device atomic_uint *lost [[buffer(\(FiniteFlock.index))]],
+                             uint at [[thread_position_in_grid]]) {
+            if (at >= sizes.w) return;
+            // Held inside the buffers, should the places be left from a frame that failed.
+            uint id = min(sources[at], sizes.y - 1u);
+            uint identity = identities[id];
+            float4 stored = positions[id];
+            bool isLost = notFinite(stored.xyz);
+            if (isLost) {
+                stored.xyz = mendedPlace(identity);
+                atomic_fetch_add_explicit(&lost[3], 1u, memory_order_relaxed);
+            }
+            toPositions[at] = stored;
+            toVelocities[at] = isLost ? float4(0.0) : velocities[id];
+            toLights[at] = lights[id];
+            toIdentities[at] = identity;
+        }
+
+        kernel void sortPut(device float4 *positions [[buffer(0)]],
+                            device float4 *velocities [[buffer(1)]],
+                            device half4 *lights [[buffer(5)]],
+                            constant uint4 &sizes [[buffer(9)]],
+                            const device float4 *fromPositions [[buffer(10)]],
+                            const device float4 *fromVelocities [[buffer(11)]],
+                            const device half4 *fromLights [[buffer(13)]],
+                            device uint *identities [[buffer(\(identitiesIndex))]],
+                            const device uint *fromIdentities [[buffer(\(spareIdentitiesIndex))]],
+                            constant uint2 &slice [[buffer(\(sliceIndex))]],
+                            uint at [[thread_position_in_grid]]) {
+            if (at >= sizes.w) return;
+            uint id = sortPlace(at, slice);
+            positions[id] = fromPositions[at];
+            velocities[id] = fromVelocities[at];
+            lights[id] = fromLights[at];
+            identities[id] = fromIdentities[at];
         }
 
         // Where each identity lies, from the identities as they lie, after a gather.

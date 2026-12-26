@@ -86,7 +86,7 @@ final class FlockRenderer {
     /// Each particle's light after the last step, as half floats.
     private(set) var lights: MTLBuffer
     /// The particles' sort by cell (ADR 0251), and where each identity lies, for the draws.
-    private var sorter: ParticleSort
+    private(set) var sorter: ParticleSort
     var slots: MTLBuffer { sorter.slots }
     /// Encodes `slots` written again if the splat gathered since, before a draw reads them.
     func encodeSlots(on commands: MTLCommandBuffer) { sorter.encodeSlots(on: commands) }
@@ -95,11 +95,13 @@ final class FlockRenderer {
     var particlesSorted: Bool { sorter.sorted }
     /// Every how many steps the particles are sorted (`sortEvery`); 0 for never, for a test.
     var sortSteps = ParticleSort.steps
-    private var sinceSort = 0
+    /// Sorts a big flock all at once too, for the tests and the perf lane to hold the two apart.
+    var sortsWhole = false
+    var sinceSort = 0
     /// The density grid's shift in cells (`FlockUniforms.gridShift`); a redraw keeps it.
     private(set) var gridShift = SIMD4<Float>.zero
     /// Set when the count drawn changed while sorted, to put the drawn ones first again.
-    private var sortDue = false
+    private(set) var sortDue = false
     /// Set when this step's splat moves the particles to the places the step before ranked,
     /// with whether their previous positions move too.
     private var scattersInSplat: Bool?
@@ -722,8 +724,9 @@ final class FlockRenderer {
     /// one frame takes the whole sort and the next step's scatter finds them where they were
     /// ranked.
     private func encodeRanks(on commands: MTLCommandBuffer) {
+        if sortsInSlices { return encodeSliceRanks(on: commands) }
         guard sortSteps > 1, !sortDue, sinceSort == sortEvery - 1 else { return }
-        pass("cell rank", commands) { commands in
+        pass(ParticleSort.rankPass, commands) { commands in
             _ = sorter.encodeRanks(
                 (positions, velocities, previous, lights), drawn: particleCount, on: commands)
         }
@@ -736,6 +739,7 @@ final class FlockRenderer {
     /// drawn particle's previous position anew, so the sort needn't move them.
     private func encodeOrder(movesPrevious: Bool, on commands: MTLCommandBuffer) {
         sinceSort += 1
+        if sortsInSlices { return encodeSlice(rests: movesPrevious, on: commands) }
         let sorts = sortSteps > 0 && (sortDue || sinceSort >= sortEvery)
         guard sorts || sortDue else { return }
         lineTurns.reorder()
@@ -748,7 +752,7 @@ final class FlockRenderer {
             return
         }
         let particles = (positions, velocities, previous, lights)
-        pass("cell sort", commands) { commands in
+        pass(ParticleSort.sortPass, commands) { commands in
             let made =
                 !sorts
                 ? sorter.encodeRestore(particles, on: commands)

@@ -45,16 +45,24 @@ import Testing
         }
     }
 
-    /// Sorted every third step against never, through the lines drawn in tiles and as lines,
+    /// Sorted every third step, or a slice at a time (ADR 0611), against never, through the lines drawn in tiles and as lines,
     /// the sprites, the slow trails, a cut of the count drawn and its return, and steps of
     /// zero: the same frames, the same slow trails, and the same particles by identity, to the
     /// bit. The sorted flock's sums in the tiles are in another order, but of whole numbers.
     /// Each sort is ranked a step before it moves the particles, and a sort in a step of zero,
     /// which keeps the last streaks, moves their previous positions too.
-    @Test func aSortedFlockStepsAndDrawsAsAnUnsortedOne() throws {
-        let sorted = try renderer(sortSteps: 3)
+    @Test(arguments: [false, true])
+    func aSortedFlockStepsAndDrawsAsAnUnsortedOne(slices: Bool) throws {
+        let sorted = try renderer(sortSteps: slices ? 16 : 3)
         let unsorted = try renderer(sortSteps: 0)
+        if slices {
+            // A flock big enough for the slices, still stepped and drawn whole.
+            for made in [sorted, unsorted] {
+                (made.halfSteer.least, made.halfSteer.isOff, made.lineTurns.isOff) = (1, true, true)
+            }
+        }
         let targets = try [sorted, unsorted].map { try $0.makeTarget(width: 480, height: 270) }
+        var moved = 0
         for frame in 0..<72 {
             // The last three steps are of zero, one of them a sort, whatever the steps before.
             let dt: Float = frame >= 69 ? 0 : 1.0 / 60
@@ -75,6 +83,7 @@ import Testing
                 if frame % 12 == 0 { renderer.fire(.burst) }
                 if frame % 12 == 6 { renderer.fire(.shock) }
             }
+            moved += sorted.sorter.slice == nil || dt == 0 ? 0 : 1
             var frames: [[UInt32]] = []
             for (renderer, target) in zip([sorted, unsorted], targets) {
                 let commands = try #require(renderer.makeCommandBuffer())
@@ -91,6 +100,7 @@ import Testing
             }
         }
         #expect(sorted.particlesSorted)
+        #expect(slices ? moved > ParticleSort.slices : moved == 0)
         #expect(!unsorted.particlesSorted)
         #expect(bits(try sorted.readSlowTrails()) == bits(try unsorted.readSlowTrails()))
         #expect(bits(try sorted.readPositions()) == bits(try unsorted.readPositions()))
@@ -190,5 +200,98 @@ import Testing
             UnsafeBufferPointer(
                 start: read[0].contents().assumingMemoryBound(to: SIMD4<Float>.self), count: count))
         #expect(bits(moved) == bits(sorted.map { positions[$0] }))
+    }
+
+    /// Every slice of a sorted flock sorted once more after it moved, with a last block that isn't
+    /// whole and a quarter not drawn: each slice comes out in order of cell, holds the particles it
+    /// held, and each particle's place and lights went with it.
+    @Test func theSlicesAreEachLaidOutByCell() throws {
+        let device = try FlockRenderer.systemDevice()
+        let (count, drawn) = (100_003, 75_013)
+        let side = FlockRenderer.gridCells
+        var generator = SplitMix64(seed: 0x511CE)
+        func places() -> (cells: [Int], positions: [SIMD4<Float>]) {
+            let cells = (0..<count).map { _ in Int.random(in: 0..<4000, using: &generator) * 65 }
+            return (
+                cells,
+                cells.map { cell in
+                    let at = SIMD3(
+                        Float(cell % side), Float(cell / side % side), Float(cell / side / side))
+                    return SIMD4(((at + 0.5) / Float(side) - 0.5) * 2 * FlockSpace.gridHalfWidth, 0)
+                }
+            )
+        }
+        func shared<T: BitwiseCopyable>(_ values: [T]) throws -> MTLBuffer {
+            try #require(
+                device.makeBuffer(
+                    bytes: values, length: values.count * MemoryLayout<T>.stride,
+                    options: .storageModeShared))
+        }
+        let queue = try #require(device.makeCommandQueue())
+        func run(_ encode: (MTLCommandBuffer) throws -> Void) throws {
+            let commands = try #require(queue.makeCommandBuffer())
+            try encode(commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            #expect(commands.error == nil)
+        }
+        func copy(_ from: MTLBuffer, _ to: MTLBuffer, on commands: MTLCommandBuffer) throws {
+            let blit = try #require(commands.makeBlitCommandEncoder())
+            blit.copy(
+                from: from, sourceOffset: 0, to: to, destinationOffset: 0,
+                size: min(from.length, to.length))
+            blit.endEncoding()
+        }
+        func read<T: BitwiseCopyable>(_ buffer: MTLBuffer, as _: T.Type) throws -> [T] {
+            let to = try #require(
+                device.makeBuffer(
+                    length: count * MemoryLayout<T>.stride, options: .storageModeShared))
+            try run { try copy(buffer, to, on: $0) }
+            return Array(
+                UnsafeBufferPointer(
+                    start: to.contents().assumingMemoryBound(to: T.self), count: count))
+        }
+
+        let sort = try ParticleSort(
+            device: device, pipelines: FlockPipelines.forDevice(device).sort, capacity: count)
+        let first = places().positions
+        // Each particle's light is its identity's.
+        let lights = (0..<count).map { SIMD2(UInt32($0), UInt32($0)) }
+        var made: ParticleSort.Particles?
+        try run {
+            try copy(shared(Array(UInt32(0)..<UInt32(count))), sort.identities, on: $0)
+            made = sort.encodeSort(
+                (try shared(first), try shared(first), try shared(first), try shared(lights)),
+                drawn: drawn, previous: true, on: $0)
+        }
+        let particles = try #require(made)
+        let before = try read(sort.identities, as: UInt32.self)
+        // They all move: the particle at each place to a new one.
+        let (cells, positions) = places()
+        let lost = try shared([UInt32](repeating: 0, count: 4))
+        try run { commands in
+            try copy(shared(positions), particles.positions, on: commands)
+            try copy(shared(positions), particles.velocities, on: commands)
+            for _ in 0..<ParticleSort.slices {
+                sort.encodeSliceRanks(particles, drawn: drawn, on: commands)
+                sort.encodeSlice(particles, lost: lost, on: commands)
+            }
+        }
+        let after = try read(sort.identities, as: UInt32.self).map(Int.init)
+        var placed = [Int](repeating: 0, count: count)
+        for (place, identity) in before.enumerated() { placed[Int(identity)] = place }
+        for slice in 0..<ParticleSort.slices {
+            let places = (0..<drawn).filter { $0 / HalfSteer.block % ParticleSort.slices == slice }
+            #expect(ParticleSort.Slice(number: slice, drawn: drawn).count == places.count)
+            #expect(Set(places.map { after[$0] }) == Set(places.map { Int(before[$0]) }))
+            let order = places.map { cells[placed[after[$0]]] }
+            #expect(zip(order, order.dropFirst()).allSatisfy { $0 <= $1 }, "slice \(slice)")
+        }
+        #expect(after[drawn...].elementsEqual(before[drawn...].map(Int.init)))
+        let went = after.map { positions[placed[$0]] }
+        #expect(bits(try read(particles.positions, as: SIMD4<Float>.self)) == bits(went))
+        #expect(bits(try read(particles.velocities, as: SIMD4<Float>.self)) == bits(went))
+        #expect(
+            try read(particles.lights, as: SIMD2<UInt32>.self).map { Int($0.x) } == after)
     }
 }

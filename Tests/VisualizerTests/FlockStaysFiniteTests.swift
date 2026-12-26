@@ -174,6 +174,33 @@ import simd
         }
     }
 
+    /// One particle lost outside the splat's sample is back, and counted once, by the time every
+    /// slice has been sorted (ADR 0611). Fails if the slices move it on as it is.
+    @Test func aParticleLostOutsideTheSampleIsBackAfterTheSlices() throws {
+        let made = try HalfSteerTests.flock()
+        // So sparse a sample that no slice's move puts the particle in it by chance.
+        made.splatThinning = 512
+        try HalfSteerTests.step(made, 0..<40)
+        #expect(made.sortsInSlices && made.splat.finite.count == 0)
+        let device = made.device
+        let nowhere = try #require(
+            device.makeBuffer(
+                bytes: [SIMD4<Float>(repeating: .nan)], length: 16, options: .storageModeShared))
+        let commands = try #require(made.makeCommandBuffer())
+        let blit = try #require(commands.makeBlitCommandEncoder())
+        // Its place alone, not the number beside it.
+        blit.copy(
+            from: nowhere, sourceOffset: 0, to: made.positions, destinationOffset: 33 * 16, size: 12
+        )
+        blit.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        try HalfSteerTests.step(made, 40..<80)
+        #expect(made.splat.finite.count == 1)
+        #expect(try made.readPositions().allSatisfy(\.allFinite))
+        #expect(try made.readVelocities().allSatisfy(\.allFinite))
+    }
+
     /// A loss is named: the lane that had no number, by its field, and what it was before; and
     /// with every lane finite, none. Fails without the steps kept for it (`LostSteps`).
     @Test func aLostStepsLaneIsNamed() throws {

@@ -42,19 +42,19 @@ import Testing
     }
 
     /// Fails if a sort, which moves particles from one half to the other, leaves some out of the
-    /// frame after it and adds others twice. The flock stands still, so each pixel is the whole
-    /// drawing's.
-    @Test func aSortLosesNoLine() throws {
+    /// frame after it and adds others twice, or if one in slices (ADR 0611) moves any there. The flock
+    /// stands still, so each pixel is the whole drawing's.
+    @Test(arguments: [4, 16]) func aSortLosesNoLine(every steps: Int) throws {
         let made = try (0..<2).map { _ in try HalfSteerTests.flock() }
         for flock in made {
             flock.halfSteer.tick = 1.0 / 120
             flock.sortSteps = 0
             try HalfSteerTests.step(flock, 0..<60)
-            flock.sortSteps = 4
+            flock.sortSteps = steps
         }
         made[0].lineTurns.isOff = true
         let targets = try made.map { try $0.makeTarget(width: 640, height: 360) }
-        for at in 0..<12 {
+        for at in 0..<(steps == 4 ? 12 : 40) {
             let drawn = try (0..<2).map { index in
                 let commands = try #require(made[index].makeCommandBuffer())
                 made[index].encodeFrame(

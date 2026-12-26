@@ -3047,6 +3047,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     23. Built, 2026-12-26 (ADR 0610): the density grid's sample is 250,000 particles, not a million. The lane
        had timed it at that since ADR 0252, while the app mostly drew at the million: 0.47 ms a frame at 2M
        and 0.53 at 4M that no table showed. The lane draws as the app does now.
+    24. Built, 2026-12-26 (ADR 0611): a big flock is sorted a quarter at a time. The frame that moved every
+       particle took up to twice the rest, one in 32, and no table showed it. Worst frame in hard music 6.29
+       to 4.84 ms at 2M and 11.27 to 8.20 at 4M, the mean the same.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

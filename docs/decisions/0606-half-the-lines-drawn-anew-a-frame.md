@@ -46,8 +46,8 @@ changes no more from a frame to the next: 0.065 against 0.072 of its light in bl
   3.72 in a zoom. The picture changed 3.5 times as much from frame to frame, 0.25 against 0.07 in blocks of
   8 pixels, 6 times in calm music, which is the strobing the owner dislikes.
 - **Four bytes a pixel for the lines' picture** — tried: 0.06 ms off the last pass, for a coarser light.
-- **A sort that keeps each particle in its half** — not built: it would save drawing a half more every
-  32nd frame, for a second set of counts in the sort.
+- **A sort that keeps each particle in its half** — not built here;
+  [ADR 0611](0611-a-big-flock-sorted-in-slices.md) sorts a big flock so, but for its first sort.
 - **Blocks neither drawn nor steered left where they are for a frame** — not built: the steer would
   have to catch them up, for some 0.1 ms.
 

@@ -62,6 +62,12 @@ final class FiniteFlock {
             atomic_fetch_add_explicit(&lost[3], 1u, memory_order_relaxed);
         }
 
+        // A place in the body of a lost particle's own.
+        static float3 mendedPlace(uint identity) {
+            uint seed = identity * 11u;
+            return 0.5 * inBall(random01(seed + 1u), random01(seed + 2u), random01(seed + 3u));
+        }
+
         // Puts each lost particle back at its place before the step that lost it, at rest, or at
         // one of its own in the body if that is lost too. On a step that sorts, `previous` holds
         // another particle's place, which is in the body as well.
@@ -73,10 +79,7 @@ final class FiniteFlock {
                                   uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w) || !notFinite(positions[id].xyz)) return;
             float3 before = previous[id].xyz;
-            uint seed = identities[id] * 11u;
-            float3 own = 0.5 * inBall(random01(seed + 1u), random01(seed + 2u),
-                                      random01(seed + 3u));
-            positions[id].xyz = notFinite(before) ? own : before;
+            positions[id].xyz = notFinite(before) ? mendedPlace(identities[id]) : before;
             velocities[id] = 0.0;
         }
 

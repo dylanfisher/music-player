@@ -9,8 +9,8 @@ import Testing
 
 /// Two ways to draw the same music timed by turns in one process: runs apart spread by more than most
 /// changes gain, since the GPU's clock follows its load and other work comes and goes. Runs only with
-/// `VISUALIZER_PERF_TURNS` set, alone on the Mac, at 2M particles and 3456x2234, for
-/// `VISUALIZER_PERF_STATES`:
+/// `VISUALIZER_PERF_TURNS` set, alone on the Mac, at 3456x2234 and 2M particles, or the first of
+/// `VISUALIZER_PERF_COUNTS`, for `VISUALIZER_PERF_STATES`:
 ///
 /// - `about`: a frame each in turn, each waited for. Both have the same clock, so this compares work.
 /// - `blocks`: frames paced at 120 a second as the app's, two seconds of one way and then of the other.
@@ -26,7 +26,7 @@ import Testing
 /// `VISUALIZER_PERF_WAYS` names what the first way changes back: `same`, the default, changes nothing
 /// and shows the noise; `whole` steps every particle's forces each frame, a large known cost;
 /// `overlap` lets a frame start before the one before has ended (ADR 0580); `columns` adds up every
-/// spot a column at a time (ADR 0582); `heavy` draws every 60th frame nine times over, to show that a
+/// spot a column at a time (ADR 0582); `wholesort` sorts all the particles at once (ADR 0611); `heavy` draws every 60th frame nine times over, to show that a
 /// miss is counted; `sort8` sets `FlockRenderer.sortSteps` to 8. A change under test adds its own in
 /// `change`. The state `burst` fires a burst each second.
 @Suite(
@@ -34,6 +34,8 @@ import Testing
     .serialized, .largeStack)
 struct TurnsPerfTests {
     static let environment = FlockPerfTests.environment
+    static let count =
+        Int(FlockPerfTests.list("VISUALIZER_PERF_COUNTS", ["2000000"])[0]) ?? 2_000_000
     static let blockFrames = 240
     /// The frames at a block's start left out while the clock settles.
     static let settling = 40
@@ -46,6 +48,7 @@ struct TurnsPerfTests {
         case "overlap": way.order = nil
         case "heavy": way.extra = 8
         case "lines": way.renderer.lineTurns.isOff = true
+        case "wholesort": way.renderer.sortsWhole = true
         case "columns": way.renderer.lineTiles?.longStreak = .infinity
         case let name where name.hasPrefix("sort"):
             way.renderer.sortSteps = try #require(Int(name.dropFirst(4)))
@@ -65,7 +68,7 @@ struct TurnsPerfTests {
         var extra = 0
 
         init(_ state: String, changed: Bool) throws {
-            (renderer, source) = try FlockPerfTests.warmed(state, count: 2_000_000)
+            (renderer, source) = try FlockPerfTests.warmed(state, count: TurnsPerfTests.count)
             target = try FlockPerfLane.drawable(renderer, width: 3456, height: 2234)
             order = FrameOrder(device: renderer.device)
             if changed { try TurnsPerfTests.change(self) }
