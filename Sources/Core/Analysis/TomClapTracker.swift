@@ -237,6 +237,7 @@ package struct TomClapTracker {
         else { return }
         reading.tom = min(max((tom.peak - tom.rest) / Self.fullTom, 0), 1)
         reading.tomPitchHz = tom.pitchHz
+        reading.tomLateSeconds = tom.age
         reading.tomStep =
             sinceTom - tom.age <= Self.runSeconds && lastPitchHz > 0
             ? 12 * log2(tom.pitchHz / lastPitchHz) : 0
@@ -301,6 +302,7 @@ package struct TomClapTracker {
             now.most = max(now.most, block)
             if now.flams >= Self.leastFlams {
                 if lowBody(spectrum) {
+                    reading.clapLateSeconds = now.age
                     reading.clap = max(
                         reading.clap, min(max((now.most - now.rest) / Self.fullClap, 0), 1))
                 }

@@ -213,14 +213,14 @@ public struct SongMap: Sendable, Equatable, Codable {
         case character, deep, layers, layersFailed, lowPeaks, beatSpans, sounds
     }
 
-    /// `peaks`, in order from 0, as steps of `peakStep` from the last, 16 bits each, a step
-    /// too long for them carried by `peakGap`s.
-    static func encodePeaks(_ peaks: [Double]) -> Data {
+    /// `peaks`, in order from 0, as counts of `unit` seconds from the last, 16 bits each, a
+    /// count too large for them carried by `peakGap`s.
+    static func encodePeaks(_ peaks: [Double], step unit: Double = peakStep) -> Data {
         var codes: [UInt16] = []
         codes.reserveCapacity(peaks.count)
         var last = 0
         for peak in peaks {
-            let at = Int((peak / peakStep).rounded())
+            let at = Int((peak / unit).rounded())
             var step = at - last
             while step >= Int(peakGap) {
                 codes.append(peakGap)
@@ -232,7 +232,7 @@ public struct SongMap: Sendable, Equatable, Codable {
         return codes.withUnsafeBufferPointer { Data(buffer: $0) }
     }
 
-    static func decodePeaks(_ data: Data) -> [Double] {
+    static func decodePeaks(_ data: Data, step unit: Double = peakStep) -> [Double] {
         var peaks: [Double] = []
         var at = 0
         for index in stride(from: 0, to: data.count - 1, by: 2) {
@@ -240,7 +240,7 @@ public struct SongMap: Sendable, Equatable, Codable {
                 UInt16(data[data.startIndex + index])
                 | UInt16(data[data.startIndex + index + 1]) << 8
             at += Int(code)
-            if code != peakGap { peaks.append(Double(at) * peakStep) }
+            if code != peakGap { peaks.append(Double(at) * unit) }
         }
         return peaks
     }

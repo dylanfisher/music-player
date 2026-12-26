@@ -305,7 +305,10 @@ final class SongMapBuilder {
         courses.store(
             in: &deepMap, beat: TrackBeat(grid: found.felt, spans: barred, bars: deepMap.bars),
             durationSeconds: durationSeconds)
-        notes.store(in: &deepMap, durationSeconds: durationSeconds)
+        let bars = LoopFinder.bars(
+            TrackBeat(grid: tempoGrid, spans: barred, bars: deepMap.bars),
+            durationSeconds: durationSeconds)
+        notes.store(in: &deepMap, bars: bars, durationSeconds: durationSeconds)
         deepMap.distortion = distortion.course(durationSeconds: durationSeconds)
         (deepMap.mids, deepMap.highs) = (
             Self.range(of: LiveAnalyzer.groups[1], bandMeans, level: level),

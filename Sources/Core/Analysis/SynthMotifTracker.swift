@@ -9,6 +9,8 @@ public struct SynthFeatures: Sendable, Equatable {
     public var acidResonance: Float
     /// Signed rate of resonant frequency change (-1 to +1; positive = sweeping up).
     package var acidSweepVelocity: Float
+    /// How far the resonance has travelled lately, in octaves a second (`ResonanceTravel`).
+    package var acidTravel: Float
     /// Confidence (0 to 1) that a persistent narrowband synth motif is present.
     public var motifConfidence: Float
     /// Log-scaled frequency (0 to 1 over 150 Hz–5 kHz) of the persistent synth motif.
@@ -19,20 +21,27 @@ public struct SynthFeatures: Sendable, Equatable {
     package var motifChanged: Float
 
     public static let zero = SynthFeatures(
-        acidFrequency: 0, acidResonance: 0, acidSweepVelocity: 0,
+        acidFrequency: 0, acidResonance: 0, acidSweepVelocity: 0, acidTravel: 0,
         motifConfidence: 0, motifFrequency: 0, motifResonance: 0, motifChanged: 0)
 }
 
 /// The acid line as Acid Rise answers it live and the map stores its course (ADR 0465, ADR
 /// 0496), one reading for both, so the course and the live value are on the same scale.
 extension SynthFeatures {
-    /// The resonance over which the line is an acid line, from none to whole.
+    /// The resonance over which there is a line to hear, from none to whole.
     static let acidHeard: ClosedRange<Float> = 0.15...0.4
+    /// The resonance's travel, in octaves a second, over which it is an acid line's, from none to
+    /// whole (ADR 0631).
+    static let acidTravelled: ClosedRange<Float> = 0.1...0.4
     /// How far a whole sweep up or down moves the opening past where the resonance is.
     static let acidSweepShare: Float = 0.5
 
-    /// How far the resonance stands out as an acid line, 0 to 1.
-    package var acidHeardShare: Float { SongCharacter.smooth(acidResonance, Self.acidHeard) }
+    /// How far the line is an acid line, 0 to 1: how far its resonance stands out, by how far it
+    /// travels. A held tone stands out and stays where it is.
+    package var acidHeardShare: Float {
+        SongCharacter.smooth(acidResonance, Self.acidHeard)
+            * SongCharacter.smooth(acidTravel, Self.acidTravelled)
+    }
 
     /// Where the filter is, 0 closed to 1 open, pushed on by its sweep.
     package var acidOpening: Float {
@@ -74,6 +83,8 @@ final class SynthMotifTracker {
     private var acidBins = 1..<1
     private var motifBins = 1..<1
     private var logPower: [Float]
+    /// Nil until the rate is known.
+    private var travel: ResonanceTravel?
 
     /// Smoothing coefficients.
     private var resAttack: Float = 0
@@ -137,11 +148,14 @@ final class SynthMotifTracker {
         motifResAttack = follow(0.06)
         motifResRelease = follow(0.25)
         motifChangeDecay = follow(0.12)
+        travel = ResonanceTravel(
+            rangeHz: Self.acidRangeHz, binHz: binHz, bins: bins, hopSeconds: hopSeconds)
         reset()
     }
 
     func reset() {
         logPower.withUnsafeMutableBufferPointer { $0.update(repeating: -120) }
+        travel?.reset()
         hasAcidFreq = false
         lastAcidFreq = 0
         hasCandidate = false
@@ -165,6 +179,8 @@ final class SynthMotifTracker {
         }
 
         updateAcidSweep()
+        travel?.advance(power: power, fullScalePower: fullScalePower, floorDB: Self.floorDB)
+        features.acidTravel = travel?.octavesASecond ?? 0
         updatePersistentMotif()
     }
 

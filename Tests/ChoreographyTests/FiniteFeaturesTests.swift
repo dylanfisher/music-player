@@ -21,6 +21,7 @@ import Testing
                 \.vocal.open.pitchHz,
                 \.accents.hiHatPulse, \.accents.hiHatRate, \.accents.accentStrength,
                 \.synth.acidFrequency, \.synth.acidResonance, \.synth.acidSweepVelocity,
+                \.synth.acidTravel,
                 \.synth.motifConfidence, \.synth.motifFrequency, \.synth.motifResonance,
                 \.synth.motifChanged, \.melody.key, \.melody.confidence,
                 \.melody.share,
@@ -45,6 +46,7 @@ import Testing
             \.drums.kick, \.drums.snare, \.drums.hat, \.drums.kickConfidence,
             \.drums.snareConfidence, \.drums.hatConfidence, \.drums.snareLateSeconds,
             \.drums.hatLateSeconds, \.drums.tom, \.drums.tomPitchHz, \.drums.tomStep, \.drums.clap,
+            \.drums.tomLateSeconds, \.drums.clapLateSeconds,
             \.echo.gapSeconds, \.echo.feedback, \.echo.confidence, \.echo.heard!.share,
             \.echo.heard!.seconds,
         ]

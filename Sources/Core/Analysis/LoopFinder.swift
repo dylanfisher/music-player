@@ -29,31 +29,44 @@ enum LoopFinder {
         var pitches: [Float]
     }
 
-    /// The loops over the bars of `beat`, on a grid or on spans; nil with no bars.
-    static func loops(
-        _ beat: TrackBeat, _ input: DeepMapInput, frameSeconds: Double, durationSeconds: Double
-    ) -> DeepMap.Loops? {
-        var starts: [Double] = []
-        var ends: [Double] = []
-        var figures: [Figure] = []
+    /// A bar read: where it starts and how long it is, in seconds, and its beats.
+    struct Bar {
+        var start: Double
+        var length: Double
+        var beats: Int
+    }
+
+    /// The whole bars of `beat`, on a grid or on spans, in order.
+    static func bars(_ beat: TrackBeat, durationSeconds: Double) -> [Bar] {
+        var found: [Bar] = []
         for bars in beat.everyBars {
             let length = bars.grid.beatSeconds * Double(bars.beatsPerBar)
             for first in stride(from: bars.firstDownbeat, to: bars.grid.count, by: bars.beatsPerBar)
             {
                 let start = bars.grid.seconds(ofBeat: first)
                 // A span's last bar can reach into the next span's first.
-                guard start >= max(ends.last.map { $0 - length / 2 } ?? 0, 0),
+                guard start >= max(found.last.map { $0.start + $0.length - length / 2 } ?? 0, 0),
                     start + length <= durationSeconds
                 else { continue }
-                starts.append(start)
-                ends.append(start + length)
-                figures.append(
-                    figure(
-                        input, start: start, length: length, beats: bars.beatsPerBar,
-                        frameSeconds: frameSeconds))
+                found.append(Bar(start: start, length: length, beats: bars.beatsPerBar))
             }
         }
-        guard !starts.isEmpty else { return nil }
+        return found
+    }
+
+    /// The loops over the bars of `beat`; nil with no bars.
+    static func loops(
+        _ beat: TrackBeat, _ input: DeepMapInput, frameSeconds: Double, durationSeconds: Double
+    ) -> DeepMap.Loops? {
+        let bars = bars(beat, durationSeconds: durationSeconds)
+        guard !bars.isEmpty else { return nil }
+        let starts = bars.map(\.start)
+        let ends = bars.map { $0.start + $0.length }
+        let figures = bars.map {
+            figure(
+                input, start: $0.start, length: $0.length, beats: $0.beats,
+                frameSeconds: frameSeconds)
+        }
         var alike: [Float] = []
         for bar in starts.indices {
             for lag in DeepMap.Loops.lags {

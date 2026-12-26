@@ -87,6 +87,10 @@ package struct DeepMap: Sendable, Equatable, Codable {
     package var lead: Course?
     /// How strongly each bar repeats the ones before it (`LoopFinder`, ADR 0627); nil without bars.
     package var loops: Loops?
+    /// Each drum hit the pass heard, and each of the loops' bars' bass and melody (ADR 0632); nil
+    /// where no drum was heard, and without bars.
+    var hits: Hits?
+    var figures: Figures?
 
     /// Every course the map has.
     private var courses: [Course] {
@@ -120,7 +124,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         case grain, grainConfidence, moments, loudnessRangeDB, arc, arcConfidence, peakSeconds
         case units, surprise, head, tail
         case drops, acid, hats, kick, snare, tomClap, breaks, mids, highs, reverb
-        case register, bassPitch, sweep, distortion, lead, loops
+        case register, bassPitch, sweep, distortion, lead, loops, hits, figures
     }
 
     init(
@@ -204,6 +208,8 @@ package struct DeepMap: Sendable, Equatable, Codable {
         distortion = try container.decodeIfPresent(Course.self, forKey: .distortion)
         lead = try container.decodeIfPresent(Course.self, forKey: .lead)
         loops = try container.decodeIfPresent(Loops.self, forKey: .loops)
+        hits = try container.decodeIfPresent(Hits.self, forKey: .hits)
+        figures = try container.decodeIfPresent(Figures.self, forKey: .figures)
         let unit: ClosedRange<Float> = 0...1
         guard chordChangesPerBar.isFinite, chordChangesPerBar >= 0,
             [
@@ -212,6 +218,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
             ].allSatisfy(unit.contains),
             reverbSeconds.isFinite, reverbSeconds >= 0, loudnessRangeDB.isFinite,
             loudnessRangeDB >= 0, peakSeconds.isFinite, peakSeconds >= 0,
+            figures.map({ $0.bars.count == loops?.starts.count }) ?? true,
             chroma.count % 12 == 0, units.count == surprise.count,
             zip(units, units.dropFirst()).allSatisfy({ $0 < $1 }),
             refrain.map({ letter in readings.contains { $0.letter == letter } }) ?? true
@@ -234,6 +241,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
             && drops.allSatisfy { $0.seconds <= durationSeconds }
             && courses.allSatisfy { $0.fits(durationSeconds: durationSeconds) }
             && loops?.fits(durationSeconds: durationSeconds) ?? true
+            && hits?.fits(durationSeconds: durationSeconds) ?? true
             && bars.map { $0.firstDownbeat < min($0.beatsPerBar, $0.grid.count) } ?? true
     }
 }

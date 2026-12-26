@@ -67,6 +67,68 @@ func acidFilterSweep(
     return out
 }
 
+/// A line of 16ths at 125 BPM, each a sawtooth whose resonant filter falls from its accent's
+/// height to `closedHz` within the note, as a TB-303's envelope does. `opening` scales both by how
+/// far into the line, 0 to 1, a note is, as a hand on the cutoff does.
+func acidLine(
+    seconds: Double, rate: Double = 48_000, closedHz: Double = 300,
+    opening: (Double) -> Double = { _ in 1 }
+) -> [Float] {
+    let note = 60.0 / 125 / 4
+    let peaks = [1_800.0, 2_600, 1_400, 3_200]
+    let keys = [65.41, 65.41, 77.78, 65.41, 98.0]
+    var line: [Float] = []
+    for index in 0..<Int(seconds / note) {
+        let open = opening(Double(index) * note / seconds)
+        line += acidFilterSweep(
+            noteHz: keys[index % keys.count], startCutoffHz: peaks[index % peaks.count] * open,
+            endCutoffHz: closedHz * open, q: 9, seconds: note, rate: rate)
+    }
+    return line
+}
+
+/// Notes of a struck string, each a new pitch, four a second: partials that ring where they are
+/// and die away.
+func jumpingPiano(seconds: Double, rate: Double = 48_000) -> [Float] {
+    let keys = [60, 67, 72, 64, 79, 55, 76, 69]
+    let note = 0.25
+    return (0..<Int(seconds * rate)).map { index in
+        let time = Double(index) / rate
+        let place = Int(time / note)
+        let hz = 440 * pow(2, Double(keys[place % keys.count] - 69) / 12)
+        let since = time - Double(place) * note
+        return Float(
+            (1...6).reduce(0.0) { sum, partial in
+                sum + sin(2 * .pi * hz * Double(partial) * since) / Double(partial * partial)
+            } * 0.3 * exp(-6 * since) * min(since / 0.004, 1))
+    }
+}
+
+/// A line whose filter glides through each note reads as an acid line; a resonant tone held still,
+/// a struck piano that jumps from note to note and one filter left where it is don't, though each
+/// is as resonant (ADR 0631). Fails if the resonance alone is the reading, or a jump counts as
+/// travel.
+@Test func theAcidLineIsTheResonanceByHowFarItTravels() {
+    /// The mean of the reading and of the resonance from 4 s on.
+    func read(_ samples: [Float]) -> (heard: Float, resonance: Float, travel: Float) {
+        var sums = SIMD4<Float>.zero
+        runSynth(samples, rate: 48_000) { time, synth in
+            guard time >= 4 else { return }
+            sums += SIMD4(synth.acidHeardShare, synth.acidResonance, synth.acidTravel, 1)
+        }
+        return (sums.x / sums.w, sums.y / sums.w, sums.z / sums.w)
+    }
+    let line = read(acidLine(seconds: 12))
+    let still = read(
+        (0..<12 * 48_000).map { Float(0.3 * sin(2 * .pi * 880 * Double($0) / 48_000)) })
+    let piano = read(jumpingPiano(seconds: 12))
+    let parked = read(acidFilterSweep(startCutoffHz: 900, endCutoffHz: 900, q: 9, seconds: 12))
+    #expect(line.heard > 0.5, "\(line)")
+    #expect(still.heard < 0.02 && still.resonance > 0.5, "\(still)")
+    #expect(piano.heard < 0.1 && piano.resonance > 0.5, "\(piano)")
+    #expect(parked.heard < 0.02, "\(parked)")
+}
+
 /// A resonant low-to-high TB-303 filter sweep tracks rising `acidFrequency`, high `acidResonance`,
 /// and positive `acidSweepVelocity`; a high-to-low sweep yields negative `acidSweepVelocity`.
 @Test func resonantFilterSweepTracksFrequencyResonanceAndVelocity() {

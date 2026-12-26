@@ -2,8 +2,9 @@ import Foundation
 
 /// What the map's pass keeps of the melody's and the sweep's trackers for their courses (ADR
 /// 0507): the melody's register, the bass's pitch and how far the filter sweeps, each a mean a
-/// second over the readings that are sure, and where one line leads (`LeadLine`, ADR 0557). A second with too few is absent, since a wrong pitch
-/// is worse than none.
+/// second over the readings that are sure; where one line leads (`LeadLine`, ADR 0557); and the
+/// same sure pitches for the bars' figures (ADR 0632). A second with too few is absent, since a
+/// wrong pitch is worse than none.
 package struct NoteCourses {
     /// The keys the register's 0 and 1 stand for: the five octaves the melody is read over.
     package static let keys = MelodyTracker.lowestKey...(MelodyTracker.lowestKey + 60)
@@ -51,6 +52,7 @@ package struct NoteCourses {
     private var sweep = Sure()
     private var lastBassHz: Float = 0
     private var line = LeadLine()
+    private var figures = FigureFinder()
 
     /// Where `key`, a MIDI number, is on the register's scale, 0 to 1.
     package static func register(ofKey key: Float) -> Float {
@@ -64,6 +66,9 @@ package struct NoteCourses {
         return DeepMath.clamp(log2(max(hz, low) / low) / log2(Float(range.upperBound) / low))
     }
 
+    /// The MIDI key of `hz`, a fraction between two.
+    static func key(ofHz hz: Float) -> Float { 69 + 12 * log2(hz / 440) }
+
     /// Hears one reading of the melody and the sweep, whose window's middle is at `seconds`.
     mutating func add(_ melody: MelodyReading, _ swept: SweepReading, at seconds: Double) {
         register.add(
@@ -74,18 +79,23 @@ package struct NoteCourses {
             swept.bassHz > 0 && lastBassHz > 0
             && abs(log2(swept.bassHz / lastBassHz)) <= Self.steadyOctaves
         lastBassHz = swept.bassHz
+        figures.add(
+            bass: steady ? Self.key(ofHz: swept.bassHz) : nil,
+            melody: melody.confidence >= Self.sureMelody ? melody.key : nil, at: seconds)
         bass.add(Self.bass(ofHz: swept.bassHz), weight: steady ? 1 : 0, at: seconds)
         sweep.add(
             DeepMath.clamp(swept.extentOctaves / Self.fullSweepOctaves),
             weight: swept.confidence >= Self.sureSweep ? swept.confidence : 0, at: seconds)
     }
 
-    /// Stores each reading's course in `deep`, over a track `durationSeconds` long.
-    func store(in deep: inout DeepMap, durationSeconds: Double) {
+    /// Stores each reading's course in `deep`, over a track `durationSeconds` long, and the figure
+    /// of each of `bars`, the ones its loops are read on.
+    func store(in deep: inout DeepMap, bars: [LoopFinder.Bar], durationSeconds: Double) {
         deep.register = register.course(
             least: Self.leastMelody, durationSeconds: durationSeconds)
         deep.bassPitch = bass.course(least: Self.leastBass, durationSeconds: durationSeconds)
         deep.sweep = sweep.course(least: Self.leastSweep, durationSeconds: durationSeconds)
         deep.lead = line.course(durationSeconds: durationSeconds)
+        deep.figures = figures.figures(bars)
     }
 }

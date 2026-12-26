@@ -1,7 +1,7 @@
 /// What the map's pass keeps of the live trackers for the readings' courses (ADR 0496, ADR
 /// 0504): the acid line's openness and the hats' rate as means a second, and each drum hit,
-/// which the beat grid, known only once the pass is over, turns into hits a bar and a break's
-/// density. A hop costs a few sums.
+/// kept in the map as it is (ADR 0632), which the beat grid, known only once the pass is over,
+/// turns into hits a bar and a break's density. A hop costs a few sums.
 struct CourseCollector {
     /// A second of the acid line is heard where the resonance's mean share of heard over it is
     /// at least this.
@@ -63,7 +63,9 @@ struct CourseCollector {
         hats.add(features.accents.hatShare, at: center - AccentTracker.rateWindowSeconds / 2)
         let drums = features.drums
         if hops == 0 { firstSeconds = struck }
-        if max(drums.kick, drums.snare, drums.tom, drums.clap) > 0 { hits.append((hops, drums)) }
+        if max(drums.kick, drums.snare, drums.tom, drums.clap, drums.hat) > 0 {
+            hits.append((hops, drums))
+        }
         hops += 1
     }
 
@@ -84,6 +86,7 @@ struct CourseCollector {
             rates[$0] * AccentFeatures.fullHatRate >= AccentFeatures.layerHatRate
         }
         guard !hits.isEmpty else { return }
+        deep.hits = struckHits(durationSeconds: durationSeconds)
         let beat = track.beatSeconds ?? Self.ungriddedBeat
         let bar =
             track.bars.map { $0.grid.beatSeconds * Double($0.beatsPerBar) }
@@ -102,6 +105,29 @@ struct CourseCollector {
         }
         let densities = density(beat: Float(beat)).means(count)
         deep.breaks = course(densities) { densities[$0] >= Self.leastDensity }
+    }
+
+    /// Every hit the trackers told, placed when it struck.
+    private func struckHits(durationSeconds: Double) -> DeepMap.Hits {
+        var struck: [DeepMap.Hits.Hit] = []
+        for hit in hits {
+            let (told, drums) = (firstSeconds + Double(hit.hop) * hopSeconds, hit.drums)
+            func add(
+                _ drum: DeepMap.Hits.Drum, _ strength: Float, _ confidence: Float, late: Float = 0
+            ) {
+                let seconds = max(told - Double(late), 0)
+                guard strength > 0, seconds <= durationSeconds else { return }
+                struck.append(
+                    DeepMap.Hits.Hit(
+                        seconds: seconds, drum: drum, strength: strength, confidence: confidence))
+            }
+            add(.kick, drums.kick, drums.kickConfidence)
+            add(.snare, drums.snare, drums.snareConfidence, late: drums.snareLateSeconds)
+            add(.tom, drums.tom, DrumReading.heard, late: drums.tomLateSeconds)
+            add(.clap, drums.clap, DrumReading.heard, late: drums.clapLateSeconds)
+            add(.hat, drums.hat, drums.hatConfidence, late: drums.hatLateSeconds)
+        }
+        return DeepMap.Hits(struck)
     }
 
     /// Each second's mean of how many of `times` fall in the bar of `barSeconds` around a

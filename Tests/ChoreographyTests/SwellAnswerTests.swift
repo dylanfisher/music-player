@@ -91,6 +91,7 @@ import Testing
             var rise = AcidRise()
             var synth = SynthFeatures.zero
             synth.acidResonance = 1
+            synth.acidTravel = 1
             synth.acidFrequency = acid
             for _ in 0..<60 { rise.step(synth, lever: 1, dt: Self.dt) }
             rise.apply(to: &direction, swell: answer)
@@ -171,7 +172,9 @@ import Testing
         var scales: [Float] = []
         for index in 0..<(9 * 60) {
             var synth = SynthFeatures.zero
-            if index >= 4 * 60 { (synth.acidResonance, synth.acidFrequency) = (1, 1) }
+            if index >= 4 * 60 {
+                (synth.acidResonance, synth.acidTravel, synth.acidFrequency) = (1, 1, 1)
+            }
             acid.step(synth, lever: 1, dt: Self.dt)
             answer.step(Self.pad(Double(index) / 60), lever: 1, acid: acid.rise, dt: Self.dt)
             var direction = still

@@ -70,7 +70,7 @@ extension AccentFeatures {
 extension SynthFeatures {
     fileprivate var zeroed: Float {
         (SIMD4(acidFrequency, acidResonance, acidSweepVelocity, motifConfidence) * 0).sum()
-            + (SIMD3(motifFrequency, motifResonance, motifChanged) * 0).sum()
+            + (SIMD4(motifFrequency, motifResonance, motifChanged, acidTravel) * 0).sum()
     }
 }
 
@@ -89,7 +89,8 @@ extension DrumReading {
     fileprivate var zeroed: Float {
         (SIMD4(kick, snare, hat, kickConfidence) * 0).sum()
             + (SIMD4(snareConfidence, hatConfidence, snareLateSeconds, hatLateSeconds) * 0).sum()
-            + (SIMD4(tom, tomPitchHz, tomStep, clap) * 0).sum()
+            + (SIMD4(tom, tomPitchHz, tomStep, clap) * 0).sum() + tomLateSeconds * 0
+            + clapLateSeconds * 0
     }
 }
 

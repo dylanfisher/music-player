@@ -16,27 +16,28 @@ struct CourseTests {
         return builder.finish(durationSeconds: Double(samples.count) / rateHz)
     }
 
-    /// 4 s of silence, a resonant line whose filter opens from 250 Hz to 3.4 kHz over 24 s,
-    /// and 4 s of silence.
+    /// 4 s of silence, an acid line whose filter opens over 24 s from a third of its height, and
+    /// 4 s of silence.
     static let risingLine: [Float] = {
         let silence = [Float](repeating: 0, count: Int(4 * rateHz))
         return silence
-            + acidFilterSweep(
-                startCutoffHz: 250, endCutoffHz: 3_400, q: 9, seconds: 24, rate: rateHz)
+            + acidLine(seconds: 24, rate: rateHz, closedHz: 1_000) { 1.0 / 3 + 2.0 / 3 * $0 }
             + silence
     }()
 
-    /// A line that opens over the track gives a course present where it plays (the tracker
-    /// loses this generator's resonance past about 2.5 kHz, at 23 s), rising, its high over its
-    /// low and its peak late; a groove with no resonance gives none. Fails if
-    /// the builder stores no course (`deepMap.acid` left unset).
+    /// A line that opens over the track gives a course present where it plays, once it has been
+    /// heard to travel for a few seconds, rising, its high over its low and its peak late; a
+    /// groove with no resonance gives none. Fails if the builder stores no course
+    /// (`deepMap.acid` left unset).
     @Test func theMapStoresTheAcidLinesCourse() throws {
         let course = try #require(Self.map(Self.risingLine).deep?.acid)
         #expect(course.isPresent(at: 10) && course.isPresent(at: 20))
         #expect(!course.isPresent(at: 1) && !course.isPresent(at: 31))
         #expect(course.value(at: 1) == 0)
         #expect(course.value(at: 20) > course.value(at: 8) + 0.2)
-        #expect(course.high > course.low + 0.2)
+        #expect(
+            course.high > course.low + 0.2,
+            "\((0..<32).map { Int(100 * course.value(at: Double($0))) })")
         #expect(course.low <= course.middle && course.middle <= course.high)
         #expect(course.peakSeconds > 14 && course.peakSeconds < 24)
         var audio = SongAudio(seconds: 24)
@@ -81,7 +82,7 @@ struct CourseTests {
         var audio = SongAudio(seconds: 20)
         audio.groove(bars: 0..<10, bpm: 128, kick: 0.5, hat: 0.1)
         let groove = audio.map
-        #expect(SongMapStore.analysisRevision == 20)
+        #expect(SongMapStore.analysisRevision == 21)
         SongMapStore(
             directory: directory, capacityBytes: SongMapStore.capacityBytes,
             revision: SongMapStore.analysisRevision - 1

@@ -91,6 +91,7 @@ import Testing
                     var features = DirectorTests.hard(seconds)
                     if line {
                         features.synth.acidResonance = 0.6
+                        features.synth.acidTravel = 1
                         features.synth.acidFrequency = 0.9
                     }
                     return features

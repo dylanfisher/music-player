@@ -1,7 +1,8 @@
 # 0496. A reading's course over the track, the acid line's first
 
 - **Date:** 2026-12-21
-- **Status:** accepted
+- **Status:** accepted; what is heard as the line is amended by
+  [0631](0631-an-acid-line-by-how-far-it-travels.md)
 
 ## Context
 

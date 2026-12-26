@@ -110,7 +110,7 @@ import Testing
     @Test func aStretchThatSweepsSizesTheTexture() {
         let swept = CourseScaleTests.course(120) { $0 < 60 ? 0 : $0 < 110 ? 0.05 : 0.3 }
         var synth = SynthFeatures.zero
-        (synth.acidResonance, synth.acidFrequency) = (0.6, 0.8)
+        (synth.acidResonance, synth.acidTravel, synth.acidFrequency) = (0.6, 1, 0.8)
         var sweep = SweepReading.none
         sweep.extentOctaves = 0.9
         func texture(_ course: Course?, at: Double) -> Float {

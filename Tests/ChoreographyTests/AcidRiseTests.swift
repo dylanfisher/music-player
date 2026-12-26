@@ -17,6 +17,7 @@ struct AcidRiseTests {
         var acid = AcidRise()
         var synth = SynthFeatures.zero
         synth.acidResonance = 0.6
+        synth.acidTravel = 1
         synth.acidSweepVelocity = (to - from) / 8 / 0.65
         var rises: [Float] = []
         for index in 0..<(8 * 60) {
@@ -38,6 +39,7 @@ struct AcidRiseTests {
         var acid = AcidRise()
         var synth = SynthFeatures.zero
         synth.acidResonance = resonance
+        synth.acidTravel = 1
         synth.acidFrequency = open
         for _ in 0..<Int(seconds * 60) { acid.step(synth, sweep: sweep, lever: lever, dt: dt) }
         var direction = Direction(base: TuningValues())
@@ -116,6 +118,7 @@ struct AcidRiseTests {
         var acid = AcidRise()
         var synth = SynthFeatures.zero
         synth.acidResonance = 0.6
+        synth.acidTravel = 1
         synth.acidFrequency = 0.8
         let melody = SIMD4<Float>(0.5, -0.3, 0, 0.8)
         var weights: [Float] = []
@@ -147,6 +150,7 @@ struct AcidRiseTests {
             var synth = SynthFeatures.zero
             if index >= 60 {
                 synth.acidResonance = 1
+                synth.acidTravel = 1
                 synth.acidFrequency = index < 3 * 60 ? 1 : 0
             }
             acid.step(synth, sweep: wide, lever: 1, dt: Self.dt)
@@ -182,6 +186,7 @@ struct AcidRiseTests {
         var acid = AcidRise()
         var synth = SynthFeatures.zero
         synth.acidResonance = 0.6
+        synth.acidTravel = 1
         synth.acidFrequency = open
         for index in 0..<Int(seconds * 60) {
             acid.step(
@@ -210,6 +215,7 @@ struct AcidRiseTests {
         var acid = AcidRise()
         var synth = SynthFeatures.zero
         synth.acidResonance = 0.6
+        synth.acidTravel = 1
         synth.acidFrequency = 0.6
         var rises: [Float] = []
         for index in 0..<(100 * 60) {
@@ -228,6 +234,7 @@ struct AcidRiseTests {
         var placed = AcidRise()
         var synth = SynthFeatures.zero
         synth.acidResonance = 0.3
+        synth.acidTravel = 1
         for index in 0..<(4 * 60) {
             synth.acidFrequency = Float(index % 97) / 97
             synth.acidSweepVelocity = Float(index % 13) / 13 - 0.5
@@ -249,6 +256,7 @@ struct AcidRiseTests {
         var acid = AcidRise()
         var synth = SynthFeatures.zero
         synth.acidResonance = 0.6
+        synth.acidTravel = 1
         synth.acidFrequency = 0.5
         var step: Float = 0
         var last: Float?

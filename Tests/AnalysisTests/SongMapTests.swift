@@ -455,6 +455,8 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
     with.deep?.register = nil
     with.deep?.bassPitch = nil
     with.deep?.sweep = nil
+    with.deep?.hits = nil
+    with.deep?.figures = nil
     #expect(without == with)
 }
 
