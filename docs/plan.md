@@ -3124,8 +3124,26 @@ every landing, then leftovers by how much picture they buy, and the landing last
        that pass: skipping the dark 4 by 4 blocks of lit tiles (0.02 to 0.03 ms), losslessly compressed
        copies of the picture (0.03 to 0.04) and 4 bytes a pixel (0.05 to 0.06, and no room for the
        accents). They make the reads cheaper, but most of the reads run beside the pass's arithmetic.
+    Tried and dropped after 36, 2026-12-26, at 4M: threadgroups of 64, 128 or 512 (nothing past the
+    noise); a frame's passes with only the waits their reads and writes need (0.02 to 0.09 ms, give or
+    take 0.06); the picture at 4 bytes a pixel for every pass (0.02 to 0.08 ms). Two runs of one song
+    end with particles in different places, so a change can be held to the bit on one frame alone.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
-    grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
+    grids' small passes.
+    **The long frames in the owner's own sessions** (the frame journal, 2026-12-24 to 26, 4M to 5M
+    particles at 120 Hz, the GPU at 4 to 6 ms a frame):
+    - 91 were the analysis at a track change, a median of 46 ms. None since 4075ed250.
+    - 89 were a song's map or its layers taken in, a median of 33.5 ms: the director wasn't optimized in
+      a debug build. It is since 10082a05d, and a map takes 1 to 5 ms on a bench. The journal has two
+      since, of 6.5 and 8.5 ms.
+    - The rest wait for a drawable, about 28 ms, while the screen keeps one picture up for 2 to 5
+      refreshes. Of 185 with every GPU frame in budget, 60 came within about a second of a start of
+      `sendmidi`, and 2 of 185 moments 7 to 14 s away did. The owner's volume control for the ADI-2 DAC
+      starts it every 30 s while the DAC isn't connected, and at a volume key. Not the player's to fix.
+    - Still unknown: the other 125. Perhaps 19 are the owner changing apps. In the last session 11 of 13
+      waits came within 1.5 s of a compile of a steer kernel, and so did 62% of its time: too few to tell
+      from chance. The system's log times each drawable and each compile exactly, but keeps them for
+      hours only, so it has to be read soon after a session.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;
     the two one-seed soak tests judged over several seeds ("do the average, or whatever you
     think is appoorpoiate"); the first comprehensive pass; 4t; entries 15 and 16; the readings
