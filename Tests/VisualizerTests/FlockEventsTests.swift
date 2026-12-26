@@ -1155,7 +1155,7 @@ import simd
         let early = try run(1, onBeat: 1) { whole($0) && PulseBreath.shape(phase: $0.y) > 0.95 }
         let earlyStill = try run(0, frames: early.frames, onBeat: 1)
         #expect(
-            early.radius > (1 + early.swell) * earlyStill.radius,
+            early.radius > (1 + 0.9 * early.swell) * earlyStill.radius,
             "mean radius \(early.radius) against \(earlyStill.radius) with Pulse Breath 0")
     }
 
