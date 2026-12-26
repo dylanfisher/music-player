@@ -238,3 +238,11 @@ difference is inside the runs' spread. `scripts/perf-lane run fixpass-circling` 
 2M, GPU mean ms at 3456x2234 against the recorded lane: hard 9.50 (8.77), calm 11.15 (10.97),
 burst 9.72 (8.39), takeover 10.42 (9.25), lightning 9.79 (9.66), macro 7.89 (8.06); the hard
 steer pass 3.45 ms. At Swarm Jitter 0 the steer pass skips the noise, circling or not.
+
+## Amendment, 2026-12-26
+
+**The block is a lump** (`lumped`): a ball bent by a long wave and a shorter one, frayed at its edge,
+its bends drawn from the event's own pick, so no later draw moves. The block's targets filled a cube
+along the world's axes, and in One More Time at 50 to 62 s the whole flock stood as a box under a
+drop. **The lattice's 27 spheres stand off their points**, up to 0.4 radii each way and each of a
+size of its own. The sphere, the split and a drop's shapes are as they were.

@@ -4,7 +4,7 @@ import simd
 
 /// A macro-event (ADR 0259): rarely, in an intro or in the bars before the largest planned
 /// drop, the whole flock gathers into one shape and then lets go. It condenses into a tight
-/// sphere or a block and explodes; it condenses into a sphere that divides into daughter
+/// sphere or an uneven lump and explodes; it condenses into a sphere that divides into daughter
 /// spheres and explodes; or it slowly aligns into an even lattice of small dense spheres and
 /// bursts back into the swarm. The shader pulls each particle toward a target from its own
 /// number (`FlockShaders`' `macroTarget`), so nothing is kept per particle.
@@ -28,9 +28,9 @@ package struct MacroEvents {
         package var name: String {
             switch self {
             case .sphere: "condense to a sphere"
-            case .block: "condense to a block"
+            case .block: "condense to a lump"
             case .split: "divide into daughter spheres"
-            case .grid: "align into a lattice"
+            case .grid: "align into small spheres"
             case .shatter: "shatter and slam back"
             case .bands: "pack into bands"
             case .shockwave: "ring with a shockwave"
@@ -325,7 +325,11 @@ package struct MacroEvents {
         length = ends ? dropIn : chosen.totalBeats
         dropLeft = dropIn
         usedInIntro = usedInIntro || !ends
-        frame.daughters = Float(daughters)
+        // A lump's own bends, from the pick, so no draw after it moves.
+        frame.daughters =
+            chosen == .block
+            ? (pick * 97).truncatingRemainder(dividingBy: 1)
+            : Float(daughters)
         frame.radius =
             chosen == .split
             ? Self.daughterRadius : (chosen == .grid ? Self.latticeExtent : Self.sphereRadius)
@@ -335,10 +339,10 @@ package struct MacroEvents {
     /// Starts a drop's compression on its burst: the flock pulled into a tight shape over a
     /// beat, held to two bars and let go with no burst, the drop having had its own, so the
     /// flock springs back out as the pull falls over `letGoSeconds`. It gathers from the pull
-    /// there is, as a sequence still letting go has, into a sphere: the block's even grid read
-    /// as drawn. Or, as `shape` says, a drop's shatter or its bands, with `variant`, 0 to 1,
-    /// drawn per drop for the clumps' count or the bands' tilt; or, `zoom`, a sphere snapped
-    /// shut within a beat and held `zoomBeats`. Returns the note.
+    /// there is, as a sequence still letting go has, into a sphere. Or, as `shape` says, a
+    /// drop's shatter or its bands, with `variant`, 0 to 1, drawn per drop for the clumps' count or
+    /// the bands' tilt; or, `zoom`, a sphere snapped shut within a beat and held `zoomBeats`.
+    /// Returns the note.
     mutating func compress(_ shape: Kind = .sphere, variant: Float = 0, zoom: Bool = false)
         -> String
     {

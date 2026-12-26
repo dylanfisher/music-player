@@ -154,9 +154,23 @@ enum SwarmShaders {
         constant float macroStiffness = 14.0;
         constant float macroDamping = 5.3;
 
+        // Where a place `at` in a ball lies in a lump, for the particle of `number`: the ball bent
+        // by a long wave and a shorter one, each its own way, so the lump is long, uneven and
+        // curved, with no side or corner, and frayed at its edge, a few particles far out.
+        // `drawn`, 0 to 1, is the lump's own, and it changes slowly by the flock's clock.
+        static float3 lumped(float3 at, float number, float drawn, constant FlockUniforms &u) {
+            float3 phase = 6.2831853 * fract(drawn * float3(1.0, 7.0, 13.0))
+                + 0.15 * u.motion.w;
+            float out = fract(number * 2711.3);
+            out *= out * out;
+            at *= 0.85 + 0.6 * out * out;
+            return at + 0.7 * sin(1.6 * at.yzx + phase)
+                + 0.25 * sin(3.7 * at.zxy + 1.7 * phase.zxy);
+        }
+
         // Where a particle of number `number` goes in a macro-event's shape: in a sphere, a
-        // block, one of the daughter spheres a sphere has parted into, or one of a 3 by 3 by 3
-        // lattice of small spheres; for a drop, one of `u.macroAt.x` clumps thrown apart by
+        // lump, one of the daughter spheres a sphere has parted into, or one of 27 small spheres
+        // spread unevenly; for a drop, one of `u.macroAt.x` clumps thrown apart by
         // `u.macro.z` along ways spread over the sphere, each as far as its own number says,
         // or one of `u.macroAt.x` bands stacked through a ball tilted `u.macro.z` about x, or
         // its place in a ball pushed away from a point on its surface, at `u.macroAt.x` turns
@@ -169,7 +183,7 @@ enum SwarmShaders {
             float c = fract(number * 1091.3);
             float radius = u.macro.w;
             uint kind = uint(u.macro.y + 0.5);
-            if (kind == 1u) return radius * (float3(a, b, c) * 2.0 - 1.0) * 0.85;
+            if (kind == 1u) return radius * lumped(inBall(a, b, c), number, u.macroAt.x, u);
             if (kind == 2u) {
                 float count = max(u.macroAt.x, 2.0);
                 uint index = min(uint(fract(number * 53.7) * count), uint(count) - 1u);
@@ -214,7 +228,10 @@ enum SwarmShaders {
                 uint index = min(uint(fract(number * 53.7) * 27.0), 26u);
                 float3 at = float3(float(index % 3u), float((index / 3u) % 3u), float(index / 9u))
                     - 1.0;
-                return at * radius + 0.25 * radius * inBall(a, b, c);
+                // Each off its row, and of a size of its own, so they don't stand as a lattice.
+                float3 off = fract(float(index) * float3(0.8192, 0.6711, 0.5497) + 0.2) - 0.5;
+                float size = 0.16 + 0.18 * fract(float(index) * 0.618034);
+                return radius * (at + 0.8 * off + size * inBall(a, b, c));
             }
             return radius * inBall(a, b, c);
         }

@@ -410,8 +410,15 @@ struct SwarmHarness {
         case .sphere:
             #expect(reach <= radius + 1e-4, "\(reach)")
         case .block:
-            #expect(targets.allSatisfy { $0.max() <= radius && $0.min() >= -radius })
-            #expect(reach > radius, "the corners are past the radius: \(reach)")
+            // No flat side: a box's outer tenths along an axis hold a fifth of it.
+            #expect(reach <= 2.8 * radius, "\(reach)")
+            for axis in 0..<3 {
+                let along = targets.map { $0[axis] }
+                let (low, high) = (along.min()!, along.max()!)
+                let edge = 0.1 * (high - low)
+                let outer = along.filter { $0 < low + edge || $0 > high - edge }.count
+                #expect(outer < count / 10, "\(outer) at the ends of axis \(axis)")
+            }
         case .split:
             // Fully parted, three daughters, each its own cluster away from the center.
             let near = targets.filter { simd_length($0) < 0.1 }.count
@@ -423,19 +430,12 @@ struct SwarmHarness {
             }
             #expect(centers.count >= 2)
         case .grid:
-            // 27 small spheres, their centers out to the extent along each axis.
-            let spacing = radius
-            let held = targets.filter { target in
-                let nearest = Self.rounded(target / spacing) * spacing
-                return simd_length(target - nearest) <= 0.25 * spacing + 1e-4
+            // Small spheres off the lattice's points, most of what is held near none of them.
+            #expect(reach <= 2.8 * radius, "\(reach)")
+            let near = targets.filter { target in
+                simd_length(target - Self.rounded(target / radius) * radius) <= 0.25 * radius
             }.count
-            #expect(held == count, "\(held) of \(count) on a lattice point")
-            let occupied = Set(
-                targets.map { target in
-                    let index = Self.rounded(target / spacing)
-                    return "\(Int(index.x)),\(Int(index.y)),\(Int(index.z))"
-                })
-            #expect(occupied.count == 27, "\(occupied.count) lattice points")
+            #expect(near < count / 2, "\(near) of \(count) on a lattice point")
         case .shatter:
             // Thrown fully apart, three small clumps far from the center and from each other.
             let near = targets.filter { simd_length($0) < 0.3 }.count

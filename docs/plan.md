@@ -659,6 +659,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
      **Built (2026-12-22, ADR 0514), on generated hard music only:** `HardForms`, behind Hard Forms
      (1): a corner of a box and a plane or two stand unseen for some bars, on which particles
      settle, slide to the edges and let go. Left: unjudged on Wormhole 1:29.
+     2026-12-26: a try with bent faces is kept unlanded on `hard-forms-bent`: Wake Me 2:45 stands as
+     straight beams and triangles, which the owner may want or not. A macro-event's block, a cube
+     nobody asked for (One More Time 0:55), is an uneven lump (ADR 0259).
    - **An answer is more than brighter**: entries 4a and 4f to 4h.
 4a. **Acid Rise gets verbs of its own** (the owner, 2026-12-20: "is there more we can be
    doing with parameters like 'acid rise' so that its not just making it brighter/whiter?").

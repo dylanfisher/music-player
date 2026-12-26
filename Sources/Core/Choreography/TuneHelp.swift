@@ -402,8 +402,8 @@ extension Tune {
                 + "particles and bars shake them. 0 leaves the field still."
         case .macroEvents:
             "How likely a rare macro-event is: in an intro or just before the largest drop, the "
-                + "whole flock gathers into a sphere, a block, daughter spheres or a lattice, "
-                + "then bursts back into the swarm. 0 turns them off."
+                + "whole flock gathers into a sphere, an uneven lump, daughter spheres or many "
+                + "small ones, then bursts back into the swarm. 0 turns them off."
         case .swarmJitter:
             "Noise in the flock's steering against its alignment, held at the point where it "
                 + "just flips between order and chaos: a breakdown goes toward chaos and a "
