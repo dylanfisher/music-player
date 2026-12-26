@@ -280,6 +280,11 @@ extension Tune {
                 + "pull and a temper of its own, which answer the music a little differently, trade "
                 + "particles and join again. Likelier on some tracks and looks, and often there is "
                 + "none. 0 leaves none, and Larger world at 0 has none either."
+        case .manyFlocks:
+            "How much of the body may part from it into flocks that live by themselves, large and "
+                + "small, each as tight, as fast and as turning as what its particles hand on. They "
+                + "leave the form, meet, join and come back, none of it on some tracks and looks and "
+                + "most of it on others. 0 keeps one body."
         case .backgroundPart:
             "How far the particles outside the body follow a part of the music that the body shows "
                 + "least, such as the hats, a clap, a synth's line, a voice or a pad, for bars at a "

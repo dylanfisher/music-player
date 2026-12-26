@@ -530,6 +530,7 @@ extension FlockRenderer {
         SpokenBodyShaders.encode(&uniforms, direction?.spoken, seenBy: pose)
         Self.encodeStrands(&uniforms, direction)
         encodeWorldLane(&uniforms)
+        encodeTemperLane(&uniforms)
         BodyGrowthShaders.encode(
             &uniforms, shownBody.place.over(shownBody.free).widened(by: canvas, look.shape),
             up: pose.camera.up)

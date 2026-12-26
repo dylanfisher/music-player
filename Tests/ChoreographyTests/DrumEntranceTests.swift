@@ -202,6 +202,7 @@ import Testing
         base[.drawnWiring] = 0
         // Nor colors the particles hand on (ADR 0588).
         base[.inheritedColor] = 0
+        base[.manyFlocks] = 0
         // Nor a hard kick's dark (ADR 0607).
         base[.lightDrain] = 0
         // Nor the camera's small cuts on a run of hits (ADR 0633).

@@ -159,6 +159,8 @@ import simd
     /// the 40 ms after it starts, over their speed 130 ms after, the mean of sixteen kicks.
     static func punch(inParts: Bool, strikes: Bool = true) throws -> Float {
         let made = try flock(inParts: inParts)
+        // The body's kick: the flocks that live by themselves have a step of their own (ADR 0629).
+        made.tuning[.manyFlocks] = 0
         made.halfSteer.strikes = strikes
         var (kicks, frame, since) = ([Float](), 0, Int.max / 2)
         var peak: Float = 0

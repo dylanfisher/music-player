@@ -263,9 +263,10 @@ import Testing
         try run {
             let numbers = Array(UInt32(0)..<UInt32(count))
             try copy(shared(numbers), sort.identities, on: $0)
-            // Each particle's flash is its number, and its pigment twice that.
-            try copy(shared(numbers), marks[0], on: $0)
-            try copy(shared(numbers.map { $0 * 2 }), marks[1], on: $0)
+            // Each particle's flash is its number, its pigment twice that and its temper three times.
+            for (mark, times) in zip(marks, UInt32(1)...) {
+                try copy(shared(numbers.map { $0 * times }), mark, on: $0)
+            }
             made = sort.encodeSort(
                 (try shared(first), try shared(first), try shared(first), try shared(lights)),
                 drawn: drawn, previous: true, on: $0)
@@ -304,8 +305,8 @@ import Testing
                 try read(try #require(sort.marks[$0]), as: UInt32.self).map(Int.init)
             }
         }
-        #expect(try marked() == [after, after.map { $0 * 2 }])
+        #expect(try marked() == (1...marks.count).map { times in after.map { $0 * times } })
         try run { _ = sort.encodeRestore(particles, on: $0) }
-        #expect(try marked() == [Array(0..<count), (0..<count).map { $0 * 2 }])
+        #expect(try marked() == (1...marks.count).map { times in (0..<count).map { $0 * times } })
     }
 }

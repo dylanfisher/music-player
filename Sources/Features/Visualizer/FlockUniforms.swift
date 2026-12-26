@@ -146,7 +146,7 @@ struct FlockUniforms {
     /// x: the seconds a cell rests after a front, y: 1 when the waves' and slime's grids
     /// start clear, z: what a cell adds to the slime a second, w: 1 when the species' forces
     /// are in the grid.
-    var waveGrid = SIMD4<Float>.zero
+    var waveGrid = SIMD4<Float>.zero  // w: 1 while flocks may live by themselves (ADR 0629)
     /// The dense cells: x how hard one swims off, y how far it branches, z how hard it
     /// bursts, w the density it escapes at, in the settling density.
     var cells = SIMD4<Float>.zero

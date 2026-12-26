@@ -41,9 +41,10 @@ enum PackedFlock {
     }
 
     /// Whether a step of `u` runs over the list: any swim, the flock steps in parts, or some are out
-    /// in the larger world (ADR 0573), whom only the list leaves out of the steer.
+    /// in the larger world (ADR 0573) or in flocks that live by themselves (ADR 0629), whom only the
+    /// list leaves out of the steer.
     static func runs(_ u: FlockUniforms) -> Bool {
-        u.swim.x > 0 || u.dense.w > 0 || FlockRenderer.hasWorld(u)
+        u.swim.x > 0 || u.dense.w > 0 || FlockRenderer.hasWorld(u) || TemperField.runs(u)
     }
 
     static let source = """
@@ -126,18 +127,27 @@ enum PackedFlock {
             return float(id / \(HalfSteer.block)u % 2u) + 1.0 == behind.y ? behind.x : 0.0;
         }
 
+        """
+        + pack(tempers: false) + TemperShaders.membership + pack(tempers: true)
+
+    /// The list's kernel, or with those of a temper of their own (ADR 0629) in a list apart, in
+    /// `packTempers`: without it no kernel reads the tempers.
+    private static func pack(tempers: Bool) -> String {
+        """
         // Each SIMD group takes its swimmers' and its body's places in the list at once.
-        kernel void packFlock(device atomic_uint *counts [[buffer(\(index))]],
+        kernel void \(tempers ? "packTempers" : "packFlock")(device atomic_uint *counts [[buffer(\(index))]],
                               constant FlockUniforms &u [[buffer(2)]],
                               const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                               const device float4 *positions [[buffer(0)]],
                               const device float4 *velocities [[buffer(1)]],
                               const device half4 *lights [[buffer(5)]],
+                              \(tempers ? TemperShaders.packArguments : "")
                               uint id [[thread_position_in_grid]]) {
             id = turnsAt(id, u);
             device uint *list = reinterpret_cast<device uint *>(counts) + \(header);
             uint drawn = uint(u.grid.w);
             bool held = id < drawn;
+            \(tempers ? TemperShaders.packs : "")
             // One out in the larger world steps in a kernel of its own (ADR 0573).
             bool out = held && u.world.x > 0.0
                 && worldTakes(identities[id], positions, velocities, lights, id, u);
@@ -161,6 +171,7 @@ enum PackedFlock {
         }
 
         """
+    }
 }
 
 extension FlockRenderer {
@@ -171,6 +182,7 @@ extension FlockRenderer {
         encodeStrike(encoder, steering)
         encodePacked(encoder, steering)
         encodeWorld(encoder, steering)
+        encodeTempered(encoder, steering)
         encodeLocalTime(encoder, steering)
         let held = steerKernel?(pipelines, steering).map { ($0, false) }
         let (kernel, isPacked) = held ?? pipelines.leanSteer(for: steering)
@@ -185,7 +197,11 @@ extension FlockRenderer {
         carried.stepped(steering, waits: !carried.isOff && steering.dense.w > 0)
         encoder.setBuffer(packed, offset: 0, index: PackedFlock.index)
         guard PackedFlock.runs(steering) else { return }
-        encodeList(encoder, steering)
+        if TemperField.runs(steering) {
+            encodeTemperList(encoder, steering)
+        } else {
+            encodeList(encoder, steering)
+        }
         if steering.dense.w > 0, carried.isOff { encodeCarry(encoder) }
     }
     /// Lists the part of the flock the step of `u`, bound, takes.

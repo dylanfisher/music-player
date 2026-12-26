@@ -75,7 +75,7 @@ package struct Director {
     var hueLead = HueLead()
     var schemePlace = ColorSchemePlace(), schemeWalk = SchemeWalk(), largerWorld = LargerWorld()
     var quick: Float = 0, speedFall = SpeedFall(), pigments = Pigments(), farView = FarView()
-    var loudLight = LoudLight(), leadChannels = LeadChannels()
+    var loudLight = LoudLight(), leadChannels = LeadChannels(), tempers = Tempers()
     /// The track's cast (99u2), nil before a track starts.
     package internal(set) var cast: TrackCast?
     /// The track's seconds when the sound last drew the cast again.

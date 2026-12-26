@@ -237,6 +237,7 @@ extension Director {
         stepLocalTime(&direction, features, at: position, base, dt)
         stepBrutalKick(&direction, base, dt)
         stepSmallFlocks(&direction, features, at: position, base, dt)
+        stepTempers(&direction, at: position, base, dt)
         stepBackgroundPart(&direction, features, at: position, base, dt)
         stepFarView(&direction, at: position, base, dt)
         stepLoudLight(&direction, live, at: position, base, dt)

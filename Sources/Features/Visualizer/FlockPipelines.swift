@@ -578,8 +578,10 @@ final class FlockPipelines: @unchecked Sendable {
         }
         // Over the list with all its code, rather than over the whole flock.
         if isPacked, let packed = leanSteers.pipeline(kernel, .packed) { return (packed, true) }
-        // The whole flock's kernel would step what is out in the larger world a second time.
-        if FlockRenderer.hasWorld(u), let plain = plainPacked { return (plain, true) }
+        // The whole flock's kernel would step what has a step of its own a second time.
+        if FlockRenderer.hasWorld(u) || TemperField.runs(u), let plain = plainPacked {
+            return (plain, true)
+        }
         return (whole, false)
     }
 

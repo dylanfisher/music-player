@@ -292,9 +292,9 @@ import Testing
         // whose course these maps lack, Slam's (ADR 0562) and Collision's
         // and Snap's (ADR 0566), Larger World's (ADR 0573), Heavy Flyby's (ADR 0577),
         // Drawn Wiring's (ADR 0587), Speed Trails' and Spreading Freeze's (ADR 0589),
-        // Inherited Color's (ADR 0588), Flocks of Their Own's (ADR 0603) and Spoken
-        // Word's (ADR 0598), which this music has none of.
-        #expect(moved.count == 92 + ParameterOrchestrator.specs.count)
+        // Inherited Color's (ADR 0588), Flocks of Their Own's (ADR 0603), Many Flocks'
+        // (ADR 0629) and Spoken Word's (ADR 0598), which this music has none of.
+        #expect(moved.count == 93 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range

@@ -22,6 +22,7 @@ enum FlockOptionalKernel: String, CaseIterable {
     case noteLocalTime, localTimeParticles, trailSpeeds, spreadFreeze
     case pigmentVote, pigmentCells, pigmentTurn, pigmentParticles
     case drainField, drainParticles
+    case temperVote, temperCells, temperTurn, packTempers, temperParticles
 
     /// The levers held at 0 without the kernel. None for a crash's shell, whose release throws the
     /// whole body, for a composition's growth, whose body keeps the bound's outline, and for the
@@ -43,6 +44,7 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .worldSettle, .worldParticles: [.largerWorld]
         case .settleFlocks, .leadFlocks, .flockedParticles, .fuzzParticles: [.smallFlocks]
         case .drainField, .drainParticles: [.lightDrain]
+        case .temperVote, .temperCells, .temperTurn, .packTempers, .temperParticles: [.manyFlocks]
         case .splitParticles: [.cellSplit]
         case .holdLevel: [.selfHeld, .cellSplit]
         case .cannonParticles: [.cannon]

@@ -103,6 +103,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         fileprivate(set) var ahead = Set()
         fileprivate(set) var rest = Set()
         fileprivate(set) var sudden = Set()
+        /// The light on the flocks that live by themselves (ADR 0629).
+        var tempered = Set()
     }
 
     struct Set {
@@ -396,7 +398,7 @@ extension ReleaseShell {
     /// pass's: one more there is past what the compiler type-checks in time.
     static let withAfterSteer =
         source + LightDrainField.source + BackgroundAnswerShaders.source + LargerWorldGrid.source
-        + HitStrike.source + FuzzHome.source
+        + HitStrike.source + (FuzzHome.source + TemperShaders.source)
         + AfterSteer.source
 }
 
@@ -414,8 +416,10 @@ extension FlockRenderer {
     /// reads the density alone, and steps by `whole`, the whole step's uniforms, where `steering`
     /// is a half's.
     func encodeAfterSteer(
-        _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, whole: FlockUniforms
+        _ encoder: MTLComputeCommandEncoder, _ stepped: FlockUniforms, whole: FlockUniforms
     ) {
+        let steering = TemperField.listed(stepped)
+        if steering.dense.w != stepped.dense.w { Self.bind(steering, encoder) }
         encodeFuzz(encoder, steering)
         swarmGrid.flash.drain.encode(
             encoder, self, atlas: atlas, steering: steering, whole: whole,
@@ -447,6 +451,7 @@ extension FlockRenderer {
                 toEye: pose?.camera.back ?? SIMD3(0, 0, 1)
             ) { dispatchOverAtlas($0) }
         }
+        let every = passes
         // Where a strike gave some of a hit since the last turn, the hits' passes take the rest.
         if steering.swimMusic.z > 0, !passes.isDisjoint(with: .sudden) {
             let world = passes.intersection(.world)
@@ -462,6 +467,7 @@ extension FlockRenderer {
             rest.isSubset(of: .world) ? [] : rest.union(passes.intersection(.world)), encoder,
             steering, \.rest)
         encodeSpeedTrails(encoder, steering)
+        encodeTempers(encoder, steering, whole: whole, passes: every)
     }
 
     /// The hits among the passes over the part of the flock listed, for the seconds of `u` its
@@ -528,7 +534,7 @@ extension FlockRenderer {
         return passes
     }
 
-    private func encodePasses(
+    func encodePasses(
         _ passes: AfterSteer, _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms,
         _ place: WritableKeyPath<AfterSteer.Pick, AfterSteer.Set>
     ) {

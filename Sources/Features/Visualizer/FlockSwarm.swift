@@ -33,6 +33,8 @@ final class SwarmGrid {
     let flash: FlashField
     /// The colors the particles hand on (ADR 0588).
     let pigments: PigmentField
+    /// The tempers they hand on, and the flocks those part from the body (ADR 0629).
+    let tempers: TemperField
     /// Where a chain's dense pockets are (ADR 0540).
     let pockets: DensePockets
 
@@ -48,6 +50,7 @@ final class SwarmGrid {
         hold = SelfHeldField(device: device, kernel: pipelines[.holdLevel])
         flash = try FlashField(device: device, pipelines: pipelines)
         pigments = PigmentField(device: device, pipelines: pipelines)
+        tempers = TemperField(device: device)
         pockets = try DensePockets(device: device, pipelines: pipelines)
     }
 

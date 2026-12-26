@@ -188,7 +188,7 @@ extension TuningValues {
                 ", coolHue: \(Colorist.coolHue), warmHue: \(Colorist.warmHue),", with: ","
             )
             .replacing(", scheme: nil, schemeShare: 0.0,", with: ",")
-            .replacing(", pigments: no pigments,", with: ",")
+            .replacing(", pigments: no pigments, tempers: no tempers,", with: ",")
             .replacing(", bassNotes: no bass notes,", with: ",")
             .replacing(", catching: no catch, resting: no rest,", with: ",")
             .replacing(", lineStrands: no line, leadPart: no lead,", with: ",")
@@ -278,6 +278,8 @@ extension TuningValues {
         base[.drawnWiring] = 0
         // Nor colors the particles hand on (ADR 0588).
         base[.inheritedColor] = 0
+        // Nor flocks that part from the body (ADR 0629).
+        base[.manyFlocks] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0

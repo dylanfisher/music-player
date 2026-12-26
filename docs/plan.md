@@ -3298,7 +3298,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
       narrower than the flock it crosses. C and D wait for that.
 28. **Many flocks, not one** (the owner, 2026-12-26: "more interesting and emergent and varied sub-flocks,
     secondary, tertiarty and more (no limit, just emergent) flocks that behave similar to the main
-    flock. but rather than just a single focused flock there are many"). Not built.
+    flock. but rather than just a single focused flock there are many"). A and B are built, 2026-12-26
+    (ADR 0629, lever Many Flocks); C and D are not.
+    - **How A and B came out.** At 1 there are up to 19 separate bodies of 0.3 to 33% of the flock beside the
+      one at 0, and by the counts they part and join. On calm music the largest stays inside the body, and
+      threads show more than flocks. A look whose body swims has hardly any, since swimmers are left out.
+      Not yet seen by the owner, nor timed on `mbp2021`.
     - **What there is.** Flocks of their own (ADR 0603) live outside the body only, hold at most 14% of the
       particles (`LargerWorld.most` and `SmallFlocks.mostExtra`), and are 24 at most. A particle in one is
       drawn to a place in a wisp, so it doesn't flock as the main one does. Populations (ADR 0457) are

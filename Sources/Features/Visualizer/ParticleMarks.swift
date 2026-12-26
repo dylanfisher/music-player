@@ -1,11 +1,11 @@
 import Metal
 
-/// What each particle keeps that is no part of its motion: the flash it has caught (`FlashField`)
-/// and its pigment (`PigmentField`), 4 bytes each, laid out as the particles lie. The sort moves
+/// What each particle keeps that is no part of its motion: the flash it has caught (`FlashField`),
+/// its pigment (`PigmentField`) and its temper (`TemperField`), 4 bytes each, laid out as the particles lie. The sort moves
 /// them with the particles (ADR 0622): by identity, each particle's was a read far from the last
 /// one's on every step.
 final class ParticleMarks {
-    enum Kind: CaseIterable { case flash, pigment }
+    enum Kind: CaseIterable { case flash, pigment, temper }
 
     /// The buffer indices the sort's kernels take a mark and its spare at, and the particles moved
     /// and the most the buffers hold.
@@ -13,7 +13,7 @@ final class ParticleMarks {
 
     private let device: MTLDevice
     private let capacity: Int
-    /// Each made when it is first asked for, zero: no flash and no pigment.
+    /// Each made when it is first asked for, zero: no flash, no pigment and the body's temper.
     private var held: [Kind: MTLBuffer] = [:]
     /// What a sort moves a mark into.
     private var spare: MTLBuffer?

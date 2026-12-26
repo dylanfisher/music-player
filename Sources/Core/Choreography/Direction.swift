@@ -108,6 +108,8 @@ package struct Direction: Equatable {
     package var schemeShare: Float = 0
     /// How the particles hand its colors on (ADR 0588).
     package var pigments = Pigments.Frame.none
+    /// The tempers they hand on, and how much of the flock may leave the body by them (ADR 0629).
+    package var tempers = Tempers.Frame()
     /// A piano's struck notes as glints (ADR 0253): four of x and y, -1 to 1 across and up
     /// the frame, and light, 0 for none, then 0.
     package var glints = SIMD16<Float>.zero
@@ -461,6 +463,7 @@ package struct Direction: Equatable {
         case .escapeStrands: escapeStrands.weight
         case .largerWorld: largerWorld.weight * largerWorld.share
         case .smallFlocks: largerWorld.flocks.open * largerWorld.flocks.weight
+        case .manyFlocks: tempers.most * tempers.weight
         case .edgePatches: edgePatches
         case .tracerShowings: tracerShowing.share
         case .snareBarrage: snareBarrage.share

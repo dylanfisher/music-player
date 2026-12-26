@@ -40,6 +40,8 @@ import Testing
         (base[.swellStir], base[.wobbleRock]) = (0, 0)
         // And what hits leave in the shape (ADR 0551).
         base[.shapeMemory] = 0
+        // And how near they bring the next new temper (ADR 0629).
+        base[.manyFlocks] = 0
         let fps = 20.0
         var director = DirectorPhraseTests.director(map, at: 4, base: base)
         return (1...Int(15 * fps)).map { index in

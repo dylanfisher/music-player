@@ -85,6 +85,7 @@ import Testing
         base[.drawnWiring] = 0
         // Nor colors the particles hand on (ADR 0588).
         base[.inheritedColor] = 0
+        base[.manyFlocks] = 0
         // Nor a mass that passes by (ADR 0577).
         base[.flyby] = 0
         var director = Director()
