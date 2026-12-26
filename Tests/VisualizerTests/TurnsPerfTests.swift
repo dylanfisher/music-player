@@ -45,6 +45,7 @@ struct TurnsPerfTests {
         case "whole": way.renderer.halfSteer.isOff = true
         case "overlap": way.order = nil
         case "heavy": way.extra = 8
+        case "lines": way.renderer.lineTurns.isOff = true
         case "columns": way.renderer.lineTiles?.longStreak = .infinity
         case let name where name.hasPrefix("sort"):
             way.renderer.sortSteps = try #require(Int(name.dropFirst(4)))

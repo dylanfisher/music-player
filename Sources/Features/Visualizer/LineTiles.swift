@@ -95,11 +95,35 @@ final class LineTiles {
     /// Where each tile's list starts, by the last frame's counts, and where in the next frame.
     private var starts: MTLBuffer?
     private var next: MTLBuffer?
-    /// Whether each tile of the slow trails holds nothing, so the raster and
-    /// the last pass skip it (ADR 0530); for the particles whether the tile holds nothing, and
-    /// nothing around it (`darkTile`). 0, not known to be bare, until the raster has seen the
-    /// tile, so trails cleared or made anew, all 0, leave it right.
-    private(set) var bare: MTLBuffer?
+    /// What the raster leaves of the lines a frame drew: every one, or a half (`LineTurns`).
+    struct Drawn {
+        /// Whether each tile of the slow trails holds nothing, so the raster and the last pass
+        /// skip it (ADR 0530); for the particles whether the tile holds nothing,
+        /// and nothing around it (`darkTile`). 0, not known to be bare, until the raster has seen
+        /// the tile, so trails cleared or made anew, all 0, leave it right.
+        fileprivate(set) var bare: MTLBuffer
+        /// The particles' lines, for the last pass; nil for the trails.
+        fileprivate(set) var scene: MTLTexture?
+        /// The particles' figures a block of `LookAround.side` pixels a side, and around each,
+        /// for the last pass (`LookAround`); nil for the trails.
+        fileprivate var blocks: MTLTexture?
+        fileprivate(set) var around: MTLTexture?
+        /// The step a half was drawn in (`LineTurns.steps`), -1 for the whole flock, and whether
+        /// `bare` has been zeroed.
+        fileprivate var step = -1
+        fileprivate var isCleared = false
+    }
+    /// The whole flock's lines or its first half's, and its second's, made when first drawn.
+    private var halves: [Drawn] = []
+    /// Which of `halves` the last frame drew, and whether the last pass adds the other.
+    private var current = 0
+    private(set) var isHalf = false
+    private var drawn: Drawn? { halves.indices.contains(current) ? halves[current] : nil }
+    var bare: MTLBuffer? { drawn?.bare }
+    var scene: MTLTexture? { drawn?.scene }
+    var around: MTLTexture? { drawn?.around }
+    /// The other half as the frame before drew it, which the last pass adds; nil for none.
+    var held: Drawn? { isHalf ? halves[1 - current] : nil }
     /// The lists made at a size of their own, and which of them `starts` gives room in: none of a
     /// new one's, which may be shorter.
     private var lists = 0
@@ -113,12 +137,6 @@ final class LineTiles {
     /// skip to.
     var skipsBare = true
     private var size = (width: 0, height: 0)
-    /// The particles' lines, for the last pass; nil for the trails.
-    private(set) var scene: MTLTexture?
-    /// The particles' figures a block of `LookAround.side` pixels a side, and around each, for
-    /// the last pass (`LookAround`); nil for the trails.
-    private var blocks: MTLTexture?
-    private(set) var around: MTLTexture?
 
     /// The compute pipelines for one `Kind`, the last the particles' alone, cached per device
     /// in `FlockPipelines`. Metal compute pipeline states are immutable once created.
@@ -285,6 +303,7 @@ final class LineTiles {
             return true
         }
         guard !failsToGrow,
+            // Its failure is noted below, and the lines are drawn as lines.
             let grown = try? Self.list(device, entries: wanted)
         else {
             if problem == nil {
@@ -310,7 +329,9 @@ final class LineTiles {
     /// it, named "bin", "scan", "again" and "raster", with "redo" for the packed tiles once more and
     /// "full" for those too full to be packed, and for the particles "around" (`LookAround`).
     /// With `accented`, the particles' bin and raster carry the HDR accents into the scene's alpha. `turn` says which of the trails' tiles the frame takes (`TrailTurns`), 0
-    /// for all: the first lists the lines of both turns, and the second adds them up. And `carry` what the particles' lines move on their way. False when the GPU couldn't
+    /// for all: the first lists the lines of both turns, and the second adds them up. `half` which
+    /// of the particles' lines and in which `step` (`LineTurns`), and `carry` what they move on their
+    /// way. False when the GPU couldn't
     /// make what it needs.
     func encode(
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
@@ -318,7 +339,7 @@ final class LineTiles {
             positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
         ), slots: MTLBuffer, identities: MTLBuffer, count: Int, width: Int, height: Int,
         range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, turn: UInt32 = 0,
-        accented: Accented? = nil, carry: Carry? = nil,
+        accented: Accented? = nil, carry: Carry? = nil, half: UInt32 = 0, step: Int = 0,
         stages: Stage? = nil
     ) -> Bool {
         // `trailRaster` reads and writes every pixel of every tile: a shorter buffer is
@@ -328,9 +349,11 @@ final class LineTiles {
             precondition(
                 trails.length >= wanted, "trails of \(trails.length) bytes, \(wanted) wanted")
         }
-        guard prepare(width: width, height: height), let counts, var starts, let next else {
-            return false
-        }
+        guard prepare(width: width, height: height, half: half), let counts, var starts, let next,
+            let drawn
+        else { return false }
+        let (bare, scene, blocks, around) = (drawn.bare, drawn.scene, drawn.blocks, drawn.around)
+        halves[current].step = half == 0 ? -1 : step
         // The second turn's tiles have the last frame's list, unless another display's took its
         // place. A frame whose lines overflowed the list drew a share of each tile's, evenly; the
         // list is grown to hold the next.
@@ -344,7 +367,7 @@ final class LineTiles {
         var capacity = UInt32(self.capacity)
         var spillRoom = UInt32(self.spillRoom)
         var lineCount = UInt32(count)
-        var (range, turn) = (range, turn)
+        var (range, turn, half) = (range, turn, half)
         // The trails' raster starts the count of each tile it takes over.
         let keepsCounts = kind == .trails && !leavesCounts && listed == lists
         holdsTurn = turn == 1
@@ -383,20 +406,21 @@ final class LineTiles {
             encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
             encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
             encoder.setBytes(&longStreak, length: 4, index: Self.longStreakIndex)
+            encoder.setBytes(&half, length: 4, index: LineTurns.index)
             encoder.setTexture(scene, index: 0)
             encoder.setTexture(blocks, index: 1)
             encoder.setTexture(around, index: 2)
         }
         func zeroCounts(_ commands: MTLCommandBuffer) -> Bool {
-            if keepsCounts && skipsBare { return true }
+            let clears = listed != lists || !skipsBare || !drawn.isCleared
+            if keepsCounts && !clears { return true }
             guard let blit = commands.makeBlitCommandEncoder() else { return false }
             if !keepsCounts {
                 blit.fill(buffer: counts, range: 0..<counts.length, value: 0)
             }
             if listed != lists { blit.fill(buffer: starts, range: 0..<starts.length, value: 0) }
-            if listed != lists || !skipsBare, let bare {
-                blit.fill(buffer: bare, range: 0..<bare.length, value: 0)
-            }
+            if clears { blit.fill(buffer: bare, range: 0..<bare.length, value: 0) }
+            halves[current].isCleared = true
             listed = lists
             blit.endEncoding()
             return true
@@ -461,7 +485,7 @@ final class LineTiles {
                 return
             }
             if kernel.name == "around" {
-                let blocks = side / LookAround.side
+                let blocks = side / LookAround.step(height: height)
                 encoder.dispatchThreadgroups(
                     kernel.groups,
                     threadsPerThreadgroup: MTLSize(width: blocks, height: blocks, depth: 1))
@@ -511,10 +535,9 @@ final class LineTiles {
         fileprivate var counts: MTLBuffer?
         fileprivate var starts: MTLBuffer?
         fileprivate var next: MTLBuffer?
-        fileprivate var scene: MTLTexture?
-        fileprivate var blocks: MTLTexture?
-        fileprivate var around: MTLTexture?
-        fileprivate var bare: MTLBuffer?
+        fileprivate var halves: [Drawn] = []
+        fileprivate var current = 0
+        fileprivate var isHalf = false
         fileprivate var listed = -1
         fileprivate var leavesCounts = true
         fileprivate var total: MTLBuffer?
@@ -529,10 +552,9 @@ final class LineTiles {
         swap(&counts, &sized.counts)
         swap(&starts, &sized.starts)
         swap(&next, &sized.next)
-        swap(&scene, &sized.scene)
-        swap(&blocks, &sized.blocks)
-        swap(&around, &sized.around)
-        swap(&bare, &sized.bare)
+        swap(&halves, &sized.halves)
+        swap(&current, &sized.current)
+        swap(&isHalf, &sized.isHalf)
         swap(&listed, &sized.listed)
         swap(&leavesCounts, &sized.leavesCounts)
         holdsTurn = false
@@ -543,33 +565,55 @@ final class LineTiles {
         ((width + tileSide - 1) / tileSide) * ((height + tileSide - 1) / tileSide)
     }
 
-    /// The tiles' counts for a `width` by `height` scene, and the particles' lines' scene,
+    /// Whether the half that isn't `half` was drawn in the step before `step`, at this size.
+    func holdsOther(than half: UInt32, step: Int, width: Int, height: Int) -> Bool {
+        let other = half == 1 ? 1 : 0
+        return size == (width, height) && halves.count == 2 && halves[other].step == step - 1
+    }
+
+    /// The tiles' counts for a `width` by `height` scene, and what the raster leaves of `half`,
     /// made again only when the size changes; false when the GPU couldn't make them.
-    private func prepare(width: Int, height: Int) -> Bool {
-        if size == (width, height) { return true }
-        (holdsTurn, leavesCounts) = (false, true)
-        let tiles = Self.tiles(width: width, height: height)
-        counts = device.makeBuffer(length: (tiles + 2) * 4, options: .storageModePrivate)
-        starts = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
-        next = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
-        bare = device.makeBuffer(length: tiles * 4, options: .storageModePrivate)
-        listed = -1
-        if kind == .particles {
-            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: FlockRenderer.pixelFormat, width: width, height: height,
-                mipmapped: false)
-            descriptor.storageMode = .private
-            descriptor.usage = [.shaderWrite, .shaderRead]
-            scene = device.makeTexture(descriptor: descriptor)
-            descriptor.pixelFormat = .rg16Float
-            descriptor.width = (width + LookAround.side - 1) / LookAround.side
-            descriptor.height = (height + LookAround.side - 1) / LookAround.side
-            blocks = device.makeTexture(descriptor: descriptor)
-            around = device.makeTexture(descriptor: descriptor)
-            guard scene != nil, blocks != nil, around != nil else { return false }
+    private func prepare(width: Int, height: Int, half: UInt32) -> Bool {
+        if size != (width, height) {
+            let tiles = Self.tiles(width: width, height: height)
+            counts = device.makeBuffer(length: (tiles + 2) * 4, options: .storageModePrivate)
+            starts = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
+            next = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
+            (halves, current, isHalf) = ([], 0, false)
+            (holdsTurn, leavesCounts) = (false, true)
+            listed = -1
+            guard counts != nil, starts != nil, next != nil else { return false }
+            size = (width, height)
         }
-        guard counts != nil, starts != nil, next != nil, bare != nil else { return false }
-        size = (width, height)
+        while halves.count < (half == 0 ? 1 : 2) {
+            guard let made = makeDrawn(width: width, height: height) else {
+                size = (0, 0)
+                return false
+            }
+            halves.append(made)
+        }
+        (current, isHalf) = (half == 2 ? 1 : 0, half != 0)
         return true
+    }
+
+    private func makeDrawn(width: Int, height: Int) -> Drawn? {
+        let tiles = Self.tiles(width: width, height: height)
+        guard let bare = device.makeBuffer(length: tiles * 4, options: .storageModePrivate)
+        else { return nil }
+        var made = Drawn(bare: bare)
+        guard kind == .particles else { return made }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: FlockRenderer.pixelFormat, width: width, height: height,
+            mipmapped: false)
+        descriptor.storageMode = .private
+        descriptor.usage = [.shaderWrite, .shaderRead]
+        made.scene = device.makeTexture(descriptor: descriptor)
+        descriptor.pixelFormat = .rg16Float
+        descriptor.width = (width + LookAround.side - 1) / LookAround.side
+        descriptor.height = (height + LookAround.side - 1) / LookAround.side
+        made.blocks = device.makeTexture(descriptor: descriptor)
+        (descriptor.width, descriptor.height) = LookAround.size(width: width, height: height)
+        made.around = device.makeTexture(descriptor: descriptor)
+        return made.scene != nil && made.blocks != nil && made.around != nil ? made : nil
     }
 }

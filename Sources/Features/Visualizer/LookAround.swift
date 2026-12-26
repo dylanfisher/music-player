@@ -8,6 +8,17 @@
 enum LookAround {
     /// A block's side in pixels; the tiles' side is a multiple of it.
     static let side = 4
+    /// The side in pixels of what `lookAround` writes in a frame `height` pixels tall, which the
+    /// last pass reads smoothly between: two blocks where the rings' reach is 30 pixels or more. At
+    /// half that reach it darkened the body round a knot.
+    static func step(height: Int) -> Int { height < tall ? side : 2 * side }
+    static let tall = 2000
+
+    /// What `lookAround` writes to, for a `width` by `height` frame.
+    static func size(width: Int, height: Int) -> (width: Int, height: Int) {
+        let step = step(height: height)
+        return ((width + step - 1) / step, (height + step - 1) / step)
+    }
 
     /// What the tiles' raster calls for each block, spliced ahead of it.
     static let blocks = """
@@ -61,7 +72,7 @@ enum LookAround {
             return float2(max(sum, 0.0), float(count - left));
         }
 
-        // Dense Light's light around the middle of each block, over four rings from 0.8 to 1.2
+        // Dense Light's light around the middle of each `aroundSide` pixels, over four rings from 0.8 to 1.2
         // of the reach, each turned a quarter of a step from the last, so the points draw no
         // star in a knot; and the accent light around it.
         kernel void lookAround(texture2d<float, access::sample> blocks [[texture(1)]],
@@ -72,8 +83,9 @@ enum LookAround {
             if (any(at >= uint2(around.get_width(), around.get_height()))) return;
             // Read only in a lit tile, or a pixel into one beside it: a tile with none but dark ones
             // round it is 0 once and then left.
+            uint aroundSide = blockSide * (blocks.get_height() > around.get_height() ? 2u : 1u);
             uint2 tiles = tilesOf(u);
-            uint2 tile = at / (tileSide / blockSide);
+            uint2 tile = at / (tileSide / aroundSide);
             uint number = tile.y * tiles.x + tile.x;
             uint2 low = max(tile, 1u) - 1u;
             uint2 high = min(tile + 1u, tiles - 1u);
@@ -84,14 +96,14 @@ enum LookAround {
             bool known = (bare[number] & darkAround) != 0u;
             threadgroup_barrier(mem_flags::mem_device);
             if (dark != 0u && known) return;
-            if (all(at % (tileSide / blockSide) == 0u)) {
+            if (all(at % (tileSide / aroundSide) == 0u)) {
                 bare[number] = (bare[number] & darkTile) | (dark != 0u ? darkAround : 0u);
             }
             if (dark != 0u) {
                 around.write(float4(0.0), at);
                 return;
             }
-            float2 pixel = (float2(at) + 0.5) * float(blockSide);
+            float2 pixel = (float2(at) + 0.5) * float(aroundSide);
             float reach = max(denseReach * u.view.y, 1.0);
             float2 rings = float2(0.0);
             for (uint ring = 0; u.dense.x > 0.0 && ring < 4u; ring++) {

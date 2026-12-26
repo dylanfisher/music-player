@@ -424,6 +424,7 @@ extension FlockShaders {
                                          constant float *reaches [[buffer(5)]],
                                          const device uint *darks [[buffer(6)]],
                                          const device uint *bares [[buffer(7)]],
+                                         const device uint *heldDarks [[buffer(8)]],
                                          uint corner [[vertex_id]],
                                          uint number [[instance_id]]) {
             uint across = (uint(u.view.x) + \(LineTiles.tileSide - 1)u) / \(LineTiles.tileSide)u;
@@ -440,7 +441,8 @@ extension FlockShaders {
             }
             bool trailed = u.trail.w > 0.5
                 && (u.raster.w < 1.5 || bares[number] == 0u);
-            bool lit = out.orbs != 0u || trailed || u.raster.y > 0.5 || (darks[number] & 1u) == 0u;
+            bool lit = out.orbs != 0u || trailed || u.raster.y > 0.5 || (darks[number] & 1u) == 0u
+                || (heldDarks[number] & 1u) == 0u;
             float2 at = lit ? mix(low, high, float2(corner & 1u, corner >> 1u)) : low;
             out.position = float4(at / u.view.xy * 2.0 - 1.0, 0.0, 1.0);
             out.position.y = -out.position.y;
@@ -593,26 +595,37 @@ extension FlockShaders {
             return brightest > lowest;
         }
 
+        // What `lookAround` wrote around `pixel` of the frame, of the lines drawn in it and of the
+        // half held from the last (`LineTurns`); 0 where none are drawn in tiles.
+        static float2 lookedAt(texture2d<float, access::sample> looked,
+                               texture2d<float, access::sample> heldLooked, float2 pixel,
+                               constant FlockUniforms &u) {
+            constexpr sampler smoothly(coord::normalized, filter::linear, address::clamp_to_edge);
+            if (u.raster.x < 0.5) return 0.0;
+            float2 blocks = float2(looked.get_width(), looked.get_height());
+            float side = u.view.y < \(LookAround.tall).0 ? 1.0 : 2.0;
+            float2 at = pixel / (blocks * (side * \(LookAround.side).0));
+            float2 around = looked.sample(smoothly, at, level(0.0)).rg;
+            if (u.raster.x > 1.5) around += heldLooked.sample(smoothly, at, level(0.0)).rg;
+            return around;
+        }
+
         // `parts` run through the accents' curve where it has accents, with the hold of the
         // area around the pixel on `accentLight`, the hits' light, looked up only where the hold
         // can change the pixel; the flock's light alone where it has none.
-        static float3 accentedLight(TonedParts parts, float accentLight, float tiled, float2 at,
+        static float3 accentedLight(TonedParts parts, float accentLight, float2 pixel, float2 at,
                                     texture2d<float, access::sample> scene,
+                                    texture2d<float, access::sample> looked,
+                                    texture2d<float, access::sample> heldLooked,
                                     constant FlockUniforms &u) {
             if (!parts.accents) return parts.light;
             float held = 0.0;
             if (accentLight > 0.0 && accentSplit(u) > 0.0 && heldMatters(parts, u)) {
-                held = accentHeld(accentLight, tiled, at, scene, u);
+                held = accentHeld(accentLight, lookedAt(looked, heldLooked, pixel, u).y, at,
+                                  scene, u);
             }
             return accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held,
                             u.ceiling.z);
-        }
-
-        // What `lookAround` wrote around `pixel` of the frame.
-        static float2 lookedAt(texture2d<float, access::sample> looked, float2 pixel) {
-            constexpr sampler smoothly(coord::normalized, filter::linear, address::clamp_to_edge);
-            float2 blocks = float2(looked.get_width(), looked.get_height());
-            return looked.sample(smoothly, pixel / (blocks * \(LookAround.side).0), level(0.0)).rg;
         }
 
         // The scene, the orbs' cores, halos and onset bursts added, and
@@ -628,6 +641,8 @@ extension FlockShaders {
                                  texture2d<float, access::sample> trail,
                                  texture2d<float, access::read> tiled,
                                  texture2d<float, access::sample> looked,
+                                 texture2d<float, access::read> held,
+                                 texture2d<float, access::sample> heldLooked,
                                  constant FlockUniforms &u, constant Orb *orbs,
                                  const device half4 *trails, const device uint *bares,
                                  constant float *reaches,
@@ -670,13 +685,16 @@ extension FlockShaders {
             float accentLight = 0.0;
         #endif
             if (u.raster.x > 0.5) {
-                // The lines drawn in tiles, 1:1 with the target.
+                // The lines drawn in tiles, 1:1 with the target, and the half held from the last
+                // frame (`LineTurns`).
         #if \(accentMacro)
                 float4 lines = tiled.read(uint2(pixel));
+                if (u.raster.x > 1.5) lines += held.read(uint2(pixel));
                 sampled = lines.rgb;
                 accentLight = lines.a;
         #else
                 sampled = tiled.read(uint2(pixel)).rgb;
+                if (u.raster.x > 1.5) sampled += held.read(uint2(pixel)).rgb;
         #endif
             }
             // The slow trails' light, and the darkness the dark ones cut out of the picture.
@@ -722,17 +740,12 @@ extension FlockShaders {
             }
             // The ceiling on white brings the trails down first, then the whole picture.
             sampled = (sampled + trailAdded) * u.ceiling.y * (1.0 - min(trailed.w, 1.0));
-            // What lies around the pixel in the tiles (`lookAround`).
-            float2 tiledAround = float2(0.0);
-            if (u.raster.x > 0.5) {
-                tiledAround = lookedAt(looked, pixel);
-            }
             // The light around a pixel, for Dense Light (ADR 0285); darker than this it shades none.
             float around = 0.0;
             if (dense && u.dense.x > 0.0) {
                 float3 lit = sampled + orbLight;
                 if (max(lit.r, max(lit.g, lit.b)) > 0.25 * u.tone.y) {
-                    around = tiledAround.x;
+                    around = lookedAt(looked, heldLooked, pixel, u).x;
                     if (u.raster.y > 0.5) around += denseAround(pixel, at, scene, u);
                     around *= u.ceiling.y;
                 }
@@ -742,7 +755,7 @@ extension FlockShaders {
             // As the scene's light, brought down by the ceiling and the dark trails.
             float scaled = accentLight * (u.ceiling.y * (1.0 - min(trailed.w, 1.0)));
             TonedParts parts = tonedParts(sampled, scaled, orbLight, around, u);
-            return accentedLight(parts, accentLight, tiledAround.y, at, scene, u);
+            return accentedLight(parts, accentLight, pixel, at, scene, looked, heldLooked, u);
         #else
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.
@@ -788,14 +801,16 @@ extension FlockShaders {
                                      texture2d<float, access::sample> trail [[texture(1)]],
                                      texture2d<float, access::read> tiled [[texture(2)]],
                                      texture2d<float, access::sample> looked [[texture(3)]],
+                                     texture2d<float, access::read> held [[texture(4)]],
+                                     texture2d<float, access::sample> heldLooked [[texture(5)]],
                                      constant FlockUniforms &u [[buffer(0)]],
                                      constant Orb *orbs [[buffer(1)]],
                                      const device half4 *trails [[buffer(3)]],
                                      const device uint *bares [[buffer(7)]],
                                      constant float *reaches [[buffer(5)]]) {
             float4 trailed;
-            return float4(tonedPixel(in.position.xy, true, in.orbs, scene, trail, tiled, looked, u,
-                                     orbs, trails, bares, reaches, trailed), 1.0);
+            return float4(tonedPixel(in.position.xy, true, in.orbs, scene, trail, tiled, looked, held,
+                                     heldLooked, u, orbs, trails, bares, reaches, trailed), 1.0);
         }
 
         // One pixel in whiteStride a side of the frame counted, into whiteSlots counters each,
@@ -808,6 +823,8 @@ extension FlockShaders {
                                 texture2d<float, access::sample> trail [[texture(1)]],
                                 texture2d<float, access::read> tiled [[texture(2)]],
                                 texture2d<float, access::sample> looked [[texture(3)]],
+                                texture2d<float, access::read> held [[texture(4)]],
+                                texture2d<float, access::sample> heldLooked [[texture(5)]],
                                 constant FlockUniforms &u [[buffer(0)]],
                                 constant Orb *orbs [[buffer(1)]],
                                 const device half4 *trails [[buffer(3)]],
@@ -820,7 +837,7 @@ extension FlockShaders {
             if (any(place >= target)) return;
             float4 trailed;
             float3 light = tonedPixel(float2(place) + 0.5, false, ~0u, scene, trail, tiled,
-                                      looked, u, orbs, trails, bares, reaches, trailed);
+                                      looked, held, heldLooked, u, orbs, trails, bares, reaches, trailed);
             uint slot = (index.x + index.y) % whiteSlots;
             atomic_fetch_add_explicit(&whites[slot], 1u, memory_order_relaxed);
             // A color at its whole counts by how light the eye finds it, by chance of its place: a red
@@ -856,6 +873,8 @@ extension FlockShaders {
                                  texture2d<float, access::sample> trail [[texture(1)]],
                                  texture2d<float, access::read> tiled [[texture(2)]],
                                  texture2d<float, access::sample> looked [[texture(3)]],
+                                 texture2d<float, access::read> held [[texture(4)]],
+                                 texture2d<float, access::sample> heldLooked [[texture(5)]],
                                  constant FlockUniforms &u [[buffer(0)]],
                                  constant Orb *orbs [[buffer(1)]],
                                  const device half4 *trails [[buffer(3)]],
@@ -868,8 +887,8 @@ extension FlockShaders {
             float2 pixel = floor((float2(index) + 0.5) * float2(target) / float2(grid)) + 0.5;
             float4 trailed;
             colors[index.y * grid.x + index.x] =
-                float4(tonedPixel(pixel, true, ~0u, scene, trail, tiled, looked, u, orbs, trails,
-                                  bares, reaches, trailed), 1.0);
+                float4(tonedPixel(pixel, true, ~0u, scene, trail, tiled, looked, held, heldLooked,
+                                  u, orbs, trails, bares, reaches, trailed), 1.0);
         }
         """
 }

@@ -3039,6 +3039,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
        2.95 / 3.14 to 2.60 / 2.91, 5120x2880 3.68 / 3.97 to 3.17 / 3.56. One run; hard music, which has
        no slow trails in the lane, not timed. Left: the last pass, 0.40, the largest of drawing in calm music; the light
        worked out less often than the forces.
+    22. Built, 2026-12-26 (ADR 0606): a frame draws half of the lines anew and adds the other half as the
+       last frame drew it, and the light around is worked out every eight pixels in a tall frame. At 2M,
+       120 Hz and 3456x2234, mean / p95: hard 3.89 / 4.64 to 3.51 / 4.35, a helix 4.17 / 4.77 to 3.83 /
+       4.48, a zoom 4.10 / 4.56 to 3.84 / 4.26; calm music the same. Tried and dropped: half the lines at
+       twice their light, 0.1 faster, which flickered. Left: the light worked out less often than the forces.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

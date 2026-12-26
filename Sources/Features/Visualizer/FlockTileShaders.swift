@@ -298,7 +298,7 @@ extension FlockShaders {
             return true;
         }
 
-        // Works out each particle's line, as `drawVertex` draws it, and lists it in every tile it
+        \(LineTurns.source)// Works out each particle's line, as `drawVertex` draws it, and lists it in every tile it
         // can fall in, in the room the last frame's counts gave the tile (`tileScan`). The
         // particles are taken in the order they lie in, which the sums don't depend on; those
         // whose identity is under `range`'s first, the sprites', are their capsules,
@@ -317,13 +317,14 @@ extension FlockShaders {
                               constant uint &tileCount [[buffer(11)]],
                               constant uint &lineCount [[buffer(13)]],
                               constant float &longStreak [[buffer(\(LineTiles.longStreakIndex))]],
+                              constant uint &turn [[buffer(\(LineTurns.index))]],
                               const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                               uint index [[thread_position_in_grid]],
                               ushort lane [[thread_index_in_simdgroup]]) {
             uint id = index;
             TileLine line = noLine();
             bool drawn = false;
-            if (index < lineCount) {
+            if (index < lineCount && drawnAnew(id, turn)) {
                 bool sprite = range.x != 0u && identities[id] < range.x;
                 // Read only by the streaks along it: 32 MB a frame at 2M particles.
                 float4 velocity = 0.0;
@@ -331,6 +332,7 @@ extension FlockShaders {
                 drawn = particleLine(line, positions[id], velocity, previous[id], lights[id],
                                      sprite, range, u);
             }
+            if (!simd_any(drawn)) return;
             if (longStreak > 0.0 && isSprite(line)) {
                 line = spotLine(line, as_type<float>(range.y));
             }

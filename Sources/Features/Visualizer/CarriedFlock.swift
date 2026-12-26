@@ -185,6 +185,7 @@ struct CarriedFlock {
                                      constant uint &tileCount [[buffer(11)]],
                                      constant uint &lineCount [[buffer(13)]],
                                      constant float &longStreak [[buffer(\(LineTiles.longStreakIndex))]],
+                                     constant uint &turn [[buffer(\(LineTurns.index))]],
                                      const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                      constant FlockUniforms &steered [[buffer(\(steeredIndex))]],
                                      constant uint2 &carry [[buffer(\(carryIndex))]],
@@ -215,9 +216,12 @@ struct CarriedFlock {
                     taken.v = half3(moving.xyz);
                     taken.number = half(stored.w);
                 }
-                bool sprite = range.x != 0u && identities[id] < range.x;
-                drawn = particleLine(line, stored, moving, float4(before, 0.0), lights[id], sprite, range, u);
+                if (drawnAnew(id, turn)) {
+                    bool sprite = range.x != 0u && identities[id] < range.x;
+                    drawn = particleLine(line, stored, moving, float4(before, 0.0), lights[id], sprite, range, u);
+                }
             }
+            if (!simd_any(drawn)) return;
             if (longStreak > 0.0 && isSprite(line)) {
                 line = spotLine(line, as_type<float>(range.y));
             }
@@ -242,6 +246,7 @@ struct CarriedFlock {
                                    constant uint &tileCount [[buffer(11)]],
                                    constant uint &lineCount [[buffer(13)]],
                                    constant float &longStreak [[buffer(\(LineTiles.longStreakIndex))]],
+                                   constant uint &turn [[buffer(\(LineTurns.index))]],
                                    const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                    constant FlockUniforms &steered [[buffer(\(steeredIndex))]],
                                    constant uint2 &carry [[buffer(\(carryIndex))]],
@@ -287,9 +292,12 @@ struct CarriedFlock {
                     taken.v = half3(moving.xyz);
                     taken.number = half(stored.w);
                 }
-                bool sprite = range.x != 0u && identity < range.x;
-                drawn = particleLine(line, stored, moving, before, light, sprite, range, u);
+                if (drawnAnew(id, turn)) {
+                    bool sprite = range.x != 0u && identity < range.x;
+                    drawn = particleLine(line, stored, moving, before, light, sprite, range, u);
+                }
             }
+            if (!simd_any(drawn)) return;
             if (longStreak > 0.0 && isSprite(line)) {
                 line = spotLine(line, as_type<float>(range.y));
             }

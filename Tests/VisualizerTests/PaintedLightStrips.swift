@@ -116,9 +116,10 @@ struct PaintedLightStrips {
             onHeld: { frame, _ in
                 let around = try #require(made.lineTiles?.around)
                 let looked = try made.pixelsOfPairs(around)
+                let step = LookAround.step(height: Self.height)
                 func dense(_ pixel: Int) -> Bool {
                     let (x, y) = (pixel % Self.width, pixel / Self.width)
-                    return looked[2 * (y / LookAround.side * around.width + x / LookAround.side)]
+                    return looked[2 * (y / step * around.width + x / step)]
                         >= 1
                 }
                 for (target, headroom) in [

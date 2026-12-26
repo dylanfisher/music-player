@@ -47,9 +47,7 @@ extension FlockRenderer {
         setOrbReaches(encoder.setFragmentBytes, &toned, index: 5)
         encoder.setFragmentBytes(&toned, length: MemoryLayout<FlockUniforms>.stride, index: 0)
         setOrbs(encoder.setFragmentBytes, index: 1)
-        // Unread unless the lines were drawn in tiles.
-        encoder.setFragmentTexture(tone.tiled ?? tone.scene, index: 2)
-        encoder.setFragmentTexture(lineTiles?.around ?? tone.scene, index: 3)
+        setTiled(encoder.setFragmentTexture, tone.tiled, or: tone.scene)
         encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
         encoder.setFragmentBuffer(trailTiles?.bare ?? positions, offset: 0, index: 7)
         if let darks {
@@ -57,6 +55,7 @@ extension FlockRenderer {
             encoder.setVertexBytes(&toned, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             setOrbs(encoder.setVertexBytes, index: 1)
             encoder.setVertexBuffer(darks, offset: 0, index: 6)
+            encoder.setVertexBuffer(lineTiles?.held?.bare ?? darks, offset: 0, index: 8)
             encoder.setVertexBuffer(trailTiles?.bare ?? positions, offset: 0, index: 7)
             encoder.drawPrimitives(
                 type: .triangleStrip, vertexStart: 0, vertexCount: 4,

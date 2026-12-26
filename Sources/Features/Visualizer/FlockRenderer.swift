@@ -138,6 +138,7 @@ final class FlockRenderer {
     var lightCeiling = LightCeiling()
     var ceilingFrame = LightCeiling.Frame()
     var trailTurns = TrailTurns()
+    var lineTurns = LineTurns()
     /// Seconds left of the quick fade a change of track gives the trails.
     var trailFlush: Float = 0
     /// When the GPU last counted the occupancy, in `seconds`.
@@ -627,24 +628,16 @@ final class FlockRenderer {
         let fadePass = accented.flatMap { drewAccents ? nil : $0.fade } ?? fadePipeline
         drewAccents = accented != nil
         if lines || spriteCount > 0, let lineTiles, canRaster(uniforms), !tuning.isOn(.trails) {
-            var lineUniforms = uniforms
-            if lineTiles.encode(
-                on: commands, uniforms: &lineUniforms,
-                particles: (positions, velocities, previous, lights), slots: slots,
-                identities: identities, count: particleCount, width: scene.width,
-                height: scene.height,
+            tiled = encodeLines(
+                uniforms, into: lineTiles, scene: scene,
                 range: SIMD2(UInt32(spriteCount), spriteRadius.bitPattern),
-                accented: accented?.tiles, carry: carry,
-                stages: tileStages("particles", commands))
-            {
-                tiled = lineTiles.scene
-                drewCarried(carry)
-            }
+                accented: accented?.tiles, carry: carry, half: dt > 0 ? lineTurns.turn : 0,
+                on: commands)
         }
         if tiled == nil { settleCarried(on: commands) }
         encodeSlowTrails(&uniforms, dt: dt, on: commands)
         let drawsScene = held > 0 || tiled == nil && (spriteCount > 0 || lines)
-        uniforms.raster.x = tiled == nil ? 0 : 1
+        uniforms.raster.x = tiled == nil ? 0 : lineTiles?.isHalf == true ? 2 : 1
         uniforms.raster.y = drawsScene ? 1 : 0
         scenePass.colorAttachments[0].texture = scene
         scenePass.colorAttachments[0].loadAction = held > 0 ? .load : .clear
@@ -745,6 +738,7 @@ final class FlockRenderer {
         sinceSort += 1
         let sorts = sortSteps > 0 && (sortDue || sinceSort >= sortEvery)
         guard sorts || sortDue else { return }
+        lineTurns.reorder()
         defer {
             sinceSort = 0
             sortDue = false
@@ -843,6 +837,7 @@ final class FlockRenderer {
         encodeCellForces(steering, on: commands)
         let whole = steering
         steering = part(of: whole) ?? whole
+        lineTurns.step(steering, takes: particleCount >= halfSteer.least, tick: halfSteer.tick)
         pass("steer", commands) { commands in
             guard let encoder = commands.makeComputeCommandEncoder() else { return }
             encoder.setBuffer(positions, offset: 0, index: 0)

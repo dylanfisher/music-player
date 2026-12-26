@@ -79,6 +79,7 @@ struct DenseHaloTests {
             height: height / LookAround.side, mipmapped: false)
         descriptor.usage = [.shaderRead, .shaderWrite]
         let blocks = try #require(scene.device.makeTexture(descriptor: descriptor))
+        (descriptor.width, descriptor.height) = LookAround.size(width: width, height: height)
         let around = try #require(scene.device.makeTexture(descriptor: descriptor))
         var uniforms = uniforms
         // No tile known to be dark.

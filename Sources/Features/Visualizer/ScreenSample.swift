@@ -76,9 +76,7 @@ extension FlockRenderer {
         encoder.setComputePipelineState(sample.pipeline)
         encoder.setTexture(tone.scene, index: 0)
         encoder.setTexture(slowTrails ?? tone.scene, index: 1)
-        // Unread unless the lines were drawn in tiles.
-        encoder.setTexture(tone.tiled ?? tone.scene, index: 2)
-        encoder.setTexture(lineTiles?.around ?? tone.scene, index: 3)
+        setTiled(encoder.setTexture, tone.tiled, or: tone.scene)
         setOrbReaches(encoder.setBytes, &toned, index: 5)
         encoder.setBytes(&toned, length: MemoryLayout<FlockUniforms>.stride, index: 0)
         setOrbs(encoder.setBytes, index: 1)

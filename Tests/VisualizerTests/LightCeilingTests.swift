@@ -643,13 +643,16 @@ import Testing
     /// As above in the lines' tiles, where the light around is taken once a block of pixels
     /// (`LookAround`): on a frame whose last blocks lie part over its edge, a hit over the whole
     /// frame is held whole at every edge and corner, and a struck pixel alone in the dark is not
-    /// held. Fails with a block's points off the frame counted (`blockPoint` without its `min`),
+    /// held. In a tall frame, whose surroundings are taken every two blocks, too. Fails with a
+    /// block's points off the frame counted (`blockPoint` without its `min`),
     /// or with the ring's points off it (`ringOf` without its `continue`).
-    @Test func aWholeFrameHitIsHeldToItsEdgesInTheTiles() throws {
-        let (width, height) = (398, 302)
+    @Test(arguments: [302, 2102]) func aWholeFrameHitIsHeldToItsEdgesInTheTiles(height: Int) throws
+    {
+        let width = 398
+        let low = Float(height) - 0.5
         let pixels: [SIMD2<Float>] = [
             SIMD2(200.5, 150.5), SIMD2(0.5, 150.5), SIMD2(397.5, 150.5), SIMD2(200.5, 0.5),
-            SIMD2(200.5, 301.5), SIMD2(0.5, 0.5), SIMD2(397.5, 301.5), SIMD2(2.5, 299.5),
+            SIMD2(200.5, low), SIMD2(0.5, 0.5), SIMD2(397.5, low), SIMD2(2.5, low - 2),
         ]
         for accent in [Float(2), .infinity] {
             let held = try Self.heldInTiles(
@@ -688,7 +691,7 @@ import Testing
                                        constant FlockUniforms &u [[buffer(2)]],
                                        uint2 at [[thread_position_in_grid]]) {
                 float2 pixel = pixels[at.x];
-                float around = lookedAt(looked, pixel).y;
+                float around = lookedAt(looked, looked, pixel, u).y;
                 float own = scene.read(uint2(pixel)).a;
                 out[at.x] = float2(accentHeld(own, around, pixel, scene, u), around);
             }
@@ -712,6 +715,8 @@ import Testing
         descriptor.height = (size.height + LookAround.side - 1) / LookAround.side
         descriptor.usage = [.shaderRead, .shaderWrite]
         let blocks = try #require(device.makeTexture(descriptor: descriptor))
+        (descriptor.width, descriptor.height) = LookAround.size(
+            width: size.width, height: size.height)
         let looked = try #require(device.makeTexture(descriptor: descriptor))
         var uniforms = try FlockRenderer(device: device, particleCount: 64).makeUniforms(
             FlockRendererTests.quiet, dt: 0, headroom: 8, width: size.width, height: size.height)
