@@ -31,6 +31,10 @@ public indirect enum SettingKind: Sendable, Equatable {
     public struct Choice: Sendable, Equatable {
         public var rawValue: String
         public var title: String
+
+        public init(rawValue: String, title: String) {
+            (self.rawValue, self.title) = (rawValue, title)
+        }
     }
 
     public struct Token: Sendable, Equatable {

@@ -249,8 +249,11 @@ extension AppDelegate {
         if !keys.isDisjoint(with: [schema.remoteEnabled.key, schema.remotePort.key]) {
             applyRemoteSetting()
         }
-        let lights = [schema.visualizerLights.key, schema.visualizerLightsAddress.key]
-        if !keys.isDisjoint(with: lights) { applyVisualizerSettings() }
+        let visualizer = [
+            schema.visualizerDisplays.key, schema.visualizerFrameRate.key,
+            schema.visualizerLights.key, schema.visualizerLightsAddress.key,
+        ]
+        if !keys.isDisjoint(with: visualizer) { applyVisualizerSettings() }
         let output = [schema.outputDeviceUID.key, schema.hogMode.key, schema.digitalVolume.key]
         // A change of output ends a fallback, and output goes where the settings say (ADR 0223).
         let choice = [schema.outputDeviceUID.key, schema.outputRenderer.key]
@@ -316,7 +319,8 @@ extension AppDelegate {
             settings: settings.schema.settings,
             searcherInstalled: NSWorkspace.shared.urlForApplication(
                 withBundleIdentifier: FileViewer.searcher.bundleID) != nil,
-            value: value, set: set, isBlocked: { [weak settings] in settings?.blocked ?? false })
+            value: value, set: set, isBlocked: { [weak settings] in settings?.blocked ?? false },
+            outside: [particlesChoice()])
         let shortcuts = ShortcutsModel(bindings: dispatcher.bindings, appName: appName) {
             [weak self, weak settings, weak dispatcher] changes in
             do {

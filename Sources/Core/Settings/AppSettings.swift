@@ -114,12 +114,18 @@ public struct AppSettings: SettingsSchema {
     public let visualizerTuningPresets = Setting(
         "visualizer.tuningPresets", title: "Visualizer Tuning Presets",
         default: VisualizerTuningPresets(), "The tuning panel's presets, by name.")
+    public let visualizerDisplays = Setting(
+        "visualizer.displays", title: "When Visualizer Opens", default: VisualizerDisplays.window,
+        "On every display, Escape brings it back to its window.")
+    public let visualizerFrameRate = Setting(
+        "visualizer.frameRate", title: "Visualizer Frame Rate", default: FrameRateLimit.display,
+        "No Limit follows the display; a limit saves power and heat.")
     public let visualizerLights = Setting(
         "visualizer.lights", title: "Match Room Lights to the Visualizer", default: false,
         "Sends its main color to Home Assistant while a song plays.")
     public let visualizerLightsAddress = Setting<LightsAddress?>(
         "visualizer.lightsAddress", title: "Lights Address", default: nil,
-        "Home Assistant's webhook, by IP address: \(LightsAddress.example).")
+        "Home Assistant's webhook: \(LightsAddress.example), with its own IP address.")
     public let groupByAlbumArtist = Setting(
         "library.groupByAlbumArtist", title: "Group by Album Artist", default: true,
         "List album artists, not every track artist, in the Artist pane.")

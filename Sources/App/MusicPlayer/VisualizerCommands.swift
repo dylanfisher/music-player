@@ -4,6 +4,7 @@ import Commands
 import Foundation
 import Log
 import Settings
+import SettingsWindow
 import Visualizer
 
 private let logger = moduleLogger()
@@ -86,7 +87,20 @@ extension AppDelegate {
         if address != lightsWebhook?.address {
             lightsWebhook = address.flatMap { LightsWebhook($0) }
         }
-        madeVisualizer.options = VisualizerOptions(lightsRoom: lightsWebhook != nil)
+        madeVisualizer.options = VisualizerOptions(
+            displays: settings[\.visualizerDisplays],
+            frameRateLimit: settings[\.visualizerFrameRate], lightsRoom: lightsWebhook != nil)
+    }
+
+    /// The particle count for Settings ▸ Visualizer. The tuning panel's values keep it, with its
+    /// presets and snapshots, so both windows show and set the one value (ADR 0608).
+    func particlesChoice() -> OutsideChoice {
+        OutsideChoice(
+            key: Visualizer.particlesKey, title: Visualizer.particlesTitle,
+            summary: "Also in Visualizer Tuning. More looks finer and costs more power.",
+            choices: Visualizer.particleChoices,
+            value: { [weak self] in self?.visualizer.particles ?? "" },
+            set: { [weak self] in self?.visualizer.particles = $0 })
     }
 }
 

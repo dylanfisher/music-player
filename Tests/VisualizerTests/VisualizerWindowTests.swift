@@ -39,6 +39,40 @@ import Testing
         #expect(view == nil)
     }
 
+    /// The Settings window's particle count is the tuning panel's value, saved at once.
+    @Test func theParticleCountIsTheTuningPanels() {
+        var saved: [String] = []
+        let visualizer = Visualizer(
+            playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(),
+            saveTuning: { saved = $0.current }, settings: nil)
+        #expect(visualizer.particles == ParticleChoice.tier.rawValue)
+        #expect(
+            Visualizer.particleChoices.map(\.rawValue) == ParticleChoice.allCases.map(\.rawValue))
+        visualizer.particles = "300000"
+        #expect(visualizer.tuning.values.particles(tier: 1) == 300_000)
+        #expect(saved == ["particles = 300000"])
+    }
+
+    /// Opened with the setting on every display, the flock goes there, and the command for the
+    /// same then brings it back to its window. The frame rate limit reaches the view.
+    @Test func theVisualizerOpensWhereTheSettingsSay() async throws {
+        let stand = DisplayWindowsTests.StandIn()
+        stand.places = [DisplayWindowsTests.slow, DisplayWindowsTests.fast]
+        let visualizer = Visualizer(
+            playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(),
+            saveTuning: { _ in }, settings: nil)
+        visualizer.screens = stand.screens
+        visualizer.displayLinks = StandInDisplays().make
+        visualizer.options = VisualizerOptions(displays: .across, frameRateLimit: .fps30)
+        let window = try await shown(visualizer)
+        let controller = try #require(window.windowController as? VisualizerWindow)
+        #expect(controller.displays?.arrangement == .spanning)
+        #expect(controller.view?.frameRateLimit == 30)
+        visualizer.toggleAcrossDisplays()
+        #expect(controller.displays == nil)
+        window.close()
+    }
+
     /// The room's lights take the color on screen while the settings light the room and a song
     /// plays, twice a second; turned off, the frames stop sampling it.
     @Test func theRoomIsLitOnlyWhileTheSettingsSaySo() async throws {

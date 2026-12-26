@@ -53,9 +53,25 @@ package struct FramePacer: Sendable {
     /// Forgets the frames so far, for a hidden window or another display.
     package mutating func reset() { self = FramePacer() }
 
+    /// What at most `framesPerSecond` holds each frame to: as many whole refreshes as that takes,
+    /// so 60 on a 144 Hz display is an even 48. Nil without a limit, and where the display is no
+    /// faster; one a little over, as 60.02 Hz is over 60, isn't.
+    package static func limit(to framesPerSecond: Int?, refresh: Double) -> Hold? {
+        guard let framesPerSecond, refresh > 0 else { return nil }
+        let refreshes = (1 / (Double(framesPerSecond) * refresh) - 0.05).rounded(.up)
+        guard refreshes > 1 else { return nil }
+        return hold(refreshes: refreshes, of: refresh)
+    }
+
+    /// The longer of the hold and `limit`.
+    package func hold(within limit: Hold?) -> Hold? {
+        guard let hold, let limit else { return hold ?? limit }
+        return limit.interval > hold.interval ? limit : hold
+    }
+
     /// Whether a frame at the tick `now` is due, the last having started at `last`.
-    package func isDue(now: Double, last: Double?, refresh: Double) -> Bool {
-        guard let hold, hold.skipsTicks, let last else { return true }
+    package func isDue(now: Double, last: Double?, refresh: Double, limit: Hold? = nil) -> Bool {
+        guard let hold = hold(within: limit), hold.skipsTicks, let last else { return true }
         // Early by most of a refresh, so a frame that started late doesn't cost the next its tick.
         return now - last >= hold.interval - refresh * 0.75
     }
@@ -120,15 +136,19 @@ package struct FramePacer: Sendable {
     /// Back to the full rate; the average starts over, since the clock rises with it.
     private mutating func release() { (hold, average, overSince, fitting) = (nil, nil, nil, 0) }
 
+    private static func hold(refreshes: Double, of refresh: Double) -> Hold {
+        Hold(
+            interval: refreshes * refresh, minimum: (refreshes - refreshSlack) * refresh,
+            skipsTicks: true)
+    }
+
     /// The shortest interval over `average` that `display` shows evenly.
     private static func hold(_ average: Double, _ display: FrameDisplay, adapts: Bool) -> Hold {
         let wanted = average * headroom
         guard adapts else {
             // Whole refreshes: anything between comes out as one and the other by turns.
             let refreshes = max((wanted / display.refresh).rounded(.up), 2)
-            return Hold(
-                interval: refreshes * display.refresh,
-                minimum: (refreshes - refreshSlack) * display.refresh, skipsTicks: true)
+            return hold(refreshes: refreshes, of: display.refresh)
         }
         let step = display.granularity
         let interval = step > 0 ? (wanted / step).rounded(.up) * step : wanted

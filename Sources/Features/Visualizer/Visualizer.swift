@@ -135,12 +135,35 @@ public final class Visualizer {
         tuning.save()
     }
 
-    /// Opens the window, or brings it to the front.
-    public func show() {
-        if let controller {
-            controller.showWindow(nil)
-            return
+    /// The particle count's key among the settings, its title, and what it can be: a count, or the
+    /// device's tier.
+    public static let particlesKey = "visualizer.tuning.\(Tune.particles.rawValue)"
+    public static let particlesTitle = Tune.particles.label
+    public static let particleChoices: [SettingKind.Choice] = {
+        guard case .choice(let options, _) = Tune.particles.kind else {
+            preconditionFailure("the particle count isn't a choice")
         }
+        return options.map { SettingKind.Choice(rawValue: $0.id, title: $0.label) }
+    }()
+
+    /// The particle count as `particleChoices` names it: the tuning panel's value, saved with it.
+    public var particles: String {
+        get { tuning.values.text(of: .particles) }
+        set {
+            tuning.set(.particles, text: newValue)
+            tuning.save()
+        }
+    }
+
+    /// Opens the visualizer where `options` say, or brings it to the front.
+    public func show() {
+        if let controller { return controller.showWindow(nil) }
+        open()
+        if let arrangement = options.arrangement { controller?.toggleDisplays(arrangement) }
+    }
+
+    /// Opens the window.
+    private func open() {
         let made = VisualizerWindow(
             playedAudio: playedAudio, track: track, song: song, marks: marks, tuning: tuning,
             displayLinks: displayLinks, screens: screens, pipelines: pipelines)
@@ -171,6 +194,7 @@ public final class Visualizer {
 
     private func applyOptions() {
         controller?.view?.samplesScreen = options.lightsRoom
+        controller?.view?.frameRateLimit = options.frameRateLimit.framesPerSecond
     }
 
     /// Sends the room's lights `color`, the one on screen, when their turn has come.
@@ -189,7 +213,7 @@ public final class Visualizer {
     public func toggleAcrossDisplays() { toggle(.spanning) }
 
     private func toggle(_ arrangement: DisplayArrangement) {
-        if controller == nil { show() }
+        if controller == nil { open() }
         controller?.toggleDisplays(arrangement)
     }
 

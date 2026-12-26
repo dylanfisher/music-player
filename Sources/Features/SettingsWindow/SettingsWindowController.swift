@@ -35,7 +35,7 @@ public final class SettingsWindowController: NSObject, NSToolbarDelegate {
             case .toolbar: [.titles, .toolbarStatus, .statusBar]
             case .library: [.libraryFolder, .browsing, .database]
             case .folders: [.folderChanges, .networkFolders]
-            case .visualizer: [.lights]
+            case .visualizer: [.visualizer, .lights]
             case .remote: [.remote]
             }
         }

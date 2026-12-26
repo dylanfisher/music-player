@@ -16,7 +16,8 @@ let noValueText = "None"
 /// sections and no config file, and Library is one, and the Watched Folders pane holds one for its sections.
 @MainActor
 final class GeneralPane: NSViewController, NSTextFieldDelegate, NSMenuDelegate {
-    static let width = 640.0
+    /// Every pane's, which leaves the window's toolbar room for all its items.
+    static let width = 700.0
     /// The title of the box of the config file's place and buttons.
     static let configTitle = "Config"
     /// The config file's and the database's button that shows the file in Finder.

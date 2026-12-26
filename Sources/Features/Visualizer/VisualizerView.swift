@@ -107,6 +107,10 @@ final class VisualizerView: MTKView {
     var frameDrawn: (Double) -> Void = { _ in }
     /// The color on screen at the last frame main heard of; nil unless `samplesScreen`.
     var screenColor: LightColor? { report.screenColor }
+    /// The most frames a second, nil for the display's own rate.
+    var frameRateLimit: Int? {
+        didSet { if frameRateLimit != oldValue { post(.frameRateLimit(frameRateLimit)) } }
+    }
     /// Whether the frames sample the color on screen, for the room's lights.
     var samplesScreen = false {
         didSet { if samplesScreen != oldValue { post(.lights(samplesScreen)) } }

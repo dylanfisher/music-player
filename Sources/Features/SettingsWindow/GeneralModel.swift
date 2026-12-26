@@ -5,6 +5,27 @@ import Settings
 /// keys for each setting and each row.
 private let schema = AppSettings()
 
+/// A choice the Settings window shows and something other than the schema keeps, as the tuning
+/// panel keeps the visualizer's particle count, so the window writes it where it is kept.
+@MainActor
+public struct OutsideChoice {
+    /// Its section is found by it, as a setting's is.
+    let key: String
+    let title: String
+    let summary: String
+    let choices: [SettingKind.Choice]
+    let value: () -> String
+    let set: (String) -> Void
+
+    public init(
+        key: String, title: String, summary: String, choices: [SettingKind.Choice],
+        value: @escaping () -> String, set: @escaping (String) -> Void
+    ) {
+        (self.key, self.title, self.summary) = (key, title, summary)
+        (self.choices, self.value, self.set) = (choices, value, set)
+    }
+}
+
 /// The Settings window's rows, generated from the settings schema, so a new setting appears with
 /// no UI code: a control for its kind, its title and its summary, in a section by its key.
 /// Values go to and from the config file as JSON holds them.
@@ -94,7 +115,7 @@ public final class GeneralModel {
         /// The Appearance pane's.
         case theme, trackTable
         /// The Visualizer pane's.
-        case lights
+        case visualizer, lights
         /// The Toolbar pane's, in the window's order from its top.
         case titles, toolbarStatus, statusBar
         /// A key no section claims; a test keeps the app's settings out of it.
@@ -115,6 +136,7 @@ public final class GeneralModel {
             case .networkFolders: "Network Folders"
             case .theme: "Theme"
             case .trackTable: AppState().trackTable.title
+            case .visualizer: visualizerTitle
             case .lights: "Room Lights"
             case .titles: "Titles"
             case .toolbarStatus: "Toolbar Status"
@@ -154,6 +176,8 @@ public final class GeneralModel {
                     schema.playingRowColor.key, schema.alternatingRows.key, schema.rowHeight.key,
                     schema.artSize.key,
                 ]
+            // `visualizer.` is every visualizer key's prefix.
+            case .visualizer: ["visualizer."]
             case .lights: [schema.visualizerLights.key]
             case .titles: [schema.windowTitle.key, schema.headerTitleFormat.key]
             case .toolbarStatus:
@@ -208,6 +232,7 @@ public final class GeneralModel {
     var foldersRow: Row? { rows.first { $0.control == .folders } }
     /// The template settings by key, each of which checks its own tokens.
     private let templates: [String: SettingDescriptor]
+    private let outside: [String: OutsideChoice]
     private let value: (String) -> Any?
     private let set: (String, Any) throws -> Void
     /// Whether the config file refuses every change until it's fixed (ADR 0082).
@@ -215,15 +240,23 @@ public final class GeneralModel {
 
     /// `value` reads a setting as JSON holds it; `set` writes one. `searcherInstalled` says
     /// whether the File Viewer setting has a choice to make; `isBlocked` whether the config file
-    /// refuses changes.
+    /// refuses changes; `outside` are the choices kept elsewhere, after the settings of their
+    /// sections.
     public init(
         settings: [SettingDescriptor], searcherInstalled: Bool, value: @escaping (String) -> Any?,
-        set: @escaping (String, Any) throws -> Void, isBlocked: @escaping () -> Bool
+        set: @escaping (String, Any) throws -> Void, isBlocked: @escaping () -> Bool,
+        outside: [OutsideChoice] = []
     ) {
-        rows = settings.filter {
+        let own = settings.filter {
             $0.kind != .windowState && Self.isShown($0.key, searcherInstalled: searcherInstalled)
         }
         .map(Self.row)
+        rows =
+            own
+            + outside.map {
+                Row(key: $0.key, title: $0.title, summary: $0.summary, control: .popUp($0.choices))
+            }
+        self.outside = Dictionary(uniqueKeysWithValues: outside.map { ($0.key, $0) })
         templates = Dictionary(
             uniqueKeysWithValues: settings.compactMap {
                 guard case .template = $0.kind else { return nil }
@@ -328,7 +361,9 @@ public final class GeneralModel {
 
     public func isOn(_ key: String) -> Bool { value(key) as? Bool == true }
 
-    public func choice(_ key: String) -> String? { value(key) as? String }
+    public func choice(_ key: String) -> String? {
+        outside[key].map { $0.value() } ?? value(key) as? String
+    }
 
     /// The output the config names, as the output device's row shows it picked.
     var output: OutputChoice {
@@ -495,7 +530,10 @@ public final class GeneralModel {
 
     func setOn(_ key: String, _ on: Bool) throws { try set(key, on) }
 
-    func setChoice(_ key: String, _ raw: String) throws { try set(key, raw) }
+    func setChoice(_ key: String, _ raw: String) throws {
+        if let outside = outside[key] { return outside.set(raw) }
+        try set(key, raw)
+    }
 
     /// Sets a number or text row from what was typed. Empty is null where the setting allows
     /// it; text that isn't a number of the right sort throws, naming the setting.

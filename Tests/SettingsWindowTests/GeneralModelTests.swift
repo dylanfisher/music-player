@@ -309,8 +309,8 @@ private func modelWithFolders() -> GeneralModel { modelWithFoldersAndValues().0 
         sections.map(\.section) == [
             .output, .playCounts, .sync, .receiver, .downloads, .remote, .folderChanges,
             .networkFolders,
-            .libraryFolder, .browsing, .database, .theme, .trackTable, .lights, .titles,
-            .toolbarStatus, .statusBar,
+            .libraryFolder, .browsing, .database, .theme, .trackTable, .visualizer,
+            .lights, .titles, .toolbarStatus, .statusBar,
         ])
     #expect(
         sections.first { $0.section == .networkFolders }?.rows.map(\.key) == [
@@ -1375,6 +1375,36 @@ private func visibleLabels(in view: NSView) -> [String] {
     click(save)
     #expect(values[key] as? String == "192.168.1.156")
     #expect(problem.isHidden)
+}
+
+/// The particle count is the tuning panel's, so its row reads and writes it there and never in the
+/// config file's settings.
+@MainActor @Test func aChoiceKeptElsewhereIsReadAndSetThere() throws {
+    let schema = AppSettings()
+    var particles = "tier"
+    let model = GeneralModel(
+        settings: schema.settings, searcherInstalled: true, value: { _ in nil },
+        set: { key, _ in Issue.record("set \(key)") }, isBlocked: { false },
+        outside: [
+            OutsideChoice(
+                key: "visualizer.tuning.particles", title: "Particles", summary: "How many.",
+                choices: ["tier", "2000000"].map { .init(rawValue: $0, title: $0) },
+                value: { particles }, set: { particles = $0 })
+        ])
+    #expect(
+        model.sections.first { $0.section == .visualizer }?.rows.map(\.key) == [
+            schema.visualizerDisplays.key, schema.visualizerFrameRate.key,
+            "visualizer.tuning.particles",
+        ])
+    let pane = GeneralPane(
+        model: model, configPath: nil, actions: actions(), sections: [.visualizer])
+    let popUp = try #require(
+        view("visualizer.tuning.particles", in: pane.view) as? NSPopUpButton)
+    #expect(popUp.titleOfSelectedItem == "tier")
+    try model.setChoice("visualizer.tuning.particles", "2000000")
+    #expect(particles == "2000000")
+    pane.reload()
+    #expect(popUp.titleOfSelectedItem == "2000000")
 }
 
 /// Settings ▸ Visualizer has the room's lights: the address can change only while they're on, and

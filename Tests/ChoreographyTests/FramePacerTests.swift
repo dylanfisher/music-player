@@ -8,6 +8,40 @@ import Testing
     private static let fixed = FrameDisplay(
         refresh: refresh, longest: refresh, granularity: refresh, isFullScreen: true)
 
+    /// A frame rate limit is a whole number of refreshes, and none where the display is no faster.
+    @Test func aLimitHoldsWholeRefreshes() throws {
+        for (limit, hertz, held) in [
+            (60, 120.0, 2.0), (30, 120, 4), (60, 144, 3), (120, 240, 2), (30, 59.94, 2),
+            (60, 119.88, 2),
+        ] {
+            let hold = try #require(FramePacer.limit(to: limit, refresh: 1 / hertz))
+            #expect(abs(hold.interval * hertz - held) < 1e-6, "\(limit) at \(hertz)")
+        }
+        for (limit, hertz) in [(60, 60.0), (60, 60.02), (60, 59.94), (120, 60)] {
+            #expect(FramePacer.limit(to: limit, refresh: 1 / hertz) == nil)
+        }
+        #expect(FramePacer.limit(to: nil, refresh: Self.refresh) == nil)
+    }
+
+    /// At 30 on a 120 Hz display one tick in four draws; without a limit each does.
+    @Test func aLimitSkipsTicksEvenly() {
+        func drawn(_ limit: Int?) -> [Int] {
+            let (pacer, hold) = (
+                FramePacer(), FramePacer.limit(to: limit, refresh: Self.refresh)
+            )
+            var last: Double?
+            return (0..<12).filter { tick in
+                let now = Double(tick) * Self.refresh
+                guard pacer.isDue(now: now, last: last, refresh: Self.refresh, limit: hold) else {
+                    return false
+                }
+                last = now
+                return true
+            }
+        }
+        #expect(drawn(30) == [0, 4, 8] && drawn(nil) == Array(0..<12))
+    }
+
     /// What a run came to: when each frame reached the screen, and each change of the hold.
     private struct Run {
         var shown: [Double] = []

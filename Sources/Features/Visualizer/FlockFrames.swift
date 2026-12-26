@@ -19,6 +19,8 @@ enum FrameInput: Sendable {
     case output((any PlayedAudio)?)
     case headroom(Float)
     case framesPerSecond(Int)
+    /// The most frames a second, nil for the display's own rate.
+    case frameRateLimit(Int?)
     /// Whether the tuning panel is open, so the frames report what it shows.
     case panel(Bool)
     case position(PlayReport)
@@ -138,6 +140,7 @@ final class FlockFrames: RenderBody {
     private var follow = HeadroomFollow()
     private var shownHeadroom: Float { follow.value ?? headroom }
     private var framesPerSecond = 60
+    private var frameRateLimit: Int?
     private var position = PlayPosition()
     private var panelShown = false
     /// The color on screen for the room's lights, nil when they take none.
@@ -260,6 +263,7 @@ final class FlockFrames: RenderBody {
             case .output(let audio): output.audio = audio
             case .headroom(let headroom): self.headroom = headroom
             case .framesPerSecond(let rate): framesPerSecond = rate
+            case .frameRateLimit(let limit): frameRateLimit = limit
             case .panel(let shown): panelShown = shown
             case .lights(let on): sampleScreen(on)
             case .position(let report): position.take(report)
@@ -327,14 +331,24 @@ final class FlockFrames: RenderBody {
         if let dump = journal.takeWaiting() { write(dump) }
     }
 
-    private var nominalSeconds: Double { 1 / Double(max(framesPerSecond, 1)) }
+    /// What a frame rate limit holds each frame to.
+    private var limit: FramePacer.Hold? {
+        FramePacer.limit(to: frameRateLimit, refresh: display.refresh)
+    }
+
+    /// The seconds from one frame to the next where none is late.
+    private var nominalSeconds: Double {
+        limit?.interval ?? 1 / Double(max(framesPerSecond, 1))
+    }
 
     func frame() -> FrameReport? {
         let now = CACurrentMediaTime()
         // A tick between two held frames starts none, so no frame waits longer to be shown.
-        guard pacer.isDue(now: now, last: lastFrameAt, refresh: display.refresh) else { return nil }
+        guard
+            pacer.isDue(now: now, last: lastFrameAt, refresh: display.refresh, limit: limit)
+        else { return nil }
         let nominal = nominalSeconds
-        journalFrame(before: now, nominal: max(nominal, pacer.hold?.interval ?? 0))
+        journalFrame(before: now, nominal: max(nominal, pacer.hold(within: limit)?.interval ?? 0))
         applyParticles(tuning)
         renderer.tuning = tuning
         renderer.halfSteer.tick = Float(nominal)
@@ -508,7 +522,8 @@ final class FlockFrames: RenderBody {
     ) {
         guard let tone, !others.displays.isEmpty else { return }
         others.draw(
-            tone, with: renderer, dt: dt, now: now, tick: pacer.hold?.interval ?? nominal,
+            tone, with: renderer, dt: dt, now: now,
+            tick: pacer.hold(within: limit)?.interval ?? nominal,
             seconds: lastFrameAt.map { now - $0 } ?? 0, times: gpuTimes, commit: commit)
     }
 
@@ -530,7 +545,7 @@ final class FlockFrames: RenderBody {
         // Metal calls it once the drawable is on screen, or was skipped, at time 0.
         drawable.addPresentedHandler { times.presented($0.drawableID, at: $0.presentedTime) }
         drawableID = drawable.drawableID
-        if let hold = pacer.hold {
+        if let hold = pacer.hold(within: limit) {
             commands.present(drawable, afterMinimumDuration: hold.minimum)
         } else {
             commands.present(drawable)
