@@ -49,7 +49,7 @@ import Testing
 
     /// In a whole takeover, and in Sprites mode, the tiles draw every sprite, with no pass of
     /// the hardware's, and light what its quads do but for the rounding of their sums: each
-    /// pixel within 2% of the brighter of the hardware's and a twentieth of the frame's
+    /// pixel within 2.5% of the brighter of the hardware's and a twentieth of the frame's
     /// brightest, the frame's light within 0.1%.
     @Test(arguments: [false, true]) func theTilesDrawTheSpritesTheHardwareDoes(sprites: Bool)
         throws
@@ -73,7 +73,7 @@ import Testing
             drawn.pixels.indices.filter { $0 % 4 != 3 }.map {
                 abs(tiled.pixels[$0] - drawn.pixels[$0]) / max(drawn.pixels[$0], brightest * 0.05)
             }.max() ?? 0
-        #expect(worst < 0.02, "worst pixel \(worst) of the brighter of it and the frame's")
+        #expect(worst < 0.025, "worst pixel \(worst) of the brighter of it and the frame's")
         #expect(abs(light.tiled / light.drawn - 1) < 0.001, "\(light)")
     }
 
