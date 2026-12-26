@@ -389,9 +389,19 @@ package struct ColorSchemeShow: Sendable {
             return
         }
         since += dt
-        let x = min(since / Self.easeSeconds, 1)
-        colors = from.mixed(toward: goal, share: x * x * (3 - 2 * x))
-        if x >= 1 { self.from = nil }
+        colors = from.mixed(toward: goal, share: Self.eased(since))
+        if since >= Self.easeSeconds { self.from = nil }
+    }
+
+    /// The colors `seconds` from now, as far as a scheme still coming in tells them.
+    package func colors(in seconds: Float) -> ColorScheme.Colors {
+        guard let from, let followed else { return colors }
+        return from.mixed(toward: followed, share: Self.eased(since + seconds))
+    }
+
+    private static func eased(_ seconds: Float) -> Float {
+        let x = min(seconds / easeSeconds, 1)
+        return x * x * (3 - 2 * x)
     }
 }
 

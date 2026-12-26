@@ -10,6 +10,8 @@ final class ScreenSample: @unchecked Sendable {
     static let columns = 128
     static let rows = 72
     static let between = 0.2
+    /// The seconds from a color on screen to the room's lights showing it, by the owner's eye.
+    static let lead: Float = 1
 
     let pipeline: MTLComputePipelineState
     let buffer: MTLBuffer

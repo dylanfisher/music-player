@@ -86,7 +86,7 @@ struct FrameReport: Sendable {
     var captions = 0
     /// Whether the audition's mode is on, for the window's mark.
     var auditioning = false
-    /// The color on screen, nil unless the room's lights take it.
+    /// The color for the room's lights, the screen's `ScreenSample.lead` on, nil unless the room's lights take it.
     var screenColor: LightColor?
 }
 
@@ -477,6 +477,14 @@ final class FlockFrames: RenderBody {
         commit(last)
     }
 
+    /// The color on screen as it will be once the lights show it.
+    private var lightColor: LightColor? {
+        guard let color = screenSample?.color else { return nil }
+        let share = renderer.direction?.scheme == nil ? 0 : renderer.direction?.schemeShare ?? 0
+        return LightColor(
+            renderer.schemeShow.leading(color, by: ScreenSample.lead, share: share))
+    }
+
     private func sampleScreen() {
         do {
             screenSample = try ScreenSample(
@@ -661,7 +669,7 @@ final class FlockFrames: RenderBody {
             particles: renderer.particleCount,
             panel: panel ? self.panel : nil, caption: audition.caption,
             captions: audition.captions, auditioning: audition.isOn,
-            screenColor: screenSample?.color.flatMap(LightColor.init))
+            screenColor: lightColor)
     }
 
     /// Builds the particles again when the Particles parameter asks for another count.

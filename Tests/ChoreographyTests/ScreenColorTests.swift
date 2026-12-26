@@ -55,4 +55,31 @@ import simd
         screen.take((0..<1600).map { specks[($0 + $0 / 40) % 4] }, columns: 40)
         #expect(Self.isNear(screen.color, Self.white), "\(screen.color as Any)")
     }
+
+    /// While a scheme comes in, the color sent is nearer the one on screen a second later than
+    /// the one on screen now is; with none coming in it's the one on screen.
+    @Test func aSchemeComingInLeadsTheColor() {
+        func full(_ color: SIMD3<Float>) -> SIMD3<Float> { color / color.max() }
+        var show = ColorSchemeShow()
+        func step(_ scheme: ColorScheme, _ frames: Int) {
+            for _ in 0..<frames {
+                show.step(scheme, hue: scheme.home, saturation: 0.832, dt: 1.0 / 60)
+            }
+        }
+        step(ColorScheme(home: 0, draw: 0.25), 60)
+        let still = full(show.colors.dominant)
+        #expect(show.leading(still, by: 1, share: 1) == still)
+        for frames in [30, 60, 60] {
+            step(ColorScheme(home: 0.3, draw: 0.25), frames)
+            let now = full(show.colors.dominant)
+            let sent = show.leading(now, by: 1, share: 1)
+            var later = show
+            for _ in 0..<60 {
+                later.step(
+                    ColorScheme(home: 0.3, draw: 0.25), hue: 0.3, saturation: 0.832, dt: 1.0 / 60)
+            }
+            let then = full(later.colors.dominant)
+            #expect(simd_distance(sent, then) < 0.3 * simd_distance(now, then), "\(sent) \(then)")
+        }
+    }
 }
