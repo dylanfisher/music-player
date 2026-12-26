@@ -119,10 +119,14 @@ a test that failed without it too. For a branch that lands on a phase branch:
 - **Not beside the open player.** GPU tests refuse to start on a Mac where MusicPlayer is open: a
   full run on 2026-12-26 took the owner's visualizer to 30 frames a second. Run them on the other
   Mac, or with `GPU_BESIDE_PLAYER=1` where nobody is watching.
-- **Not on the primary Mac** (Mac17,6) until the cause is found. On 2026-12-26 its GPU stopped
-  responding twice, minutes into a run of VisualizerTests: the first ended in a kernel panic, the
-  second in a forced restart. `scripts/test` refuses GPU targets there, so run them with
-  `./scripts/remote mbp2021 …`, one at a time. `TEST_GPU_HERE=1` is for whoever looks for the cause.
+- **Small runs only on the primary Mac** (Mac17,6). On 2026-12-26 its GPU stopped responding twice,
+  minutes into a whole run of VisualizerTests: the first ended in a kernel panic, the second in a
+  forced restart. `scripts/test` runs up to 15 named suites there, one run at a time, four tests
+  drawing at once and no soak tests, and refuses more. Whole runs go to the other Mac:
+  `./scripts/remote mbp2021 ./scripts/test --gpu-batches VisualizerTests`, which takes the target a
+  few suites at a time. `TEST_GPU_HERE=1` lets any run through: only at the owner's word.
+  A likely cause was found: `lookAround` left some threads out of a barrier the rest waited at, in
+  frames whose size isn't a multiple of a tile's. It is fixed, but no run has shown it was that.
 - **Keep the GPU's queue short.** Ask for the few suites the question needs, in one command.
 
 Landing on main still takes the full gate.

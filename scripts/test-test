@@ -45,6 +45,8 @@ grep -q 'rerun it once alone with' <<<"$out" || fail "the busy notice didn't say
 if out=$(TEST_LOAD=high ./scripts/test --load 2>&1); then fail "TEST_LOAD=high passed: $out"; fi
 
 scratch=$(mktemp -d)
+# No test here draws anything, so an open player doesn't matter.
+export GPU_BESIDE_PLAYER=1
 trap 'rm -rf "$scratch"' EXIT
 lock=$scratch/gpu.lock
 order=$scratch/order
@@ -84,18 +86,23 @@ printf '%s\n' "$dead" >"$lock/pid"
 ./scripts/test --gpu-lock "$lock" true || fail "could not clear a stale lock"
 [ ! -e "$lock" ] || fail "stale lock was not removed after re-acquisition and release"
 
-# On the Mac model whose GPU these tests hung, a filter that names a GPU target or no target at all
-# is refused before anything runs, and one that names another target isn't. `swift` is a stand-in,
-# so no test ever runs here.
+# On the Mac model whose GPU whole runs hung, a filter of a few suites of a GPU target runs, four
+# tests at a time without soak tests; one of the whole target, of too many suites, of none it has
+# or of no target is refused before anything runs. `swift` is a stand-in, so no test runs here.
 mkdir "$scratch/bin"
 cat >"$scratch/bin/sysctl" <<'SH'
 #!/bin/bash
 if [ "$*" = "-n hw.model" ]; then echo Mac17,6; else exec /usr/sbin/sysctl "$@"; fi
 SH
-printf '#!/bin/bash\necho "swift ran: $*"\n' >"$scratch/bin/swift"
+printf '#!/bin/bash\necho "swift ran: $* soak=$TEST_SKIP_SOAK places=$TEST_GPU_PLACES"\n' >"$scratch/bin/swift"
 chmod +x "$scratch/bin/sysctl" "$scratch/bin/swift"
-for filter in '^VisualizerTests\.HalfSteer' HalfSteer; do
-  out=$(PATH=$scratch/bin:$PATH ./scripts/test --filter "$filter" 2>&1)
+for filter in '^VisualizerTests\.(HalfSteerTests|TracerTests)/' '^VisualizerTests\.TracerTests/aTest'; do
+  out=$(PATH=$scratch/bin:$PATH ./scripts/test --filter "$filter" 2>&1) ||
+    fail "--filter $filter was refused on the Mac whose GPU hung: $out"
+  grep -q "swift ran.* soak=1 places=4" <<<"$out" || fail "--filter $filter wasn't run gently: $out"
+done
+for filter in '^VisualizerTests\.' '^VisualizerTests\.[A-M]' '^VisualizerTests\.NoSuchTests/' HalfSteer; do
+  out=$(WHOLE_RUN=1 PATH=$scratch/bin:$PATH ./scripts/test --filter "$filter" 2>&1)
   status=$?
   [ "$status" = 3 ] || fail "--filter $filter exited $status on the Mac whose GPU hung: $out"
   ! grep -q "swift ran" <<<"$out" || fail "--filter $filter ran on the Mac whose GPU hung"
@@ -103,6 +110,19 @@ done
 out=$(PATH=$scratch/bin:$PATH ./scripts/test --filter '^ChoreographyTests\.LoudLight' 2>&1) ||
   fail "a filter of a target with no GPU was refused: $out"
 grep -q "swift ran" <<<"$out" || fail "a filter of a target with no GPU ran nothing: $out"
+# The gentle whole run: refused there, and elsewhere every suite once, a few to a process.
+if out=$(PATH=$scratch/bin:$PATH ./scripts/test --gpu-batches VisualizerTests 2>&1); then
+  fail "--gpu-batches ran on the Mac whose GPU hung"
+fi
+out=$(TEST_GPU_HERE=1 PATH=$scratch/bin:$PATH ./scripts/test --gpu-batches VisualizerTests 2>&1) ||
+  fail "--gpu-batches failed: $out"
+batches=$(cat .build/test-logs/VisualizerTests.batch*.log | grep -o '(.*)\[')
+for suite in HalfSteerTests PassTimesAlone theDisplayAssertionIsTakenOnceWhileShownAndReleasedWhenHiddenMinimizedOrClosed; do
+  [ "$(tr '(|)' '\n' <<<"$batches" | grep -cx "$suite")" = 1 ] || fail "$suite wasn't in one batch: $batches"
+done
+[ "$(tr -cd '|\n' <<<"$batches" | awk '{ if (length > m) m = length } END { print m }')" = 14 ] ||
+  fail "a batch doesn't hold 15 suites at most"
+
 # A copy on another Mac, with no .git: a filter of a suite alone runs, for scripts/remote has the lock.
 mkdir -p "$scratch/copy/Tests/VisualizerTests"
 cp -R scripts "$scratch/copy/"

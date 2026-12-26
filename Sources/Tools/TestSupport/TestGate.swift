@@ -4,8 +4,11 @@ import Foundation
 /// `.largeStack` takes one for each test it runs, so only that many tests that draw frames have
 /// their renderers' buffers on the GPU at one time (ADR 0341).
 actor TestGate {
-    /// Every test the trait scopes shares this one.
-    static let shared = TestGate(limit: TestGate.defaultLimit)
+    /// Every test the trait scopes shares this one. TEST_GPU_PLACES sets its places, fewer where
+    /// many at once have hung the GPU (scripts/test).
+    static let shared = TestGate(
+        limit: ProcessInfo.processInfo.environment["TEST_GPU_PLACES"].flatMap(Int.init)
+            ?? TestGate.defaultLimit)
 
     /// Sixteen, about the cores: eight made a full run 65% slower and 32 bounded the buffers
     /// little (ADR 0341).

@@ -12,6 +12,8 @@
 #                                   form then skips them.
 #   ./scripts/test <args>           passes args to `swift test`, e.g. --filter RingBufferTests
 #   ./scripts/test --gpu-targets    the test targets that take the GPU lock, one per line
+#   ./scripts/test --gpu-batches <target>   all of a GPU target, gently: gpu_suites_most suites to
+#                                   a process, one process after another, four tests at a time
 #
 # scripts/affected.swift says which paths a test reads and which test targets a changed path
 # affects. `--changed` is the inner loop; ./scripts/check runs the plain form.
@@ -39,8 +41,9 @@
 # without their soak tests and fails one over its budget at any load. The <args> form takes the
 # GPU lock when its arguments name a GPU target, or no test target at all.
 #
-# No GPU target runs on a Mac of the model in gpu_hangs_on, whose GPU these tests have hung;
-# TEST_GPU_HERE=1 runs one there anyway, for whoever looks for the cause (docs/testing.md).
+# A Mac of the model in gpu_hangs_on, whose GPU whole runs have hung, runs a GPU target only as a
+# --filter of at most gpu_suites_most of its suites by name, without their soak tests, four tests
+# drawing at a time; TEST_GPU_HERE=1 lets any run through (docs/testing.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ "${1-}" != --gpu-lock ]; then ./scripts/landed-first "$@"; fi
@@ -203,16 +206,49 @@ check_budgets() {
 # VisualizerTests: the first time the kernel panicked, the second it had to be restarted by force.
 gpu_hangs_on=Mac17,6
 
-# refuse_gpu <what> — ends the run, saying why, on a Mac of that model.
+# The most suites of a GPU target in one run there, and in each process of --gpu-batches.
+gpu_suites_most=15
+
+# gpu_hangs — whether this is a Mac of that model, and nobody has let the run through.
+gpu_hangs() { [ -z "${TEST_GPU_HERE:-}" ] && [ "$(sysctl -n hw.model)" = "$gpu_hangs_on" ]; }
+
+# refuse_gpu <what> — ends the run, saying why, on such a Mac.
 refuse_gpu() {
-  if [ -n "${TEST_GPU_HERE:-}" ] || [ "$(sysctl -n hw.model)" != "$gpu_hangs_on" ]; then return 0; fi
+  gpu_hangs || return 0
   cat >&2 <<EOF
-✘ $1: GPU tests don't run on this Mac. They hung its GPU twice on 2026-12-26 and the cause isn't
-  known yet. Run them on the other Mac: ./scripts/remote mbp2021 ./scripts/test …
-  A test that uses no GPU runs here when the filter names its target: --filter '^ChoreographyTests\.'
-  (docs/testing.md, "Not on the primary Mac")
+✘ $1: this Mac runs GPU tests only a few suites at a time. Whole runs hung its GPU twice on
+  2026-12-26. Name up to $gpu_suites_most suites: --filter '^VisualizerTests\.(ThisTests|ThatTests)/'
+  or run it on the other Mac: ./scripts/remote mbp2021 ./scripts/test …
+  (docs/testing.md, "Small runs only on the primary Mac")
 EOF
   exit 3
+}
+
+# gpu_suites <target> — the suites of a test target, one per line: each type in a file with tests.
+gpu_suites() {
+  (grep -rlE '@Test' "Tests/$1" || true) | tr '\n' '\0' |
+    xargs -0 grep -hoE '^[[:space:]]*(@[A-Za-z]+(\([^)]*\))? )*(final )?(struct|class|actor|enum) [A-Za-z0-9_]+' |
+    awk '{ print $NF }' | sort -u
+}
+
+# few_suites <target> <words> — whether a test command's words name some of the target's suites,
+# and no more than gpu_suites_most of them.
+few_suites() {
+  local target=$1 pattern="" word named
+  shift
+  while [ $# -gt 0 ]; do
+    word=$1
+    case "$word" in
+      --filter) word=${2-} && shift ;;
+      --filter=*) word=${word#--filter=} ;;
+      *) shift && continue ;;
+    esac
+    pattern="$pattern${pattern:+|}($(sed -E 's#/[^|)]*##g' <<<"$word"))"
+    shift
+  done
+  [ -n "$pattern" ] || return 1
+  named=$(gpu_suites "$target" | sed "s/^/$target./" | grep -cE "$pattern" || true)
+  [ "$named" -gt 0 ] && [ "$named" -le "$gpu_suites_most" ]
 }
 
 # gpu_lock_path — the GPU lock, one for every worktree of this repo.
@@ -254,7 +290,7 @@ acquire_gpu_lock() {
   printf '%s\n' "$$" >"$lock/pid"
 }
 
-fresh=0 changed=0 ref=HEAD args=() skip_soak=
+fresh=0 changed=0 ref=HEAD args=() skip_soak= batches=
 while [ $# -gt 0 ]; do
   case "$1" in
     --fresh) fresh=1 ;;
@@ -264,6 +300,7 @@ while [ $# -gt 0 ]; do
       ;;
     --soak-targets) soak_targets; exit 0 ;;
     --gpu-targets) gpu_targets; exit 0 ;;
+    --gpu-batches) batches=${2:?a GPU test target}; shift ;;
     --alone-suites) alone_suites; exit 0 ;;
     --load) load_line "at the start"; busy_notice; exit 0 ;;
     --test-times) test_times "$2" "$3"; exit 0 ;;
@@ -320,6 +357,39 @@ swift_test() {
 # A run that tests nothing leaves no list from an earlier one for scripts/check to read.
 rm -f "$logs/gpu-budget-unchecked"
 
+# All of a GPU target in processes of a few suites, so no more is on the GPU at once and a hang
+# names the few it was in.
+if [ -n "$batches" ]; then
+  refuse_gpu "all of $batches"
+  load_line "at the start"
+  if [ -e .git ]; then
+    gpu_lock=$(gpu_lock_path)
+    acquire_gpu_lock "$gpu_lock" "$batches"
+    trap 'rm -rf "$gpu_lock"' EXIT
+  fi
+  export TEST_GPU_PLACES=${TEST_GPU_PLACES:-4}
+  swift build --build-tests
+  mkdir -p "$logs"
+  status=0 batch=0
+  together=$(gpu_suites "$batches" | grep -v 'Alone$' | paste -sd'|' - | tr '|' '\n' | xargs -n "$gpu_suites_most" | tr ' ' '|')
+  # The tests outside any suite go last, by name.
+  loose=$(grep -rhoE '^@Test.* func [A-Za-z0-9_]+' "Tests/$batches" | awk '{ print $NF }' | paste -sd'|' - || true)
+  while read -r suites; do
+    if [ -z "$suites" ]; then continue; fi
+    batch=$((batch + 1))
+    log=$logs/$batches.batch$batch.log
+    if swift_test --skip-build --filter "^$batches\.($suites)[/(]" >"$log" 2>&1 </dev/null; then
+      echo "✔ batch $batch: $(grep -E '^✔ Test run with ' "$log" | sed 's/^✔ Test run with //')"
+    else
+      status=1
+      echo "✘ batch $batch ($log): $suites"
+      grep -E '^✘ Test .*(recorded|failed)' "$log" | cut -c1-200 || tail -5 "$log"
+    fi
+  done < <(printf '%s\n' "$together"; gpu_suites "$batches" | grep 'Alone$' || true; printf '%s\n' "$loose")
+  load_line "at the end"
+  exit "$status"
+fi
+
 if [ "${#args[@]}" -gt 0 ]; then
   load_line "at the start"
   # Arguments that name a GPU target take the GPU lock, as a run of the target does (ADR 0270),
@@ -336,7 +406,11 @@ if [ "${#args[@]}" -gt 0 ]; then
   done
   if [ -z "$named" ] && [ -e .git ]; then gpu="a filter that names no test target"; fi
   if [ -n "$gpu" ]; then
-    refuse_gpu "$gpu"
+    if gpu_hangs; then
+      few_suites "$gpu" "${args[@]}" || refuse_gpu "$gpu"
+      export TEST_SKIP_SOAK=1 TEST_GPU_PLACES=4
+      echo "… $gpu: four tests at a time and no soak tests, on this Mac"
+    fi
     gpu_lock=$(gpu_lock_path)
     acquire_gpu_lock "$gpu_lock" "$gpu"
     trap 'rm -rf "$gpu_lock"' EXIT
