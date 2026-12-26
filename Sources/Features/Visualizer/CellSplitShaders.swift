@@ -28,6 +28,12 @@ enum CellSplitShaders {
     static let sort: Float = 0.8
     /// How far the waves bend a cut, in body radii, and their ways' lengths in 1/radius.
     static let bend: Float = 0.62
+    static let waves = (
+        SIMD3<Float>(1.3, 2.1, -0.9), SIMD3<Float>(-2.6, 0.8, 1.7), SIMD3<Float>(1.9, -2.4, 3.2)
+    )
+    private static func metal(_ way: SIMD3<Float>) -> String {
+        "float3(\(way.x), \(way.y), \(way.z))"
+    }
     /// The place noise's cells a body radius, and how far one place opens before another.
     static let patch: Float = 1.7
     static let uneven: Float = 1.4
@@ -77,9 +83,9 @@ enum CellSplitShaders {
         // How far `d`, in body radii from the body's centre, is past cut `cut`, toward its
         // smaller piece, and in `way` the way across the cut there.
         static float cutAcross(float3 d, constant float4 *cut, thread float3 &way) {
-            constexpr float3 a = float3(1.3, 2.1, -0.9);
-            constexpr float3 b = float3(-2.6, 0.8, 1.7);
-            constexpr float3 c = float3(1.9, -2.4, 3.2);
+            constexpr float3 a = \(metal(waves.0));
+            constexpr float3 b = \(metal(waves.1));
+            constexpr float3 c = \(metal(waves.2));
             float3 wave = float3(dot(d, a), dot(d, b), dot(d, c)) + cut[1].xyz;
             float3 turn = cos(wave);
             constexpr float each = \(bend) / 3.0;
@@ -156,6 +162,56 @@ enum CellSplitShaders {
         }
 
         """
+}
+
+/// Where a drop's cut lies (`CellSplit.cut`): across the picture and through the mass the last
+/// count saw, a little to one side of its middle, both taken as it lands and kept.
+struct CutView {
+    /// How much less a drop's cut is bent than a slow one, by how long its way is: bent as far it
+    /// folds back on itself, and what lies either side is no longer two pieces.
+    static let straightens: Float = 1.8
+    /// How far from the first cut the second goes through the larger piece, in body radii.
+    static let second: Float = 0.45
+    private var seed: Float = 0
+    private var facing = matrix_identity_float3x3
+    private var mass = SIMD3<Float>.zero
+
+    /// `frame` with its cuts in the world, the camera's `facing` its right, up and back and the
+    /// `mass` seen off the world's middle; any other split as it is.
+    mutating func placed(
+        _ frame: CellSplit.Frame, _ u: FlockUniforms, facing: simd_float3x3?, mass: SIMD3<Float>?
+    ) -> CellSplit.Frame {
+        guard frame.strike > 0 else {
+            seed = -1
+            return frame
+        }
+        if frame.seed != seed {
+            (seed, self.facing) = (frame.seed, facing ?? self.facing)
+            let bound = SIMD3(u.thrown.x, u.thrown.y, u.thrown.z)
+            self.mass = mass.map { ($0 - bound) / max(u.reach.x, 1e-3) } ?? .zero
+        }
+        var placed = frame
+        // Held under what bleeds a speed past zero in one long step.
+        placed.amount = min(
+            frame.amount * frame.strike, 1 / (CellSplitShaders.bleed * max(u.motion.x, 1e-3)))
+        var through = self.mass
+        for index in placed.cuts.indices {
+            let cut = placed.cuts[index]
+            let way = self.facing * cut.way
+            // What the cut's own waves are there, so it passes where it is meant to.
+            let waves = CellSplitShaders.waves
+            let bent = SIMD3(
+                sin(simd_dot(through, waves.0) + cut.phases.x),
+                sin(simd_dot(through, waves.1) + cut.phases.y),
+                sin(simd_dot(through, waves.2) + cut.phases.z))
+            placed.cuts[index].way = Self.straightens * way
+            placed.cuts[index].offset =
+                Self.straightens * (simd_dot(through, way) + cut.offset)
+                + CellSplitShaders.bend / 3 * bent.sum()
+            through -= Self.second * way
+        }
+        return placed
+    }
 }
 
 extension FlockRenderer {

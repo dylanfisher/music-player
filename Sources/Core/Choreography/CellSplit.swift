@@ -86,11 +86,15 @@ package struct CellSplit {
         package var sorted: Float = 0
         /// The place noise's seed, under 2^16 so the shader's float holds it exactly.
         package var seed: Float = 0
+        /// For a drop's cut, how much harder its forces act now, and 0 for any other split. Its
+        /// cuts' ways are as seen, right, up and toward the eye, and their offsets from the mass's
+        /// middle, which the renderer knows (`CutView`).
+        package var strike: Float = 0
 
         package var description: String {
             amount > 0 || released > 0
                 ? "amount \(amount) cuts \(cuts) gather \(gather) released \(released) "
-                    + "sorted \(sorted) seed \(seed)"
+                    + "sorted \(sorted) seed \(seed)" + (strike > 0 ? " strike \(strike)" : "")
                 : "no split"
         }
     }
@@ -111,9 +115,18 @@ package struct CellSplit {
 
     /// How a drop's cut runs (`cut`): the seconds it opens over, stands open and closes over, how
     /// fast its forces come in and out, a second, and how wide it is, in body radii.
-    static let struck = (opens: Float(1.1), holds: 1.5...4 as ClosedRange<Float>, back: Float(2.5))
-    static let struckPace: Float = 4
-    static let struckWidths: ClosedRange<Float> = 0.22...0.4
+    static let struck = (
+        opens: Float(0.45), holds: 1.2...2.6 as ClosedRange<Float>, back: Float(2.5)
+    )
+    static let struckPace: Float = 15
+    static let struckWidths: ClosedRange<Float> = 0.25...0.4
+    /// How much harder than a slow split's its forces act as it lands and while it stands open, and
+    /// the seconds the first falls to the second over: the flock's own flow closes a softer one.
+    static let strikes = (lands: Float(7), holds: Float(1.2), over: Float(0.35))
+    /// How far off the mass's middle it lies, in body radii, so its pieces are uneven, and how far
+    /// it leans out of the picture's plane, either way.
+    static let struckOffsets: ClosedRange<Float> = 0.06...0.2
+    static let struckLean: Float = 0.3
 
     private(set) var frame = Frame()
     /// The split running, nil for none, and its seconds so far.
@@ -275,6 +288,11 @@ package struct CellSplit {
                     Self.eased((elapsed / draw.seconds - cut.start) / cut.span) * (1 - back)
             }
             frame.gather = draw.gathers ? back : 0
+            if draw.isStruck {
+                let strikes = Self.strikes
+                frame.strike =
+                    strikes.holds + (strikes.lands - strikes.holds) * exp(-elapsed / strikes.over)
+            }
             // The swimmers leave as the last cuts open, and come home as the pieces gather.
             out =
                 draw.handed * Self.eased((elapsed / draw.seconds - 0.55) / 0.6)
@@ -284,34 +302,37 @@ package struct CellSplit {
                 staysOut = moment.body > 0 ? out : 0
                 self.draw = nil
                 (frame.amount, frame.cuts, frame.gather, frame.seed) = (0, [], 0, 0)
+                frame.strike = 0
             }
         }
         let most = Self.releasePace * max(dt, 0)
         frame.released += min(max(out * free - frame.released, -most), most)
     }
 
-    /// A drop of `size` cuts the body in two, or by chance one half again, at once, and the
-    /// pieces close after a while. Nothing while a split runs.
-    mutating func cut(random: inout SeededRandom, axis: SIMD3<Float>, size: Float) {
+    /// A drop of `size` cuts the body in two, or by chance the larger half again, at once and
+    /// through its mass, and the pieces close after a while. Nothing while a split runs.
+    mutating func cut(random: inout SeededRandom, size: Float) {
         guard draw == nil else { return }
+        let angle = 2 * Float.pi * random.next()
+        // Across the picture, so the pieces come apart as seen, not one behind the other.
+        let axis = simd_normalize(
+            SIMD3(cos(angle), sin(angle), Self.struckLean * (2 * random.next() - 1)))
         var made = Draw(
             seconds: Self.struck.opens * (0.7 + 0.6 * random.next()),
             hold: Self.within(Self.struck.holds, random.next()), back: Self.struck.back)
         (made.gathers, made.isStruck) = (true, true)
         made.seed = Float(Int(random.next() * 65_535))
         let count = random.next() < 0.35 * size ? 2 : 1
-        made.cuts = Array(
-            Self.cuts(
-                &random,
-                axis: random.next() < 0.5 ? axis : FormBody.unit(random.next(), random.next())
-            ).prefix(count))
+        made.cuts = Array(Self.cuts(&random, axis: axis).prefix(count))
         for index in made.cuts.indices {
+            made.cuts[index].way = index == 0 ? axis : SIMD3(-axis.y, axis.x, 0)
+            made.cuts[index].offset = Self.within(Self.struckOffsets, random.next())
             made.cuts[index].width = Self.within(Self.struckWidths, random.next())
             made.cuts[index].dissolves = false
             (made.cuts[index].start, made.cuts[index].span) = (0.35 * Float(index), 0.65)
         }
         (draw, elapsed) = (made, 0)
-        (frame.cuts, frame.seed) = (made.cuts, made.seed)
+        (frame.cuts, frame.seed, frame.strike) = (made.cuts, made.seed, Self.strikes.lands)
     }
 
     /// The swimmers' order up to which particles gather in the pieces that go as swimmers,

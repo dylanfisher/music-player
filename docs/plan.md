@@ -2047,7 +2047,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
      drop acts are four and mild for this. Draw among the split, the shatter, the compression, the
      detonations, 4u's impacts as they land, a change of palette alone, and a short strobe. Never
      the same twice running, by the swell's size. A strobe is rare and short (the owner has asked for
-     less of it before). **Built 2026-12-23 (ADR 0546)**, without 4u's impacts.
+     less of it before). **Built 2026-12-23 (ADR 0546)**, without 4u's impacts. The cut in two goes
+     through the body's mass and lands on the hit since 2026-12-26, unjudged.
    - **D. The calm before it** ("the swelling explosive moments are more exciting when paired with a
      moment of calm"; and, the same day, that this is no rule either). Quiet music may let the flock
      slow toward rest, dim and draw in, with a few particles still moving (never all), by 4y's

@@ -99,4 +99,38 @@ import simd
         SwimmerShowing().apply(to: &swimmers, &body, released: 0.5)
         #expect(abs(swimmers.share - 0.6) < 1e-6)
     }
+
+    /// A drop's cut is half open within a fifth of a second, lies across the picture and off the
+    /// middle, another way for each draw, and ends with nothing left of it.
+    @Test func aDropsCutLandsOnTheHit() throws {
+        var ways: Set<Float> = []
+        for seed in UInt32(0)..<40 {
+            var split = CellSplit()
+            var random = SeededRandom(seed: seed)
+            split.cut(random: &random, size: 1)
+            let first = try #require(split.frame.cuts.first)
+            #expect(CellSplit.struckOffsets.contains(first.offset))
+            #expect(abs(first.way.z) <= CellSplit.struckLean)
+            ways.insert(first.way.x)
+            let still = Self.moment(3, body: 0)
+            for _ in 0..<12 { split.step(still, dt: Self.dt) }
+            #expect(split.frame.amount == 1)
+            #expect(split.frame.cuts[0].open > 0.5, "\(seed): \(split.frame.cuts[0].open)")
+            #expect(split.frame.strike > CellSplit.strikes.holds)
+            for _ in 0..<(8 * 60) { split.step(still, dt: Self.dt) }
+            #expect(split.frame == CellSplit.Frame())
+        }
+        #expect(ways.count == 40)
+    }
+
+    /// The mass's middle is the dense body's, wherever the frame's middle and the dust are.
+    @Test func theMassIsTheDenseBodys() throws {
+        var cells = [Float](repeating: 1, count: 32 * 18)
+        for row in 10..<14 { for column in 22..<26 { cells[row * 32 + column] = 200 } }
+        let view = CameraKnot.View(
+            projection: matrix_identity_float4x4, right: SIMD3(1, 0, 0), up: SIMD3(0, 1, 0))
+        let mass = try #require(CameraKnot.mass(cells, across: 32, view: view))
+        #expect(simd_length(mass - SIMD3(0.5, 1.0 / 3, 0)) < 0.02, "\(mass)")
+        #expect(CameraKnot.mass(cells.map { _ in 0 }, across: 32, view: view) == nil)
+    }
 }

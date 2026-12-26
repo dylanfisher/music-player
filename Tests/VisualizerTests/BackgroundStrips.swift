@@ -131,12 +131,13 @@ struct BackgroundStrips {
                         ))
                 },
                 onStep: { frame, _ in
-                    var random = SeededRandom(seed: 5)
+                    var random = SeededRandom(seed: 5 + made.director.trackSeed)
                     switch frame == first ? Self.value("VERB") : nil {
                     case "strobe": made.director.dropMoves.verbs.flash(random)
                     case "cut":
-                        made.director.cellSplit.cut(
-                            random: &random, axis: SIMD3(1, 0, 0), size: 1)
+                        // A drop makes none while the body divides slowly, as the strip's may.
+                        made.director.cellSplit = CellSplit()
+                        made.director.cellSplit.cut(random: &random, size: 1)
                     default: break
                     }
                     guard let direction = made.direction else { return }

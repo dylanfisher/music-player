@@ -20,6 +20,11 @@ size, the body and the track's own leanings; none but an act comes twice running
 three flashes at 2.8 a second, under the three a second that is the limit for photosensitive
 viewers, and at least 150 s apart.
 
+A drop's cut (2026-12-26) lies across the picture and through the middle of the densest of the body, as
+the last count saw it, less bent than a slow split's (ADR 0509), and pushes far harder as it lands. It
+was drawn round the bound's middle, which often held little, and opened over a second. The count comes a
+few frames late, as for the lead's part (ADR 0557), so where it lies may differ a little between two runs.
+
 **`Momentum`** (Momentum, 1) is a property of the flock. A look that goes round takes spin from what
 hits it, by its size, mostly the way it turns and at times against it. Drag and quiet take it away.
 It is kept through a change of look, and runs down in one that doesn't turn.

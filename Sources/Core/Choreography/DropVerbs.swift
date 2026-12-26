@@ -233,7 +233,7 @@ extension Director {
                 macro.compress(
                     verb == .shatter ? .shatter : .sphere, variant: dropMoves.variant))
         case .cut:
-            cellSplit.cut(random: &random, axis: SIMD3(1, 0, 0), size: drop.size)
+            cellSplit.cut(random: &random, size: drop.size)
             dropMoves.shocking = true
         case .chain:
             detonation.fire()

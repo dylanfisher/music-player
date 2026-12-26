@@ -233,8 +233,11 @@ import simd
 
     /// The same while a body divides, its cuts at their least width and part way open, with
     /// particles six radii out beside them. Fails if a term of the split's pass overflows far
-    /// from a cut, as a fast `tanh` of the distance over the width did.
-    @Test func theFlockStaysFiniteThroughASplit() throws {
+    /// from a cut, as a fast `tanh` of the distance over the width did. And through a drop's cut,
+    /// whose forces are many times as hard.
+    @Test(arguments: [0, CellSplit.strikes.lands]) func theFlockStaysFiniteThroughASplit(
+        strike: Float
+    ) throws {
         var first = CellSplit.Cut()
         first.way = SIMD3(1, 0, 0)
         first.offset = CellSplit.offsets.lowerBound
@@ -243,9 +246,10 @@ import simd
         var second = first
         second.way = SIMD3(0, 1, 0)
         (second.parent, second.side, second.dissolves) = (0, -1, true)
+        var split = CellSplit.Frame(amount: 1, cuts: [first, second], sorted: 0.3, seed: 5)
+        split.strike = strike
         let end = try Self.run(
-            seed: 7, reach: 6, strands: 0.2, seconds: 20,
-            split: CellSplit.Frame(amount: 1, cuts: [first, second], sorted: 0.3, seed: 5))
+            seed: 7, reach: 6, strands: 0.2, seconds: 20, split: split)
         let bad = end.positions.indices.filter {
             !(end.positions[$0].allFinite && end.velocities[$0].allFinite
                 && end.lights[$0].allFinite)

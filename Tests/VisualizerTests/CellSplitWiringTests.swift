@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import simd
 
 @testable import Analysis
 @testable import Choreography
@@ -51,6 +52,54 @@ import Testing
         print("split: bodies \(split), whole \(whole)")
         #expect(split.before == whole.before)
         #expect(split.most > whole.most, "\(split) against \(whole)")
+    }
+
+    /// A drop's cut goes through the mass: half a second on, little of the flock is left where it
+    /// lies and each side has a fair part of it, unlike the same step uncut.
+    @Test func aDropsCutPartsTheMass() throws {
+        func sides(cuts: Bool) throws -> (less: Float, between: Float, more: Float) {
+            let made = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: Self.particles)
+            made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .sphere)!)
+            made.follow(track: VisualizedTrack(title: "Calm", artist: nil, genre: nil), seed: 7)
+            func step(_ frames: Range<Int>) throws {
+                let commands = try #require(made.makeCommandBuffer())
+                for frame in frames {
+                    made.encodeStep(
+                        features: DirectorTests.ambient(Double(frame) / 60), dt: Self.dt,
+                        on: commands)
+                }
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+            try step(0..<240)
+            try step(240..<480)
+            var random = SeededRandom(seed: 5)
+            var cut = CellSplit()
+            cut.cut(random: &random, size: 0)
+            let facing = try #require(made.pose?.camera.facing)
+            let way = facing * (try #require(cut.frame.cuts.first)).way
+            let middle = try #require(made.occupancyCount.mass)
+            made.director.cellSplit = cuts ? cut : CellSplit()
+            try step(480..<510)
+            var (less, between, more) = (0, 0, 0)
+            for p in try made.readPositions() {
+                let s = simd_dot(SIMD3(p.x, p.y, p.z) - middle, way)
+                if abs(s - 0.12) < 0.1 {
+                    between += 1
+                } else if s < 0 {
+                    less += 1
+                } else {
+                    more += 1
+                }
+            }
+            let whole = Float(Self.particles)
+            return (Float(less) / whole, Float(between) / whole, Float(more) / whole)
+        }
+        let (cut, whole) = (try sides(cuts: true), try sides(cuts: false))
+        print("a drop's cut: \(cut), uncut \(whole)")
+        #expect(cut.between < 0.6 * whole.between, "\(cut) against \(whole)")
+        #expect(min(cut.less, cut.more) > 0.15, "\(cut)")
     }
 }
 

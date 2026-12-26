@@ -45,6 +45,20 @@ package struct CameraKnot {
     static let keeps: Float = 0.5
     static let near: Float = 0.35
 
+    /// The middle of where most of what the `cells` counted hold is, off the flock's own, `across`
+    /// a row, as `view` saw them; nil for an empty frame. A cell counts by the square of what it
+    /// holds, so the dense body is found and not the dust round it.
+    package static func mass(_ cells: [Float], across: Int, view: View) -> SIMD3<Float>? {
+        let size = SIMD2(Float(across), Float(cells.count / across))
+        var (sum, middle) = (Float(0), SIMD2<Float>.zero)
+        for index in cells.indices {
+            let weight = cells[index] * cells[index]
+            sum += weight
+            middle += weight * (SIMD2(Float(index % across), Float(index / across)) + 0.5) / size
+        }
+        return sum > 0 ? view.place(at: 2 * middle / sum - 1) : nil
+    }
+
     /// The knot of the `cells` counted, rows from the bottom, `across` a row, as `view` saw them;
     /// `last` the knot before. Nil with none.
     package static func find(

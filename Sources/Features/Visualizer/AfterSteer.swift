@@ -615,7 +615,10 @@ extension FlockRenderer {
         }
         if passes.contains(.split), let frame = direction?.cellSplit {
             bind(
-                CellSplitShaders.lanes(frame, reach: steering.reach.x), CellSplitShaders.index)
+                CellSplitShaders.lanes(
+                    cutView.placed(
+                        frame, steering, facing: pose?.camera.facing, mass: occupancyCount.mass),
+                    reach: steering.reach.x), CellSplitShaders.index)
         }
         if passes.contains(.cannon), let frame = direction?.cannon {
             bind(CannonShaders.lanes(frame), CannonShaders.index)

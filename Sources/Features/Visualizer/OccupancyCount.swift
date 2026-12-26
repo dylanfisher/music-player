@@ -40,6 +40,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var lastSides: SIMD2<Float>?
     private var lastMiddle: SIMD3<Float>?
     private var lastKnot: SIMD3<Float>?
+    private var lastMass: SIMD3<Float>?
     private var lastFigure: SIMD3<Float>?
     private var lastContrast: Float?
     private var lastReach: Float?
@@ -133,6 +134,9 @@ final class OccupancyCount: @unchecked Sendable {
         let figure = view.flatMap {
             CameraFigure.middle(cells, across: Self.screenColumns, view: $0)
         }
+        let mass = view.flatMap {
+            CameraKnot.mass(cells, across: Self.screenColumns, view: $0)
+        }
         // The contrast: the frame cells' spread over their mean.
         let mean = Float(total) / Float(Self.screenCells)
         var squares: Float = 0
@@ -158,7 +162,7 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard number == generation else { return }
-        (lastDepths, lastKnot, lastFigure) = (depthBins, knot, figure)
+        (lastDepths, lastKnot, lastFigure, lastMass) = (depthBins, knot, figure, mass)
         last = Float(occupied) / Float(sphereCells)
         lastLit = Float(lit) / Float(Self.screenCells)
         lastSides = 2 * halves / Float(Self.screenCells)
@@ -237,6 +241,14 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return lastKnot
+    }
+
+    /// The middle of the dense body in the frame (`CameraKnot.mass`), off the world's middle; nil
+    /// before the first is read and for an empty frame.
+    var mass: SIMD3<Float>? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastMass
     }
 
     /// The middle of the figure the flock made on the frame at the last count (`CameraFigure`), which
