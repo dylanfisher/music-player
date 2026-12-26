@@ -346,6 +346,12 @@ swift_test() {
   wait "$watch" 2>/dev/null || true
   started=$(grep -c '^◇ Test run started\.$' "$log" || true)
   ended=$(grep -cE '^[✔✘━] Test run with ' "$log" || true)
+  # A filter that matches nothing exits 0, and once passed for a run that had tested a fix.
+  if grep -q 'No matching test cases were run' "$log"; then
+    rm -f "$log"
+    echo "✘ no test matched: $*" >&2
+    return 1
+  fi
   rm -f "$log"
   if [ "$started" != "$ended" ]; then
     echo "$((started - ended)) of $started test runs ended without a summary: a test process exited partway through" >&2

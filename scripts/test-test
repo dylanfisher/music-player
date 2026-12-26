@@ -110,6 +110,16 @@ done
 out=$(PATH=$scratch/bin:$PATH ./scripts/test --filter '^ChoreographyTests\.LoudLight' 2>&1) ||
   fail "a filter of a target with no GPU was refused: $out"
 grep -q "swift ran" <<<"$out" || fail "a filter of a target with no GPU ran nothing: $out"
+# A filter that matches no test fails, where `swift test` passes.
+printf '#!/bin/bash\necho "warning: No matching test cases were run"\n' >"$scratch/swift-none"
+mkdir "$scratch/none"
+mv "$scratch/swift-none" "$scratch/none/swift"
+chmod +x "$scratch/none/swift"
+if out=$(PATH=$scratch/none:$PATH ./scripts/test --filter '^ChoreographyTests\.NoSuchTests/' 2>&1); then
+  fail "a filter that matched no test passed: $out"
+fi
+grep -q "no test matched" <<<"$out" || fail "a filter that matched nothing didn't say so: $out"
+
 # The gentle whole run: refused there, and elsewhere every suite once, a few to a process.
 if out=$(PATH=$scratch/bin:$PATH ./scripts/test --gpu-batches VisualizerTests 2>&1); then
   fail "--gpu-batches ran on the Mac whose GPU hung"
