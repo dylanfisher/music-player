@@ -692,6 +692,7 @@ final class FlockRenderer {
         }
         trailTurns.step(uniforms.motion.x, takes: particleCount >= halfSteer.least)
         uniforms.gridShift = gridShift
+        uniforms.dropFaint()
         encodeField(&uniforms, on: commands)
         encodeSteer(&uniforms, on: commands)
         encodeRanks(on: commands)
@@ -834,8 +835,8 @@ final class FlockRenderer {
             encoder.setTexture(curl, index: 2)
             swarmGrid.bind(to: encoder, fallback: grid)
             cellForces.bind(to: encoder)
-            shocks.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 6) }
-            comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
+            encoder.setLanes(shocks.shellsFirst, index: 6)
+            encoder.setLanes(comets.flyingFirst, index: 7)
             encodeBodyStep(encoder, steering)
             encodeSwimmerStep(encoder, steering)
             encodeAfterSteer(encoder, steering, whole: whole)

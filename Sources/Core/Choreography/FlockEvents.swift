@@ -41,7 +41,7 @@ package struct Comet: Equatable {
     package var shape: SIMD4<Float>
     /// x: how hard it turns what's near its path around the path, y: the length of the path
     /// it has flown, along which it does (ADR 0248).
-    var swirl: SIMD4<Float> = .zero
+    package var swirl: SIMD4<Float> = .zero
 
     package static let none = Comet(head: .zero, direction: .zero, shape: .zero)
 }

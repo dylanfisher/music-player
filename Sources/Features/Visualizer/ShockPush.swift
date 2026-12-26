@@ -31,8 +31,9 @@ enum ShockPush {
             float3 pushed = 0.0;
             #pragma clang loop unroll(disable)
             for (uint index = 0; index < shockCount; index++) {
+                // Those there are come first (`shellsFirst`).
+                if (shocks[index].shape.z <= 0.0) break;
                 Shock shock = shocks[index];
-                if (shock.shape.z <= 0.0 || shock.shape.w > 0.0) continue;
                 float3 offset = p - shock.center.xyz;
                 float distance = length(offset);
                 float across = (distance - shock.center.w) / shock.shape.y;

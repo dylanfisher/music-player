@@ -18,7 +18,9 @@ enum FlockWaveShaders {
     /// The waves among `shocks`, the youngest `drawn` of them, as `FlockUniforms.kickWaves`
     /// holds them: each its center and its shape, a slot with none all 0.
     static func uniform(_ shocks: [Shock]) -> FlockUniforms.KickWaves {
-        let waves = shocks.filter { $0.shape.w > 0 }.sorted { $0.center.w < $1.center.w }
+        let waves = shocks.filter { $0.shape.w > 0 && !FaintLevels.isFaint(wave: $0) }.sorted {
+            $0.center.w < $1.center.w
+        }
         var slots = [SIMD4<Float>](repeating: .zero, count: 2 * drawn)
         for (index, wave) in waves.prefix(drawn).enumerated() {
             (slots[2 * index], slots[2 * index + 1]) = (wave.center, wave.shape)
@@ -42,7 +44,7 @@ enum FlockWaveShaders {
             for (uint index = 0; index < \(drawn); index++) {
                 float4 center = u.kickWaves[2 * index];
                 float4 shape = u.kickWaves[2 * index + 1];
-                if (shape.w <= 0.0) continue;
+                if (shape.w <= 0.0) break;
                 float3 offset = p - center.xyz;
                 float distance = length(offset);
                 float across = (distance - center.w) / shape.y;

@@ -3115,6 +3115,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     34. Built, 2026-12-26 (ADR 0624): a flock that quiet music, a catch or a freeze holds is drawn and
        moved half at a time, as any other. Beethoven's op. 74, held in 87% of its
        frames, 5.76 to 5.47 ms at 4M, its p95 6.77 to 6.49.
+    35. Built, 2026-12-26 (ADR 0625): an effect that has faded too low to see is off for the step, and
+       its code is left out; most never got to 0. Caspa's Louder, 5.91 to 5.57 ms at 4M, its p99 8.06 to
+       7.14; One More Time, 5.13 to 4.82; Beethoven's op. 74 as before. The hits' empty slots are no
+       longer read.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

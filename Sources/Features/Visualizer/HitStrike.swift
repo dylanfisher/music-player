@@ -282,8 +282,6 @@ struct StrikeIdle: OptionSet, Hashable, Sendable {
 }
 
 extension FlockRenderer {
-    private static let noComets = [Comet](repeating: .none, count: FlockEvents.cometCount)
-
     /// The strike of the step on the steer's encoder, its buffers and textures bound, before the
     /// list and the parts that move on; nothing where no part has one.
     func encodeStrike(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
@@ -295,10 +293,7 @@ extension FlockRenderer {
             Self.bind(strike.u, encoder)
             encoder.setBytes(&was, length: length, index: HitStrike.wasIndex)
             setBehind(encoder, carried.behind, index: CarriedFlock.behindIndex.strike)
-            (strike.comets.isEmpty ? Self.noComets : strike.comets).withUnsafeBytes {
-                encoder.setBytes(
-                    $0.baseAddress!, length: $0.count, index: HitStrike.cometsWasIndex)
-            }
+            encoder.setLanes(strike.comets.flyingFirst, index: HitStrike.cometsWasIndex)
             guard let pipeline = strikeKernel(strike, steering) else { continue }
             encoder.setComputePipelineState(pipeline)
             dispatch(encoder, pipeline, threads: HalfSteer.partThreads(strike.u))

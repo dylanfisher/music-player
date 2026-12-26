@@ -8,8 +8,9 @@ enum CometPush {
                               thread float3 &acceleration, thread float &hit, thread float &glow) {
             #pragma clang loop unroll(disable)
             for (uint index = 0; index < cometCount; index++) {
+                // Those there are come first (`flyingFirst`).
+                if (comets[index].shape.y <= 0.0 && comets[index].swirl.x <= 0.0) break;
                 Comet comet = comets[index];
-                if (comet.shape.y <= 0.0 && comet.swirl.x <= 0.0) continue;
                 float3 offset = p - comet.head.xyz;
                 float along = dot(offset, comet.direction.xyz);
                 float3 aside = offset - along * comet.direction.xyz;
