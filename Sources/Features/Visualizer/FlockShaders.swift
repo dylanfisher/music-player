@@ -599,8 +599,9 @@ enum FlockShaders {
             if (id >= uint(u.grid.w)) return;
             float4 stored = positions[id];
             uint identity = identities[id];
-            float3 p = stored.xyz;
             float3 v = velocities[id].xyz;
+            stored.xyz += v * u.gridShift.w;
+            float3 p = stored.xyz;
             float dt = u.motion.x;
             // A step of zero redraws a still flock, which must keep its last streaks.
             if (dt > 0.0) previous[id] = stored;

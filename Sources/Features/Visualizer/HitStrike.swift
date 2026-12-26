@@ -56,13 +56,16 @@ enum HitStrike {
                                         [[texture(\(CellForces.index + 3))]],
                                     texture3d<float, access::sample> freeze
                                         [[texture(\(SpreadingFreezeShaders.beforeIndex))]],
+                                    constant float2 &behind
+                                        [[buffer(\(CarriedFlock.behindIndex.strike))]],
                                     uint id [[thread_position_in_grid]]) {
             id = turnsAt(id, u);
             if (id >= uint(u.grid.w)) return;
             uint identity = identities[id];
-            float3 p = positions[id].xyz;
             float4 moving = velocities[id];
             float3 v = moving.xyz;
+            // One still `behind` is struck where it is by now, and moves there with its line.
+            float3 p = positions[id].xyz + v * secondsBehind(id, behind);
             float dt = u.motion.x;
             float glow;
             float4 waved = waveAt(p, u, glow);
@@ -282,6 +285,7 @@ extension FlockRenderer {
             var was = strike.was
             Self.bind(strike.u, encoder)
             encoder.setBytes(&was, length: length, index: HitStrike.wasIndex)
+            setBehind(encoder, carried.behind, index: CarriedFlock.behindIndex.strike)
             (strike.comets.isEmpty ? Self.noComets : strike.comets).withUnsafeBytes {
                 encoder.setBytes(
                     $0.baseAddress!, length: $0.count, index: HitStrike.cometsWasIndex)

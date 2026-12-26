@@ -362,6 +362,7 @@ extension FlockShaders {
                                constant uint &lineCount [[buffer(13)]],
                                const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                constant FlockUniforms &steered [[buffer(\(CarriedFlock.steeredIndex))]],
+                               constant float2 &behind [[buffer(\(CarriedFlock.behindIndex.lines))]],
                                uint index [[thread_position_in_grid]],
                                ushort lane [[thread_index_in_simdgroup]]) {
             uint id = index;
@@ -370,6 +371,7 @@ extension FlockShaders {
             if (index < lineCount && (identities[id] + drawn - range.x) % drawn < range.y) {
                 float4 stored = positions[id];
                 float3 moving = velocities[id].xyz;
+                stored.xyz += moving * secondsBehind(id, behind);
                 float speed = length(moving);
                 float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
                     * exp2(-u.trail.z * fract(stored.w * 6151.0))

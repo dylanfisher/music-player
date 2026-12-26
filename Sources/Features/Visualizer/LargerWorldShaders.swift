@@ -311,8 +311,9 @@ final class LargerWorldGrid {
             uint id = packed[\(PackedFlock.header)u + uint(u.grid.w) + at];
             uint identity = identities[id];
             float4 stored = positions[id];
-            float3 p = stored.xyz;
             float3 v = velocities[id].xyz;
+            stored.xyz += v * u.gridShift.w;
+            float3 p = stored.xyz;
             float dt = u.motion.x;
             if (dt > 0.0) previous[id] = stored;
             float3 q = canvasIn(p, u);

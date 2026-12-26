@@ -3075,6 +3075,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     27. Built, 2026-12-26 (ADR 0613): a strike in a kernel without the code of the hits idle in it, 0.91 to
        0.67 ms at 4M in hard music. The frames with a strike are the longest, so the 95th percentile falls
        by 0.13 to 0.22 ms.
+    28. Built, 2026-12-26 (ADR 0615): where a frame draws half of the lines, only that half moves, two
+       steps at once, and the other waits for its own frame. 2M 3.30 to 3.16 ms in hard music and 2.72 to
+       2.58 in calm, 4M 5.09 to 4.84 and 3.74 to 3.47. Taking the idle code out of the lines' kernel, as the
+       steer's and the strike's do, won nothing: it waits for the memory.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

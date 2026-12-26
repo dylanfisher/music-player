@@ -373,8 +373,12 @@ final class LineTiles {
         holdsTurn = turn == 1
         leavesCounts = turn != 0 && !hasList
         var lineUniforms = uniforms
+        // Every other block, the first half's one more of an odd number.
+        let inBlocks = (count + HalfSteer.block - 1) / HalfSteer.block
+        let lines =
+            carry.map { $0.half > 0 } == true ? (inBlocks + 1) / 2 * HalfSteer.block : count
         let perLine = MTLSize(
-            width: (count + Self.tileThreads - 1) / Self.tileThreads, height: 1, depth: 1)
+            width: (lines + Self.tileThreads - 1) / Self.tileThreads, height: 1, depth: 1)
         // Close sprites as spots (ADR 0565).
         let spots = accented?.spots ?? spotsPipeline
         let isSpots =
@@ -476,6 +480,10 @@ final class LineTiles {
                     encoder.setBytes(
                         &whole, length: MemoryLayout<FlockUniforms>.stride,
                         index: CarriedFlock.steeredIndex)
+                    var behind = CarriedFlock.Behind.lanes(nil)
+                    encoder.setBytes(
+                        &behind, length: MemoryLayout<SIMD2<Float>>.size,
+                        index: CarriedFlock.behindIndex.lines)
                 }
             }
             if let offset = ["again": 0, "full": 12, "redo": 24][kernel.name] {

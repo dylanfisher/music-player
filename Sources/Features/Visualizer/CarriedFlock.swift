@@ -9,6 +9,9 @@ import Metal
 ///
 /// A frame that draws no tiles moves them in a pass of its own instead (`settleCarried`).
 ///
+/// Where a frame draws half of the lines (`LineTurns`), the tiles move that half alone, and the
+/// other half waits for the next frame, which draws it (`Behind`, ADR 0615).
+///
 /// Where the flock's own time holds some back or a change of speed leaves streaks, the same visit
 /// works out both (`Timed`, ADR 0590), and `previous` then holds where each was.
 struct CarriedFlock {
@@ -23,11 +26,19 @@ struct CarriedFlock {
     fileprivate(set) var moved = false
     /// Whether that step's other parts are still to move.
     var waits: Bool { step != nil && !moved }
+    /// The half the last frame left where it was; nil where every particle is where it should be.
+    fileprivate(set) var behind: Behind?
+    /// Moves every part in each frame, for the tests and the perf lane to hold the two apart.
+    var movesAll = false
     /// What the last step's other parts take from the flock's own time and its trails.
     fileprivate var timed: Timed?
     /// The splat's sample, and what it was taken by; nil for none.
     private var sample: MTLBuffer?
-    private var taken: (stride: Int, count: Int)?
+    private var taken: Sample?
+    /// The step's before, whose particles of the half left are in the sample still.
+    private var takenBefore: Sample?
+    /// The particles this step's is of.
+    private var particlesTaken = 0
 
     static let sampleBytes = 20
     /// The buffer indices of the steer's uniforms and `carry` in the lines' kernel, of the sample
@@ -38,6 +49,27 @@ struct CarriedFlock {
     static let sampleIndex = 24
     static let splatIndex = 23
     static let movedIndex = 24
+    /// Those of `Behind`'s lanes in the lines' kernels, a strike's and `carryFlock`, and the splat's.
+    static let behindIndex = (lines: 30, strike: 25, splat: 26)
+
+    /// A half of the flock's blocks, 1 or 2 as in `LineTurns`, that is a step of `seconds` behind.
+    /// No force acts on it in that step, and its balance waits for its next one (`balanceShares`),
+    /// so its velocity over those seconds is all it lacks. The part of it that takes its forces next
+    /// moves on in the steer (`FlockUniforms.gridShift`), the others with their lines.
+    struct Behind: Equatable {
+        var half: UInt32
+        var seconds: Float
+        static func lanes(_ behind: Behind?) -> SIMD2<Float> {
+            behind.map { SIMD2($0.seconds, Float($0.half)) } ?? .zero
+        }
+    }
+
+    /// What the splat's sample was taken by, and the half of it that is a step old.
+    private struct Sample {
+        var stride: Int
+        var count: Int
+        var behind: Behind?
+    }
 
     /// The lanes and buffers of the flock's own time (`LocalTimeShaders`) and of the streaks a change
     /// of speed leaves (`SpeedTrailShaders`), nil or empty for the one that doesn't run.
@@ -65,13 +97,36 @@ struct CarriedFlock {
     /// Notes a step of `u`'s forces: `waits` where its other parts are still to move.
     mutating func stepped(_ u: FlockUniforms, waits: Bool) {
         guard u.motion.x > 0 else { return }
+        takenBefore = taken
         (step, moved, taken, timed) = (waits ? u : nil, false, nil, nil)
     }
 
+    /// Whether a step of `u`, drawn by `turn`, moves the half that is behind.
+    func catchesUp(_ u: FlockUniforms, turn: UInt32) -> Bool {
+        guard let behind else { return true }
+        let (parts, part) = Int(u.dense.w).quotientAndRemainder(dividingBy: HalfSteer.laneParts)
+        return !isOff && parts > 1 && parts % 2 == 0 && part % 2 + 1 == behind.half
+            && turn == behind.half
+    }
+
+    /// Whether the tiles may leave the other half than `half` where it is as they draw `half` with
+    /// `carry`: always where they move nothing; else where the half drawn is the one the step's
+    /// part and its balance are in, and the sample has the other from the step before.
+    func leaves(otherThan half: UInt32, _ carry: LineTiles.Carry) -> Bool {
+        guard carry.moves else { return true }
+        let u = carry.steered
+        let (parts, part) = Int(u.dense.w).quotientAndRemainder(dividingBy: HalfSteer.laneParts)
+        guard !movesAll, carry.timed == nil, parts % 2 == 0, part % 2 + 1 == half,
+            u.motion.x - u.dense.z < TrailTurns.longest, let takenBefore
+        else { return false }
+        return carry.stride == takenBefore.stride && particlesTaken == takenBefore.count
+            && takenBefore.behind.map { $0.half == half } ?? true
+    }
+
     /// The sample for a splat of every `stride`th of `count` particles, or nil without one.
-    func sample(stride: Int, of count: Int) -> MTLBuffer? {
+    func sample(stride: Int, of count: Int) -> (buffer: MTLBuffer, behind: Behind?)? {
         guard let taken, taken.stride == stride, taken.count == count else { return nil }
-        return sample
+        return sample.map { ($0, taken.behind) }
     }
 
     /// What the tiles take on for a frame of `count` particles whose splat takes every
@@ -83,25 +138,42 @@ struct CarriedFlock {
         let length = (count + stride - 1) / stride * Self.sampleBytes
         if sample.map({ $0.length < length }) ?? true {
             sample = device.makeBuffer(length: length, options: .storageModePrivate)
+            takenBefore = nil
         }
+        particlesTaken = count
         return LineTiles.Carry(
             steered: step, moves: !moved, sample: sample,
-            stride: !moved && sample != nil ? stride : 0, timed: timed)
+            stride: !moved && sample != nil ? stride : 0, timed: timed,
+            behind: moved ? nil : behind)
     }
 
     /// What a pass after the tiles takes to tell where each particle was; nil where `previous`
     /// holds it.
     func drawn() -> LineTiles.Carry? {
-        step.map { LineTiles.Carry(steered: $0, moves: false, sample: nil, stride: 0) }
+        step.map {
+            LineTiles.Carry(
+                steered: $0, moves: false, sample: nil, stride: 0, behind: moved ? behind : nil)
+        }
     }
 
     /// Notes that the tiles moved the flock and took the sample as `carry` says.
     fileprivate mutating func drew(_ carry: LineTiles.Carry, of count: Int) {
         guard carry.moves else { return }
         moved = true
-        taken = carry.stride > 0 ? (carry.stride, count) : nil
+        behind =
+            carry.half == 0
+            ? nil
+            : Behind(
+                half: 3 - carry.half, seconds: carry.steered.motion.x - carry.steered.dense.z)
+        taken =
+            carry.stride > 0 ? Sample(stride: carry.stride, count: count, behind: behind) : nil
         // `previous` holds where each was.
         if carry.timed != nil { (step, moved, timed) = (nil, false, nil) }
+    }
+
+    /// Notes that every particle is where it should be, and where it was in `previous`.
+    fileprivate mutating func settled() {
+        (step, moved, timed, behind) = (nil, false, nil, nil)
     }
 
     static let source = """
@@ -137,10 +209,12 @@ struct CarriedFlock {
 
         // The parts of the flock that take no forces this step, moved on in a pass of their own;
         // or with `moved`, where they were before the tiles moved them, for a pass that reads it.
+        // Those that are `behind` move on by that first.
         kernel void carryFlock(device float4 *positions [[buffer(0)]],
                                device float4 *velocities [[buffer(1)]],
                                constant FlockUniforms &u [[buffer(2)]],
                                constant uint &moved [[buffer(\(movedIndex))]],
+                               constant float2 &behind [[buffer(\(behindIndex.strike))]],
                                device float4 *previous [[buffer(4)]],
                                const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                texture3d<float, access::sample> atlas [[texture(0)]],
@@ -149,6 +223,11 @@ struct CarriedFlock {
             if (id >= uint(u.grid.w) || !\(HalfSteer.coasts)) return;
             float4 stored = positions[id];
             float4 moving = velocities[id];
+            float late = secondsBehind(id, behind);
+            if (late > 0.0) {
+                stored.xyz += moving.xyz * late;
+                positions[id] = stored;
+            }
             previous[id] = stored;
             if (moved != 0u) {
                 previous[id].xyz -= moving.xyz * (u.motion.x - u.dense.z);
@@ -170,7 +249,9 @@ struct CarriedFlock {
         // `tileLines` where the flock steps in parts: with `carry.x` it first moves the parts that
         // took no forces in the step of `steered`, and every `carry.y`th particle goes to the
         // splat's sample. Where one of those parts was is its place less its velocity over the
-        // step. The lines listed again after an overflow move nothing.
+        // step. The lines listed again after an overflow move nothing. With `carry.z` the threads
+        // run over that half of the flock's blocks alone (`LineTurns`), and what is `behind` first
+        // moves on by that.
         kernel void tileLinesCarried(device float4 *positions [[buffer(0)]],
                                      device float4 *velocities [[buffer(1)]],
                                      constant FlockUniforms &u [[buffer(2)]],
@@ -188,12 +269,16 @@ struct CarriedFlock {
                                      constant uint &turn [[buffer(\(LineTurns.index))]],
                                      const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                      constant FlockUniforms &steered [[buffer(\(steeredIndex))]],
-                                     constant uint2 &carry [[buffer(\(carryIndex))]],
+                                     constant uint3 &carry [[buffer(\(carryIndex))]],
+                                     constant float2 &behind [[buffer(\(behindIndex.lines))]],
                                      device SampledParticle *sample [[buffer(\(sampleIndex))]],
                                      texture3d<float, access::sample> atlas [[texture(3)]],
                                      texture3d<float, access::sample> field [[texture(4)]],
-                                     uint id [[thread_position_in_grid]],
+                                     uint at [[thread_position_in_grid]],
                                      ushort lane [[thread_index_in_simdgroup]]) {
+            uint id = carry.z == 0u ? at
+                : (at / \(HalfSteer.block)u * 2u + carry.z - 1u) * \(HalfSteer.block)u
+                    + at % \(HalfSteer.block)u;
             TileLine line = noLine();
             bool drawn = false;
             if (id < lineCount) {
@@ -202,6 +287,8 @@ struct CarriedFlock {
                 float3 before = stored.xyz;
                 if (partCoasts(id, steered)) {
                     if (carry.x != 0u) {
+                        stored.xyz += moving.xyz * secondsBehind(id, behind);
+                        before = stored.xyz;
                         carriedOn(id, stored, moving, positions, velocities, identities, atlas,
                                   field, steered);
                     } else {
@@ -249,7 +336,8 @@ struct CarriedFlock {
                                    constant uint &turn [[buffer(\(LineTurns.index))]],
                                    const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                    constant FlockUniforms &steered [[buffer(\(steeredIndex))]],
-                                   constant uint2 &carry [[buffer(\(carryIndex))]],
+                                   constant uint3 &carry [[buffer(\(carryIndex))]],
+                                   constant float2 &behind [[buffer(\(behindIndex.lines))]],
                                    device SampledParticle *sample [[buffer(\(sampleIndex))]],
                                    constant float4 *local [[buffer(\(localIndex))]],
                                    device half *lags [[buffer(\(lagsIndex))]],
@@ -269,6 +357,8 @@ struct CarriedFlock {
                 uint identity = identities[id];
                 bool coasts = carry.x != 0u && partCoasts(id, steered);
                 if (coasts) {
+                    stored.xyz += moving.xyz * secondsBehind(id, behind);
+                    before = stored;
                     float share = localShare(stored.xyz, identity, float(light.a), local, freeze,
                                              steered);
                     carriedOn(id, stored, moving, positions, velocities, identities, atlas, field,
@@ -319,6 +409,10 @@ extension LineTiles {
         var stride: Int
         /// Where the flock's own time or its trails run; nil for neither.
         var timed: CarriedFlock.Timed?
+        /// The half that is a step behind what the lines draw, and the half the kernel runs over,
+        /// as its lines are the only ones drawn; 0 for the whole flock.
+        var behind: CarriedFlock.Behind?
+        var half: UInt32 = 0
         /// The density grid and its slope, which the balance reads.
         var grid: MTLTexture?
         var field: MTLTexture?
@@ -329,9 +423,13 @@ extension LineTiles {
             encoder.setBytes(
                 &steered, length: MemoryLayout<FlockUniforms>.stride,
                 index: CarriedFlock.steeredIndex)
-            var lanes = moves && !again ? SIMD2(1, UInt32(stride)) : .zero
+            var lanes = moves && !again ? SIMD3(1, UInt32(stride), half) : SIMD3(0, 0, half)
             encoder.setBytes(
-                &lanes, length: MemoryLayout<SIMD2<UInt32>>.size, index: CarriedFlock.carryIndex)
+                &lanes, length: MemoryLayout<SIMD3<UInt32>>.size, index: CarriedFlock.carryIndex)
+            var behind = CarriedFlock.Behind.lanes(behind)
+            encoder.setBytes(
+                &behind, length: MemoryLayout<SIMD2<Float>>.size,
+                index: CarriedFlock.behindIndex.lines)
             encoder.setBuffer(sample, offset: 0, index: CarriedFlock.sampleIndex)
             encoder.setTexture(grid, index: 3)
             encoder.setTexture(field, index: 4)
@@ -372,6 +470,19 @@ extension FlockRenderer {
         if let carry { carried.drew(carry, of: particleCount) }
     }
 
+    /// Has the step of `steering` move on the half the last frame left, its part in the steer and the
+    /// rest with their lines, or moves it now where the step can't.
+    func takeOnHalfLeft(_ steering: inout FlockUniforms, on commands: MTLCommandBuffer) {
+        if !carried.catchesUp(steering, turn: lineTurns.turn) { settleCarried(on: commands) }
+        steering.gridShift.w = carried.behind?.seconds ?? 0
+    }
+
+    /// Before a sort that moves particles from one half to the other.
+    func reorderLines(on commands: MTLCommandBuffer) {
+        lineTurns.reorder()
+        if carried.behind != nil { settleCarried(on: commands) }
+    }
+
     /// Moves the parts of the flock still to move in the last step, and where the tiles moved
     /// them, writes where each was, for a pass that reads either; nothing otherwise.
     func settleCarried(on commands: MTLCommandBuffer) {
@@ -385,7 +496,7 @@ extension FlockRenderer {
         encoder.setTexture(grid, index: 0)
         encoder.setTexture(field, index: 1)
         encoder.setBytes(&step, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-        encodeCarry(encoder, moved: carried.moved)
+        encodeCarry(encoder, moved: carried.moved, behind: carried.behind)
         if let timed = carried.timed {
             if !timed.local.isEmpty { encodeHeldBack(encoder, timed.local, timed.freeze) }
             if !timed.trails.isEmpty {
@@ -393,13 +504,25 @@ extension FlockRenderer {
             }
         }
         encoder.endEncoding()
-        (carried.step, carried.moved, carried.timed) = (nil, false, nil)
+        carried.settled()
     }
 
     /// The pass on an encoder with the flock's buffers and the step's uniforms bound.
-    func encodeCarry(_ encoder: MTLComputeCommandEncoder, moved: Bool = false) {
+    func encodeCarry(
+        _ encoder: MTLComputeCommandEncoder, moved: Bool = false,
+        behind: CarriedFlock.Behind? = nil
+    ) {
         var moved: UInt32 = moved ? 1 : 0
         encoder.setBytes(&moved, length: 4, index: CarriedFlock.movedIndex)
+        setBehind(encoder, behind, index: CarriedFlock.behindIndex.strike)
         encodePass(.carryFlock, encoder)
+    }
+
+    /// Binds the half that is `behind` for a kernel that asks (`secondsBehind`).
+    func setBehind(
+        _ encoder: MTLComputeCommandEncoder, _ behind: CarriedFlock.Behind?, index: Int
+    ) {
+        var lanes = CarriedFlock.Behind.lanes(behind)
+        encoder.setBytes(&lanes, length: MemoryLayout<SIMD2<Float>>.size, index: index)
     }
 }

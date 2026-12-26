@@ -170,9 +170,10 @@ enum SwimmerShaders {
             uint id = packed[\(PackedFlock.header) + at];
             uint identity = identities[id];
             // The packed steer never sees a swimmer, so its streak's start is written here.
-            if (u.motion.x > 0.0) previous[id] = positions[id];
-            swimStep(id, identity, positions[id], velocities[id].xyz, u, shocks, positions,
-                     velocities, lights, fields);
+            float3 v = velocities[id].xyz;
+            float4 stored = positions[id] + float4(v * u.gridShift.w, 0.0);
+            if (u.motion.x > 0.0) previous[id] = stored;
+            swimStep(id, identity, stored, v, u, shocks, positions, velocities, lights, fields);
         }
 
         """

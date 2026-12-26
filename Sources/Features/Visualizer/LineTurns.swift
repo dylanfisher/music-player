@@ -77,6 +77,8 @@ extension FlockRenderer {
         if !isHeld {
             guard encode(3 - half, carry, step: step - 1) else { return nil }
             carry = carryInTiles(uniforms, on: commands)
+        } else if half > 0, let made = carry, carried.leaves(otherThan: half, made) {
+            carry?.half = half
         }
         return encode(half, carry, step: step) ? lineTiles.scene : nil
     }

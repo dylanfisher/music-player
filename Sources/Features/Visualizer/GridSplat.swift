@@ -77,7 +77,8 @@ final class GridSplat {
     @discardableResult
     func encode(
         positions: MTLBuffer, velocities: MTLBuffer, identities: MTLBuffer, drawn: Int,
-        moved: Int?, sample: MTLBuffer? = nil, uniforms: inout FlockUniforms, atlas: MTLTexture,
+        moved: Int?, sample: (buffer: MTLBuffer, behind: CarriedFlock.Behind?)? = nil,
+        uniforms: inout FlockUniforms, atlas: MTLTexture,
         species: MTLTexture?,
         sort: (MTLComputeCommandEncoder) -> Void, on commands: MTLCommandBuffer
     ) -> Bool {
@@ -94,7 +95,11 @@ final class GridSplat {
         encoder.setBytes(&kinds, length: MemoryLayout<UInt32>.size, index: 3)
         encoder.setBuffer(identities, offset: 0, index: 4)
         encoder.setBuffer(sums, offset: 0, index: 5)
-        encoder.setBuffer(sample ?? sums, offset: 0, index: CarriedFlock.splatIndex)
+        encoder.setBuffer(sample?.buffer ?? sums, offset: 0, index: CarriedFlock.splatIndex)
+        var behind = CarriedFlock.Behind.lanes(sample?.behind)
+        encoder.setBytes(
+            &behind, length: MemoryLayout<SIMD2<Float>>.size,
+            index: CarriedFlock.behindIndex.splat)
         encoder.setBuffer(finite.lost, offset: 0, index: FiniteFlock.index)
         encoder.setTexture(atlas, index: 0)
         encoder.setTexture(species ?? atlas, index: 1)
@@ -134,7 +139,7 @@ extension GridSplat {
         // (ADR 0564). On a sort's step each thread also fills its place of the sort with the
         // particle the ranks give it (`ParticleSort.bindSplat`), the steer then reading them
         // sorted, and with `sizes.w` 2 writes its slot. With `kinds` & 2 the sample is read from
-        // `sample`.
+        // `sample`, and what of it is `behind` moved on by that.
         kernel void splatAdd(const device float4 *positions [[buffer(0)]],
                              const device float4 *velocities [[buffer(1)]],
                              constant FlockUniforms &u [[buffer(2)]],
@@ -154,6 +159,8 @@ extension GridSplat {
                              device atomic_uint *lost [[buffer(\(FiniteFlock.index))]],
                              const device SampledParticle *sample
                                  [[buffer(\(CarriedFlock.splatIndex))]],
+                             constant float2 &behind
+                                 [[buffer(\(CarriedFlock.behindIndex.splat))]],
                              uint id [[thread_position_in_grid]],
                              ushort lane [[thread_index_in_simdgroup]],
                              ushort width [[threads_per_simdgroup]]) {
@@ -178,6 +185,7 @@ extension GridSplat {
                     SampledParticle taken = sample[place];
                     stored = float4(taken.place, taken.number);
                     velocity = float3(taken.v);
+                    stored.xyz += velocity * secondsBehind(id, behind);
                 } else {
                     stored = positions[id];
                     velocity = velocities[id].xyz;

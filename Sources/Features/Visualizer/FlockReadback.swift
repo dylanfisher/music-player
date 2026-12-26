@@ -13,6 +13,10 @@ extension FlockRenderer {
     func readPreviousPositions() throws -> [SIMD4<Float>] { try read(\.previous) }
 
     private func read(_ buffer: KeyPath<FlockRenderer, MTLBuffer>) throws -> [SIMD4<Float>] {
+        if buffer != \.velocities, carried.behind != nil, let commands = queue.makeCommandBuffer() {
+            settleCarried(on: commands)
+            commands.commit()
+        }
         try restoreOrder()
         let buffer = self[keyPath: buffer]
         let length = particleCount * MemoryLayout<SIMD4<Float>>.stride

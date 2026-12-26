@@ -742,7 +742,7 @@ final class FlockRenderer {
         if sortsInSlices { return encodeSlice(rests: movesPrevious, on: commands) }
         let sorts = sortSteps > 0 && (sortDue || sinceSort >= sortEvery)
         guard sorts || sortDue else { return }
-        lineTurns.reorder()
+        reorderLines(on: commands)
         defer {
             sinceSort = 0
             sortDue = false
@@ -842,6 +842,7 @@ final class FlockRenderer {
         let whole = steering
         steering = part(of: whole) ?? whole
         lineTurns.step(steering, takes: particleCount >= halfSteer.least, tick: halfSteer.tick)
+        takeOnHalfLeft(&steering, on: commands)
         pass("steer", commands) { commands in
             guard let encoder = commands.makeComputeCommandEncoder() else { return }
             encoder.setBuffer(positions, offset: 0, index: 0)

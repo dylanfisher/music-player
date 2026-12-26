@@ -112,6 +112,12 @@ enum PackedFlock {
                          + part.y % \(HalfSteer.laneParts)u) * \(HalfSteer.block)u;
         }
 
+        // The seconds particle `id` is behind the rest (`CarriedFlock.Behind`): `behind`'s x in the
+        // half its y numbers.
+        static float secondsBehind(uint id, constant float2 &behind) {
+            return float(id / \(HalfSteer.block)u % 2u) + 1.0 == behind.y ? behind.x : 0.0;
+        }
+
         // Each SIMD group takes its swimmers' and its body's places in the list at once.
         kernel void packFlock(device atomic_uint *counts [[buffer(\(index))]],
                               constant FlockUniforms &u [[buffer(2)]],
