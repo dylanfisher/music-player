@@ -3127,6 +3127,14 @@ particles, Roger Fisher "Love Alive"). They go ahead of what is next:
   picks its own place and way; a drop act's push (`DropActs`, ADR 0543) was running in both. Which
   of them the owner sees isn't measured yet. The idea stays: one direction that turns gradually,
   taken by a part of the flock (a dense area, some swimmers), not the whole.
+- **Built 2026-12-25, not yet judged by the owner.** It was neither: with each force's lever at 0 in
+  turn, only Loud Takes the Picture ([ADR 0556](decisions/0556-loud-parts-take-the-picture.md))
+  changed the jerks, whose gusts use a drop act's push. Each hit, about three a second, threw much of
+  the flock a new way. Quick hits, and a quick bass line's notes, are one gesture now
+  (`Gesture`, [ADR 0542](decisions/0542-each-bass-note-moves-its-own-part.md)): one way that turns
+  by at most a radian a second, taken by the dense places and some of the particles. At 1:10 to
+  1:50 the body's large-scale jerk halved, from 13.9 to 6.8. Measured on hits made up from the
+  track's map, not its sound.
 
 **The owner's snapshots, round 24** (2026-12-25 13:44 to 13:47, three notes, all marked reviewed, 2M
 particles). They go ahead of what is next:

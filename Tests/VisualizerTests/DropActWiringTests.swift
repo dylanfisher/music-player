@@ -16,7 +16,7 @@ import simd
         // The track's own turn and stirring move how far the flock reaches by a hundredth.
         made.tuning[.drawnWiring] = 0
         var frame = DropActs.Frame()
-        (frame.amount, frame.before, frame.seed) = (1, 1, 11)
+        (frame.amount, frame.before, frame.seed, frame.lobes) = (1, 1, 11, 11)
         if let act { frame.act = act }
         for step in 0..<Int(4.5 * fps) {
             let runs = act != nil && step >= Int(4 * fps)

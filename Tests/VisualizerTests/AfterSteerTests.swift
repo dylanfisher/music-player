@@ -53,9 +53,11 @@ import simd
         chain.find = Detonation.Find(place: 0, earlier: [], seed: 3)
         var act = DropActs.Frame()
         (act.amount, act.before, act.act, act.seed) = (0.8, 0.8, .stretch, 11)
+        (act.lobes, act.quick) = (11, 0.6)
         var bass = BassNotes.Frame()
         (bass.lumps[0].place, bass.lumps[0].radius) = ([0.5, 0, 0.2], 0.5)
         (bass.lumps[0].push, bass.lumps[0].before, bass.lumps[0].seed) = (1, 0.8, 9)
+        bass.lumps[0].quick = 0.6
         var lead = LeadPart.Frame()
         (lead.hold, lead.before, lead.share, lead.width) = (0.9, 0.7, 0.9, 0.6)
         (lead.root, lead.length, lead.seed) = (SIMD3(0.4, 0, 0), 0.8, 9)
