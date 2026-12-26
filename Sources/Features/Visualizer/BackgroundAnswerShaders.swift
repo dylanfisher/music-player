@@ -72,20 +72,28 @@ enum BackgroundAnswerShaders {
             return turn * (cross(axis, v) + 0.25 * cross(axis, normalize(q)))
                 + 1.5 * u.roam[3].w * slope / (density + 0.5);
         }
-        // Their light, tinted as far as the hue's front has come across them.
+        // The light of those outside, tinted as far as the hue's front has come across them. A clear
+        // color, no brighter to the eye than the light it takes the place of, nor in its brightest
+        // channel: a paler or a brighter one added up to white where hard music's lines cross.
         static float3 roamTinted(float3 light, float3 q, constant FlockUniforms &u) {
             if (u.roam[3].y == 0.0) return light;
+            float edge = \(LargerWorldGrid.border) * u.grid.z;
+            float out = smoothstep(0.92 * edge, 1.04 * edge, length(q));
+            if (out <= 0.0) return light;
             float at = dot(q, u.roam[2].xyz) / 3.5 + 0.3 * organicWave3(0.8 * q, 0.0).x;
             float past = u.roam[3].x - at;
-            float share = u.roam[3].y * smoothstep(-0.15, 0.1, past)
+            float share = out * u.roam[3].y * smoothstep(-0.15, 0.1, past)
                 * (0.3 + 0.7 * exp(-1.6 * max(past, 0.0)));
             // None in a monochrome palette, as with the pigments.
             uint from = uint(u.palette.x);
             uint to = uint(u.palette.y);
             share *= mix(from == 1u || from == 6u ? 0.0 : 1.0, to == 1u || to == 6u ? 0.0 : 1.0,
                          u.palette.z);
-            return mix(light, hueColor(u.roam[3].z, 0.8) * max(light.r, max(light.g, light.b)),
-                       share);
+            float3 color = hueColor(u.roam[3].z, 1.0);
+            float3 eye = float3(0.2289746, 0.6917385, 0.0792869);
+            color *= min(dot(light, eye) / max(dot(color, eye), 1e-4),
+                         max(light.r, max(light.g, light.b)));
+            return mix(light, color, share);
         }
 
         """
