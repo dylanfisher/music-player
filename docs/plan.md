@@ -3360,6 +3360,8 @@ particles). They go ahead of what is next:
 - **Built, unjudged** (2026-12-25, ADR 0593): the notes and the drops. The drops were the found swells
   (`FoundDrops`), each a whole burst; they are now about a third the size here, and a piano sets off no
   chain.
+  Then a chord answered larger than its loudest note, about as bright at first and brighter from a
+  quarter of a second, and no note off the frame's edge (2026-12-26), unjudged.
 
 **The owner's snapshots, round 20** (2026-12-24 10:40, one note, marked reviewed, 2M particles). Each is
 a direction, not a rule.

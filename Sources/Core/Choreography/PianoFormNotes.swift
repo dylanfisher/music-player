@@ -27,6 +27,11 @@ extension PianoForm {
     /// How far a chord's later notes sit from its first, so their answers merge into one
     /// larger shape.
     static let chordSpread: Float = 0.05
+    /// How much of a chord's other notes' strength joins its loudest's, and how much larger its
+    /// answer is than one note that strong: with the whole of it, or every note at that size, a
+    /// middling chord threw jets off the body.
+    static let chordJoins: Float = 0.4
+    static let chordGain: Float = 1.2
     /// An answer's size by its note's strength: from `sizes.lowerBound` for the faintest to
     /// its top for the strongest, in place of the glint's 0.7 to 1. Wider downward only: a
     /// punch half again as strong as a full one threw its plume past where its pull back
@@ -115,8 +120,22 @@ extension PianoForm {
             shift: max(fresh, 1))
         sinceStrike = isNew ? 0 : sinceStrike + dt
         if isNew {
-            let anchor = chord ? chordPlace ?? drawPlace(of: keys[0]) : drawPlace(of: keys[0])
+            let goesOn = gap < Self.chordSeconds
+            if !goesOn { gesture.removeAll() }
+            // A chord that begins now has a place of its own, not the last note's.
+            let anchor = goesOn ? chordPlace ?? drawPlace(of: keys[0]) : drawPlace(of: keys[0])
             chordPlace = anchor
+            for lane in 0..<max(fresh, 1) { gesture[Int(keys[lane].rounded())] = struck[lane] }
+            // Its notes share the music's strength out among them, so each alone reads as a soft
+            // one.
+            let loudest = gesture.values.max() ?? 0
+            let sum = gesture.values.reduce(0) { $0 + $1 * $1 }
+            let most = loudest * loudest
+            let whole = (most + Self.chordJoins * (sum - most)).squareRoot()
+            // The newest lane, whose flash is the gesture's, has all of it; the rest keep their
+            // own.
+            for key in gesture.keys { chords[key] = nil }
+            if gesture.count > 1 { chords[Int(keys[0].rounded())] = whole }
             for lane in 0..<max(fresh, 1) {
                 let jitter =
                     lane == 0 && !(chord && fresh < 2)
@@ -140,14 +159,17 @@ extension PianoForm {
             let place = places[Int(keys[lane].rounded())] ?? diagonal
             offsets[2 * lane] = place.x - diagonal.x
             offsets[2 * lane + 1] = place.y - diagonal.y
-            let strength = min(struck[lane], 1)
+            let own = min(struck[lane], 1)
+            let chord = chords[Int(keys[lane].rounded())]
+            let strength = min(max(own, chord ?? 0), 1)
             let glint =
                 PianoKeys.sizes.lowerBound
-                + (PianoKeys.sizes.upperBound - PianoKeys.sizes.lowerBound) * strength
+                + (PianoKeys.sizes.upperBound - PianoKeys.sizes.lowerBound) * own
             scales[lane] =
                 (Self.sizes.lowerBound + (Self.sizes.upperBound - Self.sizes.lowerBound)
                     * strength)
-                / glint * (paces[Int(keys[lane].rounded())] ?? 1)
+                / glint * (chord == nil ? 1 : Self.chordGain)
+                * (paces[Int(keys[lane].rounded())] ?? 1)
                 * (1 - lead * (1 - Self.leadSoft)
                     * (1 - TrackCharacter.smooth(strength, Self.leadHard)))
         }

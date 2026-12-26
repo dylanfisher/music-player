@@ -98,6 +98,10 @@ package struct PianoForm {
     /// How far the piano leads (`NoteLead`), at Piano Answers.
     var lead: Float = 0
     var chordPlace: SIMD2<Float>?
+    /// The strengths of the notes of the last gesture by key, and what a chord's newest
+    /// key is answered at in place of its own.
+    var gesture: [Int: Float] = [:]
+    var chords: [Int: Float] = [:]
     /// Each lane's move on the frame from its key's place on `PitchMap`'s diagonal, x and y,
     /// and what its light and push are multiplied by.
     var offsets = SIMD8<Float>.zero
@@ -114,6 +118,8 @@ package struct PianoForm {
             leadRandom = SeededRandom(seed: seed ^ Self.leadSalt)
             places.removeAll()
             paces.removeAll()
+            gesture.removeAll()
+            chords.removeAll()
             self.changes = nil
         }
         if let pinned {

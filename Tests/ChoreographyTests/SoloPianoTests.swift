@@ -63,6 +63,37 @@ import simd
                 of: [Float(PianoForm.Kind.swell.rawValue), Float(PianoForm.Kind.press.rawValue)]))
     }
 
+    /// A chord is answered at least as large as its loudest note alone, whichever lane that is in
+    /// and whether its notes come together or a frame apart, at the place of its own first note.
+    @Test func aChordIsAnsweredAsLargeAsItsLoudestNote() {
+        let keys = SIMD4<Float>(60, 64, 67, 72)
+        let strengths = SIMD4<Float>(0.3, 0.55, 0.35, 0.3)
+        func sizes(_ heard: [(keys: SIMD4<Float>, struck: SIMD4<Float>)]) -> [Float] {
+            var form = PianoForm()
+            form.follow(seed: 5, changes: 1, formation: .cymatics)
+            for _ in 0..<60 {
+                form.answer(keys: .zero, struck: .zero, strikes: 0, dt: 1 / 60, lever: 1, lead: 1)
+            }
+            for (index, note) in heard.enumerated() {
+                form.answer(
+                    keys: note.keys, struck: note.struck, strikes: index + 1, dt: 1 / 60, lever: 1,
+                    lead: 1)
+            }
+            // The light of a lane is its glint's times its scale.
+            return (0..<4).filter { heard.last!.struck[$0] > 0 }.map {
+                (0.7 + 0.3 * heard.last!.struck[$0]) * form.scales[$0]
+            }
+        }
+        let alone = sizes([(SIMD4(64, 0, 0, 0), SIMD4(0.55, 0, 0, 0))])[0]
+        let together = sizes([(keys, strengths)])
+        let apart = sizes([
+            (SIMD4(60, 0, 0, 0), SIMD4(0.3, 0, 0, 0)),
+            (SIMD4(64, 60, 0, 0), SIMD4(0.55, 0.3, 0, 0)),
+        ])
+        #expect(together[0] > 1.1 * alone, "\(together) against \(alone)")
+        #expect(apart[0] > 1.1 * alone, "\(apart) against \(alone)")
+    }
+
     /// A drop is sized by its own intensity: whole on hard, driven or loud music, small on a piano
     /// alone, and between them by degree.
     @Test func aDropIsAsLargeAsItIsIntense() {

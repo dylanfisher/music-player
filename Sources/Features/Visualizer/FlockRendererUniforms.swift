@@ -556,7 +556,7 @@ extension FlockRenderer {
             Self.notes(glints, viewProjection: pose.viewProjection), glints: glints,
             lead: direction?.pianoLanes.lead ?? 0,
             centre: SIMD3(uniforms.thrown.x, uniforms.thrown.y, uniforms.thrown.z),
-            reach: uniforms.reach.x, camera: pose.camera)
+            reach: uniforms.reach.x, camera: pose.camera, viewProjection: uniforms.viewProjection)
         uniforms.noteShape = SIMD4(Self.lookWay(pose.viewProjection), Self.noteReach)
         uniforms.noteAnswers = PianoFormShaders.lanes(direction?.pianoLanes ?? .glints)
         (uniforms.riftPunch, uniforms.rifts) = RiftPunchShaders.uniforms(

@@ -37,6 +37,30 @@ import simd
         #expect(mean(far) < 0.3 * mean(near), "\(mean(far)) far from it")
     }
 
+    /// However close the camera is, a solo note lands where the frame shows it, and one already
+    /// well inside stays where it was.
+    @Test func aSoloNoteLandsInsideTheFrame() {
+        for distance: Float in [0.45, 1.6, 3.6] {
+            let pose = ChainStrips.pose(at: distance, from: .zero)
+            for (x, y) in [(Float(0.34), Float(0.42)), (-0.34, -0.42), (0.02, 0.01)] {
+                let glints = SIMD16<Float>(x, y, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+                let note = FlockRenderer.onBody(
+                    FlockRenderer.notes(glints, viewProjection: pose.viewProjection),
+                    glints: glints, lead: 1, centre: .zero, reach: 1, camera: pose.camera,
+                    viewProjection: pose.viewProjection
+                ).0
+                let clip = pose.viewProjection * SIMD4(note.x, note.y, note.z, 1)
+                let most = FlockRenderer.leadFrame.upperBound + 1e-3
+                #expect(max(abs(clip.x), abs(clip.y)) / clip.w <= most, "\(distance) \(x)")
+                if abs(x) < 0.1, distance > 1 {
+                    let meant = x * FlockRenderer.leadRadii.x
+                    let across = simd_dot(SIMD3(note.x, note.y, note.z), pose.camera.right)
+                    #expect(abs(across - meant) < 1e-3)
+                }
+            }
+        }
+    }
+
     @Test func theLeverAtZeroRunsNoPass() throws {
         let run = try PianoFormWiringTests.run(nil, on: .sphere, frames: [1], answered: true)
         #expect(!NoteLeadShaders.runs(run.step))

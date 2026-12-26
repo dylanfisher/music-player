@@ -28,6 +28,9 @@ map's drums, voice or bass are strong and as the track is hard, eased over 1.5 s
 - A loud note swells or presses its key's place; Rift Punches had opened a rift elsewhere (ADR 0499).
 - A soft note is up to half the size of a hard one. Each key keeps one place a track, on the body
   and not the frame. The notes of a fast run are smaller and all go outward.
+- A chord is answered as one note a little stronger than its loudest (2026-12-26): its notes share the
+  strength out, so each alone read as a soft one. Only its newest lane has the whole; with all of them at
+  it a middling chord threw jets off the body. A place past what a close camera shows is drawn in.
 - What the drum tracker hears goes, and so does the chance of a macro-event, a collision or a snap.
 
 **A drop has a stature** (`DropStature`) beside its rank: how hard or how drummed the music is
