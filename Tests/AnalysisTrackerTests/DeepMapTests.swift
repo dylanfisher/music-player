@@ -492,6 +492,16 @@ import Testing
     // MARK: Harmony
 
     /// A minute in C major then a minute in E-flat major: two keys, the change near a minute.
+    /// Fails if a song's first sound out of silence, which measures hardest, is taken for the hit
+    /// its biggest answer goes to.
+    @Test func theHardestHitIsPastTheOpening() throws {
+        let beats = (0..<200).map { (Double($0) / 2, Float(1)) }
+        let hits = [(0, 9), (5, 8)] + beats + [(62.25, 2)]
+        let largest = try #require(MomentFinder.largestHit(peaks: hits))
+        #expect(largest.seconds == 62.25 && largest.confidence == 1)
+        #expect(MomentFinder.largestHit(peaks: hits.filter { $0.0 < 10 }) == nil)
+    }
+
     @Test func aKeyChangeIsFound() throws {
         var audio = SongAudio(seconds: 120)
         let cMajor: [[Double]] = [

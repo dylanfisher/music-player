@@ -525,6 +525,9 @@ extension DeepMap {
 
     /// One moment of the track, or a short stretch of it.
     package struct Moment: Sendable, Equatable, Codable {
+        /// The seconds a track opens over: no hit in them is its hardest, and none gets an impact.
+        package static let opening = 10.0
+
         package var kind: Kind
         package var seconds: Double
         package var endSeconds: Double?
@@ -535,7 +538,7 @@ extension DeepMap {
             case stop
             /// A burst of hits in the last bar of a phrase.
             case fill
-            /// The hardest hit of the track.
+            /// The hardest hit of the track past its opening.
             case largestHit
             /// The quietest point within the music.
             case quietest

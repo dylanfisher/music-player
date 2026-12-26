@@ -408,9 +408,11 @@ enum MomentFinder {
         return moments
     }
 
-    /// The hardest hit, as sure as it stands over the track's other hard hits.
+    /// The hardest hit past the opening, as sure as it stands over the track's other hard hits. The
+    /// first sound out of silence measures harder than any hit of the song.
     static func largestHit(peaks: [(Double, Float)]) -> DeepMap.Moment? {
-        guard peaks.count >= 4, let top = peaks.max(by: { $0.1 < $1.1 }) else { return nil }
+        let past = peaks.filter { $0.0 >= DeepMap.Moment.opening }
+        guard peaks.count >= 4, let top = past.max(by: { $0.1 < $1.1 }) else { return nil }
         let typical = DeepMath.percentile(peaks.map(\.1), 0.95)
         return DeepMap.Moment(
             kind: .largestHit, seconds: top.0,

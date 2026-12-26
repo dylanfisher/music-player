@@ -46,6 +46,10 @@ less by the nearness too. The hit leans to a slam and no longer always gets one:
 chain keep half their weight (`ImpactPicks.leansToSlam`), so plays differ. A drop's own acts, a
 takeover's look and a drop within 4 s still keep an impact out.
 
+**The hardest hit is past the opening** (2026-12-26). In four of eight songs the map named one in the
+first 6 s, where the first sound out of silence measures hardest, and no impact answers the first 10 s:
+"Chubrub" had it at 0:00. It is now looked for after them (`MomentFinder.largestHit`).
+
 ## Alternatives considered
 
 - **Keep impacts and bursts off the bars before the hardest hit** — rejected by the owner: the burst

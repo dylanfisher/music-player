@@ -420,8 +420,6 @@ enum ImpactMoments {
     static let otherSizes: ClosedRange<Float> = 0.6...1
     static let crash: Float = 0.5
     static let loudPart: Float = 0.4
-    /// The seconds a track opens over, with none.
-    static let opening = 10.0
 
     static func laid(_ plan: SongPlan) -> [Moment] {
         let map = plan.map
@@ -432,7 +430,7 @@ enum ImpactMoments {
             return min(map.frame(at: min(at + 0.2, map.durationSeconds)).level / plan.loudest, 1)
         }
         func slam(_ why: Why, _ at: Double, chance: Float, sure: Float = 0) {
-            guard at >= opening else { return }
+            guard at >= DeepMap.Moment.opening else { return }
             // As large as the music it lands in.
             let intensity = map.frame(at: min(at + 1, map.durationSeconds)).intensity
             let size = loud(at) * (why == .hit ? 1 : 0.45 + 0.55 * intensity)

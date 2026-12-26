@@ -89,7 +89,7 @@ enum FlybyMoments {
             let lands =
                 map.beat.grid(at: at).map { $0.seconds(ofBeat: $0.nearestBeat(to: at)) } ?? at
             let intensity = map.frame(at: min(lands + 1, map.durationSeconds)).intensity
-            guard lands - lead >= ImpactMoments.opening, lands + lead < map.durationSeconds,
+            guard lands - lead >= DeepMap.Moment.opening, lands + lead < map.durationSeconds,
                 intensity >= loudPart,
                 !drops.contains(where: {
                     abs($0.seconds - lands) < ($0.size >= 1 ? fromLargest : fromDrop)
