@@ -51,7 +51,7 @@ public final class Visualizer {
     /// `settings`, from `--visualizer-settings`, replaces them for this run and is never saved;
     /// `panelLayout` is how the tuning panel was left, collapsed or not and its sections open,
     /// as the state file keeps it, and `savePanelLayout` writes it back; `light` takes the
-    /// scheme's colors for the room's lights every `lightSeconds` while a song plays.
+    /// colors on screen for the room's lights every `lightSeconds` while a song plays.
     public init(
         playedAudio: @escaping () -> (any PlayedAudio)?,
         track: @escaping () -> VisualizedTrack?, song: SongSource? = nil,
@@ -150,9 +150,11 @@ public final class Visualizer {
             view.keepLook = { [weak self] in self?.keepLook($0) }
             view.recallLook = { [weak self] in self?.recallLook($0) }
             view.auditions = self?.snapshots != nil
+            if self?.light != nil { view.sampleScreen() }
             view.frameDrawn = { [weak self, weak view] now in
                 self?.panel?.frameDrawn(now)
-                self?.lightRoom(view?.schemeColors, playing: view?.isPlaying == true, now: now)
+                self?.lightRoom(
+                    view?.screenColors ?? [], playing: view?.isPlaying == true, now: now)
             }
             view.panelShown = { [weak self] in self?.panel?.window?.isVisible == true }
             // A development build's long frames go to a file beside its snapshots too.
@@ -163,11 +165,13 @@ public final class Visualizer {
         made.showWindow(nil)
     }
 
-    /// Sends the room's lights `colors`, the scheme's, when their turn has come.
-    func lightRoom(_ colors: ColorScheme.Colors?, playing: Bool, now: Double) {
-        guard let light, let colors, playing, now - litAt >= Self.lightSeconds else { return }
+    /// Sends the room's lights `colors`, those on screen, when their turn has come.
+    func lightRoom(_ colors: [LightColor], playing: Bool, now: Double) {
+        guard let light, !colors.isEmpty, playing, now - litAt >= Self.lightSeconds else {
+            return
+        }
         litAt = now
-        light(colors.lights)
+        light(colors)
     }
 
     /// Shows the same picture on every display, or goes back to the window (ADR 0533).

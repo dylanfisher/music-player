@@ -849,5 +849,27 @@ extension FlockShaders {
             atomic_fetch_add_explicit(&whites[whiteValues * whiteSlots + copy],
                                       uint(luma * focusScale + 0.5), memory_order_relaxed);
         }
+
+        // The light the last pass draws at ScreenSample's points of the frame, for the room's
+        // lights.
+        kernel void sampleColors(texture2d<float, access::sample> scene [[texture(0)]],
+                                 texture2d<float, access::sample> trail [[texture(1)]],
+                                 texture2d<float, access::read> tiled [[texture(2)]],
+                                 texture2d<float, access::sample> looked [[texture(3)]],
+                                 constant FlockUniforms &u [[buffer(0)]],
+                                 constant Orb *orbs [[buffer(1)]],
+                                 const device half4 *trails [[buffer(3)]],
+                                 const device uint *bares [[buffer(7)]],
+                                 device float4 *colors [[buffer(4)]],
+                                 constant float *reaches [[buffer(5)]],
+                                 constant uint2 &target [[buffer(6)]],
+                                 uint2 index [[thread_position_in_grid]],
+                                 uint2 grid [[threads_per_grid]]) {
+            float2 pixel = floor((float2(index) + 0.5) * float2(target) / float2(grid)) + 0.5;
+            float4 trailed;
+            colors[index.y * grid.x + index.x] =
+                float4(tonedPixel(pixel, true, ~0u, scene, trail, tiled, looked, u, orbs, trails,
+                                  bares, reaches, trailed), 1.0);
+        }
         """
 }

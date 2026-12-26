@@ -41,6 +41,8 @@ enum FrameInput: Sendable {
     case frameLog(FrameLog)
     /// The display the window is on, and whether the window fills it.
     case display(FrameDisplay)
+    /// Sample the colors on screen for the room's lights.
+    case lights
     /// What changed of the other displays that show the flock (ADR 0533).
     case others([OtherDisplay.State])
 }
@@ -84,8 +86,8 @@ struct FrameReport: Sendable {
     var captions = 0
     /// Whether the audition's mode is on, for the window's mark.
     var auditioning = false
-    /// The scheme's colors as the frame shows them, nil with no scheme directed.
-    var schemeColors: ColorScheme.Colors?
+    /// The colors on screen, the main one first; none unless the room's lights take them.
+    var screenColors: [LightColor] = []
 }
 
 /// The flock's frames (ADR 0278): the renderer, with its director, the audio analysis, the
@@ -138,6 +140,8 @@ final class FlockFrames: RenderBody {
     private var framesPerSecond = 60
     private var position = PlayPosition()
     private var panelShown = false
+    /// The colors on screen for the room's lights, nil when they take none.
+    private var screenSample: ScreenSample?
     /// When the density field's thinning changed and a map or its layers arrived, the frame
     /// before's CPU time and this frame's wait for its drawable, for a snapshot (ADR 0410).
     private var thinningChanged = RecentTimes()
@@ -257,6 +261,7 @@ final class FlockFrames: RenderBody {
             case .headroom(let headroom): self.headroom = headroom
             case .framesPerSecond(let rate): framesPerSecond = rate
             case .panel(let shown): panelShown = shown
+            case .lights: sampleScreen()
             case .position(let report): position.take(report)
             case .restart:
                 renderer.restartTrack()
@@ -418,6 +423,10 @@ final class FlockFrames: RenderBody {
         let tone = renderer.encodeScene(
             width: width, height: height, features: features, dt: dt, headroom: shownHeadroom,
             on: commands)
+        if let tone, let screenSample {
+            renderer.encodeSample(
+                screenSample, of: tone, width: width, height: height, now: now, on: commands)
+        }
         cpu.director = renderer.directorSeconds
         let times = gpuTimes
         if let first {
@@ -466,6 +475,15 @@ final class FlockFrames: RenderBody {
                 error: done.status == .error ? done.error : nil)
         }
         commit(last)
+    }
+
+    private func sampleScreen() {
+        do {
+            screenSample = try ScreenSample(
+                device: renderer.device, library: renderer.pipelines.library)
+        } catch {
+            problem("the room's lights get no colors: \(error)")
+        }
     }
 
     private func commit(_ commands: MTLCommandBuffer) {
@@ -643,7 +661,7 @@ final class FlockFrames: RenderBody {
             particles: renderer.particleCount,
             panel: panel ? self.panel : nil, caption: audition.caption,
             captions: audition.captions, auditioning: audition.isOn,
-            schemeColors: renderer.direction?.scheme == nil ? nil : renderer.schemeShow.colors)
+            screenColors: screenSample?.colors.compactMap(LightColor.init) ?? [])
     }
 
     /// Builds the particles again when the Particles parameter asks for another count.

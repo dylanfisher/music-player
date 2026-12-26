@@ -14,16 +14,10 @@ public struct LightColor: Equatable, Encodable, Sendable {
     ])
 
     /// The chromaticity of `color`, in linear Display P3; nil for black, which has none.
-    init?(_ color: SIMD3<Float>) {
+    package init?(_ color: SIMD3<Float>) {
         let sums = Self.xyz * color
         let sum = sums.sum()
         guard sum > 1e-4 else { return nil }
         (x, y) = (sums.x / sum, sums.y / sum)
     }
-}
-
-extension ColorScheme.Colors {
-    /// The colors for a room's lights, the first for the first light: the dominant, the support
-    /// and the accent.
-    package var lights: [LightColor] { [dominant, support, accent].compactMap(LightColor.init) }
 }
