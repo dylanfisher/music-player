@@ -55,7 +55,10 @@ struct LoudLeads {
 /// Where the drums lead (`LoudLeads`) the flock's own motion steps back, most while no drum
 /// sounds, so each hit moves a body that stands still: a kick throws it out, a snare is a gust
 /// across it, from the other side each time, and a tom, or a hit the tracker can't name, one from
-/// a side of its own. The gust is a drop's push (`DropActs`), whose lobes and particles each take
+/// a side of its own. Hits that come quickly are one gesture (`Gesture`, round 23): each gust goes
+/// on from the last one's way, which turns slowly, and takes the dense places and some of the
+/// particles on the side it comes from, not the whole body; a solo's hits keep more of their own
+/// side and more of the body. The gust is a drop's push (`DropActs`), whose lobes and particles each take
 /// their own share, and gives way to a drop's own act. A loud part with no drums strains: the
 /// flock is drawn out and sheared by turns, each drawn anew, and its grain roughens. Hard music
 /// loses color and light and holds its edge hard. Forces and light only, and no
@@ -74,6 +77,12 @@ struct LoudLead {
     /// How hard each hit's gust takes hold, and its seconds in, held and out.
     static let gusts: [Hit: Float] = [.kick: 0.35, .snare: 0.85, .tom: 0.6, .other: 0.45]
     static let gust: (into: Float, held: Float, out: Float) = (0.035, 0.05, 0.16)
+    /// The same in a quick run; and how far a whole solo's hits stay their own, from which lead.
+    static let quickGust: (into: Float, held: Float, out: Float) = (0.12, 0.12, 0.35)
+    static let soloOwn: Float = 0.5
+    /// How far a hit takes a part of the flock as a quick run's does even alone, less in a solo.
+    static let part: Float = 0.85
+    static let solos: ClosedRange<Float> = 0.5...0.95
     /// The gust still running at which the next takes its place, and the seconds after a named hit
     /// or an unnamed one in which an onset is the same one.
     static let replaces: Float = 0.3
@@ -106,6 +115,10 @@ struct LoudLead {
     private(set) var frame = DropActs.Frame()
     /// The gust's strength and age; or the pull's, with its length.
     private var gustSize: Float = 0
+    /// What was left of the last gust as this one started, and the seconds this one takes.
+    private var tail: Float = 0
+    private var lasts = gust
+    private(set) var gesture = Gesture()
     private var age: Float = .infinity
     private var pull: (size: Float, age: Float, seconds: Float)?
     private var sinceHit: Float = .infinity
@@ -152,6 +165,7 @@ struct LoudLead {
         ease(&drums, moment.drums)
         ease(&strain, moment.strain)
         (sinceHit, age) = (sinceHit + dt, age + dt)
+        gesture.step(dt: dt)
         throwing *= exp(-dt / Self.throwSeconds)
         if throwing < 1e-3 { throwing = 0 }
         var hit = moment.hit
@@ -170,6 +184,8 @@ struct LoudLead {
         let size = min(drums * (0.75 + 0.5 * moment.harder), 1)
         (sinceHit, struck) = (0, true)
         hits += 1
+        let own = Self.soloOwn * TrackCharacter.smooth(drums, Self.solos)
+        gesture.start(alone: own)
         if hit == .kick { throwing = max(throwing, size) }
         guard moment.hasPush, frame.amount < Self.replaces else { return }
         var way: SIMD2<Float>
@@ -184,23 +200,40 @@ struct LoudLead {
             way = SIMD2(cos(turn), sin(turn))
         }
         way /= max((way * way).sum().squareRoot(), 1e-3)
-        (pull, age) = (nil, 0)
+        (pull, age, tail) = (nil, 0, frame.amount)
         gustSize = min(Self.gusts[hit]! * size * (0.8 + 0.4 * random.next()), 1)
-        aim(.push, way, depth: 0.5 * random.next() - 0.25)
+        let asked = Self.across(way, depth: 0.5 * random.next() - 0.25)
+        let quick = gesture.quick
+        // A quick run keeps its lobes, so the same places of the body go on moving.
+        aim(
+            .push, gesture.turn(toward: asked, random: &random),
+            quick: max(quick, Self.part * (1 - own)), keeps: quick > 0)
+        func mixed(_ slow: Float, _ fast: Float) -> Float { slow + (fast - slow) * quick }
+        lasts = (
+            mixed(Self.gust.into, Self.quickGust.into), mixed(Self.gust.held, Self.quickGust.held),
+            mixed(Self.gust.out, Self.quickGust.out)
+        )
     }
 
-    private mutating func aim(_ act: DropActs.Act, _ way: SIMD2<Float>, depth: Float) {
-        frame.act = act
+    private static func across(_ way: SIMD2<Float>, depth: Float) -> SIMD3<Float> {
         let across = (1 - depth * depth).squareRoot()
-        frame.way = SIMD3(across * way.x, across * way.y, depth)
+        return SIMD3(across * way.x, across * way.y, depth)
+    }
+
+    private mutating func aim(
+        _ act: DropActs.Act, _ way: SIMD3<Float>, quick: Float, keeps: Bool = false
+    ) {
+        (frame.act, frame.way) = (act, way)
         frame.seed = Float(Int(random.next() * 4095) + 1)
+        if !keeps { frame.lobes = frame.seed }
+        frame.quick = quick
     }
 
     /// Draws the next pull once the last is out.
     private mutating func stepPull(_ moment: Moment, dt: Float) {
         pull?.age += dt
         if let now = pull, now.age >= now.seconds { pull = nil }
-        guard pull == nil, strain > 0.08, age > Self.gust.into + Self.gust.held + Self.gust.out,
+        guard pull == nil, strain > 0.08, age > lasts.into + lasts.held + lasts.out,
             moment.hasPush
         else { return }
         func drawn(_ range: ClosedRange<Float>) -> Float {
@@ -209,24 +242,24 @@ struct LoudLead {
         pull = (drawn(Self.pullSizes), 0, drawn(Self.pulls) * moment.beat)
         let turn = 2 * Float.pi * random.next()
         aim(
-            random.next() < 0.5 ? .stretch : .turn, SIMD2(cos(turn), sin(turn)),
-            depth: 1.2 * random.next() - 0.6)
+            random.next() < 0.5 ? .stretch : .turn,
+            Self.across(SIMD2(cos(turn), sin(turn)), depth: 1.2 * random.next() - 0.6), quick: 0)
     }
 
     /// The push now: a gust, or a pull that tightens slowly and lets go fast.
     private mutating func push(_ moment: Moment) {
         frame.before = frame.amount
-        let held = Self.gust.into + Self.gust.held
+        let held = lasts.into + lasts.held
         var amount: Float = 0
         if let pull {
             let into = pull.age / pull.seconds
             amount =
                 strain * (pull.size + 0.2 * moment.harder)
                 * TrackCharacter.smooth(into, 0...0.7) * (1 - TrackCharacter.smooth(into, 0.8...1))
-        } else if age < held + Self.gust.out {
+        } else if age < held + lasts.out {
             amount =
-                gustSize * TrackCharacter.smooth(age, 0...Self.gust.into)
-                * (1 - TrackCharacter.smooth(age, held...held + Self.gust.out))
+                (tail + (gustSize - tail) * TrackCharacter.smooth(age, 0...lasts.into))
+                * (1 - TrackCharacter.smooth(age, held...held + lasts.out))
         }
         frame.amount = moment.hasPush ? amount : 0
     }

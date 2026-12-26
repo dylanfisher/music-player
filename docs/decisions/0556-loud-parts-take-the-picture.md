@@ -48,3 +48,11 @@ and gives the light back a little over what it was.
 - A drop's own act takes the push from both.
 - The tracker is about 0.1 s late with a tom, so its onset starts the gust and the tom's pitch
   seldom sets its way.
+
+## Amended 2026-12-25: quick hits are one gesture
+
+The owner, round 23, on "Love Alive": "it happens so quickly and in sucession, moving in all different
+ways". In a replay of its map a hit about three times a second threw up to 80% of the flock a new way. Hits under about
+half a second apart now share one way that turns by at most a radian a second and take a part of the
+flock (`Gesture`, [ADR 0542](0542-each-bass-note-moves-its-own-part.md)). A hit
+alone takes a part too. A solo's keep more of their own side and of the body.

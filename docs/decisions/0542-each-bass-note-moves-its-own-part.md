@@ -41,3 +41,14 @@ and what is round it goes a little the other way.
 - A note answers about 90 ms after it starts: the analysis's window and the 40 ms hold.
 - The place turns with the camera while a note sounds. The camera is slow, so it hardly shows.
 - A bass that never pauses on one pitch is one long note, whose push falls to 0.6 of its size.
+
+## Amended 2026-12-25: a quick line is one gesture
+
+Round 23's note on "Love Alive" (1:23.9 and 1:46.7) asked for "going in a particular direction and
+gradually change direction" and "only some parts of the shape". Measured, its jerks were the loud
+drums' gusts ([ADR 0556](0556-loud-parts-take-the-picture.md)), not the notes; a quick bass line had
+the same fault by design, so both follow `Gesture` now. How close pushes follow one another says how
+far they are one run, learned over a few. In a run the place goes round the body's front and back,
+the way turns by at most a radian a second, and each note is a swell of one lump. The pitch still says how
+high. It takes the dense places, some of the particles by identity and a third of the swimmers. Notes
+over 0.7 s apart are as before to the bit.

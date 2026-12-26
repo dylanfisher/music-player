@@ -6,7 +6,8 @@ import simd
 /// how far it goes is the note's length. The lump's edge is torn by a noise of its sides, its way
 /// bends through it, each particle takes its own share and some hold still, and what lies round
 /// it is drawn a little the other way, so one part of the body rolls against the rest and none of
-/// it moves as a sheet. It moves nothing outside its lumps, and runs only while a note does.
+/// it moves as a sheet. A quick line's gesture (`Gesture`) takes the dense places and some of the
+/// particles, a few swimmers among them, and leaves the rest. It moves nothing outside its lumps, and runs only while a note does.
 enum BassNoteShaders {
     static let index = 14
     /// How fast a lump goes at a whole push at the most common strength, in body radii a second;
@@ -18,13 +19,18 @@ enum BassNoteShaders {
     static let bend: Float = 0.6
     /// The share of a lump's particles that hold still.
     static let still: Float = 0.12
+    /// In a quick line: how fast a particle takes it, how much faster those it takes go and the
+    /// share of the swimmers it takes.
+    static let quickGrip: Float = 14
+    static let quickMore: Float = 1.25
+    static let swimmers: Float = 0.35
 
     static func runs(_ frame: BassNotes.Frame?) -> Bool {
         frame?.lumps.contains { $0.push > 0 || $0.before > 0 } == true
     }
 
     /// The pass's lanes for `frame`, seen by `camera`: how many lumps, then three for each: its
-    /// middle from the body's, in body radii, and its push; its way and its radius; its seed.
+    /// middle from the body's, in body radii, and its push; its way and its radius; its seed and how far it is a quick line's.
     /// For a part of the flock, steered over a few steps, the push is between the last two's.
     static func lanes(_ frame: BassNotes.Frame, _ u: FlockUniforms, camera: FlockCamera)
         -> [SIMD4<Float>]
@@ -38,7 +44,7 @@ enum BassNoteShaders {
             lanes.append(
                 SIMD4(world(lump.place), lump.push + (lump.before - lump.push) * earlier))
             lanes.append(SIMD4(world(lump.way), lump.radius))
-            lanes.append(SIMD4(lump.seed, 0, 0, 0))
+            lanes.append(SIMD4(lump.seed, lump.quick, 0, 0))
         }
         lanes[0].x = Float((lanes.count - 1) / 3)
         return lanes
@@ -46,7 +52,8 @@ enum BassNoteShaders {
 
     static let source = """
         // A step of the bass's notes on particle `identity`, at the place the steer moved it to.
-        static void bassHeaved(thread float3 &place, thread float3 &v, uint identity,
+        static void bassHeaved(thread float3 &place, thread float3 &v, float density,
+                               uint identity, bool swimmer,
                                constant FlockUniforms &u, constant float4 *lumps) {
             float dt = u.motion.x;
             if (dt <= 0.0) return;
@@ -54,6 +61,7 @@ enum BassNoteShaders {
             float3 q = (canvasIn(place, u) - canvasIn(u.thrown.xyz, u)) / reach;
             float own = random01(identity * 53u + 2903u);
             if (own < \(still)) return;
+            if (swimmer && random01(identity * 71u + 907u) > \(swimmers)) return;
             // How far out each may be driven, so none pile on the bound as an arc.
             float limit = 0.8 + 0.7 * random01(identity * 17u + 11u);
             float room = 1.0 - smoothstep(limit - 0.2, limit + 0.25, length(q));
@@ -63,6 +71,8 @@ enum BassNoteShaders {
                 float4 at = lumps[1u + 3u * index];
                 float4 way = lumps[2u + 3u * index];
                 float phase = lumps[3u + 3u * index].x * 0.61;
+                float quick = lumps[3u + 3u * index].y;
+                if (swimmer && quick <= 0.0) continue;
                 float3 o = (q - at.xyz) / way.w;
                 float far = length(o);
                 if (far > 2.4) continue;
@@ -78,7 +88,13 @@ enum BassNoteShaders {
                     + \(bend) * organicWave3(2.1 * o + phase, 0.0) * (0.4 + 0.6 * own);
                 bent = normalize(bent);
                 float pace = \(pace) * reach * (0.35 + 1.15 * own) * (lift * room - \(back) * round);
-                float take = at.w * max(lift, round) * (1.0 - exp(-\(grip) * dt));
+                float grip = \(grip);
+                if (quick > 0.0) {
+                    float taken = swimmer ? 1.0 : gestureTaken(q, density, identity, phase, u);
+                    pace *= mix(swimmer ? 0.0 : 1.0, \(quickMore) * taken, quick);
+                    grip = mix(grip, \(quickGrip), quick);
+                }
+                float take = at.w * max(lift, round) * (1.0 - exp(-grip * dt));
                 float along = dot(v + change, bent);
                 float more = pace > 0.0 ? max(pace - along, 0.0) : min(pace - along, 0.0);
                 change += take * more * bent;

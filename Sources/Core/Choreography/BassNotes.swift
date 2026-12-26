@@ -11,7 +11,10 @@ import simd
 /// notes low on the body and high ones high, along one side, on the camera's frame, and a part
 /// keeps its side, its curl and its reach, so the same note moves the same place each time.
 /// The kicks that enter at the body's edge enter on the other side (`HitTravel.keepClear`). Whole
-/// where the part is mostly drums and bass. It eases in and out, slower in calm music (rule 6),
+/// where the part is mostly drums and bass. The notes of a quick line, as a rock song's, are one
+/// gesture (`Gesture`): its place goes round the body's front and back again, its way turns with it
+/// at a limited rate, each note strengthens it, and the shader has it take the dense places and
+/// some of the particles, not the whole lump (round 23). It eases in and out, slower in calm music (rule 6),
 /// and gives way to what holds the flock. Under Bass Notes; at 0 nothing changes. Values in,
 /// values out; its places are in body radii on the camera's frame, which the renderer turns into
 /// the world (`BassNoteShaders`).
@@ -50,6 +53,18 @@ package struct BassNotes {
     static let driven: ClosedRange<Float> = 0.08...0.3
     static let heldShare: Float = 0.6
     static let heldSeconds: Float = 0.5
+    /// In a quick line: the seconds the place takes to a note's, those a push rises and falls over,
+    /// what is left of a held note's and how soon, so each note still shows as a swell; how much of
+    /// a note's own height is left against the line's, and the seconds the line's follows them over;
+    /// and the seconds the place takes round the front and back.
+    static let quickSlide: Float = 0.8
+    static let quickRise: Float = 0.13
+    static let quickFall: Float = 0.5
+    static let quickHeld: (share: Float, seconds: Float) = (0.45, 0.25)
+    static let quickOwn: Float = 0.45
+    static let lineSeconds: Float = 1.5
+    static let quickCarries: Float = 0.03
+    static let roundSeconds: Float = 13
     /// A note's size where the voice stands over the bass, and how far the bass stands over the
     /// voice for a whole one; and with no map to tell.
     static let least: Float = 0.6
@@ -74,6 +89,8 @@ package struct BassNotes {
         package var before: Float = 0
         /// The seed of its torn edge, the same for the same note.
         package var seed: Float = 0
+        /// How far it is a quick line's gesture, which takes only some of its particles, 0 to 1.
+        package var quick: Float = 0
         var size: Float = 0
         var seconds: Float = 0
     }
@@ -114,6 +131,12 @@ package struct BassNotes {
     private var sounding: Int?
     /// Where that note's lump goes: its place, its way and its radius.
     private var goal: Lump?
+    /// How quick the line is, its height now, and how far its place has gone round, in turns.
+    private(set) var gesture = Gesture()
+    private var line: Float?
+    private var round: Float = 0
+    /// The last note's height and what its part drew.
+    private var last: (height: Float, draw: Draw)?
     /// The side the last note's part draws: the way from the body's middle its lumps lie round.
     private(set) var side: SIMD2<Float>?
 
@@ -144,6 +167,7 @@ package struct BassNotes {
     /// Steps `dt` on `features` at `moment`.
     mutating func step(_ features: LiveFeatures, _ moment: Moment, dt: Float) {
         let started = heard.step(features, dt: dt)
+        gesture.step(dt: dt)
         if let pitch = started { widen(to: pitch) }
         if let range = live, dt > 0 {
             let narrow = 0.5 * (range.upperBound - range.lowerBound) * dt / Self.rangeSeconds
@@ -156,31 +180,78 @@ package struct BassNotes {
         }
         guard dt > 0 else { return }
         let soft = max(moment.calm, 1 - TrackCharacter.smooth(moment.hardness, Self.driven))
-        let rise = Self.riseSeconds + (Self.calmRise - Self.riseSeconds) * soft
+        let quick = gesture.quick
+        func mixed(_ slow: Float, _ fast: Float) -> Float { slow + (fast - slow) * quick }
+        let slow = Self.riseSeconds + (Self.calmRise - Self.riseSeconds) * soft
+        let rise = mixed(slow, max(Self.quickRise, slow))
+        if quick > 0 { goRound(dt: dt) }
         if let sounding, let goal {
             let share = SongCues.share(
-                dt, Self.slides.hard + (Self.slides.soft - Self.slides.hard) * soft)
+                dt,
+                mixed(
+                    Self.slides.hard + (Self.slides.soft - Self.slides.hard) * soft, Self.quickSlide
+                ))
             var lump = frame.lumps[sounding]
             lump.place += (goal.place - lump.place) * share
             let way = lump.way + (goal.way - lump.way) * share
-            if simd_length(way) > 0.1 { lump.way = simd_normalize(way) }
+            let toward = simd_length(way) > 0.1 ? simd_normalize(way) : lump.way
+            lump.way =
+                quick > 0
+                ? Gesture.turned(lump.way, toward: toward, by: Gesture.rate(quick) * dt) : toward
             lump.radius += (goal.radius - lump.radius) * share
+            lump.quick += (quick - lump.quick) * share
             frame.lumps[sounding] = lump
         }
+        let held = (
+            share: mixed(Self.heldShare, Self.quickHeld.share),
+            seconds: mixed(Self.heldSeconds, Self.quickHeld.seconds)
+        )
         for index in frame.lumps.indices where frame.lumps[index].size > 0 {
             var lump = frame.lumps[index]
             lump.before = lump.push
             lump.seconds += dt
-            let held =
-                Self.heldShare + (1 - Self.heldShare) * exp(-lump.seconds / Self.heldSeconds)
+            let left = held.share + (1 - held.share) * exp(-lump.seconds / held.seconds)
             // What takes the flock from it takes it at once from the note sounding too.
-            let target = index == sounding ? min(lump.size, moment.size) * held : 0
+            let target = index == sounding ? min(lump.size, moment.size) * left : 0
             lump.push +=
                 (target - lump.push)
-                * SongCues.share(dt, target > lump.push ? rise : Self.fallSeconds)
+                * SongCues.share(
+                    dt, target > lump.push ? rise : mixed(Self.fallSeconds, Self.quickFall))
             if index != sounding, lump.push < 1e-3 { lump = Lump() }
             frame.lumps[index] = lump
         }
+    }
+
+    /// Takes a quick line's place on round the body's front, and its goal with it.
+    private mutating func goRound(dt: Float) {
+        guard let last, var goal, frame.lumps.contains(where: { $0.push > 0 }) else { return }
+        round += gesture.quick * dt / Self.roundSeconds
+        round -= round.rounded(.down)
+        let height = line ?? last.height
+        line = height + (last.height - height) * SongCues.share(dt, Self.lineSeconds)
+        aim(&goal, last.draw)
+        self.goal = goal
+    }
+
+    /// Sets a lump's place, way and radius for the last note, on the side `draw` has for its part.
+    private mutating func aim(_ lump: inout Lump, _ draw: Draw) {
+        let quick = gesture.quick
+        let own = last?.height ?? 0.5
+        let height = own + ((line ?? own) - own) * quick * (1 - Self.quickOwn)
+        let angle = draw.angle(height)
+        let out = SIMD3<Float>(cos(angle), sin(angle), 0)
+        let place = draw.out * out + SIMD3(0, 0, draw.depth)
+        let way = simd_normalize(
+            out + draw.curl * SIMD3(-sin(angle), cos(angle), 0) + SIMD3(0, 0, Self.toward))
+        // Half a turn about the frame's upright, past the side toward the eye, and back.
+        let turn = quick * .pi * (0.5 - 0.5 * cos(2 * .pi * round)) * (draw.left ? 1 : -1)
+        func turned(_ at: SIMD3<Float>) -> SIMD3<Float> {
+            SIMD3(cos(turn) * at.x + sin(turn) * at.z, at.y, cos(turn) * at.z - sin(turn) * at.x)
+        }
+        (lump.place, lump.way) = quick > 0 ? (turned(place), turned(way)) : (place, way)
+        lump.radius = Self.radii.low + (Self.radii.high - Self.radii.low) * height
+        let middle = draw.angle(0.5)
+        side = SIMD2(cos(middle) * cos(turn), sin(middle))
     }
 
     private mutating func widen(to pitch: Float) {
@@ -197,21 +268,22 @@ package struct BassNotes {
     private mutating func start(_ pitch: Float, _ moment: Moment) {
         let draw = Draw(part: moment.part, seed: moment.seed)
         let height = Self.height(pitch, in: moment.range ?? live ?? pitch...pitch)
-        let angle = draw.angle(height)
-        let out = SIMD3<Float>(cos(angle), sin(angle), 0)
+        gesture.start()
+        last = (height, draw)
+        if gesture.quick <= 0 { (line, round) = (nil, 0) }
         var lump = Lump()
-        lump.place = draw.out * out + SIMD3(0, 0, draw.depth)
-        lump.way = simd_normalize(
-            out + draw.curl * SIMD3(-sin(angle), cos(angle), 0) + SIMD3(0, 0, Self.toward))
-        lump.radius = Self.radii.low + (Self.radii.high - Self.radii.low) * height
+        aim(&lump, draw)
+        lump.quick = gesture.quick
         lump.size = moment.size
         // The note to a semitone or so, under 2^10 so the shader's float holds it.
         lump.seed = Float(moment.part % 16) * 40 + (pitch * 36).rounded()
         goal = lump
+        let carries =
+            Self.carries + (Self.quickCarries - Self.carries) * gesture.quick
         // The largest lump out goes on to this note's place, keeping its torn edge; with none, a
         // new one starts there.
         let largest = frame.lumps.indices.max { frame.lumps[$0].push < frame.lumps[$1].push }!
-        if frame.lumps[largest].push > Self.carries * moment.size {
+        if frame.lumps[largest].push > carries * moment.size {
             (frame.lumps[largest].size, frame.lumps[largest].seconds) = (lump.size, 0)
             sounding = largest
         } else {
@@ -219,8 +291,6 @@ package struct BassNotes {
             frame.lumps[slot] = lump
             sounding = slot
         }
-        let middle = draw.angle(0.5)
-        side = SIMD2(cos(middle), sin(middle))
     }
 }
 

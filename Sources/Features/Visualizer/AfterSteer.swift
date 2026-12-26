@@ -267,15 +267,15 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
-        static ParticleStep dropActStep(ParticleStep at, uint identity,
+        static ParticleStep dropActStep(ParticleStep at, float density, uint identity,
                                         constant FlockUniforms &u, constant float4 *act) {
-            dropActed(at.place, at.v, identity, u, act);
+            dropActed(at.place, at.v, density, identity, u, act);
             return at;
         }
 
-        static ParticleStep bassStep(ParticleStep at, uint identity, constant FlockUniforms &u,
-                                     constant float4 *lumps) {
-            bassHeaved(at.place, at.v, identity, u, lumps);
+        static ParticleStep bassStep(ParticleStep at, float density, uint identity, bool swimmer,
+                                     constant FlockUniforms &u, constant float4 *lumps) {
+            bassHeaved(at.place, at.v, density, identity, swimmer, u, lumps);
             return at;
         }
 
@@ -400,8 +400,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 at = hardFormStep(at, identity, u, forms);
             }
             if (afterDetonation) at = detonationStep(at, identity, u, pockets, places);
-            if (afterDropAct) at = dropActStep(at, identity, u, act);
-            if (afterBass && !swimmer) at = bassStep(at, identity, u, lumps);
+            if (afterDropAct) at = dropActStep(at, moving.w, identity, u, act);
+            if (afterBass) at = bassStep(at, moving.w, identity, swimmer, u, lumps);
             if (afterLead && !swimmer) at = leadStep(at, identity, u, lead);
             if (afterSlam) at = slamStep(at, identity, u, slam);
             if (afterCollision) at = collisionStep(at, identity, u, collision);

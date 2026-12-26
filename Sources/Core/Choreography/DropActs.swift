@@ -36,6 +36,10 @@ package struct DropActs {
         package var way = SIMD3<Float>(1, 0, 0)
         /// Its lobes' seed, a whole number a float holds, new with each act.
         package var seed: Float = 0
+        /// Its lobes' noise, the act's own seed or a run of gusts' (`LoudLead`), and how far it is
+        /// one of a quick run, which takes a part of the flock, 0 to 1 (`Gesture`).
+        package var lobes: Float = 0
+        package var quick: Float = 0
 
         package var description: String {
             amount > 0 || before > 0 ? "\(act) amount \(amount) seed \(seed)" : "no act"
@@ -306,6 +310,7 @@ package struct DropActs {
         frame.act = next
         frame.way = SIMD3(across * cos(angle), across * sin(angle), depth)
         frame.seed = Float(Int(random.next() * 4095) + 1)
+        frame.lobes = frame.seed
         since = 0
         strength = (0.55 + 0.45 * size) * (1 - Self.gentleSofter * moment.gentle)
         into = Self.inSeconds + (Self.gentleIn - Self.inSeconds) * moment.gentle

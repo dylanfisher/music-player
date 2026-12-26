@@ -11,6 +11,11 @@ enum DropActShaders {
 
     /// How firmly the flow takes the speed, a second, at the act's height.
     static let grip: Float = 14
+    /// How far off the body's middle a quick run's gust takes hold, on the side it comes from, how
+    /// far it reaches, in body radii, and how much more of it the particles it takes get.
+    static let from: Float = 0.4
+    static let wide: Float = 0.95
+    static let more: Float = 3
 
     static func runs(_ frame: DropActs.Frame?) -> Bool {
         frame.map { $0.amount > 0 || $0.before > 0 } == true
@@ -18,8 +23,20 @@ enum DropActShaders {
 
     static let source =
         MomentumShaders.source + SwellSoundShaders.source + ShapeMemoryShaders.source + """
+            // How much of a quick run's push (`Gesture`) particle `identity` at `p`, in body radii,
+            // takes, 0 to 1.2: some whole, most in the dense places and in uneven patches, and the
+            // rest hardly any, so no part of the body is bent as one piece.
+            static float gestureTaken(float3 p, float density, uint identity, float phase,
+                                      constant FlockUniforms &u) {
+                float crowd = smoothstep(1.0, 6.0, density / max(u.hits.w, 1e-3));
+                float uneven = organicWave(2.7 * p, 0.0, phase + 7.0);
+                float lean = 0.5 * random01(identity * 37u + 4211u) + 0.3 * crowd + 0.2 * uneven;
+                return 0.04 + 1.16 * smoothstep(0.34, 0.72, lean);
+            }
+
             // A step of a drop's act on particle `identity`, at the place the steer moved it to.
-            static void dropActed(thread float3 &place, thread float3 &v, uint identity,
+            static void dropActed(thread float3 &place, thread float3 &v, float density,
+                                  uint identity,
                                   constant FlockUniforms &u, constant float4 *act) {
                 float dt = u.motion.x;
                 spunRound(place, v, identity, u, act[2]);
@@ -40,6 +57,13 @@ enum DropActShaders {
                 float3 bent = organicWave3(1.5 * p + phase, 0.0);
                 // What each side and each particle takes of it.
                 float take = clamp(0.8 + 0.7 * lobe + 0.35 * fine, 0.1, 1.6) * (0.35 + 0.9 * own);
+                float held = 1.0;
+                if (act[1].z > 0.0) {
+                    float near = 1.0 - smoothstep(
+                        0.35, 1.0, length(p + \(from) * line) / (\(wide) * (1.0 + 0.35 * lobe)));
+                    held = mix(1.0, near * gestureTaken(p, density, identity, phase, u), act[1].z);
+                    take *= held * mix(1.0, \(more), act[1].z);
+                }
                 // Each stops at a distance of its own, or the flock's bound would stop them all at one
                 // and show as an edge.
                 float room = 1.0 - smoothstep(0.75 + 0.6 * turns, 1.1 + 0.7 * turns,
@@ -71,7 +95,8 @@ enum DropActShaders {
                     flow = 4.2 * round / (0.25 + round * round) * cross(axis, out)
                         - 0.8 * out * smoothstep(0.5, 1.2, round);
                 }
-                float hold = act[0].w * (1.0 - exp(-\(grip) * dt)) * (0.3 + 0.7 * min(take, 1.0));
+                float hold = act[0].w * (1.0 - exp(-\(grip) * dt)) * (0.3 + 0.7 * min(take, 1.0))
+                    * min(held, 1.0);
                 float3 change = hold * (canvasOut(reach * take * flow, u) - v);
                 v += change;
                 place += change * (dt - u.dense.z);
@@ -87,8 +112,8 @@ struct DropActView {
     private var way = SIMD3<Float>(1, 0, 0)
     private var memory = ShapeMemoryView()
 
-    /// The pass's lanes for `frame`, the act's line and how hard it holds, then its kind and its
-    /// seed, then the flock's `spin` and the swell's `sound` and
+    /// The pass's lanes for `frame`, the act's line and how hard it holds, then its kind, its
+    /// lobes' seed and how far it is one of a quick run, then the flock's `spin` and the swell's `sound` and
     /// the `marks` hits left. For a part of the flock,
     /// steered over a few steps, the hold is between the last two's. `facing` is the camera's right, up and back.
     mutating func lanes(
@@ -100,7 +125,7 @@ struct DropActView {
         }
         let earlier = u.motion.x > 0 ? u.dense.z / u.motion.x : 0
         let amount = frame.amount + (frame.before - frame.amount) * earlier
-        return [SIMD4(way, amount), SIMD4(Float(frame.act.rawValue), frame.seed, 0, 0)]
+        return [SIMD4(way, amount), SIMD4(Float(frame.act.rawValue), frame.lobes, frame.quick, 0)]
             + MomentumShaders.lanes(spin, u) + SwellSoundShaders.lanes(sound, u)
             + memory.lanes(marks, u, facing: facing)
     }
