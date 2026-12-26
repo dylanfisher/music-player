@@ -47,7 +47,7 @@ final class LineTiles {
     /// The buffer indices the scan writes the lines wanted at and the next frame's room.
     static let totalIndex = 19
     static let nextIndex = 20
-    /// The buffer index the trails' kernels read whose turn it is at (`TrailTurns`).
+    /// The buffer index the trails' raster reads whose turn it is at (`TrailTurns`).
     static let turnIndex = 21
     /// The buffer index the shaders read the trails' bare tiles at.
     static let bareIndex = 18
@@ -95,8 +95,8 @@ final class LineTiles {
     /// Where each tile's list starts, by the last frame's counts, and where in the next frame.
     private var starts: MTLBuffer?
     private var next: MTLBuffer?
-    /// The planes each tile of the slow trails holds nothing in, a bit each, so the raster and
-    /// the last pass skip them (ADR 0530); for the particles whether the tile holds nothing, and
+    /// Whether each tile of the slow trails holds nothing, so the raster and
+    /// the last pass skip it (ADR 0530); for the particles whether the tile holds nothing, and
     /// nothing around it (`darkTile`). 0, not known to be bare, until the raster has seen the
     /// tile, so trails cleared or made anew, all 0, leave it right.
     private(set) var bare: MTLBuffer?
@@ -104,8 +104,11 @@ final class LineTiles {
     /// new one's, which may be shorter.
     private var lists = 0
     private var listed = -1
-    /// The turn of the last frame that listed lines (`TrailTurns`).
-    private var lastTurn: UInt32 = 0
+    /// Whether the list holds the trails' lines of the frame before, a first turn's, for the tiles
+    /// that rested in it (`TrailTurns`).
+    private var holdsTurn = false
+    /// Whether the counts may be other than 0 before the next lines are listed.
+    private var leavesCounts = true
     /// False reads and writes every tile of the trails in every plane, for a test to hold the
     /// skip to.
     var skipsBare = true
@@ -229,6 +232,7 @@ final class LineTiles {
     func rebuild(particles: Int) throws {
         list = try Self.list(device, entries: particles * Self.entriesALine(kind))
         lists += 1
+        holdsTurn = false
         self.particles = particles
         wanted = 0
         problem = nil
@@ -247,6 +251,7 @@ final class LineTiles {
     func resizeList(entries: Int) throws {
         list = try Self.list(device, entries: entries)
         lists += 1
+        holdsTurn = false
         wanted = 0
     }
 
@@ -305,7 +310,7 @@ final class LineTiles {
     /// it, named "bin", "scan", "again" and "raster", with "redo" for the packed tiles once more and
     /// "full" for those too full to be packed, and for the particles "around" (`LookAround`).
     /// With `accented`, the particles' bin and raster carry the HDR accents into the scene's alpha. `turn` says which of the trails' tiles the frame takes (`TrailTurns`), 0
-    /// for all, and `carry` what the particles' lines move on their way. False when the GPU couldn't
+    /// for all: the first lists the lines of both turns, and the second adds them up. And `carry` what the particles' lines move on their way. False when the GPU couldn't
     /// make what it needs.
     func encode(
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
@@ -316,19 +321,22 @@ final class LineTiles {
         accented: Accented? = nil, carry: Carry? = nil,
         stages: Stage? = nil
     ) -> Bool {
-        // `trailRaster` reads and writes every plane of every pixel: a shorter buffer is
+        // `trailRaster` reads and writes every pixel of every tile: a shorter buffer is
         // written past, into whatever memory lies beyond it.
         if let trails {
-            let wanted = FlockRenderer.trailPlanes * width * height * MemoryLayout<UInt32>.size
+            let wanted = FlockRenderer.trailLength(width: width, height: height)
             precondition(
                 trails.length >= wanted, "trails of \(trails.length) bytes, \(wanted) wanted")
         }
-        guard prepare(width: width, height: height), let counts, let starts, let next else {
+        guard prepare(width: width, height: height), let counts, var starts, let next else {
             return false
         }
-        // A frame whose lines overflowed the list drew a share of each tile's, evenly; the
+        // The second turn's tiles have the last frame's list, unless another display's took its
+        // place. A frame whose lines overflowed the list drew a share of each tile's, evenly; the
         // list is grown to hold the next.
-        guard growList() else { return false }
+        let hasList = turn == 2 && holdsTurn
+        guard hasList || growList() else { return false }
+        if hasList { starts = next }
         let side = Self.tileSide
         let tiles = MTLSize(
             width: (width + side - 1) / side, height: (height + side - 1) / side, depth: 1)
@@ -337,9 +345,10 @@ final class LineTiles {
         var spillRoom = UInt32(self.spillRoom)
         var lineCount = UInt32(count)
         var (range, turn) = (range, turn)
-        // The last frame's scan started the counts of this turn's tiles over; the others' stand.
-        let keepsCounts = turn != 0 && lastTurn != 0 && lastTurn != turn && listed == lists
-        lastTurn = turn
+        // The trails' raster starts the count of each tile it takes over.
+        let keepsCounts = kind == .trails && !leavesCounts && listed == lists
+        holdsTurn = turn == 1
+        leavesCounts = turn != 0 && !hasList
         var lineUniforms = uniforms
         let perLine = MTLSize(
             width: (count + Self.tileThreads - 1) / Self.tileThreads, height: 1, depth: 1)
@@ -422,6 +431,7 @@ final class LineTiles {
         } else {
             kernels += [("again", line, perLine), ("raster", raster, tiles)]
         }
+        if hasList { kernels.removeAll { $0.name != "raster" } }
         if let aroundPipeline = accented?.around ?? aroundPipeline {
             kernels.append(("around", aroundPipeline, tiles))
         }
@@ -460,10 +470,10 @@ final class LineTiles {
             encoder.dispatchThreadgroups(
                 kernel.groups, threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
         }
-        // The room the scan gave is the next frame's.
-        defer { (self.starts, self.next) = (next, starts) }
+        // The room the scan gave is the next list's.
+        defer { if !hasList { (self.starts, self.next) = (next, starts) } }
         guard let stages else {
-            guard zeroCounts(commands),
+            guard hasList || zeroCounts(commands),
                 let encoder = commands.makeComputeCommandEncoder(dispatchType: .concurrent)
             else { return false }
             bind(encoder)
@@ -506,7 +516,7 @@ final class LineTiles {
         fileprivate var around: MTLTexture?
         fileprivate var bare: MTLBuffer?
         fileprivate var listed = -1
-        fileprivate var lastTurn: UInt32 = 0
+        fileprivate var leavesCounts = true
         fileprivate var total: MTLBuffer?
     }
 
@@ -524,7 +534,8 @@ final class LineTiles {
         swap(&around, &sized.around)
         swap(&bare, &sized.bare)
         swap(&listed, &sized.listed)
-        swap(&lastTurn, &sized.lastTurn)
+        swap(&leavesCounts, &sized.leavesCounts)
+        holdsTurn = false
     }
 
     /// How many tiles cover a `width` by `height` scene.
@@ -536,6 +547,7 @@ final class LineTiles {
     /// made again only when the size changes; false when the GPU couldn't make them.
     private func prepare(width: Int, height: Int) -> Bool {
         if size == (width, height) { return true }
+        (holdsTurn, leavesCounts) = (false, true)
         let tiles = Self.tiles(width: width, height: height)
         counts = device.makeBuffer(length: (tiles + 2) * 4, options: .storageModePrivate)
         starts = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)

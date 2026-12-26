@@ -92,6 +92,52 @@ import Testing
         #expect(mixed, "every tile was lit, or none")
     }
 
+    /// At a fast display's rate a big flock's trails are listed every other frame, for the tiles of
+    /// that frame and of the next (ADR 0605), and hold the light they do when every tile is listed
+    /// and added to in each: while drawn, after they fade, and with a second display, which takes
+    /// the list, drawn between.
+    @Test(arguments: [false, true]) func trailsListedEveryOtherFrameHoldTheSameLight(
+        second: Bool
+    ) throws {
+        var held: [[Float]] = []
+        for skips in [false, true] {
+            let renderer = try Self.trailing(count: 20_000)
+            renderer.ambience.trailSeconds = 0.5
+            renderer.tuning[.whiteCeiling] = 0
+            renderer.halfSteer.least = 1
+            // Without the skip no tile rests either.
+            try #require(renderer.trailTiles).skipsBare = skips
+            let (width, height) = (640, 360)
+            let target = try renderer.makeTarget(width: width, height: height)
+            let targets = ViewTargets()
+            var sums: [Float] = []
+            for frame in 0..<200 {
+                if frame == 160 { renderer.ambience.trailShare = 0 }
+                let commands = try #require(renderer.makeCommandBuffer())
+                let tone = try #require(
+                    renderer.encodeScene(
+                        width: width, height: height, features: FlockRendererTests.quiet,
+                        dt: 1.0 / 120, headroom: 1, on: commands))
+                renderer.encodeTone(tone, into: target, on: commands)
+                if second {
+                    renderer.encodeView(
+                        of: tone, ViewPart(width: width, height: height), headroom: 1,
+                        dt: 1.0 / 120, targets: targets, into: target, on: commands)
+                }
+                commands.commit()
+                commands.waitUntilCompleted()
+                if frame > 156 && frame < 160 || frame > 196 {
+                    sums.append(try renderer.readSlowTrails().reduce(0, +))
+                }
+            }
+            #expect(renderer.trailTurns.turn != 0)
+            held.append(sums)
+        }
+        for (whole, byTurns) in zip(held[0], held[1]) {
+            #expect(whole > 0 && abs(byTurns / whole - 1) < 0.05, "\(byTurns) against \(whole)")
+        }
+    }
+
     /// The live focus figure is the drawn light's (99u2, ADR 0271): read from the pixels the
     /// tone pass counts, it agrees with the corpus's figure of the same frame, with the scene
     /// drawn at the target's size and with it capped smaller. At 1280 by 720 each frame cell

@@ -222,7 +222,7 @@ struct CarriedFlock {
                 line = spotLine(line, as_type<float>(range.y));
             }
             placeLine(line, drawn, linePad(line, range, longStreak), lane, counts, starts, list,
-                      spilled, tileCount, spillRoom, 0u, u, longStreak, range.x == 0u);
+                      spilled, tileCount, spillRoom, u, longStreak, range.x == 0u);
         }
 
         // `tileLinesCarried` where the flock's own time holds some of it back or a change of speed
@@ -294,7 +294,7 @@ struct CarriedFlock {
                 line = spotLine(line, as_type<float>(range.y));
             }
             placeLine(line, drawn, linePad(line, range, longStreak), lane, counts, starts, list,
-                      spilled, tileCount, spillRoom, 0u, u, longStreak, range.x == 0u);
+                      spilled, tileCount, spillRoom, u, longStreak, range.x == 0u);
         }
 
         """

@@ -3,7 +3,8 @@ import Metal
 
 /// Whose turn it is of the slow trails' tiles at a fast display's rate, for a big flock: every
 /// other tile, as a checkerboard, is faded and added to in one frame and the rest in the next, each
-/// over both frames' seconds (ADR 0564). The last pass fades a tile that rests by its step.
+/// over both frames' seconds (ADR 0564). The first turn's frame lists every tile's segments, and the
+/// next adds up the rest of them. The last pass fades a tile that rests by its step.
 struct TrailTurns {
     /// The longest step that takes them, between those of a 60 and a 120 Hz display.
     static let longest: Float = 1.0 / 90
@@ -28,9 +29,12 @@ struct TrailTurns {
 /// and faded there; and the ceiling on white, the tails' fade and the dark trails that keep
 /// them from filling the frame (ADR 0252).
 extension FlockRenderer {
-    /// The rasterizer's planes for the slow trails: the light's three and the dark trails'
-    /// darkness.
+    /// The planes the rasterizer adds the slow trails up in: the light's three and the dark
+    /// trails' darkness.
     static let trailPlanes = 4
+    /// What a light of 1 is held as in the slow trails' halves: a single count of `rasterScale`
+    /// stays in their full precision, and a light of 8,000 is under the largest.
+    static let trailHalf: Float = 8
     /// The darkness a dark trail lays on a pixel it crosses at full weight: one crossing at
     /// full weight takes all the light out of it.
     static let darkLight: Float = 1
@@ -41,14 +45,16 @@ extension FlockRenderer {
     /// The least share of their fade time the trails keep as they stop being drawn.
     static let stoppedFade: Float = 0.1
 
-    /// The slow trails' planes of 32-bit counts the size of `scene`.
-    static func rasterLength(_ scene: MTLTexture) -> Int {
-        trailPlanes * scene.width * scene.height * MemoryLayout<UInt32>.size
+    /// The bytes of the slow trails' picture for a scene of this size: whole tiles, of four halves
+    /// a pixel.
+    static func trailLength(width: Int, height: Int) -> Int {
+        LineTiles.tiles(width: width, height: height) * LineTiles.tileSide * LineTiles.tileSide * 8
     }
 
     /// Whether `buffer` is an accumulator for `scene`; the width tells two of one length apart.
     static func fits(_ buffer: MTLBuffer, _ scene: MTLTexture) -> Bool {
-        buffer.length == rasterLength(scene) && buffer.label == "\(scene.width)"
+        buffer.length == trailLength(width: scene.width, height: scene.height)
+            && buffer.label == "\(scene.width)"
     }
 
     /// `seconds`, a fade time, held to `flushFade` while a change of track flushes the trails.
@@ -152,7 +158,7 @@ extension FlockRenderer {
         if let trailRaster, Self.fits(trailRaster, scene) {
             if slowTrailsClear { clear(trailRaster) }
         } else {
-            trailRaster = zeroed(Self.rasterLength(scene))
+            trailRaster = zeroed(Self.trailLength(width: scene.width, height: scene.height))
         }
         slowTrailsClear = false
         guard let trailRaster, let trailTiles else { return false }

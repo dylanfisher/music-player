@@ -187,8 +187,7 @@ struct TileHarness {
         let lights = try buffer(
             [SIMD4<UInt16>](repeating: SIMD4(0x3C00, 0x3C00, 0x3C00, 0x3C00), count: lines.count))
         let plane = width * height
-        let trails = try buffer(
-            [UInt32](repeating: 0, count: FlockRenderer.trailPlanes * plane))
+        let trails = try trails(holding: 0)
         guard let commands = renderer.makeCommandBuffer() else {
             throw VisualizerError(description: "No command buffer.")
         }
@@ -212,13 +211,8 @@ struct TileHarness {
             }
             pixels = try renderer.pixels(of: scene)
         } else {
-            let counts = trails.contents().bindMemory(to: UInt32.self, capacity: 3 * plane)
-            for pixel in 0..<plane {
-                for channel in 0..<3 {
-                    pixels[4 * pixel + channel] =
-                        Float(counts[channel * plane + pixel]) / FlockRenderer.rasterScale
-                }
-            }
+            pixels = try renderer.trails(trails, width: width, height: height)
+            for pixel in 0..<plane { pixels[4 * pixel + 3] = 0 }
         }
         var total: Float = 0
         for pixel in 0..<plane { total += pixels[4 * pixel] }
@@ -232,10 +226,7 @@ struct TileHarness {
         let positions = try buffer([SIMD4<Float>.zero])
         let velocities = try buffer([SIMD4<Float>.zero])
         let lights = try buffer([SIMD4<UInt16>.zero])
-        let plane = width * height
-        // Every plane the raster fades; the light's three are read.
-        let trails = try buffer(
-            [UInt32](repeating: count, count: FlockRenderer.trailPlanes * plane))
+        let trails = try trails(holding: count)
         for frame in 0..<frames {
             var uniforms = uniforms(dt: 1.0 / 120, particles: 1)
             uniforms.fadeKeep = SIMD4(repeating: fade)
@@ -251,8 +242,8 @@ struct TileHarness {
             commands.commit()
             commands.waitUntilCompleted()
         }
-        let counts = trails.contents().bindMemory(to: UInt32.self, capacity: 3 * plane)
-        return (0..<3 * plane).reduce(0) { $0 + Float(counts[$1]) } / Float(3 * plane)
+        let mean = try meanCounts(trails)
+        return (mean.x + mean.y + mean.z) / 3
     }
 
     /// The mean count of each of the trails' planes after `frames` frames of fading by `keeps`,
@@ -261,8 +252,7 @@ struct TileHarness {
         let tiles = try LineTiles(device: device, library: library, particles: 1, kind: .trails)
         let positions = try buffer([SIMD4<Float>.zero])
         let lights = try buffer([SIMD4<UInt16>.zero])
-        let plane = width * height
-        let trails = try buffer([UInt32](repeating: count, count: 4 * plane))
+        let trails = try trails(holding: count)
         for frame in 0..<frames {
             var uniforms = uniforms(dt: 1.0 / 120, particles: 1)
             uniforms.fadeKeep = keeps
@@ -278,10 +268,27 @@ struct TileHarness {
             commands.commit()
             commands.waitUntilCompleted()
         }
-        let counts = trails.contents().bindMemory(to: UInt32.self, capacity: 4 * plane)
-        func mean(_ index: Int) -> Float {
-            (0..<plane).reduce(0) { $0 + Float(counts[index * plane + $1]) } / Float(plane)
-        }
-        return SIMD4(mean(0), mean(1), mean(2), mean(3))
+        return try meanCounts(trails)
+    }
+
+    /// The slow trails' picture with `count` in each channel of each pixel.
+    private func trails(holding count: UInt32) throws -> MTLBuffer {
+        let length = FlockRenderer.trailLength(width: width, height: height)
+        let light = Float(count) / FlockRenderer.rasterScale * FlockRenderer.trailHalf
+        return try buffer([UInt16](repeating: Self.half(light), count: length / 2))
+    }
+
+    /// `value`, 0 or a power of two times a whole number under 2,048, as a half's bits: Swift has
+    /// no `Float16` on Intel.
+    private static func half(_ value: Float) -> UInt16 {
+        guard value > 0 else { return 0 }
+        return UInt16((value.bitPattern >> 13) - UInt32((127 - 15) << 10))
+    }
+
+    private func meanCounts(_ trails: MTLBuffer) throws -> SIMD4<Float> {
+        let held = try renderer.trails(trails, width: width, height: height)
+        var sums = SIMD4<Float>.zero
+        for (index, value) in held.enumerated() { sums[index % 4] += value }
+        return sums * (FlockRenderer.rasterScale / Float(width * height))
     }
 }

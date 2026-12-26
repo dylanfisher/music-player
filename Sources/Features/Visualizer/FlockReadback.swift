@@ -96,13 +96,15 @@ extension FlockRenderer {
     /// The slow trails' picture as RGBA floats, the dark trails' darkness in alpha, nothing
     /// before one is drawn; for the tests.
     func readSlowTrails() throws -> [Float] {
-        if let raster = slowTrailsRaster { return try rgba(raster) }
+        if let raster = slowTrailsRaster, let scene {
+            return try trails(raster, width: scene.width, height: scene.height)
+        }
         guard let slowTrails = slowTrailsTexture else { return [] }
         return try pixels(of: slowTrails)
     }
 
-    /// A rasterizer's accumulator, `trailPlanes` planes of fixed-point counts, as RGBA floats.
-    private func rgba(_ raster: MTLBuffer) throws -> [Float] {
+    /// The rasterizer's slow trails for a scene of this size, held tile by tile, as RGBA floats.
+    func trails(_ raster: MTLBuffer, width: Int, height: Int) throws -> [Float] {
         guard let shared = device.makeBuffer(length: raster.length, options: .storageModeShared),
             let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder()
         else { throw VisualizerError(description: "The GPU couldn't read the trails back.") }
@@ -111,14 +113,18 @@ extension FlockRenderer {
         blit.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()
-        let planes = Self.trailPlanes
-        let plane = raster.length / planes / MemoryLayout<UInt32>.size
-        let counts = shared.contents().bindMemory(to: UInt32.self, capacity: planes * plane)
-        var values = [Float](repeating: 0, count: 4 * plane)
-        for pixel in 0..<plane {
-            for channel in 0..<planes {
-                values[4 * pixel + channel] =
-                    Float(counts[channel * plane + pixel]) / Self.rasterScale
+        let held = try Self.widen(shared, count: raster.length / 2)
+        let side = LineTiles.tileSide
+        let across = (width + side - 1) / side
+        var values = [Float](repeating: 0, count: 4 * width * height)
+        for y in 0..<height {
+            for x in 0..<width {
+                let tile = y / side * across + x / side
+                let place = (tile * side + y % side) * side + x % side
+                for channel in 0..<4 {
+                    values[4 * (y * width + x) + channel] =
+                        held[4 * place + channel] / Self.trailHalf
+                }
             }
         }
         return values

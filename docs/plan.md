@@ -3034,6 +3034,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
        Taking the steer's terms out one at a time found two large ones, the particles' light, a fifth
        to a quarter of it, and a sphere's hold, 0.27; the slow terms moved to cells would save 0.15
        at most. Left: the light worked out less often than the forces, and the slow trails' planes in 16 bits.
+    21. Built, 2026-12-25 (ADR 0605): the slow trails held in 16 bits, a tile's pixels side by side, and
+       their segments listed every other frame. At 2M and 120 Hz, calm music, mean / p95: 3456x2234
+       2.95 / 3.14 to 2.60 / 2.91, 5120x2880 3.68 / 3.97 to 3.17 / 3.56. One run; hard music, which has
+       no slow trails in the lane, not timed. Left: the last pass, 0.40, the largest of drawing in calm music; the light
+       worked out less often than the forces.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

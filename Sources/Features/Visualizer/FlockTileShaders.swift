@@ -195,21 +195,16 @@ extension FlockShaders {
             return float2(uint2(run.tile % across, run.tile / across) * tileSide);
         }
 
-        // Lists `line`, where `drawn`, in every tile it can fall in that takes lines in the
-        // frame of `turn` (`trailRests`). The lanes of a run in one tile take their places
-        // there at once, by its last. With `isShort` the entries are `shortEntry`'s.
+        // Lists `line`, where `drawn`, in every tile it can fall in. The lanes of a run in one
+        // tile take their places there at once, by its last. With `isShort` the entries are `shortEntry`'s.
         static void placeLine(TileLine line, bool drawn, float pad, ushort lane,
                               device atomic_uint *counts, const device uint *starts,
                               device TileEntry *list, device SpilledEntry *spilled,
-                              uint tileCount, uint spillRoom, uint turn,
+                              uint tileCount, uint spillRoom,
                               constant FlockUniforms &u, float longStreak = 0.0,
                               bool isShort = false) {
             uint2 tiles = tilesOf(u);
             uint one = oneTile(line, drawn, pad, u);
-            if (one != noTile && trailRests(uint2(one % tiles.x, one / tiles.x), turn)) {
-                one = noTile;
-                drawn = false;
-            }
             TileRun run = tileRun(one, lane);
             uint entries = run.tile != noTile
                 ? lineEntries(line, pad, runOrigin(run, u), longStreak) : 0u;
@@ -230,7 +225,6 @@ extension FlockShaders {
             int4 span = tileSpan(line, tiles, pad);
             for (int y = span.y; y <= span.w; y++) {
                 for (int x = span.x; x <= span.z; x++) {
-                    if (trailRests(uint2(int2(x, y)), turn)) continue;
                     uint tile = uint(y) * tiles.x + uint(x);
                     int2 lit;
                     if (isShort && !pixelsIn(line, int2(x, y) * int(tileSide), lit)) continue;
@@ -341,7 +335,7 @@ extension FlockShaders {
                 line = spotLine(line, as_type<float>(range.y));
             }
             placeLine(line, drawn, linePad(line, range, longStreak), lane, counts, starts, list,
-                      spilled, tileCount, spillRoom, 0u, u, longStreak, range.x == 0u);
+                      spilled, tileCount, spillRoom, u, longStreak, range.x == 0u);
         }
 
         \(CarriedFlock.tiles)// A slow trail's segment, as `trailVertex` draws it, from where the particle was last
@@ -364,7 +358,6 @@ extension FlockShaders {
                                const device uint *starts [[buffer(10)]],
                                constant uint &tileCount [[buffer(11)]],
                                constant uint &lineCount [[buffer(13)]],
-                               constant uint &turn [[buffer(\(LineTiles.turnIndex))]],
                                const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                constant FlockUniforms &steered [[buffer(\(CarriedFlock.steeredIndex))]],
                                uint index [[thread_position_in_grid]],
@@ -410,7 +403,7 @@ extension FlockShaders {
                 }
             }
             placeLine(line, line.color.w != 0.0h, 0.0, lane, counts, starts, list, spilled,
-                      tileCount, spillRoom, turn, u);
+                      tileCount, spillRoom, u);
         }
 
         // How much room past its count a tile gets: a part of its own and of the fullest beside it,
@@ -443,7 +436,6 @@ extension FlockShaders {
                              device uint *starts [[buffer(10)]],
                              constant uint &tileCount [[buffer(11)]],
                              constant uint &lineCount [[buffer(13)]],
-                             constant uint &turn [[buffer(\(LineTiles.turnIndex))]],
                              device uint *total [[buffer(\(LineTiles.totalIndex))]],
                              device uint *again [[buffer(16)]],
                              device uint *next [[buffer(\(LineTiles.nextIndex))]],
@@ -505,12 +497,8 @@ extension FlockShaders {
                 at += own + more;
             }
             threadgroup_barrier(mem_flags::mem_device);
-            // The tiles that rest take the next frame's lines, so their counts, read above, start
-            // over; the others' are the raster's yet.
-            for (uint tile = first; (redo || turn != 0u) && tile < last; tile++) {
-                bool rests = trailRests(uint2(tile % tiles.x, tile / tiles.x), turn);
-                if (rests || redo) counts[tile] = 0u;
-            }
+            // Read above, they start over where the lines are listed again.
+            for (uint tile = first; redo && tile < last; tile++) counts[tile] = 0u;
             if (lane == \(LineTiles.scanThreads)u - 1u) {
                 next[tileCount] = end;
                 if (redo) starts[tileCount] = end;
@@ -881,22 +869,22 @@ extension FlockShaders {
             return float(h >> 8u) * (1.0 / 16777216.0);
         }
 
-        // One threadgroup a tile of the slow trails' counts, four planes the size of the
-        // scene that hold the trails from frame to frame, the light's three and the dark
-        // trails' darkness: the tile's counts faded by u.fadeKeep, a channel's own, its new
-        // segments added, and written back for the last pass to read. `bare` has a bit a plane
-        // for each tile, set while the plane holds nothing there: such a plane isn't read, nor
-        // written where it stays at 0, and a tile bare in all of them with no new segment is
-        // left as it is, which is what fading it would give (ADR 0530).
+        // One threadgroup a tile of the slow trails' picture, which holds them from frame to
+        // frame, a tile's pixels side by side (`trailPlace`): the light's three channels and the
+        // dark trails' darkness, faded by u.fadeKeep, a channel's own, the tile's new segments
+        // added, and written back for the last pass to read. A half holds 11 bits, so a channel
+        // over 2,047 counts is rounded up or down by chance too. `bare` is set for a tile that
+        // holds nothing: with no new segment it is left as it is, which is what fading it would
+        // give (ADR 0530). A tile's count starts over once its lines are added, for the next list.
         kernel void trailRaster(const device SpilledEntry *spilled [[buffer(6)]],
-                                const device uint *counts [[buffer(7)]],
+                                device uint *counts [[buffer(7)]],
                                 const device TileEntry *list [[buffer(8)]],
                                 constant uint &spillRoom [[buffer(9)]],
                                 const device uint *starts [[buffer(10)]],
                                 constant uint &tileCount [[buffer(11)]],
                                 constant FlockUniforms &u [[buffer(2)]],
                                 constant uint &turn [[buffer(\(LineTiles.turnIndex))]],
-                                device uint *trails [[buffer(14)]],
+                                device half4 *trails [[buffer(14)]],
                                 device uint *bare [[buffer(\(LineTiles.bareIndex))]],
                                 uint2 tile [[threadgroup_position_in_grid]],
                                 uint2 tiles [[threadgroups_per_grid]],
@@ -905,44 +893,49 @@ extension FlockShaders {
             threadgroup atomic_uint filled;
             uint number = tile.y * tiles.x + tile.x;
             uint count = counts[number];
-            uint empty = bare[number];
-            if (trailRests(tile, turn) || (empty == barePlanes && count == 0u)) return;
+            bool empty = bare[number] != 0u;
+            if (trailRests(tile, turn) || (empty && count == 0u)) return;
             if (lane == 0u) atomic_store_explicit(&filled, 0u, memory_order_relaxed);
             uint2 size = uint2(u.view.xy);
-            uint plane = size.x * size.y;
-            for (uint index = lane; index < trailPlanes * tileSide * tileSide;
-                 index += tileThreads) {
-                uint pixel = index % (tileSide * tileSide);
+            constexpr uint pixels = tileSide * tileSide;
+            for (uint pixel = lane; pixel < pixels; pixel += tileThreads) {
                 uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
-                uint held = 0u;
-                uint layer = index / (tileSide * tileSide);
-                if (all(at < size) && ((empty >> layer) & 1u) == 0u) {
-                    uint place = layer * plane + at.y * size.x + at.x;
-                    held = uint(float(trails[place]) * u.fadeKeep[layer]
-                                + dither(place, u.motion.w));
+                uint4 held = uint4(0u);
+                if (!empty && all(at < size)) {
+                    uint place = 4u * (at.y * size.x + at.x);
+                    float4 kept = trailCounts(trails[number * pixels + pixel]) * u.fadeKeep;
+                    held = uint4(kept + float4(dither(place, u.motion.w),
+                                               dither(place + 1u, u.motion.w),
+                                               dither(place + 2u, u.motion.w),
+                                               dither(place + 3u, u.motion.w)));
                 }
-                atomic_store_explicit(&light[index], held, memory_order_relaxed);
+                atomic_store_explicit(&light[pixel], held.x, memory_order_relaxed);
+                atomic_store_explicit(&light[pixels + pixel], held.y, memory_order_relaxed);
+                atomic_store_explicit(&light[2u * pixels + pixel], held.z, memory_order_relaxed);
+                atomic_store_explicit(&light[3u * pixels + pixel], held.w, memory_order_relaxed);
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
             addTileLines(light, list, starts, spilled, min(counts[tileCount + 1u], spillRoom),
                          number, count, lane, true);
             threadgroup_barrier(mem_flags::mem_threadgroup);
             uint lit = 0u;
-            for (uint index = lane; index < trailPlanes * tileSide * tileSide;
-                 index += tileThreads) {
-                uint pixel = index % (tileSide * tileSide);
+            for (uint pixel = lane; pixel < pixels; pixel += tileThreads) {
                 uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
                 if (any(at >= size)) continue;
-                uint layer = index / (tileSide * tileSide);
-                uint held = atomic_load_explicit(&light[index], memory_order_relaxed);
-                if (held != 0u) lit |= 1u << layer;
-                else if (((empty >> layer) & 1u) != 0u) continue;
-                trails[layer * plane + at.y * size.x + at.x] = held;
+                uint4 held = uint4(
+                    atomic_load_explicit(&light[pixel], memory_order_relaxed),
+                    atomic_load_explicit(&light[pixels + pixel], memory_order_relaxed),
+                    atomic_load_explicit(&light[2u * pixels + pixel], memory_order_relaxed),
+                    atomic_load_explicit(&light[3u * pixels + pixel], memory_order_relaxed));
+                lit |= held.x | held.y | held.z | held.w;
+                trails[number * pixels + pixel] = heldCounts(
+                    held, dither(at.y * size.x + at.x, u.motion.w + 1.0));
             }
-            if (lit != 0u) atomic_fetch_or_explicit(&filled, lit, memory_order_relaxed);
+            if (lit != 0u) atomic_store_explicit(&filled, 1u, memory_order_relaxed);
             threadgroup_barrier(mem_flags::mem_threadgroup);
             if (lane == 0u) {
-                bare[number] = barePlanes & ~atomic_load_explicit(&filled, memory_order_relaxed);
+                bare[number] = atomic_load_explicit(&filled, memory_order_relaxed) == 0u;
+                counts[number] = 0u;
             }
         }
         """

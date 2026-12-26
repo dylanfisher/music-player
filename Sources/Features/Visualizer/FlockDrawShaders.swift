@@ -199,8 +199,25 @@ extension FlockShaders {
             return turn != 0u && ((tile.x + tile.y + turn) & 1u) != 0u;
         }
 
-        // A tile of the slow trails that holds nothing in any plane (`trailRaster`).
-        constant uint barePlanes = (1u << \(FlockRenderer.trailPlanes)u) - 1u;
+        // What the slow trails hold of a pixel as fixed-point counts, and back: as halves scaled so
+        // that a single count isn't below the least one of full precision. A count past the 11 bits
+        // a half has is rounded up or down by `chance`, in [0, 1), so it is kept on average.
+        constant float trailCount = \(FlockRenderer.trailHalf / FlockRenderer.rasterScale);
+        static float4 trailCounts(half4 held) { return float4(held) * (1.0 / trailCount); }
+        static half4 heldCounts(uint4 counts, float chance) {
+            uint4 cut = select(uint4(uint(chance * 8192.0)), uint4(0u), counts < 2048u);
+            uint4 bits = (as_type<uint4>(float4(counts)) + cut) & ~8191u;
+            return half4(min(as_type<float4>(bits) * trailCount, 65504.0));
+        }
+
+        // Where the slow trails' picture holds a pixel, for a scene `width` wide: tile by tile.
+        static uint trailPlace(uint2 pixel, uint width) {
+            constexpr uint side = \(LineTiles.tileSide);
+            uint2 tile = pixel / side;
+            uint2 inside = pixel % side;
+            return (tile.y * ((width + side - 1u) / side) + tile.x) * side * side
+                + inside.y * side + inside.x;
+        }
 
         // The speed past which a slow trail thins, in frame heights a second (ADR 0251).
         constant float trailReach = \(FlockRenderer.trailReach);
@@ -422,7 +439,7 @@ extension FlockShaders {
                 if (dot(offset, offset) <= drawn * drawn) out.orbs |= 1u << min(index, 31u);
             }
             bool trailed = u.trail.w > 0.5
-                && (u.raster.w < 1.5 || bares[number] != barePlanes);
+                && (u.raster.w < 1.5 || bares[number] == 0u);
             bool lit = out.orbs != 0u || trailed || u.raster.y > 0.5 || (darks[number] & 1u) == 0u;
             float2 at = lit ? mix(low, high, float2(corner & 1u, corner >> 1u)) : low;
             out.position = float4(at / u.view.xy * 2.0 - 1.0, 0.0, 1.0);
@@ -612,7 +629,7 @@ extension FlockShaders {
                                  texture2d<float, access::read> tiled,
                                  texture2d<float, access::sample> looked,
                                  constant FlockUniforms &u, constant Orb *orbs,
-                                 const device uint *trails, const device uint *bares,
+                                 const device half4 *trails, const device uint *bares,
                                  constant float *reaches,
                                  thread float4 &trailed) {
             float3 orbLight = float3(0.0);
@@ -678,22 +695,14 @@ extension FlockShaders {
                 }
                 if (u.trail.w > 0.5 && u.raster.w > 0.5) {
                     // The trails drawn in tiles, faded there.
-                    uint plane = uint(size.x) * uint(size.y);
-                    uint index = uint(pixel.y) * uint(size.x) + uint(pixel.x);
-                    // The planes that hold nothing in the pixel's tile aren't read.
-                    uint2 tile = uint2(pixel) / \(LineTiles.tileSide)u;
-                    uint across = (uint(size.x) + \(LineTiles.tileSide - 1)u)
-                        / \(LineTiles.tileSide)u;
-                    uint bare = u.raster.w > 1.5 ? bares[tile.y * across + tile.x] : 0u;
-                    if ((bare & 7u) != 7u) {
-                        trailed.rgb = float3(trails[index], trails[plane + index],
-                                             trails[2u * plane + index]) * (1.0 / rasterScale);
-                    }
-                    if ((bare & 8u) == 0u) {
-                        trailed.w = float(trails[3u * plane + index]) * (1.0 / rasterScale);
+                    uint place = trailPlace(uint2(pixel), uint(size.x));
+                    uint tile = place / \(LineTiles.tileSide * LineTiles.tileSide)u;
+                    if (u.raster.w < 1.5 || bares[tile] == 0u) {
+                        trailed = float4(trails[place]) * \(1 / FlockRenderer.trailHalf);
                     }
                     // A tile that rests this frame fades by its step all the same.
-                    if (u.raster.w > 2.5 && trailRests(tile, uint(u.raster.w) - 2u)) {
+                    if (u.raster.w > 2.5
+                        && trailRests(uint2(pixel) / \(LineTiles.tileSide)u, uint(u.raster.w) - 2u)) {
                         trailed *= u.fadeKeep;
                     }
                 } else if (u.trail.w > 0.5) {
@@ -781,7 +790,7 @@ extension FlockShaders {
                                      texture2d<float, access::sample> looked [[texture(3)]],
                                      constant FlockUniforms &u [[buffer(0)]],
                                      constant Orb *orbs [[buffer(1)]],
-                                     const device uint *trails [[buffer(3)]],
+                                     const device half4 *trails [[buffer(3)]],
                                      const device uint *bares [[buffer(7)]],
                                      constant float *reaches [[buffer(5)]]) {
             float4 trailed;
@@ -801,7 +810,7 @@ extension FlockShaders {
                                 texture2d<float, access::sample> looked [[texture(3)]],
                                 constant FlockUniforms &u [[buffer(0)]],
                                 constant Orb *orbs [[buffer(1)]],
-                                const device uint *trails [[buffer(3)]],
+                                const device half4 *trails [[buffer(3)]],
                                 const device uint *bares [[buffer(7)]],
                                 device atomic_uint *whites [[buffer(4)]],
                                 constant float *reaches [[buffer(5)]],
