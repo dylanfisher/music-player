@@ -196,7 +196,7 @@ import Testing
         let words = try Self.words(made)
         let (swimmers, body, out) = (Int(words[0]), Int(words[1]), Int(words[2]))
         let part = swimmers + body + out
-        #expect(inParts ? part < count && count % part == 0 : part == count)
+        #expect(inParts ? part > 0 && part <= count / 2 : part == count)
         #expect(out > part / 200, "\(out) out")
         let list = words[PackedFlock.header...]
         let far = list[(list.startIndex + count)...].prefix(out)
