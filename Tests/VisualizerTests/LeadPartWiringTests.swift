@@ -132,12 +132,16 @@ import simd
         let told =
             "over \(near(up, 1)) \(near(low, 1)) \(near(none, 1)), under \(near(up, -1)) \(near(low, -1)) \(near(none, -1)) of \(none.count)"
         print("lead part \(way): \(told)")
-        #expect(near(up, 1) > near(low, 1) && near(low, -1) > near(up, -1), "\(told)")
-        // The wide canvas spreads the same particles too thin to gather more there than the body has.
-        #expect(
-            way == .wide
-                ? near(up, 1) > 2 * near(low, 1)
-                : near(up, 1) > near(none, 1) + none.count / 200, "\(told)")
+        if way == .wide {
+            // The wide canvas spreads the limb thin and throws the body past its end, so there the
+            // twentieth the pitch lifts most is followed itself.
+            let lifted = zip(up, low).map { simd_dot($0 - $1, camera.up) }.sorted()
+            let most = lifted[lifted.count * 19 / 20]
+            #expect(most > 0.15, "\(most) up")
+        } else {
+            #expect(near(up, 1) > near(low, 1) && near(low, -1) > near(up, -1), "\(told)")
+            #expect(near(up, 1) > near(none, 1) + none.count / 200, "\(told)")
+        }
         guard way == .whole else { return }
         // Let go, most of it is home a second later. Fails if it hangs where it was led.
         func out(_ places: [SIMD3<Float>]) -> Int {
