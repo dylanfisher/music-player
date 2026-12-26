@@ -3145,11 +3145,15 @@ every landing, then leftovers by how much picture they buy, and the landing last
     section: the cursor orb and live keys (99x), the live recorder, a window per display and
     the LAN stream (99y), the bust (99o), the HDR room that follows the bright area (99t6),
     notes and stems (99v0c2).
+    Looked at again on 2026-12-26 and closed with no change: the drop's strobe takes as much light
+    from a loose look as from a dense one; the galaxy's faint shock is by the owner's note on a hit
+    that looked like a 2D drawing (ADR 0514); the rings of seed 90 come as uneven solid forms, which
+    is variety; Don't Laugh at 1:11 (seed 73) goes dark for 5 s as the flock wanders out of the top
+    of the frame and back, too short for a camera move that isn't a jerk.
 25. **The room's lights, and a Visualizer area in Settings** (queued by the owner, 2026-12-25, who
     tried the lights and said "this looks good"). **Built 2026-12-25**
-    ([ADR 0608](decisions/0608-the-rooms-lights-and-the-visualizers-settings.md)), on branch
-    `visualizer-lights`, in the worktree `.claude/worktrees/visualizer-lights`, which stays until
-    this lands. The owner has seen the lights follow, but not the new settings or the long fade.
+    ([ADR 0608](decisions/0608-the-rooms-lights-and-the-visualizers-settings.md)) and landed on the
+    phase branch. The owner has seen the lights follow, but not the new settings or the long fade.
     - **Settings ▸ Visualizer** has the lights, on or off, and the webhook's address, in place of the
       launch flag. The address is an ordinary setting (the owner: "yes, ordinary"), while it has the
       integration's fixed ID, `visualizer_lights`. Which lights follow stays Home Assistant's to
