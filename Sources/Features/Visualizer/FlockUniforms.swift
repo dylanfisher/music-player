@@ -507,4 +507,8 @@ struct FlockUniforms {
         SIMD4(0.45, 0.2, 1, 1), SIMD4(1, 0.5, 0.1, 0),
         .zero
     )
+    /// The one body of spoken word (ADR 0598, `SpokenBodyShaders`): half its height, its radius, how
+    /// far it bows and how far the words have run up it; then its lean, their stir and its amount.
+    /// All 0 for none.
+    var spoken = (SIMD4<Float>.zero, SIMD4<Float>.zero)
 }

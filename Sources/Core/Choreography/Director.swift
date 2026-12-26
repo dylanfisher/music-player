@@ -55,7 +55,7 @@ package struct Director {
     /// The riff, the drums' pattern and the surge, counted on the beat clock (99v-c).
     var trackers = BeatTrackers()
     /// The melody's key at the riff's last change, which the riff leads with.
-    var riffSteps = RiffSteps()
+    var riffSteps = RiffSteps(), spoken = SpokenWord()
     /// The kick the drums tracker hears, which the wave and the low pulse follow (ADR 0286).
     var heardKick = HeardKick()
     var heardSnare = HeardSnare(), edgePatches = EdgePatches(), rifts = RiftPunches()
@@ -160,8 +160,7 @@ package struct Director {
     var catching = CatchRelease(), resting = QuietRest(), lineStrands = LineStrands()
     var loud = LoudLead(), runUp = DropRunUp(), leadPart = LeadPart()
     var voice = VoiceFigure(), gritAnswer = GritAnswer(), nearBreath = NearBreath()
-    private var loosen = Eased(0)
-    private var loosenFor: Float = 0
+    private var loosen = Eased(0), loosenFor: Float = 0
     package var detonation = Detonation(), impacts = Impacts(), sinceComet = Float.infinity,
         accent: Float = 0
     private var clumpedFor: Float = 0
@@ -299,7 +298,7 @@ package struct Director {
         seeks: Int = 0
     ) -> Direction {
         findDrops(base)
-        let base = arcAnswer.step(base, plan: plan, at: reported, dt: dt)  // ADR 0476
+        let base = leaned(base, live, at: reported, dt: dt)  // ADRs 0476, 0598
         let position = reported.map { $0 - Double(base.float(.mapLead)) }
         if let position, lookArrival?.change != looks.changes {
             lookArrival = (looks.changes, position - Double(sinceLook))
@@ -339,7 +338,8 @@ package struct Director {
         if planning, let mappedPosition {
             planned = plan!.advance(
                 to: mappedPosition, dt: dt, leadBeats: base.float(.planLead),
-                breaks: base.float(.breakIntensity), sought: jumped)
+                breaks: base.float(.breakIntensity), sought: jumped
+            ).told(spoken, sinceLook)
             if planned.sought { note(String(format: "at %.1f s in the map", mappedPosition)) }
         }
         let gridBeat = mappedPosition.flatMap { mappedPosition in
@@ -762,7 +762,7 @@ package struct Director {
         highs.step(SongCues.share(dt, 1))
 
         let contrastFrame = contrast.step(
-            level: live.level, isTapped: tapped, isIdle: isIdle, dt: dt)
+            level: spoken.evened(live.level), isTapped: tapped, isIdle: isIdle, dt: dt)
         if contrastFrame.changeLook && sinceLook >= Float(Self.barBeats) * beat {
             changeLook(.section, over: max(2 * beat, 1), base: base)
             if direction.event == nil {

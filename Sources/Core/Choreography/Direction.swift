@@ -251,6 +251,8 @@ package struct Direction: Equatable {
     package var lineStrands = LineStrands.Frame()
     /// The part of the flock that is the leading line's (ADR 0557), none at Lead Line 0.
     package var leadPart = LeadPart.Frame()
+    /// The one body the flock is while someone speaks (ADR 0598), none at Spoken Word 0.
+    package var spoken = SpokenWord.Frame()
     /// How far a composition holds the body off centre now (ADR 0523), 0 for none.
     var ikebana: Float = 0
     /// The break's density now (ADR 0489), times Break Intensity.
@@ -444,6 +446,7 @@ package struct Direction: Equatable {
         case .quietRest: resting.amount
         case .lineStrands: lineStrands.amount
         case .leadLine: leadPart.hold
+        case .spokenWord: spoken.amount
         case .ikebana: ikebana
         case .breakIntensity: breakIntensity
         case .escapeStrands: escapeStrands.weight

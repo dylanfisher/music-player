@@ -48,6 +48,7 @@ package enum Tune: String, CaseIterable {
         ikebana, wideCanvas, chainDetonation, missedDrops, dropActs, turnHold, fierceParts,
         loudLead, dropRunUp, dropVerbs, momentum, swellStir, wobbleRock, shapeMemory,
         bassNotes, catchRelease, speedTrails, spreadingFreeze, quietRest, lineStrands, leadLine,
+        spokenWord,
         slam, collision,
         snap, flyby,
         largerWorld
@@ -611,6 +612,8 @@ package enum Tune: String, CaseIterable {
         case .lineStrands: Self.number("Strands follow a line", .director, 0...1, 1)
         // How far a lead guitar, synth or horn has a part of the flock of its own (ADR 0557).
         case .leadLine: Self.number("Lead line", .director, 0...1, 1)
+        // As far as someone speaks with no music, no drops and one body the words move (ADR 0598).
+        case .spokenWord: Self.number("Spoken word", .director, 0...1, 1)
         // How far a dense break of snares, rolls and fills reads as hard, as a drop's part does
         // (ADR 0489); 0 leaves the part's own hardness.
         case .breakIntensity: Self.number("Break intensity", .director, 0...1, 1)

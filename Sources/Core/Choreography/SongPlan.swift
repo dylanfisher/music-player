@@ -135,6 +135,10 @@ package struct SongPlan {
     let usualDrums: Float?
     /// The bass's, 0 with no such layer, which a drum solo is without (`BreakIntensity.solo`).
     let usualBass: Float
+    /// How far each second is speech alone (`SpokenWord`, ADR 0598), and the mean of it; none for
+    /// a map without names.
+    let spoken: [Float]
+    let spokenMean: Float
     /// The turns inside a section the director answers (`SectionTurns`, ADR 0472).
     let turns: [SectionTurns.Turn]
     /// The instruments coming in the director answers (`InstrumentEntrances`, ADR 0479).
@@ -294,6 +298,8 @@ package struct SongPlan {
         breakPeak = BreakIntensity.peak(in: map, events: events + score.fakes)
         firstPeak = QuietBuild.firstPeak(in: map, events: events)
         partShifts = PartReading.shifts(in: map)
+        spoken = SpokenWord.course(of: map)
+        spokenMean = spoken.reduce(0, +) / Float(max(spoken.count, 1))
         let character = map.character
         traits = TrackCharacter.Traits(
             hardness: character.hardness, pace: character.pace, drops: character.drops,

@@ -296,7 +296,7 @@ extension Director {
             position.flatMap { at in layers.events?.presence(at: at) }, dt: dt)
         let giveWay = max(
             direction.look.shape.takeover, direction.macro.weight, direction.field.weight,
-            dropMoves.closing, leadIn.build.value, leadIn.stop.value)
+            dropMoves.closing, leadIn.build.value, leadIn.stop.value, spoken.share)
         layers.apply(to: &direction, giveWay: giveWay)
         layers.sweep?(&direction)
     }

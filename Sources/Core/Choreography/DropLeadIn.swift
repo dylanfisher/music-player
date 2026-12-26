@@ -110,7 +110,8 @@ extension Director {
         _ direction: inout Direction, position: Double?, dt: Float, beat: Float
     ) {
         let target = plan.flatMap { plan in position.map { DropLeadIn.target(at: $0, plan: plan) } }
-        leadIn.step(target ?? (0, 0), dt: dt, beat: beat)
+        let heard = target.map { ($0.0 * spoken.left, $0.1 * spoken.left) }
+        leadIn.step(heard ?? (0, 0), dt: dt, beat: beat)
         leadIn.apply(to: &direction, giveWay: heldShare(direction))
     }
 }

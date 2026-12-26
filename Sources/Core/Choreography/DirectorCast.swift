@@ -30,7 +30,8 @@ extension Director {
         if planning, let plan {
             let source: TrackCast.Source = plan.map.deep == nil ? .map : .deepMap
             guard source != cast.source, cast.source != .deepMap else { return }
-            let traits = character.withMap(plan.traits)
+            let traits = character.withMap(
+                spoken.spoken(plan.traits, by: spoken.lever * plan.spokenMean))
             let key = plan.map.deep.flatMap { TrackCast.mainKey($0.keys) }
             let (deep, lever) = (plan.map.deep, arcAnswer.lever)
             drawCast(

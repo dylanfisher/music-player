@@ -42,7 +42,8 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
         self = []
         let notes = [u.notes.0, u.notes.1, u.notes.2, u.notes.3]
         if notes.allSatisfy({ $0.w <= 0 }), u.melodyPath.w <= 0 { insert(.notes) }
-        if u.voice.w <= 0, u.stereoSides.w <= 0, u.stereoSide.w == 0, u.stereoLight.x <= 0,
+        if u.voice.w <= 0, u.spoken.1.w <= 0, u.stereoSides.w <= 0, u.stereoSide.w == 0,
+            u.stereoLight.x <= 0,
             u.stereoLight.y <= 0, u.stereoLight.z == 0
         {
             insert(.sides)

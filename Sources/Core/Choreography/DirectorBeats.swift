@@ -183,7 +183,7 @@ extension Director {
             idlePhrases += 1
             // Idle, every other phrase does nothing; nor does one while a macro-event holds
             // the flock, whose release is its event.
-            if (!isIdle || idlePhrases % 2 == 1) && !macro.isActive {
+            if (!isIdle || idlePhrases % 2 == 1) && !macro.isActive && !spoken.leads {
                 if !isIdle && (sinceBurst < Self.mergeBeats * beat || dropMoves.turns.isAnswered) {
                     // The drop's burst, on this downbeat or just before it, is its event.
                     event = event ?? .cue(.drop)

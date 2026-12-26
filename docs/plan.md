@@ -3204,6 +3204,7 @@ particles). They go ahead of what is next, in this order:
    - or some parts as spoken word". The map calls the pauses breakdowns and the talk after them drops,
    and gives it drops 0.87 and pace 0.98. Its stored `speech` score tells it apart: a mean of 202 to 209
    of 255 on two talks, about 100 or less on music.
+   Built 2026-12-25 (ADR 0598), unjudged.
 2. **Leadbelly "In The Pines", 1:52.4** (galaxy). "voice and vocals aren't really represented very well
    yet", with another agent's review to weigh, "but use your judegment". Its points, checked in the
    code: the syllables are multiplied by the live detector's confidence, which seldom holds on a mix

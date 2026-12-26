@@ -34,6 +34,7 @@ extension Director {
     /// or the drums got none (ADR 0576). Out of `onBeat`'s frame (ADR 0288).
     @inline(never) var holdsLookNow: Bool {
         holdsLook && !looks.band.visits.isOver || entranceAnswer.kit.holdsLook
+            || spoken.holdsLook(sinceLook)
     }
 
     /// Whether a look's showing, a shape's or an older formation's, is younger than
@@ -43,6 +44,7 @@ extension Director {
     /// in with a look of their own (`DrumEntrance`), which would then be too young to follow.
     @inline(never) var holdsLook: Bool {
         sinceLook < Self.shapeFloorBeats * clock.beatSeconds || entranceAnswer.kit.holdsLook
+            || spoken.holdsLook(sinceLook)
     }
 
     /// The weight past which a macro-event or a field takeover hides the picture, and so

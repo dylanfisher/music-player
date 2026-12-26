@@ -236,5 +236,6 @@ extension Director {
         stepLoudLead(&direction, features, at: position, base, dt)
         stepLocalTime(&direction, features, at: position, base, dt)
         stepFarView(&direction, at: position, base, dt)
+        speak(&direction, onset: features.onsets.x)
     }
 }

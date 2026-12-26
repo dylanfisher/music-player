@@ -41,7 +41,8 @@ extension Director {
             lever: base.float(.lookEase))
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
-            takeover: takeover ?? (heldBack || arcAnswer.holdsBack ? false : nil), among: among,
+            takeover: takeover ?? (heldBack || arcAnswer.holdsBack || spoken.leads ? false : nil),
+            among: among,
             outside: outside, massed: massed, mingle: mingle, recalling: recalling,
             cast: castInUse(base), relay: relay, steps: steps, random: &draws)
         holdMingle(&next, base: base)

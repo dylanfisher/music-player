@@ -30,7 +30,7 @@ extension Director {
     func knownTraits(
         _ position: Double?, _ planning: Bool, _ base: TuningValues
     ) -> TrackCharacter.Traits? {
-        knows(position, planning, base) ? plan?.traits : nil
+        knows(position, planning, base) ? plan.map { spoken.spoken($0.traits) } : nil
     }
 
     private func knows(_ position: Double?, _ planning: Bool, _ base: TuningValues) -> Bool {

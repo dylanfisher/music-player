@@ -518,6 +518,7 @@ extension FlockRenderer {
             path.x * Self.sphereRadius, path.y * Self.sphereRadius, path.z * Self.sphereRadius,
             path.w * (direction?.acidPath == true ? 1 : base.float(.melodyPath)))
         Self.encodeVoice(&uniforms, direction, lever: base.float(.voiceFigure))
+        SpokenBodyShaders.encode(&uniforms, direction?.spoken)
         Self.encodeStrands(&uniforms, direction)
         encodeWorldLane(&uniforms)
         BodyGrowthShaders.encode(

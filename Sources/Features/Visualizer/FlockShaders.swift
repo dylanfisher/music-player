@@ -126,7 +126,7 @@ enum FlockShaders {
             float4 flash, flashOrigin;
             float4 outline, outlineShape, outlineLobes, swimJoin, densityDrag, strands[8];
             float4 edgePatch, edgePatchWays[4], minglePatch[2], strandWalk[5], swimMusic, riftPunch, rifts[16], wide[5], world;
-            float4 scheme[10];
+            float4 scheme[10], spoken[2];
         };
 
         struct Orb {
@@ -568,7 +568,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(EscapeStrandShaders.membership)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(EscapeStrandShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(CometPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(DensityDrag.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.withGrowth)\(EdgePatchShaders.source)\(RiftPunchShaders.source)\(CellSplitShaders.withHardForms)\(CellForces.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(EscapeStrandShaders.membership)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SpokenBodyShaders.source)\(EscapeStrandShaders.source)\(SnareThrow.source)\(KickThrow.source)\(KickTravel.source)\(HitFronts.source)\(SelfHeld.source)\(ShockPush.source)\(CometPush.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)\(PianoFormShaders.source)\(DensityDrag.source)\(FreeFilaments.withSwimmers)\(FormVariety.source)\(RingSpread.source)\(BoundOutlineShaders.withGrowth)\(EdgePatchShaders.source)\(RiftPunchShaders.source)\(CellSplitShaders.withHardForms)\(CellForces.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -846,7 +846,7 @@ enum FlockShaders {
             acceleration += built.xyz;
             if (steerNotes && u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
             if (steerSides)
-                acceleration += voicePull(p, identity, u) + stereoPull(p, identity, u);
+                acceleration += sidePulls(p, v, identity, u);
             float2 strand = strandAt(from, r, stored.w, u);
             if (strand.y > 0.0) acceleration += strandPull(p, v, from, r, wall, dt, strand.x, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
@@ -904,7 +904,7 @@ enum FlockShaders {
                 * (1.0 + u.hits.z * struck + glow);
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
             if (steerRare && u.population.x > 0.0) light *= ownLight(stored.w, glow, u);
-            lights[id] = half4(half3(steerSides ? stereoTone(light, place.y, u) : light),
+            lights[id] = half4(half3(steerSides ? spokenLight(stereoTone(light, place.y, u), p, u) : light),
                                half(struck));
         }
         """ + accents + denseLight + drawing + ParticleSort.source + ReleaseShell.withAfterSteer

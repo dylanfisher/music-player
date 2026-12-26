@@ -458,8 +458,9 @@ extension Director {
         switch reason {
         case .hand, .track, .gather, .cut: return false
         case .section, .burst, .drift, .share, .recall:
-            return base.float(.dropActs) > 0
-                && dropMoves.acts.staysThroughSwells(at: clock.beats)
+            return spoken.holdsLook(sinceLook)
+                || base.float(.dropActs) > 0
+                    && dropMoves.acts.staysThroughSwells(at: clock.beats)
         }
     }
 }

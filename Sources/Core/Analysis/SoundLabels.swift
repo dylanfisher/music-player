@@ -11,7 +11,10 @@ package enum SoundLabels {
     package static let hopSeconds = 1.0
     package static let defaultWindowSeconds = 3.0
     /// The labels read as a voice, the vocal gate.
-    package static let voice = ["singing", "rapping", "speech", "choir_singing", "humming"]
+    package static let voice = ["singing", "rapping", speech, "choir_singing", "humming"]
+    /// A voice that speaks, and those with a tune or a beat to it that are heard as it too.
+    package static let speech = "speech"
+    package static let performed = voice.filter { $0 != speech }
     /// The labels a map keeps, and the corpus tool reads (99v0c3, ADR 0310): the voice,
     /// instruments, a room and a crowd, field sounds, the rest, and `music`, which says
     /// whether the classifier hears music at all. Kept by name, in this order.

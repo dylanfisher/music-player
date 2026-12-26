@@ -261,6 +261,10 @@ extension Tune {
             "How far one line that leads for whole phrases, such as a lead guitar, draws one "
                 + "side of the body out, bent by its pitch, longer on a held note and home in the rests "
                 + "between phrases, while the other answers hold back. 0 for none."
+        case .spokenWord:
+            "How far speech with no music under it turns drops, bursts and hits off and draws the "
+                + "flock into one body that the words stir, a phrase leans and a pause tightens. "
+                + "The song map says where someone speaks. 0 plays a talk as music."
         case .escapeStrands:
             "How often, how far and how hard a look lets thin strands of particles escape far "
                 + "out of the body, likelier on loud parts: a drifting field picks where, mostly "
