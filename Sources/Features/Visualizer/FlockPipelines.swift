@@ -18,7 +18,7 @@ final class FlockPipelines: @unchecked Sendable {
     let trailPipeline: MTLRenderPipelineState
     let tonePipeline: MTLRenderPipelineState
     /// The last pass over the tiles something lights alone.
-    let tiledTonePipeline: MTLRenderPipelineState
+    let tiledTonePipeline: TiledTone
     /// The last pass's light counted (`WhiteCount`).
     let whitesPipeline: MTLComputePipelineState
     /// The draw, sprite, tone and tile pipelines with the HDR accents' code (99t6), compiled
@@ -345,18 +345,30 @@ final class FlockPipelines: @unchecked Sendable {
             tiles: particleTiles != nil)
     }
 
+    /// The last pass's pipelines for the picture's tiles: `plain` for those that neither an orb nor
+    /// Dense Light touches, `whole` for the others (ADR 0628). Metal pipeline states are immutable
+    /// once created.
+    struct TiledTone: @unchecked Sendable {
+        let whole: MTLRenderPipelineState
+        let plain: MTLRenderPipelineState
+    }
+
     /// The draw, sprite, tone and white count pipelines in `library`, the passes the HDR accents
     /// change.
     static func lit(in library: MTLLibrary, device: MTLDevice) throws -> (
         draw: MTLRenderPipelineState, sprite: MTLRenderPipelineState, tone: MTLRenderPipelineState,
-        tiledTone: MTLRenderPipelineState, whites: MTLComputePipelineState
+        tiledTone: TiledTone, whites: MTLComputePipelineState
     ) {
         (
             try pipeline("drawVertex", "drawFragment", blend: .one, in: library, device: device),
             try pipeline(
                 "spriteVertex", "spriteFragment", blend: .one, in: library, device: device),
             try pipeline("screenVertex", "toneFragment", blend: nil, in: library, device: device),
-            try pipeline("litTileVertex", "toneFragment", blend: nil, in: library, device: device),
+            TiledTone(
+                whole: try pipeline(
+                    "litTileVertex", "toneFragment", blend: nil, in: library, device: device),
+                plain: try pipeline(
+                    "litTileVertex", "tonePlainFragment", blend: nil, in: library, device: device)),
             try device.makeComputePipelineState(
                 function: FlockRenderer.function("countWhites", in: library))
         )

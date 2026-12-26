@@ -3,6 +3,33 @@
 /// strands and gradients show in the range the screen has instead of all at the roll-off's cap.
 /// Spliced into `FlockShaders.source` after the accents, whose ring and cap it uses.
 extension FlockShaders {
+    /// For the last pass's vertices, which come before the rest.
+    static let denseNear = """
+        // Whether the light around some pixel of tile `number` may pass the knee, by the most
+        // `lookAround` noted for it and the tiles beside it, whose blocks a pixel at its edge reads
+        // too: the half drawn's in `bare` and the held one's. A hundredth less, for the halves they
+        // are kept in.
+        static bool denseNear(const device uint *bare, const device uint *held, uint number,
+                              uint across, constant FlockUniforms &u) {
+            uint2 tiles = uint2(across, (uint(u.view.y) + \(LineTiles.tileSide - 1)u)
+                                    / \(LineTiles.tileSide)u);
+            uint2 tile = uint2(number % across, number / across);
+            uint2 low = max(tile, 1u) - 1u;
+            uint2 high = min(tile + 1u, tiles - 1u);
+            half2 most = 0.0h;
+            for (uint y = low.y; y <= high.y; y++) {
+                for (uint x = low.x; x <= high.x; x++) {
+                    uint at = y * across + x;
+                    most = max(most, half2(as_type<half>(ushort(bare[at] >> 16u)),
+                                           as_type<half>(ushort(held[at] >> 16u))));
+                }
+            }
+            float around = float(most.x) + (u.raster.x > 1.5 ? float(most.y) : 0.0);
+            return u.dense.x > 0.0 && around * u.ceiling.y > 0.99 * u.tone.y;
+        }
+
+        """
+
     static let denseLight = """
         constant float denseReach = \(FlockRenderer.denseReach);
         constant float denseWhite = \(FlockRenderer.denseWhite);

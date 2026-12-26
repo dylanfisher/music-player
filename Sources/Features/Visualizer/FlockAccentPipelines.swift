@@ -18,7 +18,7 @@ final class FlockAccentPipelines: @unchecked Sendable {
         let draw: MTLRenderPipelineState
         let sprite: MTLRenderPipelineState
         let tone: MTLRenderPipelineState
-        let tiledTone: MTLRenderPipelineState
+        let tiledTone: FlockPipelines.TiledTone
         /// The white count over the accents' tone (`countWhites`).
         let whites: MTLComputePipelineState
         /// The scene's fade that clears its alpha, for the first frame with the accents after

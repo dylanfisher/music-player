@@ -859,6 +859,9 @@ final class FlockRenderer {
     /// nil in the app.
     var steerKernel: ((FlockPipelines, FlockUniforms) -> MTLComputePipelineState?)?
 
+    /// False draws every pixel by the last pass's whole shader, for a test to hold its tiles to.
+    var tonesByTile = true
+
     /// How many times thinner the splat's sample is, which `FeatureScale` raises before the
     /// frames run late (ADR 0251, 0252). The grid is still splatted every step: splatted every
     /// second or fourth, the whole frame's light pulsed at that rate.

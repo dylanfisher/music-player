@@ -3119,6 +3119,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
        its code is left out; most never got to 0. Caspa's Louder, 5.91 to 5.57 ms at 4M, its p99 8.06 to
        7.14; One More Time, 5.13 to 4.82; Beethoven's op. 74 as before. The hits' empty slots are no
        longer read.
+    36. Built, 2026-12-26 (ADR 0628): the last pass runs Dense Light's code and the orbs' only in the
+       tiles they reach, the same picture to the bit: 0.7 to 0.49 ms at 4M. Tried and dropped, all in
+       that pass: skipping the dark 4 by 4 blocks of lit tiles (0.02 to 0.03 ms), losslessly compressed
+       copies of the picture (0.03 to 0.04) and 4 bytes a pixel (0.05 to 0.06, and no room for the
+       accents). They make the reads cheaper, but most of the reads run beside the pass's arithmetic.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

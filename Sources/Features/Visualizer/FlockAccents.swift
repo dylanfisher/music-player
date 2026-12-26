@@ -61,11 +61,11 @@ extension FlockRenderer {
         drawsAccents(u) ? (canvas.narrow ?? pipelines).accents.ready(wanted: true) : nil
     }
 
-    /// The accents' tone pipeline for a tone pass with the uniforms `u`, in a frame drawn with
-    /// `accented`, where the pass has room for them; else nil, for the plain one.
+    /// The accents' pipelines for a tone pass with the uniforms `u`, in a frame drawn with
+    /// `accented`, where the pass has room for them; else nil, for the plain ones.
     static func accentTone(
-        _ u: FlockUniforms, _ accented: FlockAccentPipelines.Built?, tiled: Bool
-    ) -> MTLRenderPipelineState? {
-        hasAccentRoom(u) ? (tiled ? accented?.tiledTone : accented?.tone) : nil
+        _ u: FlockUniforms, _ accented: FlockAccentPipelines.Built?
+    ) -> FlockAccentPipelines.Built? {
+        hasAccentRoom(u) ? accented : nil
     }
 }

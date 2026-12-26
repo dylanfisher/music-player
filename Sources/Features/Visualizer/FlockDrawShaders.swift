@@ -398,6 +398,8 @@ extension FlockShaders {
             float4 position [[position]];
             // The orbs that may reach the pixel, a bit each, those past the 32nd by the last.
             uint orbs [[flat]];
+            // Whether the flock's light around the pixel may pass the knee, where Dense Light acts.
+            uint dense [[flat]];
         };
 
         // One triangle that covers the target.
@@ -406,18 +408,23 @@ extension FlockShaders {
             ScreenPoint out;
             out.position = float4(corner * 2.0 - 1.0, 0.0, 1.0);
             out.orbs = ~0u;
+            out.dense = 1u;
             return out;
         }
 
+        \(FlockShaders.denseNear)
         // A tile of the frame for the last pass, two triangles, with the orbs that reach it; none
         // where nothing lights it, neither orbs nor the particles' scene nor the slow trails, whose
-        // bare tiles `bares` and `darks` tell: such a tile stays the black the pass clears to.
+        // bare tiles `bares` and `darks` tell: such a tile stays the black the pass clears to. With
+        // `plain` 1 it places only the tiles that neither an orb nor Dense Light touches, for
+        // `tonePlainFragment`, and with 0 only the others.
         vertex ScreenPoint litTileVertex(constant FlockUniforms &u [[buffer(0)]],
                                          constant Orb *orbs [[buffer(1)]],
                                          constant float *reaches [[buffer(5)]],
                                          const device uint *darks [[buffer(6)]],
                                          const device uint *bares [[buffer(7)]],
                                          const device uint *heldDarks [[buffer(8)]],
+                                         constant uint &plain [[buffer(9)]],
                                          uint corner [[vertex_id]],
                                          uint number [[instance_id]]) {
             uint across = (uint(u.view.x) + \(LineTiles.tileSide - 1)u) / \(LineTiles.tileSide)u;
@@ -436,6 +443,8 @@ extension FlockShaders {
                 && (u.raster.w < 1.5 || bares[number] == 0u);
             bool lit = out.orbs != 0u || trailed || u.raster.y > 0.5 || (darks[number] & 1u) == 0u
                 || (heldDarks[number] & 1u) == 0u;
+            out.dense = denseNear(darks, heldDarks, number, across, u) ? 1u : 0u;
+            lit = lit && (out.orbs == 0u && out.dense == 0u) == (plain != 0u);
             float2 at = lit ? mix(low, high, float2(corner & 1u, corner >> 1u)) : low;
             out.position = float4(at / u.view.xy * 2.0 - 1.0, 0.0, 1.0);
             out.position.y = -out.position.y;
@@ -802,7 +811,28 @@ extension FlockShaders {
                                      const device uint *bares [[buffer(7)]],
                                      constant float *reaches [[buffer(5)]]) {
             float4 trailed;
-            return float4(tonedPixel(in.position.xy, true, in.orbs, scene, trail, tiled, looked, held,
+            return float4(tonedPixel(in.position.xy, in.dense != 0u, in.orbs, scene, trail, tiled,
+                                     looked, held, heldLooked, u, orbs, trails, bares, reaches,
+                                     trailed), 1.0);
+        }
+
+        // `toneFragment` without the code of the orbs and of Dense Light, for the tiles neither
+        // touches, which are most.
+        fragment float4 tonePlainFragment(
+            ScreenPoint in [[stage_in]],
+            texture2d<float, access::sample> scene [[texture(0)]],
+            texture2d<float, access::sample> trail [[texture(1)]],
+            texture2d<float, access::read> tiled [[texture(2)]],
+            texture2d<float, access::sample> looked [[texture(3)]],
+            texture2d<float, access::read> held [[texture(4)]],
+            texture2d<float, access::sample> heldLooked [[texture(5)]],
+            constant FlockUniforms &u [[buffer(0)]],
+            constant Orb *orbs [[buffer(1)]],
+            const device half4 *trails [[buffer(3)]],
+            const device uint *bares [[buffer(7)]],
+            constant float *reaches [[buffer(5)]]) {
+            float4 trailed;
+            return float4(tonedPixel(in.position.xy, false, 0u, scene, trail, tiled, looked, held,
                                      heldLooked, u, orbs, trails, bares, reaches, trailed), 1.0);
         }
 

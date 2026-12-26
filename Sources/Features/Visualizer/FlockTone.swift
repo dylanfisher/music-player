@@ -33,14 +33,13 @@ extension FlockRenderer {
     private func encode(_ tone: Tone, into target: MTLTexture, on commands: MTLCommandBuffer) {
         // The tiles nothing lights are left the black the target is cleared to.
         let darks =
-            tone.tiled != nil && tone.uniforms.raster.y < 0.5 ? lineTiles?.bare : nil
+            tonesByTile && tone.tiled != nil && tone.uniforms.raster.y < 0.5
+            ? lineTiles?.bare : nil
         tonePass.colorAttachments[0].texture = target
         tonePass.colorAttachments[0].loadAction = darks == nil ? .dontCare : .clear
         defer { tonePass.colorAttachments[0].texture = nil }
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) else { return }
-        encoder.setRenderPipelineState(
-            Self.accentTone(tone.uniforms, tone.accented, tiled: darks != nil)
-                ?? (darks == nil ? tonePipeline : pipelines.tiledTonePipeline))
+        let accented = Self.accentTone(tone.uniforms, tone.accented)
         encoder.setFragmentTexture(tone.scene, index: 0)
         encoder.setFragmentTexture(slowTrails ?? tone.scene, index: 1)
         var toned = tone.uniforms
@@ -57,10 +56,17 @@ extension FlockRenderer {
             encoder.setVertexBuffer(darks, offset: 0, index: 6)
             encoder.setVertexBuffer(lineTiles?.held?.bare ?? darks, offset: 0, index: 8)
             encoder.setVertexBuffer(trailTiles?.bare ?? positions, offset: 0, index: 7)
-            encoder.drawPrimitives(
-                type: .triangleStrip, vertexStart: 0, vertexCount: 4,
-                instanceCount: LineTiles.tiles(width: target.width, height: target.height))
+            let pipelines = accented?.tiledTone ?? pipelines.tiledTonePipeline
+            for (index, pipeline) in [pipelines.whole, pipelines.plain].enumerated() {
+                var plain = UInt32(index)
+                encoder.setRenderPipelineState(pipeline)
+                encoder.setVertexBytes(&plain, length: 4, index: 9)
+                encoder.drawPrimitives(
+                    type: .triangleStrip, vertexStart: 0, vertexCount: 4,
+                    instanceCount: LineTiles.tiles(width: target.width, height: target.height))
+            }
         } else {
+            encoder.setRenderPipelineState(accented?.tone ?? tonePipeline)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         }
         encoder.endEncoding()

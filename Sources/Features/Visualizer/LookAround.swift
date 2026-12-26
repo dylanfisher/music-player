@@ -72,16 +72,39 @@ enum LookAround {
             return float2(max(sum, 0.0), float(count - left));
         }
 
-        // Dense Light's light around the middle of each `aroundSide` pixels, over four rings from 0.8 to 1.2
-        // of the reach, each turned a quarter of a step from the last, so the points draw no
-        // star in a knot; and the accent light around it.
+        // The light around the middle of block `at`, of `aroundSide` pixels, and the accent light.
+        static float2 lightAround(texture2d<float, access::sample> blocks, uint2 at,
+                                  uint aroundSide, constant FlockUniforms &u) {
+            float2 pixel = (float2(at) + 0.5) * float(aroundSide);
+            float reach = max(denseReach * u.view.y, 1.0);
+            float2 rings = float2(0.0);
+            for (uint ring = 0; u.dense.x > 0.0 && ring < 4u; ring++) {
+                float turn = float(ring) * (M_PI_F / 16.0);
+                rings += ringOf(blocks, pixel, float2(cos(turn), sin(turn)),
+                                (0.8 + 0.4 / 3.0 * float(ring)) * reach, 0u, true);
+            }
+            float2 accents = drawAccents
+                ? ringOf(blocks, pixel, float2(1.0, 0.0), max(accentReach * u.view.y, 1.0), 1u,
+                         false)
+                : float2(0.0);
+            return float2(rings.x / max(rings.y, 1.0), accents.x / max(accents.y, 1.0));
+        }
+
+        // Dense Light's light around the middle of each `aroundSide` pixels, over four rings from
+        // 0.8 to 1.2 of the reach, each turned a quarter of a step from the last, so the points
+        // draw no star in a knot; and the accent light around it. The most of the first in a tile
+        // goes to the upper half of its word in `bare`, so the last pass knows where none passes
+        // the knee (`denseNear`, ADR 0628).
         kernel void lookAround(texture2d<float, access::sample> blocks [[texture(1)]],
                                texture2d<float, access::write> around [[texture(2)]],
                                constant FlockUniforms &u [[buffer(2)]],
                                device uint *bare [[buffer(\(LineTiles.bareIndex))]],
-                               uint2 at [[thread_position_in_grid]]) {
-            // Past the frame's edge in the last tiles. It leaves only after the barrier, which every
-            // thread of a group has to reach, or the GPU may wait for it for good.
+                               uint2 at [[thread_position_in_grid]],
+                               uint lane [[thread_index_in_threadgroup]]) {
+            threadgroup atomic_uint most;
+            if (lane == 0u) atomic_store_explicit(&most, 0u, memory_order_relaxed);
+            // Past the frame's edge in the last tiles. It leaves only after the last barrier, which
+            // every thread of a group has to reach, or the GPU may wait for it for good.
             bool outside = any(at >= uint2(around.get_width(), around.get_height()));
             // Read only in a lit tile, or a pixel into one beside it: a tile with none but dark ones
             // round it is 0 once and then left.
@@ -96,29 +119,17 @@ enum LookAround {
                 for (uint x = low.x; x <= high.x; x++) dark &= bare[y * tiles.x + x];
             }
             bool known = (bare[number] & darkAround) != 0u;
-            threadgroup_barrier(mem_flags::mem_device);
-            if (outside || (dark != 0u && known)) return;
-            if (all(at % (tileSide / aroundSide) == 0u)) {
-                bare[number] = (bare[number] & darkTile) | (dark != 0u ? darkAround : 0u);
-            }
-            if (dark != 0u) {
-                around.write(float4(0.0), at);
-                return;
-            }
-            float2 pixel = (float2(at) + 0.5) * float(aroundSide);
-            float reach = max(denseReach * u.view.y, 1.0);
-            float2 rings = float2(0.0);
-            for (uint ring = 0; u.dense.x > 0.0 && ring < 4u; ring++) {
-                float turn = float(ring) * (M_PI_F / 16.0);
-                rings += ringOf(blocks, pixel, float2(cos(turn), sin(turn)),
-                                (0.8 + 0.4 / 3.0 * float(ring)) * reach, 0u, true);
-            }
-            float2 accents = drawAccents
-                ? ringOf(blocks, pixel, float2(1.0, 0.0), max(accentReach * u.view.y, 1.0), 1u,
-                         false)
-                : float2(0.0);
-            around.write(float4(rings.x / max(rings.y, 1.0), accents.x / max(accents.y, 1.0),
-                                0.0, 0.0), at);
+            threadgroup_barrier(mem_flags::mem_device | mem_flags::mem_threadgroup);
+            // The same for every thread of the tile's group.
+            if (dark != 0u && known) return;
+            float2 light = outside || dark != 0u ? 0.0 : lightAround(blocks, at, aroundSide, u);
+            if (!outside) around.write(float4(light, 0.0, 0.0), at);
+            atomic_fetch_max_explicit(&most, as_type<uint>(light.x), memory_order_relaxed);
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            if (lane != 0u) return;
+            half top = half(as_type<float>(atomic_load_explicit(&most, memory_order_relaxed)));
+            bare[number] = (bare[number] & darkTile) | (dark != 0u ? darkAround : 0u)
+                | uint(as_type<ushort>(top)) << 16u;
         }
 
         """

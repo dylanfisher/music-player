@@ -68,6 +68,7 @@ struct ShaderList {
             ("drawVertex", "drawFragment", MTLBlendFactor.one),
             ("spriteVertex", "spriteFragment", .one), ("screenVertex", "toneFragment", nil),
             ("litTileVertex", "toneFragment", nil),
+            ("litTileVertex", "tonePlainFragment", nil),
             ("screenVertex", "fadeFragment", .blendColor),
         ]
         func draws(_ name: String, clearsAlpha: Bool) -> [List.Draw] {
