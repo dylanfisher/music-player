@@ -116,6 +116,9 @@ a test that failed without it too. For a branch that lands on a phase branch:
 - **Leave a worktree alone while a job of its waits to start.** `scripts/remote` copies it when it is
   run, not before, so a half-made edit goes along. Put a trace in a worktree of its own.
 - **`scripts/perf-lane` goes to the other Mac by itself:** never run it through `scripts/remote`.
+- **Not beside the open player.** GPU tests refuse to start on a Mac where MusicPlayer is open: a
+  full run on 2026-12-26 took the owner's visualizer to 30 frames a second. Run them on the other
+  Mac, or with `GPU_BESIDE_PLAYER=1` where nobody is watching.
 - **Keep the GPU's queue short.** Ask for the few suites the question needs, in one command.
 
 Landing on main still takes the full gate.

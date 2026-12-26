@@ -225,6 +225,14 @@ acquire_gpu_lock() {
     waited=$((waited + 1))
     sleep 1
   done
+  # A run beside the open player took its visualizer from 5 ms a frame to 20 while the owner watched.
+  if [ -z "${GPU_BESIDE_PLAYER:-}" ] && pgrep -xq MusicPlayer; then
+    echo "✘ $label: MusicPlayer is open on this Mac, and GPU tests would make its visualizer stutter." \
+      "Run them on the other Mac (./scripts/remote mbp2021 …) or once it's closed;" \
+      "GPU_BESIDE_PLAYER=1 runs them anyway. (docs/testing.md)" >&2
+    rm -rf "$lock"
+    exit 3
+  fi
   printf '%s\n' "$$" >"$lock/pid"
 }
 
