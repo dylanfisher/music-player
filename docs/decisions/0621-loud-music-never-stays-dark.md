@@ -32,3 +32,11 @@ Those stretches show at two to four times the light. Hardcore Raver and Wake Me,
 start it. Windowlicker from 1:57 holds it at its top: at 1.8 stops its small body began to go flat, so
 the top is 1.4. A quiet song stays as dark as it was. A new thing that dims the picture on purpose in
 loud music for over a second is undone in part, unless it says so in `rests`. Unjudged live.
+
+Kicks at 1.4 stops at most, in 12 s runs of Windowlicker, Bios-Fear and One More Time: speed and relative
+light within about 2% with it and without. Those runs raised the mean light by at most 7%, so a kick
+under the whole rise isn't measured.
+
+Left as they are: Voodoo Curse at 1:47 (seed 61) is still dark for 3 s, the flock gathered to a ball
+before a drop, slow, and all of it in duotone's packed hue, a deep blue; and Scarlatti at 2:22 (seed 88),
+a quiet part's rest ([ADR 0555](0555-loud-parts-that-read-quiet.md)).
