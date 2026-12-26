@@ -309,6 +309,8 @@ import simd
             made.tuning[.escapeStrands] = 0
             // What lives in the larger world is past the edge on purpose (ADR 0573).
             made.tuning[.largerWorld] = 0
+            // The flocks that part from the body have no such edge, and go by it (ADR 0629).
+            made.tuning[.manyFlocks] = 0
             var shaping = AudioShaping()
             var most: Float = 0
             for batch in 0..<28 {
