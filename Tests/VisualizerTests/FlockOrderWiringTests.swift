@@ -36,7 +36,9 @@ import Testing
             made.encodeStep(features: features, dt: 1.0 / 60, on: commands)
             commands.commit()
             let local = try #require(made.direction).localOrder
-            #expect(try #require(made.lastStep).localOrder.x == local, "frame \(frame)")
+            // Too low to see, it is off (ADR 0625).
+            let reaches = local < FaintLevels.weight ? 0 : local
+            #expect(try #require(made.lastStep).localOrder.x == reaches, "frame \(frame)")
             directed = directed || local != 0
         }
         #expect(directed)
