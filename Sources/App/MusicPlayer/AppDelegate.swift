@@ -47,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let snapshotOf: SnapshotTarget
     /// `--visualizer-settings`'s values, which replace the tuning panel's for this run.
     let visualizerSettings: VisualizerSettings?
+    /// `--visualizer-lights`'s webhook, which takes the visualizer's colors.
+    let lightsWebhook: LightsWebhook?
     /// The Separate Releases value a rescan was confirmed for before a relaunch.
     private let rescanConfirmed: Bool?
     /// Whether the index makes an album of each Discogs release, as the window's first open
@@ -215,8 +217,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     init(
         paths: AppPaths, measuring: MeasurementKind?, reportingLaunch: Bool, snapshotURL: URL?,
         snapshotOf: SnapshotTarget, visualizerSettings: VisualizerSettings?,
-        rescanConfirmed: Bool? = nil
+        lightsWebhook: LightsWebhook? = nil, rescanConfirmed: Bool? = nil
     ) {
+        self.lightsWebhook = lightsWebhook
         self.visualizerSettings = visualizerSettings
         self.rescanConfirmed = rescanConfirmed
         self.snapshotOf = snapshotOf

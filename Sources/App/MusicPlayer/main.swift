@@ -16,7 +16,7 @@ import Visualizer
 //   MusicPlayer [--measure-window | --measure-launch
 //     | --measure-scroll trackpad|scan|pages|resize [--art-delay-ms <ms>]]
 //     [--report-launch] [--snapshot <png file> [--snapshot-of <window>]] [--rescan-confirmed on|off]
-//     [--visualizer-settings <file>]
+//     [--visualizer-settings <file>] [--visualizer-lights <url>]
 // and in every mode [--home <folder>] [--settings <file>]:
 // --home keeps the config file, library, state file and device record in one folder instead of
 // ~/.config/music-player and Application Support, for tests and runs on the build Mac.
@@ -40,6 +40,8 @@ import Visualizer
 // visualizer or its tuning panel, instead.
 // --visualizer-settings draws the visualizer with the values in a file in the text the tuning
 // panel's Copy Settings writes, for this run only, so a still can show what the owner tuned.
+// --visualizer-lights posts the visualizer's colors, while it's open and a song plays, to a Home
+// Assistant webhook at an http URL with an IP address on the local network, for its lights.
 // --rescan-confirmed rebuilds the index without asking when Separate Releases changing to that
 // value is the only reason; the relaunch after a Rescan Now passes it (ADR 0143).
 let arguments = CommandLine.arguments
@@ -159,11 +161,20 @@ do {
     exit(1)
 }
 
+let lightsWebhook: LightsWebhook?
+do {
+    lightsWebhook = try value(after: .visualizerLights).map { try LightsWebhook($0) }
+} catch {
+    printError(error)
+    exit(1)
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate(
     paths: launchPaths, measuring: measurement, reportingLaunch: given(.reportLaunch),
     snapshotURL: value(after: .snapshot).map { URL(fileURLWithPath: $0, isDirectory: false) },
     snapshotOf: snapshotTarget, visualizerSettings: visualizerSettings,
+    lightsWebhook: lightsWebhook,
     rescanConfirmed: value(after: .rescanConfirmed).flatMap(rescanConfirmed))
 app.delegate = delegate
 app.setActivationPolicy(.regular)

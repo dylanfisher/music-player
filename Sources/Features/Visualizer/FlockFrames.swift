@@ -84,6 +84,8 @@ struct FrameReport: Sendable {
     var captions = 0
     /// Whether the audition's mode is on, for the window's mark.
     var auditioning = false
+    /// The scheme's colors as the frame shows them, nil with no scheme directed.
+    var schemeColors: ColorScheme.Colors?
 }
 
 /// The flock's frames (ADR 0278): the renderer, with its director, the audio analysis, the
@@ -640,7 +642,8 @@ final class FlockFrames: RenderBody {
             now: now, nominalSeconds: nominalSeconds, stats: model.stats, features: features,
             particles: renderer.particleCount,
             panel: panel ? self.panel : nil, caption: audition.caption,
-            captions: audition.captions, auditioning: audition.isOn)
+            captions: audition.captions, auditioning: audition.isOn,
+            schemeColors: renderer.direction?.scheme == nil ? nil : renderer.schemeShow.colors)
     }
 
     /// Builds the particles again when the Particles parameter asks for another count.

@@ -75,7 +75,8 @@ extension AppDelegate {
             },
             settings: visualizerSettings,
             panelLayout: state?[\.tuningPanel] ?? TuningPanelLayout(),
-            savePanelLayout: { [weak self] in self?.saver?.set(\.tuningPanel, $0) })
+            savePanelLayout: { [weak self] in self?.saver?.set(\.tuningPanel, $0) },
+            light: lightsWebhook.map { webhook in { webhook.send($0) } })
     }
 }
 

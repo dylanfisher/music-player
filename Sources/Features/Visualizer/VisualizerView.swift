@@ -105,6 +105,8 @@ final class VisualizerView: MTKView {
     private var sentOthers: [OtherDisplay.State] = []
     /// Called after each frame main hears of, for the panel's readouts.
     var frameDrawn: (Double) -> Void = { _ in }
+    /// The scheme's colors in the last frame main heard of, nil with none.
+    var schemeColors: ColorScheme.Colors? { report.schemeColors }
     /// The T key.
     var togglePanel: () -> Void = {}
     /// The K key.
