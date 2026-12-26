@@ -14,7 +14,8 @@ import Testing
     }
 
     /// A house track with a lull and a drop, and drum and bass, whose tempo is twice its felt
-    /// beat, as the store would hold them. The hash is the maps' of the revision before.
+    /// beat, as the store would hold them. The hash was the revision before's
+    /// until snares were read by their whole rise (revision 18).
     @Test func aTrackWithAGridKeepsItsMap() throws {
         var house = SongAudio(seconds: 75)
         house.drums(
@@ -33,6 +34,6 @@ import Testing
         let maps = [house.map, breaks.map]
         #expect(maps.allSatisfy { $0.beats != nil && $0.beatSpans == nil })
         let hash = Self.digest(try maps.reduce(Data()) { try $0 + encoder.encode($1) })
-        #expect(hash == "357a16eaf0821c20")
+        #expect(hash == "7b0f9e32f32c6139")
     }
 }

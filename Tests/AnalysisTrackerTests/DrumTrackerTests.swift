@@ -82,6 +82,19 @@ import Testing
         #expect(heard(.snare) { $0.snareConfidence } >= snares - 1)
     }
 
+    /// The same snare struck at 16 places within a hop reads as strong each time: its strength
+    /// is its whole rise's, not that of the hop it passed the thresholds in (9 Samurai, 7 to 11 s).
+    @Test func aSnareIsAsStrongWhereverItsHopFalls() {
+        let hop = Double(LiveAnalyzer.hopSamples) / TrackerAudio.rateHz
+        var audio = SongAudio(seconds: 9)
+        for index in 0..<16 {
+            audio.snare(at: (Double(80 * (index + 1)) + Double(index) / 16) * hop, gain: 0.3)
+        }
+        let sure = Self.readings(audio.samples).map(\.1.snareConfidence).filter { $0 > 0 }
+        #expect(
+            sure.count == 16 && sure.allSatisfy { $0 >= 0.8 * DrumTracker.snareTrust }, "\(sure)")
+    }
+
     /// A snare whose loud body is near 180 Hz, few harmonics over it, reaches far into the
     /// kick's band: struck alone it is no kick, and a kick struck with it, or just before it, is
     /// still heard. Mutation: `shapeOfAKick` without its `sinceBurst` line fails.

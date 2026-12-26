@@ -3180,11 +3180,11 @@ particles). They go ahead of what is next, in this order:
     **Built, unjudged** (2026-12-25): Steady snare (lever 1). In a hard track's sparse drum passage,
     more so as the next section nears, every snare or clap throws at least half of Snare twist.
     A snare the tracker itself misses (confidence under 0.25) still gets nothing.
-    Still missed at 22:12 with Steady Snare in, 0:11.4: "missed these last 2 snare hits". The drums
-    tracker never reports them: the map, read by the same tracker, holds no snare from 7 to 12 s, while its
-    level jumps on the third beat of the bar (7.8, 9.5 and 11.2 s), where the others fall. Why the tracker
-    drops them (`DrumTracker`: a body at 150 to 600 Hz and a burst at 2 to 8 kHz must rise together, and
-    the burst ring on) needs the track's audio, which waits for the owner's word.
+    Still missed at 22:12 with Steady Snare in, 0:11.4: "missed these last 2 snare hits". **Fixed, unjudged**:
+    `DrumTracker` scored a snare by the one hop its body and burst both passed their thresholds in, often
+    only the start of the rise, so the same snare scored 0.01 to 1 by chance. It now takes the highest rise
+    while it waits for the ring: those at 7.8, 9.5 and 11.2 s go from 0.18, 0.01 and 0.28 to 1.
+    `analysisRevision` is 18, so each track is mapped again when next played.
   - **Liked, to keep: Grad_U "A2", 4:10.3** (wave terrain, camera 0.43 off, turning slowly):
     "excellent camera movement and particle behavior here".
 

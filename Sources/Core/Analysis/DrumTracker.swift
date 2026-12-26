@@ -198,6 +198,8 @@ package struct DrumTracker {
         // body and burst rose together is a snare only if the burst still stands
         // `ringHops` later, and a hat found at its onset is the snare's.
         if let waited = pendingSnare {
+            // The hop both passed their thresholds in may catch only the start of the rise.
+            pendingRise = max(pendingRise, min(bodyRise, burstRise))
             if waited >= Self.ringHops {
                 pendingSnare = nil
                 if bandLevels[Self.riseHops + 1] >= Self.burstMinimum / 2 {
