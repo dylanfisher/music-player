@@ -1,7 +1,7 @@
 # 0592. A big hit lands, whatever the part holds back
 
 - **Date:** 2026-12-25
-- **Status:** accepted, unseen live
+- **Status:** accepted, unseen live; amended 2026-12-26 (below)
 
 ## Context
 
@@ -37,6 +37,14 @@ drop's act or a drop within 4 s keeps it out.
 **The budget's floors open** where the music has power: 0.3 to 0.45, the light's 0.1 to 0.2, from an
 energy 0.05 lower. A harpsichord sonata's and a solo piano's are unchanged. To tune it down, lower
 `BigHits.lightFloor`, `sooner`, `floor`, then `whole`.
+
+**Every play answers it** (2026-12-26). Two of 12 seeds still missed 1:14: one lost the draw at
+0.97, one had a split body (ADR 0509), and a macro-event could hold the flock too. The chance is now
+1. A split gives way in the 2 s before and goes on after. A macro-event of its own lets go on the hit,
+a field shakes and a cannon fires its plume, in the slam's place (`Impacts.struck`). A build counts
+less by the nearness too. The hit leans to a slam and no longer always gets one: the comet and the
+chain keep half their weight (`ImpactPicks.leansToSlam`), so plays differ. A drop's own acts, a
+takeover's look and a drop within 4 s still keep an impact out.
 
 ## Alternatives considered
 

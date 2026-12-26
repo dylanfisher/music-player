@@ -89,4 +89,19 @@ import Testing
             #expect(picks.pick(Self.moment(open: [])) == nil)
         }
     }
+
+    /// The track's hardest hit leans to a slam and takes the whole body, but not every play gives
+    /// it the same one (ADR 0592).
+    @Test func theHardestHitDiffersFromPlayToPlay() {
+        let calls = (UInt32(1)...40).compactMap { seed in
+            var picks = ImpactPicks()
+            picks.start(seed: seed)
+            var moment = Self.moment(sharp: 1, open: [.comet, .slam, .chain])
+            (moment.near, moment.least) = (1, 0.8)
+            return picks.pick(moment)
+        }
+        let slams = calls.filter { $0.kind == .slam }.count
+        #expect(calls.allSatisfy { $0.aside == nil && $0.size >= 0.8 })
+        #expect(slams > 16 && slams < 36, "\(slams)")
+    }
 }

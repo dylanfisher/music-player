@@ -42,6 +42,8 @@ package struct CellSplit {
     static let handed: ClosedRange<Float> = 0.2...0.45
     /// How fast the split comes in and out with the body it is of, a second.
     static let easePace: Float = 0.25
+    /// How fast it gives way to a big hit, which it is told of `Impacts.clearsSeconds` before.
+    static let yieldPace: Float = 0.8
     /// The most of the flock handed to the swimmers, or taken back, in a second.
     static let releasePace: Float = 0.05
     /// A section this long, in seconds, reads as repeating: none under it, wholly over it.
@@ -157,6 +159,8 @@ package struct CellSplit {
         var lever: Float
         /// What the chance is multiplied by.
         var rare: Float = 1
+        /// How far it gives way to a big hit (`Impacts.claim`), after which it goes on.
+        var yields: Float = 0
     }
 
     /// How well the part suits a split: played soft, repeating, and in a long mingle.
@@ -278,9 +282,11 @@ package struct CellSplit {
         if let draw {
             let after = elapsed - draw.seconds - draw.hold
             let back = Self.eased(after / draw.back)
-            let most = (draw.isStruck ? Self.struckPace : Self.easePace) * max(dt, 0)
+            let pace = draw.isStruck ? Self.struckPace : Self.easePace
             let body = draw.isStruck ? 1 : moment.body
-            let aim = after < draw.back ? free * min(body, 1) : 0
+            let aim = after < draw.back ? free * min(body, 1) * (1 - moment.yields) : 0
+            let gives = moment.yields > 0 && aim < frame.amount
+            let most = (gives ? max(pace, Self.yieldPace) : pace) * max(dt, 0)
             frame.amount += min(max(aim - frame.amount, -most), most)
             for index in frame.cuts.indices {
                 let cut = draw.cuts[index]
@@ -374,7 +380,8 @@ extension Director {
                     sectionSeconds: section.map { Float($0.endSeconds - $0.startSeconds) } ?? 0,
                     mingleSeconds: mingleState?.length ?? 0),
                 pace: shown.pace, beat: clock.beatSeconds, axis: direction.body.outline.axis,
-                lever: base.float(.cellSplit), rare: answerBudget.quiet.rare),
+                lever: base.float(.cellSplit), rare: answerBudget.quiet.rare,
+                yields: impacts.claim),
             dt: dt)
         cellSplit.sort(swimming: direction.swimmers.share)
         if let draw = cellSplit.draw, draw.seed != before {

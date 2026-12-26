@@ -111,10 +111,61 @@ import Testing
         let seeds = UInt32(1)...16
         for busy in [false, true] {
             let landed = seeds.compactMap { Self.heard(1, busy: busy, seed: $0) }
-            #expect(landed.count >= 14, "\(landed)")
+            #expect(landed.count == 16, "\(landed)")
             #expect(landed.allSatisfy { $0 >= 30 && $0 < 30.1 + Double(Impacts.waitSeconds) })
         }
         #expect(seeds.allSatisfy { Self.heard(0.3, seed: $0) == nil })
         #expect(seeds.allSatisfy { Self.heard(1, power: 0.3, seed: $0) == nil })
+    }
+
+    /// A split told of the track's hardest hit 2 s ahead is out of its way in time, eased, and goes
+    /// on after it (ADR 0592).
+    @Test func aSplitGivesWayAndGoesOn() {
+        var (split, last) = (CellSplit(), Float(0))
+        split.always = true
+        var amounts: [Float] = []
+        for frame in 0..<(16 * 60) {
+            var moment = CellSplitTests.moment(1, changes: 1)
+            let now = Float(frame) / 60
+            moment.yields = now >= 6 && now < 6 + Impacts.clearsSeconds + 1 ? 1 : 0
+            split.step(moment, dt: 1 / 60)
+            #expect(abs(split.frame.amount - last) < 0.02)
+            last = split.frame.amount
+            amounts.append(last)
+        }
+        #expect(amounts[5 * 60] > 0.9 && amounts[8 * 60] < 0.2 && amounts[14 * 60] > 0.9)
+    }
+
+    /// A sequence that has the flock lets go on the hit, but for one a drop started, and a field
+    /// that has it shakes, so a play in which no impact may start answers too (ADR 0592).
+    @Test func whatHasTheFlockAnswersTheHit() {
+        func macroMoment(_ struck: Bool, downbeat: Bool = false) -> MacroEvents.Moment {
+            MacroEvents.Moment(
+                beatBegan: downbeat, beats: 16, phraseBeats: 16, beatSeconds: 0.5,
+                trackSeconds: 20, outlook: nil, beatsSinceBurst: 100, fieldActive: false,
+                isIdle: false, jumped: false, dt: 1 / 60, phraseDownbeat: downbeat, isStruck: struck
+            )
+        }
+        var macro = MacroEvents(seed: 1)
+        _ = macro.step(macroMoment(false, downbeat: true), chance: 1000)
+        #expect(macro.isActive)
+        #expect(macro.step(macroMoment(false), chance: 0).frame.release == 0)
+        #expect(macro.step(macroMoment(true), chance: 0).frame.release > 0)
+        _ = macro.compress()
+        #expect(macro.step(macroMoment(true), chance: 0).frame.release == 0)
+        #expect(macro.isActive)
+
+        var field = FieldTakeover(seed: 1)
+        func shake(_ beat: Int, struck: Float = 0) -> Float {
+            field.step(
+                FieldTakeover.Moment(
+                    beatBegan: struck == 0, beats: beat, phraseBeats: 16, beatSeconds: 0.5,
+                    kicked: false, calm: 0, drive: 0.9, hardness: 0.7, isIdle: false,
+                    blocked: false, dt: 0.5, struck: struck), chance: 1000, excitement: 1
+            ).frame.shake
+        }
+        for beat in 16..<22 { _ = shake(beat) }
+        #expect(field.frame.weight > 0.8 && shake(21) == 0)
+        #expect(shake(21, struck: 1) > 0.5)
     }
 }

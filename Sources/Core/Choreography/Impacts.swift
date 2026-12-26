@@ -46,6 +46,12 @@ package struct Impacts {
     private(set) var coming: Float = 0
     /// Whether it is so near that what is in its way lets go now.
     private(set) var clears = false
+    /// How near the hit that struck in the last step is to the track's hardest, 0 for none: what
+    /// has the whole flock then answers it in the slam's place, a macro-event by letting go, a
+    /// field by its shake, a cannon by its plume.
+    var struck: Float = 0
+    /// How near the hit that the impact now running answers is to the track's hardest.
+    private var answers: Float = 0
     /// The plan's drops, whose own impacts nothing sends away.
     private var drops: [Double] = []
     /// A big hit whose way isn't clear yet, and how long it still waits.
@@ -57,8 +63,12 @@ package struct Impacts {
     static let waitSeconds: Float = 0.35
     static let clearsSeconds: Float = 2
     static let letsGoSeconds: Float = 0.6
+    /// The build from which no impact starts.
+    static let mostBuild: Float = 0.3
 
     package var isRunning: Bool { slam.isRunning || staged.isRunning }
+    /// How far a split of the body gives way: to a big hit now due, and to what answers it.
+    var claim: Float { max(coming, isRunning ? answers : 0) }
     /// Whether one runs or its aftermath still settles.
     var isBusy: Bool { isRunning || sinceLast < Self.settleSeconds }
     /// How far one has the flock now, 0 to 1.
@@ -102,6 +112,7 @@ package struct Impacts {
         (asks, beat, stages, lands) = (nil, nil, [], nil)
         (passes, wasFlyby) = ([], false)
         (coming, clears, waiting, drops) = (0, false, nil, [])
+        (struck, answers) = (0, 0)
     }
 
     private mutating func start(
@@ -121,9 +132,11 @@ package struct Impacts {
         var loudest: Float
         /// Whether a drum or an onset struck this step.
         var isHit: Bool
-        /// Whether nothing else has the flock, and whether hard hits belong here.
+        /// Whether nothing else has the flock, whether hard hits belong here, and how far a
+        /// build holds them for what it leads to.
         var free: Bool
         var isHard: Bool
+        var build: Float = 0
         /// How far a slow build is held, and the seconds since a burst or a comet and those that
         /// keep an impact clear of one.
         var hold: Float
@@ -147,11 +160,12 @@ package struct Impacts {
     }
 
     /// Whether a hit as `near` to the track's hardest as that may start an impact. The nearer, the
-    /// less count the bars after a burst or a comet, a slow build's hold, the rest and the settling
+    /// less count the bars after a burst or a comet, a build and its hold, the rest and the settling
     /// after another impact; at 1 not at all, but for a burst's own throw.
     private func isFree(_ reading: Reading, near: Float) -> Bool {
         let less = 1 - near
-        return reading.free && reading.isHard && reading.hold * less < QuietBuild.bars
+        return reading.free && reading.isHard && reading.build * less < Self.mostBuild
+            && reading.hold * less < QuietBuild.bars
             && reading.since >= max(reading.clear * less, min(Self.releaseSeconds, reading.clear))
             && !isRunning && sinceLast >= Self.settleSeconds * less && !reading.settles(less)
             && rest <= near * near * Self.rests.upperBound
@@ -175,6 +189,8 @@ package struct Impacts {
                 let ahead = Float(moment.starts - to)
                 guard ahead < Self.clearsSeconds else { break }
                 guard moment.draw(seed) < moment.chance(near) * lever else { continue }
+                let strikes = moment.starts + Double(Slam.flightSeconds)
+                if from < strikes, to >= strikes, moment.draw(seed) < near { struck = near }
                 if from < moment.starts, ahead <= 0 { waiting = (moment, near * Self.waitSeconds) }
                 guard near > 0, ahead > 0 || waiting?.moment == moment else { continue }
                 if ahead < near * Self.clearsSeconds { coming = max(coming, near) }
@@ -184,7 +200,7 @@ package struct Impacts {
                 let near = moment.near * reading.power
                 if near == 0 { waiting = nil }
                 if isFree(reading, near: near) {
-                    waiting = nil
+                    (waiting, answers) = (nil, near)
                     rests(seed)
                     return Heard(
                         why: moment.why.rawValue, sharp: moment.why.sharp, size: moment.size,
@@ -312,6 +328,7 @@ package struct Impacts {
         }
         asked = nil
         sinceLast = isRunning ? 0 : sinceLast + dt
+        if !isRunning { answers = 0 }
         slam.step(lever: levers.slam, dt: dt)
         wake *= wake > 0.01 ? exp(-dt / Self.wakeSeconds) : 0
         if staged.isRunning, staged.frame.kind == .flyby { wake = max(wake, staged.frame.amount) }
@@ -376,7 +393,8 @@ enum ImpactMoments {
         /// How near its hit is to the track's hardest, 0 to 1.
         var near: Float
 
-        /// The chance of one, near certain for the hardest hit of all where it counts wholly.
+        /// The chance of one, certain for the hardest hit of all where it counts wholly: a play
+        /// may leave a lesser moment out, never that one.
         func chance(_ near: Float) -> Float {
             chance + max(ImpactMoments.certain - chance, 0) * near * near
         }
@@ -394,7 +412,7 @@ enum ImpactMoments {
     static let stopChance: Float = 0.65
     static let hitChance: Float = 0.9
     static let crashChance: Float = 0.5
-    static let certain: Float = 0.97
+    static let certain: Float = 1
     /// How far the hardest hit must stand out over the track's other hard ones to count wholly, and
     /// how near to it a stop's end or a crash may come, by its size.
     static let standsOut: ClosedRange<Float> = 0.1...0.5
@@ -479,7 +497,7 @@ extension Director {
                 levers.slam, levers.collision, levers.snap, levers.flyby,
                 base.float(.chainDetonation)) > 0
         let asks = impacts.asks
-        impacts.asks = nil
+        (impacts.asks, impacts.struck) = (nil, 0)
         guard picks || impacts.isRunning else { return }
         // A drop's burst on the beat a staged one lands on is its own (`landsOn`).
         if direction.burst > 0 && !impacts.staged.isLanding || heldShare(direction) > 0.5
@@ -518,9 +536,9 @@ extension Director {
             live.onsets.max() > 0.5
             || DetonationCue.hit(live.isTapped ? piano.lead.heard(live.drums) : .none) > 0
         let hold = answerBudget.quiet.hold
-        let hasHits =
-            shown.calm < LookDirector.calmLooks && max(leadIn.build.value, build.value) < 0.3
-        let isHard = hasHits && hold < QuietBuild.bars
+        let hasHits = shown.calm < LookDirector.calmLooks
+        let builds = max(leadIn.build.value, build.value)
+        let isHard = hasHits && builds < Impacts.mostBuild && hold < QuietBuild.bars
         let toDrop = secondsToDrop(position)
         let isBarrage = heardSnare.barrage.isRunning
         impacts.picks.start(seed: trackSeed)
@@ -539,7 +557,8 @@ extension Director {
                 loudest: plan?.loudest ?? 0, isHit: isHit,
                 free: settled && detonation.frame.amount < 0.2 && direction.comet == 0
                     && hasFreeFlock(direction, clear: 0),
-                isHard: hasHits, hold: hold, since: min(sinceBurst, sinceComet), clear: clear,
+                isHard: hasHits, build: builds, hold: hold, since: min(sinceBurst, sinceComet),
+                clear: clear,
                 power: answerBudget.big.power, settles: detonation.isBusy, toDrop: toDrop),
             lever: min(max(base.float(.slam), base.float(.chainDetonation)), 1), seed: trackSeed,
             dt: dt)

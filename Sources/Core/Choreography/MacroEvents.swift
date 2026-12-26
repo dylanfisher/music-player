@@ -104,6 +104,9 @@ package struct MacroEvents {
         /// Whether a phrase's downbeat began this step, where the director's phrases are the
         /// deep map's; nil to count it from `beats`.
         var phraseDownbeat: Bool? = nil
+        /// Whether a hit near the track's hardest strikes now, on which a sequence of its own lets
+        /// go early.
+        var isStruck = false
     }
 
     /// The chance a phrase's downbeat starts one at the panel's value 1, in an intro and
@@ -238,7 +241,7 @@ package struct MacroEvents {
                 ends = left.map { $0 <= 0 || $0 > dropLeft + 1 } ?? true
                 dropLeft = left ?? 0
             } else {
-                ends = elapsed >= length
+                ends = elapsed >= length || moment.isStruck && !compressing
             }
             if ends && moment.dt > 0 {
                 active = false

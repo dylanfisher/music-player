@@ -625,7 +625,7 @@ package struct Director {
                 trackSeconds: trackSeconds, outlook: outlook, beatsSinceBurst: sinceBurst / beat,
                 fieldActive: field.isActive || impacts.staged.isRunning, isIdle: isIdle,
                 jumped: jumped, dt: dt,
-                phraseDownbeat: phrases != nil ? phrased : nil),
+                phraseDownbeat: phrases != nil ? phrased : nil, isStruck: impacts.struck > 0),
             chance: shown.calm >= LookDirector.calmLooks || holdsLook || looks.auditioned
                 ? 0 : orchestratedNow.macroEvents * answerBudget.quiet.rare * piano.lead.left)
         if let text = gathered.note { note(text) }

@@ -96,6 +96,8 @@ package struct FieldTakeover {
         /// Whether a hard form stands in music that isn't calm, which the field is given time
         /// to mingle with.
         var hardForm = false
+        /// How near a hit that strikes now is to the track's hardest (`Impacts.struck`), 0 for none.
+        var struck: Float = 0
     }
 
     /// The chance a phrase starts a takeover, at the panel's value 1, at no drive and at full
@@ -119,6 +121,8 @@ package struct FieldTakeover {
     static let partSize: Float = 0.7
     static let shakeSize: Float = 0.5
     static let openSize: Float = 0.9
+    /// The weight from which the field, and no impact, has the flock (`Director.hasFreeFlock`).
+    static let answers: Float = 0.2
 
     package private(set) var frame = Frame()
     private var random: SeededRandom
@@ -228,6 +232,10 @@ package struct FieldTakeover {
 
         frame.part = 0
         frame.shake = 0
+        // A field that has the flock answers the track's hardest hit itself, as no impact may.
+        if moment.struck > 0, frame.weight >= Self.answers {
+            frame.shake = Self.openSize * excitement * frame.weight * moment.struck
+        }
         frame.pulse *= exp(-moment.dt / (Self.pulseBeats * max(moment.beatSeconds, 0.1)))
         if active, moment.beatBegan, moment.dt > 0 {
             let profile = frame.kind.profile
@@ -239,7 +247,8 @@ package struct FieldTakeover {
                 frame.part = Self.partSize * profile.part * strength * hard
             }
             if moment.beats % Director.barBeats == 0 && !moment.blocked {
-                frame.shake = Self.shakeSize * profile.shake * strength * hard
+                frame.shake = max(
+                    frame.shake, Self.shakeSize * profile.shake * strength * hard)
             }
             if opened { frame.shake = max(frame.shake, Self.openSize * excitement) }
         }

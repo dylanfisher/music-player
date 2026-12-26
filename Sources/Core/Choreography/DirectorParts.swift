@@ -205,7 +205,8 @@ extension Director {
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
                 kicked: kicked, calm: shown.calm, drive: drive, hardness: shown.hardness,
                 isIdle: isIdle, blocked: holdsCadence(direction) || holdsLook, dt: dt,
-                phraseDownbeat: phrase, hardForm: leansHard(base)),
+                phraseDownbeat: phrase, hardForm: leansHard(base),
+                struck: impacts.struck),
             chance: macro.isActive || looks.auditioned
                 ? 0
                 : orchestrator.current(base: base).fieldTakeovers * answerBudget.quiet.rare

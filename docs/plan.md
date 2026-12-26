@@ -1542,6 +1542,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
         the hold on a slow buildup is on. The owner, 2026-12-25: "let it hit anyway". Built the same
         day (ADR 0592), unseen live: it slams in 13 of 16 seeds, big hits keep their answers in a slow
         buildup, and the budget's floors are a step higher in music that is hard in itself.
+        2026-12-26: the other seeds lost it to a 3 in 100 draw or to a split body or a macro-event
+        that had the flock. The draw is gone, a split gives way, and a macro-event, a field or a
+        cannon answers the hit itself: 12 of 12 seeds, from 10. What it gets differs by seed.
      3. **Heavy flyby**: an unseen mass passes outside the body and pulls; the near side draws out
         into a tail, some particles are carried off and the rest swing back. For bass slides, synth
         swells and a build's last bars, and very slowly in calm music. The pull falls off with

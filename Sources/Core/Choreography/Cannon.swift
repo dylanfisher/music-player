@@ -116,7 +116,8 @@ package struct Cannon {
         var suit: Float
         var bass: Float
         var lead: Float
-        /// The size of a kick's wave starting now, 0 for none, and whether a drop bursts now.
+        /// The size of a kick's wave starting now, 0 for none, and whether a drop
+        /// bursts or a big hit strikes now.
         var kick: Float
         var drops: Bool
         var barSeconds: Float
@@ -256,7 +257,7 @@ extension Director {
                 suit: Cannon.suit(
                     partHardness: part.hardness(of: shown.hardness), pace: shown.pace),
                 bass: level(Orbs.groups[0]), lead: level(Orbs.groups[1]),
-                kick: direction.kickWave, drops: direction.burst > 0,
+                kick: direction.kickWave, drops: direction.burst > 0 || impacts.struck > 0,
                 barSeconds: Float(Self.barBeats) * clock.beatSeconds, lever: base.float(.cannon),
                 rare: answerBudget.quiet.rare),
             dt: dt)
