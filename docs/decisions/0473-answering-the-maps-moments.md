@@ -35,6 +35,16 @@ every other answer in `stepAnswers`:
 No wave or throw fires within `CameraCuts.afterBurstBeats` of a burst or comet (rule 8). At 0
 the director is as before: the marker is left out of `PartTraitsTests.text(of:)` while 0.
 
+**The stillness ends with the quiet** (2026-12-26). Held 2 s and a bar whatever came next, it
+halved the light and the speed as the music came back: the largest lasting rise in "Love Alive"
+past its opening, 0:58, went darker in all of 4 plays, and the drop of "Bios Fear", 1.8 s after its
+quietest point, lost a third of its light. In 13 of some 30 songs' maps the level is back by 0.2
+within 4 s. The stillness now lets go as the level climbs from its lowest since the point, by 0.1 to
+0.35 on the map's scale. With no drop within 4 s and no burst lately, a shift (ADR 0553) answers,
+one or two of its ways drawn by the seed, sized by the rise, the music's power (`BigHits.power`)
+and its level against the track's loudest. No impact: a quiet part coming back is no drop. Before a
+drop the stillness stays whole until the hit.
+
 ## Alternatives considered
 
 - **A fill following its own hits** — the map stores the fill's bar, not its hits, and a snare
@@ -47,5 +57,4 @@ the director is as before: the marker is left out of `PartTraitsTests.text(of:)`
 
 ## Consequences
 
-Toms are not read; the fill follows its beats. Checked only on generated maps
-(`MomentAnswerTests`), not on real tracks.
+Toms are not read; the fill follows its beats. Of all this only the return is checked on real maps.

@@ -2327,7 +2327,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
       throws on its beats and a kick wave on the next downbeat; a fake's held build order and
       held-back kick and light. Left: toms read live (none feed the fill, which follows its
       beats, not its hits); confidence weighs nothing; the fake's held order is untested;
-      unchecked on real maps.
+      unchecked on real maps. 2026-12-26: the stillness no longer outlasts the quiet: the music
+      coming back lets it go and a shift answers, or the drop does (ADR 0473), unseen live.
    5. Each section's rhythm (`SectionReading.rhythm`: four on the floor, half time, breakbeat,
       two-step, tresillo, straight, no pulse) and its swing (internal): the camera's pattern and
       the pulse's shape per part, with item 31.

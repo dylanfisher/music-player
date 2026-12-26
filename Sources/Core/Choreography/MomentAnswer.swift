@@ -6,8 +6,10 @@ import Foundation
 /// so each lands on its time. The largest hit takes the kick's throw and the hit's light to the
 /// tops of their ranges for that one hit, with a kick wave on it. Around the quietest point the
 /// body is at its stillest and dimmest for `quietSeconds` each side, easing in and out over a
-/// bar. A fill stutters: a partial snare throw on each of its beats, a growing piece of the
-/// body, never the whole, resolved by a kick wave on the next bar's first beat. At a fake drop
+/// bar, but where the music comes back sooner the stillness lets go on it and a shift of the
+/// scene, drawn as a section's turn is, answers it (`comesBack`). A fill stutters: a partial
+/// snare throw on each of its beats, a growing piece of the body, never the whole, resolved by
+/// a kick wave on the next bar's first beat. At a fake drop
 /// the build's order is held where it was and slackens over the fake, and the kick and the
 /// light are held back, so the jump isn't a release; the plan already fires nothing there
 /// (`noteFake`), and where the real drop's build runs on through the fake the held order adds
@@ -23,6 +25,14 @@ struct MomentAnswer {
     static let quietNoise: Float = 0.5
     static let quietKick: Float = 0.7
     static let quietLight: Float = 0.5
+    /// How far the level rises from its lowest since the quietest point as the music comes back,
+    /// over which the stillness lets go and over which the answer grows; the seconds it lets go
+    /// over; and the least share of the answer, in music with no power of its own or far under the
+    /// track's loudest.
+    static let comesBack: ClosedRange<Float> = 0.1...0.35
+    static let backSizes: ClosedRange<Float> = 0.05...0.5
+    static let backSeconds: Float = 0.08
+    static let leastBack: Float = 0.35
     /// A fill's first and last throw's size, a share of a heard snare's.
     static let fillSizes: ClosedRange<Float> = 0.5...1
     /// At a fake's hit: the shares taken off the kick and the light.
@@ -45,6 +55,11 @@ struct MomentAnswer {
     /// The build's order held through a fake, its value as the fake began.
     private(set) var heldBuild: Float = 0
     private var buildBefore: Float = 0
+    /// How far the music is back since the quietest point, 0 to 1, its lowest level since, and how
+    /// large a return this step was, 0 for none.
+    private(set) var back: Float = 0
+    private(set) var returned: Float = 0
+    private var lowest: Float = 1
     private var fillBeat: (start: Double, beat: Int)?
     private var sense: Float = 1
     private var last: Double?
@@ -53,14 +68,16 @@ struct MomentAnswer {
     var marker: Float { max(hit, quiet, fill, fake) }
 
     /// Steps to `position` in the map, nil with none, among `moments`, at Moment Answer
-    /// `lever`, a beat of `beat` seconds and the lead-in's `build` now.
+    /// `lever`, a beat of `beat` seconds, the lead-in's `build` and the map's `level` now. The
+    /// stillness holds on where the music `cools` for a drop.
     mutating func step(
         _ moments: [DeepMap.Moment], at position: Double?, lever: Float, beat: Double,
-        build: Float
+        build: Float, level: Float = 0, cools: Bool = false
     ) {
-        (hitFires, stutter, resolves) = (false, 0, false)
+        (hitFires, stutter, resolves, returned) = (false, 0, false, 0)
         guard let position, lever > 0 else {
             (hit, quiet, fill, fake, last, fillBeat) = (0, 0, 0, 0, nil, nil)
+            (back, lowest) = (0, 1)
             return
         }
         let before = last.flatMap { last in
@@ -81,7 +98,10 @@ struct MomentAnswer {
                 hitFires = hitFires || crossed(moment.seconds)
             case .quietest:
                 let away = Float((abs(position - moment.seconds) - Self.quietSeconds) / bar)
-                quiet = max(quiet, lever * (1 - TrackCharacter.smooth(away, 0...1)))
+                stepBack(
+                    level, isAfter: position >= moment.seconds && away < 1, cools: cools,
+                    dt: Float(before.map { position - $0 } ?? 0))
+                quiet = max(quiet, lever * (1 - TrackCharacter.smooth(away, 0...1)) * (1 - back))
             default: continue
             }
         }
@@ -97,6 +117,21 @@ struct MomentAnswer {
         } else {
             (fake, heldBuild, buildBefore) = (0, 0, build)
         }
+    }
+
+    /// Follows `level` after the quietest point, `isAfter`, for the music coming back.
+    private mutating func stepBack(_ level: Float, isAfter: Bool, cools: Bool, dt: Float) {
+        guard isAfter else {
+            (back, lowest) = (0, 1)
+            return
+        }
+        lowest = min(lowest, level)
+        let rise = level - lowest
+        guard !cools else { return }
+        let was = back
+        let aim = max(back, TrackCharacter.smooth(rise, Self.comesBack))
+        back += (aim - back) * SongCues.share(dt, Self.backSeconds)
+        if was < 0.5, back >= 0.5 { returned = TrackCharacter.smooth(rise, Self.backSizes) }
     }
 
     private mutating func stepFill(
@@ -153,10 +188,21 @@ extension Director {
     ) {
         let lever = answerBudget.lever(.moment, .momentAnswer, base)
         let build = leadIn.build.value
+        let level = position.flatMap { plan?.map.frame(at: $0).level } ?? 0
         momentAnswer.step(
             plan?.map.deep?.moments ?? [], at: position, lever: lever, beat: Double(beat),
-            build: build)
+            build: build, level: level, cools: secondsToDrop(position) < Impacts.settleSeconds)
         let answer = momentAnswer
+        if answer.returned > 0, base.float(.turnAnswer) > 0, direction.burst == 0,
+            sinceBurst >= Impacts.settleSeconds, !takenOver
+        {
+            // As large as the music that comes back.
+            let own = answerBudget.big.power * min(level / max(plan?.loudest ?? 1, 0.1), 1)
+            let least = MomentAnswer.leastBack
+            shiftScene(
+                answer.returned * (least + (1 - least) * own), into: Int(position ?? 0),
+                why: "the music comes back", base)
+        }
         direction.moment = answer.marker
         guard answer.marker > 0 || answer.resolves else { return }
         let giveWay = heldShare(direction)

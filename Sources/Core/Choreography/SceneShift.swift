@@ -162,27 +162,31 @@ extension Director {
             let size = SceneShift.size(
                 from: map.sections[section - 1].intensity, to: map.sections[section].intensity)
             if abs(size) >= SceneShift.leastSize {
-                var (ways, palette, random) = sceneShift.turn(
-                    size, into: section, gentle: gentle, seed: trackSeed)
-                if palette, looks.mingle == nil, LookFrame.fixedLook(base).palette == .director {
-                    let open = castInUse(base).map { [$0.home, $0.contrast] } ?? Palette.picks
-                    let others = open.filter {
-                        $0 != looks.look.palette && LookDirector.weight($0, character.traits) > 0
-                    }
-                    if !others.isEmpty {
-                        looks.usePalette(
-                            LookDirector.pick(others, avoiding: [], random: &random) {
-                                LookDirector.weight($0, character.traits)
-                            }, over: SceneShift.colorSeconds)
-                    }
-                }
-                note(
-                    String(
-                        format: "shift: section %d by %.2f, ", section + 1, size)
-                        + ways.map { "\($0)" }.joined(separator: " and "))
+                shiftScene(size, into: section, why: "section \(section + 1)", base)
             }
         }
         hueJump.target += sceneShift.hueStep(dt: dt) * hueLead.free
         sceneShift.apply(to: &direction)
+    }
+
+    /// Shows a shift of `size` in one or two ways the track's seed draws for `section`, for `why`.
+    mutating func shiftScene(_ size: Float, into section: Int, why: String, _ base: TuningValues) {
+        var (ways, palette, random) = sceneShift.turn(
+            size, into: section, gentle: gentle, seed: trackSeed)
+        if palette, looks.mingle == nil, LookFrame.fixedLook(base).palette == .director {
+            let open = castInUse(base).map { [$0.home, $0.contrast] } ?? Palette.picks
+            let others = open.filter {
+                $0 != looks.look.palette && LookDirector.weight($0, character.traits) > 0
+            }
+            if !others.isEmpty {
+                looks.usePalette(
+                    LookDirector.pick(others, avoiding: [], random: &random) {
+                        LookDirector.weight($0, character.traits)
+                    }, over: SceneShift.colorSeconds)
+            }
+        }
+        note(
+            "shift: \(why)" + String(format: " by %.2f, ", size)
+                + ways.map { "\($0)" }.joined(separator: " and "))
     }
 }

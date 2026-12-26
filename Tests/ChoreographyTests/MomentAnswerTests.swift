@@ -119,4 +119,45 @@ import Testing
             #expect(on[index].direction.kick <= off[index].direction.kick)
         }
     }
+
+    /// The stillness lets go as the music comes back after the quietest point, and a shift answers;
+    /// a small rise changes nothing, and before a drop it holds to the hit.
+    @Test func theMusicComingBackEndsTheStillness() {
+        /// The stillness a second after the point, and how many returns were answered, where the
+        /// level goes from 0.1 to `level` half a second after it.
+        func after(_ level: Float, cools: Bool = false) -> (still: Float, returns: Int) {
+            var (answer, returns) = (MomentAnswer(), 0)
+            for frame in 0...90 {
+                let at = Self.quiet - 2 + Double(frame) / 30
+                answer.step(
+                    [DeepMap.Moment(kind: .quietest, seconds: Self.quiet, confidence: 1)], at: at,
+                    lever: 1, beat: Self.beat, build: 0, level: at < Self.quiet + 0.5 ? 0.1 : level,
+                    cools: cools)
+                returns += answer.returned > 0 ? 1 : 0
+            }
+            return (answer.quiet, returns)
+        }
+        #expect(after(0.7).still < 0.05 && after(0.7).returns == 1)
+        #expect(after(0.15).still == 1 && after(0.15).returns == 0)
+        #expect(after(0.7, cools: true).still == 1 && after(0.7, cools: true).returns == 0)
+
+        let of = Self.map
+        var map = SongMap(
+            durationSeconds: of.durationSeconds,
+            frames: (0..<SongMap.frameCount(durationSeconds: of.durationSeconds)).map {
+                var frame = of.frame($0)
+                let at = Double($0) / SongMap.framesPerSecond
+                if (12.5..<13.5) ~= at { frame.level = 0.1 }
+                return frame
+            }, beats: of.beats, sections: of.sections, character: of.character)
+        map.deep = of.deep
+        var director = DirectorPhraseTests.director(map, at: 10)
+        for frame in 1...120 {
+            let time = 10 + Double(frame) / 30
+            _ = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: 1 / 30,
+                base: TuningValues(), position: time)
+        }
+        #expect(director.log.lines.filter { $0.contains("the music comes back") }.count == 1)
+    }
 }
