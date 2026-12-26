@@ -3029,6 +3029,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
        crowd's balance every other step and a sort every 32. At 2M and 120 Hz, mean / p95: hard 0.12 /
        0.19 ms less, calm 0.12 / 0.40, a burst 0.07 / 0.07, a sphere 0.26 / 0.41. Left: the slow
        trails' planes in 16 bits, and the steer's own arithmetic.
+    20. Built, 2026-12-25 (ADR 0600): the steer kernels ask for 512 particles in flight a core, not the
+       compiler's 384. At 2M, mean: hard 0.07 to 0.16 ms less, a sphere 0.15 to 0.21, calm the same.
+       Taking the steer's terms out one at a time found two large ones, the particles' light, a fifth
+       to a quarter of it, and a sphere's hold, 0.27; the slow terms moved to cells would save 0.15
+       at most. Left: the light worked out less often than the forces, and the slow trails' planes in 16 bits.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;

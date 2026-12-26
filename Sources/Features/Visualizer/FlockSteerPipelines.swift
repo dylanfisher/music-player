@@ -220,7 +220,9 @@ final class FlockSteerPipelines: @unchecked Sendable {
                 done(.failure(error ?? VisualizerError(description: "no steer function")))
                 return
             }
-            device.makeComputePipelineState(function: function) { pipeline, error in
+            device.makeComputePipelineState(
+                descriptor: FlockPipelines.steerDescriptor(function, device), options: []
+            ) { pipeline, _, error in
                 if let pipeline {
                     done(.success(pipeline))
                 } else {

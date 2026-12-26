@@ -253,8 +253,10 @@ final class FlockPipelines: @unchecked Sendable {
                 from = rebuilt
             }
             return try device.makeComputePipelineState(
-                function: from.makeFunction(
-                    name: Self.steerName, constantValues: Self.steerConstants(kernel)))
+                descriptor: Self.steerDescriptor(
+                    from.makeFunction(
+                        name: Self.steerName, constantValues: Self.steerConstants(kernel)),
+                    device), options: [], reflection: nil)
         }
         steerPipeline = try steer(SteerKernel(.plain))
         gradientPipeline = try device.makeComputePipelineState(
@@ -309,9 +311,11 @@ final class FlockPipelines: @unchecked Sendable {
                 done(
                     Result {
                         try device.makeComputePipelineState(
-                            function: from.makeFunction(
-                                name: Self.steerName,
-                                constantValues: Self.steerConstants(kernel, idle: idle)))
+                            descriptor: Self.steerDescriptor(
+                                from.makeFunction(
+                                    name: Self.steerName,
+                                    constantValues: Self.steerConstants(kernel, idle: idle)),
+                                device), options: [], reflection: nil)
                     })
             }
         case .alongside(let compiler):
@@ -444,6 +448,23 @@ final class FlockPipelines: @unchecked Sendable {
 
     /// The steer kernel's function, which every `SteerKernel` specializes.
     static let steerName = "steerParticles"
+
+    /// How many particles an Apple GPU's core has to be able to step at a time. Left to itself the
+    /// compiler takes registers for as few as 384, and the core then stands idle while they wait
+    /// for memory (ADR 0600).
+    static let steerThreads = 512
+
+    /// A steer kernel's pipeline from its `function`.
+    static func steerDescriptor(_ function: MTLFunction, _ device: MTLDevice)
+        -> MTLComputePipelineDescriptor
+    {
+        let descriptor = MTLComputePipelineDescriptor()
+        descriptor.computeFunction = function
+        if device.supportsFamily(.apple7) {
+            descriptor.maxTotalThreadsPerThreadgroup = steerThreads
+        }
+        return descriptor
+    }
 
     /// The function constants of `kernel`'s variant, without the code of `idle`.
     static func steerConstants(_ kernel: SteerKernel, idle: SteerIdle = [])

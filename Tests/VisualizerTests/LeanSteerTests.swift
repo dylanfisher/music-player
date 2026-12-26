@@ -253,6 +253,23 @@ import Testing
             #expect(left == SteerIdle(still).subtracting(group), "feature \(index)")
         }
     }
+
+    /// The kernels let a core of an Apple GPU step as many particles at a time as they ask for
+    /// (ADR 0600), the lean ones too, which compile apart from the first.
+    @Test func aCoreStepsAsManyParticlesAsAsked() throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1024)
+        guard renderer.device.supportsFamily(.apple7) else { return }
+        renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .sphere)!)
+        try OrganicShapeTests.step(renderer, frames: 1)
+        let step = try #require(renderer.lastStep)
+        #expect(Self.leanIsReady(renderer.pipelines, step))
+        for kernel in [
+            renderer.pipelines.steerPipeline, renderer.pipelines.leanSteer(for: step).kernel,
+        ] {
+            #expect(kernel.maxTotalThreadsPerThreadgroup == FlockPipelines.steerThreads)
+        }
+    }
+
     /// A lean kernel is nil, so its frames step with the whole one, while it compiles, which
     /// only the first ask starts, and for good once it fails, which is reported once.
     @Test func aLeanKernelIsCompiledOnceAndNeverWaitedFor() throws {
