@@ -185,11 +185,12 @@ package struct TracerShowing {
 
     /// `direction` with the showing in by its share: the tracers' share toward the drawn one,
     /// the body's light down, and the frame the renderer reads. The tracers at 0, or at 1,
-    /// where every particle draws its streak as before ADR 0434, are left alone.
-    func apply(to direction: inout Direction) {
+    /// where every particle draws its streak as before ADR 0434, are left alone. The body gets
+    /// `givenBack` of its dim back, 0 to 1, where a loud part has stayed dark (`LoudLight`).
+    func apply(to direction: inout Direction, givenBack: Float = 0) {
         let share = share
         guard share > 0, direction.tracers > 0, direction.tracers < 1 else { return }
-        let dim = active.dim * share
+        let dim = active.dim * share * (1 - min(max(givenBack, 0), 1))
         direction.tracers += (active.share - direction.tracers) * share
         direction.light *= 1 - dim
         direction.tracerShowing = Frame(
@@ -223,6 +224,6 @@ extension Director {
             tracerShowing.monoFrom = palette
             looks.usePalette(.mono, over: tracerShowing.seconds)
         }
-        tracerShowing.apply(to: &direction)
+        tracerShowing.apply(to: &direction, givenBack: loudLight.stops / LoudLight.most)
     }
 }

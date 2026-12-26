@@ -34,15 +34,19 @@ struct LoudLightTests {
         #expect(Self.stops(light: 0.004, seconds: 0.5).stops == 0)
     }
 
-    /// It settles: the light that shows comes back `lag` late, and the stops don't pump.
-    @Test func itDoesntPump() {
+    /// It settles: the light that shows comes back late, and the stops don't pump, nor where a
+    /// tracer showing gives the body's light back by them.
+    @Test(arguments: [0, 0.35, 0.6] as [Float]) func itDoesntPump(dim: Float) {
         for light: Float in [0.002, 0.005, 0.008, 0.012] {
             var loud = LoudLight()
+            var shown: [Float] = []
             var stops: [Float] = []
             for index in 0..<900 {
-                loud.seen = light * exp2(index < 12 ? 0 : stops[index - 12])
+                loud.seen = index < 12 ? light * (1 - dim) : shown[index - 12]
                 loud.step(level: 0.9, energy: 0.8, rests: false, lever: 1.5, dt: Self.dt)
                 stops.append(loud.stops)
+                shown.append(
+                    light * exp2(loud.stops) * (1 - dim * (1 - loud.stops / LoudLight.most)))
             }
             let settled = stops[300...]
             #expect(settled.max()! - settled.min()! < 0.1, "\(light): \(settled.max()!)")
@@ -59,5 +63,30 @@ struct LoudLightTests {
             }
             #expect(loud.stops == 0, "\(loud.stops)")
         }
+    }
+
+    /// Where a loud part has stayed dark, a tracer showing gives the body its light back, and its
+    /// lines keep theirs (they are not lifted for a dim that is gone).
+    @Test func aTracerShowingGivesTheBodyItsLightBack() throws {
+        var showing = TracerShowing()
+        var change = 0
+        while !showing.active.drawn {
+            change += 1
+            try #require(change < 100)
+            for _ in 0..<240 {
+                showing.step(changes: change, seed: 3, pace: 1, lever: 1, beat: 0.5, dt: Self.dt)
+            }
+        }
+        var body: [Float] = []
+        var lines: [Float] = []
+        for given: Float in [0, 0.5, 1] {
+            var direction = Direction(base: TuningValues())
+            direction.tracers = 0.007
+            showing.apply(to: &direction, givenBack: given)
+            body.append(direction.light)
+            lines.append(direction.tracerShowing.light * direction.light)
+        }
+        #expect(body[0] < body[1] && body[1] < body[2] && body[2] == 1, "\(body)")
+        #expect(abs(lines[0] - lines[2]) < 1e-3, "\(lines)")
     }
 }

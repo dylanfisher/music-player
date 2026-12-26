@@ -26,6 +26,10 @@ with its reason, and none knows of the others.
   a build and at rest.
 - It is under Intensity to light; at 0 there is none of it.
 
+A tracer showing's dim of the body (up to 60%, [ADR 0500](0500-tracers-as-the-look.md)) goes by the
+share of the 1.4 in use, all of it at the top: at the top the lift only paid back the dims, and Don't
+Laugh 1:12 (seed 73) stayed at 0.01.
+
 ## Consequences
 
 Those stretches show at two to four times the light. Hardcore Raver and Wake Me, bright throughout, never
