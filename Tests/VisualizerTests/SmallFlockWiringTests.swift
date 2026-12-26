@@ -40,7 +40,7 @@ import simd
         }.sorted { $0.mass > $1.mass }
     }
 
-    private static func run(
+    static func run(
         lever: Double, inParts: Bool, mingle: Float = 0, prepare: (FlockRenderer) -> Void = { _ in }
     ) throws -> FlockRenderer {
         let made = try HalfSteerTests.flock(count: 65536, inParts: inParts)

@@ -305,11 +305,11 @@ final class LargerWorldGrid {
                                    const device uint *identities
                                        [[buffer(\(ParticleSort.identitiesIndex))]],
                                    \(flocks ? sumsArgument : "")
-                                   uint id [[thread_position_in_grid]]) {
-            id = turnsAt(id, u);
-            if (id >= uint(u.grid.w)) return;
+                                   const device uint *packed [[buffer(\(PackedFlock.index))]],
+                                   uint at [[thread_position_in_grid]]) {
+            if (at >= packed[2]) return;
+            uint id = packed[\(PackedFlock.header)u + uint(u.grid.w) + at];
             uint identity = identities[id];
-            if (!worldTakes(identity, positions, velocities, lights, id, u)) return;
             float4 stored = positions[id];
             float3 p = stored.xyz;
             float3 v = velocities[id].xyz;
@@ -429,7 +429,7 @@ final class LargerWorldGrid {
                                           memory_order_relaxed);
             }
 
-            \(flocks ? "if (held) joinFlock(flock, canvasIn(p, u), v, sums, adds);" : "")
+            \(flocks ? "joinFlock(held, flock, canvasIn(p, u), v, sums, adds);" : "")
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             float3 light = particleLight(positions[id], velocities[id], depth, u,
                                          orbHue(p, u, orbs));
@@ -542,7 +542,7 @@ extension FlockRenderer {
         largerWorld.encode(encoder, world, steering, settle: settle, flocks: flocks) {
             encodePass(
                 flocks == nil ? .worldParticles : .flockedParticles, $0,
-                threads: HalfSteer.partThreads(steering))
+                threads: PackedFlock.threads(share: PackedFlock.mostOut, of: steering))
         }
         encodeFlybyWorld(encoder, steering)
     }

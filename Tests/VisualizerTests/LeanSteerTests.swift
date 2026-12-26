@@ -186,6 +186,25 @@ import Testing
         #expect(count - swimmers <= PackedFlock.threads(share: 1 - share, of: count))
     }
 
+    /// Where some of the flock is out in the larger world, the list's third part holds them, which
+    /// that world's kernel runs over: with the swimmers and the body each particle of the step's part
+    /// is listed once, and all of the third are among those that may leave. Fails if one is dropped,
+    /// so it never steps, or listed twice.
+    @Test(arguments: [false, true]) func theListHoldsTheFarFlocksOnce(inParts: Bool) throws {
+        let made = try SmallFlockWiringTests.run(lever: 1, inParts: inParts)
+        let count = made.particleCount
+        let words = try Self.words(made)
+        let (swimmers, body, out) = (Int(words[0]), Int(words[1]), Int(words[2]))
+        let part = swimmers + body + out
+        #expect(inParts ? part < count && count % part == 0 : part == count)
+        #expect(out > part / 200, "\(out) out")
+        let list = words[PackedFlock.header...]
+        let far = list[(list.startIndex + count)...].prefix(out)
+        let all = list.prefix(swimmers) + list[..<(list.startIndex + count)].suffix(body) + far
+        #expect(Set(all).count == part && all.allSatisfy { $0 < count })
+        #expect(out <= PackedFlock.threads(share: PackedFlock.mostOut, of: part))
+    }
+
     /// The list grows with the flock: after Particles is raised, every particle is stepped, a
     /// swimmer or not, and after a raise that fails the list still holds the flock there was.
     /// Fails if a rebuild keeps the list it had, which past its end left most of the flock still.
@@ -213,16 +232,23 @@ import Testing
 
     /// How many swimmers and how many of the body the last step's list held.
     static func packed(_ renderer: FlockRenderer) throws -> [UInt32] {
+        Array(try words(renderer).prefix(2))
+    }
+
+    /// The last step's list, its counts first.
+    static func words(_ renderer: FlockRenderer) throws -> [UInt32] {
+        let length = renderer.packed.length
         let shared = try #require(
-            renderer.device.makeBuffer(length: 8, options: .storageModeShared))
+            renderer.device.makeBuffer(length: length, options: .storageModeShared))
         let commands = try #require(renderer.makeCommandBuffer())
         let blit = try #require(commands.makeBlitCommandEncoder())
-        blit.copy(from: renderer.packed, sourceOffset: 0, to: shared, destinationOffset: 0, size: 8)
+        blit.copy(
+            from: renderer.packed, sourceOffset: 0, to: shared, destinationOffset: 0, size: length)
         blit.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()
-        let counts = shared.contents().bindMemory(to: UInt32.self, capacity: 2)
-        return [counts[0], counts[1]]
+        let words = shared.contents().bindMemory(to: UInt32.self, capacity: length / 4)
+        return Array(UnsafeBufferPointer(start: words, count: length / 4))
     }
 
     /// Any one feature on keeps its group's code in, and no other's.

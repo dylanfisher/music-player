@@ -387,19 +387,30 @@ enum SmallFlockShaders {
             return mix(1.0, \(quietLight), flockLanes(world, s)[2].w) / (1.0 + \(crowdDims) * crowd);
         }
 
-        // Adds a particle at `q` going at `v` to what flock `s` holds, unless it is still on its way.
-        static void joinFlock(uint s, float3 q, float3 v, const device float4 *sums,
+        // Adds a particle at `q` going at `v` to what flock `s` holds where it `joins` one, unless it is
+        // still on its way. Every lane calls it, and a SIMD group's particles in one flock add up
+        // first: a few flocks hold them all, and each particle's own atomics waited in line at the
+        // same few words. The lanes go through the group's flocks together: in a loop each left at its
+        // own flock, the sums came out otherwise from run to run.
+        static void joinFlock(bool joins, uint s, float3 q, float3 v, const device float4 *sums,
                               device atomic_int *adds) {
-            SmallFlock b = flockOf(sums, flocksNow, s);
-            if (length(q - b.at.xyz) > 2.6 * max(b.at.w, 0.1)) return;
-            uint to = (flocksAt + s * \(sumLanes)) * 4u;
-            float4 at = float4(q, 1.0) * \(scale);
-            float4 going = float4(v, 0.0) * \(scale);
-            for (uint value = 0; value < 4u; value++) {
-                atomic_fetch_add_explicit(&adds[to + value], int(rint(at[value])),
-                                          memory_order_relaxed);
-                if (value < 3u) {
-                    atomic_fetch_add_explicit(&adds[to + 4u + value], int(rint(going[value])),
+            if (joins) {
+                SmallFlock b = flockOf(sums, flocksNow, s);
+                joins = length(q - b.at.xyz) <= 2.6 * max(b.at.w, 0.1);
+            }
+            int4 at = int4(rint(float4(q, 1.0) * \(scale)));
+            int4 going = int4(rint(float4(v, 0.0) * \(scale)));
+            for (uint left = simd_or(joins ? 1u << s : 0u); left != 0u; left &= left - 1u) {
+                uint flock = ctz(left);
+                bool its = joins && s == flock;
+                int4 atSum = simd_sum(its ? at : int4(0));
+                int4 goingSum = simd_sum(its ? going : int4(0));
+                if (!simd_is_first()) continue;
+                uint to = (flocksAt + flock * \(sumLanes)) * 4u;
+                for (uint value = 0; value < 4u; value++) {
+                    atomic_fetch_add_explicit(&adds[to + value], atSum[value], memory_order_relaxed);
+                    if (value == 3u) break;
+                    atomic_fetch_add_explicit(&adds[to + 4u + value], goingSum[value],
                                               memory_order_relaxed);
                 }
             }

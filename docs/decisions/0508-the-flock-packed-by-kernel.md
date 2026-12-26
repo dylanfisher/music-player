@@ -38,3 +38,6 @@ and 2.4. Calm music, with no swimmers, is unchanged.
 
 - A pass that steps a hashed share of the flock belongs in the list, not behind an early return.
 - The list is written before the steer and read after it, in one encoder.
+
+**Amended 2026-12-26**: the list has a third part, past its end: the particles out in the larger world
+(ADR 0573), at most one in seven. Their kernel ran over the whole flock and turned six in seven away.

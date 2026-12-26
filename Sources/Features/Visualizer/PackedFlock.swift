@@ -5,18 +5,23 @@ import Metal
 /// particles alone (ADR 0508). A SIMD group runs what any of its lanes runs, and the swimmers are
 /// picked by hash, so with a tenth of the flock released almost every group ran both kernels
 /// whole. A pass before the steer writes the particles' indices, the swimmers' from the front of
-/// the list and the body's from its back; the order within either changes nothing, since a
-/// particle's step reads only the grids and itself. Where a step takes a part of the
+/// the list and the body's from its back, and past its end those out in the larger world
+/// (`LargerWorldGrid`), at most one in seven and picked by hash too; the order within any changes
+/// nothing, since a particle's step reads only the grids and itself. Where a step takes a part of the
 /// flock (`HalfSteer`), the list holds that part (`CarriedFlock` moves the others on).
 enum PackedFlock {
     static let index = 23
-    /// The list's first words: the swimmers and the body's particles written so far.
-    static let header = 2
+    /// The list's first words: the swimmers, the body's particles and those out in the larger world
+    /// written so far.
+    static let header = 3
+    /// The most of the flock that may be out there.
+    static let mostOut = LargerWorld.most + SmallFlocks.mostExtra
 
     static func buffer(_ device: MTLDevice, capacity: Int) throws -> MTLBuffer {
         guard
             let made = device.makeBuffer(
-                length: (header + capacity) * MemoryLayout<UInt32>.stride,
+                length: (header + capacity + threads(share: mostOut, of: capacity))
+                    * MemoryLayout<UInt32>.stride,
                 options: .storageModePrivate)
         else { throw VisualizerError(description: "The GPU couldn't hold the list of the flock.") }
         return made
@@ -120,23 +125,25 @@ enum PackedFlock {
             uint drawn = uint(u.grid.w);
             bool held = id < drawn;
             // One out in the larger world steps in a kernel of its own (ADR 0573).
-            if (held && u.world.x > 0.0) {
-                held = !worldTakes(identities[id], positions, velocities, lights, id, u);
-            }
+            bool out = held && u.world.x > 0.0
+                && worldTakes(identities[id], positions, velocities, lights, id, u);
+            held = held && !out;
             bool swimmer = held && swims(identities[id], u);
-            uint2 one = uint2(swimmer, held && !swimmer);
-            uint2 before = uint2(simd_prefix_exclusive_sum(one.x), simd_prefix_exclusive_sum(one.y));
-            uint2 all = uint2(simd_sum(one.x), simd_sum(one.y));
-            uint2 base = 0u;
+            uint3 one = uint3(swimmer, held && !swimmer, out);
+            uint3 before = simd_prefix_exclusive_sum(one);
+            uint3 all = simd_sum(one);
+            uint3 base = 0u;
             if (simd_is_first()) {
-                if (all.x > 0u)
-                    base.x = atomic_fetch_add_explicit(&counts[0], all.x, memory_order_relaxed);
-                if (all.y > 0u)
-                    base.y = atomic_fetch_add_explicit(&counts[1], all.y, memory_order_relaxed);
+                for (uint kind = 0; kind < 3u; kind++) {
+                    if (all[kind] == 0u) continue;
+                    base[kind] = atomic_fetch_add_explicit(&counts[kind], all[kind],
+                                                           memory_order_relaxed);
+                }
             }
             base = simd_broadcast_first(base) + before;
             if (swimmer) list[base.x] = id;
             else if (held) list[drawn - 1u - base.y] = id;
+            else if (out) list[drawn + base.z] = id;
         }
 
         """

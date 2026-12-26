@@ -3050,6 +3050,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     24. Built, 2026-12-26 (ADR 0611): a big flock is sorted a quarter at a time. The frame that moved every
        particle took up to twice the rest, one in 32, and no table showed it. Worst frame in hard music 6.29
        to 4.84 ms at 2M and 11.27 to 8.20 at 4M, the mean the same.
+    25. Built, 2026-12-26 (ADR 0508, amended): the far flocks' particles step from a list of their own, and
+       a SIMD group's add up before they join a flock, whose few words every particle waited at. The pass
+       0.89 to 0.35 ms at 4M in hard music and the frame 6.59 to 5.96. After 300 steps 28 of 65,536
+       particles are off, by the last bit.
     Fine as they are: the director's step, asking for a lean kernel, passes at a lever of 0, the
     grids' small passes. Still unknown: ten CPU spikes of 29 to 66 ms, and the compositor's share.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;
