@@ -202,6 +202,8 @@ import Testing
         base[.drawnWiring] = 0
         // Nor colors the particles hand on (ADR 0588).
         base[.inheritedColor] = 0
+        // Nor a hard kick's dark (ADR 0607).
+        base[.lightDrain] = 0
         for frame in music.direct(lever: 0, base: base).enumerated().filter({ $0.offset % 10 == 0 })
         {
             for byte in PartTraitsTests.text(of: frame.element.direction).utf8 {
