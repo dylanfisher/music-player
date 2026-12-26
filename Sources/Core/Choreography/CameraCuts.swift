@@ -114,7 +114,7 @@ package struct CameraCuts {
         /// Whether a new look is assembling out of the old one (`SlowChange`): no section or phrase
         /// starts an eased turn or a jump to a view meanwhile (ADR 0553).
         var assembling = false
-        /// Whether a rare move may start, or a small cut, and be one through the look; seconds to a build.
+        /// Whether a rare move may start, or an arc, and be one through the look; seconds to a build.
         var travels = false, swings = false
         var passes = false
         var toBuild: Float?
@@ -351,7 +351,7 @@ package struct CameraCuts {
     /// run of hits', and what they lay over the camera's way.
     var openingMoves: OpeningMoves
     var stay = CameraStay(), loop = LoopCuts()
-    var micro = MicroCuts(seed: 0), laid = CameraLaid()
+    var micro = MicroCuts(seed: 0), arcs = CameraArcs(seed: 0), laid = CameraLaid()
 
     init(seed: UInt32) {
         self.seed = seed
@@ -454,7 +454,7 @@ package struct CameraCuts {
             (waiting, sequenceCuts, restBeats) = (false, 0, 0)
             (path, pathing, quickening, standsFar) = (nil, 0, 0, false)
             loop.leave()
-            (stay, laid) = (CameraStay(), CameraLaid())
+            (stay, laid, arcs) = (CameraStay(), CameraLaid(), CameraArcs(seed: 0))
             return frame
         }
         let tier = decideTier(moment, dt: dt)
@@ -489,9 +489,9 @@ package struct CameraCuts {
             || stay.isOn
         memory.enter(course.share > 0 ? moment.planned?.visit : nil)
         stepRare(moment, free: !held && !moment.holding && !waiting && !building && !breaking)
-        // Nothing else moves while a rare move does.
+        // Nothing else moves while a rare move does, nor but for a loop's cuts while arcs do.
         let taken = held || rare.holds
-        let cadence = taken
+        let cadence = held || rare.holds || arcs.isOn
         let blocked = cadence || moment.holding
         if !building, activeSequence?.pattern == .build { finishSequence(returning: false) }
 
@@ -578,7 +578,7 @@ package struct CameraCuts {
         if jumping { jumpFar(moment) }
         if standsFar, !blocked { returnFromFar() }
         let free = !taken && !building && !breaking && !settling && !waiting && !standsFar
-        stepLaid(moment, dt: dt, rate: opened, free: free)
+        stepLaid(moment, dt: dt, rate: opened, free: free, barDue: barDue)
 
         if due { riffChanged = false }
         if frame.cut {

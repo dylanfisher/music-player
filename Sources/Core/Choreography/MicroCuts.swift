@@ -183,19 +183,22 @@ extension CameraCuts {
 
     /// Steps what is laid over the camera's way. `rate` is how readily the camera cuts at all, and `free`
     /// says that nothing else holds it.
-    mutating func stepLaid(_ moment: Moment, dt: Float, rate: Float, free: Bool) {
+    mutating func stepLaid(_ moment: Moment, dt: Float, rate: Float, free: Bool, barDue: Bool) {
         if micro.seed != seed { micro = MicroCuts(seed: seed, share: micro.share) }
         if frame.cut { laid.level() }
         let away =
-            tween != nil || tier == .calm || explore.holding || micro.share <= 0
+            tween != nil || tier == .calm || explore.holding || max(micro.share, arcs.share) <= 0
             || CameraRare.holdsStill(moment.formation)
         let free =
             free && !stay.isOn && moment.swings && activeSequence == nil && moment.opening == nil
             && moment.timeToBeat != nil
+        let chained = arcs.isOn
+        stepArcs(moment, dt: dt, rate: rate, free: free, away: away, barDue: barDue)
         if away, !rare.holds { laid.home() }
         laid.step(dt: dt)
         let still =
-            free && !moment.holding && !away && !frame.cut && !laid.goesHome
+            free && !moment.holding && !away && !frame.cut && !laid.goesHome && !chained
+            && !arcs.isOn
         let share =
             min(micro.share, 1) * min(2 * rate, 1) * course.energy * micro.grounds(course.energy)
         let shift = micro.step(

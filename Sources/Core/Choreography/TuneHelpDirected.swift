@@ -377,6 +377,11 @@ extension Tune {
                 + "little of its distance, less the closer they come and each leaning on from the "
                 + "last, and a hard one on the bar may be a full cut. The trails go on through "
                 + "them, and calm music gets none. 0 for no such shifts."
+        case .cameraArcs:
+            "On the beat the camera swings round what it looks at in eased arcs of 1 to 4 beats, "
+                + "each running into the next at its speed and bending from its way, more in loud "
+                + "parts and less the more it has turned lately. None in calm music, before a drop "
+                + "or for 8 beats after one, or on a wide canvas. 0 for none."
         case .melodyColor:
             "The most times an hour the melody palette comes in: black and white with the "
                 + "few saturated streaks in the hue of the note the melody holds, once the note "

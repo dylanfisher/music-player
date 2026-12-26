@@ -313,11 +313,12 @@ extension Director {
                 draw: LoopDraw(loops: read, seed: cuts.seed), seconds: position, share: loops)
         }
         cuts.course.pull = cuts.loop.hold
-        cuts.micro.share = base.float(.microCuts)
+        (cuts.micro.share, cuts.arcs.share) = (base.float(.microCuts), base.float(.cameraArcs))
         cuts.rare.isOn = base.float(.cameraExplore) > 0
         cuts.explore.step(
             dt: dt, moment: moment,
-            tier: ikebana.holds || cuts.rare.holds || cuts.loop.isOn ? nil : cuts.tier,
+            tier: ikebana.holds || cuts.rare.holds || cuts.loop.isOn || cuts.arcs.isOn
+                ? nil : cuts.tier,
             depth: base.float(.cameraExplore),
             lean: CameraExplore.lean(
                 pace: shown.pace, calm: shown.calm, partEnergy: energy,
@@ -331,6 +332,9 @@ extension Director {
         if let started = cuts.started { note(CameraCuts.startedNote + started.rawValue) }
         if let bars = cuts.loop.began { note(LoopCuts.note + "\(bars)") }
         if cuts.micro.began { note(MicroCuts.note) }
+        if let chain = cuts.arcs.ended {
+            note(CameraArcs.note + String(format: "%d, turned %.1f", chain.arcs, chain.turned))
+        }
         if let ended = cuts.stay.ended { note(CameraStay.note + String(format: "%.1f s", ended)) }
         if let kind = cuts.rareStarted { note(CameraRare.note + "\(kind)") }
         if let recall = cuts.memory.brought { note(CameraMemory.note + recall.rawValue) }

@@ -3187,7 +3187,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     etc. we can also play more with multiple quick, and super quick, cuts that jump only slightly. and
     we can play with more relatively quick smooth/eased panning style motions in a spherical shape
     around a subject, and chaining these together in unique ways"). A and B built,
-    2026-12-26 (ADR 0627), C the same day (ADR 0633), all unseen live; D not. The order is after 38. The numbers here are proposals.
+    2026-12-26 (ADR 0627), C and D the same day (ADR 0633), all unseen live. D leaves the whip out: it
+    starts at full speed in one frame. The order is after 38. The numbers here are proposals.
     - **Why the cuts feel random**, read from the code:
       - `CameraCourse.weight` marks a view down by up to 85% when it is near one of the last five. That
         suits a camera that travels, and works against a loop, where going back is what reads as meant.

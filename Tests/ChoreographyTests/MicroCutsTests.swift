@@ -12,12 +12,12 @@ import simd
     /// Hits on each beat, and for the last of every four bars on each sixteenth, over a hard
     /// part: every step's cuts, stepped as the director steps them.
     static func run(
-        seed: UInt32, lever: Float = 1, bars: Int = 128, energy: Float = 0.9,
+        seed: UInt32, lever: Float = 1, arcs: Float = 0, bars: Int = 128, energy: Float = 0.9,
         hardness: Float = 0.8, calm: Float = 0, fills: Bool = true,
         change: (Int, inout CameraCuts.Moment) -> Void = { _, _ in }
     ) -> [CameraCuts] {
         var cuts = CameraCuts(seed: seed)
-        (cuts.micro.share, cuts.course.energy) = (lever, energy)
+        (cuts.micro.share, cuts.arcs.share, cuts.course.energy) = (lever, arcs, energy)
         var frames: [CameraCuts] = []
         var before = 0
         for index in 0..<Int(Float(4 * bars) * beat / dt) {

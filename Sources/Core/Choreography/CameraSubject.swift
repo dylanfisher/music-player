@@ -266,10 +266,11 @@ extension Director {
         (moment.phrase, moment.barLine) = (timing.downbeat, timing.downbeat || timing.barLine)
         moment.holds =
             timing.burst || timing.beatsSinceBurst < CameraCuts.afterBurstBeats || timing.assembling
-            || cuts.rare.holds
+            || cuts.rare.holds || cuts.arcs.isOn
         moment.letsGo =
             timing.preparation >= CameraCuts.preparing || direction.compression > 0
             || macro.isActive || field.isActive || cuts.explore.holding
+            || (cuts.arcs.isOn && cuts.subject.frame.kind == .space)
         moment.calm = shown.calm
         moment.bar = CameraCuts.barSeconds(timing)
         let body = direction.body
