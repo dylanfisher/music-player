@@ -165,9 +165,11 @@ extension CameraCuts {
         if drums.snare > 0, drums.snareConfidence >= DrumReading.heard {
             micro.hear(.init(strength: Self.hardness(drums.snare), late: drums.snareLateSeconds))
         }
-        // Each is told once judged (`DrumReading.tom`).
-        let other = max(drums.tom, drums.clap)
-        if other > 0 { micro.hear(.init(strength: Self.hardness(other), late: 0.1)) }
+        // Each is told once judged, or as it sounds where the map holds it (`HitsOnTime`).
+        let (other, late) =
+            drums.tom >= drums.clap
+            ? (drums.tom, drums.tomLateSeconds) : (drums.clap, drums.clapLateSeconds)
+        if other > 0 { micro.hear(.init(strength: Self.hardness(other), late: late)) }
         if FlockEvents.isOnset(features.onsets.y, after: micro.onset) {
             micro.hear(.init(strength: 0.4, late: 0, isDrum: false))
         }

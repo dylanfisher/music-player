@@ -69,6 +69,37 @@ import simd
         #expect(courses.count == 3)
     }
 
+    /// A tom or a clap heats the run by when it struck, told late or answered as it sounds.
+    @Test func aTomCountsFromWhenItStruck() {
+        func rise(late: Int, clap: Bool) -> Float {
+            var cuts = CameraCuts(seed: 3)
+            var rise: Float = 0
+            // A kick at frame 12, and a tom struck 18 frames after it.
+            for frame in 1...60 {
+                var features = LiveFeatures(bands: .zero, level: 0.5, onsets: .zero, isTapped: true)
+                if frame == 12 { (features.drums.kick, features.drums.kickConfidence) = (0.8, 1) }
+                if frame == 30 + late {
+                    let seconds = Float(late) / 120
+                    if clap {
+                        (features.drums.clap, features.drums.clapLateSeconds) = (0.8, seconds)
+                    } else {
+                        (features.drums.tom, features.drums.tomLateSeconds) = (0.8, seconds)
+                    }
+                }
+                cuts.hear(features, riff: .none)
+                let cooled = cuts.micro.run * exp(-1 / (120 * MicroCuts.coolBeats * 0.5))
+                _ = cuts.micro.step(dt: 1 / 120, beat: 0.5, share: 1, onBar: false)
+                if frame == 30 + late { rise = cuts.micro.run - cooled }
+            }
+            return rise
+        }
+        for clap in [false, true] {
+            let now = rise(late: 0, clap: clap)
+            #expect(now > 0.1)
+            for late in [12, 24] { #expect(abs(rise(late: late, clap: clap) - now) < 1e-3) }
+        }
+    }
+
     /// The rig shows a shift whole in its frame, and says no cut, at which trails would start over.
     @Test func aShiftShowsAtOnceWithNoCut() {
         var rig = CameraRig()
