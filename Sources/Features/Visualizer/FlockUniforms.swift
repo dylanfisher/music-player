@@ -329,7 +329,7 @@ struct FlockUniforms {
     /// panel's Voice figure, 0 for none.
     var voice = SIMD4<Float>.zero
     /// x the figure's ball radius, swollen by the syllables; y its shimmer, the share its
-    /// places breathe by; z and w unused.
+    /// places breathe by; z unused; w how far a voice's part leads.
     var voiceShape = SIMD4<Float>.zero
     /// The stereo sides (ADR 0322, `FlockStereoShaders`): xyz the camera's right, w the push
     /// at a pan of 1 under the panel's Stereo pulls the sides; all 0 for none.
@@ -511,4 +511,6 @@ struct FlockUniforms {
     /// far it bows and how far the words have run up it; then its lean, their stir and its amount.
     /// All 0 for none.
     var spoken = (SIMD4<Float>.zero, SIMD4<Float>.zero)
+    /// The middle of a voice's part and half its reach, which the light stays with (ADR 0599).
+    var voiceLit = (SIMD4<Float>.zero, SIMD4<Float>.zero)
 }

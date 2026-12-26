@@ -65,7 +65,8 @@ import simd
             return (u, try #require(renderer.direction))
         }
         let (u, direction) = try play(figure: 0.5)
-        #expect(direction.voice.w > 0.5, "\(direction.voice)")
+        // The rest of its share is the part that reaches out (ADR 0599).
+        #expect(direction.voice.w > 0.25, "\(direction.voice)")
         #expect(u.voice.w == direction.voice.w * 0.5)
         let point = SIMD3(direction.voice.x, direction.voice.y, direction.voice.z)
         #expect(SIMD3(u.voice.x, u.voice.y, u.voice.z) == point * FlockRenderer.sphereRadius)

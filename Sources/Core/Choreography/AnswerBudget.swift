@@ -250,7 +250,8 @@ extension Director {
             courses: section.flatMap { plan?.courseLeads?[$0] },
             entered: base.float(.entranceAnswer) * entranceAnswer.kit.full,
             present: base.float(.drumPresence) * heardKick.presence.heard,
-            line: leadPart.leading)
+            line: leadPart.leading
+                * (1 - (1 - LeadPart.voiceBudget) * min(voiceLeads, 1)))
         let hits = heardSnare.verbs.hits
         answerBudget.apply(to: &direction, tomClapped: hits.tom > 0 || hits.clap > 0)
         direction.budget = answerBudget.restraint

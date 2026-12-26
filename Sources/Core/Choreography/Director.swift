@@ -55,7 +55,7 @@ package struct Director {
     /// The riff, the drums' pattern and the surge, counted on the beat clock (99v-c).
     var trackers = BeatTrackers()
     /// The melody's key at the riff's last change, which the riff leads with.
-    var riffSteps = RiffSteps(), spoken = SpokenWord()
+    var riffSteps = RiffSteps(), spoken = SpokenWord(), sung = SungPhrase()
     /// The kick the drums tracker hears, which the wave and the low pulse follow (ADR 0286).
     var heardKick = HeardKick()
     var heardSnare = HeardSnare(), edgePatches = EdgePatches(), rifts = RiftPunches()
@@ -158,7 +158,7 @@ package struct Director {
     var stereo = StereoVisuals(), bassWeight = BassWeight(), bassNotes = BassNotes()
     var speedTrails = SpeedTrails(), freezing = SpreadingFreeze()
     var catching = CatchRelease(), resting = QuietRest(), lineStrands = LineStrands()
-    var loud = LoudLead(), runUp = DropRunUp(), leadPart = LeadPart()
+    var loud = LoudLead(), runUp = DropRunUp(), leadPart = LeadPart(), voiceLeads: Float = 0
     var voice = VoiceFigure(), gritAnswer = GritAnswer(), nearBreath = NearBreath()
     private var loosen = Eased(0), loosenFor: Float = 0
     package var detonation = Detonation(), impacts = Impacts(), sinceComet = Float.infinity,

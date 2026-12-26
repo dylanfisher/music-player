@@ -517,7 +517,9 @@ extension FlockRenderer {
         uniforms.melodyPath = SIMD4(
             path.x * Self.sphereRadius, path.y * Self.sphereRadius, path.z * Self.sphereRadius,
             path.w * (direction?.acidPath == true ? 1 : base.float(.melodyPath)))
-        Self.encodeVoice(&uniforms, direction, lever: base.float(.voiceFigure))
+        Self.encodeVoice(
+            &uniforms, direction, lever: base.float(.voiceFigure),
+            lit: leadPartView.middle.map { ($0, leadPartView.half) })
         SpokenBodyShaders.encode(&uniforms, direction?.spoken)
         Self.encodeStrands(&uniforms, direction)
         encodeWorldLane(&uniforms)

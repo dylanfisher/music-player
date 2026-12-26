@@ -444,11 +444,10 @@ extension Tune {
                 + "dense parts as a lit front that stops at a gap, then rests before it can "
                 + "pass again. 0 draws none."
         case .voiceFigure:
-            "How hard a share of the particles gathers in a loose cloud of its own while a "
-                + "voice sings, by the track's map where it has a voice layer, else by the "
-                + "live analysis: higher as the voice's pitch rises, swelling "
-                + "with its syllables, shimmering with its vibrato, and dispersing in the gaps "
-                + "between phrases. Needs the director. 0 gathers none, as before."
+            "How far a voice that sings shows: strands reach out of the body and bend with its "
+                + "pitch, the rest of the flock dims round them, and a loose "
+                + "cloud swells with the syllables. The song map says where someone sings, else "
+                + "the live analysis. 0 shows none."
         case .melodyPath:
             "How hard a few percent of the particles gather in a loose cloud round the note "
                 + "of the part that leads where the form sits (the piano, the synth's motif or "

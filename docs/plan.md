@@ -3218,6 +3218,8 @@ particles). They go ahead of what is next, in this order:
    where the map says someone sings, trust it; a voice that reaches out of the body as the lead line
    does; a breath in the gap before a line; the rest of the flock making room. Then syllables as soft
    puffs that leave a trail. Left for later: consonants and vowels, stacked harmonies, a separated vocal.
+   The signal, the reach and the room built 2026-12-25 (ADR 0599), unjudged. A breath was tried and
+   left out, since the strips didn't show it; it and the syllables are left.
 3. **Lab Rat XL "Lab Rat 3", 1:34.4** (sheets). "really exciting movement and pulsing of the main shape,
    it works well here. i could imagine the background particles also interacting with the beat in some
    more subtle way, like through color, or subtle shift in direction, etc. come up with some more unique

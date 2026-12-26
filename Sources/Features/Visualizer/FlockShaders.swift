@@ -126,7 +126,7 @@ enum FlockShaders {
             float4 flash, flashOrigin;
             float4 outline, outlineShape, outlineLobes, swimJoin, densityDrag, strands[8];
             float4 edgePatch, edgePatchWays[4], minglePatch[2], strandWalk[5], swimMusic, riftPunch, rifts[16], wide[5], world;
-            float4 scheme[10], spoken[2];
+            float4 scheme[10], spoken[2], voiceLit[2];
         };
 
         struct Orb {
@@ -904,7 +904,7 @@ enum FlockShaders {
                 * (1.0 + u.hits.z * struck + glow);
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
             if (steerRare && u.population.x > 0.0) light *= ownLight(stored.w, glow, u);
-            lights[id] = half4(half3(steerSides ? spokenLight(stereoTone(light, place.y, u), p, u) : light),
+            lights[id] = half4(half3(steerSides ? voiceLight(spokenLight(stereoTone(light, place.y, u), p, u), p, u) : light),
                                half(struck));
         }
         """ + accents + denseLight + drawing + ParticleSort.source + ReleaseShell.withAfterSteer

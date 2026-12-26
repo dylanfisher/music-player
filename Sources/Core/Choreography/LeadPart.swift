@@ -118,6 +118,16 @@ package struct LeadPart: Equatable, Sendable {
     static let fieldShare: Float = 0.5
     /// How far a line must lead to be the one answer the budget keeps whole.
     static let leastLead: Float = 0.25
+    /// How far the voice's cloud (`VoiceFigure`) gives way to a voice's part, how much of a voice's
+    /// lead the budget holds the others back by, the drums' hits among them, and the key a voice
+    /// starts from before its pitch is heard.
+    static let cloudGiven: Float = 0.7
+    static let voiceBudget: Float = 0.4
+    /// How much narrower and longer a voice's part is than a line's, so that it stands out.
+    static let sungNarrow: Float = 0.3
+    static let sungLonger: Float = 0.25
+    static let sungSeconds: Float = 0.3
+    static let middleKey: Float = 60
     /// The seconds a draw lasts, about: the longer since the last, the likelier a rest draws again.
     static let drawSeconds: Float = 20
     static let salt: UInt32 = 0x0557_1EAD
@@ -146,6 +156,10 @@ package struct LeadPart: Equatable, Sendable {
         var calm: Float
         /// How soft the music is, 0 to 1, where the limb follows a run of notes more slowly.
         var soft: Float = 0
+        /// How far a voice has the part, 0 to 1, which makes it one strong, narrow reach.
+        var sung: Float = 0
+        /// Whether it has it now.
+        var sings = false
         var seed: UInt32
     }
 
@@ -154,7 +168,7 @@ package struct LeadPart: Equatable, Sendable {
     private(set) var leading: Float = 0
     /// The pitch taken, eased, where it was lately and over the phrase; nil before a line's first.
     private var key: Float?
-    private var heard: Float?
+    private(set) var heard: Float?
     private var lately: Float = 0
     private var middle: Float = 0
     private var jumped: Float = 0
@@ -168,6 +182,7 @@ package struct LeadPart: Equatable, Sendable {
     private var strength: Float = 0
     private var calling: Float = 0
     private var fullLength: Float = 0
+    private var fullWidth: Float = 0
 
     /// The number, 0 to 1, that says whether the `count`th phrase draws again.
     private func roll(_ seed: UInt32, _ count: UInt32) -> Float {
@@ -187,7 +202,7 @@ package struct LeadPart: Equatable, Sendable {
         frame.way = simd_normalize(way)
         frame.root = drawn(Self.outs) * SIMD3(side * cos(tilt), sin(tilt), 0)
         fullLength = drawn(Self.lengths)
-        frame.width = drawn(Self.widths)
+        fullWidth = drawn(Self.widths)
         frame.share = drawn(Self.shares)
         strength = drawn(Self.strengths)
         frame.strands = Int(drawn(Self.strands))
@@ -221,7 +236,12 @@ package struct LeadPart: Equatable, Sendable {
             self = LeadPart()
             return
         }
-        leading += (lever * moment.lead - leading) * SongCues.share(dt, Self.leadSeconds)
+        // The map knows a voice's first word; a line is only sure once it has led for a while.
+        let lead = lever * moment.lead
+        leading +=
+            (lead - leading)
+            * SongCues.share(
+                dt, moment.sings && lead > leading ? Self.sungSeconds : Self.leadSeconds)
         if leading < 1e-3, moment.lead == 0 { leading = 0 }
         sinceDraw += dt
         // A new track's draws are its own, whatever played before.
@@ -234,7 +254,9 @@ package struct LeadPart: Equatable, Sendable {
             if roll(moment.seed, rests) > exp(-sinceDraw / Self.drawSeconds) { draw(moment.seed) }
         }
         wasSounding = sounding
+        frame.width = fullWidth * (1 - Self.sungNarrow * moment.sung)
         frame.before = max(frame.hold, frame.holds.max(), frame.homes.max())
+        let strength = self.strength + (1 - self.strength) * moment.sung
         let aim = sounding ? leading * strength * moment.open : 0
         let rise =
             Self.riseSeconds.lowerBound
@@ -278,7 +300,8 @@ package struct LeadPart: Equatable, Sendable {
         }
         let drawnOut = Self.short + (1 - Self.short) * (1 - exp(-held / Self.holdSeconds))
         frame.length +=
-            (fullLength * drawnOut - frame.length) * SongCues.share(dt, Self.stretchSeconds)
+            (fullLength * (1 + Self.sungLonger * moment.sung) * drawnOut - frame.length)
+            * SongCues.share(dt, Self.stretchSeconds)
     }
 }
 
@@ -300,20 +323,46 @@ extension Director {
         func key(_ share: Float) -> Float {
             keys.lowerBound + (keys.upperBound - keys.lowerBound) * share
         }
+        let line =
+            isIdle
+            ? 0
+            : course * (1 - voiced) * (1 - LeadPart.calmCut * shown.calm)
+                * (1 - LeadPart.drumsCut * (1 - course) * answerBudget.drumsLead)
+        // A voice takes the part from the line, so that the two are never out for one tune.
+        let out = self.voice.isOn ? min(base.float(.voiceFigure), 1) : voiced
+        let voice = isIdle ? 0 : out * sung.strength * spoken.left
+        let lever = min(base.float(.leadLine), 1)
+        let sings = voice > lever * line
+        voiceLeads +=
+            ((sings ? voice : 0) - voiceLeads)
+            * SongCues.share(dt, sings ? LeadPart.sungSeconds : LeadPart.leadSeconds)
+        if !sings, voiceLeads < 1e-3 { voiceLeads = 0 }
         leadPart.step(
             LeadPart.Moment(
-                lead: isIdle
-                    ? 0
-                    : course * (1 - voiced) * (1 - LeadPart.calmCut * shown.calm)
-                        * (1 - LeadPart.drumsCut * (1 - course) * answerBudget.drumsLead),
+                lead: sings ? voice : line,
                 keys: range.map { key($0.low)...key($0.high) },
-                melody: features.isTapped ? features.melody : .none,
+                melody: !features.isTapped ? .none : sings ? sungMelody(features) : features.melody,
                 open: holds ? 0 : 1 - min(max(held, 0), 1),
                 calm: shown.calm,
                 soft: 1 - TrackCharacter.smooth(shown.hardness, BassNotes.driven),
+                sung: min(voiceLeads, 1), sings: sings,
                 seed: trackSeed),
-            lever: min(base.float(.leadLine), 1), dt: dt)
+            lever: sings || voiceLeads > 0 ? 1 : lever, dt: dt)
         direction.leadPart = leadPart.frame
+        // The voice's own cloud goes into the part that reaches out, and the rest dims round it.
+        direction.voiceLead = min(voiceLeads, leadPart.leading) * leadPart.frame.hold
+        direction.voice.w *= 1 - LeadPart.cloudGiven * min(voiceLeads, leadPart.leading)
         direction.melodyPath.w *= 1 - leadPart.leading
+    }
+
+    /// The voice's tune: the melody heard, or where that is unsure the pitch in the voice's band, or
+    /// the last with neither, while a line sounds; none in the rests between.
+    private func sungMelody(_ features: LiveFeatures) -> MelodyReading {
+        guard sung.isSinging else { return .none }
+        if features.melody.confidence >= LeadPart.sounds { return features.melody }
+        let hertz = features.vocal.open.pitchHz
+        let key =
+            hertz > 0 ? PitchMap.key(ofFrequency: hertz) : leadPart.heard ?? LeadPart.middleKey
+        return MelodyReading(key: key, confidence: LeadPart.sounds)
     }
 }

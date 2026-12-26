@@ -79,11 +79,18 @@ package struct VoiceFigure: Equatable, Sendable {
         weight +=
             (goal - weight) * SongCues.share(dt, goal > weight ? Self.inSeconds : Self.outSeconds)
         if goal == 0, weight < Self.gone { weight = 0 }
-        if heard, vocal.pitchHz > 0 {
-            let side = PitchMap.side(of: PitchMap.key(ofFrequency: vocal.pitchHz))
+        // Where the map says someone sings, the band's own cues are the voice's (ADR 0599).
+        let open = layer == true ? vocal.open : nil
+        let pitchHz = open.map { $0.pitchHz > 0 ? $0.pitchHz : vocal.pitchHz } ?? vocal.pitchHz
+        if heard, pitchHz > 0 {
+            let side = PitchMap.side(of: PitchMap.key(ofFrequency: pitchHz))
             height += (Self.rise * side - height) * SongCues.share(dt, Self.pitchSeconds)
         }
-        let cues = heard ? SIMD2(vocal.syllable, vocal.vibrato) : .zero
+        let cues =
+            heard
+            ? SIMD2(
+                max(vocal.syllable, open?.syllable ?? 0), max(vocal.vibrato, open?.vibrato ?? 0))
+            : .zero
         let eased =
             SIMD2(swell, shimmer) + (cues - SIMD2(swell, shimmer))
             * SongCues.share(dt, Self.cueSeconds)
@@ -121,6 +128,9 @@ extension Director {
         voice.step(
             features.vocal, heard: features.isTapped, named: named, present: present, layer: layer,
             fade: fade, dt: dt)
+        sung.step(
+            position == nil ? nil : plan?.map.layers?.voice, at: position, isOn: voice.isOn,
+            band: features.isTapped ? features.vocal.open.band : 0, dt: dt)
         direction.voice = voice.target(seconds: trackSeconds)
         direction.voiceShape = SIMD2(voice.swell, voice.shimmer)
     }

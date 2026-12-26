@@ -84,8 +84,8 @@ import Testing
             return frames.last!.direction.voice.w
         }
         #expect(try weight(["music": 0.9]) == 0)
-        #expect(try weight(["singing": 0.8, "music": 0.9]) > 0.5)
-        #expect(try weight(nil) > 0.5)
+        #expect(try weight(["singing": 0.8, "music": 0.9]) > 0.25)
+        #expect(try weight(nil) > 0.25)
         var figure = VoiceFigure()
         for _ in 0..<120 {
             figure.step(Self.sung(0.9), heard: true, named: 0.1, fade: 1, dt: Self.dt)

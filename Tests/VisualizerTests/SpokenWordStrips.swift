@@ -11,7 +11,8 @@ import Testing
 /// '^VisualizerTests\.SpokenWordStrips/'`, the director on, its own camera. `_MAP=<a song map's
 /// plist>` plays a stand-in for that track's sound made from its map's level. `_FROM` is the second
 /// it starts at, `_AT=<start>:<seconds>` the seconds drawn after it, `_EVERY` those between stills,
-/// `_LEVERS` sets Spoken Word, `_SEEDS` the seeds. Measures only.
+/// `_LEVERS` sets Spoken Word, or the setting `_TUNE` names, `_SEEDS` the seeds. With `_SUNG=1` a
+/// made-up tune is sung in the lines of the map's voice (ADR 0599). Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_SPOKEN"] != nil),
     .serialized, .largeStack)
@@ -34,6 +35,28 @@ struct SpokenWordStrips {
             bands: SIMD16(repeating: 0.8 * said), level: said,
             onsets: SIMD3(2 * rise, 3 * rise, 2 * rise), isTapped: true)
         for band in Orbs.lowBands { features.bands[band] = frame.low }
+        if value("SUNG") != nil {
+            features.vocal.open.band = 0.1 * frame.level
+            if map.layers?.voice?.isPresent(at: seconds) == true {
+                // A note of 0.4 to 1.6 s, bent into and with a vibrato as it is held.
+                let notes: [(key: Float, seconds: Double)] = [
+                    (57, 0.5), (60, 0.4), (62, 1.6), (60, 0.5), (57, 0.8), (64, 1.2), (62, 0.4),
+                    (55, 1.4),
+                ]
+                var at = seconds.truncatingRemainder(
+                    dividingBy: notes.reduce(0) { $0 + $1.seconds })
+                var index = 0
+                while at >= notes[index].seconds {
+                    at -= notes[index].seconds
+                    index += 1
+                }
+                let bent = notes[index].key - 1.5 * Float(exp(-at / 0.08))
+                let key = bent + 0.4 * Float(min(at, 1) * sin(2 * .pi * 5.5 * at))
+                features.melody = MelodyReading(key: key, confidence: 0.8)
+                features.vocal.open.syllable = Float(exp(-at / 0.15))
+                features.vocal.open.vibrato = Float(min(at, 1))
+            }
+        }
         return features
     }
 
@@ -44,7 +67,7 @@ struct SpokenWordStrips {
         let path = URL(fileURLWithPath: try #require(Self.value("MAP")))
         let map = try PropertyListDecoder().decode(SongMap.self, from: Data(contentsOf: path))
         var tuning = TuningValues()
-        tuning[.spokenWord] = lever
+        tuning[try #require(Tune(rawValue: Self.value("TUNE") ?? "spokenWord"))] = lever
         let render = try CorpusRender(
             particles: 1_000_000,
             track: VisualizedTrack(title: "Strip", artist: "Test", genre: nil),
@@ -68,9 +91,9 @@ struct SpokenWordStrips {
                 let image = try StillImage.image(
                     try render.pixels(), width: Self.width, height: Self.height)
                 let label = String(
-                    format: "%.1f s %@ talk %.2f level %.2f phrase %.2f pause %.2f", seconds,
-                    director.looks.look.formation.rawValue, spoken.share,
-                    map.frame(at: seconds).level, spoken.phrase, spoken.pause)
+                    format: "%.1f s %@ talk %.2f phrase %.2f pause %.2f voice %.2f",
+                    seconds, director.looks.look.formation.rawValue, spoken.share, spoken.phrase,
+                    spoken.pause, director.leadPart.frame.hold)
                 stills.append((image, label))
             })
         for line in result.log { print("spoken \(lever) \(Int(seed)): \(line)") }

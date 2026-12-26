@@ -48,7 +48,7 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .dropActParticles:
             [.dropActs, .momentum, .swellStir, .wobbleRock, .shapeMemory, .loudLead]
         case .bassParticles: [.bassNotes]
-        case .leadParticles: [.leadLine]
+        case .leadParticles: [.leadLine, .voiceFigure]
         case .slamParticles: [.slam]
         case .collideParticles: [.collision]
         case .snapParticles: [.snap]

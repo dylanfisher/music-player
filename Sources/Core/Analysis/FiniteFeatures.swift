@@ -57,7 +57,10 @@ extension PanMotion {
 }
 
 extension VocalFeatures {
-    fileprivate var zeroed: Float { (SIMD4(confidence, pitchHz, syllable, vibrato) * 0).sum() }
+    fileprivate var zeroed: Float {
+        (SIMD4(confidence, pitchHz, syllable, vibrato) * 0).sum()
+            + (SIMD4(open.band, open.syllable, open.vibrato, open.pitchHz) * 0).sum()
+    }
 }
 
 extension AccentFeatures {

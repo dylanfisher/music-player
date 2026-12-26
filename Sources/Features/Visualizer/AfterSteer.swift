@@ -412,7 +412,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterDetonation) at = detonationStep(at, identity, u, chain);
             if (afterDropAct) at = dropActStep(at, moving.w, identity, u, act);
             if (afterBass) at = bassStep(at, moving.w, identity, swimmer, u, lumps);
-            if (afterLead && !swimmer) at = leadStep(at, identity, u, lead);
+            if (afterLead && (!swimmer || u.voiceShape.w > 0.0)) at = leadStep(at, identity, u, lead);
             if (afterSlam) at = slamStep(at, identity, u, slam);
             if (afterCollision) at = collisionStep(at, identity, u, collision);
             if (afterSnap) at = snapStep(at, identity, u, snap);

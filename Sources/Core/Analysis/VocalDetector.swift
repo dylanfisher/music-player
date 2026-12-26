@@ -11,6 +11,20 @@ package struct VocalFeatures: Sendable, Equatable {
     package var syllable: Float
     /// Strength of 5–7 Hz pitch vibrato, from 0 to 1.
     package var vibrato: Float
+    /// The voice's band as heard, whoever sounds in it: for where the map says someone sings, which
+    /// `confidence` seldom hears on a mix.
+    package var open = Open()
+
+    package struct Open: Sendable, Equatable {
+        /// The band's level, as a share of full scale's.
+        package var band: Float = 0
+        /// `syllable`, `vibrato` and `pitchHz`, none of them less for a doubtful voice.
+        package var syllable: Float = 0
+        package var vibrato: Float = 0
+        package var pitchHz: Float = 0
+
+        package init() {}
+    }
 
     static let zero = VocalFeatures(confidence: 0, pitchHz: 0, syllable: 0, vibrato: 0)
 }
@@ -257,9 +271,18 @@ final class VocalDetector {
 
         // Soft syllable swell pulse synced to rising vocal-band energy while a voice is detected.
         let swell = max(0, (fastEnv - slowEnv) / max(slowEnv, 1e-4))
-        let targetSyllable = min(1, swell * 2.2) * features.confidence
+        let openSyllable = min(1, swell * 2.2)
+        let targetSyllable = openSyllable * features.confidence
         let sylCoeff = targetSyllable > features.syllable ? syllableAttack : syllableRelease
         features.syllable = targetSyllable + (features.syllable - targetSyllable) * sylCoeff
+
+        func follow(_ value: inout Float, _ target: Float, _ up: Float, _ down: Float) {
+            value = target + (value - target) * (target > value ? up : down)
+        }
+        features.open.band = fastEnv
+        follow(&features.open.syllable, openSyllable, syllableAttack, syllableRelease)
+        follow(&features.open.vibrato, rawVibrato * tonalityScore, vibratoAttack, vibratoRelease)
+        features.open.pitchHz = tonalityScore > 0.35 ? Float(harmonic.pitchHz) : 0
 
         if base > 0.25 && harmonic.pitchHz > 0 && (modulation > 0.15 || features.confidence >= 0.10)
         {
