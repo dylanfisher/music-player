@@ -118,16 +118,25 @@ import Testing
         return one
     }
 
-    /// Each chain by hand starts at once with a draw of its own, on the drum heard last, and one
-    /// the drums set off cools sooner once they stop.
+    /// Each chain by hand starts at once with a draw of its own, on the loudest drum of the last beat
+    /// or so and not a softer one since, and runs on while loud drums go on, though not for good,
+    /// and longer than on soft ones.
     @Test func aChainFollowsTheDrums() {
         var chain = Detonation()
         #expect(Set((0..<20).map { _ in Self.byHand(&chain).seed }).count >= 19)
-        let steady = Self.byHand(&chain, drums: (0..<30).map { 0.25 * Double($0) })
+        let all = (0..<56).map { 0.25 * Double($0) }
+        let steady = Self.byHand(&chain, drums: all)
+        var quiet = Detonation()
+        let soft = Self.byHand(&quiet, drums: all, size: 0.2)
         let stopped = Self.byHand(&chain, drums: [0.1])
-        #expect(steady.seconds > stopped.seconds + 0.3 && stopped.seconds > 0.6)
-        let quiet = Self.byHand(&chain, drums: [0.1], size: 0.3)
-        #expect(quiet.hit > 0 && quiet.hit < stopped.hit / 2)
+        #expect(steady.seconds < 10 && steady.seconds > soft.seconds + 1)
+        #expect(soft.seconds > stopped.seconds && stopped.seconds > 0.4)
+        #expect(soft.hit > 0 && soft.hit < 0.6 * stopped.hit)
+        chain.step(hit: 0.9, seed: 3, beat: 0.5, lever: 1, dt: 1 / 60)
+        chain.step(hit: 0.3, seed: 3, beat: 0.5, lever: 1, dt: 1 / 60)
+        chain.fire()
+        chain.step(hit: 0, seed: 3, beat: 0.5, lever: 1, dt: 1 / 60)
+        #expect(chain.frame.starts && chain.frame.hit == stopped.hit)
     }
 
     /// A quiet drum blows softer than a loud one the tracker is as sure of, and the chains of a

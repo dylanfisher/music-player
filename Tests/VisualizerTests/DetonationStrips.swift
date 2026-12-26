@@ -13,7 +13,8 @@ import simd
 /// ./scripts/test --filter '^VisualizerTests\.DetonationStrips/'`. A chain fired as key E does in
 /// each of `runs`: generated hard music with no drums heard, in four states of the flock, and
 /// written drums over song maps from the folder `VISUALIZER_DETONATION_MAPS`. Prints each blast's
-/// second, size, radius and place, and the light through it, and draws `<run>.png`, a sheet of
+/// second, size, radius and place, the light and the flock's mean speed through it and the share
+/// of it thrown past the body's outline, and draws `<run>.png`, a sheet of
 /// frames from a medium camera. `VISUALIZER_DETONATION_EVERY` spaces the frames, `_LEVER` sets
 /// Chain Detonation and `_RUNS` picks runs. Measures only.
 @Suite(
@@ -122,6 +123,8 @@ struct DetonationStrips {
         var stills: [(CGImage, String)] = []
         var lights: [(Double, Float)] = []
         var speeds: [(Double, Float)] = []
+        var thrown: [(Double, Float)] = []
+        var outline: [Float] = []
         for frame in 0..<(fires + 300) {
             let seconds = begins + Double(frame) / Self.fps
             let since = Double(frame - fires) / Self.fps
@@ -151,7 +154,12 @@ struct DetonationStrips {
                         ))
                 }
             }
-            if (frame - fires) % 12 == 0 {
+            if frame >= fires - 1, (frame - fires) % 6 == 0 || frame == fires - 1 {
+                let at = try made.readPositions()
+                if frame == fires - 1 { outline = Self.outline(at) }
+                if frame >= fires { thrown.append((since, Self.past(outline, at))) }
+            }
+            if (frame - fires) % 6 == 0 {
                 let all = try made.readVelocities()
                 let sum = all.reduce(Float(0)) { $0 + simd_length(SIMD3($1.x, $1.y, $1.z)) }
                 speeds.append((since, sum / Float(all.count)))
@@ -168,8 +176,37 @@ struct DetonationStrips {
                         blast.radius, blast.place.x, blast.place.y, blast.place.z))
         }
         print("light,\(run.name),\(shown(lights))")
+        print("thrown,\(run.name),\(shown(thrown))")
         print("speed,\(run.name),\(shown(speeds))")
         try Self.write(stills, to: out.appendingPathComponent("\(run.name).png"))
+    }
+
+    /// Which way of 96 `place` lies from the middle.
+    private static func way(_ place: SIMD3<Float>, _ out: Float) -> Int {
+        let up = min(max(Int((place.y / max(out, 1e-6) + 1) * 4), 0), 7)
+        return up * 12 + min(Int((atan2(place.z, place.x) / Float.pi + 1) * 6), 11)
+    }
+
+    /// How far out nineteen in twenty of the particles are, each way of the middle.
+    static func outline(_ at: [SIMD4<Float>]) -> [Float] {
+        var ways = [[Float]](repeating: [], count: 96)
+        for index in stride(from: 0, to: at.count, by: 4) {
+            let place = SIMD3(at[index].x, at[index].y, at[index].z)
+            let out = simd_length(place)
+            ways[way(place, out)].append(out)
+        }
+        return ways.map { $0.isEmpty ? 0 : $0.sorted()[$0.count * 19 / 20] }
+    }
+
+    /// The share of the particles over a tenth of the space's unit past `outline`.
+    static func past(_ outline: [Float], _ at: [SIMD4<Float>]) -> Float {
+        var past = 0
+        for index in stride(from: 0, to: at.count, by: 4) {
+            let place = SIMD3(at[index].x, at[index].y, at[index].z)
+            let out = simd_length(place)
+            if out > outline[way(place, out)] + 0.1 { past += 1 }
+        }
+        return Float(past) / Float((at.count + 3) / 4)
     }
 
     /// The blasts of the last step.

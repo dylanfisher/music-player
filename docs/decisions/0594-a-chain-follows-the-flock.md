@@ -23,17 +23,20 @@ sends a front out through the flock. A kernel scores the cells on it by how dens
 there and how fast the front drives it outward, times the chain's heat. A cell goes off where that
 beats a lot of its place's own. So a thin or still flock ends a chain after one blast, and a dense,
 driven one carries it on. A front may set off one each way, which is how a chain branches, and
-each pocket lit leaves the next less likely.
+each pocket lit leaves the next less likely, until the flock has gathered again.
 
-**The drums time and size it.** A chain blows on the hit that starts it, at once. A pocket a front
+**The drums time and size it.** A chain blows at once on the hit that starts it, or E on the
+loudest drum of the last beat or so. A pocket a front
 lit is drawn in and blows on the next drum, sized by that drum, by the density it stands in and by
 the heat left. With no drum in time its own heat sets it off, sooner the hotter, or it goes out.
 
 **The heat leaves over beats.** It falls over 2 to 6 beats, by how hot the drums had made the
-flock, and faster once they stop. A fill's chain keeps hot to its end, whose drum is the last and is
+flock, and faster once they stop. Loud drums heat it again, each less than the last, so a chain
+follows a drum solo for bars but not for good. A fill's chain keeps hot to its end, whose drum is the last and is
 large only if that drum is.
 
-**A blast vents to where the flock is thin**, and the smaller it is, the softer its front. After
+**A blast vents to where the flock is thin**, and the smaller it is, the softer its front. A large one also throws faster and further out of the
+body: the first form of this let a loud break only dent it. After
 the first blast the other drums' answers give way by 0.14, not 0.4, so the picture goes on.
 
 **All of it runs on the GPU** (`DensePockets`), in the step it is for. The CPU
@@ -50,6 +53,6 @@ gives it the drums, the heat and a seed (`Detonation.Frame`), and doesn't know h
 ## Consequences
 
 - The director counts a chain as running until its heat is gone, though the flock may have ended it
-  sooner. Other impacts wait a few beats too long then.
+  sooner. The wait after it counts from its last drum, up to 1.2 s back.
 - The kernel over the grid runs in each step of a chain, not only as a pocket is looked for.
 - When a chain may start is as in ADR 0540.

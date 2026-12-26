@@ -115,35 +115,40 @@ final class DensePockets {
     static let half: Float = 1.2
     /// How often a place takes, of a hundred, where the flock is as dense and as driven as can be.
     static let takes: Float = 12
-    /// How much less readily each pocket lit in a chain leaves the next to take: the flock it
-    /// spent is not dense and driven again for a while.
+    /// How much less readily each pocket lit in a chain leaves the next to take, and the seconds
+    /// over which the flock gathers again from it.
     static let spends: Float = 0.3
+    static let restSeconds: Float = 1.2
+    /// How much more readily a front takes on a whole hit, and how far round it, in body radii.
+    static let shakes: (more: Float, round: Float) = (3, 0.12)
     /// How fast a front drives the flock, in body radii a second, where it is driven whole.
     static let driven: Float = 0.8
-    /// How far past a blast its front runs, in body radii, for the least and the largest, and the
-    /// seconds most of that takes.
+    /// How far past a blast its front runs, in body radii, for the least and the largest, the
+    /// seconds most of that takes, and how fast it creeps on after, in body radii a second.
     static let runsOn: (least: Float, more: Float) = (0.35, 0.75)
+    static let creeps: Float = 0.3
     static let frontSeconds: Float = 0.3
     /// How readily a front takes a second way, against its first.
     static let branches: Float = 0.4
     /// The seconds from lit to blown with no drum, for a cool pocket and a hot one, the least, and
-    /// how much longer one waits where drums are heard.
+    /// how much longer one waits where drums are heard: under a beat for a hot one, or a steady kick
+    /// would blow one each beat.
     static let fuse: (cool: Float, hot: Float) = (0.6, 0.08)
     static let leastGather: Float = 0.06
-    static let waits: Float = 1.8
+    static let waits: Float = 1.1
     /// The heat and density under which a pocket no drum blew goes out.
     static let goesOut: Float = 0.12
     /// How long a pocket takes to draw in whole, in seconds.
     static let gatherSeconds: Float = 0.2
     /// The pockets' radius in body radii as they gather, and a blast's by its weight.
     static let radii: ClosedRange<Float> = 0.25...0.36
-    static let blastRadii: ClosedRange<Float> = 0.26...0.64
+    static let blastRadii: ClosedRange<Float> = 0.28...0.72
     /// How fast a blast's push falls by its weight, and how long its hollow holds and closes over,
     /// each times up to `longestHold` for the heaviest, in seconds.
     static let blastSeconds: ClosedRange<Float> = 0.1...0.19
     static let hollowSeconds: Float = 0.35
     static let closeSeconds: Float = 0.7
-    static let longestHold: Float = 1.9
+    static let longestHold: Float = 2.1
 
     static func mix(_ range: ClosedRange<Float>, _ by: String) -> String {
         "mix(float(\(range.lowerBound)), float(\(range.upperBound)), \(by))"
@@ -164,7 +169,8 @@ final class DensePockets {
             float4 state;
         };
         struct Chain {
-            // How many of the pockets may push, and how many blew and were lit in this chain.
+            // How many of the pockets may push, how many blew and were lit in this chain, and how much
+            // of the flock they spent.
             float4 head;
             Pocket pockets[\(most)];
         };
@@ -197,7 +203,7 @@ final class DensePockets {
         // How far out a blast's front is, in body radii.
         static float frontAt(float since, float radius, float size) {
             return 0.6 * radius + (\(runsOn.least) + \(runsOn.more) * size)
-                * (1.0 - exp(-since / \(frontSeconds)));
+                * (1.0 - exp(-since / \(frontSeconds))) + \(creeps) * since;
         }
 
         kernel void findPocket(texture2d<float, access::read> atlas [[texture(\(atlasIndex))]],
@@ -242,7 +248,8 @@ final class DensePockets {
                 }
                 return;
             }
-            float half_ = u.grid.z / u.grid.x / reach;
+            // A drum shakes the next loose from a little round the front too.
+            float half_ = u.grid.z / u.grid.x / reach + \(shakes.round) * asked.time.y;
             uint count = uint(chain.head.x);
             float near = -1.0;
             float3 moves = 0.0;
@@ -271,7 +278,7 @@ final class DensePockets {
                 float gain = dense * (0.35 + 0.65 * push);
                 gain *= gain * asked.time.z * edge * (0.6 + 0.4 * eye)
                     * (spent > 0u ? \(branches) : 1.0) * \(takes / 100)
-                    / (1.0 + \(spends) * chain.head.z);
+                    * (1.0 + \(shakes.more) * asked.time.y) / (1.0 + \(spends) * chain.head.w);
                 for (uint other = 0u; other < count; other++) {
                     float4 there = chain.pockets[other].middle;
                     if (there.w < -1.5 || other == index) continue;
@@ -331,6 +338,7 @@ final class DensePockets {
                               device uint *found [[buffer(\(foundIndex))]],
                               constant ChainAsked &asked [[buffer(\(askedIndex))]]) {
             float dt = asked.time.x;
+            chain.head.w *= exp(-dt / \(restSeconds));
             float hit = asked.time.y;
             float heat = asked.time.z;
             float lever = asked.time.w;
@@ -347,7 +355,7 @@ final class DensePockets {
                     made.state.y = 1.0;
                     chain.pockets[0] = made;
                     blowPocket(chain.pockets[0], hit, heat, lever);
-                    chain.head = float4(1.0, 1.0, 1.0, 0.0);
+                    chain.head = float4(1.0, 1.0, 1.0, 1.0);
                 }
             } else {
                 for (uint index = 0u; index < \(most)u; index++) {
@@ -373,7 +381,7 @@ final class DensePockets {
                             pocket.middle.w = -1.2;
                             continue;
                         }
-                        blowPocket(pocket, asked.own.x * (0.6 + 0.4 * charge), heat, lever);
+                        blowPocket(pocket, asked.own.x * (0.65 + 0.35 * charge), heat, lever);
                     } else {
                         continue;
                     }
@@ -402,7 +410,7 @@ final class DensePockets {
                     }
                 }
                 if (!isNew) continue;
-                chain.head.z += 1.0;
+                chain.head.zw += 1.0;
                 chain.pockets[free] = made;
                 from.state.w += float(way % 2u + 1u);
             }
@@ -450,7 +458,7 @@ enum DetonationShaders {
     /// How fast a pocket draws in and its blast throws, at the most common strength, in pocket
     /// radii a second, and how fast a particle takes each, and the hollow's push, a second.
     static let gatherPace: Float = 6.5
-    static let blastPace: Float = 12
+    static let blastPace: Float = 11
     static let hollowPace: Float = 1.6
     static let gatherGrip: Float = 26
     static let blastGrip: Float = 40
@@ -458,6 +466,9 @@ enum DetonationShaders {
     /// The share of the pocket's particles that are shreds, thrown this many times as fast.
     static let shreds: Float = 0.12
     static let shredPace: Float = 2.1
+    /// How much faster the largest blast throws, and how much further out of the body, in body radii.
+    static let harder: Float = 0.6
+    static let further: Float = 0.3
     /// How much further a blast goes to where the flock thins out, and less to where it doesn't.
     static let vents: Float = 0.6
 
@@ -475,8 +486,7 @@ enum DetonationShaders {
             // it throws on the bound, whose edge then shows as an arc.
             float3 off = canvasIn(place, u) - canvasIn(u.thrown.xyz, u);
             float limit = 0.75 + 0.6 * random01(identity * 13u + 5u);
-            float room = 1.0 - smoothstep(limit - 0.2, limit + 0.2,
-                                          length(off) / max(u.reach.x, 1e-3));
+            float outside = length(off) / max(u.reach.x, 1e-3) - limit;
             uint count = uint(chain.head.x);
             for (uint index = 0u; index < count; index++) {
                 float4 middle = chain.pockets[index].middle;
@@ -511,10 +521,11 @@ enum DetonationShaders {
                 }
                 if (force.y > 0.0) {
                     // The smaller, the softer its front.
-                    float inside = 1.0 - smoothstep(0.35 + 0.45 * lean.w, 1.7, reached);
+                    float inside = 1.0 - smoothstep(0.45 + 0.4 * lean.w, 1.7, reached);
+                    float room = 1.0 - smoothstep(-0.2, 0.2, outside - \(further) * lean.w);
                     float3 bent = organicWave3(2.4 * away / radius + phase, 0.0);
                     float3 way = normalize(out + 0.5 * bent + 1e-4);
-                    float pace = \(blastPace) * room * radius * side * (0.25 + 1.3 * own * own)
+                    float pace = \(blastPace) * (1.0 + \(harder) * lean.w) * room * radius * side * (0.25 + 1.3 * own * own)
                         * (turns < \(shreds) ? \(shredPace) : 1.0);
                     float take = force.y * inside * (1.0 - exp(-\(blastGrip) * dt));
                     change += take * max(pace - dot(v + change, way), 0.0) * way;

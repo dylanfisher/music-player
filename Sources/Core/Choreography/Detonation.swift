@@ -3,7 +3,7 @@ import Foundation
 /// A chain of detonations (ADR 0540, 0594; plan entry 4u): dense pockets of the flock go off one
 /// after another, each set off by the last one's front where the flock is dense and driven enough.
 /// This says what the music gives a chain: the hit that starts it, the drums that go on striking,
-/// and its heat, which leaves it over a few beats. How many go off, where, when and how large
+/// and its heat, which leaves it over a few beats unless loud drums keep it up. How many go off, where, when and how large
 /// follows on the GPU from the flock's own density (`DensePockets`), so nothing here knows it.
 ///
 /// A chain starts on the director's word (`DetonationCue`) or by hand (`fire`), and none starts
@@ -13,6 +13,16 @@ package struct Detonation {
     /// under which nothing more is set off.
     static let heatBeats: ClosedRange<Float> = 2...6
     static let leastHeat: Float = 0.25
+    /// The heat a chain starts with on the softest hit, against 1 on a whole one.
+    static let softHeat: Float = 0.55
+    /// What a whole hit heats a running chain, how much less each does as the chain's drums use the
+    /// flock up, and the beats over which that also goes by itself, so steady drums end one too.
+    static let feeds: Float = 0.5
+    static let burns: Float = 0.06
+    static let feedBeats: Float = 8
+    /// How far a hit is raised over how loud it is, most in the middle, so a hard track's drums,
+    /// which the budget and the level leave at about half, blow nearly whole.
+    static let raises: Float = 0.9
     /// The heat a chain with a known end keeps until it.
     static let keptHeat: Float = 0.5
     /// The beats with no hit after which the drums have stopped, and how much faster the heat
@@ -26,7 +36,9 @@ package struct Detonation {
     /// How long after the last blast the flock settles, when no other impact starts, and how long
     /// the largest blast may still push it.
     static let settleSeconds: Float = 4
-    static let pushSeconds: Float = 2.5
+    static let pushSeconds: Float = 2.8
+    /// The most of a chain's cooling that counts as settling, where its last drum was that long ago.
+    static let settledSeconds: Float = 1.2
     /// How hard the first chain of a set is, drawn, and how much harder each next one is, drawn
     /// for the set, up to 1. A set ends `setSeconds` after its last chain, or on a burst.
     static let firstForce: ClosedRange<Float> = 0.7...1
@@ -47,8 +59,9 @@ package struct Detonation {
         package var spreads = false
         /// The drum struck in this step, 0 to 1, by how loud it is and how hard the chain is.
         package var hit: Float = 0
-        /// 1 as a chain starts, down to `leastHeat`.
+        /// Up to 1 as a chain starts, down to `leastHeat`.
         package var heat: Float = 0
+        /// The loudest drum of the last beat or so, as `hit`: what a pocket no drum blows takes.
         package var force: Float = 0
         /// Whether drums are heard, on whose hits the pockets then wait.
         package var hasDrums = false
@@ -74,18 +87,22 @@ package struct Detonation {
     private(set) var isRunning = false
     private var heat: Float = 0
     private var beats: Float = 0
-    /// Since a drum was heard, whether or not a chain runs, since the chain began, and since it
-    /// ended.
+    /// How much a drum still heats the chain, 1 as it starts.
+    private var fuel: Float = 0
+    /// Since a drum was heard, whether or not a chain runs, since the chain began, since its last
+    /// drum once it ended, and since it ended.
     private var sinceDrum = Float.infinity
     private var sinceStart = Float.infinity
     private var sinceLast = Float.infinity
+    private var sinceRun = Float.infinity
     /// Since the chain's known end came, nil before.
     private var sinceEnd: Float?
     /// How hard this chain is, and how much harder the set's next is; 0 before a set's first.
     private(set) var force: Float = 0
     private var rises: Float = 0
-    /// The last drum heard.
-    private var lastHit: Float = 0
+    /// The loudest drum of the last `waitBeats`, and how long ago it was.
+    private var loud: Float = 0
+    private var sinceLoud = Float.infinity
     /// Whether drums set the chain off, which then cools as they stop.
     private var isDrummed = false
     private var asked = false
@@ -120,7 +137,7 @@ package struct Detonation {
         } else {
             force = min(force + rises, 1)
         }
-        (isRunning, heat, beats) = (true, 1, Self.at(spread, Self.heatBeats))
+        (isRunning, fuel, beats) = (true, 1, Self.at(spread, Self.heatBeats))
         (sinceStart, sinceEnd, frame.starts) = (0, nil, true)
         return true
     }
@@ -133,8 +150,13 @@ package struct Detonation {
 
     private mutating func letGo() {
         guard isRunning else { return }
-        (isRunning, sinceLast) = (false, 0)
+        (isRunning, sinceRun) = (false, 0)
+        // Nothing blew after its last drum but what its own heat set off soon after.
+        sinceLast = isDrummed ? min(sinceDrum, Self.settledSeconds) : 0
     }
+
+    /// How hard a drum of `hit`, 0 to 1, blows.
+    static func power(_ hit: Float) -> Float { min(hit * (1 + raises * (1 - hit)), 1) }
 
     /// Steps `dt` at Chain Detonation `lever`: `starts` starts a chain on the drum `hit`, 0 to 1,
     /// that spreads as readily as `spread`; with `hasEnd` it keeps hot until `ends`, whose drum
@@ -151,9 +173,13 @@ package struct Detonation {
         let beat = max(beat, 0.25)
         frame.starts = false
         sinceLast += dt
+        sinceRun += dt
         sinceStart += dt
         sinceDrum = hit > 0 ? 0 : sinceDrum + dt
-        if hit > 0 { lastHit = hit }
+        sinceLoud += dt
+        if hit > 0, hit >= loud || sinceLoud > Self.waitBeats * beat {
+            (loud, sinceLoud) = (hit, 0)
+        }
         let hasDrums = sinceDrum < Self.waitBeats * beat
         var hit = hit
         if starts, begin(seed: seed, spread: spread) { isDrummed = true }
@@ -164,21 +190,29 @@ package struct Detonation {
             isDrummed = hasDrums
         }
         (picked, asked) = (nil, false)
-        if frame.starts, hit <= 0 { hit = hasDrums ? lastHit : Self.handHit }
+        if frame.starts { hit = hasDrums ? loud : Self.handHit }
+        frame.hit = Self.power(hit * force)
+        if frame.starts {
+            heat = Self.softHeat + (1 - Self.softHeat) * frame.hit
+            frame.force = frame.hit
+        } else if hasDrums {
+            frame.force = Self.power(loud * force)
+        }
         if isRunning, !frame.starts {
             let faster = isDrummed && !hasDrums ? Self.cools : 1
             heat *= exp(-dt * faster / (beats * beat))
+            fuel *= exp(-dt / (Self.feedBeats * beat)) * (1 - Self.burns * frame.hit)
+            heat += Self.feeds * frame.hit * frame.hit * fuel * (1 - heat)
             if hasEnd || sinceEnd != nil { heat = max(heat, Self.keptHeat) }
             if ends || sinceEnd != nil { sinceEnd = sinceEnd.map { $0 + dt } ?? 0 }
         }
-        frame.hit = hit * force
-        (frame.heat, frame.force, frame.beat) = (heat, force, beat)
+        (frame.heat, frame.beat) = (heat, beat)
         (frame.hasDrums, frame.strength) = (hasDrums, min(lever, 1))
         (frame.runs, frame.spreads) = (isRunning, isRunning && sinceEnd == nil)
         if heat < Self.leastHeat || sinceEnd.map({ hit > 0 || $0 >= Self.endSeconds }) == true {
             letGo()
         }
-        frame.isAlive = isRunning || sinceLast < Self.pushSeconds
+        frame.isAlive = isRunning || sinceRun < Self.pushSeconds
         follow(beat: beat, dt)
     }
 
