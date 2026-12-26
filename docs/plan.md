@@ -3143,8 +3143,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
     4x's slice 1 goes with 4w's drops. The cursor orb and live keys are skipped for now, and the recorder, the bust, notes and
     stems wait until after landing. When all is done the owner wants performance passes to go on (2026-12-23): "each pass focusing on a new
     set of items, a new opus subagent for each. do this until i tell you otherwise".
-    Added 2026-12-26 by the owner: 26 to 28, the camera's cuts, shoaling and many flocks, before 23. Their
-    order is at the end of 28.
+    Added 2026-12-26 by the owner: 26 to 33, before 23. Their order, and how they meet, is after 33.
 23. **Landing** (item 20): the owner's go, then the full gate once, the phase gate, a minor
     version bump, `main`. The owner pushes.
 24. **Deferred until after the performance passes** (item 21), specs at the end of this
@@ -3182,8 +3181,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     more repetitive the song, the more likely we want to do consistent on the beat cuts, 4/8/16 beats
     etc. we can also play more with multiple quick, and super quick, cuts that jump only slightly. and
     we can play with more relatively quick smooth/eased panning style motions in a spherical shape
-    around a subject, and chaining these together in unique ways"). Not built. With 27 and 28 it was
-    approved the same day; the order of all three is at the end of 28. The numbers here are proposals.
+    around a subject, and chaining these together in unique ways"). Not built. The order is
+    after 33. The numbers here are proposals.
     - **Why the cuts feel random**, read from the code:
       - `CameraCourse.weight` marks a view down by up to 85% when it is near one of the last five. That
         suits a camera that travels, and works against a loop, where going back is what reads as meant.
@@ -3202,18 +3201,19 @@ every landing, then leftovers by how much picture they buy, and the landing last
       a course, not scaled to the track, so two tracks can be compared. Check it on two loop techno
       tracks, a song and a free piece before anything reads it. The similarity's rhythm part has four
       steps a bar, which may be too coarse. It raises `analysisRevision`, so each track is mapped again.
-    - **B. Cut phrases.** The stronger the loop, the likelier the camera commits to one: 2 to 4 views,
-      gone back to in the same order, a cut every 4, 8 or 16 beats by the loop's length and the part's
-      energy, for as long as the loop holds. One thing changes each time round (a size, a side, a
-      mirror), so it doesn't wear out. It ends where the loop does, on a phrase's edge. Inside one the
-      course's mark-down is off. Where the loop is weak there are fewer cuts, not random ones. Very
-      repetitive medium music may have one too. The first few bars set what the viewer expects, so a
-      phrase that can't last about four rounds doesn't start.
-    - **C. Micro-cuts.** Runs of 2 to 6 cuts of about 2 to 7 degrees or a few percent of the distance, on
-      8ths or 16ths, on a fill, a roll or a riff's stabs, and now and then as the last beat of a cut
-      phrase's round. Today's smallest is 9 to 20 degrees (`CameraShot.jumpCutTurn`). They go one way or
-      close in, so a run adds up to something, and may end on a full cut. They keep the trails, as the
-      stutter does: starting them over several times a second would blink the light, which has to stay
+    - **B. Cuts that come back because the music does** (redone the same day for rule 18: it first had a
+      set of 2 to 4 views in a fixed order). A cut's chance and its view are drawn from the bar this one
+      repeats, as far as the loop is strong. So in a strong loop the same beat cuts to the same view each
+      time round, evenly, and the 4, 8 or 16 beats are the loop's own length. In a weak one the draws are
+      free, and rarer. How many views there are, and in what order, is whatever the first rounds drew. The
+      course's mark-down gives way by the loop's strength and becomes a pull back. Each round may draw one of
+      them again, likelier the more often it has come, and the new one stays, so the figure changes
+      slowly and never wears out. It ends when the loop does. Medium music may have it where it loops hard.
+    - **C. Micro-cuts.** A hit in a fill, a roll or a riff's stabs may shift the view by a few degrees or a
+      few percent of the distance, smaller the closer the hits come, so a run is as long as the roll is.
+      Today's smallest is 9 to 20 degrees (`CameraShot.jumpCutTurn`). Each leans the way the last one went,
+      so a run tends to add up to something, and a hard last hit may be a full cut. They keep the trails, as
+      the stutter does: starting them over several times a second would blink the light, which has to stay
       under the three flashes a second the strobe keeps to.
     - **D. Arcs.** Eased moves of 1 to 4 beats along a sphere round the subject (`CameraSubject`), not
       round the flock's middle only. Each starts at the speed the last one left (`ShotMove.minimumJerk`
@@ -3224,7 +3224,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
       over it (round 17). An arc is quick on purpose, so it needs its own ceiling and not
       `Tune.cameraTurnCeiling`, and none on a wide canvas (ADR 0538). In replays a nudge and flip cut twice
       a second for 30 s, noted in 4w as maybe too long. The stay after a run of cuts is liked: keep it
-      after a phrase ends, not inside one.
+      where a loop's cuts end, not among them.
     - **Judge on** the log of cuts laid over the song's bars for 3 to 5 tracks, which needs no GPU: on the
       loop tracks the cuts should be evenly spaced and the views should come back. Then live.
 27. **Shoaling: the flock darts, then breaks into swimmers** (the owner, 2026-12-26: "do some research
@@ -3257,14 +3257,20 @@ every landing, then leftovers by how much picture they buy, and the landing last
       loses some at each step, and can't be alarmed again for a moment. An alarmed particle steers to the
       heading, each by its own share and delay, and some not at all. ADR 0445 measured why it has to be a
       field: a push passed on by the particles alone died out within 0.25 radii.
-    - **B. The music drives it.** A drop that draws it is one strike through the body. A run of heavy
-      kicks is one predator that passes again and again, its way turning by a bounded amount each time
-      (as `Gesture` does), each pass alarming a part of the flock. Tempo and hardness set the alarm's
-      speed, how sharp the turn is and how long the dart lasts. On calm music there is no predator: the
-      body may circle slowly, and small groups stream.
-    - **C. What is left.** Over 2 to 8 bars the torn pieces draw together as small schools, and a share of
-      them become swimmers that keep the heading they had. So on hard music a dart is the way swimmers
-      come in, and their share falls again as the body gathers. With 28 built, a piece may stay a flock.
+      4aa D is the nearest thing tried: waves that kept themselves going on this grid, and couldn't be seen
+      at 3 times today's push. They pushed and lit. This one turns headings and speeds them up, which has to
+      show where that didn't, and it is the first thing to find out, by hand, before the music is wired in.
+    - **B. The music feeds it.** The predator lives in the system and is no cue. Heavy hits give it energy by
+      their weight, and it tires without them. Fed, it goes for the densest part near it, as fast as it has
+      energy for, and turns by a bounded amount as it comes round; among scattered particles it loses its
+      way. So a drop may be one hard strike, a run of heavy kicks pass after pass, and a quiet part nothing,
+      with none of the three written down. Hard, fast music feeds it more, and its speed sets how sharp the
+      turn is and how far the dart goes. On calm music it has nothing to live on; 30 is that side.
+    - **C. What is left.** An alarmed place holds together and lines up less for some bars, and slows as the
+      alarm goes. That is close to the balance ADR 0433 measured to make swimmers by itself (separation, no
+      cohesion, no alignment, a low top speed), so torn, thin pieces may draw into swimmers and small schools
+      with no share handed to them, and the body takes back what it reaches. ADR 0433's took 10 to 20 s to
+      form. If these come too late to belong to the dart, the look's swimmers may lean to alarmed places.
     - **D. A glint on the turn.** A particle catches the light as it turns sharply, by its own turn and not
       by the front's place, so the alarm can be seen crossing. Small, and it keeps the picture's light.
     - **Look out for:** the whole flock going one way at once reads as a sheet (rule 17 and the owner's
@@ -3273,7 +3279,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
       scene in entry 7 and wheeled forever in 4ad's trial, so the pause before a second alarm and the loss
       at each step are not optional. A strike counts as a big impact (`Impacts.rests`, 45 to 120 s); the
       passes on kicks don't, and take a part of the flock only. A sudden push belongs in the strike or in
-      `AfterSteer.sudden` (ADR 0591). It is one more thing a drop may draw, never what every drop does.
+      `AfterSteer.sudden` (ADR 0591). A drop may meet it tired or far off, so not every drop does this.
     - **Judge on** strips of a drop and of eight bars of kicks, on fast drum and bass, hard techno and one
       calm track, at 0 and at 1. The question for A: can the turn be seen crossing the body, and does it
       close again behind? If not after one more try, stop.
@@ -3310,13 +3316,106 @@ every landing, then leftovers by how much picture they buy, and the landing last
       haze. Neat round balls were what was wrong with Populations. No neighbor search (rule 9).
     - **Judge on** strips over 30 s on a medium, a hard and a calm track, at 0 and at 1: how many separate
       bodies there are, whether their sizes differ, and whether any part or join.
-    - **The order of 26 to 28**, before the landing (23): 26 A and B first, since they need no GPU work and
-      mend what the owner already sees; then 27 A and B, 28 A and B, and 27 C, whose pieces 28 can keep;
-      then 26 C and D, 27 D, 28 C and D. The camera's slices can be built beside the GPU ones. 27 and 28
-      change the steer's passes, so start them once the performance branch in `AfterSteer` and the waves has
-      landed. Each slice has a lever, default 1, that at 0 is the old picture to the bit (rule 2), and all
-      of it is leanings, never rules or a list to pick from. A slice gets the one smoke test, the lever at
-      0 and a check of what it is judged on; the loop reading, which has exact answers, gets tests.
+29. **A flock that settles into a loop** (the first of five the owner took on 2026-12-26: "i like each of
+    those idea. i think its worth adding each to the plan where appropriate, but i want to make sure we
+    are always remembering and working around the idea of emergent behavior, and a set of particles that
+    live within a system"; rule 18 holds the rest of it). Not built. In a loop the news is the small change:
+    a hat comes in, a filter opens, one part stops.
+    - **What there is.** `SectionTurns` answers a layer's step or a surprising bar by thresholds. The
+      camera remembers sections; a riff that returns brings nothing back (4x, slice 6).
+    - **A. The sound picks the chance.** Most answers draw something: where a kick comes in, which way, which
+      part of the flock takes it. In a loop those draws come from the bar this one repeats (26 A), so the
+      same sound moves the flock the same way, and a bar that differs draws anew, by as much as it differs.
+      A riff that comes back brings its movement back with no list of riffs kept. The flock it moves is
+      never in the same state, so no two rounds look the same. Start with `HitTravel`'s entry and way.
+      No GPU work.
+    - **B. What is new stands out by itself.** Hits that come the same way each round draw the flock into
+      paths of its own. A new sound pushes across them, in its own size of movement: a hat stirs fine
+      detail, a bass moves mass. The longer the loop has held, the more there is to disturb, so a small
+      change shows more late than early, and nothing has to turn it up.
+    - **Look out for:** a kick never gets weaker because it repeats: the owner wants hits to keep their
+      snap. The slow drifts go on, or a long loop freezes. Traces left in space were tried
+      (`spike/memory-in-space`) and were invisible or a slime trail, so B rests on what the flock does and
+      not on a stored mark. If A alone gives it, there is no B to build.
+    - **Judge on** eight rounds of a loop techno track with one part coming in, on a strip, at 0 and at 1.
+30. **Calm music with a life of its own** (the second). Not built. 26 and 27 give calm music no cuts and no
+    predator, so what they add is mostly for hard tracks.
+    - **What there is:** free forms that grow (ADR 0614), Settle in Quiet (ADR 0548), swimmers.
+    - **A. A turn that takes bars to cross.** 27's field with nothing to flee: where a note swells or a
+      chord changes, a few particles lean another way, and their neighbors take it up slowly, so a change
+      of heading crosses the body in 2 to 8 bars. Two that meet bend each other.
+    - **B. Circling and streaming, by size.** With 28's tempers a large quiet group tends to circle and a
+      small one to stream off, so a body may turn on itself, lose a school, and take it back when they
+      pass near. Held sound feeds the turning and silence lets it die.
+    - **Look out for:** 4ad's trial ended as one steady wheel that never stopped, so the turning must run
+      down and its axis wander. Calm music never gets a dart (rule 6). Some particles may nearly stop,
+      never all.
+    - **Judge on** 60 s strips of three calm tracks: is each doing something at 60 s that it wasn't at 10?
+31. **A voice that belongs to the flock** (the third). Not built. It goes on from round 26's second note,
+    below, whose reach (ADR 0599) and puffs (ADR 0609) the owner hasn't judged. His notes on those come
+    first and may change this.
+    - **A. How it is sung shapes what it touches.** Two readings that run from one end to the other, how
+      open the sound is and how noisy, and no list of vowels and consonants. Particles near the voice's
+      part take a temper from them (28 A): an open held note makes them smooth, aligned and long, and a
+      noisy one loosens and scatters them. They carry it off as they leave, so a phrase goes on through
+      the flock after it is sung.
+    - **B. Voices that part.** Where more than one pitch is sung, each draws the voice's strands to its own
+      place on the one map from pitch to place (rule 14). So the part divides as far as the harmony does
+      and closes on a unison. Try it on unaccompanied singing first: on a mix the pitches may not be
+      heard apart, and then it waits for a separated voice (99v0c2, still deferred).
+    - **C. The gap between lines.** A breath as a pull of its own didn't show (ADR 0599). Instead, as the
+      voice rests, what it held spreads back and leaves room, more the longer it rests, and the next line
+      goes into that room.
+    - **Look out for:** one lead a channel (rule 12). A guitar or a synth in the same band must not sing.
+    - **Judge on** "In the Pines", a sung pop track and an unaccompanied group.
+32. **A drop is a break from what the music was doing** (the fourth). Not built. The owner's notes name
+    drops that were missed ("Stealing Fat" 0:55.8, "Chubrub" 0:49.4, "Glob" 4:50, "Windowlicker" 0:51.7) and
+    one that wasn't one ("IFTODEX C0001" 0:54.6). Each was fixed by a finder with cutoffs of its own: stops,
+    a returning bass, parts coming in together.
+    - **One quantity in place of cutoffs.** Expectation builds while a loop holds (26 A), and while
+      something that belongs to it is held back: the kick, the bass, the level. It leaks away over bars.
+      When the music breaks from the loop, or what was missing comes back, it is spent. How much there
+      was, and how far and how fast the music moved, are the size.
+    - So nothing decides whether a moment is a drop. A small shift is a small number and gets a small
+      answer, as do the louder passages of a solo piano, and a drop's many answers draw by that size as
+      they do now. What isn't spent stays for the next one, so a fake leaves more for the real drop.
+    - **Steps:** compute it from the stored maps with the finders still running, no GPU; lay both beside
+      the moments above and three tracks with no notes; then let it size what the finders find; then take
+      out each finder it makes needless (prune as you go).
+    - **Look out for:** the noted moments are a guide and not a bar, and tuning to five of them is the old
+      way again. Quiet and free music has no loop to break, so its swells (ADR 0560) stay until this does
+      as well. Planned drops are never shrunk by it without a look at what they lose (rule 3).
+33. **The space round the body, lit by what passes through it** (the fifth). Not built. What is outside is
+    mostly near black (ADR 0602), the far masses are faint dust in loud parts (4w), and a visit past the
+    camera is called for by name (`OpenSpace.Visit`).
+    - **A. Light that is carried.** A particle that leaves the body takes the light it had and loses it
+      slowly, and gives some to those it passes. A flash that dies in thin matter now (`FlashTravel`) may
+      cross on a stream where one is. So a far flock glows after something reached it and goes dark when
+      nothing does, and the music lights the space through the flock and not directly.
+    - **B. The camera among them.** With 28 D the camera may stand where the flocks live. Some then pass
+      close because that is where they were going, with real parallax and size, and the called visit can go.
+      This is 4ad B's third slice.
+    - **Look out for:** the body stays the brightest (ADR 0603), and more light must not become fog or a
+      gray wash. Never lit evenly: dark space is part of the picture. A flock near the eye is large and
+      costs fill, so time it at 2M on `mbp2021`.
+    - **Judge on** the far view of "Windowlicker" 1:28 and a calm track's, at 0 and at 1.
+
+**How 26 to 33 meet, and their order** (2026-12-26). None of them calls another. They meet in what the
+particles and the grid hold: the loop's strength and expectation in the music; and the alarm, the temper, the
+light and the density in the flock. One may leave something there and another take it up. A break in a loop may
+feed the predator, its alarm loosens tempers, loosened pieces may live on as flocks and carry light out, and in
+a calm part they may drift home. That is one course among many, and nobody should build it as one. If it shows on
+track after track, that is a fault. So each slice says what it writes there and what it reads, and is also looked
+at once with the last one landed beside it at 1, since what they do together is the point.
+1. 26 A and B, then 29 A and 32. They need no GPU work and rest on the loop reading.
+2. 27 A and B, 28 A and B, 27 C. They change the steer's passes, so they start once the performance branch
+   in `AfterSteer` and the waves has landed. 26 C and D can be built beside them.
+3. 30 and 29 B, which use 27's field and 28's tempers.
+4. 28 C and D with 33, then 31, then 27 D.
+
+Each slice has a lever, default 1, that at 0 is the old picture to the bit (rule 2). It gets the one smoke test,
+the lever at 0 and what it is judged on. The loop reading and 32's size have exact answers and get tests. A trial
+that doesn't show on its strip after one more try stops there, with a line on why.
 
 **The owner's snapshots, round 16** (2026-12-23 19:49 to 20:05, six notes, all marked reviewed, at
 c976e399e).
@@ -4268,7 +4367,7 @@ your spec says so, and then say so in the ADR.
     the tracks the spec names, and report the numbers from its summary.
 
 Rules 12 to 17 are about what a viewer can read in the picture, which the rules above don't
-cover.
+cover. Rule 18 is about how anything here is made.
 
 12. **One lead voice per channel.** A channel is something the eye follows: the hue, the
     formation's parameters and axis, the orbs' arrangement, a place in the frame. When several
@@ -4305,6 +4404,17 @@ cover.
     The move back is not drawn: the particle is dark while it jumps. On 2026-12-23 the owner
     allowed a trial of local time (entry 4y): a region of the flock may run its steps slower than
     the rest, "at least to see how it looks".
+18. **Behavior emerges; nothing scripts it** (the owner, 2026-12-26): "always remembering and
+    working around the idea of emergent behavior, and a set of particles that live within a system. we don't
+    want pre defined rules if it can be avoided. instead, we want behavior that emerge and work well together
+    and combine in new and unexpected ways." Build a property of the particles, the grid
+    or the music's reading, and say what feeds it, what drains it, and what else reads it. Don't build a
+    list of outcomes, a fixed order, a count to reach, or a case for a kind of track. An outcome in a spec is
+    an example of what may come, not a thing to produce. Prefer a quantity to a cutoff, chance leaned by the
+    music to a decision, and something left in the flock that others can take up to one feature calling
+    another. The other rules here are limits on what may happen (light that is safe to look at, calm music
+    left calm, a shape that reads), and a new one needs a reason that no property gives. To check it: run it
+    on 4 or 5 unlike tracks and one of them three times. If the same course shows each time, it is a script.
 
 **Not built, deferred** (the owner: after the performance passes; item 21).
 
