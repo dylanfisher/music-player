@@ -37,9 +37,9 @@ struct MicroCuts {
     static let energies: ClosedRange<Float> = 0.15...0.45
     /// A shift's turn, in radians, from hits an eighth of a beat apart to those three quarters apart,
     /// and how much of that the distance changes by at the most, as a share.
-    static let turns: ClosedRange<Float> = 0.035...0.15
+    static let turns: ClosedRange<Float> = 0.07...0.2
     static let gaps: ClosedRange<Float> = 0.125...0.75
-    static let nears: Float = 0.4
+    static let nears: Float = 0.45
     /// How far a shift's way may bend from the last one's, in radians, and the beats with no shift after
     /// which the next goes its own way.
     static let bend: Float = 0.7
@@ -150,7 +150,7 @@ struct MicroCuts {
         sinceShift = 0
         spent += 1
         let close = TrackCharacter.smooth(gap, Self.gaps)
-        let turn = BoundOutline.within(Self.turns, close) * (0.7 + 0.6 * size)
+        let turn = BoundOutline.within(Self.turns, close) * (0.85 + 0.3 * size)
         return .turn(turn * SIMD2(cos(way), sin(way)), near: 1 - Self.nears * turn * toward)
     }
 }

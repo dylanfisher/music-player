@@ -20,7 +20,7 @@ arc and lets go of empty space. It stays where it was left; a cut takes it away,
 **Micro-cuts** (`MicroCuts`, Micro-cuts, default 1). Each hit heats a run, more the closer it follows the
 last, and the run cools in a beat. How far it stands over the part's usual raises each hit's chance to shift
 the view. Shifts made lately lower it. There is no reading of a fill: a roll that goes on becomes the usual.
-A shift sets no cut, so the trails go on.
+A shift turns 3 to 13 degrees and sets no cut, so the trails go on. At half that a strip read as drift.
 
 **Arcs** (`CameraArcs`, Camera Arcs, default 1). A curve that may leave at a speed as well as start at one, so
 the joins keep it. The part's energy and the track's lean feed the wish for another arc, and the turning

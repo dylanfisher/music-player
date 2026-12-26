@@ -58,7 +58,7 @@ import simd
             {
                 guard !frames[index].frame.cut, !frames[index].laid.goesHome else { continue }
                 shifts.append(index)
-                #expect(Self.turned(frames[index - 1], frames[index]) < 0.21)
+                #expect(Self.turned(frames[index - 1], frames[index]) < 0.24)
             }
             // They come in the fills, which are a quarter of the time.
             let inFills = shifts.filter { Int(Float($0) * Self.dt / Self.beat) % 16 >= 12 }
