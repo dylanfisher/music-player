@@ -398,6 +398,7 @@ final class LargerWorldGrid {
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // One a flock holds has that flock's own throw, and both would leave no flock whole.
             a += \(flocks ? "(held ? 0.2 : 1.0) * " : "")roamBurst(p, identity, u);
+            a += out * \(flocks ? "(held ? 0.4 : 1.0) * " : "")roamPart(q, v, slope, density, one, u);
 
             v += a * dt;
             float speed = length(v);
@@ -448,7 +449,7 @@ final class LargerWorldGrid {
             light *= mix(1.0, called && random01(hash(identity ^ 0x0578A5E1u) + 2u) < \(looseShare) ? \(looseGain)
                          : \(gain), out) * smoothstep(0.35, 1.1, depth);
             \(flocks ? "if (held) light *= mix(1.0, flockLight(identity, flock, sums, world), out);" : "")
-            lights[id] = half4(half3(light), half(struck));
+            lights[id] = half4(half3(roamTinted(light, canvasIn(p, u), u)), half(struck));
         }
 
         """
@@ -511,7 +512,7 @@ extension FlockRenderer {
         uniforms.world = SIMD4(
             world.weight, world.share,
             largerWorld.space.share, 0)
-        BackgroundAnswerShaders.encode(&uniforms, world.answers)
+        BackgroundAnswerShaders.encode(&uniforms, world)
         guard hasFlocks else { return }
         largerWorld.heard.hear(world.flocks, dt: uniforms.motion.x)
         uniforms.world.w = 1 + world.flocks.extra / LargerWorld.most

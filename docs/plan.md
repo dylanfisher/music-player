@@ -3260,6 +3260,7 @@ particles). They go ahead of what is next, in this order:
    ideas [...] using just some parts of the song (a particular drum, synth, voice, etc) to help
    differentiate it". **To build**: what roams outside the body follows one part of the music that the
    body answers least, by a turn, a color or a gathering, never with the kick.
+   - **Built, unjudged** (2026-12-25, ADR 0602): Background Part.
 4. **Aphex Twin "CheetahT2 (Ld Spectrum)", 2:51.4** (rings). "when we zoom out a certain level and it
    starts to look clear that there is a foreground dense obvious shape and a background, if the two
    started intermingling a bit more [...] i don't like the fuzz of particles that stick around the dense

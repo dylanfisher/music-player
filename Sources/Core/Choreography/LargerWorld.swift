@@ -36,6 +36,8 @@ package struct LargerWorld {
         package var answers = BackgroundAnswers.Frame()
         /// The flocks of their own out there (ADR 0603).
         package var flocks = SmallFlocks.Frame()
+        /// What of the music they follow by themselves (ADR 0602).
+        package var part = BackgroundPart.Frame()
 
         package var description: String {
             weight == 0
@@ -63,6 +65,8 @@ package struct LargerWorld {
     static let salt: UInt32 = 0x0573_B0DE
 
     private(set) var frame = Frame()
+    /// The part of the music those out there follow.
+    var follows = BackgroundPart()
     private var seed: UInt32?
     private var changes = 0
     private var random = SeededRandom(seed: 1)

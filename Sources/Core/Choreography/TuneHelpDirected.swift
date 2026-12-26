@@ -280,6 +280,11 @@ extension Tune {
                 + "pull and a temper of its own, which answer the music a little differently, trade "
                 + "particles and join again. Likelier on some tracks and looks, and often there is "
                 + "none. 0 leaves none, and Larger world at 0 has none either."
+        case .backgroundPart:
+            "How far the particles outside the body follow a part of the music that the body shows "
+                + "least, such as the hats, a clap, a synth's line, a voice or a pad, for bars at a "
+                + "time. They show it softly, by turning, by a hue that crosses them and by "
+                + "gathering and letting go. 0 leaves them to drift."
         case .edgePatches:
             "How far a hit throws out only a few soft patches of the flock's edge, each at its "
                 + "own strength and new on each kick, about a third of the edge. Fast, hard music "

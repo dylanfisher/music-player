@@ -16,7 +16,7 @@ public struct SynthFeatures: Sendable, Equatable {
     /// Tonal prominence / sharpness (0 to 1) of the persistent synth motif.
     var motifResonance: Float
     /// Pulse (0 to 1) firing when the persistent synth shifts cleanly to a new note/frequency.
-    var motifChanged: Float
+    package var motifChanged: Float
 
     public static let zero = SynthFeatures(
         acidFrequency: 0, acidResonance: 0, acidSweepVelocity: 0,

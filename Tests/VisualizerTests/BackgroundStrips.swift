@@ -8,7 +8,7 @@ import simd
 @testable import Visualizer
 @testable import VisualizerCorpus
 
-/// What roams outside the body answering the music (ADR 0601), opt-in: `VISUALIZER_BACKGROUND=
+/// What roams outside the body answering the music (ADR 0601, ADR 0602), opt-in: `VISUALIZER_BACKGROUND=
 /// <folder> ./scripts/test --filter '^VisualizerTests\.BackgroundStrips/'`. `_MAP`, a song map's
 /// plist, played by a stand-in for its track, or `_TRACK`, a corpus track of the render lane
 /// `VISUALIZER_CORPUS_LANE`. `_AT=<start>:<seconds>:<between>` picks the frames, `_SEED` the play's
@@ -107,6 +107,14 @@ struct BackgroundStrips {
                         start + Double(frame) / Self.fps, made.director.heardKick.brutal.lead,
                         answers.flash, answers.burst,
                         answers.trail * answers.trailLight, made.direction?.light ?? 0)
+                    let part = made.direction?.largerWorld.part ?? .init()
+                    print(
+                        String(
+                            format:
+                                "background part %@ %.2f turn %.2f front %.2f tint %.2f gather %.2f",
+                            made.director.largerWorld.follows.part.map { "\($0)" } ?? "none",
+                            made.director.largerWorld.follows.weight, part.turn, part.front,
+                            part.tint, part.gather))
                     print("background \(lever) \(text) \(try LargerWorldStrips.figures(made))")
                     stills.append(
                         (

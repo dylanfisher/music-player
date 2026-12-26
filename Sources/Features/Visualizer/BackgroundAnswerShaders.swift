@@ -1,7 +1,8 @@
 import Choreography
 import simd
 
-/// What the kicks that lead the music do to the particles outside the body (`BackgroundAnswers`,
+/// What the music does to the particles outside the body: a soft turn, tint and gathering for the
+/// part they follow (`BackgroundPart`, ADR 0602), and for the kicks that lead it (`BackgroundAnswers`,
 /// ADR 0601): a push outward in the world's own kernel and in the strike between its turns, a
 /// harder draw back to their places, and in the draws their light and a streak
 /// from where each was at the kick. Those outside are picked by the numbers that let them out
@@ -11,11 +12,19 @@ enum BackgroundAnswerShaders {
     /// a mass's streaks give up.
     static let thick: Float = 1.5
 
-    /// Puts `answers` in the uniforms: `roam`'s first x the push, y the draw back, z the kick's
+    /// Puts `world`'s answers in the uniforms: `roam`'s first x the push, y the draw back, z the kick's
     /// number and w how many times their own light those outside have, 0 for no answer; the second
     /// x the seconds of the streaks and y their pixels' light.
-    static func encode(_ u: inout FlockUniforms, _ answers: BackgroundAnswers.Frame) {
+    /// Of `world`'s part, the third is the way it turns round and crosses by with the turn, and the
+    /// fourth the hue's front, how much it colors, the hue and the gathering.
+    static func encode(_ u: inout FlockUniforms, _ world: LargerWorld.Frame) {
+        let answers = world.answers
         u.world.w = answers.lead
+        let part = world.part
+        if !part.isNone {
+            u.roam.2 = SIMD4(part.axis, part.turn)
+            u.roam.3 = SIMD4(part.front, part.tint, part.hue, part.gather)
+        }
         guard !answers.isNone else { return }
         u.roam.0 = SIMD4(answers.burst, answers.back, answers.number, 1 + answers.flash)
         u.roam.1 = SIMD4(answers.trail, answers.trailLight, 0, 0)
@@ -44,6 +53,33 @@ enum BackgroundAnswerShaders {
             float own = random01(key + 1u);
             return u.roam[0].x * (0.2 + 1.3 * own * own) * (0.4 + 0.6 * side)
                 * smoothstep(0.6, 1.0, r) * normalize(way + 0.8 * uneven);
+        }
+        // What those outside at `q` do for the part of the music they follow: they turn, one stream
+        // more than the next, and gather where they thicken or let go. Slow ones are led on a
+        // little, or a turn wouldn't show.
+        static float3 roamPart(float3 q, float3 v, float3 slope, float density, float one,
+                               constant FlockUniforms &u) {
+            if (u.roam[2].w == 0.0 && u.roam[3].w == 0.0) return 0.0;
+            float3 uneven = organicWave3(0.7 * q, 0.1 * u.motion.w);
+            float3 axis = normalize(u.roam[2].xyz + 0.6 * uneven);
+            float turn = u.roam[2].w * (0.5 + one) * (0.7 + 0.5 * uneven.y);
+            return turn * (cross(axis, v) + 0.25 * cross(axis, normalize(q)))
+                + 1.5 * u.roam[3].w * slope / (density + 0.5);
+        }
+        // Their light, tinted as far as the hue's front has come across them.
+        static float3 roamTinted(float3 light, float3 q, constant FlockUniforms &u) {
+            if (u.roam[3].y == 0.0) return light;
+            float at = dot(q, u.roam[2].xyz) / 3.5 + 0.3 * organicWave3(0.8 * q, 0.0).x;
+            float past = u.roam[3].x - at;
+            float share = u.roam[3].y * smoothstep(-0.15, 0.1, past)
+                * (0.3 + 0.7 * exp(-1.6 * max(past, 0.0)));
+            // None in a monochrome palette, as with the pigments.
+            uint from = uint(u.palette.x);
+            uint to = uint(u.palette.y);
+            share *= mix(from == 1u || from == 6u ? 0.0 : 1.0, to == 1u || to == 6u ? 0.0 : 1.0,
+                         u.palette.z);
+            return mix(light, hueColor(u.roam[3].z, 0.8) * max(light.r, max(light.g, light.b)),
+                       share);
         }
 
         """
