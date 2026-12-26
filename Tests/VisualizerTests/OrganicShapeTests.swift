@@ -997,7 +997,8 @@ import simd
         // an M5 Max: mean 8.4e-8, worst 1.2e-4 as the others' bound allows, one light 15 units.
         let steps = form == .cymatics
         #expect(mean <= (steps ? 1.7e-7 : Self.sphereFadeStep.mean), "\(apart)")
-        #expect(lights <= (steps ? 30 : 1), "\(apart)")
+        // The mirror's differ by 2 units there, by 1 on an M1.
+        #expect(lights <= (steps ? 30 : 2), "\(apart)")
     }
 
     /// The form a formation shows alone under the treatment, on the kernel pinned to it (ADR

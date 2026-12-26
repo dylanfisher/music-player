@@ -12,7 +12,8 @@ import simd
 
     static func flock(_ way: Way = .whole, lever: Double = 1) throws -> FlockRenderer {
         let made = try DetonationWiringTests.flock(way)
-        for held in [Tune.chainDetonation, .slam] { made.tuning[held] = 0 }
+        // Flocks past the edge (ADR 0603) would send out particles of their own.
+        for held in [Tune.chainDetonation, .slam, .smallFlocks] { made.tuning[held] = 0 }
         for tune in [Tune.collision, .snap, .flyby] { made.tuning[tune] = lever }
         return made
     }

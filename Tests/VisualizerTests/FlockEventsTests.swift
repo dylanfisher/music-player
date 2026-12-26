@@ -782,6 +782,8 @@ import simd
         made.tuning[.drumVerbs] = 0
         // The map is as loud all through, which would lift its parts (ADR 0555).
         made.tuning[.fierceParts] = 0
+        // Flocks past the edge (ADR 0603) would hold some of what the drop throws.
+        made.tuning[.smallFlocks] = 0
         made.useMap(Self.buildMap)
         var (rise, most): (Float, Float) = (0, 0)
         var (burstFrame, releaseFrame): (Int?, Int?) = (nil, nil)
