@@ -101,23 +101,24 @@ import simd
             pairs > 0 && same / pairs > chance + 0.3 * (1 - chance), "\(same / pairs) \(chance)")
     }
 
-    /// On a fast display a flock in parts hands one kind on in a step and the other in the next, and
-    /// each for every second there was; on a slower one, or whole, both in every step.
-    @Test func theTwoTakeTurnsAndLoseNoTime() {
+    /// On a fast display a flock in parts hands the pigments on in a step and the other kinds in the
+    /// next, and each for every second there was; on a slower one, or whole, all in every step.
+    @Test func theKindsTakeTurnsAndLoseNoTime() {
         for (dt, inParts, together) in [
             (Float(1.0 / 120), true, false), (1.0 / 120, false, true), (1.0 / 60, true, true),
         ] {
             var turns = HandingTurns()
-            var handed = SIMD2<Float>.zero
+            var handed = SIMD3<Float>.zero
             for _ in 0..<12 {
                 turns.next()
-                let both = [HandingTurns.Kind.pigments, .tempers].map {
+                let all = [HandingTurns.Kind.pigments, .tempers, .hearing].map {
                     turns.seconds($0, dt, inParts: inParts)
                 }
-                #expect(both.compactMap { $0 }.count == (together ? 2 : 1))
-                handed += SIMD2(both[0] ?? 0, both[1] ?? 0)
+                #expect(((all[0] == nil) != (all[1] == nil)) == !together)
+                #expect((all[1] == nil) == (all[2] == nil))
+                handed += SIMD3(all[0] ?? 0, all[1] ?? 0, all[2] ?? 0)
             }
-            #expect(abs(handed.x - 12 * dt) < 1.5 * dt && abs(handed.y - 12 * dt) < 1.5 * dt)
+            #expect(abs(handed - 12 * dt).max() < 1.5 * dt)
         }
     }
 

@@ -16,9 +16,11 @@ import simd
         return made
     }
 
-    private static func step(_ made: FlockRenderer, _ features: LiveFeatures) throws {
+    private static func step(
+        _ made: FlockRenderer, _ features: LiveFeatures, framesPerSecond: Int = 60
+    ) throws {
         let commands = try #require(made.makeCommandBuffer())
-        made.encodeStep(features: features, dt: 1.0 / 60, on: commands)
+        made.encodeStep(features: features, dt: 1 / Float(framesPerSecond), on: commands)
         commands.commit()
         commands.waitUntilCompleted()
         #expect(commands.error == nil)
@@ -40,15 +42,19 @@ import simd
     }
 
     /// In hard music the areas form, each part has some of the flock, and the pushes run; at Listening
-    /// Areas 0 none of it runs or is made, and a bass note's heave is whole.
-    @Test func theAreasFormAndAtZeroNothingRuns() async throws {
+    /// Areas 0 none of it runs or is made, and a bass note's heave is whole. On a fast display in parts
+    /// too, where they are handed on in every other step.
+    @Test(arguments: [false, true]) func theAreasFormAndAtZeroNothingRuns(fast: Bool) async throws {
+        let fps = fast ? 120 : 60
         try await FlockPipelines.accentsBuilt()
         for lever in [1.0, 0] {
             let made = try Self.flock()
             made.tuning[.listeningAreas] = lever
+            if fast { made.halfSteer.least = 1 }
             var ran = 0
-            for frame in 0..<180 {
-                try Self.step(made, DirectorTests.hard(Double(frame) / 60))
+            for frame in 0..<(3 * fps) {
+                try Self.step(
+                    made, DirectorTests.hard(Double(frame) / Double(fps)), framesPerSecond: fps)
                 if made.passesAfterSteer(try #require(made.lastStep)).contains(.listening) {
                     ran += 1
                 }

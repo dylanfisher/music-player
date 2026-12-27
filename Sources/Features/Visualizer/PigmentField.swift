@@ -2,16 +2,22 @@ import Choreography
 import Metal
 import simd
 
-/// Which kind of handing on has its turn in a step, the pigments' or the tempers' (ADR 0629). On a fast
-/// display a flock that steps in parts does one in a step and the other in the next, each for the
-/// seconds of both, as on a display half as fast. Any other does both in every step.
+/// Which kinds of handing on have their turn in a step: the pigments', or the tempers' (ADR 0629) and what
+/// the particles hear (ADR 0640). On a fast display a flock that steps in parts does the one in a step and
+/// the others in the next, each for the seconds of both, as on a display half as fast. Any other does all
+/// in every step.
 struct HandingTurns {
-    enum Kind: Int { case pigments, tempers }
+    enum Kind: Int {
+        case pigments, tempers, hearing
+
+        /// Which step of two is its own.
+        var turn: Int { self == .pigments ? 0 : 1 }
+    }
     /// Shorter steps than this take turns, in seconds.
     static let longest: Float = 1.0 / 90
     private var step = 0
     /// The seconds each has waited, by `Kind`.
-    private var waited = SIMD2<Float>.zero
+    private var waited = SIMD3<Float>.zero
 
     /// Starts the next step.
     mutating func next() { step &+= 1 }
@@ -22,7 +28,7 @@ struct HandingTurns {
     /// The seconds `kind` hands on for in this step of `dt`; nil if it is the other's.
     mutating func seconds(_ kind: Kind, _ dt: Float, inParts: Bool) -> Float? {
         waited[kind.rawValue] += dt
-        guard Self.apart(dt, inParts: inParts) == 1 || step % 2 == kind.rawValue else { return nil }
+        guard Self.apart(dt, inParts: inParts) == 1 || step % 2 == kind.turn else { return nil }
         defer { waited[kind.rawValue] = 0 }
         return waited[kind.rawValue]
     }

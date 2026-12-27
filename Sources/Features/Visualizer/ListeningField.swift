@@ -31,7 +31,7 @@ final class ListeningField {
     private var votes: MTLBuffer?
     private(set) var grid: MTLTexture?
     private var step = 0
-    private var isClear = true
+    fileprivate var isClear = true
     /// The view each push landed in, kept while it lives, so the camera's own move doesn't turn it.
     private var views: [Int: simd_float3x3] = [:]
 
@@ -59,18 +59,18 @@ final class ListeningField {
     /// where the particles lie, and what a cell keeps; then the stuffs, in the pass's place of the second to
     /// the sixth, and each push.
     fileprivate func handing(
-        _ frame: Listening.Frame, _ u: FlockUniforms, facing: simd_float3x3, asTheyLie: Bool
+        _ frame: Listening.Frame, _ seconds: Float, facing: simd_float3x3, asTheyLie: Bool
     ) -> [SIMD4<Float>] {
         let turns = Float(PigmentField.turns)
         return [
             SIMD4(Float(frame.pushes.count), frame.weight, 0, 0),
             SIMD4(
                 Float(step % PigmentField.turns), Float(step % 65536),
-                1 - exp(-frame.rate * u.motion.x * turns), u.motion.x * (turns + 0.5)),
+                1 - exp(-frame.rate * seconds * turns), seconds * (turns + 0.5)),
             frame.shares,
             SIMD4(
                 frame.seed, asTheyLie ? 1 : 0,
-                isClear ? 0 : exp(-u.motion.x / Self.memory), 0),
+                isClear ? 0 : exp(-seconds / Self.memory), 0),
             .zero, .zero,
         ] + pushes(frame, facing)
     }
@@ -158,11 +158,16 @@ extension FlockRenderer {
             pipelines.optional[.listenParticles] != nil, listening.make(sorter.marks)
         else { return }
         let asTheyLie = particleCount >= halfSteer.least && !halfSteer.isOff
+        // A grid with nothing in it yet is filled at once, for those that read it.
+        guard
+            let handed = swarmGrid.handingTurns.seconds(
+                .hearing, whole.motion.x, inParts: asTheyLie && !listening.isClear)
+        else { return }
         Self.bind(whole, encoder)
         listening.encode(
             encoder, (vote, cells, turn), whole,
             lanes: listening.handing(
-                frame, whole, facing: facing, asTheyLie: asTheyLie),
+                frame, handed, facing: facing, asTheyLie: asTheyLie),
             marks: sorter.marks, asTheyLie: asTheyLie)
         Self.bind(steering, encoder)
     }
