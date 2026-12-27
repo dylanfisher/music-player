@@ -118,11 +118,17 @@ struct FlockOptionalPipelines: @unchecked Sendable {
 
 extension FlockRenderer {
     /// Runs `kernel` over the flock, or its first `threads`, on the steer's encoder, its buffers
-    /// bound. Nothing if it wasn't built, though then its lever at 0 asks for none.
+    /// bound. Nothing if it wasn't built, though then its lever at 0 asks for none. With the
+    /// step's uniforms `u`, one of `LeanSteps` runs without the code idle in them once that is
+    /// compiled, which waits for the steer's.
     func encodePass(
-        _ kernel: FlockOptionalKernel, _ encoder: MTLComputeCommandEncoder, threads: Int? = nil
+        _ kernel: FlockOptionalKernel, _ encoder: MTLComputeCommandEncoder, threads: Int? = nil,
+        leanFor u: FlockUniforms? = nil
     ) {
-        guard let pipeline = pipelines.optional[kernel] else { return }
+        guard let whole = pipelines.optional[kernel] else { return }
+        let isLean = !stepsWhole && pipelines.steers.isSettled
+        let pipeline =
+            u.flatMap { isLean ? pipelines.leanSteps.pipeline(kernel, $0) : nil } ?? whole
         encoder.setComputePipelineState(pipeline)
         dispatch(encoder, pipeline, threads: threads)
     }

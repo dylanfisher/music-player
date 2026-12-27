@@ -142,6 +142,50 @@ extension SteerIdle {
             ? steerOwnColorsPicked : true;
 
         """
+
+    /// The groups whose code is in those helpers.
+    static let inHelpers: SteerIdle = [.rare, .builds, .seldom, .ownColors]
+
+    /// Their constants, by index: 1 for a group whose code is in the kernel.
+    var helpersCode: [Int: UInt32] {
+        var code: [Int: UInt32] = [:]
+        for (index, group) in Self.groups.enumerated() where Self.inHelpers.contains(group) {
+            code[FlockPipelines.steerIdleIndex + index] = contains(group) ? 0 : 1
+        }
+        return code
+    }
+}
+
+/// The step's kernels beside the steer that share its helpers and run without the code idle in
+/// them, each compiled the first time a frame has its set (ADR 0505).
+struct LeanSteps: Sendable {
+    /// Those a particle's light and forces take long enough in to gain by it.
+    static let kernels: [FlockOptionalKernel] = [.swimParticles, .temperParticles]
+
+    private let made: [FlockOptionalKernel: KernelsOnAsk<SteerIdle>]
+
+    /// `compile` as `KernelsOnAsk` takes it, for the kernel by that name.
+    init(waits: Bool = false, compile: (String) -> KernelsOnAsk<SteerIdle>.Compile) {
+        made = Dictionary(
+            uniqueKeysWithValues: Self.kernels.map { kernel in
+                let name = kernel.rawValue
+                let kernels = KernelsOnAsk<SteerIdle>(waits: waits, compile: compile(name)) {
+                    idle, error in
+                    logger.error(
+                        """
+                        \(name, privacy: .public) without \(idle.rawValue, privacy: .public) didn't \
+                        compile, so the whole one runs: \(error, privacy: .public)
+                        """)
+                }
+                return (kernel, kernels)
+            })
+    }
+
+    /// `kernel` without the code idle in `u`, or nil while it compiles, if it failed, or for one
+    /// that is always whole.
+    func pipeline(_ kernel: FlockOptionalKernel, _ u: FlockUniforms) -> MTLComputePipelineState? {
+        made[kernel]?.pipeline(SteerIdle(u).intersection(.inHelpers))
+    }
 }
 
 extension FlockRenderer {

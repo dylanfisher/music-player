@@ -42,8 +42,8 @@ final class TemperField {
 
     private let device: MTLDevice
     private(set) var votes: MTLBuffer?
-    private var like: MTLTexture?
-    private var going: MTLTexture?
+    private(set) var like: MTLTexture?
+    private(set) var going: MTLTexture?
     /// Those that step by themselves, in `PackedFlock`'s layout.
     fileprivate var list: MTLBuffer?
     private var step = 0
@@ -189,7 +189,8 @@ extension FlockRenderer {
         guard TemperField.runs(steering), let frame = direction?.tempers else { return }
         let lanes = tempers.bind(encoder, frame, steering, marks: sorter.marks)
         encoder.setBuffer(tempers.list, offset: 0, index: TemperField.listIndex)
-        encodePass(.temperParticles, encoder, threads: HalfSteer.partThreads(steering))
+        encodePass(
+            .temperParticles, encoder, threads: HalfSteer.partThreads(steering), leanFor: steering)
         encodeShoalTurns(encoder, steering, after: lanes)
     }
 

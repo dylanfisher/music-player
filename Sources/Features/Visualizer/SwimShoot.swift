@@ -98,6 +98,6 @@ extension FlockRenderer {
         }
         encodePass(
             .swimParticles, encoder,
-            threads: PackedFlock.threads(share: steering.swim.x, of: steering))
+            threads: PackedFlock.threads(share: steering.swim.x, of: steering), leanFor: steering)
     }
 }

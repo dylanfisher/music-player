@@ -859,6 +859,9 @@ final class FlockRenderer {
     /// nil in the app.
     var steerKernel: ((FlockPipelines, FlockUniforms) -> MTLComputePipelineState?)?
 
+    /// Steps with every feature's code in `LeanSteps`' kernels, for a test to hold the two apart.
+    var stepsWhole = false
+
     /// False draws every pixel by the last pass's whole shader, for a test to hold its tiles to.
     var tonesByTile = true
 

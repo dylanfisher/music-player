@@ -58,3 +58,7 @@ older formations'. A group is idle only while its uniforms switch off every feat
 particles parted from the whole kernel's by up to 0.98 after 240 frames. Without the other two
 groups' they are exact. It costs 0.25 ms a frame at 2M; the whole kernel would cost 2.6. A
 `SteerKernel` has fifteen lean ones now, and sixteen packed (ADR 0516).
+
+**Amended 2026-12-26**: the swimmers' step and the flocks' leave out the idle groups whose code they
+share with the steer too (`LeanSteps`), so what such a feature reads there has to be in
+`SteerIdle.init` as well.

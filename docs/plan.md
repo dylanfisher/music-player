@@ -3128,6 +3128,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
        that pass: skipping the dark 4 by 4 blocks of lit tiles (0.02 to 0.03 ms), losslessly compressed
        copies of the picture (0.03 to 0.04) and 4 bytes a pixel (0.05 to 0.06, and no room for the
        accents). They make the reads cheaper, but most of the reads run beside the pass's arithmetic.
+    37. Built, 2026-12-26 (ADR 0505): the swimmers' step and the flocks' run without the code of the
+        features idle in them, as the steer does (`LeanSteps`). At 4M on an M1 Max at 3456x2234 the
+        swimmers' step went from 0.80 to 0.55 ms in "One More Time" at 1:15, 0.86 to 0.64 in Beethoven's
+        op. 74 at 3:20 and 0.24 to 0.21 in "Louder" at 1:40, and the flocks' own by 0.01 to 0.03. The
+        whole frame, two runs of 30 s: a mean of 5.13 and 5.04 ms to 5.02 and 4.92, 4.85 and 4.90 to 4.60
+        and 4.71, and 5.75 and 5.63 to 5.75 and 5.62. The 95th percentile fell by 0.14 to 0.22 in the
+        first two; in "Louder" it was 0.33 worse in one run and the same in the other. The worst frames
+        didn't change. The larger world's step gains 0.01 by it, so it stays whole.
     Tried and dropped after 36, 2026-12-26, at 4M: threadgroups of 64, 128 or 512 (nothing past the
     noise); a frame's passes with only the waits their reads and writes need (0.02 to 0.09 ms, give or
     take 0.06); the picture at 4 bytes a pixel for every pass (0.02 to 0.08 ms). Two runs of one song
