@@ -76,9 +76,11 @@ final class ListeningField {
         ] + pushes(frame, facing)
     }
 
-    /// The lanes of the pass that moves the particles.
-    fileprivate func moving(_ frame: Listening.Frame, facing: simd_float3x3) -> [SIMD4<Float>] {
-        [SIMD4(Float(frame.pushes.count), frame.weight, 0, 0)] + Listening.lanes
+    /// The lanes of the pass that moves the particles, for a step of `seconds`.
+    fileprivate func moving(
+        _ frame: Listening.Frame, facing: simd_float3x3, seconds: Float
+    ) -> [SIMD4<Float>] {
+        [SIMD4(Float(frame.pushes.count), frame.weight, seconds, 0)] + Listening.lanes
             + pushes(frame, facing)
     }
 
@@ -143,12 +145,16 @@ extension FlockRenderer {
         return ListeningField.takesBass * frame.weight
     }
 
-    /// Binds what the pass after the steer reads.
-    func bindListening(_ encoder: MTLComputeCommandEncoder) {
-        guard let frame = direction?.listening else { return }
-        encoder.setBuffer(sorter.marks[.hearing], offset: 0, index: ListeningShaders.heldIndex)
+    /// Binds what the pass after the steer and a strike read, for `seconds` of a hit; lanes of zeros,
+    /// for the strike with every hit's code, where nothing pushes.
+    func bindListening(_ encoder: MTLComputeCommandEncoder, seconds: Float) {
+        let frame = listens ? direction?.listening : nil
+        encoder.setBuffer(
+            sorter.marks[.hearing] ?? identities, offset: 0, index: ListeningShaders.heldIndex)
         encoder.setLanes(
-            listening.moving(frame, facing: facing), index: ListeningShaders.index)
+            frame.map { listening.moving($0, facing: facing, seconds: seconds) }
+                ?? [SIMD4<Float>](repeating: .zero, count: ListeningShaders.firstPush),
+            index: ListeningShaders.index)
     }
 
     /// Hands on what the particles hear for the `whole` step, on the steer's encoder, its buffers bound.

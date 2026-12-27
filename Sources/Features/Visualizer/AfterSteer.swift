@@ -67,8 +67,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.listening, .listenParticles), (.localTime, .localTimeParticles),
     ]
 
-    /// The hits among them whose pushes a strike gives between a part's turns too (`HitStrike`).
-    static let sudden: AfterSteer = [.rifts, .detonation, .slam, .collision, .snap, .listening]
+    /// The hits among them that run over a struck part too (`HitStrike`), whose own kernel gives
+    /// what the particles hear.
+    static let sudden: AfterSteer = [.rifts, .detonation, .slam, .collision, .snap]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
     static let constantsIndex = FlockPipelines.steerPairIndex + 2
@@ -175,7 +176,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
 
         static ParticleStep shellStep(ParticleStep at, uint identity, bool swimmer,
                                       constant FlockUniforms &u) {
-            shellThrown(at.place, at.v, identity, swimmer, u);
+            float share = shellShare(at.place, identity, swimmer, u);
+            if (share > 0.0) {
+                shellThrown(at.place, at.v, share, releaseThrow(at.place, identity, u).xyz, u);
+            }
             return at;
         }
 
@@ -422,11 +426,10 @@ extension ReleaseShell {
     /// pass's: one more there is past what the compiler type-checks in time.
     static let withAfterSteer =
         source + LightDrainField.source + BackgroundAnswerShaders.source + LargerWorldGrid.source
-        + HitStrike.source
         + (FuzzHome.source + TemperShaders.source + ShoalShaders.source
             + ListeningShaders.source + FormSpreadShaders.source + CirclingShaders.source
             + FlockPlacesCount.source + CarriedLightShaders.source + TurnGlintShaders.source)
-        + AfterSteer.source
+        + HitStrike.source + AfterSteer.source
 }
 
 extension FlockRenderer {
@@ -489,15 +492,19 @@ extension FlockRenderer {
             Self.bind(steering, encoder)
         }
         let ahead = passes.ahead
-        encodePasses(ahead, encoder, steering, \.ahead)
+        let felt = Self.felt(steering)
+        encodePasses(ahead, encoder, steering, \.ahead, felt: felt)
         let rest = passes.subtracting(ahead)
         encodePasses(
             rest.isSubset(of: .world) ? [] : rest.union(passes.intersection(.world)), encoder,
-            steering, \.rest)
+            steering, \.rest, felt: felt)
         encodeSpeedTrails(encoder, steering)
         encodeHearing(encoder, steering, whole: whole)
         encodeTempers(encoder, steering, whole: whole, passes: every)
     }
+
+    /// The seconds of a step of `u` whose hits its part has yet to feel.
+    static func felt(_ u: FlockUniforms) -> Float { u.motion.x * (1 - u.swimMusic.z) }
 
     /// The hits among the passes over the part of the flock listed, for the seconds of `u` its
     /// hits cover. A strike's particles move on after it (`CarriedFlock`), so it leaves their
@@ -508,13 +515,13 @@ extension FlockRenderer {
     ) {
         let step = u.motion.x - u.dense.z
         var hits = u
-        hits.motion.x *= 1 - u.swimMusic.z
+        hits.motion.x = Self.felt(u)
         // The lanes lie between the hit now and a step ago, by the earlier steps' share.
         hits.dense.z = hits.motion.x - step
         var bound = hits
         if strikes { bound.dense.z = bound.motion.x }
         Self.bind(bound, encoder)
-        encodePasses(passes, encoder, hits, \.sudden)
+        encodePasses(passes, encoder, hits, \.sudden, felt: hits.motion.x)
     }
 
     static func bind(_ uniforms: FlockUniforms, _ encoder: MTLComputeCommandEncoder) {
@@ -566,10 +573,11 @@ extension FlockRenderer {
 
     func encodePasses(
         _ passes: AfterSteer, _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms,
-        _ place: WritableKeyPath<AfterSteer.Pick, AfterSteer.Set>
+        _ place: WritableKeyPath<AfterSteer.Pick, AfterSteer.Set>, felt: Float
     ) {
         guard !passes.isEmpty else { return }
         bindLanes(passes, encoder, steering)
+        if passes.contains(.listening) { bindListening(encoder, seconds: felt) }
         let threads =
             steering.dense.w > 0 ? PackedFlock.threads(share: 1, of: steering) : nil
         if passes.count > 1, let pipeline = pipelineAfterSteer(passes, place) {
@@ -654,7 +662,6 @@ extension FlockRenderer {
                 stagedView.flybyLanes(stagedFrame, steering, facing: pose?.camera.facing),
                 FlybyShaders.index)
         }
-        if passes.contains(.listening) { bindListening(encoder) }
         if passes.contains(.lead), let direction, let pose {
             bind(
                 leadPartView.lanes(

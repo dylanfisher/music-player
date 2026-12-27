@@ -243,8 +243,8 @@ extension FlockRenderer {
         encodeCarriedGlow(encoder, steering, after: lanes)
     }
 
-    /// After the body's own `passes`: the light and the sudden hits among them over the flocks that
-    /// live by themselves, then the tempers handed on over the `whole` step.
+    /// After the body's own `passes`: the sudden hits, the light and what is heard among them over the
+    /// flocks that live by themselves, then the tempers handed on over the `whole` step.
     func encodeTempers(
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, whole: FlockUniforms,
         passes: AfterSteer
@@ -254,9 +254,9 @@ extension FlockRenderer {
         let sudden = passes.intersection(.sudden)
         if !sudden.isEmpty { encodeSudden(sudden, encoder, steering, strikes: false) }
         Self.bind(steering, encoder)
-        let light = passes.intersection([.pigment, .flash])
-        if light.contains(.flash) { swarmGrid.flash.bindHeld(encoder) }
-        encodePasses(light, encoder, steering, \.tempered)
+        let own = passes.intersection([.pigment, .flash, .listening])
+        if own.contains(.flash) { swarmGrid.flash.bindHeld(encoder) }
+        encodePasses(own, encoder, steering, \.tempered, felt: Self.felt(steering))
         encoder.setBuffer(packed, offset: 0, index: PackedFlock.index)
         Self.bind(whole, encoder)
         let lanes = tempers.encode(

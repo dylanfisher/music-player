@@ -17,7 +17,8 @@ private let logger = moduleLogger()
 /// shell, the breath, the hat's jolt, the swimmers' shoot-off and a leading kick's burst outside
 /// the body (`BackgroundAnswerShaders`). A new sudden push of the steer's
 /// belongs here and in `HalfSteer.joined`'s `push`s. One the flock's own time holds back takes its
-/// share of it (`LocalTimeShaders`). A slam, a chain of detonations, a collision, a snap and a rift
+/// share of it (`LocalTimeShaders`), and how each particle answers by what it hears of the music
+/// comes after it here too (`ListeningShaders`). A slam, a chain of detonations, a collision, a snap and a rift
 /// are passes after the steer, which run over the struck part too (`AfterSteer.sudden`). A flash and
 /// a macro-event keep to the turns: the one travels for longer than a hit's first moment, and the
 /// other is a slow spring. While anything else sudden runs, the turns shorten instead
@@ -41,6 +42,8 @@ enum HitStrike {
         constant bool strikeRelease [[function_constant(\(StrikeIdle.constantsIndex + 4))]];
         constant bool strikeHeld [[function_constant(\(StrikeIdle.constantsIndex + 5))]];
         constant bool strikeSwimmers [[function_constant(\(StrikeIdle.constantsIndex + 6))]];
+        constant bool strikeAnew [[function_constant(\(StrikeIdle.constantsIndex + 7))]];
+        constant bool strikeListens [[function_constant(\(StrikeIdle.constantsIndex + 8))]];
 
         kernel void strikeParticles(const device float4 *positions [[buffer(0)]],
                                     device float4 *velocities [[buffer(1)]],
@@ -57,6 +60,12 @@ enum HitStrike {
                                         [[texture(\(CellForces.index + 3))]],
                                     texture3d<float, access::sample> freeze
                                         [[texture(\(SpreadingFreezeShaders.beforeIndex))]],
+                                    const device uint *hearing
+                                        [[buffer(\(ListeningShaders.heldIndex)),
+                                          function_constant(strikeListens)]],
+                                    constant float4 *listening
+                                        [[buffer(\(ListeningShaders.index)),
+                                          function_constant(strikeListens)]],
                                     constant float2 &behind
                                         [[buffer(\(CarriedFlock.behindIndex.strike))]],
                                     uint id [[thread_position_in_grid]]) {
@@ -91,9 +100,14 @@ enum HitStrike {
             float3 there = p - v * dt;
             float dimmed;
             float4 wavedWas = waveAt(there, was, dimmed);
-            float litWas = strikeSnare ? snareGlow(there, identity, place, was) : 0.0;
+            // Of the hits it still has from then, a throw's pick of it is the same, so only their
+            // sizes differ.
+            float litWas = !strikeSnare ? 0.0
+                : strikeAnew ? snareGlow(there, identity, place, was)
+                : lit * was.snare.z / max(u.snare.z, 1e-9);
             bool jolted = strikeHat && hatShare(identity, place.y, u) > 0.0;
-            bool joltedWas = strikeHat && hatShare(identity, place.y, was) > 0.0;
+            bool joltedWas = strikeHat
+                && (strikeAnew ? hatShare(identity, place.y, was) > 0.0 : jolted && was.hat.z > 0.0);
             float3 jolt = jolted ? hatJolt(identity, u) : 0.0;
             float jump = jolted ? u.hat.w : 0.0;
             waved = float4(waved.xyz + u.kick.y * p, u.kick.w * waved.w + abs(u.kick.z) * length(p));
@@ -103,10 +117,14 @@ enum HitStrike {
             float jumpWas = joltedWas ? was.hat.w : 0.0;
             float4 then = float4(
                 was.kick.w * wavedWas.w + abs(was.kick.z) * length(p) + jumpWas, was.kickThrow.y,
-                strikeSnare ? was.snare.w * snareThrow(there, identity, place, was).w : 0.0,
-                strikeRelease && was.release.x > 0.0
-                    ? releaseThrow(there, identity, was).w : 0.0);
-            float thrownWas = kickThrow(there, identity, was).w;
+                !strikeSnare ? 0.0 : was.snare.w
+                    * (strikeAnew ? snareThrow(there, identity, place, was).w
+                                  : snared.w * was.snare.y / max(u.snare.y, 1e-9)),
+                !strikeRelease || was.release.x <= 0.0 ? 0.0
+                    : strikeAnew ? releaseThrow(there, identity, was).w
+                    : released.w * was.release.y / max(u.release.y, 1e-9));
+            float thrownWas = strikeAnew ? kickThrow(there, identity, was).w
+                : thrown.w * was.kickThrow.y / max(u.kickThrow.y, 1e-9);
             // The comets, which pass the swimmers by.
             float3 passed = 0.0;
             float head = 0.0;
@@ -187,11 +205,14 @@ enum HitStrike {
                 v *= min(1.0, top / max(length(v), 1e-6));
             }
             // A crash's shell, past any limit, as its own pass throws it.
-            if (strikeRelease && u.release.z > 0.0) shellThrown(there, v, identity, swimmer, u);
+            if (strikeRelease && u.release.z > 0.0) {
+                shellThrown(there, v, max(shellShare(there, identity, swimmer, u), 0.0),
+                            released.xyz, u);
+            }
             // One held takes its share of it, as of a turn's push (`localTimed`), and the hit's own
             // light frees it.
-            if (strikeHeld) v = mix(moving.xyz, v, localShare(p, identity, struck, local, freeze, u));
-            velocities[id].xyz = v;
+            float share = strikeHeld ? localShare(p, identity, struck, local, freeze, u) : 1.0;
+            if (strikeHeld) v = mix(moving.xyz, v, share);
             // Its light as `particleLight` and the steer make it, by what changed.
             float3 light = float3(lights[id].rgb);
             float brightest = max(light.r, max(light.g, light.b));
@@ -206,6 +227,14 @@ enum HitStrike {
                     / (0.4 + 1.2 * saturate(speed / whole));
             }
             lights[id] = half4(half3(light), half(struck));
+            // What it hears of the music answers the hit after it, as at its turn (ADR 0640).
+            if (strikeListens && !swimmer
+                && !(u.world.x > 0.0 && worldGoes(identity, p, moving.xyz, u))) {
+                float3 answered = v;
+                listened(p, answered, identity, hearing[id], u, listening);
+                v = strikeHeld ? mix(v, answered, share) : answered;
+            }
+            velocities[id].xyz = v;
         }
 
         """
@@ -215,7 +244,7 @@ enum HitStrike {
 /// (`KernelsOnAsk`). A kick alone is most strikes, and with the code of every other hit in it took
 /// 2.5 times as long (ADR 0613).
 struct StrikeIdle: OptionSet, Hashable, Sendable {
-    var rawValue: UInt8
+    var rawValue: UInt16
 
     static let snare = StrikeIdle(rawValue: 1)
     static let hat = StrikeIdle(rawValue: 2)
@@ -227,30 +256,39 @@ struct StrikeIdle: OptionSet, Hashable, Sendable {
     /// The flock's own time, which holds none of it back.
     static let held = StrikeIdle(rawValue: 32)
     static let swimmers = StrikeIdle(rawValue: 64)
-    /// The breath's lumps (`pulseOut`), whose code goes by the steer's own constant.
-    static let lumps = StrikeIdle(rawValue: 128)
 
-    /// Every one, in the order of the kernel's constants from `strikeSnare`, but the lumps last.
+    /// The part's last turn had the same kick, snare, hat and release as now, or none, so what they
+    /// gave it then is what they give it now by their sizes, not worked out again.
+    static let anew = StrikeIdle(rawValue: 128)
+
+    /// How each particle answers by what it hears of the music (`ListeningShaders`).
+    static let listening = StrikeIdle(rawValue: 256)
+
+    /// Every one, in the order of the kernel's constants from `strikeSnare`.
     static let groups: [StrikeIdle] = [
-        .snare, .hat, .shocks, .comets, .release, .held, .swimmers, .lumps,
+        .snare, .hat, .shocks, .comets, .release, .held, .swimmers, .anew,
+        .listening,
     ]
     static let constantsIndex = AfterSteer.constantsIndex + AfterSteer.passes.count + 1
 
-    /// The kernel's constants, by index: 1 for a hit whose code is in it.
+    /// The kernel's constants, by index: 1 for a hit whose code is in it. None has the lumps' code
+    /// (`pulseOut`), which the turns give.
     var code: [Int: UInt32] {
-        var code: [Int: UInt32] = [:]
-        for (index, group) in Self.groups.dropLast().enumerated() {
+        var code: [Int: UInt32] = [SteerIdle.lumpsIndex: 0]
+        for (index, group) in Self.groups.enumerated() {
             code[Self.constantsIndex + index] = contains(group) ? 0 : 1
         }
-        code[SteerIdle.lumpsIndex] = contains(.lumps) ? 0 : 1
         return code
     }
 
-    init(rawValue: UInt8) { self.rawValue = rawValue }
+    init(rawValue: UInt16) { self.rawValue = rawValue }
 
-    /// Those idle in `strike` with the `shocks` and `comets` of the step, and with the flock's own
-    /// time running if it `holds`: each by the tests its own code makes in the kernel.
-    init(_ strike: HalfSteer.Strike, shocks: [Shock], comets: [Comet], holds: Bool) {
+    /// Those idle in `strike` with the `shocks` and `comets` of the step, with the flock's own time
+    /// running if it `holds`, and what the particles hear if it `listens`: each by the tests its own
+    /// code makes in the kernel.
+    init(
+        _ strike: HalfSteer.Strike, shocks: [Shock], comets: [Comet], holds: Bool, listens: Bool
+    ) {
         self = []
         let both = [strike.u, strike.was]
         if both.allSatisfy({ $0.snare.x == 0 && $0.snare.y == 0 && $0.snare.z <= 0 }) {
@@ -262,8 +300,16 @@ struct StrikeIdle: OptionSet, Hashable, Sendable {
         if (comets + strike.comets).allSatisfy({ $0 == .none }) { insert(.comets) }
         if both.allSatisfy({ $0.release.x <= 0 && $0.release.z <= 0 }) { insert(.release) }
         if !holds { insert(.held) }
+        if !listens { insert(.listening) }
         if both.allSatisfy({ $0.swim.x <= 0 }) { insert(.swimmers) }
-        if both.allSatisfy({ $0.breath.z == 0 && $0.breath.w == 0 }) { insert(.lumps) }
+        let (u, was) = (strike.u, strike.was)
+        if was.kickThrow == .zero || was.kickThrow.w == u.kickThrow.w,
+            was.snare == .zero || was.snareWay.w == u.snareWay.w,
+            was.hat == .zero || was.hat.y == u.hat.y,
+            was.release == .zero || was.release.w == u.release.w
+        {
+            insert(.anew)
+        }
     }
 
     /// The kernels, each compiled the first time a strike has its set. `compile` as `KernelsOnAsk`
@@ -294,6 +340,7 @@ extension FlockRenderer {
             encoder.setBytes(&was, length: length, index: HitStrike.wasIndex)
             setBehind(encoder, carried.behind, index: CarriedFlock.behindIndex.strike)
             encoder.setLanes(strike.comets.flyingFirst, index: HitStrike.cometsWasIndex)
+            bindListening(encoder, seconds: strike.u.motion.x)
             guard let pipeline = strikeKernel(strike, steering) else { continue }
             encoder.setComputePipelineState(pipeline)
             dispatch(encoder, pipeline, threads: HalfSteer.partThreads(strike.u))
@@ -317,7 +364,8 @@ extension FlockRenderer {
         let whole = pipelines.optional[.strikeParticles]
         guard !halfSteer.strikesWhole, pipelines.steers.isSettled else { return whole }
         let idle = StrikeIdle(
-            strike, shocks: shocks, comets: comets, holds: localTime.runs(steering, direction))
+            strike, shocks: shocks, comets: comets, holds: localTime.runs(steering, direction),
+            listens: listens)
         return pipelines.strikes.pipeline(idle) ?? whole
     }
 }

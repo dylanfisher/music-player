@@ -61,15 +61,18 @@ enum ReleaseShell {
             return smoothstep(\(shell.none) * start, \(shell.whole) * start, r);
         }
 
-        // A step of the shell's throw on particle `identity`, a swimmer by the share of a burst
-        // it feels.
-        static void shellThrown(thread float3 &place, thread float3 &v, uint identity,
-                                bool swimmer, constant FlockUniforms &u) {
+        // The share particle `identity` takes, a swimmer by the share of a burst it feels.
+        static float shellShare(float3 place, uint identity, bool swimmer,
+                                constant FlockUniforms &u) {
             float share = releaseShell(place, identity, u);
-            if (swimmer) share *= \(SwimmerFeel.burst) * u.swimFeel.x;
-            if (share <= 0.0) return;
+            return swimmer ? share * \(SwimmerFeel.burst) * u.swimFeel.x : share;
+        }
+
+        // A step of the shell's throw on a particle that takes `share` of it, which the release's
+        // throw pushes by `thrown`.
+        static void shellThrown(thread float3 &place, thread float3 &v, float share,
+                                float3 thrown, constant FlockUniforms &u) {
             float dt = u.motion.x;
-            float3 thrown = releaseThrow(place, identity, u).xyz;
             float3 change = share * \(1 / trace) * dt * thrown;
             v += change;
             place += change * (dt - u.dense.z);

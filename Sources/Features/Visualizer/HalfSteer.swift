@@ -150,7 +150,9 @@ struct HalfSteer {
                 guard steps <= before.count else { continue }
                 var u = Self.joined(before.suffix(steps - 1).map(\.u), u, hits: steps)
                 u.dense.w = Float(parts * Self.laneParts + other.number)
-                let was = before[before.count - steps]
+                var was = before[before.count - steps]
+                // The pulse's lumps swell too slowly to need a strike: the turns give all of theirs.
+                (u.breath.highHalf, was.u.breath.highHalf) = (.zero, .zero)
                 struck.append(Strike(u: u, was: was.u, comets: was.comets))
                 others.append(other)
             }
@@ -210,7 +212,7 @@ struct HalfSteer {
         joined.release.x *= push { _ in 1 }
         joined.kick.y = push { $0.kick.y }
         joined.breath.x = push { $0.breath.x }
-        joined.breath.z = push { $0.breath.z }
+        joined.breath.z = steps.reduce(0) { $0 + $1.breath.z * $1.motion.x } / seconds
         joined.snare.x = push { $0.snare.x }
         joined.kickThrow.x = push { $0.kickThrow.x }
         joined.hat.x = push { $0.hat.x }

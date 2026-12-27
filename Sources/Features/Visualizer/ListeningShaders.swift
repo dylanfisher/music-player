@@ -36,14 +36,15 @@ enum ListeningShaders {
 
         // A step of the pushes on particle `identity`, at the place the steer moved it to. Each is a
         // force where it lands, for as long as it sounds, and the particle a weight on a spring, by what
-        // it hears; the step drives it at the pace such a weight has there and then.
+        // it hears; the step drives it at the pace such a weight has there and then, for the seconds in
+        // the first lane: those since the particle last felt a hit.
         //
         // `t` seconds after a steady force came on, such a weight has still to go exp(-fall t) (cos(turn t)
         // + over sin(turn t)) of the way to where it comes to rest. What it went in the step before is
         // those two terms again, each by a number of its own, which is the same for every push.
         static void listened(thread float3 &place, thread float3 &v, uint identity, uint held,
                              constant FlockUniforms &u, constant float4 *lanes) {
-            float dt = u.motion.x;
+            float dt = lanes[0].z;
             if (dt <= 0.0 || held == 0u) return;
             // One in ten holds still, and none is driven out where the flock's bound would line them up.
             float own = random01(identity * 59u + 640u);
@@ -105,7 +106,7 @@ enum ListeningShaders {
             float take = lanes[0].y * hold * (1.0 - exp(-(12.0 + 2.0 * swing) * dt));
             float3 change = canvasOut(take * (pace - dot(canvasIn(v, u), way)) * way, u);
             v += change;
-            place += change * (dt - u.dense.z);
+            place += change * (u.motion.x - u.dense.z);
         }
 
         constant uint hearingTotals =

@@ -3164,6 +3164,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
         this takes back 0.16 of it in "Billie Jean" (6.12 to 5.96) and 0.19 in "Where Did You Sleep Last
         Night" (5.69 to 5.51), the 95th percentile 0.16 and 0.22, all by turns in one process. Left: 0.15
         in the leading line's part, after the steer.
+    42. Built, 2026-12-26 (ADR 0651, ADR 0620 amended): 45 of the 48 slowest frames in "Billie Jean" and in
+        "untitled12" had a drum's push between the turns. It now works each hit out once, not twice, and
+        gives what each particle hears itself, without a list and a pass after it. The older formations, the
+        release, the lumps and the hues are groups of their own in the steer. By turns in one process at 4M:
+        7.11 to 6.66 ms and 5.30 to 5.01, the 95th percentile 9.33 to 8.87 and 6.49 to 5.84. Beethoven's op.
+        74 had its slowest frames in two short spells in which even the scan, the same work every frame,
+        took longer: other programs on the Mac.
     Timed after 40 and not built: a quarter of the lines drawn and moved a frame, the other three held. By
     turns with half of them, 4M: 5.22 to 4.81 ms in Beethoven's op. 74 and 5.77 to 5.10 in "untitled12" at
     3456x2234, 6.29 to 5.81 and 6.47 to 5.68 at 5120x2880. That is without the two more pictures the last
