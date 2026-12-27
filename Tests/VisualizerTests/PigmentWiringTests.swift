@@ -108,14 +108,14 @@ import simd
             (Float(1.0 / 120), true, false), (1.0 / 120, false, true), (1.0 / 60, true, true),
         ] {
             var turns = HandingTurns()
-            var handed = SIMD3<Float>.zero
+            var handed = SIMD4<Float>.zero
             for _ in 0..<12 {
                 turns.next()
-                let all = [HandingTurns.Kind.pigments, .tempers, .hearing].map {
+                let all = HandingTurns.Kind.allCases.map {
                     turns.seconds($0, dt, inParts: inParts)
                 }
-                #expect(all.compactMap { $0 }.count == (together || turns.isHanding ? 3 : 0))
-                handed += SIMD3(all[0] ?? 0, all[1] ?? 0, all[2] ?? 0)
+                #expect(all.compactMap { $0 }.count == (together || turns.isHanding ? 4 : 0))
+                handed += SIMD4(all.map { $0 ?? 0 })
             }
             #expect(abs(handed - 12 * dt).max() < 1.5 * dt)
         }

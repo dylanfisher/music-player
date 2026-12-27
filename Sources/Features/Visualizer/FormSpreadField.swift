@@ -67,6 +67,9 @@ final class FormSpreadField {
         texture3d<float, access::sample> spreadOrder [[texture(\(textureIndex)), function_constant(steerSpread)]],
         """
 
+    /// Whether it holds the order for the change `patch` is of.
+    fileprivate func holds(_ patch: LookMingle.Patch) -> Bool { change == patch.change }
+
     /// No mingle runs by it: the next starts it from nothing.
     fileprivate func rest() { change = nil }
 
@@ -88,13 +91,13 @@ final class FormSpreadField {
         return cells != nil && order != nil
     }
 
-    /// One step of the grid for the change `patch` is of, over the flock's `particles`; false if the GPU
-    /// couldn't.
+    /// One step of the grid by `seconds` for the change `patch` is of, over the flock's `particles`, or
+    /// none with nil: the order stays as it is. False with no order for that change.
     fileprivate func encode(
         on commands: MTLCommandBuffer, _ pipelines: FlockOptionalPipelines,
         _ patch: LookMingle.Patch, _ uniforms: inout FlockUniforms,
         particles: (positions: MTLBuffer, velocities: MTLBuffer, identities: MTLBuffer),
-        tempers: MTLBuffer?, asTheyLie: Bool
+        tempers: MTLBuffer?, asTheyLie: Bool, seconds dt: Float?
     ) -> Bool {
         guard make(), let cells, let vote = pipelines[.spreadVote],
             let steps = Self.passes.reduce(
@@ -103,10 +106,8 @@ final class FormSpreadField {
                     made.flatMap { made in pipelines[kernel].map { made + [$0] } }
                 })
         else { return false }
-        let dt = uniforms.motion.x
-        // A step of zero redraws a still flock.
-        guard dt > 0 else { return change == patch.change }
-        let isNew = change != patch.change
+        let isNew = !holds(patch)
+        guard let dt else { return !isNew }
         if isNew {
             guard let blit = commands.makeBlitCommandEncoder() else { return false }
             blit.fill(buffer: cells, range: 0..<cells.length, value: 0)
@@ -166,13 +167,20 @@ extension FlockRenderer {
             return swarmGrid.formSpread.rest()
         }
         let tempered = direction?.tempers.weight ?? 0 > 0
+        let asTheyLie = particleCount >= halfSteer.least && !halfSteer.isOff
+        // A step of zero redraws a still flock, and a new change starts at once.
+        let dt = uniforms.motion.x
+        let seconds =
+            dt > 0
+            ? swarmGrid.handingTurns.seconds(
+                .spread, dt, inParts: asTheyLie && swarmGrid.formSpread.holds(mingle.patch)) : nil
         pass("form spread", commands) { commands in
             guard
                 swarmGrid.formSpread.encode(
                     on: commands, pipelines.optional, mingle.patch, &uniforms,
                     particles: (positions, velocities, identities),
                     tempers: tempered ? sorter.marks[.temper] : nil,
-                    asTheyLie: particleCount >= halfSteer.least && !halfSteer.isOff)
+                    asTheyLie: asTheyLie, seconds: seconds)
             else { return }
             uniforms.minglePatch.1.w = mingle.patch.spread
         }

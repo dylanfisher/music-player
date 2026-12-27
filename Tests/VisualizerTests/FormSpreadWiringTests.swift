@@ -13,24 +13,27 @@ import simd
 
     /// How soon the form takes each particle, 0 first to 1 last, half a second after a hit pushed out
     /// those past 0.4 of the body's reach along `way`, with where they were as it landed.
-    private static func order(hit way: SIMD3<Float>) throws -> (
+    /// On a `fast` display the flock steps in parts and the grid in every other step.
+    private static func order(hit way: SIMD3<Float>, fast: Bool) throws -> (
         places: [SIMD3<Float>], order: [Float]
     ) {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 65536)
+        if fast { made.halfSteer.least = 1 }
+        let rate = fast ? 2 : 1
         made.tuning.silenceSwarm()
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .sphere)!)
         made.follow(
             track: VisualizedTrack(title: "Spread", artist: "Test", genre: "Techno"), seed: 7)
         var frame = 0
         made.directing = { direction in
-            direction.mingle.isActive = frame >= 60
+            direction.mingle.isActive = frame >= 60 * rate
             direction.mingle.share = 0.02
             (direction.mingle.patch.spread, direction.mingle.patch.change) = (1, 1)
         }
         func step(_ count: Int) throws {
             let commands = try #require(made.makeCommandBuffer())
-            for _ in 0..<count {
-                made.encodeStep(features: quiet, dt: 1.0 / 60, on: commands)
+            for _ in 0..<(count * rate) {
+                made.encodeStep(features: quiet, dt: 1 / Float(60 * rate), on: commands)
                 frame += 1
             }
             commands.commit()
@@ -104,8 +107,10 @@ import simd
     /// The form takes the side a hit landed on before the rest, whichever that is, and every place has a
     /// turn, so it reaches them all. Fails if it starts by the noise, or all over at once.
     @Test func itStartsWhereAHitLandsAndReachesTheRest() throws {
-        for way in [SIMD3<Float>(1, 0, 0), SIMD3(-1, 0, 0), SIMD3(0, 1, 0)] {
-            let (places, order) = try Self.order(hit: way)
+        for (way, fast) in [
+            (SIMD3<Float>(1, 0, 0), false), (SIMD3(-1, 0, 0), true), (SIMD3(0, 1, 0), false),
+        ] {
+            let (places, order) = try Self.order(hit: way, fast: fast)
             func mean(_ range: ClosedRange<Float>) -> Float {
                 let ids = places.indices.filter {
                     range.contains(simd_dot(places[$0], way)) && simd_length(places[$0]) < 1.2

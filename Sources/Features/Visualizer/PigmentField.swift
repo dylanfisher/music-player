@@ -2,17 +2,17 @@ import Choreography
 import Metal
 import simd
 
-/// The turns of what the particles hand on: the pigments, the tempers (ADR 0629) and what they hear
-/// (ADR 0640). On a fast display a flock that steps in parts hands them on in every other step, for the
+/// The turns of what the particles hand on: the pigments, the tempers (ADR 0629), what they hear
+/// (ADR 0640) and a new form (ADR 0639). On a fast display a flock that steps in parts hands them on in every other step, for the
 /// seconds of both, as on a display half as fast, and fills its density grid in the steps between
 /// (`GridTurns`). Any other does all in every step.
 struct HandingTurns {
-    enum Kind: Int { case pigments, tempers, hearing }
+    enum Kind: Int, CaseIterable { case pigments, tempers, hearing, spread }
     /// Shorter steps than this take turns, in seconds.
     static let longest: Float = 1.0 / 90
     private var step = 0
     /// The seconds each has waited, by `Kind`.
-    private var waited = SIMD3<Float>.zero
+    private var waited = SIMD4<Float>.zero
 
     /// Starts the next step.
     mutating func next() { step &+= 1 }
