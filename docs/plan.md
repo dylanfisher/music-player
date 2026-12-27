@@ -1019,6 +1019,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
      Named, 2026-12-23: a hit so faint that its shock's life rounded to 0 gave the steer pass a
      nan for one frame (729,009 of 4M lost). Fixed in `FlockEvents.started`. The day's earlier
      losses named no lane, so whether they were the same is unknown until none is journaled.
+     Named, 2026-12-26: 59 of the 63 losses the journal counts, from 2026-12-23 on, had a rift's axis
+     or a flash's place as the nan: a median of 5% of the flock, half of it or more in 14, all of it
+     in one. A run of piano notes that outlasted its rift strengthened the rift that had closed,
+     whose axis and bend are none. Fixed in `RiftPunches.step`: it opens another.
    - **Aliasing in dense cells** (peakgabber 4:51: "weird color/shadows/aliasing ... in the
      dense cells in upper right"): the same mingle at 0.06, shadows palette. Likely one
      cause with the black frame; read them together.

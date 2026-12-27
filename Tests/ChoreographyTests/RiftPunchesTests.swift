@@ -49,6 +49,21 @@ import simd
         }
     }
 
+    /// A run of notes longer than its rift stays open opens another once that one has closed. Fails
+    /// if it strengthens the closed one, whose axis and bend are none, so their directions aren't
+    /// numbers and the flock's particles are lost.
+    @Test func aRunOutlastingItsRiftOpensAnother() {
+        var rifts = RiftPunches()
+        let frames = Self.run(&rifts, seconds: 10, gap: 0.1)
+        #expect(Self.places(frames).count > 5)
+        for frame in frames {
+            for rift in frame.rifts where rift.strength > 0 {
+                #expect(abs(simd_length(rift.axis) - 1) < 1e-4, "\(rift)")
+            }
+            if let edge = frame.edge { #expect(simd_length(edge).isFinite, "\(edge)") }
+        }
+    }
+
     /// Every rift lies off the body's centre, across the frame and in the body, and most lie
     /// toward the far end of the range.
     @Test func placesAreOffCentre() {

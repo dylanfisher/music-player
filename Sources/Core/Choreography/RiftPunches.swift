@@ -38,7 +38,8 @@ package struct RiftPunches {
     /// The seconds a punch rises over, and the seconds it falls over, drawn per rift.
     static let riseSeconds: Float = 0.08
     static let openSeconds: ClosedRange<Float> = 0.3...0.6
-    /// A note this soon after the last is the same run: it strengthens the last rift.
+    /// A note this soon after the last is the same run: it strengthens the last rift while that is
+    /// open.
     static let runSeconds: Float = 0.12
     /// The chance a rift drifts apart, from just after the last note to a slow note's gap.
     static let driftChances: ClosedRange<Float> = 0.1...0.5
@@ -133,11 +134,14 @@ package struct RiftPunches {
         let struck = self.strikes != nil && strikes != self.strikes
         self.strikes = strikes
         guard struck, light > 0 else { return }
-        let joins = last != nil && sinceNote < Self.runSeconds
-        if quiet > 0, !joins, sinceRift < quiet * Self.quietBars * bar { return }
+        // One that has closed is no rift to strengthen.
+        let joined = last.flatMap {
+            sinceNote < Self.runSeconds && frame.rifts[$0].size > 0 ? $0 : nil
+        }
+        if quiet > 0, joined == nil, sinceRift < quiet * Self.quietBars * bar { return }
         let size = (0.5 + 0.5 * min(light, 1)) * (1 - Self.quietCut * quiet)
-        if let last, sinceNote < Self.runSeconds {
-            frame.rifts[last].size = max(frame.rifts[last].size, size)
+        if let joined {
+            frame.rifts[joined].size = max(frame.rifts[joined].size, size)
         } else {
             open(size: size, gap: sinceNote, bar: bar, quiet: quiet)
             sinceRift = 0
