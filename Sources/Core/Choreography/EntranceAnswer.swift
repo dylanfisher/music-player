@@ -43,6 +43,8 @@ struct EntranceAnswer {
 
     /// The drums coming in, a small drop (`DrumEntrance`).
     var kit = DrumEntrance()
+    /// A lead coming in, another (`LeadEntrance`).
+    var lead = LeadOpening()
     /// The lead's share now, Entrance Answer's, eased; and the crowd's.
     private(set) var share: Float = 0
     private(set) var crowd: Float = 0
@@ -124,9 +126,10 @@ struct EntranceAnswer {
         guard lever > 0, let last, let position, position > last,
             position - last <= SongPlan.jumpSeconds
         else { return nil }
-        return entrances.first {
+        let crossed = entrances.filter {
             $0.family != .crowd && $0.seconds > last && $0.seconds <= position
         }
+        return crossed.first { $0.family == .lead } ?? crossed.first
     }
 
     /// Leans `direction`'s hue and lifts its notes by the share, strengthens its flow by a broad
@@ -181,10 +184,15 @@ extension Director {
             plan?.entrances ?? [], at: position, lever: lever, seed: trackSeed,
             barSeconds: Float(Director.barBeats) * clock.beatSeconds,
             fades: min(partLeads.lever, 1), dt: dt)
+        entranceAnswer.lead.step(dt: dt, beat: clock.beatSeconds)
         if let entered {
             swellAim = max(
                 swellAim, lever * entered.size * SongPlan.lesserSize * base.float(.arrivalSwell))
             note("entrance: \(entered.description)")
+            if entered.family == .lead { openLead(entered, direction, at: position, base) }
+        }
+        if entranceAnswer.lead.throwing > 0 {
+            direction.letOut(base.float(.buildRelease) * entranceAnswer.lead.throwing)
         }
         entranceAnswer.apply(to: &direction, hueFree: 1 - partLeads.hue)
         cuts.viewLean = entranceAnswer.view

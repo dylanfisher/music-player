@@ -229,6 +229,7 @@ extension Director {
         stepBudget(&direction, at: position, base, dt)
         stepDrumVerbs(&direction, dt)
         flashDrums(&direction, base)
+        flashLead(&direction)
         stepImpacts(&direction, features, live, at: position, base, dt)
         stepDetonation(&direction, features, at: position, base, dt)
         stepBassNotes(&direction, features, at: position, base, dt)

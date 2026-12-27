@@ -126,3 +126,37 @@ flash's light at a tenth.
   back over 2. A slow build's hold on the swimmers, rifts and hue stays as it is.
 
 It is still no burst and no camera move. The numbers are guesses.
+
+## Amendment, 2026-12-26: entrances with no bars, and a lead coming in (round 28)
+
+The owner, on Mort Garson's "Plantasia" at 0:58.7: "missed the drop about 10 seconds earlier when
+the horn-sounding synth comes in". The song's map has no beats, so it had no entrance at all, as
+291 of 898 stored maps have none. Level, bass and onsets stay flat there; only the map's course of
+a lead (ADR 0557) begins, at 0:51.
+
+**No bars.** An entrance stays at the second it was read at. A bar's length, for holding, gaps and
+nearness, is four beats of the tempo the map is surest of, else 2 s. Songs with bars keep theirs.
+
+**A lead** (`LeadEntrance`) is a family of its own. Each stretch of the lead's course is one, sized
+by the product of how strongly it leads, how long none did (two thirds after 8 bars) and how much
+new the sound's names hear over 5 s. One under a quarter is none, by the standing every entrance
+needs. It is put where the names rise most in the 3 s before the course begins, since the course is
+smoothed over that: 0:49 on "Plantasia". Theremin and flute join no family; the lead covers them.
+
+**Its answer** starts within about a beat, by its size, whatever the budget's share: the light runs
+out from one place and leaves a new pigment there, the scene's light opens and its hue turns
+(`SceneShift.open`), the arrival's swell rises, and by a chance as large as the size a look that
+has stood 9 beats starts to mingle into another over 2 bars. A throw comes in with the hardness and
+is nothing in soft music. None beside a burst, in a build or in a takeover, and no camera move.
+
+| Song | Entrances before | After | Leads among them |
+|---|---|---|---|
+| "Can't Buy Love", 6:17 | 10 | 13 | 3 |
+| "Hardcore Raver", 5:52 | 8 | 8 | 0 |
+| "Homeless Wanderer", 7:08, no beats | 0 | 12 | 3 |
+| "Plantasia", 3:23, no beats | 0 | 2 | 1 |
+
+The numbers are guesses, judged on one strip of "Plantasia" whose sound was made up from its map:
+the picture is 1.7 times as bright a second after 0:49, its hue turned and its form opening, where at
+0 nothing changes. The light that runs out from one place isn't told apart on it. The light rises
+less than it is asked to, and is back near its level 4 s later as the new look spreads the body.

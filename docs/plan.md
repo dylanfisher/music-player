@@ -3810,9 +3810,12 @@ particles, Roger Fisher "Love Alive"). They go ahead of what is next:
     map holds no beat that can be trusted, so it had none, for any instrument. 291 of the 898 stored maps
     hold none. The sound's labels, theremin and flute, are in no family either, and the lead's own course, which
     does find it, is read for the acid line and the hats alone.
-  - **To build now**, ahead of the rest: entrances with no bars; a lead coming in by its course, as a family of
-    its own; and an answer that is seen. In music this soft it is a small drop with no shock (rule 6): light, color
-    and form open where the lead comes in, by how much it changes what is heard.
+  - **Built 2026-12-26, unjudged by the owner** ([ADR 0479](decisions/0479-instruments-coming-in.md)'s last
+    amendment): entrances with no bars; a lead coming in by its course, as a family of its own, sized by how much
+    it changes what is heard; and an answer from its size, with no shock in soft music (rule 6): light and a new
+    color run out from one place, the picture opens, and the look may start to change. On "Plantasia" it comes at
+    0:49, where the sound's names change; the returns at 1:08 and 1:49 are left out, one too soon after the last,
+    the other on a section's start.
 
 **The owner's snapshots, round 27** (2026-12-26 15:56, one note, marked reviewed, at d73564e2c).
 

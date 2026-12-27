@@ -70,6 +70,8 @@ package struct Pigments: Sendable {
         /// The flash starting this step, 0 for none, and whether a note's starts.
         var hit: Float = 0
         var note = false
+        /// Whether a lead comes in this step, whose light always gives one.
+        var opens = false
         var burst: Float = 0
     }
 
@@ -132,7 +134,7 @@ package struct Pigments: Sendable {
         (frame.give, since) = (nil, since + dt)
         let slow = 1 + (Self.calmGap - 1) * calm
         let lit = draw.hits && moment.hit >= Self.leastFlash || draw.notes && moment.note
-        if lit, since >= draw.gap * slow {
+        if moment.opens || lit && since >= draw.gap * slow {
             frame.give = .flash
         } else if since >= (draw.gap + draw.wait) * slow {
             frame.give = .orb
@@ -166,6 +168,7 @@ extension Director {
                 lever: direction.scheme == nil ? 0 : min(base.float(.inheritedColor), 1),
                 seed: trackSeed, part: part.map { plan?.roots[$0] ?? $0 } ?? 0, kind: kind,
                 calm: shown.calm, hit: direction.flash.size, note: direction.flash.note,
+                opens: entranceAnswer.lead.struck > 0 && direction.flash.level > 0,
                 burst: direction.burst), dt: dt)
     }
 }

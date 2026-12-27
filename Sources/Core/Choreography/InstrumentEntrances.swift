@@ -11,10 +11,12 @@ import Foundation
 /// is none. The acid line comes in where the map's course of it is first present (ADR 0496),
 /// a whole entrance, and the hats where theirs is (ADR 0504), a half one. The kick
 /// comes in where it is back from `KickPattern.returnBars` or more out or at half time, a
-/// whole one. Read when a plan is laid, from the stored map. Values in, values out.
+/// whole one. A lead comes in wherever the map's course of one begins (`LeadEntrance`), as far
+/// as it changes what is heard. With no bars each stays at the second it was read at, and a bar
+/// is as long as `barSeconds` says. Read when a plan is laid, from the stored map. Values in, values out.
 enum InstrumentEntrances {
     enum Family: String, CaseIterable, Equatable {
-        case keys, strings, horns, guitars, synth, crowd, acid, hats, kick
+        case keys, strings, horns, guitars, synth, crowd, acid, hats, kick, lead
 
         /// The labels it is the most of; none for one read from the map's course of it.
         var labels: [String] {
@@ -25,7 +27,7 @@ enum InstrumentEntrances {
             case .guitars: SoundLabels.guitars
             case .synth: SoundLabels.synthesizer
             case .crowd: SoundLabels.crowd
-            case .acid, .hats, .kick: []
+            case .acid, .hats, .kick, .lead: []
             }
         }
 
@@ -36,17 +38,17 @@ enum InstrumentEntrances {
         /// particles; a held sound, a kick or a crowd moves the whole body, seen from further.
         var isClose: Bool {
             switch self {
-            case .keys, .horns, .guitars, .acid, .hats: true
+            case .keys, .horns, .guitars, .acid, .hats, .lead: true
             case .strings, .synth, .kick, .crowd: false
             }
         }
     }
 
     struct Entrance: Equatable {
-        /// The bar's start it comes in on.
+        /// The bar's start it comes in on; with no bars, the second it was read at.
         var seconds: Double
         var family: Family
-        /// The bar's start it goes out on, nil if it holds to the track's end.
+        /// The bar's start it goes out on, or the second, nil if it holds to the track's end.
         var exit: Double?
         /// Its mean score while it is in, 0 to 1.
         var confidence: Float
@@ -77,13 +79,23 @@ enum InstrumentEntrances {
     /// The standing of the hats coming in: half an entrance.
     static let hatStanding: Float = 0.2
 
-    /// The entrances of `map`, in order; none with no bars, and none named with no names.
+    /// A bar's seconds in music with no bars and no tempo.
+    static let looseBar = 2.0
+
+    /// A bar's seconds over `map`: its bars' mean, or with none four beats of the tempo it is
+    /// surest of, or `looseBar`.
+    static func barSeconds(of map: SongMap, bars: [Double]) -> Double {
+        if bars.count > 1 { return (bars.last! - bars.first!) / Double(bars.count - 1) }
+        let tempo = map.deep?.tempoSpans.max { $0.confidence < $1.confidence }
+        return tempo.map { Double(Director.barBeats) * 60 / $0.bpm } ?? looseBar
+    }
+
+    /// The entrances of `map`, in order; none named with no names.
     static func entrances(in map: SongMap) -> [Entrance] {
         let bars = SectionTurns.bars(of: map)
-        guard bars.count > 1 else { return [] }
-        let bar = (bars.last! - bars.first!) / Double(bars.count - 1)
+        let bar = barSeconds(of: map, bars: bars)
         func nearest(_ seconds: Double) -> Double {
-            bars.min { abs($0 - seconds) < abs($1 - seconds) }!
+            bars.count > 1 ? bars.min { abs($0 - seconds) < abs($1 - seconds) }! : seconds
         }
         let named =
             map.sounds.map { names in
@@ -114,7 +126,12 @@ enum InstrumentEntrances {
                 seconds: seconds, family: .kick, exit: nil,
                 confidence: map.deep?.kick?.middle ?? 0, standing: wholeStanding)
         }
-        return (named + coursed + kicks)
+        let leads = LeadEntrance.found(in: map, bar: bar).map { lead in
+            Entrance(
+                seconds: nearest(lead.seconds), family: .lead, exit: lead.exit.map(nearest),
+                confidence: lead.strength, standing: lead.size * wholeStanding)
+        }
+        return (named + coursed + kicks + leads)
             .filter { $0.standing >= leastStanding }
             .sorted { $0.seconds < $1.seconds }
     }

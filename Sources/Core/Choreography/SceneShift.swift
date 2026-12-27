@@ -38,6 +38,9 @@ struct SceneShift {
     static let spread: Float = 0.16
     static let pull: Float = 0.3
     static let band: Float = 0.55
+    /// How far past a turn's most a whole lead opens the light: the look it starts spreads the body
+    /// thinner, which alone dims it.
+    static let opens: Float = 1.8
     private static let salt: UInt32 = 0x0553_5C1F
 
     /// Each way's turn it eases toward, and now: signed, up over 0.
@@ -48,6 +51,7 @@ struct SceneShift {
     private(set) var last: Way?
     private var section: Int?
     private var into: Float = 2
+    private var hueSeconds = SceneShift.colorSeconds
 
     /// How large the turn from intensity `from` to `to` is, -1 to 1.
     static func size(from: Float, to: Float) -> Float {
@@ -83,11 +87,24 @@ struct SceneShift {
         }
         last = ways[0]
         if ways.contains(.color) {
+            hueSeconds = Self.colorSeconds
             let turn =
                 Self.hue.lowerBound + random.next() * (Self.hue.upperBound - Self.hue.lowerBound)
             hueLeft = (random.next() < 0.5 ? -1 : 1) * turn * abs(size)
         }
         return (ways, ways.contains(.color) && abs(size) > Self.large, random)
+    }
+
+    /// Opens the light and turns the hue by `size` over `seconds`, for a lead that comes in at `at`
+    /// (`LeadEntrance`), whichever way a section's turn has them.
+    mutating func open(_ size: Float, over seconds: Float, seed: UInt32, at: Double) {
+        var random = SeededRandom(seed: seed ^ Self.salt ^ UInt32(truncatingIfNeeded: Int(at)))
+        into = seconds
+        aims[Way.light.rawValue] = max(aims[Way.light.rawValue], Self.opens * size)
+        hueSeconds = seconds
+        let turn =
+            Self.hue.lowerBound + random.next() * (Self.hue.upperBound - Self.hue.lowerBound)
+        hueLeft = (random.next() < 0.5 ? -1 : 1) * turn * size
     }
 
     /// Steps `dt` in map section `section`, nil with none or after a jump, and returns whether it
@@ -110,7 +127,7 @@ struct SceneShift {
     /// The hue to turn over this step.
     mutating func hueStep(dt: Float) -> Float {
         guard hueLeft != 0 else { return 0 }
-        let step = abs(hueLeft) < 1e-4 ? hueLeft : hueLeft * SongCues.share(dt, Self.colorSeconds)
+        let step = abs(hueLeft) < 1e-4 ? hueLeft : hueLeft * SongCues.share(dt, hueSeconds)
         hueLeft -= step
         return step
     }

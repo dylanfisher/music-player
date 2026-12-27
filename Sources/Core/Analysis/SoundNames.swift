@@ -47,6 +47,21 @@ package struct SoundNames: Sendable, Equatable, Codable {
         return Float(bytes[second * labels.count + index]) / 255
     }
 
+    /// How much new is heard over the seconds from `second` on against those before it, `span`
+    /// of each: the sum of how far each label's mean score rose.
+    package func risen(at second: Int, span: Int) -> Float {
+        func sums(_ range: Range<Int>) -> [Float] {
+            let range = range.clamped(to: 0..<seconds)
+            return labels.indices.map { label in
+                range.reduce(0) {
+                    $0 + Float(bytes[bytes.startIndex + $1 * labels.count + label]) / 255
+                } / Float(max(range.count, 1))
+            }
+        }
+        let (before, after) = (sums(second - span..<second), sums(second..<second + span))
+        return zip(before, after).reduce(0) { $0 + max($1.1 - $1.0, 0) }
+    }
+
     /// The share of the seconds named, or of those from `span`'s start to its end, in which
     /// any of `labels` scores `SoundLabels.heardScore` or more. A label the map doesn't keep is
     /// a mistake in the caller.

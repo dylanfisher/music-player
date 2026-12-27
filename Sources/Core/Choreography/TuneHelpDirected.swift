@@ -100,7 +100,8 @@ extension Tune {
                 + "and hats or applause set the particles further apart. Drums coming in after "
                 + "bars without them, or the music back after a breakdown, are a small drop: the "
                 + "flock draws in before, then is thrown and lit on the beat as the look "
-                + "changes. 0 leaves all of these unanswered."
+                + "changes; a lead coming in opens the light and the color, and throws only hard "
+                + "music. 0 leaves all of these unanswered."
         case .answerBudget:
             "How much a quiet part or a buildup holds its answers back: one lead, the kick "
                 + "where a kick plays, keeps its whole strength and the rest ease back, the "

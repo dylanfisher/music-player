@@ -298,11 +298,13 @@ package struct SongPlan {
         turns = SectionTurns.answered(
             SectionTurns.turns(in: map), events: events + score.fakes,
             returns: score.bassReturns, bar: bar)
+        let bars = SectionTurns.bars(of: map)
         entrances = InstrumentEntrances.answered(
             InstrumentEntrances.entrances(in: map),
             near: map.sections.map(\.startSeconds) + (events + score.fakes).map(\.seconds)
                 + LayerEvents(map: map).events.map(\.seconds)
-                + score.bassReturns.map(\.seconds) + turns.map(\.seconds), bar: bar)
+                + score.bassReturns.map(\.seconds) + turns.map(\.seconds),
+            bar: bars.count > 1 ? bar : InstrumentEntrances.barSeconds(of: map, bars: bars))
         kick = KickPattern(map: map)
         kits = DrumEntrance.entrances(in: map, events: events + score.fakes)
         entering = Self.entering(

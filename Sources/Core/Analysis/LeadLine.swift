@@ -22,7 +22,7 @@ package struct LeadLine {
     static let holdSeconds = 0.35
     static let bends: Float = 0.4
     /// The seconds each side of a second that its value is read over: a phrase or so.
-    static let around = 3
+    package static let around = 3
     /// From not at all to wholly: the share of the hops outside the rests that sound, the
     /// line's share of the salience, the jumps a second it sounds, and the shares of it held and
     /// bent.
