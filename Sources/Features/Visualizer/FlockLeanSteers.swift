@@ -42,18 +42,23 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     /// thousandth.
     static let ownColors = SteerIdle(rawValue: 512)
 
+    /// The order a new form spreads in (ADR 0639), idle but in a mingle it runs in: at Spreading Form 0
+    /// a mingle's kernel is as it was.
+    static let spread = SteerIdle(rawValue: 1024)
+
     /// Not a group: the kernel runs over the body's particles alone, by `PackedFlock`'s list.
     static let packed = SteerIdle(rawValue: 256)
 
     /// Every group, in the order of the kernel's constants from `steerNotes`.
     static let groups: [SteerIdle] = [
         .notes, .drums, .rare, .forms, .sides, .builds, .seldom, .filaments, .ownColors,
+        .spread,
     ]
 
     init(rawValue: UInt16) { self.rawValue = rawValue }
 
-    /// The groups idle in `u`, each by its own features alone, so a kernel has 511 lean ones at
-    /// most and 512 over `packed`, each compiled when a frame first asks; a song asks for 35 to 65
+    /// The groups idle in `u`, each by its own features alone, so a kernel has 1,023 lean ones at
+    /// most and 1,024 over `packed`, each compiled when a frame first asks; a song asks for 35 to 65
     /// in all. Some looks' own code the compiler rounds otherwise by a unit in the last place
     /// without a group's (ADR 0536).
     init(_ u: FlockUniforms) {
@@ -85,6 +90,7 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
         if u.fine.z == 0 { insert(.filaments) }
         if u.scheme.0.w >= 0.999 { insert(.ownColors) }
         if u.form == .zero { insert(.forms) }
+        if u.minglePatch.1.w <= 0 { insert(.spread) }
     }
 }
 

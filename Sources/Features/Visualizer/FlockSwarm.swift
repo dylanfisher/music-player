@@ -37,6 +37,8 @@ final class SwarmGrid {
     let tempers: TemperField
     /// The unseen predator and the fright it sets off among them (ADR 0636).
     let shoal = ShoalField()
+    /// Where a new form takes up the flock (ADR 0639).
+    let formSpread: FormSpreadField
     /// Which of the two are handed on in a step.
     var handingTurns = HandingTurns()
     /// What the particles hear of the music's parts, handed on (ADR 0640).
@@ -58,6 +60,7 @@ final class SwarmGrid {
         pigments = PigmentField(device: device, pipelines: pipelines)
         tempers = TemperField(device: device)
         listening = ListeningField(device: device)
+        formSpread = FormSpreadField(device: device)
         pockets = try DensePockets(device: device, pipelines: pipelines)
     }
 
@@ -157,7 +160,7 @@ final class SwarmGrid {
         dispatch(encoder)
     }
 
-    /// Binds what the steer pass reads as textures 4 to 8; `fallback` stands in for what isn't
+    /// Binds what the steer pass reads as textures 4 to 8, and the order a form spreads in; `fallback` stands in for what isn't
     /// made, which the shader doesn't read at weight 0.
     func bind(to encoder: MTLComputeCommandEncoder, fallback: MTLTexture) {
         encoder.setTexture(slimeSlope ?? fallback, index: 4)
@@ -165,6 +168,7 @@ final class SwarmGrid {
         encoder.setTexture(speciesForces ?? fallback, index: 6)
         encoder.setTexture(fronts.field ?? fallback, index: 7)
         encoder.setTexture(hold.field ?? fallback, index: 8)
+        encoder.setTexture(formSpread.order ?? fallback, index: FormSpreadField.textureIndex)
     }
 
     /// The last step's excitation, rest and slime texture, for the tests.

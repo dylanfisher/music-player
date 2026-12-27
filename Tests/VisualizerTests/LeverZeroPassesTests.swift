@@ -13,7 +13,7 @@ import Testing
 /// own time (ADR 0547), no line moves the strands (ADR 0554) or has a part of its own (ADR 0557), nothing slams
 /// it (ADR 0562), nothing leaves the body (ADR 0573), no color is handed on
 /// (ADR 0588), no flock parts from it (ADR 0629), darts (ADR 0636) or is left shaken (ADR 0638), none of it hears a part
-/// of the music (ADR 0640), no note is driven after the steer (ADR 0593), and no rift runs and the piano's pushes stay in the steer (ADR 0499).
+/// of the music (ADR 0640), no form spreads by its grid (ADR 0639), no note is driven after the steer (ADR 0593), and no rift runs and the piano's pushes stay in the steer (ADR 0499).
 /// Fails if one of them runs at its lever's 0, as a pass, a texture or a branch taken.
 @Suite(.largeStack) struct LeverZeroPassesTests {
     @Test func noPassRunsForALeverAtZero() throws {
@@ -24,7 +24,7 @@ import Testing
             .ikebana, .bassNotes, .momentum, .catchRelease,
             .quietRest, .lineStrands, .swellStir, .wobbleRock, .shapeMemory,
             .leadLine, .loudLead, .slam, .collision, .snap, .flyby, .largerWorld, .inheritedColor,
-            .manyFlocks, .shoaling, .shakenFlocks, .listeningAreas,
+            .manyFlocks, .shoaling, .shakenFlocks, .listeningAreas, .formSpread,
         ] {
             made.tuning[lever] = 0
         }
@@ -69,6 +69,7 @@ import Testing
             #expect(!TemperField.runs(step), "frame \(frame)")
             #expect(!made.swarmGrid.shoal.isRunning, "frame \(frame)")
             #expect(made.direction?.listening == .init() && !made.listens, "frame \(frame)")
+            #expect(step.minglePatch.1.w == 0, "frame \(frame)")
             #expect(!CannonShaders.runs(made.direction?.cannon, step), "frame \(frame)")
             #expect(!MomentumShaders.runs(made.direction?.momentum), "frame \(frame)")
             #expect(!ShapeMemoryShaders.runs(made.direction?.shapeMemory), "frame \(frame)")
@@ -88,5 +89,6 @@ import Testing
         }
         #expect(steps == 480 && made.sorter.marks[.temper] == nil)
         #expect(made.sorter.marks[.hearing] == nil)
+        #expect(made.swarmGrid.formSpread.order == nil)
     }
 }

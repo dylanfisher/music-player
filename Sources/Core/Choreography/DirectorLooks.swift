@@ -45,7 +45,7 @@ extension Director {
             among: among,
             outside: outside, massed: massed, mingle: mingle, recalling: recalling,
             cast: castInUse(base), relay: relay, steps: steps, random: &draws)
-        holdMingle(&next, base: base)
+        leadMingle(&next, base: base)
         if mingle || next.relayed { shortenMingle(&next) }
         next.floored = floored
         if hidden { return false }
@@ -88,10 +88,12 @@ extension Director {
     /// Notes the look `looks` has taken for `reason`. Out of `changeLook`'s frame.
     @inline(never) mutating func noteLook(_ reason: LookDirector.Reason) {
         let mingled = looks.mingles ? String(format: ", mingled over %.2f s", looks.seconds) : ""
+        let led = looks.spread == nil ? "" : " at most, as the music leads"
         let outside = looks.outsideCast ? ", outside the cast" : ""
         let relayed = looks.relayed ? ", the style's relay" : ""
         note(
-            "look: \(looks.look.description)\(mingled), \(reason.rawValue)\(outside)\(relayed)")
+            "look: \(looks.look.description)\(mingled)\(led), \(reason.rawValue)\(outside)\(relayed)"
+        )
     }
 
     /// `looks` told what the director knows now for a change: the ambience, whether the

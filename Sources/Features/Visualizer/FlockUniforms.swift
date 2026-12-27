@@ -453,7 +453,8 @@ struct FlockUniforms {
     var edgePatchWays = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
     /// A mingle in patches (ADR 0495, `MinglePatchShaders`): x the weight, y the noise's scale
     /// in 1/u, z how far dense places go first, w how far it runs strand by strand (ADR 0553);
-    /// the noise's drift. All 0 for one share over the body, as before.
+    /// the noise's drift, and in its w how far `FormSpreadField`'s order stands in for the noise (ADR
+    /// 0639). All 0 for one share over the body, as before.
     var minglePatch = (SIMD4<Float>.zero, SIMD4<Float>.zero)
     typealias StrandWalk = (
         SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>

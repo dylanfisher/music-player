@@ -565,7 +565,7 @@ enum FlockShaders {
                                    texture3d<float, access::sample> waveSlope [[texture(5)]],
                                    texture3d<float, access::sample> speciesForces [[texture(6)]],
                                    texture3d<float, access::sample> hitFront [[texture(7)]],
-                                   texture3d<float, access::sample> holdField [[texture(8)]],
+                                   texture3d<float, access::sample> holdField [[texture(8)]], \(FormSpreadField.argument)
                                    \(CellForces.arguments)
                                    const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                    const device uint *packed [[buffer(\(PackedFlock.index)), function_constant(steerPacked)]],
@@ -616,7 +616,7 @@ enum FlockShaders {
             // columns (ADR 0291) give up both by their firmness: held to a line, the flock's
             // pull toward its density gathered it into beads.
             // Its side in a mingle, worked out once: the patches' noise is dear.
-            float side = mingling(u) ? mingleSide(identity, p, density / settle, u) : 0.0;
+            float side = mingling(u) ? (steerSpread && u.minglePatch[1].w > 0.0 ? mingleSideAt(identity, spreadShareAt(p, spreadOrder, u), u) : mingleSide(identity, p, density / settle, u)) : 0.0;
             ShapeHold hold = canvasHeld(p, v, identity, side, u);
             float pull = (crowding > 0.0 ? u.steer.y
                                          : u.flock.x * (1.0 - hold.bound * u.shapeLook.x))

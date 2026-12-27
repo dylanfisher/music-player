@@ -79,6 +79,10 @@ package struct LookMingle: Equatable {
         /// strand by strand along the look's own lines (ADR 0553), each 0 to 1.
         package var dense: Float = 0
         package var strands: Float = 0
+        /// How far the share runs by `FormSpreadField`'s order in place of the noise (ADR 0639), and
+        /// the change it is, by which the field starts again.
+        package var spread: Float = 0
+        package var change = 0
 
         /// The noise's scale, drawn for each mingle, in 1/u: about two to three patches across
         /// the body.
@@ -90,7 +94,8 @@ package struct LookMingle: Equatable {
         static let leans: ClosedRange<Float> = 0.55...1
 
         package var description: String {
-            weight > 0 ? "weight \(weight) scale \(scale) drift \(drift)" : "no patches"
+            (weight > 0 ? "weight \(weight) scale \(scale) drift \(drift)" : "no patches")
+                + (spread > 0 ? " spreading \(spread)" : "")
         }
 
         /// The patches at Mingle in Patches `lever` for the mingle the change after `change`
@@ -285,5 +290,9 @@ extension Director {
         direction.mingle.patch = .drawn(
             lever: base.float(.minglePatches), seed: trackSeed, change: looks.changes,
             seconds: mingleState?.elapsed ?? 0)
+        guard looks.spread != nil else { return }
+        (direction.mingle.patch.spread, direction.mingle.patch.change) = (
+            min(max(base.float(.formSpread), 0), 1), looks.changes
+        )
     }
 }

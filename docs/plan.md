@@ -3620,7 +3620,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
 
 39. **A shape is something the flock takes up, not a place it is sent to** (the owner, 2026-12-26: "our goal
     has shifted a bit to try to push the emergent behavior rather than predefined scenes"; on the three slices
-    below: "lets queue up those 3 items in the order you propose"). A tried twice, not built; B and C not built.
+    below: "lets queue up those 3 items in the order you propose"). A tried twice, not built;
+    B built, 2026-12-26 (ADR 0639, lever Spreading Form), unseen live; C is not.
     - **A's trial, 2026-12-26, reverted.** Each particle kept how loose it was, a cell's rise over its usual speed loosened
       it, and the steer scaled the form's pull by it. By the counts 10 to 36% was loose at a time under steady kicks, but
       a loose particle stayed where the form had been, as fuzz. A force that parts what is loose from what holds made

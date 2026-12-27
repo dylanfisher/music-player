@@ -55,6 +55,8 @@ import Testing
             var director = Director(seed: 2)
             var base = TuningValues()
             (base[.lookEase], base[.lookBlend]) = (lever, 0)
+            // Nor a mingle whose length the music leads (ADR 0639).
+            base[.formSpread] = 0
             for reason in [LookDirector.Reason.section, .cut, .share, .drift, .recall] {
                 director.changeLook(reason, over: beat, base: base)
                 #expect(director.looks.seconds == least, "\(reason) at \(lever)")

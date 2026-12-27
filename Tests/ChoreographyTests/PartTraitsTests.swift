@@ -27,12 +27,13 @@ extension TuningValues {
         return values
     }
 
-    /// These values with the slow mingles' levers at 0 (ADR 0495): a mingle of Mingle Length's
+    /// These values with the slow mingles' levers at 0 (ADRs 0495 and 0639): a mingle of Mingle Length's
     /// bars that never holds, for the tests of a cadence of changes they stretch.
     var beforeSlowMingles: TuningValues {
         var values = self
         values[.mingleLength] = 0
         values[.mingleHold] = 0
+        values[.formSpread] = 0
         return values
     }
 }
@@ -294,6 +295,7 @@ extension TuningValues {
         base[.mingleLength] = 0
         base[.minglePatches] = 0
         base[.mingleHold] = 0
+        base[.formSpread] = 0
         base[.swimmerMusic] = 0
         base[.tracerShowings] = 0
         base[.snareBarrage] = 0

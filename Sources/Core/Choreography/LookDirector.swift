@@ -88,6 +88,10 @@ package struct LookDirector {
     /// The running mingle's stop between its looks (ADR 0495); nil for a share that eases
     /// straight through.
     private(set) var mingleHold: MingleHold?
+    /// The running mingle as the music leads it (ADR 0639), in place of a drawn curve; and what the
+    /// music gives it.
+    private(set) var spread: FormSpread?
+    var heard = FormSpread.Heard()
     /// The particles' clock of sides in a mingle, in turns, and the bars in which a particle
     /// changes side twice at the last step.
     var mingleTurns: Float = 0
@@ -172,7 +176,8 @@ package struct LookDirector {
 
     /// How far the change has eased, 0 to 1.
     var eased: Float {
-        mingleHold?.share(at: progress) ?? LookEase.share(progress, slow: slowStart)
+        spread?.share ?? mingleHold?.share(at: progress)
+            ?? LookEase.share(progress, slow: slowStart)
     }
 
     /// The shape now, partway through a change, or at a middle's share.
@@ -195,7 +200,8 @@ package struct LookDirector {
     var mingleState: LookMingle.State? {
         guard mingles, progress < 1 else { return nil }
         return LookMingle.State(
-            from: fromLook, to: look, elapsed: progress * seconds, length: seconds)
+            from: fromLook, to: look, elapsed: spread?.elapsed ?? progress * seconds,
+            length: seconds)
     }
 
     /// Holds the mingle that starts now, if one does, as `hold` gives, over `seconds`.
@@ -204,9 +210,16 @@ package struct LookDirector {
         (mingleHold, self.seconds, easeTime) = (hold, seconds, seconds)
     }
 
+    /// Lets the music lead the mingle that starts now, if one does, as `spread` has it.
+    mutating func spreadMingle(_ spread: FormSpread) {
+        guard mingles, progress == 0 else { return }
+        (self.spread, seconds, easeTime) = (spread, spread.most, spread.most)
+    }
+
     /// Shortens the mingle that starts now, if one does, to `seconds` at most.
     mutating func shortenMingle(to seconds: Float) {
         guard mingles, progress == 0 else { return }
+        spread?.shorten(to: seconds)
         self.seconds = min(self.seconds, max(seconds, 0))
     }
 
@@ -215,11 +228,11 @@ package struct LookDirector {
     mutating func unmingle(over seconds: Float) {
         guard mingles else { return }
         mingles = false
-        if mingleHold != nil {
+        if mingleHold != nil || spread != nil {
             // A held share isn't the plain ease's: the rest eases on from the shape it holds.
             fromShape = shape
             let rest = min((1 - progress) * self.seconds, seconds)
-            (mingleHold, progress, self.seconds) = (nil, 0, rest)
+            (mingleHold, spread, progress, self.seconds) = (nil, nil, 0, rest)
             return
         }
         self.seconds = min(self.seconds, seconds / max(1 - progress, 1e-3))
@@ -235,7 +248,12 @@ package struct LookDirector {
     package mutating func step(dt: Float, fastest: Float? = nil, hidden: Bool = false) {
         let time = fastest.map { min(seconds, $0) } ?? seconds
         if progress < 1 { (elapsed, easeTime) = (elapsed + min(dt, (1 - progress) * time), time) }
-        progress = min(progress + dt / max(time, 1e-3), 1)
+        if spread != nil, mingles, progress < 1 {
+            spread?.step(dt: dt, heard: heard, fastest: fastest)
+            progress = spread?.share ?? 1
+        } else {
+            progress = min(progress + dt / max(time, 1e-3), 1)
+        }
         cells.step(dt: dt, toward: shape.cells)
         band.step(dt: dt, formation: look.formation, hidden: hidden, soft: SoftVisits.isSoft(look))
         let paletteTime = fastest.map { min(paletteSeconds, $0) } ?? paletteSeconds
@@ -533,7 +551,7 @@ package struct LookDirector {
             cells.draw(&draws, jump: cells.presence == 0)
         }
         keptShown.change(at: progress, to: kept.picked(look.formation, palette))
-        (progress, mingleHold) = (0, nil)
+        (progress, mingleHold, spread) = (0, nil, nil)
         let seconds = relayed ? max(seconds, relay?.seconds ?? 0) : seconds
         (self.seconds, easeTime) = (seconds, seconds)
         // A mingle whose twins still compile is a plain change over the same seconds.
@@ -569,7 +587,7 @@ package struct LookDirector {
             cells.draw(&random, jump: cells.presence == 0)
         }
         keptShown.change(at: progress, to: picked.kept.picked(look.formation, look.palette))
-        (progress, mingleHold) = (0, nil)
+        (progress, mingleHold, spread) = (0, nil, nil)
         seconds = left
     }
 
@@ -621,7 +639,7 @@ package struct LookDirector {
         look = held
         progress = 0
         self.seconds = seconds
-        (mingles, mingleHold) = (false, nil)
+        (mingles, mingleHold, spread) = (false, nil, nil)
         return true
     }
 
@@ -656,7 +674,7 @@ package struct LookDirector {
         (fromPalette, heldPalette, paletteProgress) = (asked.from.palette, nil, 1)
         // The share as the change's progress, for the panel's look line.
         (progress, self.seconds, mingles) = (asked.share, seconds, asked.kind == .mingle)
-        mingleHold = nil
+        (mingleHold, spread) = (nil, nil)
         return true
     }
 
@@ -666,7 +684,7 @@ package struct LookDirector {
         let near = ended.share >= 0.5
         (earlier, from, elapsed, easeTime) = (nil, near ? ended.from : ended.to, 0, seconds)
         look = ended.nearer
-        (progress, self.seconds, mingles, mingleHold) = (0, seconds, false, nil)
+        (progress, self.seconds, mingles, mingleHold, spread) = (0, seconds, false, nil, nil)
         // Two palettes are all the picture mixes: the one it leaves and the nearer parent's.
         fromPalette = near ? ended.from.palette : ended.to.palette
         let toward = near ? ended.share : 1 - ended.share

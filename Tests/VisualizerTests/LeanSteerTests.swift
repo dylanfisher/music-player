@@ -279,7 +279,7 @@ import Testing
             (.drums, { $0.snare.x = -1 }), (.drums, { $0.snare.y = 1 }),
             (.drums, { $0.snare.z = 1 }), (.seldom, { $0.kickTravel.x = 1 }),
             (.forms, { $0.form.z = 1 }), (.rare, { $0.fold.x = 1 }),
-            (.rare, { $0.lightning.x = 1 }),
+            (.rare, { $0.lightning.x = 1 }), (.spread, { $0.minglePatch.1.w = 1 }),
             (.seldom, { $0.population.x = 1 }), (.seldom, { $0.selfHold.x = 1 }),
             ([.forms, .seldom], { $0.form.x = 1 }), ([.forms, .seldom], { $0.form.w = 1 }),
         ]

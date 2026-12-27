@@ -127,9 +127,10 @@ package struct LookStatus: Equatable, Sendable {
 extension LookStatus {
     /// `looks`' look and change, `since` seconds after it, arrived at `arrived`. The change
     /// takes the seconds it has run and those left at its pace now, so a comeback's shorter
-    /// ease shows its own length.
+    /// ease shows its own length; one the music leads, the most it may take.
     init(_ looks: LookDirector, since: Float, arrived: Double?) {
-        let length = looks.elapsed + (1 - looks.progress) * looks.easeTime
+        let length =
+            looks.spread?.most ?? looks.elapsed + (1 - looks.progress) * looks.easeTime
         self.init(
             look: looks.look, from: looks.from,
             earlier: looks.earlier.map { Earlier(from: $0.from, progress: $0.progress) },

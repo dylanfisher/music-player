@@ -940,6 +940,11 @@ extension Tune {
                 + "forces make something neither makes alone, then goes on, sometimes first back "
                 + "part of the way: about a quarter of mingles, more on calm music, none where "
                 + "the track cuts on phrases. 0 never holds."
+        case .formSpread:
+            "How far a new form starts where hits land and spreads from place to place, with hits and "
+                + "loud parts pushing it on and a quiet part letting it stall or give places back. It "
+                + "stands in for Hold Between Looks and the patches' noise, and always ends. 0 gives "
+                + "those back."
         case .sceneMegapixels:
             "With the scene capped, the most pixels drawn before scaling up. Higher is "
                 + "crisper on a big screen and costs more."

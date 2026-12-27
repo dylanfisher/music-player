@@ -244,6 +244,7 @@ extension Director {
         stepBrutalKick(&direction, base, dt)
         stepSmallFlocks(&direction, features, at: position, base, dt)
         stepTempers(&direction, at: position, base, dt)
+        hearFormSpread(direction, at: position, base, dt)
         stepShoaling(&direction, base, dt)
         stepListening(&direction, at: position, base, dt)
         stepBackgroundPart(&direction, features, at: position, base, dt)
