@@ -240,6 +240,8 @@ import Testing
         func frames(_ hits: DeepMap.Hits?, lever: Double) -> [DirectorTests.Frame] {
             var base = TuningValues()
             (base[.hitsOnTime], base[.ownRhythm]) = (lever, 0)
+            // What the drums claim of the body goes by the map's hits too (ADR 0640).
+            base[.listeningAreas] = 0
             var map = DirectorPhraseTests.map(duration: 40) {
                 DirectorPhraseTests.deep(
                     grid: $0.beats!, phraseFirstBar: 0, downbeat: 0.9, sections: $0.sections)

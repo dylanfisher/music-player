@@ -161,6 +161,8 @@ import simd
         let made = try flock(inParts: inParts)
         // The body's kick: the flocks that live by themselves have a step of their own (ADR 0629).
         made.tuning[.manyFlocks] = 0
+        // And the steer's own: the areas' answer goes by the time since the hit (ADR 0640).
+        made.tuning[.listeningAreas] = 0
         made.halfSteer.strikes = strikes
         var (kicks, frame, since) = ([Float](), 0, Int.max / 2)
         var peak: Float = 0

@@ -19,7 +19,8 @@ import simd
 
     /// A flock in loud music with swimmers among the rings, every pass after the steer on: a
     /// crash's shell, a rift, a body part way divided, a cannon, two faces, a chain
-    /// of detonations, a drop's act, a bass note and a region caught. With `grows`, a composition's body
+    /// of detonations, a drop's act, a bass note, a push on the areas
+    /// that hear it and a region caught. With `grows`, a composition's body
     /// grows in place of the outline's pull.
     static func flock(
         _ pipelines: FlockPipelines? = nil, grows: Bool = false,
@@ -84,10 +85,15 @@ import simd
             (memory.marks[index].radius, memory.marks[index].seed) = (0.5, Float(index + 3))
             (memory.marks[index].depth, memory.marks[index].before) = (0.9, 0.9)
         }
+        var listening = Listening.Frame()
+        listening.weight = 1
+        listening.pushes = [Listening.Push(.drums, at: [0.3, 0, 0.2], size: 0.5)]
+        (listening.pushes[0].since, listening.pushes[0].pushed) = (0.08, 0.03)
         // What is out in the larger world the merged kernel leaves alone and the passes one by one
         // don't (ADR 0573).
         made.tuning[.largerWorld] = 0
-        made.directing = { [bass, lead, spin, caught, sound, memory, slam, staged] direction in
+        made.directing = {
+            [bass, lead, spin, caught, sound, memory, slam, staged, listening] direction in
             // Its own growth would take the outline's place (ADR 0614).
             direction.body.free = FreeGrowth.Frame()
             direction.staged = staged.frame
@@ -99,6 +105,7 @@ import simd
             direction.detonation = chain
             direction.dropAct = act
             direction.bassNotes = bass
+            direction.listening = listening
             direction.leadPart = lead
             direction.catching = caught
             direction.cellSplit = CellSplit.Frame(amount: 1, cuts: [cut], sorted: 0.3, seed: 5)
@@ -127,6 +134,8 @@ import simd
             u.flash = SIMD4(1, FlashField.cellsPerSecond, stage, 1)
             u.flashOrigin = SIMD4(0, 0, 0, step == 5 ? 1 : 0)
         }
+        // Its own first step makes them, after that step's passes are chosen.
+        _ = made.sorter.marks.make(.hearing)
         return made
     }
 

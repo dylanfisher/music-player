@@ -74,12 +74,15 @@ struct PartClaims: Equatable {
 
     let starts: [Double]
     let claims: [[Float]]
+    /// Each part's strength over each bar, by `Part`'s order.
+    let strengths: [[Float]]
     let leads: [Part?]
     /// The share of each bar the bass has a pitch to follow over.
     let sure: [Float]
 
     init(_ bars: [Heard]) {
         (starts, sure) = (bars.map(\.start), bars.map(\.sure))
+        strengths = bars.map(\.strengths)
         let usual = Part.allCases.map { part in
             max(
                 Self.quantile(PartReading.usualShare, of: bars.map { $0.strengths[part.rawValue] }),

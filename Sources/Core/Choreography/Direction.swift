@@ -235,6 +235,9 @@ package struct Direction: Equatable {
     package var staged = StagedImpact.Frame()
     /// What the unseen predator the flocks dart from lives on (ADR 0636), none at Shoaling 0.
     package var shoal = Shoaling.Frame()
+    /// What the particles hear of the music's parts and the pushes they answer by it (ADR 0640), none at
+    /// Listening Areas 0.
+    package var listening = Listening.Frame()
     /// Where this step's comet passes to one side of the body (ADR 0563), none for anywhere.
     package var cometAside = CometAside()
     /// How far the flock waits for its cycle's turn now (ADR 0545), at Wait for the Turn over 0.

@@ -48,6 +48,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
     static let pigment = AfterSteer(rawValue: 1 << 21)
     /// A solo piano's notes (ADR 0593), before the flock's own time, which it wakes its places from.
     static let notes = AfterSteer(rawValue: 1 << 22)
+    /// How each particle answers a push by what it hears of the music (ADR 0640), before the flock's
+    /// own time.
+    static let listening = AfterSteer(rawValue: 1 << 23)
 
     /// Every pass in the order they run, that of the kernel's constants, with its own pipeline.
     static let passes: [(pass: AfterSteer, kernel: FlockOptionalKernel)] = [
@@ -60,11 +63,12 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         (.detonation, .detonateParticles), (.dropAct, .dropActParticles),
         (.bass, .bassParticles), (.lead, .leadParticles), (.slam, .slamParticles),
         (.collision, .collideParticles), (.snap, .snapParticles),
-        (.flyby, .flybyParticles), (.notes, .pianoNoteParticles), (.localTime, .localTimeParticles),
+        (.flyby, .flybyParticles), (.notes, .pianoNoteParticles),
+        (.listening, .listenParticles), (.localTime, .localTimeParticles),
     ]
 
     /// The hits among them whose pushes a strike gives between a part's turns too (`HitStrike`).
-    static let sudden: AfterSteer = [.rifts, .detonation, .slam, .collision, .snap]
+    static let sudden: AfterSteer = [.rifts, .detonation, .slam, .collision, .snap, .listening]
 
     /// The first of the kernel's constants, `afterShell`, past the steer's; the rest after it.
     static let constantsIndex = FlockPipelines.steerPairIndex + 2
@@ -148,8 +152,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterSnap [[function_constant(\(constantsIndex + 18))]];
         constant bool afterFlyby [[function_constant(\(constantsIndex + 19))]];
         constant bool afterNotes [[function_constant(\(constantsIndex + 20))]];
-        constant bool afterLocalTime [[function_constant(\(constantsIndex + 21))]];
-        constant bool afterWorld [[function_constant(\(constantsIndex + 22))]];
+        constant bool afterListening [[function_constant(\(constantsIndex + 21))]];
+        constant bool afterLocalTime [[function_constant(\(constantsIndex + 22))]];
+        constant bool afterWorld [[function_constant(\(constantsIndex + 23))]];
         constant bool afterReadsLight = afterRifts || afterLight || afterPigment || afterFlash
             || afterLead;
         constant bool afterWritesLight = afterRifts || afterLight || afterPigment || afterFlash
@@ -278,6 +283,12 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
+        static ParticleStep listenStep(ParticleStep at, uint identity, uint held,
+                                       constant FlockUniforms &u, constant float4 *lanes) {
+            listened(at.place, at.v, identity, held, u, lanes);
+            return at;
+        }
+
         static ParticleStep localTimeStep(ParticleStep at, float3 was, half4 held) {
             localTimed(at.place, at.v, was, held);
             return at;
@@ -316,6 +327,10 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
                 [[buffer(\(SnapShaders.index)), function_constant(afterSnap)]],
             constant float4 *flyby
                 [[buffer(\(FlybyShaders.index)), function_constant(afterFlyby)]],
+            const device uint *hearing
+                [[buffer(\(ListeningShaders.heldIndex)), function_constant(afterListening)]],
+            constant float4 *listening
+                [[buffer(\(ListeningShaders.index)), function_constant(afterListening)]],
             const device half4 *kept
                 [[buffer(\(LocalTimeShaders.index)), function_constant(afterLocalTime)]],
             const device uint *pigments
@@ -380,6 +395,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             if (afterSnap) at = snapStep(at, identity, u, snap);
             if (afterFlyby) at = flybyStep(at, identity, u, flyby);
             if (afterNotes) at = notesStep(at, identity, u);
+            if (afterListening && !swimmer) at = listenStep(at, identity, hearing[id], u, listening);
             if (afterLocalTime) {
                 // A strike's particles move on after it, so it holds back their velocities alone.
                 float3 was = u.dense.z < u.motion.x ? previous[id].xyz : stored.xyz;
@@ -398,7 +414,9 @@ extension ReleaseShell {
     /// pass's: one more there is past what the compiler type-checks in time.
     static let withAfterSteer =
         source + LightDrainField.source + BackgroundAnswerShaders.source + LargerWorldGrid.source
-        + HitStrike.source + (FuzzHome.source + TemperShaders.source + ShoalShaders.source)
+        + HitStrike.source
+        + (FuzzHome.source + TemperShaders.source + ShoalShaders.source
+            + ListeningShaders.source)
         + AfterSteer.source
 }
 
@@ -469,6 +487,7 @@ extension FlockRenderer {
             rest.isSubset(of: .world) ? [] : rest.union(passes.intersection(.world)), encoder,
             steering, \.rest)
         encodeSpeedTrails(encoder, steering)
+        encodeHearing(encoder, steering, whole: whole)
         encodeTempers(encoder, steering, whole: whole, passes: every)
     }
 
@@ -528,6 +547,7 @@ extension FlockRenderer {
         if stagedFrame.runs(.snap) { passes.insert(.snap) }
         if stagedFrame.runs(.flyby) { passes.insert(.flyby) }
         if NoteLeadShaders.runs(u) { passes.insert(.notes) }
+        if listens { passes.insert(.listening) }
         if localTime.runs(u, direction) { passes.insert(.localTime) }
         for (pass, kernel) in AfterSteer.passes where pipelines.optional[kernel] == nil {
             passes.remove(pass)
@@ -604,7 +624,9 @@ extension FlockRenderer {
         }
         if passes.contains(.bass), let frame = direction?.bassNotes, let pose {
             bind(
-                BassNoteShaders.lanes(frame, steering, camera: pose.camera), BassNoteShaders.index)
+                BassNoteShaders.lanes(
+                    frame, steering, camera: pose.camera, kept: listens ? bassKept : 1),
+                BassNoteShaders.index)
         }
         if passes.contains(.slam) {
             bind(
@@ -621,6 +643,7 @@ extension FlockRenderer {
                 stagedView.flybyLanes(stagedFrame, steering, facing: pose?.camera.facing),
                 FlybyShaders.index)
         }
+        if passes.contains(.listening) { bindListening(encoder) }
         if passes.contains(.lead), let direction, let pose {
             bind(
                 leadPartView.lanes(

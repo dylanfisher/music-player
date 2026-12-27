@@ -5,7 +5,7 @@ import Metal
 /// them with the particles (ADR 0622): by identity, each particle's was a read far from the last
 /// one's on every step.
 final class ParticleMarks {
-    enum Kind: CaseIterable { case flash, pigment, temper }
+    enum Kind: CaseIterable { case flash, pigment, temper, hearing }
 
     /// The buffer indices the sort's kernels take a mark and its spare at, and the particles moved
     /// and the most the buffers hold.

@@ -219,6 +219,8 @@ import simd
             made.tuning[.smallFlocks] = 0
             // The kick's way in as it was drawn, not turned from a bass note's side (ADR 0542).
             made.tuning[.bassNotes] = 0
+            // Nor the areas' own answer, which crosses the body in its own time (ADR 0640).
+            made.tuning[.listeningAreas] = 0
             made.tuning[.hitsTravel] = travels
             made.tuning[.hitTravelSpeed] = 1
             // A bare drum loop with no hats can read as a swell (ADR 0550), which moves the body.

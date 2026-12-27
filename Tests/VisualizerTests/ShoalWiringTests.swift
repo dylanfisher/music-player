@@ -84,7 +84,7 @@ import simd
         return (near, far, velocities)
     }
 
-    private static func write<Value>(
+    static func write<Value>(
         _ values: [Value], to buffer: MTLBuffer, on made: FlockRenderer
     )
         throws

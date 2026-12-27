@@ -31,10 +31,11 @@ enum BassNoteShaders {
 
     /// The pass's lanes for `frame`, seen by `camera`: how many lumps, then three for each: its
     /// middle from the body's, in body radii, and its push; its way and its radius; its seed and how far it is a quick line's.
-    /// For a part of the flock, steered over a few steps, the push is between the last two's.
-    static func lanes(_ frame: BassNotes.Frame, _ u: FlockUniforms, camera: FlockCamera)
-        -> [SIMD4<Float>]
-    {
+    /// For a part of the flock, steered over a few steps, the push is between the last two's. `kept` is the
+    /// share of it the bass's own area leaves (`ListeningField`).
+    static func lanes(
+        _ frame: BassNotes.Frame, _ u: FlockUniforms, camera: FlockCamera, kept: Float = 1
+    ) -> [SIMD4<Float>] {
         let earlier = u.motion.x > 0 ? u.dense.z / u.motion.x : 0
         func world(_ way: SIMD3<Float>) -> SIMD3<Float> {
             camera.right * way.x + camera.up * way.y + camera.back * way.z
@@ -42,7 +43,8 @@ enum BassNoteShaders {
         var lanes = [SIMD4<Float>(0, 0, 0, 0)]
         for lump in frame.lumps where lump.push > 0 || lump.before > 0 {
             lanes.append(
-                SIMD4(world(lump.place), lump.push + (lump.before - lump.push) * earlier))
+                SIMD4(
+                    world(lump.place), kept * (lump.push + (lump.before - lump.push) * earlier)))
             lanes.append(SIMD4(world(lump.way), lump.radius))
             lanes.append(SIMD4(lump.seed, lump.quick, 0, 0))
         }

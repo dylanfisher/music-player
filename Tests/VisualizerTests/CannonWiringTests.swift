@@ -26,6 +26,8 @@ import simd
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
         // Nothing that holds the whole flock, which lets a cannon go.
         made.tuning[.macroEvents] = 0
+        // The areas' push, a force by the place, makes more of its rounding (ADR 0640).
+        made.tuning[.listeningAreas] = 0
         made.tuning[.fieldTakeovers] = 0
         made.follow(track: VisualizedTrack(title: "Hard", artist: nil, genre: "Techno"), seed: 7)
         for start in stride(from: 0, to: frames, by: 60) {

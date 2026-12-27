@@ -72,7 +72,7 @@ package struct Director {
     var piano = PianoKeys()
     /// Who leads the hue, the shape, the orbs and the place (99u2), and the hue it leads.
     package internal(set) var leadVoice = LeadVoice()
-    var hueLead = HueLead()
+    var hueLead = HueLead(), listening = Listening()
     var schemePlace = ColorSchemePlace(), schemeWalk = SchemeWalk(), largerWorld = LargerWorld()
     var quick: Float = 0, speedFall = SpeedFall(), pigments = Pigments(), farView = FarView()
     var loudLight = LoudLight(), leadChannels = LeadChannels(), tempers = Tempers()

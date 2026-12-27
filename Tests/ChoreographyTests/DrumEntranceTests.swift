@@ -203,6 +203,8 @@ import Testing
         // Nor colors the particles hand on (ADR 0588).
         base[.inheritedColor] = 0
         base[.manyFlocks] = 0
+        // Nor parts of the body that hear parts of the music (ADR 0640).
+        base[.listeningAreas] = 0
         // Nor a hard kick's dark (ADR 0607).
         base[.lightDrain] = 0
         // Nor the camera's small cuts on a run of hits (ADR 0633).

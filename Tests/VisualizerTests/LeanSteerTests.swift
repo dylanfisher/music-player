@@ -73,6 +73,8 @@ import Testing
         var (lean, step) = (0, 0)
         let ours = try OrganicShapeTests.heard(formation, music: "hard", frames: frames) {
             configure($0)
+            // The areas' push, a force by the place, makes more of its rounding (ADR 0640).
+            $0.tuning[.listeningAreas] = 0
             $0.steerKernel = { pipelines, u in
                 step += 1
                 guard step == frames else { return pipelines.steerOrPlain(for: u) }
@@ -82,6 +84,8 @@ import Testing
         }
         let whole = try OrganicShapeTests.heard(formation, music: "hard", frames: frames) {
             configure($0)
+            // The areas' push, a force by the place, makes more of its rounding (ADR 0640).
+            $0.tuning[.listeningAreas] = 0
             $0.steerKernel = { pipelines, u in pipelines.steerOrPlain(for: u) }
         }
         #expect(lean == 1 && step == frames, "\(lean) lean frames, \(step) steps")

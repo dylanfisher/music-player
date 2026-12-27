@@ -39,6 +39,8 @@ final class SwarmGrid {
     let shoal = ShoalField()
     /// Which of the two are handed on in a step.
     var handingTurns = HandingTurns()
+    /// What the particles hear of the music's parts, handed on (ADR 0640).
+    let listening: ListeningField
     /// Where a chain's dense pockets are (ADR 0540).
     let pockets: DensePockets
 
@@ -55,6 +57,7 @@ final class SwarmGrid {
         flash = try FlashField(device: device, pipelines: pipelines)
         pigments = PigmentField(device: device, pipelines: pipelines)
         tempers = TemperField(device: device)
+        listening = ListeningField(device: device)
         pockets = try DensePockets(device: device, pipelines: pipelines)
     }
 

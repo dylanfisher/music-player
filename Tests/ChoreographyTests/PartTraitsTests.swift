@@ -180,6 +180,7 @@ extension TuningValues {
             .replacing(", laid: not turned", with: "")
             .replacing(", free: not grown", with: "")
             .replacing(", shoal: no predator", with: "")
+            .replacing(", listening: no listening", with: "")
             .replacing(
                 ", momentum: no spin, swellSound: no swell's sound, shapeMemory: no marks, slam: no slam, staged: nothing staged, cometAside: to no side, turnWait: 0.0,",
                 with: ","
@@ -281,6 +282,8 @@ extension TuningValues {
         base[.inheritedColor] = 0
         // Nor flocks that part from the body (ADR 0629).
         base[.manyFlocks] = 0
+        // Nor parts of the body that hear parts of the music (ADR 0640).
+        base[.listeningAreas] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0

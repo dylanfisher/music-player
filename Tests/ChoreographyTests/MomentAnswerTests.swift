@@ -42,6 +42,8 @@ import Testing
         base[.shapeMemory] = 0
         // And how near they bring the next new temper (ADR 0629).
         base[.manyFlocks] = 0
+        // Nor parts of the body that hear parts of the music (ADR 0640).
+        base[.listeningAreas] = 0
         let fps = 20.0
         var director = DirectorPhraseTests.director(map, at: 4, base: base)
         return (1...Int(15 * fps)).map { index in
