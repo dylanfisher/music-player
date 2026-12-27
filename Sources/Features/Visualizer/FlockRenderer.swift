@@ -99,8 +99,7 @@ final class FlockRenderer {
     var sortsWhole = false
     var sinceSort = 0
     var sliceTurns = SliceTurns()
-    /// The density grid's shift in cells (`FlockUniforms.gridShift`); a redraw keeps it.
-    private(set) var gridShift = SIMD4<Float>.zero
+    var gridTurns = GridTurns()
     /// Set when the count drawn changed while sorted, to put the drawn ones first again.
     private(set) var sortDue = false
     /// Set when this step's splat moves the particles to the places the step before ranked,
@@ -659,7 +658,9 @@ final class FlockRenderer {
             }
         }
         pass("whites", commands) { commands in
-            guard counts, !(dt > 0) || seconds - whitesAt >= WhiteCount.between else { return }
+            guard counts, !(dt > 0) || seconds - whitesAt >= WhiteCount.between,
+                !(gridTurns.takesTurns && gridTurns.fills)
+            else { return }
             whitesAt = seconds
             encodeWhites(
                 uniforms, scene: scene, tiled: tiled, accented: accented,
@@ -686,12 +687,9 @@ final class FlockRenderer {
     func encodeStep(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
         if carried.waits || !(uniforms.motion.x > 0) { settleCarried(on: commands) }
         encodeOrder(movesPrevious: !(uniforms.motion.x > 0), on: commands)
-        if uniforms.motion.x > 0 {
-            let parts = halfSteer.parts(particles: uniforms.grid.w, seconds: uniforms.motion.x)
-            gridShift = GridSplat.shifted(gridShift, parts: parts)
-        }
+        stepGridTurns(uniforms, sorts: scattersInSplat != nil)
         trailTurns.step(uniforms.motion.x, takes: particleCount >= halfSteer.least)
-        uniforms.gridShift = gridShift
+        uniforms.gridShift = gridTurns.shift
         uniforms.dropFaint()
         encodeField(&uniforms, on: commands)
         encodeSteer(&uniforms, on: commands)
@@ -754,6 +752,12 @@ final class FlockRenderer {
     }
 
     private func encodeField(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
+        if gridTurns.fills { encodeDensity(&uniforms, on: commands) }
+        encodeSwarmGrids(&uniforms, on: commands)
+        encodeGridFields(&uniforms, on: commands)
+    }
+
+    private func encodeDensity(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
         // With the species on, the same pass adds their weights into their own atlas.
         let kinds =
             uniforms.species.x > 0
@@ -790,8 +794,6 @@ final class FlockRenderer {
             dispatchOverAtlas(encoder)
             encoder.endEncoding()
         }
-        encodeSwarmGrids(&uniforms, on: commands)
-        encodeGridFields(&uniforms, on: commands)
     }
 
     private func encodeSteer(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
@@ -866,8 +868,8 @@ final class FlockRenderer {
     var tonesByTile = true
 
     /// How many times thinner the splat's sample is, which `FeatureScale` raises before the
-    /// frames run late (ADR 0251, 0252). The grid is still splatted every step: splatted every
-    /// second or fourth, the whole frame's light pulsed at that rate.
+    /// frames run late (ADR 0251, 0252). The grid is filled no less often for it: filled every
+    /// fourth step, the whole frame's light pulsed at that rate.
     var splatThinning = 1
 
     /// Encodes the pass `name` by `body` on `commands`, or while `passTimes` is set on a

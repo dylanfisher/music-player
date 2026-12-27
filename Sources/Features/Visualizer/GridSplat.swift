@@ -121,6 +121,36 @@ final class GridSplat {
     }
 }
 
+/// When the density grid is filled anew. Each particle reads it at its part's turn alone
+/// (`HalfSteer`), so on a fast display a flock that steps in parts has it filled in every other step,
+/// and what else runs at times (`HandingTurns`, `WhiteCount`) takes the steps between.
+struct GridTurns {
+    /// What the grid holds, which a step that changes it fills at once.
+    struct Filling: Equatable {
+        var drawn: Int
+        var stride: Float
+        var hasSpecies: Bool
+    }
+
+    /// The grid's shift in cells where it was last filled (`FlockUniforms.gridShift`).
+    private(set) var shift = SIMD4<Float>.zero
+    /// Whether this step fills it, and whether it takes turns at it.
+    private(set) var (fills, takesTurns) = (true, false)
+    private var next = SIMD4<Float>.zero
+    private var filled: Filling?
+
+    /// Starts a step of a flock in `parts`; `rests` where its turn is the others', if it `takesTurns`.
+    mutating func step(_ filling: Filling, parts: Int, takesTurns: Bool, rests: Bool) {
+        self.takesTurns = takesTurns && parts > 1
+        next = GridSplat.shifted(next, parts: parts)
+        fills = !(self.takesTurns && rests) || filling != filled
+        if fills { (shift, filled) = (next, filling) }
+    }
+
+    /// Fills it where it lies, for a frame that steps no time.
+    mutating func redraw() { (fills, takesTurns) = (true, false) }
+}
+
 extension GridSplat {
     /// The splat's kernels, a part of `FlockShaders.source` after the grid's and the species'
     /// functions.

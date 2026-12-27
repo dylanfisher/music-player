@@ -89,7 +89,7 @@ import Testing
     /// the field's sample thinned `every` times once warm.
     static func measure(
         _ scenario: String, count: Int, every: Int = 1, warm: Float = 4, frames: Int = 48
-    ) throws -> (local: Float, global: Float) {
+    ) throws -> (local: Float, global: Float, slow: Float) {
         let width = FlockClipTests.width
         let height = FlockClipTests.height
         let renderer = try scene(scenario, count: count)
@@ -124,18 +124,22 @@ import Testing
                     pixels, to: URL(fileURLWithPath: still + "-\(scenario)-\(count).png"))
             }
         }
-        // The whole frame's light as one block, for a pulse of all of it.
-        return (strobe(drawn), strobe(drawn.map { [$0.reduce(0, +)] }))
+        // The whole frame's light as one block, for a pulse of all of it, and over every two frames in
+        // a row, for one slower than from each frame to the next, which at 120 Hz can't be seen.
+        let whole = drawn.map { $0.reduce(0, +) }
+        let pairs = zip(whole, whole.dropFirst()).map { [($0 + $1) / 2] }
+        return (strobe(drawn), strobe(whole.map { [$0] }), strobe(pairs))
     }
 
     /// The calm haze's banks at a million, the field's sample thinned as the frames' time
-    /// thins it: the whole frame's light doesn't pulse. Splatted every second step instead,
-    /// it pulsed about ten times as much as at full rate.
+    /// thins it: the whole frame's light doesn't pulse. A big flock's is filled in every other step
+    /// (`GridTurns`, ADR 0646), which moves the light by up to a two hundredth from each frame to the
+    /// next, far too little and too fast to see, and by no more than before over every two.
     @Test(.soak) func aThinnedFieldDoesNotPulseTheFrame() throws {
         let full = try Self.measure("banks", count: 1_000_000, every: 1)
         let thinned = try Self.measure("banks", count: 1_000_000, every: 2)
-        #expect(thinned.global < 3 * max(full.global, 2e-4), "\(thinned) against \(full)")
-        #expect(thinned.global < 1e-3, "\(thinned)")
+        #expect(thinned.slow < 3 * max(full.slow, 2e-4), "\(thinned) against \(full)")
+        #expect(thinned.slow < 1e-3 && thinned.global < 0.01, "\(thinned)")
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_STROBE"] != nil))
@@ -148,8 +152,8 @@ import Testing
                     let value = try Self.measure(scenario, count: count, every: every)
                     print(
                         String(
-                            format: "strobe %@ %d thinned %d: local %.4f global %.4f",
-                            scenario, count, every, value.local, value.global))
+                            format: "strobe %@ %d thinned %d: local %.4f global %.4f slow %.4f",
+                            scenario, count, every, value.local, value.global, value.slow))
                 }
             }
         }

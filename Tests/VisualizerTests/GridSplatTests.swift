@@ -269,6 +269,32 @@ import Testing
         #expect(abs(read[0].w - own) < 0.01 * own, "read \(read[0].w), its cell \(own)")
     }
 
+    /// A flock in parts on a fast display fills its grid in every other step, where it would have lain with
+    /// one filled in all, so each part still finds it moved by the same between two of its turns. What
+    /// changes the grid fills it at once, and a flock that steps whole fills it in every step.
+    @Test func theGridIsFilledInEveryOtherFastStep() {
+        var (turns, every, whole) = (GridTurns(), GridTurns(), GridTurns())
+        var held = GridTurns.Filling(drawn: 10, stride: 1, hasSpecies: false)
+        var shifts: [SIMD4<Float>] = []
+        for step in 0..<24 {
+            let rests = step % 2 == 1
+            turns.step(held, parts: 6, takesTurns: true, rests: rests)
+            every.step(held, parts: 6, takesTurns: false, rests: rests)
+            whole.step(held, parts: 1, takesTurns: true, rests: rests)
+            #expect(turns.fills == !rests && every.fills && whole.fills)
+            #expect(rests || turns.shift == every.shift)
+            shifts.append(turns.shift)
+        }
+        for step in 6..<24 {
+            let moved = shifts[step] - shifts[step - 6] - GridSplat.shiftStep
+            let off = moved - moved.rounded(.toNearestOrEven)
+            #expect((off * off).sum() < 1e-8, "\(moved)")
+        }
+        held.hasSpecies = true
+        turns.step(held, parts: 6, takesTurns: true, rests: true)
+        #expect(turns.fills)
+    }
+
     /// A dense slow flock, its crowd denser than it settles at everywhere, holds no lattice on
     /// the grid: the particles' positions have no more at the period of a cell than at periods
     /// near it, where held still, the grid packs them into knots, one a cell, and the period

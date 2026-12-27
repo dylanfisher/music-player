@@ -3142,6 +3142,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
         song: "One More Time" from a mean of 4.96 and 4.99 ms to 4.78 and 4.76, Beethoven's op. 74 from
         4.66 and 4.93 to 4.44 and 4.81, "Louder" from 5.55 and 5.70 to 5.34 and 5.47. The 95th percentile
         fell by 0.05 to 0.3 in all six; the worst frames are as they were.
+    39. Built, 2026-12-26 (ADR 0646): on a display of more than 90 Hz a flock that steps in parts has its
+        density grid, the grid's slope and the species' filled in every other step, and what the particles
+        hand on and the count of white run in the steps between. At 4M on an M1 Max at 3456x2234, nine runs
+        of 20 s of three songs: 0.13 to 0.28 ms less on average, of 4.7 to 5.9, and a 95th percentile up to
+        0.39 lower in eight of them.
+    Dropped after 39, at 4M: a steer without the second palette's code (nothing past the noise), and what
+    the particles hear struck between a part's turns only just after a drum (5.63 to 5.69 ms and 5.39 to
+    5.33: Listening Areas' cost is its own code, not how often it runs).
     Tried and dropped after 36, 2026-12-26, at 4M: threadgroups of 64, 128 or 512 (nothing past the
     noise); a frame's passes with only the waits their reads and writes need (0.02 to 0.09 ms, give or
     take 0.06); the picture at 4 bytes a pixel for every pass (0.02 to 0.08 ms). Two runs of one song

@@ -101,8 +101,8 @@ import simd
             pairs > 0 && same / pairs > chance + 0.3 * (1 - chance), "\(same / pairs) \(chance)")
     }
 
-    /// On a fast display a flock in parts hands the pigments on in a step and the other kinds in the
-    /// next, and each for every second there was; on a slower one, or whole, all in every step.
+    /// On a fast display a flock in parts hands all kinds on in every other step, and each for every second
+    /// there was; on a slower one, or whole, in every step.
     @Test func theKindsTakeTurnsAndLoseNoTime() {
         for (dt, inParts, together) in [
             (Float(1.0 / 120), true, false), (1.0 / 120, false, true), (1.0 / 60, true, true),
@@ -114,8 +114,7 @@ import simd
                 let all = [HandingTurns.Kind.pigments, .tempers, .hearing].map {
                     turns.seconds($0, dt, inParts: inParts)
                 }
-                #expect(((all[0] == nil) != (all[1] == nil)) == !together)
-                #expect((all[1] == nil) == (all[2] == nil))
+                #expect(all.compactMap { $0 }.count == (together || turns.isHanding ? 3 : 0))
                 handed += SIMD3(all[0] ?? 0, all[1] ?? 0, all[2] ?? 0)
             }
             #expect(abs(handed - 12 * dt).max() < 1.5 * dt)

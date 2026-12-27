@@ -180,6 +180,18 @@ final class SwarmGrid {
 }
 
 extension FlockRenderer {
+    /// Starts the turns of a step of `uniforms`; one that `sorts` in its splat fills the grid.
+    func stepGridTurns(_ uniforms: FlockUniforms, sorts: Bool) {
+        guard uniforms.motion.x > 0 else { return gridTurns.redraw() }
+        swarmGrid.handingTurns.next()
+        let parts = halfSteer.parts(particles: uniforms.grid.w, seconds: uniforms.motion.x)
+        gridTurns.step(
+            GridTurns.Filling(
+                drawn: particleCount, stride: uniforms.tone.w, hasSpecies: uniforms.species.x > 0),
+            parts: parts, takesTurns: HandingTurns.apart(uniforms.motion.x, inParts: parts > 1) > 1,
+            rests: swarmGrid.handingTurns.isHanding && !sorts)
+    }
+
     /// The swarm's noise at Swarm Jitter 1 and a part's noise of 1, in top speeds a second.
     /// At this share the panel's default and a main part sit at the knee of the flock's order,
     /// its polarisation half way between ordered and not (ADR 0259); 0.8, as first built,
@@ -284,7 +296,8 @@ extension FlockRenderer {
         if uniforms.species.x > 0 {
             if swarmGrid.holdsSpecies {
                 pass("species", commands) { commands in
-                    guard let encoder = commands.makeComputeCommandEncoder() else { return }
+                    guard gridTurns.fills, let encoder = commands.makeComputeCommandEncoder()
+                    else { return }
                     swarmGrid.encodeSpeciesField(
                         encoder, uniforms: &uniforms, dispatch: { dispatchOverAtlas($0) })
                     encoder.endEncoding()
