@@ -3255,7 +3255,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     into fish shoaling behavior (more sudden moment of large swarms of particles, devolving into
     emergent fish/swimmer like structures). we want to make sure this is tuned for appropriate music -
     e.g. faster and harder songs can emerge with faster and more extreme shoaling and darting of shapes.
-    i imagine at a drop or a series of heavy kicks it's like the shoal darting from predators"). Not built.
+    i imagine at a drop or a series of heavy kicks it's like the shoal darting from predators"). A and B are built among
+    the flocks of 28, 2026-12-26 (ADR 0636, lever Shoaling); C and D are not.
     - **From the research.** The last two papers were read in part and the rest as abstracts and
       summaries, so check a number before relying on it:
       - The turn travels and the fish don't. In anchovy schools attacked by sea lions the wave crossed at
@@ -3314,6 +3315,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
       dense body only the outline can show a turn. Next: after 28 A and B, the same predator among flocks
       that are already apart and going one way, where each can turn as a school does, with the front
       narrower than the flock it crosses. C and D wait for that.
+    - **A again, among the flocks of 28, 2026-12-26:** by hand, on a flock off the body, the near side turns
+      first, the flock is drawn out, parts and closes in about 0.7 s; on a made-up one the near side is
+      fastest at 0.33 s and the far side at 0.67 s. In a large loose web it hardly shows. Two things made it show: a
+      particle carries the time since its fright, and all of a flock turn nearly alike.
+    - **B:** on "BIOS (Fear)" at 0:36 the flocks beside the body dart and close, where at 0 they hang nearly still. On
+      "Hardcore Raver" the flocks are small and it shows little, least at 1:08, where the kicks have just come
+      back. A Scarlatti sonata feeds it nothing. Not yet seen by the owner, nor timed on `mbp2021`.
 28. **Many flocks, not one** (the owner, 2026-12-26: "more interesting and emergent and varied sub-flocks,
     secondary, tertiarty and more (no limit, just emergent) flocks that behave similar to the main
     flock. but rather than just a single focused flock there are many"). A and B are built, 2026-12-26

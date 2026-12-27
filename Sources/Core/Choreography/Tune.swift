@@ -51,7 +51,7 @@ package enum Tune: String, CaseIterable {
         lineStrands, leadLine, spokenWord, ownRhythm,
         slam, collision,
         snap, flyby,
-        largerWorld, smallFlocks, manyFlocks, backgroundPart, lightDrain
+        largerWorld, smallFlocks, manyFlocks, backgroundPart, lightDrain, shoaling
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -646,6 +646,8 @@ package enum Tune: String, CaseIterable {
         // How much light a hard kick takes from the cells near it, which pass the loss on to the
         // dense ones beside them (ADR 0607); 0 takes none.
         case .lightDrain: Self.number("Light drain", .director, 0...1, 1)
+        // How far heavy hits feed the unseen predator the flocks dart from (ADR 0636); 0 not at all.
+        case .shoaling: Self.number("Shoaling", .director, 0...1, 1)
         // How far a hit pushes only seeded patches of the form's boundary, each at its own
         // strength, the whole outline only in short bursts on fast hard music (ADR 0491); 0
         // pushes the whole outline on every hit.

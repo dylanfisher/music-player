@@ -35,6 +35,8 @@ final class SwarmGrid {
     let pigments: PigmentField
     /// The tempers they hand on, and the flocks those part from the body (ADR 0629).
     let tempers: TemperField
+    /// The unseen predator and the fright it sets off among them (ADR 0636).
+    let shoal = ShoalField()
     /// Where a chain's dense pockets are (ADR 0540).
     let pockets: DensePockets
 

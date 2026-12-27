@@ -179,6 +179,7 @@ extension TuningValues {
             .replacing(", rare: level", with: "")
             .replacing(", laid: not turned", with: "")
             .replacing(", free: not grown", with: "")
+            .replacing(", shoal: no predator", with: "")
             .replacing(
                 ", momentum: no spin, swellSound: no swell's sound, shapeMemory: no marks, slam: no slam, staged: nothing staged, cometAside: to no side, turnWait: 0.0,",
                 with: ","

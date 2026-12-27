@@ -308,6 +308,11 @@ extension Tune {
             "How deep a kick darkens the cells near it on hard, driven music, and a drop's strobe "
                 + "the cells it starts from. They lose their light very fast and pass the loss on "
                 + "to the dense cells beside them. At 0 kicks take none and the strobe dims it all."
+        case .shoaling:
+            "How far heavy hits feed a predator that is never drawn, which goes for the densest of the "
+                + "flocks that have parted from the body, so they dart and the turn runs from particle to "
+                + "particle. Fast, hard music feeds it most, and without hits it tires; calm music "
+                + "leaves it nothing. 0 leaves none, and Many flocks at 0 has none either."
         case .edgePatches:
             "How far a hit throws out only a few soft patches of the flock's edge, each at its "
                 + "own strength and new on each kick, about a third of the edge. Fast, hard music "

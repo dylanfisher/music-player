@@ -398,7 +398,7 @@ extension ReleaseShell {
     /// pass's: one more there is past what the compiler type-checks in time.
     static let withAfterSteer =
         source + LightDrainField.source + BackgroundAnswerShaders.source + LargerWorldGrid.source
-        + HitStrike.source + (FuzzHome.source + TemperShaders.source)
+        + HitStrike.source + (FuzzHome.source + TemperShaders.source + ShoalShaders.source)
         + AfterSteer.source
 }
 

@@ -30,6 +30,8 @@ final class TemperField {
     /// The grid's textures, no other's on the encoder.
     static let (likeIndex, goingIndex) = (18, 19)
     static let cells = 48
+    /// The words of the votes after the cells' own, and after these the predator's (`ShoalField`).
+    static let totals = 6
     /// The grid's half width, in the flock's own space.
     static let halfWidth: Float = 2.9
     /// How long a cell keeps what was added, in seconds.
@@ -39,7 +41,7 @@ final class TemperField {
     private static let group = 64
 
     private let device: MTLDevice
-    private var votes: MTLBuffer?
+    private(set) var votes: MTLBuffer?
     private var like: MTLTexture?
     private var going: MTLTexture?
     /// Those that step by themselves, in `PackedFlock`'s layout.
@@ -72,7 +74,8 @@ final class TemperField {
         if votes == nil {
             let count = Self.cells * Self.cells * Self.cells
             votes = device.makeBuffer(
-                length: 4 * (count * 9 + 6), options: .storageModePrivate)
+                length: 4 * (count * 9 + Self.totals + ShoalField.words),
+                options: .storageModePrivate)
             (like, going) = (grid(), grid())
             isClear = true
         }
@@ -80,7 +83,7 @@ final class TemperField {
             && marks.make(.temper) != nil
     }
 
-    private func grid() -> MTLTexture? {
+    fileprivate func grid() -> MTLTexture? {
         let descriptor = MTLTextureDescriptor()
         descriptor.textureType = .type3D
         descriptor.pixelFormat = FlockRenderer.pixelFormat
@@ -92,11 +95,11 @@ final class TemperField {
         return device.makeTexture(descriptor: descriptor)
     }
 
-    /// Binds what its kernels read, but the list.
-    fileprivate func bind(
+    /// Binds what its kernels read, but the list, and gives the lanes it bound.
+    @discardableResult fileprivate func bind(
         _ encoder: MTLComputeCommandEncoder, _ frame: Tempers.Frame, _ u: FlockUniforms,
         marks: ParticleMarks, asTheyLie: Bool = false
-    ) {
+    ) -> [SIMD4<Float>] {
         let dt = u.motion.x
         let keep = isClear ? 0 : exp(-dt / Self.memory)
         // A particle's share of the density the body would have on its own, spread evenly.
@@ -104,35 +107,36 @@ final class TemperField {
         let even = u.grid.w * cell * cell * cell / (4 / 3 * Float.pi)
         let scale = Float(PigmentField.turns) * (1 - keep) / max(even, 1e-3)
         let given = left > 0 ? gift : nil
-        encoder.setLanes(
-            [
-                SIMD4(u.motion.w, frame.weight, frame.most, scale),
-                SIMD4(
-                    Float(step % PigmentField.turns), Float(step % 65536),
-                    1 - exp(-frame.rate * dt * Float(PigmentField.turns)), given == nil ? 0 : 1),
-                SIMD4(0, 0, 0, given?.reach ?? 0),
-                SIMD4(keep, asTheyLie ? 1 : 0, Float(gifts % 1024), frame.soft),
-                SIMD4(given?.temper ?? SIMD3(0, 0, 1), 0),
-            ], index: Self.lanesIndex)
+        let lanes = [
+            SIMD4(u.motion.w, frame.weight, frame.most, scale),
+            SIMD4(
+                Float(step % PigmentField.turns), Float(step % 65536),
+                1 - exp(-frame.rate * dt * Float(PigmentField.turns)), given == nil ? 0 : 1),
+            SIMD4(0, 0, 0, given?.reach ?? 0),
+            SIMD4(keep, asTheyLie ? 1 : 0, Float(gifts % 1024), frame.soft),
+            SIMD4(given?.temper ?? SIMD3(0, 0, 1), 0),
+        ]
+        encoder.setLanes(lanes, index: Self.lanesIndex)
         encoder.setBuffer(marks[.temper], offset: 0, index: Self.heldIndex)
         encoder.setBuffer(votes, offset: 0, index: Self.votesIndex)
         encoder.setTexture(like, index: Self.likeIndex)
         encoder.setTexture(going, index: Self.goingIndex)
+        return lanes
     }
 
     /// Hands the tempers on for one step of the whole flock's uniforms `u`, bound.
     fileprivate func encode(
         _ encoder: MTLComputeCommandEncoder, _ pipelines: FlockOptionalPipelines,
         _ frame: Tempers.Frame, _ u: FlockUniforms, marks: ParticleMarks, asTheyLie: Bool
-    ) {
+    ) -> [SIMD4<Float>] {
         guard u.motion.x > 0, let vote = pipelines[.temperVote],
             let fill = pipelines[.temperCells], let turn = pipelines[.temperTurn]
-        else { return }
+        else { return [] }
         if let given = frame.gift {
             (gift, gifts) = (given, frame.gifts)
             left = max(Self.givingSeconds, Float(PigmentField.turns) * u.motion.x)
         }
-        bind(encoder, frame, u, marks: marks, asTheyLie: asTheyLie)
+        let lanes = bind(encoder, frame, u, marks: marks, asTheyLie: asTheyLie)
         (step, isClear) = (step + 1, false)
         left -= u.motion.x
         let group = MTLSize(width: Self.group, height: 1, depth: 1)
@@ -147,6 +151,7 @@ final class TemperField {
             threadsPerThreadgroup: MTLSize(width: 4, height: 4, depth: 4))
         encoder.setComputePipelineState(turn)
         encoder.dispatchThreadgroups(threads, threadsPerThreadgroup: group)
+        return lanes
     }
 }
 
@@ -182,9 +187,10 @@ extension FlockRenderer {
     /// The step of those with a temper of their own, in place of the steer's.
     func encodeTempered(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         guard TemperField.runs(steering), let frame = direction?.tempers else { return }
-        tempers.bind(encoder, frame, steering, marks: sorter.marks)
+        let lanes = tempers.bind(encoder, frame, steering, marks: sorter.marks)
         encoder.setBuffer(tempers.list, offset: 0, index: TemperField.listIndex)
         encodePass(.temperParticles, encoder, threads: HalfSteer.partThreads(steering))
+        encodeShoalTurns(encoder, steering, after: lanes)
     }
 
     /// After the body's own `passes`: the light and the sudden hits among them over the flocks that
@@ -203,9 +209,10 @@ extension FlockRenderer {
         encodePasses(light, encoder, steering, \.tempered)
         encoder.setBuffer(packed, offset: 0, index: PackedFlock.index)
         Self.bind(whole, encoder)
-        tempers.encode(
+        let lanes = tempers.encode(
             encoder, pipelines.optional, frame, whole, marks: sorter.marks,
             asTheyLie: particleCount >= halfSteer.least && !halfSteer.isOff)
+        encodeShoal(encoder, whole: whole, after: lanes) { tempers.grid() }
         Self.bind(steering, encoder)
     }
 }
