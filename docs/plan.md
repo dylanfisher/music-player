@@ -3565,7 +3565,17 @@ every landing, then leftovers by how much picture they buy, and the landing last
       first, less of "Billie Jean" once the voice is in, and next to nothing of "In the Pines" and the Scarlatti,
       whose left hand is no bass line. A guide, not a bar. Then live.
 37. **Parts of the body for parts of the music** (the fourth; the owner: "explore using various different areas/part
-    of the particle shape to simulate different things, [and] the bass can be simulated accordingly"). Not built.
+    of the particle shape to simulate different things, [and] the bass can be simulated accordingly"). A to C are
+    built, 2026-12-26 (ADR 0640, lever Listening Areas); D is still to be looked for.
+    - **How A to C came out.** The trial by hand showed it on the first try: under one same push the loose half is out
+      and back in about 0.25 s, while the heavy half starts at about 0.45 s, is widest at 0.65 to 0.85 s and settles after
+      1.4 s. In music the areas are uneven, drift with the flock, and follow what each part asks for. Beside a line that leads
+      on "The Voodoo Curse" the bass has 15% of the body, and about 84% where it leads on "Cant Buy Love". On "Hardcore
+      Raver" a kick lifts the body's speed as far as at 0, and the picture's light by 2% less. On strips of music
+      the areas' own motion is subtle, and without the map of them you can't say which is the bass's.
+    - **Left:** the songs looked at have old maps with no figures or hits in them, so the drums claim nothing there and have
+      little of the body; look again on new maps. Not yet seen by the owner, nor timed on `mbp2021`. D wasn't seen on
+      the strips.
     - **What there is.** `BassNotes`, `HitTravel`, `LeadPart`, the voice's figure and the snare's parts each choose a
       side of the body by themselves, and only the bass and the kicks keep clear of each other. All of the body is
       one stuff and answers a push the same way.
