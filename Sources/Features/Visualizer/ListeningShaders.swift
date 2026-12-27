@@ -9,7 +9,9 @@ enum ListeningShaders {
     static let index = 11
     /// The first of the lanes a push has, after those of the stuffs, and how many each has.
     static let firstPush = 6
-    static let pushLanes = 3
+    static let pushLanes = 5
+    /// How far each push's bend lies from the last one's, along all three axes.
+    static let bendShift: Float = 0.61
 
     /// Whether a push is alive in `frame`, for the pass after the steer.
     static func runs(_ frame: Listening.Frame?) -> Bool {
@@ -32,18 +34,13 @@ enum ListeningShaders {
             return held.x | held.y << 8 | held.z << 16 | held.w << 24;
         }
 
-        // How far a steady force has moved a weight on a spring `t` seconds on, against where it comes
-        // to rest.
-        static float leaned(float t, float swing, float damping) {
-            if (t <= 0.0) return 0.0;
-            float turn = swing * sqrt(max(1.0 - damping * damping, 0.05));
-            return 1.0 - exp(-damping * swing * t)
-                * (cos(turn * t) + damping * swing / turn * sin(turn * t));
-        }
-
         // A step of the pushes on particle `identity`, at the place the steer moved it to. Each is a
         // force where it lands, for as long as it sounds, and the particle a weight on a spring, by what
         // it hears; the step drives it at the pace such a weight has there and then.
+        //
+        // `t` seconds after a steady force came on, such a weight has still to go exp(-fall t) (cos(turn t)
+        // + over sin(turn t)) of the way to where it comes to rest. What it went in the step before is
+        // those two terms again, each by a number of its own, which is the same for every push.
         static void listened(thread float3 &place, thread float3 &v, uint identity, uint held,
                              constant FlockUniforms &u, constant float4 *lanes) {
             float dt = u.motion.x;
@@ -57,6 +54,13 @@ enum ListeningShaders {
             float mass = exp(dot(h, lanes[3]));
             float speed = exp(dot(h, lanes[4]));
             float far = dot(h, lanes[5]);
+            float fall = damping * swing;
+            float turn = swing * sqrt(max(1.0 - damping * damping, 0.05));
+            float over = fall / turn;
+            float stepCosine;
+            float stepSine = sincos(turn * dt, stepCosine);
+            float2 went = exp(fall * dt)
+                * float2(stepCosine - over * stepSine, stepSine + over * stepCosine) - float2(1.0, over);
             float reach = max(u.reach.x, 1e-3);
             float3 q = (canvasIn(place, u) - canvasIn(u.thrown.xyz, u)) / reach;
             float limit = 0.9 + 0.6 * random01(identity * 17u + 11u);
@@ -65,6 +69,7 @@ enum ListeningShaders {
             // piece and neighbors stay together, which keeps its edge sharp.
             float uneven = organicWave(2.6 * q, 0.0, 5.3);
             float late = (0.05 * own + 0.2 * saturate(0.5 + 0.5 * uneven)) / swing;
+            OrganicWaves bends = organicWavesAt(2.3 * q);
             float3 want = 0.0;
             float hold = 0.0;
             uint count = uint(lanes[0].x);
@@ -76,16 +81,21 @@ enum ListeningShaders {
                 taken *= exp(-away * away / (far * far));
                 float t = push[2].x - away / speed - late;
                 if (t <= 0.0 || taken < 0.01) continue;
-                // Since it let go, below 0 while it still pushes.
-                float after = t - push[2].y;
-                float moved = leaned(t, swing, damping) - leaned(after, swing, damping)
-                    - leaned(t - dt, swing, damping) + leaned(after - dt, swing, damping);
+                // Since it came on, and since it let go, below 0 while it still pushes.
+                float2 since = float2(t, t - push[2].y);
+                float2 left = exp(-fall * max(since, 0.0));
+                if (left.y < 1e-3) continue;
+                float2 cosines;
+                float2 sines = sincos(turn * since, cosines);
+                float2 moves = left * (went.x * cosines + went.y * sines);
+                moves = select(moves, 1.0 - left * (cosines + over * sines), since < dt);
+                moves = select(moves, 0.0, since <= 0.0);
+                float moved = moves.x - moves.y;
                 // Outward and a little away from where it landed, bent, and no two pushes alike.
-                float3 bend = organicWave3(2.3 * q + 0.61 * push[2].z, 0.0);
+                float3 bend = organicShifted(bends, push[3].xyz, push[4].xyz);
                 float3 out = normalize(0.7 * off + 0.6 * q + 0.8 * bend + 1e-4);
                 want += push[0].w * taken * moved / dt * out;
-                hold = max(hold, min(5.0 * taken * push[2].w, 1.0)
-                                     * exp(-damping * swing * max(after, 0.0)));
+                hold = max(hold, min(5.0 * taken * push[2].w, 1.0) * left.y);
             }
             float pace = length(want);
             if (hold < 1e-3 || pace < 1e-5) return;

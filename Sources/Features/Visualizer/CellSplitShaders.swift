@@ -31,7 +31,8 @@ enum CellSplitShaders {
     static let waves = (
         SIMD3<Float>(1.3, 2.1, -0.9), SIMD3<Float>(-2.6, 0.8, 1.7), SIMD3<Float>(1.9, -2.4, 3.2)
     )
-    private static func metal(_ way: SIMD3<Float>) -> String {
+    /// `way` as Metal's source has it.
+    static func metal(_ way: SIMD3<Float>) -> String {
         "float3(\(way.x), \(way.y), \(way.z))"
     }
     /// The place noise's cells a body radius, and how far one place opens before another.

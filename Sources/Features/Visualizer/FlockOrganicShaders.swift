@@ -1,4 +1,6 @@
 import Choreography
+import Foundation
+import simd
 
 /// The shapes' organic treatment in Metal (ADR 0276), which `FlockFormationShaders` puts beside
 /// the shape library's pull. For the curves `shapeHold` hands the whole hold to
@@ -16,20 +18,60 @@ enum FlockOrganicShaders {
         String(describing: $0.organicField)
     }.joined(separator: ", ")
 
+    /// The fixed ways of `organicWave`'s three waves, and how far a seed turns each.
+    static let waveWays: [SIMD3<Float>] = [
+        SIMD3(1.31, 0.67, -0.92), SIMD3(-0.58, 1.19, 0.83), SIMD3(0.79, -1.07, 1.23),
+    ]
+    private static let ways = waveWays.map(CellSplitShaders.metal)
+
+    /// How far `organicWave3`'s waves turn where its place moves by `shift` on all three axes, as
+    /// `organicShifted` takes it: each wave's cosine, and each one's sine.
+    static func shifted(by shift: Float) -> (cosines: SIMD3<Float>, sines: SIMD3<Float>) {
+        let turns = waveWays.map { shift * $0.sum() }
+        return (SIMD3(turns.map { cos($0) }), SIMD3(turns.map { sin($0) }))
+    }
+
     /// The waves the treatment bends and varies its forms by, which the form-and-field code
     /// (ADR 0282) and the audio-reactive shapes also read, so they come before both.
     static let waves = """
         // About -1 to 1: three waves along fixed ways, each turned by a whole multiple of the
         // phase `t`, so a phase wrapped at 2π is seamless.
         static float organicWave(float3 x, float t, float seed) {
-            return 0.6 * (sin(dot(x, float3(1.31, 0.67, -0.92)) + t + seed)
-                          + sin(dot(x, float3(-0.58, 1.19, 0.83)) - 2.0 * t + 1.7 * seed)
-                          + sin(dot(x, float3(0.79, -1.07, 1.23)) + 3.0 * t + 2.9 * seed));
+            return 0.6 * (sin(dot(x, \(ways[0])) + t + seed)
+                          + sin(dot(x, \(ways[1])) - 2.0 * t + 1.7 * seed)
+                          + sin(dot(x, \(ways[2])) + 3.0 * t + 2.9 * seed));
         }
 
         static float3 organicWave3(float3 x, float t) {
             return float3(organicWave(x, t, 0.0), organicWave(x.yzx, t, 2.1),
                           organicWave(x.zxy, t, 4.3));
+        }
+
+        // `organicWave3` at one place, each of its waves apart, so that others a shift along all three
+        // axes away cost no sine of their own: a shift turns a wave as far on each axis.
+        struct OrganicWaves {
+            float3x3 sines;
+            float3x3 cosines;
+        };
+
+        static OrganicWaves organicWavesAt(float3 x) {
+            const float3 ways[3] = {\(ways.joined(separator: ", "))};
+            const float3 seeds[3] = {float3(0.0, 2.1, 4.3), 1.7 * float3(0.0, 2.1, 4.3),
+                                     2.9 * float3(0.0, 2.1, 4.3)};
+            OrganicWaves waves;
+            for (uint wave = 0u; wave < 3u; wave++) {
+                float3 turn = float3(dot(x, ways[wave]), dot(x.yzx, ways[wave]),
+                                     dot(x.zxy, ways[wave])) + seeds[wave];
+                float3 cosine;
+                waves.sines[wave] = sincos(turn, cosine);
+                waves.cosines[wave] = cosine;
+            }
+            return waves;
+        }
+
+        // That a shift away whose turns have these `cosines` and `sines` (`FlockOrganicShaders.shifted`).
+        static float3 organicShifted(thread const OrganicWaves &waves, float3 cosines, float3 sines) {
+            return 0.6 * (waves.sines * cosines + waves.cosines * sines);
         }
 
         """

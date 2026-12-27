@@ -86,9 +86,12 @@ final class ListeningField {
         return frame.pushes.flatMap { push -> [SIMD4<Float>] in
             let view = views[push.number] ?? facing
             views[push.number] = view
+            let number = Float(push.number % 1024)
+            let bend = FlockOrganicShaders.shifted(by: ListeningShaders.bendShift * number)
             return [
                 SIMD4(view * push.place, push.force), push.felt,
-                SIMD4(push.since, push.pushed, Float(push.number % 1024), push.size),
+                SIMD4(push.since, push.pushed, number, push.size), SIMD4(bend.cosines, 0),
+                SIMD4(bend.sines, 0),
             ]
         }
     }
