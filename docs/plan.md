@@ -3150,6 +3150,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
     Dropped after 39, at 4M: a steer without the second palette's code (nothing past the noise), and what
     the particles hear struck between a part's turns only just after a drum (5.63 to 5.69 ms and 5.39 to
     5.33: Listening Areas' cost is its own code, not how often it runs).
+    40. Built, 2026-12-26: half of a 4M flock's turns vote in the coarse grid the tempers, what is heard and
+        the carried light share, each vote for two. "Louder" from 5.95 to 6.01 ms to 5.88 to 5.90, "One More
+        Time" from 5.11 to 5.19 to 4.99 to 5.02, three runs each way. With a quarter voting the light of the
+        calm music's flocks jumped from turn to turn twice as much in the dense cells, and with a quarter
+        spread one by one along the sort 1.5 times in the middling ones.
+    Dropped after 40: one pixel in 64 counted for white in place of 16. The count's own pass fell from 0.15
+    to 0.02 ms a frame and the frame stayed as long, since it overlaps what runs beside it: judge a pass by
+    the whole frame, not by its own time.
     Tried and dropped after 36, 2026-12-26, at 4M: threadgroups of 64, 128 or 512 (nothing past the
     noise); a frame's passes with only the waits their reads and writes need (0.02 to 0.09 ms, give or
     take 0.06); the picture at 4 bytes a pixel for every pass (0.02 to 0.08 ms). Two runs of one song
@@ -3170,6 +3178,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
       waits came within 1.5 s of a compile of a steer kernel, and so did 62% of its time: too few to tell
       from chance. The system's log times each drawable and each compile exactly, but keeps them for
       hours only, so it has to be read soon after a session.
+    - One evening session read that way (2026-12-26, 18:04 to 18:23, the GPU at 4.5 ms a frame, 53 of its 58
+      long frames waits for a drawable): of 14 bursts, 6 began within a second of a batch of headless Chrome
+      starting, against 0.3 by chance, and 2 of `sendmidi`. A new program that asks for the window server has
+      its permissions checked, which is perhaps what holds the screen. Not the player's to fix either.
     **The order from here** (agreed with the owner, 2026-12-22): 4s; the pillars and hoops deleted;
     the two one-seed soak tests judged over several seeds ("do the average, or whatever you
     think is appoorpoiate"); the first comprehensive pass; 4t; entries 15 and 16; the readings
