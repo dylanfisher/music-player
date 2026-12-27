@@ -84,6 +84,20 @@ struct CorpusRenderTests {
         return try RenderLane.load(track, lane: url, hash: hash, secondSeed: secondSeed)
     }
 
+    /// `loaded` with what the app's mapper adds to a map (`SongMapper`), by this Mac's readers: the
+    /// voice, drums and bass, the names and the beats. The cached map has none of them, so a
+    /// director that plays it never hears anyone sing.
+    static func asPlayed(_ loaded: CorpusRun.Loaded) async throws -> CorpusRun.Loaded {
+        var loaded = loaded
+        let map = loaded.cache.map
+        let reading = try await LayerReaders.system.read(loaded.file)
+        loaded.cache.map.layers = try reading.layers(durationSeconds: map.durationSeconds)
+        loaded.cache.map.sounds = try reading.names(durationSeconds: map.durationSeconds)
+        loaded.cache.map.beatSpans = BeatSpans.preferring(
+            try reading.beatSpans(on: map), over: map.beatSpans)
+        return loaded
+    }
+
     @Test func renderTheCorpus() async throws {
         let mode = try #require(Self.environment["VISUALIZER_CORPUS_RENDER"])
         let manifest = try CorpusManifest.load()
@@ -102,9 +116,9 @@ struct CorpusRenderTests {
         case "clips":
             // The HDR clips draw the accents from their first frame.
             try await FlockPipelines.accentsBuilt()
-            try clips(manifest)
+            try await clips(manifest)
         case "prevalence": try prevalence(tracks)
-        case "snapshot": try snapshots(manifest)
+        case "snapshot": try await snapshots(manifest)
         case "baseline": try baseline(tracks, manifest)
         case "controls":
             let pairs = try CorpusControls.write(results: Self.results, ids: tracks.map(\.id))
@@ -147,7 +161,7 @@ struct CorpusRenderTests {
 
     /// The snapshots `VISUALIZER_CORPUS_SNAPSHOTS` names, each rendered as the owner saw it; a
     /// snapshot of a track the corpus doesn't hold is skipped with a line saying so.
-    func snapshots(_ manifest: CorpusManifest) throws {
+    func snapshots(_ manifest: CorpusManifest) async throws {
         let folders = try #require(
             Self.environment["VISUALIZER_CORPUS_SNAPSHOTS"],
             "VISUALIZER_CORPUS_SNAPSHOTS names folders"
@@ -224,7 +238,7 @@ struct CorpusRenderTests {
                 moment.seconds = at
             }
             let track = try manifest.tracks([moment.trackID])[0]
-            let loaded = try Self.load(track, hash: hash)
+            let loaded = try await Self.asPlayed(Self.load(track, hash: hash))
             let result = try SnapshotRender.run(
                 moment, loaded: loaded, particles: moment.particles(given: given, tier: tier),
                 posed: posed, held: held,
@@ -340,7 +354,7 @@ struct CorpusRenderTests {
         }
     }
 
-    func clips(_ manifest: CorpusManifest) throws {
+    func clips(_ manifest: CorpusManifest) async throws {
         let list = try #require(
             Self.environment["VISUALIZER_CORPUS_CLIPS"], "VISUALIZER_CORPUS_CLIPS names a clip list"
         )
@@ -356,7 +370,8 @@ struct CorpusRenderTests {
         }
         for track in try manifest.tracks(ids) {
             let started = Date()
-            let loaded = try CorpusRun.load(track, folder: Self.folder, hash: hash)
+            let loaded = try await Self.asPlayed(
+                CorpusRun.load(track, folder: Self.folder, hash: hash))
             let mine = requests.filter { $0.id == track.id }
             try CorpusClips.run(loaded, requests: mine, folder: out)
             print(
