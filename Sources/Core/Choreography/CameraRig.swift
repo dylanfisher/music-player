@@ -22,6 +22,8 @@ package struct CameraRig {
     private var overhead = OverheadView()
     /// The point looked at off the flock's middle (ADR 0561).
     private(set) var look = CameraLook()
+    /// What the framing gives the flocks beside the body (ADR 0643).
+    private(set) var flocks = CameraFlocks()
     /// The spoken figure as it is looked at (ADR 0598).
     private var figureView = FigureView()
     /// What a composition's place gives where it leaves the frame next to empty.
@@ -108,6 +110,8 @@ package struct CameraRig {
         /// bound reaches.
         package var knot: SIMD3<Float>?
         package var lead: SIMD3<Float>?
+        /// The flocks beside the body that stand out at the last count.
+        package var flocks = FlockPlaces.Seen()
         package var bound = FlockSpace.sphereRadius
         /// Where the densest part was on the frame at the last count, right and up in frame halves,
         /// nil with Camera Explore at 0; the share of the frame's cells lit; and the share of the flock
@@ -193,6 +197,8 @@ package struct CameraRig {
         package var viewProjection: simd_float4x4
         /// The floored distance but for a far view's drift in (`FarView`), which the rig sets.
         package var asked: Float = 0
+        /// How many times further back it stands for the flocks beside the body (`CameraFlocks`).
+        package var back: Float = 1
     }
 
     /// The pose for `inputs`, the orbit and the flow's turn stepped by its `dt`.
@@ -290,6 +296,7 @@ package struct CameraRig {
             follow(orientation, inputs)
             floored *= 1 + (move.laid.near - 1) * (1 - min(inputs.wide, 1))
         }
+        floored *= flocks.back
         // The rare moves' turn is laid over the finished way, eased as it is.
         let rare = move.rare.applied(
             to: orientation, distance: inputs.eyeDistance ?? floored,
@@ -297,10 +304,20 @@ package struct CameraRig {
         if move.rare.isTurned { follow(rare.way, inputs) }
         var camera = FlockCamera(orientation: rare.way, distance: inputs.eyeDistance ?? floored)
         (camera.target, camera.roll) = (inputs.target + rare.target, inputs.roll + move.roll)
+        // A field form's views let go of the floor, but the flocks are round it as round any body.
+        let among =
+            CameraFloor.placeable(shape, organic: organic) * (1 - move.explore)
+            * (1 - min(inputs.wide, 1)) * (1 - min(max(inputs.compression, 0), 1))
         look.step(
-            inputs, open: outside * (1 - min(inputs.wide, 1)), facing: camera.facing)
+            inputs,
+            open: move.subject.kind == .flock ? among : outside * (1 - min(inputs.wide, 1)),
+            facing: camera.facing)
         figureView.step(inputs)
         camera.target += look.point + figureView.point
+        var unmoved = camera
+        unmoved.distance /= flocks.back
+        flocks.step(inputs, open: among, camera: unmoved)
+        if flocks.point != .zero { camera.target += flocks.point }
         if looked != .zero {
             // The eye stays where the way without the wander puts it; only the aim turns.
             var unturned = (orientation * InsideLook.turn(looked).inverse).act(SIMD3(0, 0, 1))
@@ -335,13 +352,14 @@ package struct CameraRig {
         if look.given > 0 { aim *= 1 - look.given }
         // As it does while the camera passes through, or the body would be off the frame's side.
         aim *= 1 - move.rare.into * (1 - min(inputs.wide, 1))
+        flocks.aim = aim
         return Pose(
             camera: camera, fieldOfView: fieldOfView,
             aim: Self.kept(aim + inputs.compressionAim, aspect: inputs.aspect), outside: outside,
             framedDistance: framed.distance,
             floored: floored, depth: depth, cut: cut,
             viewProjection: camera.viewProjection(fieldOfView: fieldOfView, aspect: inputs.aspect),
-            asked: asked)
+            asked: asked, back: flocks.back)
     }
 
     /// The widest frame an aim is given for. In a wider one, as across two displays (ADR 0533),

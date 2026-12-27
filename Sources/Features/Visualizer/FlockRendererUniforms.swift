@@ -259,6 +259,7 @@ extension FlockRenderer {
         camera.wide = canvas.share
         (camera.knot, camera.lead) = (occupancyCount.knot, leadPartView.middle)
         camera.figure = occupancyCount.figure
+        camera.flocks = swarmGrid.places.seen(at: seconds)
         (camera.dense, camera.lit) = (occupancyCount.dense, litShare ?? 1)
         camera.offFrame = occupancyCount.offFrame ?? 0
         camera.bound = Self.sphereRadius * ambience.reach

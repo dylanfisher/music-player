@@ -35,6 +35,8 @@ final class SwarmGrid {
     let pigments: PigmentField
     /// The tempers they hand on, and the flocks those part from the body (ADR 0629).
     let tempers: TemperField
+    /// Where they are, as the camera is told (ADR 0643).
+    let places = FlockPlacesCount()
     /// The unseen predator and the fright it sets off among them (ADR 0636).
     let shoal = ShoalField()
     /// Where a new form takes up the flock (ADR 0639).

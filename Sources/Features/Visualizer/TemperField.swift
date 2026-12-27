@@ -204,6 +204,9 @@ extension FlockRenderer {
                 size: OccupancyCount.listBytes)
         }
         blit.endEncoding()
+        if count === occupancyCount, let like = tempers.like, let going = tempers.going {
+            encodeFlockPlaces(on: commands, like: like, going: going)
+        }
     }
 
     /// The step of those with a temper of their own, in place of the steer's.

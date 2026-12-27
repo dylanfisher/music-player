@@ -309,7 +309,7 @@ extension Tune {
             .ambientHold, .hazeBanks, .filamentTear,
             .cameraCuts, .cameraTurnCeiling,
             .cameraRollCeiling, .cameraGlide, .cameraPace, .insideNeedsForm, .cameraExplore,
-            .loopCuts, .microCuts, .cameraArcs,
+            .loopCuts, .microCuts, .cameraArcs, .cameraFlocks,
             .melodyColor, .pianoNotes, .pianoAnswers, .riftPunch, .ambientFade, .slowDrift,
             .calmLightCeiling:
             directedHelp

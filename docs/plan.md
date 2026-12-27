@@ -3348,7 +3348,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
 28. **Many flocks, not one** (the owner, 2026-12-26: "more interesting and emergent and varied sub-flocks,
     secondary, tertiarty and more (no limit, just emergent) flocks that behave similar to the main
     flock. but rather than just a single focused flock there are many"). A and B are built, 2026-12-26
-    (ADR 0629, lever Many Flocks); C and D are not.
+    (ADR 0629, lever Many Flocks), and D the same day (ADR 0643, lever Camera Flocks), unseen by the owner; C is not.
     - **How A and B came out.** At 1 there are up to 19 separate bodies of 0.3 to 33% of the flock beside the
       one at 0, and by the counts they part and join. A build gathers them and a drop throws them with the
       body. Quiet, soft music has one wide one over the body and up to four small ones, under a fifth of
@@ -3377,6 +3377,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
       circle, a small one to stream.
     - **D. The camera sees them.** The course and the subject (ADR 0561) may pick a flock, and the framing
       counts them, which ADR 0603 leaves out.
+      **Built.** On strips of two songs the flock that stood out most was off the frame 4% of the time, against 25 and
+      31% at 0, and the view turned no faster. Replayed over the first four minutes of three songs at two seeds each,
+      a flock was what is looked at for 0 to 42% of the time. A look seen from inside its form gets none of it.
     - **Look out for:** 4aa's A put two moods in one flock by place and it hardly showed, since the forms
       and the colors held the picture. The difference here is that a temper goes with the particles and
       parts them in space, and the form has to let go of what leaves. So A is a trial: if a strip at 1
@@ -3481,7 +3484,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
       highest since it went, and a break only as far as the music rose. That put 5:29 (0.41) over the
       rest of "Steam" (0.35 at most) and kept "One More Time" and "Chubrub" right, but "Louder" 0:55
       reads 0.42 and the new sound at 0:24, with no bass or kick, 0.43. Don't try it again as it was.
-33. **The space round the body, lit by what passes through it** (the fifth). Not built. What is outside is
+33. **The space round the body, lit by what passes through it** (the fifth). A not built, B tried and taken out. What is outside is
     mostly near black (ADR 0602), the far masses are faint dust in loud parts (4w), and a visit past the
     camera is called for by name (`OpenSpace.Visit`).
     - **A. Light that is carried.** A particle that leaves the body takes the light it had and loses it
@@ -3491,6 +3494,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **B. The camera among them.** With 28 D the camera may stand where the flocks live. Some then pass
       close because that is where they were going, with real parallax and size, and the called visit can go.
       This is 4ad B's third slice.
+      **Tried, 2026-12-26, taken out.** The eye came in to the flocks' own distance in a far view. On two songs it
+      showed nothing: most views already stand 1 to 2 radii off, among the flocks, and the far ones had hardly a
+      flock. What was missing was 28 D's framing, which brings those beside the eye into the picture. The visit stays.
     - **Look out for:** the body stays the brightest (ADR 0603), and more light must not become fog or a
       gray wash. Never lit evenly: dark space is part of the picture. A flock near the eye is large and
       costs fill, so time it at 2M on `mbp2021`.

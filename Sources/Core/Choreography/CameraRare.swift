@@ -247,6 +247,10 @@ extension Director {
     package mutating func saw(
         _ pose: CameraRig.Pose, reach: Float?, wide: Float, light: Float?
     ) {
+        // Without the step back for the flocks beside the body, which comes from a late count: the
+        // draws and the hits go by the distance.
+        var pose = pose
+        pose.floored /= pose.back
         cuts.explore.light = light
         loudLight.seen = light
         cuts.rare.seen = (pose.floored / (reach ?? FlockSpace.sphereRadius), wide)

@@ -25,6 +25,8 @@ struct CameraSubject {
         case lead
         /// The body's edge, and the empty space beside it.
         case edge, space
+        /// The flock beside the body that stands out most (`FlockPlaces`, ADR 0643).
+        case flock
     }
 
     /// What the rig takes each frame.
@@ -37,6 +39,8 @@ struct CameraSubject {
         var part = 0
         var way = SIMD2<Float>(1, 0)
         var off: Float = 0
+        /// How far the framing counts the flocks beside the body, whatever it looks at (`CameraFlocks`).
+        var flocks: Float = 0
         /// A new number with each subject drawn, at which an edge or a space takes its place in the
         /// flock's space.
         var count = 0
@@ -73,7 +77,11 @@ struct CameraSubject {
     /// How far it must be there to be drawn, and under which it is let go.
     static let least: Float = 0.25
     static let gone: Float = 0.1
+    /// The share of the flock that may be out of the body where its flocks aren't worth looking for and
+    /// where they are.
+    static let flocked: ClosedRange<Float> = 0.02...0.25
     static let salt: UInt32 = 0x0561_5B1E
+    static let flockSalt: UInt32 = 0x0643_F10C
 
     private(set) var frame = Frame()
     /// What the rig takes: the subject, let go while the camera is another's.
@@ -93,7 +101,12 @@ struct CameraSubject {
     init(seed: UInt32) {
         random = SeededRandom(seed: seed ^ Self.salt)
         var leans: [Float] = []
-        for _ in Kind.allCases { leans.append(exp(Self.leaning * (2 * random.next() - 1))) }
+        for kind in Kind.allCases where kind != .flock {
+            leans.append(exp(Self.leaning * (2 * random.next() - 1)))
+        }
+        // Of its own, so the others' draws are what they are without it.
+        var own = SeededRandom(seed: seed ^ Self.flockSalt)
+        leans.append(exp(Self.leaning * (2 * own.next() - 1)))
         self.leans = leans
         stays = BoundOutline.within(Self.keeps, random.next())
         // The first is drawn at the first phrase after a while on the whole.
@@ -172,10 +185,13 @@ struct CameraLook {
     /// How much of the way to each it looks, so that the body stays in the frame.
     static let shares: [CameraSubject.Kind: Float] = [
         .knot: 0.8, .swimmers: 0.8, .part: 0.75, .second: 0.55, .lead: 0.8, .edge: 1, .space: 1,
+        .flock: 0.6,
     ]
     /// How far off the middle an edge and a space are, in the flock's reaches.
     static let edges: ClosedRange<Float> = 0.65...0.85
     static let spaces: ClosedRange<Float> = 0.35...0.65
+    /// How far ahead of a flock it looks, in seconds of its way: the spring trails by about twice its time.
+    static let ahead: Float = 1.5
     /// The farthest off the middle it looks, in the flock's reaches.
     static let most: Float = 0.85
 
@@ -206,6 +222,7 @@ struct CameraLook {
             case .lead: inputs.lead
             case .edge: way * BoundOutline.within(Self.edges, subject.off) * reach
             case .space: way * BoundOutline.within(Self.spaces, subject.off) * reach
+            case .flock: inputs.flocks.drawn.map { $0.at + Self.ahead * $0.heading }
             }
         guard let found, let share = Self.shares[subject.kind] else { return nil }
         let to = found * share
@@ -223,14 +240,19 @@ struct CameraLook {
         // keeps its place on the frame, which that part takes (`FarView`).
         let pivot = place == nil && inputs.knot != nil ? inputs.far.pivot * open : 0
         guard place != nil || given != 0 || pivot > 0 || point != .zero else { return }
-        let share = place == nil ? 0 : inputs.move.subject.share * open
+        let isFlock = inputs.move.subject.kind == .flock
+        // It lets go of a flock as that joins the body or thins out.
+        let there = isFlock ? inputs.flocks.drawn?.sight ?? 0 : 1
+        let share = place == nil ? 0 : inputs.move.subject.share * open * there
         var aim = SIMD4((place ?? .zero) * share, share)
         if pivot > 0, let knot = inputs.knot {
             let reach = inputs.floor.reach ?? FlockSpace.sphereRadius
             let near = min(1, Self.most * reach / max(simd_length(knot), 1e-3))
             aim = SIMD4(Self.level(knot * near, back: facing.columns.2) * pivot, 0)
         }
-        let seconds = Self.seconds + (Self.calmSeconds - Self.seconds) * inputs.calm
+        // A flock moves, and may be let go for another: always as slowly as on calm music.
+        let calm = isFlock ? 1 : inputs.calm
+        let seconds = Self.seconds + (Self.calmSeconds - Self.seconds) * calm
         let off = SIMD4(point, given) - aim
         let push = (speed + off / seconds) * inputs.dt
         let left = exp(-inputs.dt / seconds)
@@ -280,7 +302,9 @@ extension Director {
         let part = PartReading(plan: plan, position: position, live: intensity.value)
         func set(_ kind: CameraSubject.Kind, _ there: Float) {
             // A composition holds the body where it is, and leaves only its second mass to look at.
-            moment.there[kind.rawValue] = kind == .second ? there : there * (1 - composed)
+            // A flock beside it is one more, and draws the eye half as readily there.
+            let gives: Float = kind == .second ? 0 : kind == .flock ? 0.5 : 1
+            moment.there[kind.rawValue] = there * (1 - gives * composed)
         }
         let swimming = TrackCharacter.smooth(direction.swimmers.share, 0.2...0.6)
         set(.knot, (1 - 0.6 * direction.look.shape.formed) * (1 - swimming))
@@ -291,7 +315,10 @@ extension Director {
         // An edge is worth looking at where it is hard, and space where the music leaves some.
         set(.edge, CameraStay.hasEdge(look) ? 0.4 + 0.6 * body.hardness : 0)
         set(.space, 0.3 + 0.5 * (1 - part.energy))
+        let flocks = lever > 0 ? min(base.float(.cameraFlocks), 1) * tempers.frame.weight : 0
+        set(.flock, flocks * TrackCharacter.smooth(tempers.frame.most, CameraSubject.flocked))
         cuts.subject.step(moment, lever: lever, dt: dt)
         direction.camera.subject = cuts.subject.shown
+        direction.camera.subject.flocks = moment.letsGo ? 0 : flocks * min(lever, 1)
     }
 }

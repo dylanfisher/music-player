@@ -420,6 +420,10 @@ extension Tune {
                 + "each running into the next at its speed and bending from its way, more in loud "
                 + "parts and less the more it has turned lately. None in calm music, before a drop "
                 + "or for 8 beats after one, or on a wide canvas. 0 for none."
+        case .cameraFlocks:
+            "The camera sees the flocks that have parted from the body: it may drift toward the one "
+                + "that stands out most and go round it, and it shifts and stands back a little so "
+                + "one at the frame's edge isn't cut off. 0 frames the body alone."
         case .melodyColor:
             "The most times an hour the melody palette comes in: black and white with the "
                 + "few saturated streaks in the hue of the note the melody holds, once the note "
