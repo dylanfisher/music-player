@@ -3408,12 +3408,23 @@ every landing, then leftovers by how much picture they buy, and the landing last
       (`spike/memory-in-space`) and were invisible or a slime trail, so B rests on what the flock does and
       not on a stored mark. If A alone gives it, there is no B to build.
     - **Judge on** eight rounds of a loop techno track with one part coming in, on a strip, at 0 and at 1.
-30. **Calm music with a life of its own** (the second). Not built. 26 and 27 give calm music no cuts and no
-    predator, so what they add is mostly for hard tracks.
+30. **Calm music with a life of its own** (the second). A tried and stopped, B not built. 26 and 27
+    give calm music no cuts and no predator, so what they add is mostly for hard tracks.
     - **What there is:** free forms that grow (ADR 0614), Settle in Quiet (ADR 0548), swimmers.
     - **A. A turn that takes bars to cross.** 27's field with nothing to flee: where a note swells or a
       chord changes, a few particles lean another way, and their neighbors take it up slowly, so a change
       of heading crosses the body in 2 to 8 bars. Two that meet bend each other.
+    - **A was tried on 2026-12-26 and stopped** (never landed). Each cell of a grid in the body held a heading, took
+      up a stronger one beside it slowly, and got used to it, so a turn passed as a band. Fed by hand at one side, it
+      showed: the strands stood up on the left first and on the right 4.5 s later, then let go. Fed by swells, on
+      a Scarlatti sonata and "Homeless Wanderer", no crossing could be followed in three tunings. Weak, it was lost
+      in what the look does anyway. Strong, up to 65% of the body turned at once, and it drifted to one side and
+      thinned: probably because swells come faster than a turn crosses, and the fed place lay near the middle. A
+      chord's change was never seen, as neither map holds chords. Next, if at all: feed it at the edge, by slower
+      swells, with a band much narrower than the body.
+      Seen on the strips too: where it turned the strands, even by hand, they dissolved to dust. Three trials now say
+      the same (39 A twice, this one): the dense body goes soft when its particles are loosened or turned, and the
+      flocks beside it keep their edges. So B goes ahead among the flocks, not in the body.
     - **B. Circling and streaming, by size.** With 28's tempers a large quiet group tends to circle and a
       small one to stream off, so a body may turn on itself, lose a school, and take it back when they
       pass near. Held sound feeds the turning and silence lets it die.
