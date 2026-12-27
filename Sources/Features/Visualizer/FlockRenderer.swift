@@ -799,9 +799,9 @@ final class FlockRenderer {
         if CameraFloor.counts(since: seconds - countedAt, compression: direction?.compression ?? 0)
         {
             pass("count", commands) { commands in
-                guard let number = occupancyCount.begin(on: commands),
-                    let encoder = commands.makeComputeCommandEncoder()
-                else { return }
+                guard let number = occupancyCount.begin(on: commands) else { return }
+                encodeParted(on: commands, into: occupancyCount)
+                guard let encoder = commands.makeComputeCommandEncoder() else { return }
                 countedAt = seconds
                 encodeCount(encoder, uniforms: &uniforms, into: occupancyCount)
                 encoder.endEncoding()

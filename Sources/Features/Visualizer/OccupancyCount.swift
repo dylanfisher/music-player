@@ -23,7 +23,13 @@ final class OccupancyCount: @unchecked Sendable {
     /// from which the camera's floor takes the flock's reach (`CameraFloor`).
     static let reachBins = 32
 
+    /// The occupied cells, then the first words of the list of the body and of the list of the flocks
+    /// that have left it (`PackedFlock`), how many each holds.
     let buffer: MTLBuffer
+    static let listBytes = PackedFlock.header * MemoryLayout<UInt32>.size
+    static let (bodyOffset, partedOffset) = (
+        MemoryLayout<UInt32>.size, MemoryLayout<UInt32>.size + listBytes
+    )
     /// The particles in each frame cell, as the GPU adds the grid's cells into them.
     let screen: MTLBuffer
     /// The flock's light in each of `reachBins` shells about the center.
@@ -36,6 +42,7 @@ final class OccupancyCount: @unchecked Sendable {
     private let lock = NSLock()
     private var pending = false
     private var last: Float?
+    private var lastParted: Float = 0
     private var lastLit: Float?
     private var lastSides: SIMD2<Float>?
     private var lastMiddle: SIMD3<Float>?
@@ -56,7 +63,7 @@ final class OccupancyCount: @unchecked Sendable {
     init(device: MTLDevice, sphereCells: Int) throws {
         guard
             let buffer = device.makeBuffer(
-                length: MemoryLayout<UInt32>.size, options: .storageModeShared)
+                length: Self.partedOffset + Self.listBytes, options: .storageModeShared)
         else { throw VisualizerError(description: "The GPU couldn't hold the occupancy count.") }
         guard
             let screen = device.makeBuffer(
@@ -90,7 +97,7 @@ final class OccupancyCount: @unchecked Sendable {
         pending = true
         carrier = commands
         generation += 1
-        buffer.contents().storeBytes(of: 0, as: UInt32.self)
+        memset(buffer.contents(), 0, buffer.length)
         memset(screen.contents(), 0, screen.length)
         memset(radii.contents(), 0, radii.length)
         memset(depths.contents(), 0, depths.length)
@@ -106,6 +113,13 @@ final class OccupancyCount: @unchecked Sendable {
         lock.unlock()
         guard current else { return }
         let occupied = buffer.contents().load(as: UInt32.self)
+        func listed(_ offset: Int) -> Float {
+            let words = (buffer.contents() + offset).bindMemory(
+                to: UInt32.self, capacity: PackedFlock.header)
+            return (0..<PackedFlock.header).reduce(0) { $0 + Float(words[$1]) }
+        }
+        let parted = listed(Self.partedOffset)
+        let partedShare = parted / max(listed(Self.bodyOffset) + parted, 1)
         let flags = screen.contents().bindMemory(to: UInt32.self, capacity: Self.screenCells)
         var total = 0
         for index in 0..<Self.screenCells { total += Int(flags[index]) }
@@ -170,7 +184,7 @@ final class OccupancyCount: @unchecked Sendable {
         guard number == generation else { return }
         (lastDepths, lastKnot, lastFigure, lastMass) = (depthBins, knot, figure, mass)
         (lastDense, lastOffFrame) = (dense, offFrame)
-        last = Float(occupied) / Float(sphereCells)
+        (last, lastParted) = (Float(occupied) / Float(sphereCells), partedShare)
         lastLit = Float(lit) / Float(Self.screenCells)
         lastSides = 2 * halves / Float(Self.screenCells)
         lastMiddle =
@@ -192,6 +206,25 @@ final class OccupancyCount: @unchecked Sendable {
         defer { lock.unlock() }
         return last
     }
+
+    /// The share of the flock that had left the body in flocks of its own at the last count
+    /// (ADR 0629), 0 for none.
+    var parted: Float {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastParted
+    }
+
+    /// The last count's share for the body as if none had left it, so that one is no clump for
+    /// being smaller; or nil before the first is read.
+    var bodyShare: Float? {
+        lock.lock()
+        defer { lock.unlock() }
+        return last.map { min($0 / max(1 - lastParted, Self.leastBody), 1) }
+    }
+
+    /// The least of the flock the body is taken to have.
+    private static let leastBody: Float = 0.1
 
     /// The last count's contrast: the spread of the frame cells' particles over their mean,
     /// which reads near 0 for a frame lit evenly, like static, and high for a clump; or nil

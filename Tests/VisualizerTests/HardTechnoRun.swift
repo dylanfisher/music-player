@@ -12,11 +12,11 @@ import Testing
 /// read.
 struct HardTechnoRun {
     let made: FlockRenderer
-    /// The occupancy after each 30 steps from 20 s on.
+    /// The body's occupancy after each 30 steps from 20 s on, as if no flock had left it.
     var samples: [Float] = []
     /// The seconds of each sample.
     var times: [Double] = []
-    /// The samples while no takeover is in the picture, the director's picks' too.
+    /// The whole flock's occupancy while no takeover is in the picture, the director's picks' too.
     var framed: [Float] = []
     /// The flock's order then, every 2 s, with no field form up and under one.
     var orders: [Float] = []
@@ -72,8 +72,8 @@ struct HardTechnoRun {
                 commands.waitUntilCompleted()
                 let now = Double(batch * 30 + 30) / fps
                 guard Double(batch * 30) / fps > 20 else { return }
-                let occupancy = try made.readOccupancy()
-                run.samples.append(occupancy)
+                let (occupancy, body, _, _, _, _) = try made.readCounts()
+                run.samples.append(body)
                 run.times.append(now)
                 try watch(made, now, occupancy)
                 guard made.director.looks.shape.takeover == 0 else { return }

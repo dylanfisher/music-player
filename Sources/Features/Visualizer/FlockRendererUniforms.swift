@@ -124,7 +124,7 @@ extension FlockRenderer {
             director.followPlayback(paused: songPosition?.playing == false, base: kept)
             base = director.evolvedNumbers(over: kept)
             direction = director.step(
-                features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
+                features: heard, occupancy: bodyOccupancy, lit: litShare, dt: dt, base: base,
                 // One display's part of a picture says nothing of how the whole is composed.
                 focus: views.part == nil ? whiteCount.newFocus() : nil,
                 position: songPosition?.seconds, seeks: songPosition?.seeks ?? 0)
@@ -320,7 +320,7 @@ extension FlockRenderer {
         // Rings pull hardest of the shapes; near the clump line their pull gives, so the flock
         // spreads back before the director has to unclump it.
         let rings = Self.ringsGive(
-            occupancy: occupancy, clumped: base.float(.clumpOccupancy), rings: shape.rings)
+            occupancy: bodyOccupancy, clumped: base.float(.clumpOccupancy), rings: shape.rings)
         let pull = t.float(.formationPull) * ambience.formationPull * rings
         var uniforms = FlockUniforms(
             grid: SIMD4(cells, Float(Self.atlasColumns), FlockSpace.gridHalfWidth, count),
@@ -428,7 +428,8 @@ extension FlockRenderer {
         let shapeWeights =
             look.shape.shapes.weights * t.float(.formationPull) * ambience.formationPull
             * Self.sphereGive(
-                look.shape.shapes, occupancy: occupancy, clumped: base.float(.clumpOccupancy))
+                look.shape.shapes, occupancy: bodyOccupancy,
+                clumped: base.float(.clumpOccupancy))
         let held = t.float(.shapeShare)
         uniforms.shapeWeights = SIMD4(
             shapeWeights.x, shapeWeights.y,

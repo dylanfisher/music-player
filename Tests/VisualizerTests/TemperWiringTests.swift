@@ -60,6 +60,11 @@ import simd
         let free = held.indices.filter { held[$0] != 0 }
         let share = Double(free.count) / Double(held.count)
         #expect(share > 0.05 && share < 0.65, "\(share)")
+        // The count finds how many have left, and the body no smaller for it.
+        let (whole, counts) = (try off.readCounts(), try on.readCounts())
+        #expect(whole.parted == 0 && whole.body == whole.occupancy)
+        #expect(abs(Double(counts.parted) - share) < 0.05, "\(counts.parted) of \(share)")
+        #expect(counts.body > counts.occupancy, "\(counts)")
         let (stayed, parted) = (try off.readPositions(), try on.readPositions())
         let velocities = try on.readVelocities()
         #expect(parted.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })

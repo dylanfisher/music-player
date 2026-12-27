@@ -56,5 +56,8 @@ music's pushes and light as the body does, by the same functions, a build's rise
 - Free for others: 9 bits of the mark, kept by the hand-on, and four numbers of the lanes. A pass that sets
   them for the whole flock can go with the sixteenth that votes, but at Many Flocks 0 none of it runs.
 - Swimmers and those called into the larger world take on no temper, so a look whose body swims has few flocks.
+- The count of the body's cells (ADR 0246) is divided by the share that stayed, from the lengths of the two
+  lists, before the clump line is held against it. Without that a body its flocks had left read as a clump,
+  and on hard techno at one seed the director threw 11 comets in 150 s to loosen it.
 - The camera doesn't see them past the first grid, as with ADR 0603, whose 24 may go if these are enough.
 - A flock's bass, line and drums are the body's: a temper doesn't lean to one yet (entry 28 C).

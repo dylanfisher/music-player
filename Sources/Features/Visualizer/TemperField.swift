@@ -191,6 +191,21 @@ extension FlockRenderer {
         encodePass(.packTempers, encoder, threads: HalfSteer.partThreads(steering))
     }
 
+    /// Copies how many the last step took of the body and of the flocks that have left it into `count`.
+    func encodeParted(on commands: MTLCommandBuffer, into count: OccupancyCount) {
+        guard let lastStep, TemperField.runs(lastStep), let list = tempers.list,
+            let blit = commands.makeBlitCommandEncoder()
+        else { return }
+        for (from, offset) in [
+            (packed, OccupancyCount.bodyOffset), (list, OccupancyCount.partedOffset),
+        ] {
+            blit.copy(
+                from: from, sourceOffset: 0, to: count.buffer, destinationOffset: offset,
+                size: OccupancyCount.listBytes)
+        }
+        blit.endEncoding()
+    }
+
     /// The step of those with a temper of their own, in place of the steer's.
     func encodeTempered(_ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms) {
         guard TemperField.runs(steering), let frame = direction?.tempers else { return }

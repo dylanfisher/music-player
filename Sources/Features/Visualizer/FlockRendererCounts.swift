@@ -31,6 +31,10 @@ extension FlockRenderer {
     /// about twice a second; nil before the first.
     var occupancy: Float? { occupancyCount.share }
 
+    /// The same of the body as if no flock had left it (`OccupancyCount.bodyShare`), which the clump
+    /// line is held against.
+    var bodyOccupancy: Float? { occupancyCount.bodyShare }
+
     /// The share of the frame's cells an occupied cell fell in at the last count; nil before
     /// the first.
     var litShare: Float? { occupancyCount.litShare }
@@ -50,10 +54,14 @@ extension FlockRenderer {
 
     /// The occupancy, the lit share, the contrast and the reach of the grid the last step
     /// filled, counted now and waited for; for the tests.
-    func readCounts() throws -> (occupancy: Float, lit: Float, contrast: Float, reach: Float?) {
+    func readCounts() throws -> (
+        occupancy: Float, body: Float, parted: Float, lit: Float, contrast: Float, reach: Float?
+    ) {
         let count = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
-        guard let commands = queue.makeCommandBuffer(), let number = count.begin(on: commands),
-            let encoder = commands.makeComputeCommandEncoder()
+        guard let commands = queue.makeCommandBuffer(), let number = count.begin(on: commands)
+        else { throw VisualizerError(description: "The GPU couldn't count the occupancy.") }
+        encodeParted(on: commands, into: count)
+        guard let encoder = commands.makeComputeCommandEncoder()
         else { throw VisualizerError(description: "The GPU couldn't count the occupancy.") }
         guard var uniforms = lastStep else {
             throw VisualizerError(description: "No step has filled the grid to count.")
@@ -63,11 +71,12 @@ extension FlockRenderer {
         commands.commit()
         commands.waitUntilCompleted()
         count.finish(number)
-        guard let share = count.share, let lit = count.litShare, let contrast = count.contrast
+        guard let share = count.share, let body = count.bodyShare, let lit = count.litShare,
+            let contrast = count.contrast
         else {
             throw VisualizerError(description: "The occupancy count didn't finish.")
         }
-        return (share, lit, contrast, count.reach)
+        return (share, body, count.parted, lit, contrast, count.reach)
     }
 
     /// Counts the light the last pass draws of `scene` and, where the lines are in tiles, of
