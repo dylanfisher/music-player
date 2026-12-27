@@ -122,7 +122,8 @@ enum ListeningShaders {
             hearingAdded(votes + 3, heard.w);
         }
 
-        // A sixteenth of the flock adds how far it hears each part to its cell and to the whole flock's.
+        // A sixteenth of the flock, or less of a big one, adds how far it hears each part to its cell and to
+        // the whole flock's.
         kernel void hearingVote(const device float4 *positions [[buffer(0)]],
                                 constant FlockUniforms &u [[buffer(2)]],
                                 device atomic_uint *votes [[buffer(\(ListeningField.votesIndex))]],
@@ -132,9 +133,10 @@ enum ListeningShaders {
                                 uint index [[thread_position_in_grid]]) {
             uint id = index;
             uint4 heard = 0u;
-            if (pigmentTurns(id, identities, u, lanes)) {
+            if (voteTurns(id, identities, u, lanes)) {
                 uint held = hearing[id];
                 heard = uint4(held, held >> 8, held >> 16, held >> 24) & 255u;
+                heard *= max(uint(lanes[3].y), 1u);
                 uint draw = hash(identities[id] * 7919u ^ hash(uint(lanes[1].y) + 0x640u));
                 float3 lot = float3(uint3(draw, draw >> 10u, draw >> 20u) & 1023u) * (1.0 / 1024.0);
                 int place = temperAt(temperCellOf(canvasIn(positions[id].xyz, u)) + lot - 0.5);

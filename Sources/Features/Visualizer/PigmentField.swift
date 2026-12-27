@@ -218,6 +218,16 @@ final class PigmentField {
             return id < uint(u.grid.w) && identities[id] % \(turns)u == turn;
         }
 
+        // The same for a vote in the tempers' coarse grid, which in a big flock one in lanes[3].y of
+        // those whose turn it is give, others each time the turns come round (`TemperField.voters`).
+        static bool voteTurns(thread uint &id, const device uint *identities,
+                              constant FlockUniforms &u, constant float4 *lanes) {
+            uint apart = max(uint(lanes[3].y), 1u);
+            uint round = uint(lanes[1].y) / \(turns)u;
+            id = (id / 4u * apart + round % apart) * 4u + id % 4u;
+            return pigmentTurns(id, identities, u, lanes);
+        }
+
         // A sixteenth of the flock's votes, each in its cell and in the flock's total. Counts are
         // whole numbers, so the order they come in changes nothing.
         kernel void pigmentVote(const device float4 *positions [[buffer(0)]],

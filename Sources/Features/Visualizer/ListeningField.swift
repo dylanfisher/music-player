@@ -59,7 +59,8 @@ final class ListeningField {
     /// where the particles lie, and what a cell keeps; then the stuffs, in the pass's place of the second to
     /// the sixth, and each push.
     fileprivate func handing(
-        _ frame: Listening.Frame, _ seconds: Float, facing: simd_float3x3, asTheyLie: Bool
+        _ frame: Listening.Frame, _ u: FlockUniforms, _ seconds: Float, facing: simd_float3x3,
+        asTheyLie: Bool
     ) -> [SIMD4<Float>] {
         let turns = Float(PigmentField.turns)
         return [
@@ -69,7 +70,7 @@ final class ListeningField {
                 1 - exp(-frame.rate * seconds * turns), seconds * (turns + 0.5)),
             frame.shares,
             SIMD4(
-                frame.seed, asTheyLie ? 1 : 0,
+                frame.seed, Float(TemperField.voters(u.grid.w, asTheyLie: asTheyLie)),
                 isClear ? 0 : exp(-seconds / Self.memory), 0),
             .zero, .zero,
         ] + pushes(frame, facing)
@@ -113,7 +114,7 @@ final class ListeningField {
         let share = asTheyLie ? PigmentField.turns * Self.group : Self.group
         let threads = MTLSize(width: Int(u.grid.w) / share + 1, height: 1, depth: 1)
         encoder.setComputePipelineState(kernels.vote)
-        encoder.dispatchThreadgroups(threads, threadsPerThreadgroup: group)
+        TemperField.encodeVote(encoder, u, asTheyLie: asTheyLie)
         encoder.setComputePipelineState(kernels.cells)
         let blocks = TemperField.cells / 4
         encoder.dispatchThreadgroups(
@@ -170,7 +171,7 @@ extension FlockRenderer {
         listening.encode(
             encoder, (vote, cells, turn), whole,
             lanes: listening.handing(
-                frame, handed, facing: facing, asTheyLie: asTheyLie),
+                frame, whole, handed, facing: facing, asTheyLie: asTheyLie),
             marks: sorter.marks, asTheyLie: asTheyLie)
         Self.bind(steering, encoder)
     }

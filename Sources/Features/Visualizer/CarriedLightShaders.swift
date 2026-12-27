@@ -52,7 +52,7 @@ enum CarriedLightShaders {
             return mix(hard, soft, lanes[3].w);
         }
 
-        // A sixteenth of the flock: the light of the body's particles, in all and in each cell.
+        // A sixteenth of the flock, or less of a big one: the light of the body's particles, in all and in each cell.
         kernel void carriedVote(const device float4 *positions [[buffer(0)]],
                                 constant FlockUniforms &u [[buffer(2)]],
                                 const device half4 *lights [[buffer(5)]],
@@ -63,7 +63,7 @@ enum CarriedLightShaders {
                                 uint index [[thread_position_in_grid]]) {
             uint id = index;
             uint2 all = 0u;
-            if (pigmentTurns(id, identities, u, lanes) && !formLetsGo(tempers[id])) {
+            if (voteTurns(id, identities, u, lanes) && !formLetsGo(tempers[id])) {
                 float3 light = float3(lights[id].rgb);
                 float bright = clamp(max(light.r, max(light.g, light.b)), 0.0, 8.0);
                 all = uint2(1u, uint(bright * 16.0 + 0.5));

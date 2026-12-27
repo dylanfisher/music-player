@@ -59,6 +59,23 @@ final class TemperField {
     /// Whether a step of `u` has particles that live by themselves.
     static func runs(_ u: FlockUniforms) -> Bool { u.waveGrid.w > 0 }
 
+    /// One in how many of the particles whose turn it is vote in the coarse grid of a flock of `count`, one
+    /// for each two million, each vote for as many: at four million half are as steady, and a quarter
+    /// were not. 0 where the turns don't go by where the particles lie, and all of them do.
+    static func voters(_ count: Float, asTheyLie: Bool) -> Int {
+        asTheyLie ? max(Int(count) / 2_000_000, 1) : 0
+    }
+
+    /// Dispatches the vote set on `encoder` over those that give one.
+    static func encodeVote(
+        _ encoder: MTLComputeCommandEncoder, _ u: FlockUniforms, asTheyLie: Bool
+    ) {
+        let share = max(voters(u.grid.w, asTheyLie: asTheyLie) * PigmentField.turns, 1) * group
+        encoder.dispatchThreadgroups(
+            MTLSize(width: Int(u.grid.w) / share + 1, height: 1, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: group, height: 1, depth: 1))
+    }
+
     /// `u` for the passes after the steer, which then go by the list, one part of one where the
     /// flock steps whole: by where they lie they would take those that aren't theirs.
     static func listed(_ u: FlockUniforms) -> FlockUniforms {
@@ -116,7 +133,9 @@ final class TemperField {
                 Float(step % PigmentField.turns), Float(step % 65536),
                 1 - exp(-frame.rate * dt * Float(PigmentField.turns)), given == nil ? 0 : 1),
             SIMD4(place, given?.reach ?? 0),
-            SIMD4(keep, asTheyLie ? 1 : 0, Float(gifts % 1024), frame.soft),
+            SIMD4(
+                keep, Float(Self.voters(u.grid.w, asTheyLie: asTheyLie)), Float(gifts % 1024),
+                frame.soft),
             SIMD4(given?.temper ?? SIMD3(0, 0, 1), given?.isSung == true ? 1 : 0),
         ]
         encoder.setLanes(lanes, index: Self.lanesIndex)
@@ -152,7 +171,7 @@ final class TemperField {
         let share = asTheyLie ? PigmentField.turns * Self.group : Self.group
         let threads = MTLSize(width: Int(u.grid.w) / share + 1, height: 1, depth: 1)
         encoder.setComputePipelineState(vote)
-        encoder.dispatchThreadgroups(threads, threadsPerThreadgroup: group)
+        Self.encodeVote(encoder, u, asTheyLie: asTheyLie)
         encoder.setComputePipelineState(fill)
         let blocks = Self.cells / 4
         encoder.dispatchThreadgroups(

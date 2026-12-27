@@ -47,6 +47,52 @@ import simd
         return (0..<made.particleCount).map { words[$0] }
     }
 
+    /// Half of a flock of four million's turns vote in the coarse grid and each vote counts for two, so it
+    /// holds as much of the flock as one of a million's does, whose turns all vote (mutation: `whole`
+    /// without the lane).
+    @Test func aBigFlocksGridHoldsAsMuchOfIt() throws {
+        #expect([1e6, 4e6].map { TemperField.voters($0, asTheyLie: true) } == [1, 2])
+        let held = try [1_000_000, 4_000_000].map { count -> Float in
+            let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
+            made.tuning[.manyFlocks] = 1
+            made.tuning[.largerWorld] = 0
+            for frame in 0..<180 {
+                let commands = try #require(made.makeCommandBuffer())
+                made.encodeStep(
+                    features: DirectorTests.hard(Double(frame) / 120), dt: 1.0 / 120, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+            let grids = try [made.swarmGrid.tempers.like, made.swarmGrid.tempers.going].map {
+                try Self.densities(try #require($0), made)
+            }
+            let cell = 2 * TemperField.halfWidth / Float(TemperField.cells)
+            return grids.joined().reduce(0, +) * cell * cell * cell / (4 / 3 * .pi)
+        }
+        print("of a flock in its coarse grid:", held)
+        #expect(held[0] > 0.8 && abs(held[1] / held[0] - 1) < 0.05, "\(held)")
+    }
+
+    /// The density in each cell of a coarse grid.
+    private static func densities(_ grid: MTLTexture, _ made: FlockRenderer) throws -> [Float] {
+        let side = TemperField.cells
+        let count = side * side * side * 4
+        let read = try #require(
+            made.device.makeBuffer(length: count * 2, options: .storageModeShared))
+        let commands = try #require(made.makeCommandBuffer())
+        let blit = try #require(commands.makeBlitCommandEncoder())
+        blit.copy(
+            from: grid, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(),
+            sourceSize: MTLSize(width: side, height: side, depth: side), to: read,
+            destinationOffset: 0, destinationBytesPerRow: side * 8,
+            destinationBytesPerImage: side * side * 8)
+        blit.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        let values = try FlockRenderer.widen(read, count: count)
+        return stride(from: 3, to: count, by: 4).map { max(values[$0], 0) }
+    }
+
     /// Patches with a temper of their own spread, no further than may be out; those near each other
     /// share theirs; and they lie farther from the body than the same particles do at 0, where
     /// nothing runs and nothing is made.

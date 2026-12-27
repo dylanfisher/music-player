@@ -75,8 +75,8 @@ enum TemperShaders {
             return at.x + temperSide * (at.y + temperSide * at.z);
         }
 
-        // A sixteenth of the flock, each in one of the cells round it, by its nearness to each: what
-        // it adds, and its temper to be found, one of them by lot.
+        // A sixteenth of the flock, or less of a big one, each in one of the cells round it, by its
+        // nearness to each: what it adds, and its temper to be found, one of them by lot.
         kernel void temperVote(const device float4 *positions [[buffer(0)]],
                                const device float4 *velocities [[buffer(1)]],
                                constant FlockUniforms &u [[buffer(2)]],
@@ -88,7 +88,7 @@ enum TemperShaders {
             uint id = index;
             uint2 one = 0u;
             uint spot = 0u;
-            if (pigmentTurns(id, identities, u, lanes)) {
+            if (voteTurns(id, identities, u, lanes)) {
                 uint held = tempers[id] & temperBits;
                 bool own = held != 0u;
                 one = uint2(own ? 1u : 0u, 1u);
@@ -100,8 +100,9 @@ enum TemperShaders {
                     if (!own) spot = hash(draw ^ 0x5B07u) << 17 | uint(place);
                     float4 alike = own ? float4(temperOf(held), 0.0) : float4(0.0, 0.0, 0.0, 1.0);
                     float4 moving = own ? float4(velocities[id].xyz, 1.0) : float4(0.0);
-                    int4 like = int4(rint(alike * temperWhole));
-                    int4 going = int4(rint(moving * temperWhole));
+                    float whole = temperWhole * max(lanes[3].y, 1.0);
+                    int4 like = int4(rint(alike * whole));
+                    int4 going = int4(rint(moving * whole));
                     for (uint value = 0u; value < 4u; value++) {
                         if (like[value] != 0) {
                             atomic_fetch_add_explicit(&votes[8u * uint(place) + value], like[value],

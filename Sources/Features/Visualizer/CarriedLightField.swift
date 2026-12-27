@@ -70,12 +70,8 @@ final class CarriedLightField {
         encoder.setTexture(states[latest], index: Self.beforeIndex)
         encoder.setTexture(states[1 - latest], index: Self.afterIndex)
         encoder.setTexture(flash?.grid ?? fallback, index: FlashField.stateIndices.grid)
-        let group = 64
-        let share = asTheyLie ? PigmentField.turns * group : group
         encoder.setComputePipelineState(kernels.vote)
-        encoder.dispatchThreadgroups(
-            MTLSize(width: Int(u.grid.w) / share + 1, height: 1, depth: 1),
-            threadsPerThreadgroup: MTLSize(width: group, height: 1, depth: 1))
+        TemperField.encodeVote(encoder, u, asTheyLie: asTheyLie)
         encoder.setComputePipelineState(kernels.cells)
         let blocks = TemperField.cells / 4
         encoder.dispatchThreadgroups(
