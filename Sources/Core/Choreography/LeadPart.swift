@@ -164,6 +164,10 @@ package struct LeadPart: Equatable, Sendable {
     }
 
     private(set) var frame = Frame()
+    /// Whether what the next phrase draws is drawn as soon as the limb has let go, so a voice's rest makes
+    /// room where it will leave (`VoiceManner`); and whether it was, and how many draws there have been.
+    var drawsAhead = false
+    private var isDrawn = false
     /// How far a line leads now, 0 to 1, eased, times the lever: what the others give way by.
     private(set) var leading: Float = 0
     /// The pitch taken, eased, where it was lately and over the phrase; nil before a line's first.
@@ -249,9 +253,15 @@ package struct LeadPart: Equatable, Sendable {
         hear(moment.melody, dt: dt)
         let sounding = gap <= Self.gapSeconds && leading > 0
         // Once let go, a phrase that begins may draw again; one still going keeps its limb.
-        if sounding, !wasSounding, frame.holds.max() < Self.letGo {
-            rests &+= 1
-            if roll(moment.seed, rests) > exp(-sinceDraw / Self.drawSeconds) { draw(moment.seed) }
+        let begins = sounding && !wasSounding
+        if begins || (drawsAhead && !sounding), frame.holds.max() < Self.letGo {
+            if !isDrawn {
+                rests &+= 1
+                if roll(moment.seed, rests) > exp(-sinceDraw / Self.drawSeconds) {
+                    draw(moment.seed)
+                }
+            }
+            isDrawn = !begins
         }
         wasSounding = sounding
         frame.width = fullWidth * (1 - Self.sungNarrow * moment.sung)

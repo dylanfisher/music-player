@@ -49,6 +49,8 @@ final class TemperField {
     private var step = 0
     private var isClear = true
     private var gift: Tempers.Gift?
+    /// Where the gift goes, in the flock's own space, if the voice gave it.
+    private var place = SIMD3<Float>.zero
     private var gifts = 0
     private var left: Float = 0
 
@@ -113,9 +115,9 @@ final class TemperField {
             SIMD4(
                 Float(step % PigmentField.turns), Float(step % 65536),
                 1 - exp(-frame.rate * dt * Float(PigmentField.turns)), given == nil ? 0 : 1),
-            SIMD4(0, 0, 0, given?.reach ?? 0),
+            SIMD4(place, given?.reach ?? 0),
             SIMD4(keep, asTheyLie ? 1 : 0, Float(gifts % 1024), frame.soft),
-            SIMD4(given?.temper ?? SIMD3(0, 0, 1), 0),
+            SIMD4(given?.temper ?? SIMD3(0, 0, 1), given?.isSung == true ? 1 : 0),
         ]
         encoder.setLanes(lanes, index: Self.lanesIndex)
         encoder.setBuffer(marks[.temper], offset: 0, index: Self.heldIndex)
@@ -129,14 +131,14 @@ final class TemperField {
     /// (`turns`) only binds what the predator reads.
     fileprivate func encode(
         _ encoder: MTLComputeCommandEncoder, _ pipelines: FlockOptionalPipelines,
-        _ frame: Tempers.Frame, _ u: FlockUniforms, marks: ParticleMarks, asTheyLie: Bool,
-        turns: inout HandingTurns
+        _ frame: Tempers.Frame, _ u: FlockUniforms, sung: SIMD3<Float>, marks: ParticleMarks,
+        asTheyLie: Bool, turns: inout HandingTurns
     ) -> [SIMD4<Float>] {
         guard u.motion.x > 0, let vote = pipelines[.temperVote],
             let fill = pipelines[.temperCells], let turn = pipelines[.temperTurn]
         else { return [] }
         if let given = frame.gift {
-            (gift, gifts) = (given, frame.gifts)
+            (gift, gifts, place) = (given, frame.gifts, sung)
             let steps = PigmentField.turns * HandingTurns.apart(u.motion.x, inParts: asTheyLie)
             left = max(Self.givingSeconds, Float(steps) * u.motion.x)
         }
@@ -238,8 +240,9 @@ extension FlockRenderer {
         encoder.setBuffer(packed, offset: 0, index: PackedFlock.index)
         Self.bind(whole, encoder)
         let lanes = tempers.encode(
-            encoder, pipelines.optional, frame, whole, marks: sorter.marks,
-            asTheyLie: particleCount >= halfSteer.least && !halfSteer.isOff,
+            encoder, pipelines.optional, frame, whole,
+            sung: SIMD3(whole.thrown.x, whole.thrown.y, whole.thrown.z) + leadPartView.end,
+            marks: sorter.marks, asTheyLie: particleCount >= halfSteer.least && !halfSteer.isOff,
             turns: &swarmGrid.handingTurns)
         encodeShoal(encoder, whole: whole, after: lanes) { tempers.grid() }
         encodeCircling(encoder, whole: whole, after: lanes) { tempers.grid() }

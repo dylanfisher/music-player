@@ -22,6 +22,10 @@ package struct VocalFeatures: Sendable, Equatable {
         package var syllable: Float = 0
         package var vibrato: Float = 0
         package var pitchHz: Float = 0
+        /// How open the sound is, from a hum's 0 to an "ah"'s 1, and how noisy, from a tone's 0 to a
+        /// hiss's 1 (`VoiceSound`). Another instrument in the band reads as something too.
+        package var openness: Float = 0
+        package var noise: Float = 0
 
         package init() {}
     }
@@ -101,6 +105,7 @@ final class VocalDetector {
     private var slowEnv: Float = 0
 
     private(set) var features = VocalFeatures.zero
+    private let sound = VoiceSound()
 
     init() {
         vibratoInCos = [Float](
@@ -162,6 +167,7 @@ final class VocalDetector {
         fastEnvFollow = follow(0.018)
         slowEnvFollow = follow(0.18)
         pitchFollow = follow(0.015)
+        sound.configure(binHz: binHz, bins: bins, hopSeconds: hopSeconds)
 
         reset()
     }
@@ -176,6 +182,7 @@ final class VocalDetector {
         fastEnv = 0
         slowEnv = 0
         features = .zero
+        sound.reset()
     }
 
     /// Processes one hop's mid and side power spectra (`fftPoints / 2` bins each).
@@ -283,6 +290,10 @@ final class VocalDetector {
         follow(&features.open.syllable, openSyllable, syllableAttack, syllableRelease)
         follow(&features.open.vibrato, rawVibrato * tonalityScore, vibratoAttack, vibratoRelease)
         features.open.pitchHz = tonalityScore > 0.35 ? Float(harmonic.pitchHz) : 0
+        sound.update(
+            midPower, voice: vocalMid, tonality: tonalityScore,
+            isHeard: vocalRatio > Self.floorPowerRatio)
+        (features.open.openness, features.open.noise) = (sound.openness, sound.noise)
 
         if base > 0.25 && harmonic.pitchHz > 0 && (modulation > 0.15 || features.confidence >= 0.10)
         {

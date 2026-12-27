@@ -3460,9 +3460,9 @@ every landing, then leftovers by how much picture they buy, and the landing last
       down and its axis wander. Calm music never gets a dart (rule 6). Some particles may nearly stop,
       never all.
     - **Judge on** 60 s strips of three calm tracks: is each doing something at 60 s that it wasn't at 10?
-31. **A voice that belongs to the flock** (the third). Not built. It goes on from round 26's second note,
-    below, whose reach (ADR 0599) and puffs (ADR 0609) the owner hasn't judged. His notes on those come
-    first and may change this.
+31. **A voice that belongs to the flock** (the third). A and C are built, 2026-12-26 (ADR 0660, lever Sung Shape),
+    unseen by the owner; B is not. It goes on from round 26's second note, below, whose reach (ADR 0599)
+    and puffs (ADR 0609) the owner hasn't judged. His notes on those come first and may change this.
     - **A. How it is sung shapes what it touches.** Two readings that run from one end to the other, how
       open the sound is and how noisy, and no list of vowels and consonants. Particles near the voice's
       part take a temper from them (28 A): an open held note makes them smooth, aligned and long, and a
@@ -3475,6 +3475,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **C. The gap between lines.** A breath as a pull of its own didn't show (ADR 0599). Instead, as the
       voice rests, what it held spreads back and leaves room, more the longer it rests, and the next line
       goes into that room.
+    - **How A and C came out,** on strips with made-up singing over the maps' own lines, since no music file was
+      read. "In the Pines" (seed 7, 1:02 to 1:06, 1:24): an open line lies as a comb of fine strands where at 0
+      there is a shapeless clump, and a noisy one is grain with no strands. From 1:29, in the long rest, a notch opens in
+      the body's side where at 0 its strands run on; with seed 11 the open line is only a few faint strands. "One More
+      Time" (seed 7, 1:30.5 to 1:32) shows A best: long fine strands on an open note, gone as the noisy one comes. Its
+      rests, under a second, show no room. On "Love Alive" (2:11 to 2:15) the camera is inside the flock and
+      neither shows. **Left:** the two readings are tuned on made-up sound, so the first thing to check is
+      whether a real voice moves them; the noisy one may read a bright mix. Not timed on `mbp2021`.
     - **Look out for:** one lead a channel (rule 12). A guitar or a synth in the same band must not sing.
     - **Judge on** "In the Pines", a sung pop track and an unaccompanied group.
 32. **A drop is a break from what the music was doing** (the fourth). Tried, not built. The owner's notes name

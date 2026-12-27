@@ -25,7 +25,7 @@ import Testing
             .quietRest, .lineStrands, .swellStir, .wobbleRock, .shapeMemory,
             .leadLine, .loudLead, .slam, .collision, .snap, .flyby, .largerWorld, .inheritedColor,
             .manyFlocks, .shoaling, .shakenFlocks, .listeningAreas, .formSpread, .circlingFlocks,
-            .carriedLight,
+            .carriedLight, .sungShape,
         ] {
             made.tuning[lever] = 0
         }
@@ -79,6 +79,7 @@ import Testing
             #expect(!SwellSoundShaders.runs(made.direction?.swellSound), "frame \(frame)")
             #expect(!BassNoteShaders.runs(made.direction?.bassNotes), "frame \(frame)")
             #expect(!LeadPartShaders.runs(made.direction), "frame \(frame)")
+            #expect(made.direction?.voiceManner.isNone == true, "frame \(frame)")
             #expect(step.voiceLit.0.w == 0, "frame \(frame)")
             #expect(!NoteLeadShaders.runs(step), "frame \(frame)")
             #expect(!SlamShaders.runs(made.slamFrame), "frame \(frame)")

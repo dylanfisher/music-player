@@ -33,7 +33,7 @@ import simd
     }
 
     /// Each particle's temper by identity, 0 the body's.
-    private static func tempers(_ made: FlockRenderer) throws -> [UInt32] {
+    static func tempers(_ made: FlockRenderer) throws -> [UInt32] {
         let held = try #require(made.sorter.marks[.temper])
         let read = try #require(
             made.device.makeBuffer(length: held.length, options: .storageModeShared))

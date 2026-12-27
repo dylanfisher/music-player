@@ -10,7 +10,7 @@ enum VoicePuffShaders {
     /// Where its lanes start in the pass's: how many there are and whether the part itself moves; then
     /// three a puff: where it left and how wide it is; its way and how far it has gone; its seed with how
     /// hard it holds as the fraction, its speed, how fast it widens and its share.
-    static let first = 4 + LeadPart.places
+    static let first = VoiceMannerShaders.first + VoiceMannerShaders.count
     /// The share of the flock a puff may ever take, by number: the rest keeps the part's strands as they
     /// are and meets the grid's edge as ever.
     static let loose: Float = 0.5

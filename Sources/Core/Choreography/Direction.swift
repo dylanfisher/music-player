@@ -246,6 +246,8 @@ package struct Direction: Equatable {
     /// How far the flocks that have parted from the body glow by the light they carry (ADR 0647), 0 to 1:
     /// 0 at Carried Light 0 and with none out.
     package var carriedLight: Float = 0
+    /// How a voice sings, along its part, and the room its rests make (ADR 0660), none at Sung Shape 0.
+    package var voiceManner = VoiceManner.Frame()
     /// Where this step's comet passes to one side of the body (ADR 0563), none for anywhere.
     package var cometAside = CometAside()
     /// How far the flock waits for its cycle's turn now (ADR 0545), at Wait for the Turn over 0.
@@ -480,6 +482,7 @@ package struct Direction: Equatable {
         case .manyFlocks: tempers.most * tempers.weight
         case .circlingFlocks: circling.amount * circling.held
         case .carriedLight: carriedLight
+        case .sungShape: max(voiceManner.smooth[0], voiceManner.noisy[0], voiceManner.room)
         case .edgePatches: edgePatches
         case .tracerShowings: tracerShowing.share
         case .snareBarrage: snareBarrage.share

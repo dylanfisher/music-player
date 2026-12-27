@@ -173,7 +173,11 @@ enum TemperShaders {
             // A temper is given for some steps, all of them round the spot found on the first.
             device uint *spots = reinterpret_cast<device uint *>(votes) + temperTotals + 3u;
             uint given = uint(lanes[3].z);
-            if (starts || spots[1] != given) spots[2] = starts ? 0u : spots[0] & 0x1FFFFu;
+            if (starts || spots[1] != given) {
+                // One that is sung has its place (`VoiceManner`).
+                int sung = lanes[4].w > 0.0 ? temperAt(temperCellOf(lanes[2].xyz)) : -1;
+                spots[2] = starts ? 0u : sung >= 0 ? uint(sung) : spots[0] & 0x1FFFFu;
+            }
             spots[1] = given;
             spots[0] = 0u;
             votes[temperTotals] = int(out * keep);

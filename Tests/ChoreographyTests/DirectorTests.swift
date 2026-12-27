@@ -294,8 +294,8 @@ import Testing
         // Drawn Wiring's (ADR 0587), Speed Trails' and Spreading Freeze's (ADR 0589),
         // Inherited Color's (ADR 0588), Flocks of Their Own's (ADR 0603), Many Flocks'
         // (ADR 0629), Circling Flocks' (ADR 0642), Scene Pressures' (ADR 0645), Carried Light's
-        // (ADR 0647) and Spoken Word's (ADR 0598), which this music has none of.
-        #expect(moved.count == 96 + ParameterOrchestrator.specs.count)
+        // (ADR 0647), Sung Shape's (ADR 0660) and Spoken Word's (ADR 0598), which this music has none of.
+        #expect(moved.count == 97 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -361,7 +361,8 @@ import Testing
             // in ten (ADR 0523).
             // They have a beat, so no cycle's turn to wait for (ADR 0545), and a look may not turn
             // (ADR 0546). Nor has one a slow wobble or a swell of noise (ADR 0550).
-            // These maps have no course of the distortion (ADR 0512).
+            // These maps have no course of the distortion (ADR 0512), and no one sings in them
+            // (ADR 0660).
             // The slow trails' light follows how long the flock is slow, which a speed that falls
             // over seconds may never let it be on this loud pattern (ADR 0574).
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
@@ -387,6 +388,7 @@ import Testing
                 && tune != .lineStrands && tune != .leadLine
                 && tune != .slam && tune != .collision && tune != .snap
                 && tune != .flyby && tune != .inheritedColor && tune != .spokenWord
+                && tune != .sungShape
                 && tune != .slowTrailLight && tune != .swimmerShowings
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {

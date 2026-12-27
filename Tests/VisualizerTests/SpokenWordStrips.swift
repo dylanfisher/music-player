@@ -12,7 +12,8 @@ import Testing
 /// plist>` plays a stand-in for that track's sound made from its map's level. `_FROM` is the second
 /// it starts at, `_AT=<start>:<seconds>` the seconds drawn after it, `_EVERY` those between stills,
 /// `_LEVERS` sets Spoken Word, or the setting `_TUNE` names, `_SEEDS` the seeds. With `_SUNG=1` a
-/// made-up tune is sung in the lines of the map's voice (ADR 0599). Measures only.
+/// made-up tune is sung in the lines of the map's voice (ADR 0599), its notes open, closed and noisy by
+/// turns (ADR 0660), or all of them as `_SOUND=<open>:<noise>` says. Measures only.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_SPOKEN"] != nil),
     .serialized, .largeStack)
@@ -39,10 +40,12 @@ struct SpokenWordStrips {
             features.vocal.open.band = 0.1 * frame.level
             if map.layers?.voice?.isPresent(at: seconds) == true {
                 // A note of 0.4 to 1.6 s, bent into and with a vibrato as it is held.
-                let notes: [(key: Float, seconds: Double, loud: Float)] = [
-                    (57, 0.5, 0.6), (60, 0.4, 0.9), (62, 1.6, 1), (60, 0.5, 0.4), (57, 0.8, 0.8),
-                    (64, 1.2, 1), (62, 0.4, 0.3), (55, 1.4, 0.7),
-                ]
+                let notes: [(key: Float, seconds: Double, loud: Float, open: Float, noise: Float)] =
+                    [
+                        (57, 0.5, 0.6, 0.5, 0), (60, 0.4, 0.9, 0.2, 0.8), (62, 1.6, 1, 1, 0),
+                        (60, 0.5, 0.4, 0.2, 0.9), (57, 0.8, 0.8, 0.1, 0), (64, 1.2, 1, 0.9, 0),
+                        (62, 0.4, 0.3, 0.1, 1), (55, 1.4, 0.7, 0.4, 0.5),
+                    ]
                 var at = seconds.truncatingRemainder(
                     dividingBy: notes.reduce(0) { $0 + $1.seconds })
                 var index = 0
@@ -56,6 +59,10 @@ struct SpokenWordStrips {
                 features.vocal.open.band *= notes[index].loud
                 features.vocal.open.syllable = notes[index].loud * Float(exp(-at / 0.15))
                 features.vocal.open.vibrato = Float(min(at, 1))
+                let sound = numbers("SOUND", "\(notes[index].open):\(notes[index].noise)")
+                (features.vocal.open.openness, features.vocal.open.noise) = (
+                    Float(sound[0]), Float(sound[1])
+                )
             }
         }
         return features
@@ -92,10 +99,12 @@ struct SpokenWordStrips {
                 let image = try StillImage.image(
                     try render.pixels(), width: Self.width, height: Self.height)
                 let label = String(
-                    format: "%.1f s %@ talk %.2f phrase %.2f pause %.2f voice %.2f puffs %d",
+                    format:
+                        "%.2f s %@ talk %.2f %.2f %.2f voice %.2f puffs %d open %.2f noisy %.2f room %.2f",
                     seconds, director.looks.look.formation.rawValue, spoken.share, spoken.phrase,
                     spoken.pause, director.leadPart.frame.hold,
-                    director.voicePuffs.puffs.count)
+                    director.voicePuffs.puffs.count, director.voiceManner.frame.smooth[3],
+                    director.voiceManner.frame.noisy[3], director.voiceManner.frame.room)
                 stills.append((image, label))
             })
         for line in result.log { print("spoken \(lever) \(Int(seed)): \(line)") }

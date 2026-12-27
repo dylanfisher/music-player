@@ -168,7 +168,7 @@ extension CellSplitShaders {
     static let withHardForms =
         withCannon + HardFormShaders.source + DetonationShaders.source
         + DropActShaders.source + BassNoteShaders.source + VoicePuffShaders.source
-        + LeadPartShaders.source
+        + LeadPartShaders.source + VoiceMannerShaders.source
         + NoteLeadShaders.source
         + SlamShaders.source + CollisionShaders.source + SnapShaders.source
         + FlybyShaders.source

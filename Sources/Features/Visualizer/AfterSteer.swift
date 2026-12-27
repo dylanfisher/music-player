@@ -251,7 +251,13 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         static RiftStep leadStep(ParticleStep at, half4 light, float number, uint identity, bool leads,
                                  constant FlockUniforms &u, constant float4 *lead) {
             float2 puffed = puffsDrift(at.place, at.v, number, identity, u, lead + \(VoicePuffShaders.first));
-            if (leads && lead[\(VoicePuffShaders.first)].y > 0.0) leadLed(at.place, at.v, identity, u, lead, puffed.x);
+            LimbPlace limb;
+            if (leads && u.motion.x > 0.0 && lead[\(VoicePuffShaders.first)].y > 0.0
+                && limbAt(at.place, identity, u, lead, limb)) {
+                leadLed(at.place, at.v, limb, u, lead, puffed.x);
+                sungShaped(at.place, at.v, light, limb, identity, u, lead, puffed.x);
+            }
+            roomMade(at.place, at.v, identity, u, lead);
             if (puffed.y > 0.0) light.rgb *= half(puffLift(at.place, puffed.y, u));
             return { at, light };
         }
@@ -652,7 +658,8 @@ extension FlockRenderer {
         if passes.contains(.lead), let direction, let pose {
             bind(
                 leadPartView.lanes(
-                    direction.leadPart, puffs: direction.voicePuffs.puffs, steering,
+                    direction.leadPart, puffs: direction.voicePuffs.puffs,
+                    manner: direction.voiceManner, steering,
                     camera: pose.camera,
                     middle: occupancyCount.middle, cells: occupancyCount.cells),
                 LeadPartShaders.index)

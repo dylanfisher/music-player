@@ -194,6 +194,7 @@ extension TuningValues {
             .replacing(", listening: no listening", with: "")
             .replacing(", circling: no circling", with: "")
             .replacing(", carriedLight: 0.0", with: "")
+            .replacing(", voiceManner: no manner", with: "")
             .replacing(
                 ", momentum: no spin, swellSound: no swell's sound, shapeMemory: no marks, slam: no slam, staged: nothing staged, cometAside: to no side, turnWait: 0.0,",
                 with: ","

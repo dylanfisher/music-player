@@ -336,6 +336,10 @@ extension Tune {
             "How far the flocks that have parted from the body glow by the light they carry. A flock takes "
                 + "light where it touches the body and where a flash runs into it, hands it on and loses it "
                 + "over seconds, and one that nothing has reached goes dim. 0 lights them all alike."
+        case .sungShape:
+            "How far the way a voice sings shapes the strands it reaches out with: an open, held note draws "
+                + "them long and smooth, and a noisy sound frays them, which the particles there carry off. "
+                + "As it rests the body makes room where the next line will come."
         case .edgePatches:
             "How far a hit throws out only a few soft patches of the flock's edge, each at its "
                 + "own strength and new on each kick, about a third of the edge. Fast, hard music "

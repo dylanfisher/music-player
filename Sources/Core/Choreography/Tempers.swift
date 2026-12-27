@@ -17,6 +17,8 @@ package struct Tempers {
         package var reach: Float = 0
         /// The temper, of unit length: x tight over loose, y fast over slow, z the way it turns.
         package var temper = SIMD3<Float>(0, 0, 1)
+        /// Whether it goes to what is at the end of the voice's part (`VoiceManner`), by no lot.
+        package var isSung = false
     }
 
     package struct Frame: Equatable, Sendable, CustomStringConvertible {
@@ -143,6 +145,12 @@ package struct Tempers {
         frame.gift = gift()
         frame.gifts += 1
         draw()
+    }
+
+    /// Gives `gift` in this step, which has none of its own.
+    mutating func give(_ gift: Gift) {
+        frame.gift = gift
+        frame.gifts += 1
     }
 
     /// The next gift comes after a wait drawn as for things that happen by chance, now and then.
