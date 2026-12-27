@@ -87,7 +87,9 @@ struct BreakIntensity {
     /// How close together the changes come while the break builds, and its step under the
     /// lever, nil with none.
     private var pace = BreakPace()
-    var paceStep: Int? { pace.step(lever: lever) }
+    var paceStep: Int? { paceStep(share: 1) }
+    /// The step of `share` of that closeness.
+    func paceStep(share: Float) -> Int? { pace.step(lever: lever * share) }
     /// The track's threshold, eased to a new track's over a bar.
     private(set) var threshold: Float = 0
     /// The position last stepped at, nil before the first or with no map.

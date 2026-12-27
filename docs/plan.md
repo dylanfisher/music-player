@@ -3719,6 +3719,18 @@ particles, Roger Fisher "Love Alive"). They go ahead of what is next:
   1:50 the body's large-scale jerk halved, from 13.9 to 6.8. Measured on hits made up from the
   track's map, not its sound.
 
+**The owner's snapshots, round 27** (2026-12-26 15:56, one note, marked reviewed, at d73564e2c).
+
+- **Kenny Larkin "Androgenous", 2:49.9** (cells, a breakdown at energy 0.55): "crazy camera jerk that
+  happened a little bit ago was too much, at least for this section. probably don't want a camera that
+  jerky, unless maybe we can refine it and save it for a really crazy section (drum break, drop, etc)".
+  - **What it was**, from a replay of the song's map through the director with the snapshot's seed: a run of
+    micro-cuts at 2:39.9, four full cuts from 2:41.7 to 2:45.6 as the drums got denser (`BreakPace`), then a swing of
+    about 175 degrees from 2:47.5. Which of them the owner means isn't known, so all three were changed.
+  - **Built, unjudged**: the quickest moves are saved for the wild parts
+    ([ADR 0633](decisions/0633-micro-cuts-and-arcs.md)'s amendment). In the replay the breakdown has
+    none of the three, and the main parts and the dense drums at 4:10 keep theirs.
+
 **The owner's snapshots, round 26** (2026-12-25 20:09 to 20:25, five notes, all marked reviewed, 2M
 particles). They go ahead of what is next, in this order:
 

@@ -13,11 +13,12 @@ import simd
     /// part: every step's cuts, stepped as the director steps them.
     static func run(
         seed: UInt32, lever: Float = 1, arcs: Float = 0, bars: Int = 128, energy: Float = 0.9,
-        hardness: Float = 0.8, calm: Float = 0, fills: Bool = true,
+        wild: Float = 1, hardness: Float = 0.8, calm: Float = 0, fills: Bool = true,
         change: (Int, inout CameraCuts.Moment) -> Void = { _, _ in }
     ) -> [CameraCuts] {
         var cuts = CameraCuts(seed: seed)
         (cuts.micro.share, cuts.arcs.share, cuts.course.energy) = (lever, arcs, energy)
+        cuts.course.wild = wild
         var frames: [CameraCuts] = []
         var before = 0
         for index in 0..<Int(Float(4 * bars) * beat / dt) {
@@ -123,6 +124,30 @@ import simd
             #expect(!shifted(Self.run(seed: seed, hardness: 0.1, calm: 0.9)))
             #expect(!shifted(Self.run(seed: seed, energy: 0.1, hardness: 0.3)))
             #expect(!shifted(Self.run(seed: seed, lever: 0)))
+            #expect(!shifted(Self.run(seed: seed, wild: 0)))
         }
+    }
+
+    /// The quickest moves are for the wild parts (round 27): a breakdown at Androgenous's middling
+    /// energy, 0.55, has next to none of them, a main part and drums that play alone have them whole.
+    @Test func theQuickestMovesWaitForAWildPart() {
+        #expect(CameraCourse.wild(0.55, solo: 0) < 0.1)
+        #expect(CameraCourse.wild(0.7, solo: 0) > 0.5)
+        #expect(CameraCourse.wild(0.95, solo: 0) == 1)
+        #expect(CameraCourse.wild(0.3, solo: 1) == 1)
+        // A half turn as a sequence's eased step: its fastest point, by how wild the part is.
+        func fastest(_ wild: Float) -> Float {
+            var cuts = CameraCuts(seed: 1)
+            (cuts.course.share, cuts.course.wild) = (1, wild)
+            let seconds = cuts.unwhipped(0.35, turn: .pi, to: 0)
+            return ShotMove.minimumJerkPeak * .pi / seconds
+        }
+        #expect(abs(fastest(0) - 0.7) < 0.01 && abs(fastest(1) - 2.2) < 0.01)
+        // A break's jumps, thick enough for the closest step where the part is wild.
+        var pace = BreakPace()
+        for _ in 0..<600 {
+            pace.advance(slope: 1, density: 1, threshold: 0.6, beat: 0.5, dt: 1 / 120)
+        }
+        #expect(pace.step(lever: 1) == 3 && pace.step(lever: 0.1) == nil)
     }
 }

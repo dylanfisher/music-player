@@ -290,7 +290,7 @@ extension Director {
             toBuild: position.flatMap {
                 plan?.secondsToAnyPreparation(at: $0, leadBeats: base.float(.planLead))
             },
-            opening: OpeningMoves.left(at: position, plan: plan), breakStep: breakStep,
+            opening: OpeningMoves.left(at: position, plan: plan), breakStep: cameraBreakStep,
             nearBreakTop: nearBreakTop(at: position, lead: base.float(.planLead)),
             edge: holdsLook || looks.mingle != nil ? nil : CameraStay.hasEdge(looks.look),
             hold: direction.look.shape.formed
@@ -305,6 +305,11 @@ extension Director {
         let settled = cuts.tierSeconds >= CameraCuts.settleSeconds
         cuts.course.share = settled ? min(base.float(.cameraExplore), 1) : 0
         cuts.course.energy = energy
+        // With no map the live energy trails a break, whose own density says it then.
+        let dense =
+            position == nil
+            ? TrackCharacter.smooth(breaks.measured, BreakIntensity.thresholds) : 0
+        cuts.course.wild = CameraCourse.wild(energy, solo: max(breaks.solo, dense))
         let loops = base.float(.loopCuts)
         cuts.loop.orbited += base.isOn(.cameraOrbit) ? dt * direction.orbitSpeed : 0
         cuts.loop.heard = position.flatMap { position in

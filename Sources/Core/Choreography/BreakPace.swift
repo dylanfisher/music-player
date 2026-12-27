@@ -81,6 +81,10 @@ extension Director {
     /// The step of a building break's pace (`BreakPace`) while the camera is on its hard tier;
     /// nil with none.
     var breakStep: Int? { cuts.tier == .hard ? breaks.paceStep : nil }
+    /// The step the camera's own moves take: less of one the less wild the part is.
+    var cameraBreakStep: Int? {
+        cuts.tier == .hard ? breaks.paceStep(share: cuts.course.wild) : nil
+    }
 
     /// Whether the map's `position`, nil with none, is in the `lead` beats before the densest
     /// break's top, or in the bar after it, where the flock lets go.

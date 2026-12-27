@@ -202,7 +202,8 @@ extension CameraCuts {
             free && !moment.holding && !away && !frame.cut && !laid.goesHome && !chained
             && !arcs.isOn
         let share =
-            min(micro.share, 1) * min(2 * rate, 1) * course.energy * micro.grounds(course.energy)
+            min(micro.share, 1) * min(2 * rate, 1) * course.energy * course.wild
+            * micro.grounds(course.energy)
         let shift = micro.step(
             dt: dt, beat: moment.beatSeconds, share: still ? share : 0, onBar: onBar(moment))
         switch shift {

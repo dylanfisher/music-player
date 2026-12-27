@@ -43,6 +43,12 @@ old ones to the bit.
 **One owner.** While a chain runs only a cut may take the camera, which ends it. A micro-cut comes only where
 no arc, eased move, sequence, rare move or stay has the camera.
 
+**Amended the same day: saved for the wild parts.** The owner, on a breakdown at energy 0.55: "probably don't
+want a camera that jerky, unless maybe we can refine it and save it for a really crazy section". Micro-cuts, a
+break's jumps (ADR 0489) and the top speed of a sequence's eased turn, 0.7 to 2.2 rad/s, now scale by
+`CameraCourse.wild`: the part's energy over 0.5 to 0.85, or drums that play alone. In six songs dense breaks
+in loud parts stood at 0.7 to 0.94. Arcs and the look's changes are as they were.
+
 ## Alternatives considered
 
 - **The whip as a chain's first move** — rejected: it is at full speed in its first frame, which breaks both

@@ -98,6 +98,12 @@ struct CameraCourse {
     /// The part's energy, 0 to 1, and the seconds since the camera last set off.
     var energy: Float = 0.5
     var since: Float = 0
+    /// How far the music is wild enough for the camera's quickest moves, 0 to 1: a break's jumps, the
+    /// micro-cuts and a sequence's quick turns. By the part's energy, or drums that play alone. The
+    /// owner, round 27, on a breakdown: "probably don't want a camera that jerky, unless maybe we can
+    /// refine it and save it for a really crazy section (drum break, drop, etc)".
+    var wild: Float = 1
+    static let wildEnergies: ClosedRange<Float> = 0.5...0.85
     /// How far a loop holds, 0 to 1 (`LoopCuts.hold`): the places just seen come to weigh more, not
     /// less, all but the one the camera stands at.
     var pull: Float = 0
@@ -196,6 +202,11 @@ struct CameraCourse {
         let turn = simd_length(SIMD2(turn, climb))
         let speed = BoundOutline.within(Self.speeds, energy)
         return max(seconds, min(turn / speed, CameraPace.most))
+    }
+
+    /// `wild` for a part of `energy` in which the drums play alone as far as `solo`.
+    static func wild(_ energy: Float, solo: Float) -> Float {
+        max(TrackCharacter.smooth(energy, wildEnergies), min(max(solo, 0), 1))
     }
 
     /// The camera set off for `place`.
@@ -325,17 +336,18 @@ extension CameraCuts {
         return far(over, past) < far(turn, elevation) ? (over, past) : (turn, elevation)
     }
 
-    /// The fastest an eased step of a sequence turns, in radians a second.
-    static let whip: Float = 2.2
+    /// The fastest an eased step of a sequence turns, in radians a second, where the music isn't wild
+    /// and where it is wholly so (`CameraCourse.wild`).
+    static let whips: ClosedRange<Float> = 0.7...2.2
 
     /// The least seconds of a sequence's eased step: more than `seconds` where so wide a turn would whip
     /// the view, so it arrives on a later beat. Cuts and the smaller turns keep their beats.
     func unwhipped(_ seconds: Float, turn: Float, to elevation: Float) -> Float {
         guard course.share > 0 else { return seconds }
         let far = simd_length(SIMD2(turn, elevation - frame.elevation))
+        let fastest = BoundOutline.within(Self.whips, course.wild)
         return max(
-            seconds,
-            ShotMove.leastSeconds(turn: far, fastest: Self.whip, ceiling: .infinity, bar: 1))
+            seconds, ShotMove.leastSeconds(turn: far, fastest: fastest, ceiling: .infinity, bar: 1))
     }
 
     /// Whether a sequence's last eased step, which `unwhipped` lengthened, still has a beat or more of
