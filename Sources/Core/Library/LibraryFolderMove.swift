@@ -64,8 +64,11 @@ package struct LibraryFolderMove: Sendable {
     package func destinations(
         folder: String, files: [(name: String, sizeBytes: Int)], replacing: Set<String> = []
     ) throws -> [String] {
-        try plan(folder: folder, files: files, replacing: replacing, try checkedRoots())
-            .map(\.destination)
+        try plan(
+            folder: folder, files: files, replacing: replacing, old: replacing,
+            try checkedRoots()
+        )
+        .map(\.destination)
     }
 
     /// Moves the files `files` of the staged folder `folder` into the library folder, for the
@@ -74,16 +77,19 @@ package struct LibraryFolderMove: Sendable {
     /// nothing, when any is taken; a run after that takes the destinations from the ledger and
     /// does what's left. A destination that's a key of `asides`, an upgrade's old file the new
     /// one replaces at its own path, isn't taken: the old file is renamed to its value first.
+    /// `old` is every file an upgrade replaces, which the layout doesn't count as another
+    /// release in the album's folder, as `destinations` didn't.
     func moveIn(
         job: Int, release: Int, folder: String, files: [(name: String, sizeBytes: Int)],
-        asides: [String: String] = [:], ledger index: LibraryIndex
+        asides: [String: String] = [:], old: Set<String> = [], ledger index: LibraryIndex
     ) throws -> [String] {
         let roots = try checkedRoots()
         let ledgered = try index.importSteps(job: job).filter { $0.kind == .moved }
         let planned: [Planned]
         if ledgered.isEmpty {
             planned = try plan(
-                folder: folder, files: files, replacing: Set(asides.keys.map(nfc)), roots)
+                folder: folder, files: files, replacing: Set(asides.keys.map(nfc)),
+                old: Set(old.map(nfc)), roots)
             try index.database.transaction {
                 for move in planned {
                     try index.recordImportStep(
@@ -119,13 +125,14 @@ package struct LibraryFolderMove: Sendable {
     }
 
     /// Each file's move on a first run, refused whole when a destination is taken by a file
-    /// not in `replacing`, two files share one, or a file isn't what was staged.
+    /// not in `replacing`, two files share one, or a file isn't what was staged. The files
+    /// `old` don't count as another release in the album's folder.
     private func plan(
         folder: String, files: [(name: String, sizeBytes: Int)], replacing: Set<String>,
-        _ roots: (staging: String, library: String)
+        old: Set<String>, _ roots: (staging: String, library: String)
     ) throws -> [Planned] {
         var planned: [Planned] = []
-        var taken: [String] = []
+        var taken: [TakenPath] = []
         var seen: Set<String> = []
         let listings = LibraryFolderListings(libraryFolder)
         for file in files {
@@ -137,9 +144,11 @@ package struct LibraryFolderMove: Sendable {
             guard size == file.sizeBytes else {
                 throw MoveRefusal.wrongSize(source, found: size, expected: file.sizeBytes)
             }
+            let tags = layoutTags(of: source)
             let destination: String
             do throws(LayoutProblem) {
-                destination = try layoutDestination(of: source, in: listings)
+                destination = try layoutDestination(
+                    of: source, in: listings, tags: tags, ignoring: old)
             } catch {
                 switch error {
                 case .unreadable(let detail): throw MoveRefusal.unreadable(source, detail)
@@ -147,8 +156,12 @@ package struct LibraryFolderMove: Sendable {
                 }
             }
             let key = nfc(destination)
-            if (pathExists(destination) && !replacing.contains(key)) || seen.contains(key) {
-                taken.append(destination)
+            if seen.contains(key) {
+                taken.append(TakenPath(path: destination, by: .anotherOfItsFiles))
+            } else if pathExists(destination), !replacing.contains(key) {
+                // Tags that don't read threw from `layoutDestination` above.
+                let release = (try? tags.get()).flatMap(releaseID)
+                taken.append(TakenPath(path: destination, by: holder(of: destination, release)))
             }
             seen.insert(key)
             planned.append(
@@ -156,8 +169,21 @@ package struct LibraryFolderMove: Sendable {
                     stagedPath: stagedPath, source: source, destination: destination,
                     sizeBytes: file.sizeBytes))
         }
-        guard taken.isEmpty else { throw MoveRefusal.collisions(taken) }
+        guard taken.isEmpty else { throw MoveRefusal.taken(taken) }
         return planned
+    }
+
+    /// What the file at `path` is to a staged file of the release `release`, by its tags.
+    private func holder(of path: String, _ release: String?) -> TakenPath.Holder {
+        let found: String?
+        do {
+            let url = URL(fileURLWithPath: path, isDirectory: false)
+            found = releaseID(of: try readMetadata(at: url).metadata.tags)
+        } catch {
+            return .unreadable
+        }
+        guard let found else { return .noRelease }
+        return found == release ? .sameRelease(found) : .anotherRelease(found)
     }
 
     /// The moves the ledger holds, in the files' order; every file must have one.
@@ -242,10 +268,46 @@ package struct LibraryFolderMove: Sendable {
     }
 }
 
+/// A destination a first run found taken, and by what, for the Approve sheet to say.
+struct TakenPath: Equatable, Sendable {
+    enum Holder: Equatable, Sendable {
+        /// A file tagged with this Discogs release id, which isn't the staged file's.
+        case anotherRelease(String)
+        /// A file of the staged file's own release that the import doesn't replace.
+        case sameRelease(String)
+        case noRelease
+        case unreadable
+        /// An earlier file of the staged album goes there too.
+        case anotherOfItsFiles
+    }
+
+    var path: String
+    var by: Holder
+
+    var description: String {
+        switch by {
+        case .anotherRelease(let release):
+            "\(path) is already in the library, tagged as another release of the album,"
+                + " Discogs release \(release)"
+        case .sameRelease(let release):
+            "\(path) is already in the library, tagged as this release, Discogs release"
+                + " \(release), and isn't a file this download replaces"
+        case .noRelease:
+            "\(path) is already in the library, with no Discogs release in its tags"
+        case .unreadable:
+            "\(path) is already in the library, and its tags don't read"
+        case .anotherOfItsFiles: "two of the download's files go to \(path)"
+        }
+    }
+}
+
 /// Why an album wasn't moved, or was moved only in part, into the library folder.
 enum MoveRefusal: Error, Equatable, CustomStringConvertible {
-    /// Files already at these destinations, or two of the album's files with one.
+    /// Files already at these destinations: one that turned up after the plan, or an old
+    /// file a new one crosses.
     case collisions([String])
+    /// The destinations a first run found taken.
+    case taken([TakenPath])
     case otherVolume(staging: String, library: String)
     case overlap(staging: String, library: String)
     case notFound(String)
@@ -268,6 +330,7 @@ enum MoveRefusal: Error, Equatable, CustomStringConvertible {
         switch self {
         case .collisions(let paths):
             "already in the library: " + paths.joined(separator: ", ")
+        case .taken(let paths): paths.map(\.description).joined(separator: "; ")
         case .otherVolume(let staging, let library):
             "the staging folder \(staging) and the library folder \(library) are on different"
                 + " volumes, so a move would be a copy and a delete"
@@ -370,6 +433,11 @@ public final class LibraryFolderListings: @unchecked Sendable {
     private var listings: [String: [String: String]] = [:]
     /// Whether each path asked about is a folder.
     private var folders: [String: Bool] = [:]
+    /// Each album folder asked about: the Discogs release id of each audio file in it that
+    /// has one, by path.
+    private var releases: [String: [String: String]] = [:]
+    /// The release ids of the files the run is putting in each folder.
+    private var placed: [String: Set<String>] = [:]
 
     /// Asks nothing of the volume, so make it on any thread.
     public init(_ libraryFolder: String) {
@@ -415,16 +483,62 @@ public final class LibraryFolderListings: @unchecked Sendable {
 
     /// The name `folder` lists that's `part` but for case, nil when none is.
     func name(matching part: String, in folder: String) throws -> String? {
-        try lock.withLock {
-            if listings[folder] == nil {
-                Self.wait(\.listingSeconds)
-                listings[folder] = Dictionary(
-                    try FileManager.default.contentsOfDirectory(atPath: folder).map {
-                        (folded($0), $0)
-                    }, uniquingKeysWith: { first, _ in first })
+        try lock.withLock { try names(in: folder)[folded(part)] }
+    }
+
+    /// The names `folder` lists, by `folded`. Call it with `lock` held.
+    private func names(in folder: String) throws -> [String: String] {
+        if let listed = listings[folder] { return listed }
+        Self.wait(\.listingSeconds)
+        let listed = Dictionary(
+            try FileManager.default.contentsOfDirectory(atPath: folder).map { (folded($0), $0) },
+            uniquingKeysWith: { first, _ in first })
+        listings[folder] = listed
+        return listed
+    }
+
+    /// Whether `folder` holds, or the run is putting there, a file tagged with a Discogs
+    /// release id other than `release`; the files `ignoring` don't count. Reads the tags of
+    /// the folder's audio files, once a run. A file with no id, or whose tags don't read, is
+    /// of no release.
+    func holdsAnotherRelease(than release: String, in folder: String, ignoring: Set<String>)
+        throws -> Bool
+    {
+        let there = isDirectory(folder)
+        return try lock.withLock {
+            if placed[folder]?.contains(where: { $0 != release }) == true { return true }
+            if releases[folder] == nil {
+                releases[folder] = there ? readReleases(try names(in: folder).values, folder) : [:]
             }
-            return listings[folder]?[folded(part)]
+            return releases[folder]?.contains { !ignoring.contains($0.key) && $0.value != release }
+                ?? false
         }
+    }
+
+    /// Notes that the run is putting a file of the release `release` in `folder`.
+    func placing(_ release: String, in folder: String) {
+        lock.withLock { _ = placed[folder, default: []].insert(release) }
+    }
+
+    private func readReleases(_ names: some Sequence<String>, _ folder: String)
+        -> [String: String]
+    {
+        let paths = names.filter { name in
+            !name.hasPrefix(".")
+                && audioFileExtensions.contains((name as NSString).pathExtension.lowercased())
+        }.map { folder + "/" + $0 }
+        let read = readEach(paths) { path -> String? in
+            do {
+                let url = URL(fileURLWithPath: path, isDirectory: false)
+                return releaseID(of: try readMetadata(at: url).metadata.tags)
+            } catch {
+                logger.error("\(path)'s tags don't read, so it counts as no release: \(error)")
+                return nil
+            }
+        }
+        return Dictionary(
+            zip(paths, read).compactMap { path, release in release.map { (nfc(path), $0) } },
+            uniquingKeysWith: { first, _ in first })
     }
 
     func isDirectory(_ path: String) -> Bool {
@@ -464,6 +578,8 @@ public final class LibraryFolderListings: @unchecked Sendable {
             let name = (path as NSString).lastPathComponent
             folders[path] = nil
             listings[path] = nil
+            releases[path] = nil
+            releases[parent]?[nfc(path)] = nil
             // The volume holds no other name alike but for case, so none is listed in its place.
             if listings[parent]?[folded(name)] == name { listings[parent]?[folded(name)] = nil }
         }
@@ -472,7 +588,7 @@ public final class LibraryFolderListings: @unchecked Sendable {
     /// `name` as a volume that ignores case compares it, as `Spelling.key` does a path: a
     /// name the tags spell another way but for case or composition finds the folder that's
     /// there.
-    private func folded(_ name: String) -> String {
+    func folded(_ name: String) -> String {
         nfc(name).folding(options: .caseInsensitive, locale: nil)
     }
 }

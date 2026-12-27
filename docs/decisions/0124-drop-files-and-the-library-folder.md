@@ -6,7 +6,8 @@
   [0050](0050-remove-from-library.md) (the music-file boundary)
 - **Amended by:** [0164](0164-keep-files-organized.md): Keep Files Organized renames files
   already in the library folder. [0173](0173-a-colon-becomes-a-dash.md): a colon in a name
-  becomes a dash, not `_`.
+  becomes a dash, not `_`. [0243](0243-a-folder-for-each-release-of-one-title.md): a
+  release whose album folder holds another release goes to a folder of its own.
 
 ## Context
 

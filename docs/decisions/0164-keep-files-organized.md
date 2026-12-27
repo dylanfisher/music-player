@@ -7,7 +7,9 @@
   library folder's only renamer, and its fallback rename), [0020](0020-tag-writing.md) (the
   undo journal keys a file by its path)
 - **Amended by:** [0175](0175-organize-progress-and-the-problems-table.md): Organize Selected
-  Files' sheet opens before it counts, and the renames show their progress
+  Files' sheet opens before it counts, and the renames show their progress.
+  [0243](0243-a-folder-for-each-release-of-one-title.md): a file already in one
+  of its release's folders stays in it.
 - **See also:** [0026](0026-sync-identity-is-the-relative-path.md) (the move list that
   carries stats), [0154](0154-a-move-needs-more-than-a-length.md) (a scan's own move matching)
 

@@ -16,6 +16,9 @@
   [0199](0199-an-import-deletes-what-it-replaces-without-the-finder.md): the old files go to
   `FileManager.trashItem`, not `moveToTrash`, and on a share with no Trash the import deletes
   them itself, so the Finder doesn't ask.
+  [0243](0243-a-folder-for-each-release-of-one-title.md): a release whose album
+  folder holds another release goes to a folder of its own, and a taken destination says what
+  holds it.
 - **See also:** [0026](0026-sync-identity-is-the-relative-path.md) (the move list that
   carries stats),
   [0028](0028-network-folders-by-share.md) (paths by share),

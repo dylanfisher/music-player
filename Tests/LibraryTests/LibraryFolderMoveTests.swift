@@ -97,7 +97,8 @@ private func exists(_ path: String) -> Bool { FileManager.default.fileExists(atP
     let other = Data("someone else's".utf8)
     try other.write(to: URL(fileURLWithPath: folders.destinations[1], isDirectory: false))
 
-    #expect(throws: MoveRefusal.collisions([folders.destinations[1]])) {
+    let taken = TakenPath(path: folders.destinations[1], by: .unreadable)
+    #expect(throws: MoveRefusal.taken([taken])) {
         try folders.moveIn()
     }
     #expect(try folders.staged() == ["01.flac", "02.flac"])
@@ -157,7 +158,8 @@ private func exists(_ path: String) -> Bool { FileManager.default.fileExists(atP
 @Test func twoFilesWithOneDestinationRefuseTheAlbum() throws {
     let folders = try MoveFolders()
     try folders.stage("02.flac", title: "First", track: 1)
-    #expect(throws: MoveRefusal.collisions([folders.destinations[0]])) {
+    let taken = TakenPath(path: folders.destinations[0], by: .anotherOfItsFiles)
+    #expect(throws: MoveRefusal.taken([taken])) {
         try folders.moveIn()
     }
     #expect(try folders.staged() == ["01.flac", "02.flac"])

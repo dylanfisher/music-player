@@ -142,7 +142,7 @@ package struct ImportRun {
                 asides: Dictionary(
                     old.asides.map { (move.shareRoot + "/" + $0.key, $0.value) },
                     uniquingKeysWith: { one, _ in one }),
-                ledger: index)
+                old: Set(old.steps.map { move.shareRoot + "/" + $0.path }), ledger: index)
         } catch {
             return fail(.move, "\(error)", job)
         }
