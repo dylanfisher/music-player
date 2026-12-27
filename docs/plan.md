@@ -3171,6 +3171,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
         7.11 to 6.66 ms and 5.30 to 5.01, the 95th percentile 9.33 to 8.87 and 6.49 to 5.84. Beethoven's op.
         74 had its slowest frames in two short spells in which even the scan, the same work every frame,
         took longer: other programs on the Mac.
+    Timed after 42 and not built, at 4M on an M1 Max in three songs: parabolas for the sines of
+        `organicWave`, which 27 shader files share, moved the mean frame by -0.04 to 0.07 ms, so the sines
+        aren't what the passes wait for; and finding which pushes reach a particle before the rest of what
+        it hears made the frame 0.13 to 0.21 ms slower.
     Timed after 40 and not built: a quarter of the lines drawn and moved a frame, the other three held. By
     turns with half of them, 4M: 5.22 to 4.81 ms in Beethoven's op. 74 and 5.77 to 5.10 in "untitled12" at
     3456x2234, 6.29 to 5.81 and 6.47 to 5.68 at 5120x2880. That is without the two more pictures the last

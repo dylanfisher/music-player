@@ -28,7 +28,7 @@ with one took 1.7 ms and 1.3 ms longer than one without:
 - **The pulse's lumps come with the turns alone.** They are a slow swell, whose noise took 0.08 ms of a
   struck part.
 
-With the smaller groups of ADR 0620, by turns in one process at 4M, 3456x2234, on an M1 Max, in ms:
+With the smaller groups of ADR 0620, by turns in one process at 4M, 1280x720, on an M1 Max, in ms:
 
 | | mean | 95th percentile | frames with a strike |
 |---|---|---|---|
