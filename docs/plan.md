@@ -3399,7 +3399,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
     those idea. i think its worth adding each to the plan where appropriate, but i want to make sure we
     are always remembering and working around the idea of emergent behavior, and a set of particles that
     live within a system"; rule 18 holds the rest of it). A built, 2026-12-26 (ADR 0630), unseen live; B
-    not. The hits' ways repeat, but on eight rounds of "Higher State" (3:37) the body looked much the same at 0
+    tried and stopped, 2026-12-26. The hits' ways repeat, but on eight rounds of "Higher State" (3:37) the body looked much the same at 0
     and at 1. In a loop the news is the small change:
     a hat comes in, a filter opens, one part stops.
     - **What there is.** `SectionTurns` answers a layer's step or a surprising bar by thresholds. The
@@ -3414,6 +3414,15 @@ every landing, then leftovers by how much picture they buy, and the landing last
       paths of its own. A new sound pushes across them, in its own size of movement: a hat stirs fine
       detail, a bass moves mass. The longer the loop has held, the more there is to disturb, so a small
       change shows more late than early, and nothing has to turn it up.
+      Tried, not built: each 16th's bands were held against the same 16th of the rounds before, by how long
+      the loop had held. The director log found real news one to three times a minute on four songs ("Delay
+      Offset": a high part in at 5:52, highs out at 4:16). The picture didn't show it. First a new sound got
+      a note's light and push beside the hits' way, then a hit's flash and a new color while the loop's own
+      hits gave fewer; a part that stopped took a quarter of the light and a third of the flow. On seven bars
+      round each, the news couldn't be pointed at, at 1 any more than at 0: in a held loop the form, its look
+      and its colors change more from one bar to the next than such an answer does. There are no paths to
+      push across either. So the loop would have to hold the picture stiller first, looks and colors too,
+      and that is the owner's to ask for.
     - **Look out for:** a kick never gets weaker because it repeats: the owner wants hits to keep their
       snap. The slow drifts go on, or a long loop freezes. Traces left in space were tried
       (`spike/memory-in-space`) and were invisible or a slime trail, so B rests on what the flock does and
