@@ -3158,6 +3158,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
     Dropped after 40: one pixel in 64 counted for white in place of 16. The count's own pass fell from 0.15
     to 0.02 ms a frame and the frame stayed as long, since it overlaps what runs beside it: judge a pass by
     the whole frame, not by its own time.
+    Timed after 40 and not built: a quarter of the lines drawn and moved a frame, the other three held. By
+    turns with half of them, 4M: 5.22 to 4.81 ms in Beethoven's op. 74 and 5.77 to 5.10 in "untitled12" at
+    3456x2234, 6.29 to 5.81 and 6.47 to 5.68 at 5120x2880. That is without the two more pictures the last
+    pass would read, which may take half of it back (ADR 0606), and a particle would move 30 times a second,
+    so only slow music could have it. At 5120x2880 the last pass takes 0.6 ms, against 0.3.
     Tried and dropped after 36, 2026-12-26, at 4M: threadgroups of 64, 128 or 512 (nothing past the
     noise); a frame's passes with only the waits their reads and writes need (0.02 to 0.09 ms, give or
     take 0.06); the picture at 4 bytes a pixel for every pass (0.02 to 0.08 ms). Two runs of one song
