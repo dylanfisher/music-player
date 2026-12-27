@@ -249,7 +249,7 @@ package struct TrackCharacter {
     }
 
     /// 0 at the range's bottom, 1 at its top, smooth between.
-    static func smooth(_ x: Float, _ range: ClosedRange<Float>) -> Float {
+    package static func smooth(_ x: Float, _ range: ClosedRange<Float>) -> Float {
         let t = min(max((x - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
         return t * t * (3 - 2 * t)
     }

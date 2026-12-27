@@ -34,10 +34,10 @@ package struct Listening {
     }
 
     static let stuffs: [Stuff] = [
-        Stuff(swing: 4, damping: 0.55, mass: 2.4, speed: 4, reach: 1.1, force: 46),
+        Stuff(swing: 4, damping: 0.55, mass: 2.4, speed: 5, reach: 1.5, force: 64),
         Stuff(swing: 26, damping: 0.55, mass: 1, speed: 22, reach: 1.3, force: 330),
-        Stuff(swing: 9, damping: 0.45, mass: 1.3, speed: 5, reach: 0.8, force: 36),
-        Stuff(swing: 5, damping: 0.95, mass: 1.6, speed: 3.5, reach: 1.1, force: 20),
+        Stuff(swing: 9, damping: 0.45, mass: 1.3, speed: 6, reach: 1.2, force: 70),
+        Stuff(swing: 5, damping: 0.95, mass: 1.6, speed: 4, reach: 1.4, force: 40),
     ]
     /// How long a drum's blow lasts.
     static let blow: Float = 0.03
@@ -51,6 +51,10 @@ package struct Listening {
     static let leadingBass: Float = 0.3
     static let snare: Float = 0.75
     static let note: Float = 0.8
+    /// The share of the body at which a bass's, a line's or a voice's note has its whole force: the same
+    /// note moves a small area farther than a large one, within these.
+    static let wholeAt: Float = 0.3
+    static let spread: ClosedRange<Float> = 0.4...1.4
     /// The pushes at once; past it the oldest makes room.
     package static let most = 8
     /// What a part asks for by its strength alone, so one that sounds and leads nothing has an area too,
@@ -171,6 +175,12 @@ package struct Listening {
         for var push in landing where push.size > 0 {
             count += 1
             push.number = count
+            if push.part != .drums {
+                let share = max(frame.shares[push.part.rawValue], 0.01)
+                push.force *= min(
+                    max(Self.wholeAt / share, Self.spread.lowerBound),
+                    Self.spread.upperBound)
+            }
             (push.since, push.pushed) = (dt, min(dt, Self.longest[push.part.rawValue]))
             if frame.pushes.count == Self.most { frame.pushes.removeFirst() }
             frame.pushes.append(push)

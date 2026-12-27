@@ -54,7 +54,7 @@ import simd
                 }
             }
             guard lever > 0 else {
-                #expect(ran == 0 && made.sorter.marks[.hearing] == nil && made.bassKept == 1)
+                #expect(ran == 0 && made.sorter.marks[.hearing] == nil && made.bassTaken == 0)
                 #expect(made.swarmGrid.listening.grid == nil)
                 continue
             }

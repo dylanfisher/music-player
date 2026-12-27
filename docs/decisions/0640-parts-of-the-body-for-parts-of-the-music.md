@@ -28,12 +28,14 @@ made of** (`Listening`, `ListeningField`). Nothing maps which area is where.
   force where it lands for as long as it sounds, and the particle moves as a damped weight on a spring would.
 - **A drum's push is felt across the body,** a third as far by those that hear another part. A bass, a line or a voice is
   felt in its own area and hardly past it; a bass that leads moves the rest somewhat.
-- **The bass note's own heave (ADR 0542) keeps a quarter** while the areas run, or the bass would be answered twice.
+- **A note spends the same force on a small area as on a large one,** so it moves the small one farther. How far and how late
+  each particle goes is mostly by its place, so neighbors stay together and edges stay sharp.
+- **The bass note's own heave (ADR 0542) gives way only where the bass is heard,** by up to 0.75 for a particle that
+  hears nothing else, from 0.15 s to 0.45 s after the note, when its area's slower answer has come. So the bass moves the
+  body about as far as at 0 at first, and farther after.
 
 The lever is Listening Areas, default 1. At 0 nothing is stepped, runs or is made, and the bass's heave is whole.
-The steer's kernels aren't touched: the push is one of the passes after the steer.
-
-**What others may read:** each particle's mark (`.hearing`, 8 bits a part) and the grid (`ListeningField.gridIndex`).
+The steer's kernels aren't touched: the push is one of the passes after the steer. Others may read each particle's mark (`.hearing`, 8 bits a part) and the grid (`ListeningField.gridIndex`).
 
 ## Alternatives considered
 
@@ -43,6 +45,9 @@ The steer's kernels aren't touched: the push is one of the passes after the stee
   listens, have no temper.
 - **A drums area that rings** (damping 0.2) — tried: stepped by halves, its way back at 130 ms outran the kick itself,
   so the kick stood out less than at 0. At 0.55 it stands out more than at 0, whole and by halves.
+- **The heave cut to a quarter over the whole body** — tried: where the bass has 15% of the body, it moved less than
+  at 0.
+- **Each particle its own share and wait** — tried: a bass that led opened the body into a hazy ring.
 - **By claims alone** — tried: a line had 92 to 100% of the body on a track whose drums claim nothing.
 - **A spring kept for each particle** — rejected: it needs its rest place, which the form, the flow and the sort all
   move. The push is worked out from its age instead, so nothing is kept but the mark.

@@ -92,7 +92,7 @@ package struct BassNotes {
         /// How far it is a quick line's gesture, which takes only some of its particles, 0 to 1.
         package var quick: Float = 0
         var size: Float = 0
-        var seconds: Float = 0
+        package var seconds: Float = 0
     }
 
     package struct Frame: Equatable, Sendable, CustomStringConvertible {

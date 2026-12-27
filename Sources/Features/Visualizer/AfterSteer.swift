@@ -153,6 +153,8 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
         constant bool afterFlyby [[function_constant(\(constantsIndex + 19))]];
         constant bool afterNotes [[function_constant(\(constantsIndex + 20))]];
         constant bool afterListening [[function_constant(\(constantsIndex + 21))]];
+        // Those that read what a particle hears.
+        constant bool afterHearing = afterBass || afterListening;
         constant bool afterLocalTime [[function_constant(\(constantsIndex + 22))]];
         constant bool afterWorld [[function_constant(\(constantsIndex + 23))]];
         constant bool afterReadsLight = afterRifts || afterLight || afterPigment || afterFlash
@@ -240,9 +242,9 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             return at;
         }
 
-        static ParticleStep bassStep(ParticleStep at, float density, uint identity, bool swimmer,
+        static ParticleStep bassStep(ParticleStep at, float density, uint identity, uint held, bool swimmer,
                                      constant FlockUniforms &u, constant float4 *lumps) {
-            bassHeaved(at.place, at.v, density, identity, swimmer, u, lumps);
+            bassHeaved(at.place, at.v, density, identity, held, swimmer, u, lumps);
             return at;
         }
 
@@ -328,7 +330,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             constant float4 *flyby
                 [[buffer(\(FlybyShaders.index)), function_constant(afterFlyby)]],
             const device uint *hearing
-                [[buffer(\(ListeningShaders.heldIndex)), function_constant(afterListening)]],
+                [[buffer(\(ListeningShaders.heldIndex)), function_constant(afterHearing)]],
             constant float4 *listening
                 [[buffer(\(ListeningShaders.index)), function_constant(afterListening)]],
             const device half4 *kept
@@ -383,7 +385,7 @@ struct AfterSteer: OptionSet, Hashable, Sendable {
             }
             if (afterDetonation) at = detonationStep(at, identity, u, chain);
             if (afterDropAct) at = dropActStep(at, moving.w, identity, u, act);
-            if (afterBass) at = bassStep(at, moving.w, identity, swimmer, u, lumps);
+            if (afterBass) at = bassStep(at, moving.w, identity, hearing[id], swimmer, u, lumps);
             if (afterLead) {
                 bool leads = !swimmer || u.voiceShape.w > 0.0;
                 RiftStep led = leadStep(at, light, stored.w, identity, leads, u, lead);
@@ -625,8 +627,11 @@ extension FlockRenderer {
         if passes.contains(.bass), let frame = direction?.bassNotes, let pose {
             bind(
                 BassNoteShaders.lanes(
-                    frame, steering, camera: pose.camera, kept: listens ? bassKept : 1),
+                    frame, steering, camera: pose.camera, taken: bassTaken),
                 BassNoteShaders.index)
+            // With no areas no one reads it.
+            encoder.setBuffer(
+                sorter.marks[.hearing] ?? positions, offset: 0, index: ListeningShaders.heldIndex)
         }
         if passes.contains(.slam) {
             bind(

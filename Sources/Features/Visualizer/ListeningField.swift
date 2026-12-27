@@ -130,10 +130,13 @@ extension FlockRenderer {
         ListeningShaders.runs(direction?.listening) && sorter.marks[.hearing] != nil
     }
 
-    /// The share of a bass note's own heave that is left where the bass's area answers it: the heave takes a
-    /// lump whatever its particles hear.
-    var bassKept: Float {
-        1 - ListeningField.takesBass * min(direction?.listening.weight ?? 0, 1)
+    /// The share of a bass note's own heave that a particle which hears the bass alone gives up for its
+    /// area's answer. The heave takes a lump whatever its particles hear, so outside the area it is whole.
+    var bassTaken: Float {
+        guard listens, let frame = direction?.listening,
+            frame.pushes.contains(where: { $0.part == .bass })
+        else { return 0 }
+        return ListeningField.takesBass * frame.weight
     }
 
     /// Binds what the pass after the steer reads.

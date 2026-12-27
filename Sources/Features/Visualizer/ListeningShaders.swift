@@ -61,7 +61,10 @@ enum ListeningShaders {
             float3 q = (canvasIn(place, u) - canvasIn(u.thrown.xyz, u)) / reach;
             float limit = 0.9 + 0.6 * random01(identity * 17u + 11u);
             float room = 1.0 - smoothstep(limit - 0.2, limit + 0.25, length(q));
-            float late = 0.2 * own / swing;
+            // How far and how late each goes is by place more than its own, so an area doesn't move as one
+            // piece and neighbors stay together, which keeps its edge sharp.
+            float uneven = organicWave(2.6 * q, 0.0, 5.3);
+            float late = (0.05 * own + 0.2 * saturate(0.5 + 0.5 * uneven)) / swing;
             float3 want = 0.0;
             float hold = 0.0;
             uint count = uint(lanes[0].x);
@@ -77,9 +80,9 @@ enum ListeningShaders {
                 float after = t - push[2].y;
                 float moved = leaned(t, swing, damping) - leaned(after, swing, damping)
                     - leaned(t - dt, swing, damping) + leaned(after - dt, swing, damping);
-                // Outward and away from where it landed, bent, and no two pushes alike.
-                float3 bend = organicWave3(1.7 * q + 0.61 * push[2].z, 0.0);
-                float3 out = normalize(off + 0.8 * q + 0.45 * bend + 1e-4);
+                // Outward and a little away from where it landed, bent, and no two pushes alike.
+                float3 bend = organicWave3(2.3 * q + 0.61 * push[2].z, 0.0);
+                float3 out = normalize(0.7 * off + 0.6 * q + 0.8 * bend + 1e-4);
                 want += push[0].w * taken * moved / dt * out;
                 hold = max(hold, min(5.0 * taken * push[2].w, 1.0)
                                      * exp(-damping * swing * max(after, 0.0)));
@@ -87,7 +90,8 @@ enum ListeningShaders {
             float pace = length(want);
             if (hold < 1e-3 || pace < 1e-5) return;
             float3 way = want / pace;
-            pace *= reach / (mass * swing * swing) * (0.4 + 1.1 * own) * room;
+            pace *= reach / (mass * swing * swing) * clamp(0.95 + 0.5 * uneven, 0.3, 1.7)
+                * (0.8 + 0.4 * own) * room;
             float take = lanes[0].y * hold * (1.0 - exp(-(12.0 + 2.0 * swing) * dt));
             float3 change = canvasOut(take * (pace - dot(canvasIn(v, u), way)) * way, u);
             v += change;

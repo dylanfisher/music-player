@@ -3579,8 +3579,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
       and back in about 0.25 s, while the heavy half starts at about 0.45 s, is widest at 0.65 to 0.85 s and settles after
       1.4 s. In music the areas are uneven, drift with the flock, and follow what each part asks for. Beside a line that leads
       on "The Voodoo Curse" the bass has 15% of the body, and about 84% where it leads on "Cant Buy Love". On "Hardcore
-      Raver" a kick lifts the body's speed as far as at 0, and the picture's light by 2% less. On strips of music
-      the areas' own motion is subtle, and without the map of them you can't say which is the bass's.
+      Raver" a kick lifts the body's speed as far as at 0, within 2%, and the picture is 5 to 11% dimmer.
+      A bass note moves the body at least as far as at 0 on average: on "The Voodoo Curse" 1.4 times after 0.4 s, on "Cant Buy
+      Love" 1.75 times. On strips the small area's own motion is still subtle, and without the map of them you can't say which
+      is the bass's.
     - **Left:** the songs looked at have old maps with no figures or hits in them, so the drums claim nothing there and have
       little of the body; look again on new maps. Not yet seen by the owner, nor timed on `mbp2021`. D wasn't seen on
       the strips.
