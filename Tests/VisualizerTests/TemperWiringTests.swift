@@ -84,6 +84,8 @@ import simd
             alike += Dictionary(grouping: near) { $0 }.values.map(\.count).max()!
             all += near.count
         }
-        #expect(all > 0 && Double(alike) / Double(all) > 0.7, "\(alike) of \(all)")
+        // Dealt out by chance a quarter would be alike. In parts no two runs are the same: over 30 it
+        // was 0.57 to 0.83, with the turns as without (over 60 seeds 0.01 less, give or take 0.015).
+        #expect(all > 0 && Double(alike) / Double(all) > (fast ? 0.5 : 0.7), "\(alike) of \(all)")
     }
 }
