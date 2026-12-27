@@ -68,6 +68,8 @@ import simd
         base[.leadVoice] = 0
         // Recorded before Answer Budget slowed the hue in quiet music (`QuietBuild`).
         base[.answerBudget] = 0
+        // Nor sections that move the hue, the order and the spread (ADR 0645).
+        base[.scenePressures] = 0
         let frames = DirectorTests.run(seconds: 24, base: base, director: Director(seed: 7)) {
             seconds in
             var features = DirectorTests.ambient(seconds)

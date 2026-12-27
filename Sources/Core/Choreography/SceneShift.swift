@@ -169,15 +169,18 @@ extension Director {
     @inline(never) mutating func stepSceneShift(
         _ direction: inout Direction, at position: Double?, _ base: TuningValues, _ dt: Float
     ) {
+        stepPressures(&direction, at: position, base, dt)
         // Not through the answers' budget, which left a tenth of it: it stands in for a new look.
         let lever = base.float(.turnAnswer)
         let section = position.flatMap { at in plan.map { $0.map.section(at: at) } }
         let entered = sceneShift.step(section: section, lever: lever, dt: dt)
         if entered, let section, let map = plan?.map, plan?.opensWithDrop(section) != true,
-            sinceLook > dt || looks.mingles, !takenOver
+            sinceLook > dt || looks.mingles || staysInForm(base), !takenOver
         {
-            let size = SceneShift.size(
-                from: map.sections[section - 1].intensity, to: map.sections[section].intensity)
+            let size = shiftSize(
+                SceneShift.size(
+                    from: map.sections[section - 1].intensity, to: map.sections[section].intensity),
+                into: section, base)
             if abs(size) >= SceneShift.leastSize {
                 shiftScene(size, into: section, why: "section \(section + 1)", base)
             }

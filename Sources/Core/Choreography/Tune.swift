@@ -53,7 +53,7 @@ package enum Tune: String, CaseIterable {
         snap, flyby,
         largerWorld, smallFlocks, manyFlocks, backgroundPart, lightDrain, shoaling,
         shakenFlocks, circlingFlocks,
-        listeningAreas
+        listeningAreas, scenePressures
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, bassReturn, mapLead, cameraCuts, melodyColor
@@ -661,6 +661,9 @@ package enum Tune: String, CaseIterable {
         // How far each particle answers a push by the part of the music it hears, which it hands on to
         // its neighbors (ADR 0640); 0 leaves the body one stuff.
         case .listeningAreas: Self.number("Listening areas", .director, 0...1, 1)
+        // How far a section's change moves the flocks, the order, the spread and the light before the
+        // form (ADR 0645); 0 offers every section a new form.
+        case .scenePressures: Self.number("Scene pressures", .director, 0...1, 1)
         // How far those flocks turn on themselves or stream off, by size, in soft music (ADR 0642).
         case .circlingFlocks: Self.number("Circling Flocks", .director, 0...1, 1)
         // How far a hit pushes only seeded patches of the form's boundary, each at its own

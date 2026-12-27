@@ -31,7 +31,7 @@ import Testing
     static func step(_ director: inout Director, at time: Double) {
         _ = director.step(
             features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
-            base: TuningValues(), position: time)
+            base: .everySection, position: time)
     }
 
     /// A section's look comes from its own stream: two directors alike but for the draws

@@ -3642,7 +3642,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
 39. **A shape is something the flock takes up, not a place it is sent to** (the owner, 2026-12-26: "our goal
     has shifted a bit to try to push the emergent behavior rather than predefined scenes"; on the three slices
     below: "lets queue up those 3 items in the order you propose"). A tried twice, not built;
-    B built, 2026-12-26 (ADR 0639, lever Spreading Form), unseen live; C is not.
+    B built, 2026-12-26 (ADR 0639, lever Spreading Form), unseen live; C built, 2026-12-26 (ADR 0645, lever
+    Scene Pressures), unseen live.
     - **A's trial, 2026-12-26, reverted.** Each particle kept how loose it was, a cell's rise over its usual speed loosened
       it, and the steer scaled the form's pull by it. By the counts 10 to 36% was loose at a time under steady kicks, but
       a loose particle stayed where the form had been, as fuzz. A force that parts what is loose from what holds made
@@ -3686,6 +3687,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
       far the music turned, so one form may last a track that keeps changing it. A section that returns brings its
       pressures back. The kept looks and the style's relay lean which form is offered. The free looks' aims rise as
       far as the free flock shows edges of its own, and the band goes if nothing needs it (prune as you go).
+      Built without the grip, which A never gave, and without raising the free looks' aims: the free flock doesn't
+      show edges enough yet. Where the music hardly turns for minutes, little moves ("Homeless Wanderer").
     - **Look out for:**
       - The shapes give most of the hard edges the owner asks for. Free looks chosen by the relay ended in "a
         formless ball" (ADR 0454), and calm free forms were one round body (ADR 0614). No shape is deleted here.

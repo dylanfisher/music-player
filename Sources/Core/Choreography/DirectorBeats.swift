@@ -143,22 +143,21 @@ extension Director {
             if phrase,
                 sinceLook >= moment.withinSection
                     * BodyPace(base, shown, bodyWhen.share).lengthens * arcAnswer.dwell,
-                changeLook(
-                    moment.hardCut > 0.5 ? .cut : .section, over: mingle ?? lookEase, base: base,
-                    hidden: hidden, mingle: mingle != nil)
+                changeWithin(moment, over: mingle, base: base, hidden: hidden)
             {
                 event = event ?? .look(looks.look.formation)
             }
         } else if count % Self.sectionBeats == 0 && count - lookBeat >= Self.lookHoldBeats {
-            if changeLook(.section, over: lookEase, base: base, hidden: hidden) {
+            if changeOrTurn(over: lookEase, base: base, hidden: hidden) {
                 event = event ?? .look(looks.look.formation)
             }
         } else if moment.hardCut > 0.5, phrase, count - lookBeat >= phraseBeats {
             // Hard music cuts on phrases: a new formation every other one, or every third under
-            // Praised Leanings (ADR 0502), one other axis on the rest.
+            // Praised Leanings (ADR 0502), one other axis on the rest and where none is offered.
             let every = base.isOn(.praisedLeanings) ? Self.heldPhrases : 2
             let reason: LookDirector.Reason =
-                (count / phraseBeats) % every == 0 ? .section : .cut
+                (count / phraseBeats) % every == 0
+                    && offersForm(at: nil, after: 0, base) != false ? .section : .cut
             if changeLook(
                 reason, over: mingle ?? beat, base: base, hidden: hidden,
                 mingle: mingle != nil)
@@ -167,6 +166,21 @@ extension Director {
             }
         }
         beatAccents(&direction, event: &event, base: base, moment: moment)
+    }
+
+    /// A long section's change within it: hard music one axis, the rest its formation where one is
+    /// offered (`ScenePressures`). Out of `onBeat`'s frame.
+    @inline(never) private mutating func changeWithin(
+        _ moment: BeatMoment, over mingle: Float?, base: TuningValues, hidden: Bool
+    ) -> Bool {
+        if moment.hardCut > 0.5 {
+            return changeLook(
+                .cut, over: mingle ?? moment.lookEase, base: base, hidden: hidden,
+                mingle: mingle != nil)
+        }
+        return changeOrTurn(
+            over: mingle ?? moment.lookEase, base: base, hidden: hidden, mingle: mingle != nil,
+            at: moment.mappedPosition, after: moment.withinSection)
     }
 
     /// The phrase's event on its downbeat and the bar's accent, out of `onBeat`'s frame, which

@@ -78,8 +78,9 @@ import Testing
         var base = TuningValues()
         base[.answerBudget] = lever
         // The seeds were drawn before a section's look changed over bars, a line leaned the draw of
-        // looks (ADR 0553, 0554) and the music led a mingle (ADR 0639).
+        // looks (ADR 0553, 0554), the music led a mingle (ADR 0639) and a section kept the form (ADR 0645).
         (base[.lookBlend], base[.lineStrands], base[.formSpread]) = (0, 0, 0)
+        base[.scenePressures] = 0
         var director = Director()
         director.startTrack(nil, seed: seed)
         if let map { director.useMap(map) }

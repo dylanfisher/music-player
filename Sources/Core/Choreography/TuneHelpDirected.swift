@@ -323,6 +323,11 @@ extension Tune {
                 + "the voice, which it takes on from its neighbors. A bass area is heavy and swells late "
                 + "and deep, a drums area is taut and snaps back, and the part that leads wins particles "
                 + "over. 0 leaves the body one stuff."
+        case .scenePressures:
+            "How far a section's change moves how many flocks leave the body, the order, the spread, the "
+                + "light, the hue and the parts' areas before the form. A new form is offered by chance, by how "
+                + "far the music turned, so a small turn mostly keeps the one there is. 0 changes the "
+                + "form at each section."
         case .circlingFlocks:
             "How far the flocks that have parted from the body turn on themselves or stream off in soft "
                 + "music. The more of its own kind a particle has round it, the more it circles; held sound "

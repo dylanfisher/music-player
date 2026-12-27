@@ -13,6 +13,13 @@ extension TuningValues {
         return values
     }
 
+    /// The defaults with a new form at every section (ADR 0645), for the tests of what a new one is.
+    static var everySection: TuningValues {
+        var values = TuningValues()
+        values[.scenePressures] = 0
+        return values
+    }
+
     /// The seventeen levers that landed at 0 and default to 1 since 2026-12-20 (ADR 0483).
     static let newLevers: [Tune] = [
         .flashTravel, .boundOutline, .swimmersJoin, .formVariety, .flockOrder, .densityDrag,
@@ -28,12 +35,14 @@ extension TuningValues {
     }
 
     /// These values with the slow mingles' levers at 0 (ADRs 0495 and 0639): a mingle of Mingle Length's
-    /// bars that never holds, for the tests of a cadence of changes they stretch.
+    /// bars that never holds, for the tests of a cadence of changes they stretch; and with a new form at
+    /// every section (ADR 0645).
     var beforeSlowMingles: TuningValues {
         var values = self
         values[.mingleLength] = 0
         values[.mingleHold] = 0
         values[.formSpread] = 0
+        values[.scenePressures] = 0
         return values
     }
 }
@@ -163,6 +172,7 @@ extension TuningValues {
             .replacing(", tomClap: 0.0", with: "")
             .replacing(", densityDrag: 0.0", with: "")
             .replacing(", sectionTurn: 0.0,", with: ",")
+            .replacing(", pressed: 0.0,", with: ",")
             .replacing(", arcShare: 0.0,", with: ",")
             .replacing(", instrumentEntrance: 0.0,", with: ",")
             .replacing(", budget: 0.0,", with: ",")
@@ -286,6 +296,8 @@ extension TuningValues {
         base[.manyFlocks] = 0
         // Nor parts of the body that hear parts of the music (ADR 0640).
         base[.listeningAreas] = 0
+        // Nor sections that keep the form (ADR 0645).
+        base[.scenePressures] = 0
         base[.hardForms] = 0
         base[.formClarity] = 0
         base[.hardViews] = 0

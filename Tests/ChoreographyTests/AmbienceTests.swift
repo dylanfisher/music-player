@@ -67,6 +67,8 @@ import simd
         base[.barAccent] = 0
         // The swell's light, another lift, held at 0 as these are (ADR 0483).
         base[.swellAnswer] = 0
+        // So is the light a section moves (ADR 0645).
+        base[.scenePressures] = 0
         var director = Director(seed: 3)
         director.startTrack(nil, seed: 3)
         var brightest: Float = 0

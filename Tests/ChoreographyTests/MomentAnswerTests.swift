@@ -44,6 +44,8 @@ import Testing
         base[.manyFlocks] = 0
         // Nor parts of the body that hear parts of the music (ADR 0640).
         base[.listeningAreas] = 0
+        // Nor sections that keep the form (ADR 0645).
+        base[.scenePressures] = 0
         let fps = 20.0
         var director = DirectorPhraseTests.director(map, at: 4, base: base)
         return (1...Int(15 * fps)).map { index in

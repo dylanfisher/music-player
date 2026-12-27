@@ -79,8 +79,8 @@ package struct Tempers {
     private var need: Float = 1
 
     /// The share that may be out where the track, the look and the part each lean so far, 0 to 1.
-    static func share(track: Float, look: Float, part: Float) -> Float {
-        mostShare * TrackCharacter.smooth(0.45 * track + 0.3 * look + 0.25 * part, opens)
+    static func share(track: Float, look: Float, part: Float, pressed: Float = 0) -> Float {
+        mostShare * TrackCharacter.smooth(0.45 * track + 0.3 * look + 0.25 * part + pressed, opens)
     }
 
     /// How soft music of `calm`, `hardness` and a part's `energy` is.
@@ -97,10 +97,11 @@ package struct Tempers {
     }
 
     /// Follows the director: `changes` counts the changes of look and `section` is the part's number.
+    /// `pressures` add to how many may leave and multiply how often tempers are given.
     /// `hit` is the size of the kick or snare starting now, 0 for none.
     mutating func step(
         seed: UInt32, changes: Int, section: Int, energy: Float, calm: Float, hardness: Float,
-        hit: Float, lever: Float, dt: Float
+        hit: Float, pressures: (leaves: Float, gives: Float) = (0, 1), lever: Float, dt: Float
     ) {
         let lever = min(max(lever, 0), 1)
         guard lever > 0 || frame.weight > 0 else {
@@ -128,12 +129,15 @@ package struct Tempers {
         frame.soft =
             isNew ? soft : frame.soft + SongCues.share(dt, Self.easeSeconds) * (soft - frame.soft)
         let most =
-            lever * Self.share(track: likes, look: look, part: part)
+            lever
+            * Self.share(track: likes, look: look, part: part, pressed: pressures.leaves)
             * (1 - (1 - Self.calmKeeps) * soft)
         frame.most += SongCues.share(dt, Self.easeSeconds) * (most - frame.most)
-        frame.rate = between(Self.rates, energy)
+        frame.rate = min(
+            max(between(Self.rates, energy) * pressures.gives, Self.rates.lowerBound),
+            Self.rates.upperBound)
         stored +=
-            (dt * between(Self.gifts, energy) + Self.hitGift * min(max(hit, 0), 1))
+            (dt * pressures.gives * between(Self.gifts, energy) + Self.hitGift * min(max(hit, 0), 1))
             * (1 - (1 - Self.softGifts) * frame.soft)
         guard stored >= need, lever > 0 else { return }
         frame.gift = gift()
@@ -177,7 +181,7 @@ extension Director {
             energy: PartReading(plan: plan, position: position, live: intensity.value).energy,
             calm: shown.calm, hardness: shown.hardness,
             hit: max(direction.kickWave, direction.flash.size),
-            lever: base.float(.manyFlocks), dt: dt)
+            pressures: pressures.tempers, lever: base.float(.manyFlocks), dt: dt)
         direction.tempers = tempers.frame
     }
 }

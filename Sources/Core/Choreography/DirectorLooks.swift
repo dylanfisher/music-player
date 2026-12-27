@@ -26,7 +26,10 @@ extension Director {
         var next = picker(looks, measured: character.isMeasured, base: base)
         var draws = stream ?? random
         let relay =
-            hidden || quick ? nil : shapeRelay(reason, among: among, takeover: takeover, base: base)
+            hidden || quick
+            ? nil
+            : heldForm(reason, among: among, base: base)
+                ?? shapeRelay(reason, among: among, takeover: takeover, base: base)
         let steps = hidden ? nil : cameraOrbsRelay(reason, takeover: takeover, base: base)
         let floored = !quick && (mingle || !LookEase.keepsLength(reason, among: among))
         let seconds = LookEase.comebackLength(

@@ -132,6 +132,8 @@ import Testing
         var base = TuningValues()
         // Which share the body by the same claims, at any of their levers (ADR 0640).
         base[.listeningAreas] = 0
+        // Nor sections that keep the form (ADR 0645).
+        base[.scenePressures] = 0
         (base[.bassLead], base[.partLeads]) = (lever, parts)
         let frames = (0..<Int(seconds * 60)).map { frame -> Direction in
             let at = Double(frame) / 60

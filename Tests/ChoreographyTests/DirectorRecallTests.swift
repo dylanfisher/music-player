@@ -45,7 +45,7 @@ import Testing
     /// `map` played from its start a second into its third section with `seed`: each change
     /// of look, the track's look the first section opened with, and the director.
     static func play(
-        _ map: SongMap, seed: UInt32 = 1, base: TuningValues = TuningValues()
+        _ map: SongMap, seed: UInt32 = 1, base: TuningValues = .everySection
     ) -> (
         changes: [Change], first: Look, director: Director
     ) {
@@ -59,7 +59,7 @@ import Testing
     /// step a seek where `from` isn't where it was.
     @discardableResult
     static func playOn(
-        _ director: inout Director, from: Double, to: Double, base: TuningValues = TuningValues()
+        _ director: inout Director, from: Double, to: Double, base: TuningValues = .everySection
     ) -> [Change] {
         let fps = 20.0
         var changes: [Change] = []

@@ -218,16 +218,18 @@ import Testing
     /// and doesn't hold the first section's look gets a section's new look inside the new
     /// cast. Fails without the cast's check in `Director.changeSectionLook`.
     @Test func aRecallStaysInTheCast() throws {
-        let played = DirectorRecallTests.play(DirectorRecallTests.map(), base: Self.casting())
+        let played = DirectorRecallTests.play(
+            DirectorRecallTests.map(), base: Self.casting(.everySection))
         let back = try #require(
             DirectorRecallTests.change(at: DirectorRecallTests.third, in: played.changes))
         #expect(back.reason == "recall")
         let cast = try #require(played.director.cast)
         #expect(cast.holds(back.look), "\(back.look.description)")
         var director = DirectorPhraseTests.director(
-            DirectorRecallTests.map(), at: 0, base: Self.casting())
+            DirectorRecallTests.map(), at: 0, base: Self.casting(.everySection))
         DirectorRecallTests.playOn(
-            &director, from: 0, to: DirectorRecallTests.second + 2, base: Self.casting())
+            &director, from: 0, to: DirectorRecallTests.second + 2,
+            base: Self.casting(.everySection))
         let first = try #require(director.recall.looks[0])
         let other = try #require(
             Self.seeds.lazy.map {
@@ -236,7 +238,7 @@ import Testing
         director.cast = other
         let changes = DirectorRecallTests.playOn(
             &director, from: DirectorRecallTests.second + 2, to: DirectorRecallTests.third + 1,
-            base: Self.casting())
+            base: Self.casting(.everySection))
         let change = try #require(
             DirectorRecallTests.change(at: DirectorRecallTests.third, in: changes), "\(changes)")
         #expect(change.reason == "section", "\(changes)")

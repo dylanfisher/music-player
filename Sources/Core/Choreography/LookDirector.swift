@@ -555,7 +555,11 @@ package struct LookDirector {
         let seconds = relayed ? max(seconds, relay?.seconds ?? 0) : seconds
         (self.seconds, easeTime) = (seconds, seconds)
         // A mingle whose twins still compile is a plain change over the same seconds.
-        (mingles, fromLook) = ((mingle || relayed) && ready(look.formation, mingle: true), left)
+        // Nor does one whose relay keeps the form (`heldForm`), which has no two shapes to mingle.
+        let keeps = relayed && relay?.formation == was
+        (mingles, fromLook) = (
+            (mingle || relayed) && !keeps && ready(look.formation, mingle: true), left
+        )
         (lastReason, changes, self.outsideCast) = (reason, changes + 1, outsideCast)
         (self.relayed, self.stepped) = (relayed, stepped)
         return look

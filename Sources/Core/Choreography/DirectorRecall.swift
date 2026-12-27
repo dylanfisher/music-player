@@ -32,13 +32,22 @@ extension Director {
     /// stream, and returns whether it did: to its root's look with one axis moved, where it
     /// returns to a section whose look `recall` kept, the free flock's band still allows that
     /// formation and the track's cast holds it (a cast drawn again since may not); else a
-    /// section's new look; a `quick` one keeps the length given. A drop's
-    /// section never comes here: its drop changes the look.
+    /// section's new look; a `quick` one keeps the length given. Where the section offers no new
+    /// form (`ScenePressures`), which a `quick` one and one `sought` always do, the form stays. A
+    /// drop's section never comes here: its drop changes the look.
     mutating func changeSectionLook(
-        _ index: Int, over seconds: Float, base: TuningValues, hidden: Bool, quick: Bool = false
+        _ index: Int, over seconds: Float, base: TuningValues, hidden: Bool, quick: Bool = false,
+        sought: Bool = false
     ) -> Bool {
         let stream = sectionStream(index)
-        guard let root = plan?.roots[index], let recalled = recall.looks[root],
+        let root = plan?.roots[index]
+        if !quick, !sought, !hidden, !offersForm(section: index, base) {
+            return turnWithin(
+                pressures.sections(plan!, seed: trackSeed)[index].turn,
+                returning: root.flatMap { recall.looks[$0] }, base: base, hidden: hidden,
+                stream: stream)
+        }
+        guard let root, let recalled = recall.looks[root],
             looks.band.weight(recalled.formation) > 0, castInUse(base)?.holds(recalled) != false
         else {
             return changeLook(

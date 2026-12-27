@@ -50,6 +50,7 @@ extension Director {
             !plan.opensWithDrop(index)
         else { return false }
         note("seek: the look of section \(index + 1)")
-        return changeSectionLook(index, over: seconds, base: base, hidden: takenOver)
+        return changeSectionLook(
+            index, over: seconds, base: base, hidden: takenOver, sought: true)
     }
 }

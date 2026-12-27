@@ -199,6 +199,9 @@ package struct Direction: Equatable {
     var rhythm: Float = 0
     /// Turn Answer's share now (ADR 0472), a thin-out's.
     var sectionTurn: Float = 0
+    /// How far the furthest of the scene's pressures stands from its middle, 0 to 1
+    /// (`ScenePressures`).
+    var pressed: Float = 0
     /// Tom and Clap Answer's share now (ADR 0475), its last tom's or clap's, fading.
     var tomClap: Float = 0
     /// Arc Answer's share now (ADR 0476), its largest lean.
@@ -434,6 +437,7 @@ package struct Direction: Equatable {
         case .momentAnswer: moment
         case .rhythmAnswer: rhythm
         case .turnAnswer: sectionTurn
+        case .scenePressures: pressed
         case .tomClapAnswer: tomClap
         case .arcAnswer: arcShare
         case .entranceAnswer: instrumentEntrance

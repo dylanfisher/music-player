@@ -205,6 +205,8 @@ import Testing
         base[.manyFlocks] = 0
         // Nor parts of the body that hear parts of the music (ADR 0640).
         base[.listeningAreas] = 0
+        // Nor sections that keep the form (ADR 0645).
+        base[.scenePressures] = 0
         // Nor mingles the music leads (ADR 0639).
         base[.formSpread] = 0
         // Nor a hard kick's dark (ADR 0607).

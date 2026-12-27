@@ -104,7 +104,7 @@ import Testing
     /// `to` at `fps`.
     static func changes(
         _ reason: LookDirector.Reason, _ director: inout Director, from: Double, to: Double,
-        fps: Double = 20, base: TuningValues = TuningValues()
+        fps: Double = 20, base: TuningValues = .everySection
     ) -> [Double] {
         var times: [Double] = []
         var count = director.looks.changes

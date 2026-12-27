@@ -640,6 +640,8 @@ import Testing
         // values drifted together (ADR 0585) and tracks drew their wiring (ADR 0587).
         var base = TuningValues.trackOnly
         (base[.answerBudget], base[.sharedDrift], base[.drawnWiring]) = (0, 0, 0)
+        // Nor sections that move the hue, the order and the spread (ADR 0645).
+        base[.scenePressures] = 0
         for (source, recorded) in cases {
             var director = Director(seed: 3)
             var shaping = AudioShaping()

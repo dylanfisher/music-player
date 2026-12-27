@@ -293,9 +293,9 @@ import Testing
         // and Snap's (ADR 0566), Larger World's (ADR 0573), Heavy Flyby's (ADR 0577),
         // Drawn Wiring's (ADR 0587), Speed Trails' and Spreading Freeze's (ADR 0589),
         // Inherited Color's (ADR 0588), Flocks of Their Own's (ADR 0603), Many Flocks'
-        // (ADR 0629), Circling Flocks' (ADR 0642) and Spoken Word's (ADR 0598), which this music
+        // (ADR 0629), Circling Flocks' (ADR 0642), Scene Pressures' (ADR 0645) and Spoken Word's (ADR 0598), which this music
         // has none of.
-        #expect(moved.count == 94 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 95 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -323,7 +323,9 @@ import Testing
                     : tune == .slam
                         ? slammed
                         : tune == .collision || tune == .snap || tune == .flyby
-                            ? staged : Self.smoothest
+                            ? staged
+                            // What a hit adds to the hue comes after its pace.
+                            : tune == .baseHue ? 1.25 * Self.smoothest : Self.smoothest
             #expect(
                 steepest.outside <= smoothest * dt,
                 "\(tune.rawValue) stepped \(steepest.outside / dt) spans a second")
@@ -385,7 +387,7 @@ import Testing
                 && tune != .lineStrands && tune != .leadLine
                 && tune != .slam && tune != .collision && tune != .snap
                 && tune != .flyby && tune != .inheritedColor && tune != .spokenWord
-                && tune != .slowTrailLight
+                && tune != .slowTrailLight && tune != .swimmerShowings
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(
@@ -556,7 +558,8 @@ import Testing
             #expect(first.direction.event == .unclump(.spread))
             // It opens the flock by 0.3, or as far as the row goes: a wide rest is near it.
             let later = try #require(frames.first { $0.time > first.time + 3 })
-            let widest = Float(Tune.spread.range.upperBound)
+            // Less what the track's own place on Scene Pressures takes (ADR 0645).
+            let widest = Float(Tune.spread.range.upperBound) - ScenePressures.spreads
             let (from, to) = (first.direction.spread, later.direction.spread)
             #expect(
                 to > min(from + 0.3, widest - 0.01),
@@ -565,7 +568,7 @@ import Testing
     }
 
     @Test func intensityRaisesTheLightAndTheWhite() {
-        let frames = Self.run(seconds: 50, source: Self.pattern)
+        let frames = Self.run(seconds: 50, base: .everySection, source: Self.pattern)
         // Near the end of a phrase's loud part, and at the end of its breakdown.
         let loud = frames.first { abs($0.time - 43.9) < 0.01 }!.direction
         let quiet = frames.first { abs($0.time - 47.9) < 0.01 }!.direction
