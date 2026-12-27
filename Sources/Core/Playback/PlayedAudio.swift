@@ -1,4 +1,4 @@
-/// The audio an output has played, as mono or stereo samples, for a live display (ADR 0243,
+/// The audio an output has played, as mono or stereo samples, for a live display (ADR 0254,
 /// ADR 0262). Nothing is copied until `tap(true)` or `tapStereo(true)`. One reader at a time,
 /// on one thread.
 public protocol PlayedAudio: AnyObject, Sendable {

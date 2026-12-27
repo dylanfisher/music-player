@@ -5,7 +5,7 @@ import HALOutput
 
 /// The features of a decoded file, a frame at a time, as the tap and the live analysis give
 /// them: the first two channels at the file's rate, which the tap keeps for 44.1 and 48 kHz, and
-/// from 88.2 kHz up the tap's decimation to one of them (ADR 0243), so pan, width and onset bias
+/// from 88.2 kHz up the tap's decimation to one of them (ADR 0254), so pan, width and onset bias
 /// read as the live tap's do (ADR 0320); a mono file as one channel. The real-track runs read a
 /// file through it (ADR 0248), and a corpus run through it once, into the feature cache.
 final class TrackFeatures {

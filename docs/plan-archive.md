@@ -13919,7 +13919,7 @@ The finished parts of phase 99, moved here on 2026-12-10 as they stood, while th
 open in [plan.md](plan.md#99-a-particle-visualizer-exploration). The parts first, then their
 Result paragraphs in the order they were written.
 
-- [x] **99a. The tap and the live analysis** (ADR 0243). While a consumer asks for it, the
+- [x] **99a. The tap and the live analysis** (ADR 0254). While a consumer asks for it, the
       producer in `HALOutput` copies the PCM it queues for the device, downmixed to mono
       Float32, into a second `RingBuffer`, and tells the reader which of it has played
       (`HALRenderConsumedBytes` against its own written count). Nothing is copied while
@@ -13954,7 +13954,7 @@ Result paragraphs in the order they were written.
         stepped still device (delay, seek, format change, DoP, off costs nothing), the analyzer
         on generated signals at 44.1 and 48 kHz, `LiveAnalysis` on a stand-in `PlayedAudio`.
       - Bench row "playback: CPU while playing 24/192 FLAC with the live analysis on", its
-        budget in the table; ADR 0243.
+        budget in the table; ADR 0254.
 - [x] **99b. The window, the Metal pipeline and the flock** (ADR 0244). A `Visualizer`
       feature and a Show Visualizer command, its window an `MTKView` that draws at the
       screen's rate and pauses while occluded, miniaturized or closed, and keeps the tap on

@@ -4,7 +4,7 @@ import HALRender
 /// Turns the device-format frames the producer writes into mono Float32 at the device's rate
 /// divided by a whole number, which brings every common rate to 44.1 or 48 kHz, so the live
 /// analysis sees the same rate from 44.1 kHz to 768 kHz and the tap's ring holds a quarter to a
-/// sixteenth of the samples it would at the device's rate (ADR 0243). The control thread's
+/// sixteenth of the samples it would at the device's rate (ADR 0254). The control thread's
 /// alone: its buffers are made once, so a call allocates nothing. The song's map decimates a
 /// decoded file through it too, so the map hears what the live analysis hears (ADR 0249).
 package final class TapDecimator {

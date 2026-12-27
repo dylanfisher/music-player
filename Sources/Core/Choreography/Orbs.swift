@@ -32,7 +32,7 @@ package struct Orb: Equatable {
 package struct Orbs {
     package static let most = 8
     static let fewest = 2
-    /// The analyzer's three groups of the 16 `LiveFeatures` bands (ADR 0243), low first; the
+    /// The analyzer's three groups of the 16 `LiveFeatures` bands (ADR 0254), low first; the
     /// low one is also what the director reads as the bass.
     package static let groups = [0..<5, 5..<11, 11..<16]
     static var lowBands: Range<Int> { groups[0] }

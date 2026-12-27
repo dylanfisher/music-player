@@ -451,7 +451,7 @@ Asked for on 2026-12-07: an MVP of a visualizer in the manner of Robert Hodgin's
 2.0 (a flock of particles that a few audio-driven orbs push around), lean, with no new
 dependencies, and in HDR on a display that has the headroom. It is an exploration: the branch
 `phase/99-visualizer` stays off main until the owner has seen it, so it gets no version bump
-and no full gate, and its ADRs (0243, 0244) are renumbered if main takes those numbers first.
+and no full gate, and its first ADR, 0243, became 0254 when main took that number.
 
 Decided up front, each recorded in its part's ADR:
 

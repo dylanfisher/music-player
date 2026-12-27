@@ -1,7 +1,7 @@
 import HALRender
 import Playback
 
-/// The live tap (ADR 0243): `RenderStream` copies what it writes and discards to the ring this
+/// The live tap (ADR 0254): `RenderStream` copies what it writes and discards to the ring this
 /// gives, and the stream changing drops the last one's.
 extension DeviceOutput {
     public var playedAudio: (any PlayedAudio)? { tap }

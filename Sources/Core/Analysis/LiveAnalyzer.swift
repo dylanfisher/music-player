@@ -15,7 +15,7 @@ package struct StereoFeatures: Sendable, Equatable {
     static let zero = StereoFeatures(pan: .zero, width: 0)
 }
 
-/// One frame of what the live analysis heard, for a display drawn each frame (ADR 0243). Each
+/// One frame of what the live analysis heard, for a display drawn each frame (ADR 0254). Each
 /// value runs from 0 to 1.
 public struct LiveFeatures: Sendable, Equatable {
     /// Energy in 16 bands spaced evenly in log frequency from 30 Hz to 16 kHz, lowest first, on

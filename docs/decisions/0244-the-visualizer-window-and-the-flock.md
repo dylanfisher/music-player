@@ -5,7 +5,7 @@
 
 ## Context
 
-Phase 99b draws what 99a's tap and analysis (ADR 0243) hear: a window with a flock of up to a
+Phase 99b draws what 99a's tap and analysis (ADR 0254) hear: a window with a flock of up to a
 million particles in the manner of Magnetosphere, a zero-gravity fluid rather than a uniform
 cloud, in HDR on a screen with the headroom, and still running on the 2015 MacBook Pro (Iris
 Pro, or a Radeon R9 M370X) on macOS 12. The owner asked for no third-party dependency.
@@ -79,7 +79,7 @@ resource.
 
 **The tap stays on while the window is open,** drawing or not, which amends the plan's "only
 while it draws": a tap turned on shows nothing until audio queued after that moment plays, up
-to about 8 s (ADR 0243), so a window uncovered or brought back from the Dock would show an
+to about 8 s (ADR 0254), so a window uncovered or brought back from the Dock would show an
 unforced flock for seconds each time. The tap's cost, a copy on the control thread, is small
 next to that. It's off when the window closes. `FlockAudio` checks each frame that the output
 it taps is still the one in use and moves to the new one otherwise; an output changed while

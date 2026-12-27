@@ -22,7 +22,7 @@ accepts); a `BeatGrid` (first beat, beat length, count, confidence) or none; the
 `SongSection`s; and a `SongCharacter`.
 
 **The same scales as the live director.** The map runs the live analyzer itself
-(`LiveAnalyzer`, ADR 0243) over the file, one hop at a time, after the tap's own mono mix and
+(`LiveAnalyzer`, ADR 0254) over the file, one hop at a time, after the tap's own mono mix and
 decimation (`TapDecimator`, now `package`), so its bands, level and onsets are the live ones at
 any rate. The level and low bands are averaged over each tenth; the onset rate counts all three
 groups' onsets over 3 s. The intensity is the live mix (0.35 level, 0.3 low bands, 0.35 onset

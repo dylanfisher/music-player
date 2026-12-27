@@ -17,7 +17,7 @@ struct TapFormat {
 
 /// One stream's tapped audio for one tap session: blocks of mono Float32 in a `RingBuffer`, each
 /// headed by the written frame its first sample sits at, and the discards the producer has made
-/// since, so the reader can tell what has played (ADR 0243).
+/// since, so the reader can tell what has played (ADR 0254).
 ///
 /// Unchecked Sendable: the ring has one producer, the control thread, which alone uses the
 /// decimator and `block`, and one reader; `lock` guards `discards`; the rest is immutable.

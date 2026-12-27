@@ -1,7 +1,7 @@
 import Playback
 
 /// What a live display calls once a frame: the features of what the output has played, as of
-/// now (ADR 0243). One thread uses it, and one at a time reads an output.
+/// now (ADR 0254). One thread uses it, and one at a time reads an output.
 public final class LiveAnalysis {
     /// No samples for this long is a pause or a gap rather than the wait between two of the
     /// device's IO cycles, so silence fills it from then on.

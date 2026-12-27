@@ -3,7 +3,7 @@ import Playback
 
 /// `DeviceOutput`'s `PlayedAudio`: while on, each stream the control thread writes gets a
 /// `TapRing` at its first write, and the reader hands over only what the device has played, by
-/// the IO proc's count of bytes consumed less the device's latency (ADR 0243). Off, a write costs
+/// the IO proc's count of bytes consumed less the device's latency (ADR 0254). Off, a write costs
 /// one uncontended lock.
 ///
 /// Unchecked Sendable: `lock` guards `mode`, `session` and `published`; `producer` belongs to

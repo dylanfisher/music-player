@@ -7,7 +7,7 @@
 
 Phase 99w extends the live visualizer with stereo spatial reaction (width, per-band pan, and
 left/right onset bias) and a live voice detector. Until now, `PlayedAudio` and `LiveTap`
-(ADR 0243) downmixed to mono on the producer side, so `LiveAnalysis` could not distinguish
+(ADR 0254) downmixed to mono on the producer side, so `LiveAnalysis` could not distinguish
 left/right placement or center-channel mid/side energy.
 
 Part 1 adds the stereo live tap, stereo image features, and the live vocal detector, and measures
@@ -23,7 +23,7 @@ detector separation on generated stand-ins before Part 2 wires visuals in `Visua
   conformers and callers keep compiling unchanged, and mono outputs yield pan 0 and width 0.
 - **Zero extra cost when off or mono.** `LiveTap` tracks `off`, `mono`, and `stereo` modes. While
   off, a write still costs one uncontended `NSLock`. In mono mode, `TapRing` and `TapDecimator`
-  allocate and run the same mono path as ADR 0243.
+  allocate and run the same mono path as ADR 0254.
 - **Planar L/R blocks.** In stereo mode, `TapDecimator` decimates channel 0 (left) and channel 1
   (right) independently through the same Blackman-windowed sinc filter across Float32, Int16,
   Int24, and Int32 layouts. Mono sources (`channels == 1`) run one filter and emit identical left
