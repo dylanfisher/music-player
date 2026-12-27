@@ -9,7 +9,7 @@ import Foundation
 /// unevenly rather than as one sheet (rule 17). The camera doesn't move. Only the most
 /// confident stretch over `leastConfidence` at the position answers; a new one waits for the
 /// last to ease out. The answer's size is Pulse Answer times the pulse's depth, eased over
-/// `easeSeconds` (rule 4). A quick pulse also swells small lumps near the body's middle
+/// `easeSeconds` (rule 4), and a swell's times how much of the mix pulses (`breadth`). A quick pulse also swells small lumps near the body's middle
 /// (`Direction.pulseLumps`), on every second pulse or slower, so each has time to come out and
 /// ease back. At Pulse Answer 0 nothing changes. Values in, values out.
 struct PulseAnswer {
@@ -29,6 +29,9 @@ struct PulseAnswer {
     static let paces: ClosedRange<Float> = 0.2...0.5
     /// The seconds of a pulse under which the lumps fade: a quicker one is heard as a roughness.
     static let quickest: ClosedRange<Float> = 0.12...0.22
+    /// The band groups that pulse together in a mix that pumps, the bass counting as two: few
+    /// pulses reach all four.
+    static let wholeMix: Float = 3
 
     /// The share answering now, Pulse Answer eased toward the lead: the answer's size.
     private(set) var share: Float = 0
@@ -57,6 +60,13 @@ struct PulseAnswer {
     /// How deep `pulse` answers, 0 to 1: whole from `PulseReader.sureDepthDB`.
     static func depth(_ pulse: DeepMap.Pulse) -> Float {
         min(max(pulse.depthDB / PulseReader.sureDepthDB, 0), 1)
+    }
+
+    /// How much of the mix `pulse` is in, 0 to 1: a gate on the hats alone swells the body a third
+    /// as far as one on the lows, the mids and the highs.
+    static func breadth(_ pulse: DeepMap.Pulse) -> Float {
+        let bass = pulse.groups & 1
+        return min(Float(pulse.groups.nonzeroBitCount + bass) / wholeMix, 1)
     }
 
     /// How far music of `character` takes a pulse's lumps, 0 for calm, soft or slow music.
@@ -116,7 +126,7 @@ struct PulseAnswer {
                 direction.breath.x *= 1 - 2 * handed
             } else {
                 let period = Float(1 / lead.rateHz)
-                let size = (2 * handed - 1) * share * open
+                let size = (2 * handed - 1) * share * open * Self.breadth(lead)
                 direction.breath = SIMD4(size, Float(phase), period, depth)
                 let lumps = size * depth * drives * TrackCharacter.smooth(period, Self.quickest)
                 let stride = CameraPattern.Count.stride(period)

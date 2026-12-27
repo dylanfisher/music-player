@@ -7,12 +7,14 @@ import Testing
 /// The flock answering the deep map's pulse stretches at their own rate (`PulseAnswer`, ADR
 /// 0465), on generated maps.
 @Suite(.largeStack) struct PulseAnswerTests {
-    /// A stretch of `kind` from 30 s to 60 s at `rateHz`, 9 dB deep, sure at `confidence`.
+    /// A stretch of `kind` from 30 s to 60 s at `rateHz`, 9 dB deep, sure at `confidence`, in the
+    /// band `groups`, all of them by default.
     static func pulse(
-        _ kind: DeepMap.Pulse.Kind, rateHz: Double = 2, confidence: Float = 0.8
+        _ kind: DeepMap.Pulse.Kind, rateHz: Double = 2, confidence: Float = 0.8,
+        groups: Int = 0b1111
     ) -> DeepMap.Pulse {
         DeepMap.Pulse(
-            startSeconds: 30, endSeconds: 60, kind: kind, groups: 1, depthDB: 9,
+            startSeconds: 30, endSeconds: 60, kind: kind, groups: groups, depthDB: 9,
             periodBeats: nil, rateHz: rateHz, confidence: confidence)
     }
 
@@ -77,6 +79,27 @@ import Testing
         #expect(abs(direction.pulseLumps.x - 0.3) < 0.01, "\(direction.pulseLumps)")
         #expect(answer.kept(drives: 1) > 0.6)
         #expect(answer.kept(drives: 0) == 0)
+    }
+
+    /// A gate on the hats alone swells the body, and its lumps, a third as far as one on the mids and
+    /// the highs, which swells it whole. Fails if the pulse's band groups aren't read.
+    @Test func aPulseSwellsTheBodyByHowMuchOfTheMixItIsIn() {
+        func swell(_ groups: Int) -> SIMD2<Float> {
+            var answer = PulseAnswer()
+            var direction = Direction(base: TuningValues())
+            for index in 0..<(10 * 60) {
+                answer.step(
+                    [Self.pulse(.gate, rateHz: 4, groups: groups)],
+                    at: 40 + Double(index) / 60, lever: 1, clock: BeatClock(), dt: 1 / 60)
+                direction = Direction(base: TuningValues())
+                answer.apply(to: &direction, open: 1, drives: 1)
+            }
+            return SIMD2(direction.breath.x, direction.pulseLumps.x)
+        }
+        let (whole, hats) = (swell(0b1110), swell(0b1000))
+        #expect(whole.x > 0.99 && whole.y > 0.9, "\(whole)")
+        #expect(abs(hats.x / whole.x - 1.0 / 3) < 0.01 && abs(hats.y / whole.y - 1.0 / 3) < 0.01)
+        #expect(PulseAnswer.breadth(Self.pulse(.sidechain, groups: 0b0011)) == 1)
     }
 
     /// Calm, soft or slow music has no lumps, and driven music has them whole (rule 6).
