@@ -15,13 +15,16 @@ import Testing
     static let settled = 10.0
     static let end = 16.0
 
-    /// The map with its one section read as `rhythm` at `swing`.
-    static func map(_ rhythm: DeepMap.SectionReading.Rhythm, swing: Float = 0) -> SongMap {
+    /// The map with its one section read as `rhythm` at `swing`, as sure as `confidence`.
+    static func map(
+        _ rhythm: DeepMap.SectionReading.Rhythm, swing: Float = 0, confidence: Float = 0.5
+    ) -> SongMap {
         DirectorPhraseTests.map(duration: 20) {
             var deep = DirectorPhraseTests.deep(
                 grid: $0.beats!, phraseFirstBar: 0, downbeat: 0.9, sections: $0.sections)
             deep.readings[0].rhythm = rhythm
             deep.readings[0].swing = swing
+            deep.readings[0].rhythmConfidence = confidence
             return deep
         }
     }
@@ -94,6 +97,29 @@ import Testing
         let offBreath = try #require(off.map(\.direction.breath.x).max())
         #expect(offBreath > 0)
         #expect(on.allSatisfy { $0.direction.breath.x < 0.05 * offBreath })
+    }
+
+    /// A rhythm the map is hardly sure of takes the pulse only as far as it is sure: read at a fifth
+    /// of `sure`, no pulse leaves the low pulse and the breath most of their size, and half time
+    /// still breathes, slower and hardly larger. Fails if `rhythmConfidence` isn't read.
+    @Test func anUnsureRhythmTakesLittleOfThePulse() throws {
+        func settled(_ map: SongMap, lever: Float = 1) -> [Direction] {
+            Self.play(map, lever: lever).filter { $0.seconds >= Self.settled }.map(\.direction)
+        }
+        func most(_ run: [Direction], _ value: (Direction) -> Float) throws -> Float {
+            try #require(run.map(value).max())
+        }
+        let fifth = RhythmAnswer.sure / 5
+        let off = settled(Self.map(.noPulse), lever: 0)
+        let unsure = settled(Self.map(.noPulse, confidence: fifth))
+        #expect(unsure.allSatisfy { abs($0.rhythm - 0.2) < 0.01 })
+        for value: (Direction) -> Float in [{ $0.lowOnset ?? 0 }, { $0.breath.x }] {
+            let share = try most(unsure, value) / most(off, value)
+            #expect(abs(share - 0.8) < 0.05, "\(share)")
+        }
+        let slow = settled(Self.map(.halfTime, confidence: fifth))
+        let breath = try most(slow) { $0.breath.x } / most(off) { $0.breath.x }
+        #expect(abs(breath - 1.05) < 0.02, "\(breath)")
     }
 
     /// A swung breakbeat's off-beat pulses land later than a straight one's by its swing: an

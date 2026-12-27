@@ -415,7 +415,7 @@ extension DeepMap {
         package var rhythm: Rhythm
         /// How far a straight beat is pushed toward triplets, 0 straight to 1, and how sure.
         package var swing: Float
-        var rhythmConfidence: Float
+        package var rhythmConfidence: Float
         var fakeDrop: Float?
 
         package enum Rhythm: String, Sendable, Codable, CaseIterable {

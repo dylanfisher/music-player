@@ -14,10 +14,11 @@ import Foundation
 /// the body drifts on its slow forces. Where the map has the kick's course (ADR 0504), a kick
 /// at half time inside a four on the floor or a straight section pulses as half time does,
 /// and one that drops out for a few bars takes the pulse with it, each read `easeBars` ahead,
-/// so the pulse has changed when the kick does and is back on the beat the kick is. Where the drums tracker hears kicks the heard kicks
-/// lead the low pulse, as before. Forces and light only (rule 17); the camera's pattern per
-/// rhythm is left. The answer eases over a bar, out and in again at a change of rhythm. At
-/// Rhythm Answer 0 nothing changes. Values in, values out.
+/// so the pulse has changed when the kick does and is back on the beat the kick is. A rhythm the
+/// map isn't sure of takes the pulse only as far as it is (`sureness`). Where the drums tracker
+/// hears kicks the heard kicks lead the low pulse, as before. Forces and light only (rule 17);
+/// the camera's pattern per rhythm is left. The answer eases over a bar, out and in again at a
+/// change of rhythm. At Rhythm Answer 0 nothing changes. Values in, values out.
 struct RhythmAnswer {
     /// A pattern's off-grid places' pulse, a share of an on-beat one's.
     static let offGridShare: Float = 0.6
@@ -27,6 +28,9 @@ struct RhythmAnswer {
     static let easeBars: Float = 1
     /// A step of the position longer than this is a seek, which fires nothing.
     static let seekSeconds = 0.5
+    /// The reading's confidence from which its rhythm answers whole: what a break is read at with
+    /// two of its three signs.
+    static let sure: Float = 0.5
 
     /// What of a section's reading shapes the pulse.
     struct Feel: Equatable {
@@ -35,8 +39,10 @@ struct RhythmAnswer {
         var swing: Float
     }
 
-    /// The share answering now, Rhythm Answer eased toward the lead.
+    /// The share answering now, Rhythm Answer times how sure the lead is, eased toward the lead.
     private(set) var share: Float = 0
+    /// How far half time has the breath, whatever its share: Rhythm Answer eased as the share is.
+    private var handed: Float = 0
     /// The feel leading, kept while its answer eases out.
     private(set) var lead: Feel?
     /// The pattern's low pulse, set on its places and fading between them.
@@ -99,16 +105,25 @@ struct RhythmAnswer {
         return best
     }
 
-    /// The feel of `deep`'s section at `position`.
-    static func feel(_ deep: DeepMap, at position: Double) -> Feel? {
+    /// The reading of `deep`'s section at `position`.
+    static func reading(_ deep: DeepMap, at position: Double) -> DeepMap.SectionReading? {
         guard
             let index = deep.sections.firstIndex(where: {
                 $0.startSeconds <= position && position < $0.endSeconds
             }), deep.readings.indices.contains(index)
         else { return nil }
-        let reading = deep.readings[index]
-        return Feel(rhythm: reading.rhythm, swing: reading.swing)
+        return deep.readings[index]
     }
+
+    /// The feel of `deep`'s section at `position`.
+    static func feel(_ deep: DeepMap, at position: Double) -> Feel? {
+        reading(deep, at: position).map { Feel(rhythm: $0.rhythm, swing: $0.swing) }
+    }
+
+    /// How far a rhythm read at `confidence` answers, 0 to 1: a half time whose snare is hardly
+    /// more on the third beat than on the second and fourth, or a part with nearly enough hits for
+    /// a beat, leaves most of the pulse as it was.
+    static func sureness(_ confidence: Float) -> Float { min(confidence / sure, 1) }
 
     /// `feel`, or where its rhythm keeps the pulse as it is, the one the `kick`'s spell gives.
     static func feel(_ feel: Feel?, kick: KickPattern.Kind?) -> Feel? {
@@ -126,15 +141,19 @@ struct RhythmAnswer {
         lever: Float, ownLever: Float = 0, heard: Double? = nil,
         period: Int, beat: Float, dt: Float
     ) {
+        let reading = position.flatMap { at in deep.flatMap { Self.reading($0, at: at) } }
         let feel = position.flatMap { at in deep.flatMap { Self.feel($0, at: at) } }
         let now = Self.feel(feel, kick: kick)
             .flatMap { Self.places($0.rhythm) == nil ? nil : $0 }
         if share == 0 { lead = now }
-        let target: Float = now != nil && now == lead ? lever : 0
-        share +=
-            (target - share)
-            * SongCues.share(dt, Self.easeBars * Float(Director.barBeats) * beat)
-        if share < 1e-4 && target == 0 { share = 0 }
+        // What the kick's own spell gives is sure.
+        let sureness = now == feel ? reading.map { Self.sureness($0.rhythmConfidence) } ?? 1 : 1
+        let whole: Float = now != nil && now == lead ? lever : 0
+        let target = whole * sureness
+        let step = SongCues.share(dt, Self.easeBars * Float(Director.barBeats) * beat)
+        share += (target - share) * step
+        handed += (whole - handed) * step
+        if share < 1e-4 && target == 0 { (share, handed) = (0, 0) }
         if dt > 0 { pulse *= exp(-dt / fadeSeconds) }
         guard share > 0, let lead, let position, let bars else {
             (last, own) = (nil, OwnRhythm())
@@ -172,11 +191,12 @@ struct RhythmAnswer {
             direction.breath.x *= 1 - share
         case .halfTime:
             // The period's breath shrinks to nothing over the first half of the ease, and the
-            // slower one grows from nothing over the second.
-            if share < 0.5 {
-                direction.breath.x *= 1 - 2 * share
+            // slower one grows from nothing over the second, larger the surer the half time is.
+            if handed < 0.5 {
+                direction.breath.x *= 1 - 2 * handed
             } else {
-                let size = (2 * share - 1) * Self.halfTimeSize * direction.breath.x
+                let larger = 1 + (Self.halfTimeSize - 1) * share / handed
+                let size = (2 * handed - 1) * larger * direction.breath.x
                 let slower = min(2 * period, PulsePeriod.beats[PulsePeriod.beats.count - 1])
                 direction.breath = Director.breath(size, clock, period: slower, onBeat: onBeat)
             }
