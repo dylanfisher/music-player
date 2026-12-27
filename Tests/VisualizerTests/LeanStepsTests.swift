@@ -104,9 +104,11 @@ import simd
         made.stepsWhole = true
         made.tuning[.manyFlocks] = 1
         made.tuning[.swimmers] = 1
-        // Colors and what is heard handed on by lot, and a fright and a turning each one's own grid holds.
+        // Colors and what is heard handed on by lot, and what each one's own grids hold: a fright, a
+        // turning, a flash and the dark after a kick.
         for lever in [
             Tune.inheritedColor, .shoaling, .shakenFlocks, .listeningAreas, .circlingFlocks,
+            .flashTravel, .lightDrain,
         ] {
             made.tuning[lever] = 0
         }
