@@ -18,7 +18,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
     package var chordConfidence: Float
     /// The 12 pitch classes, C first, of each beat of the bars' grid, each 0 to 255 of the
     /// beat's largest; empty without bars.
-    var chroma: Data
+    package var chroma: Data
     /// The roughness of the notes sounding together, a second at a time, 0 to 255.
     package var dissonance: Data
     /// The sections placed again with the boundaries of what repeats and where the tempo

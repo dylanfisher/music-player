@@ -69,6 +69,9 @@ package struct Colorist {
     static let keyReach: Float = 0.5
     static let warmthReach: Float = 0.35
     static let chordReach: Float = 0.25
+    /// The chord's reach where the map is sure of it: the live ear's is about 2 degrees of hue, too
+    /// little to see turn on time.
+    static let mappedChordReach: Float = 1
     /// The share of particles each element recolors at the most, and how much of the saturation
     /// a kick on its own loses.
     static let accentShare: Float = 0.12
@@ -76,7 +79,7 @@ package struct Colorist {
     /// Each element's hue, in turns from the palette's hue: the hats, the bass, the synths.
     package static let accentHues = SIMD3<Float>(0.5, -0.12, 0.33)
 
-    package private(set) var key = KeyHue()
+    package internal(set) var key = KeyHue()
     package private(set) var layers = ElementLayers()
     /// The kick layer the color follows: the layers' kick, gated by the track's calm.
     package private(set) var kick: Float = 0
@@ -151,8 +154,10 @@ package struct Colorist {
         var frame = Frame()
         frame.keyHue = key.hue
         frame.keyPull = Self.keyReach * keyColor * key.confidence * ramp
+        let chordReach =
+            Self.chordReach + (Self.mappedChordReach - Self.chordReach) * key.mappedShare
         frame.chordBend =
-            Self.chordReach * keyColor * key.confidence * key.chordConfidence
+            chordReach * keyColor * key.confidence * key.chordConfidence
             * Self.bend(key.chordHue, from: key.hue)
         let mode: Float = key.tonic == nil ? 0 : 1 - 2 * key.minorness
         frame.warmth = min(max(warmth + Self.modeWarmth * mode * key.confidence, 0), 1)

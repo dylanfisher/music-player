@@ -3,15 +3,19 @@ import Foundation
 
 /// The music's key and chord as a hue (ADR 0258), from the analysis's 12 pitch classes: a slow
 /// average, matched against the Krumhansl-Kessler major and minor profiles, gives the key; a
-/// fast one, matched against the 24 triads, the chord. Each tonic is a hue on the circle of
-/// fifths, so keys a fifth apart, which sound close, are close in color; a minor key takes the
-/// hue of its relative major's tonic, so relative keys share one. Values in, values out.
+/// fast one, matched against the 24 triads, the chord, with the one the song's map holds as far as
+/// it is sure (`MapChords`). Each tonic is a hue on the circle of fifths, so keys a fifth apart,
+/// which sound close, are close in color; a minor key takes the hue of its relative major's tonic,
+/// so relative keys share one. Values in, values out.
 package struct KeyHue {
     static let keySeconds: Float = 12
     static let chordSeconds: Float = 1.2
     /// How fast the hues glide to a new key or chord, and the confidence follows.
     static let keyGlideSeconds: Float = 4
     static let chordGlideSeconds: Float = 0.8
+    /// The chord's glide where the map is sure of it: it starts as the chord sounds, so it needs to
+    /// be no slower than reads as a turn and not a jump.
+    static let mappedGlideSeconds: Float = 0.25
     static let confidenceSeconds: Float = 2
     /// The correlation from which a key counts as found, and at which it is sure.
     package static let found: ClosedRange<Float> = 0.45...0.8
@@ -35,6 +39,10 @@ package struct KeyHue {
     private(set) var chordHue: Float = 0
     /// 0 to 1, eased: how clearly one chord stands out.
     private(set) var chordConfidence: Float = 0
+    /// The chord the map holds for what sounds now (`MapChords`); nil leaves it to the live ear.
+    var mapped: MapChords.Heard?
+    /// How far the map's chord has the hue, 0 to 1, eased: how sure it is, less what a note leads.
+    private(set) var mappedShare: Float = 0
     private var slow = SIMD16<Float>.zero
     private var fast = SIMD16<Float>.zero
 
@@ -105,6 +113,8 @@ package struct KeyHue {
 
     /// Hears a frame of `dt` with `features`.
     package mutating func step(_ features: LiveFeatures, dt: Float) {
+        let sureOf = features.isTapped ? mapped.map { $0.sure * $0.free } ?? 0 : 0
+        mappedShare += (sureOf - mappedShare) * SongCues.share(dt, Self.confidenceSeconds)
         guard features.isTapped else {
             confidence -= confidence * SongCues.share(dt, Self.confidenceSeconds)
             chordConfidence -= chordConfidence * SongCues.share(dt, Self.confidenceSeconds)
@@ -127,10 +137,16 @@ package struct KeyHue {
         confidence += (sure - confidence) * SongCues.share(dt, Self.confidenceSeconds)
         minorness += ((isMinor ? 1 : 0) - minorness) * SongCues.share(dt, Self.confidenceSeconds)
         var standing: Float = 0
-        if let chord = Self.chord(of: fast) {
+        var (classes, glideSeconds) = (fast, Self.chordGlideSeconds)
+        if let mapped, mapped.sure > 0 {
+            // The pitch classes are mixed and not the hues, so what comes out is always a chord's.
+            classes += (mapped.classes - classes) * mapped.sure
+            glideSeconds += (Self.mappedGlideSeconds - glideSeconds) * mapped.sure
+        }
+        if let chord = Self.chord(of: classes) {
             chordHue = Self.glide(
                 chordHue, toward: Self.hue(tonic: chord.root, isMinor: chord.isMinor),
-                share: SongCues.share(dt, Self.chordGlideSeconds))
+                share: SongCues.share(dt, glideSeconds))
             standing = chord.standing
         }
         chordConfidence += (standing - chordConfidence) * SongCues.share(dt, Self.confidenceSeconds)

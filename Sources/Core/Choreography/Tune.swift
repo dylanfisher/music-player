@@ -86,8 +86,8 @@ package enum Tune: String, CaseIterable {
     case ringRays
     // Color.
     case baseHue, hueBand, hueDriftSeconds, hueStep, saturation
-    case heatColor, trailCooling, depthHue, densityRamp, keyColor, timbreColor, elementColor
-    case colorSchemes, schemeDraw, schemeHue, inheritedColor
+    case heatColor, trailCooling, depthHue, densityRamp, keyColor, chordsAhead, timbreColor
+    case elementColor, colorSchemes, schemeDraw, schemeHue, inheritedColor
     case leadVoice, melodyPath, voiceFigure
     // The camera.
     case orbitSpeed, cameraDistance, fieldOfView, cameraTurnCeiling, cameraRollCeiling
@@ -903,6 +903,8 @@ package enum Tune: String, CaseIterable {
         case .densityRamp: Self.number("Density color ramp", .color, 0...1, 0.3)
         // How far the music's key and chord, its timbre and its layers move the hues.
         case .keyColor: Self.number("Key and chord hue", .color, 0...1, 0.4)
+        // How far the hue turns with the chords the song's map holds (ADR 0641).
+        case .chordsAhead: Self.number("Chords ahead", .color, 0...1, 1)
         case .timbreColor: Self.number("Timbre warmth", .color, 0...1, 0.4)
         case .elementColor: Self.number("Layered color", .color, 0...1, 0.6)
         // How far the track's own colors take the palettes' (ADR 0567); 0 for the old ones. A

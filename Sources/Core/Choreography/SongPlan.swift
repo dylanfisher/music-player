@@ -168,6 +168,8 @@ package struct SongPlan {
     let hitRuns: HitRuns?
     /// The rests before its heavy hits (`HitRests`, ADR 0637).
     let hitRests: HitRests?
+    /// The chords its map holds (`MapChords`, ADR 0641); nil without its beats.
+    let chords: MapChords?
     /// Each section's traits as a shift from the track's (`PartReading.shifts(in:)`, ADR 0461).
     let partShifts: [TrackCharacter.Traits]
     /// The map's beat, its one grid or its spans (ADR 0529).
@@ -312,6 +314,7 @@ package struct SongPlan {
         }
         hitRuns = HitRuns(map.deep?.hits, beatSeconds: beatSeconds)
         hitRests = HitRests(map.deep?.hits, beatSeconds: beatSeconds)
+        chords = MapChords(map.deep)
         breakPeak = BreakIntensity.peak(in: map, events: events + score.fakes)
         firstPeak = QuietBuild.firstPeak(in: map, events: events)
         partShifts = PartReading.shifts(in: map)

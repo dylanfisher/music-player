@@ -618,6 +618,10 @@ extension Tune {
             "How far the music's key, found on the circle of fifths, pulls the base hue, and "
                 + "the chord now sounding bends the palettes' hue. Needs the director. 0 "
                 + "ignores the harmony."
+        case .chordsAhead:
+            "Where the song's map is sure of its chords, the hue turns as a chord sounds and not a "
+                + "second later, and further, unless another part's notes lead it. Key and chord "
+                + "hue sets how far. 0 leaves it to the live hearing, as before."
         case .timbreColor:
             "How far the sound's brightness moves the hues: dark, warm timbre toward orange, "
                 + "bright, thin timbre toward blue. Needs the director. 0 ignores the timbre."

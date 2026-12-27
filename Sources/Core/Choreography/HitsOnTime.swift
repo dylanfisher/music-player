@@ -244,6 +244,7 @@ extension Director {
             live, hits: base.isOn(.planFromMap) ? plan?.map.deep?.hits : nil, at: position,
             sought: sought, lever: base.float(.hitsOnTime), dt: dt)
         hearFigure(heard, base, dt)
+        hearChord(at: position, base)
         return heard
     }
 }
