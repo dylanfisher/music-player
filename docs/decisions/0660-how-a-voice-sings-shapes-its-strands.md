@@ -1,7 +1,7 @@
 # 0660. How a voice sings shapes its strands, and its rests make room
 
 - **Date:** 2026-12-26
-- **Status:** accepted, judged on strips of made-up singing only; builds on
+- **Status:** accepted, judged on strips of made-up singing, its readings measured on real voices; builds on
   [ADR 0599](0599-a-voice-reaches-out-of-the-body.md) and [ADR 0629](0629-tempers-the-particles-hand-on.md)
 
 ## Context
@@ -13,9 +13,15 @@ or in the map.
 ## Decision
 
 **Two live readings of the voice's band, open and noisy, each from one end to the other** (`VoiceSound`). Open is
-600 to 1,500 Hz against 180 to 520 Hz, where a wide mouth puts its first resonance. Noisy is the share over 4 kHz,
-as far as it is even across its bins and no pitch stands under it, so a soft hat over a sung note isn't a hiss.
-No vowel is named, and no map is made again.
+600 to 1,500 Hz against 180 to 520 Hz, where a wide mouth puts its first resonance, about a middle that follows the
+last 6 s part of the way. Noisy is the share over 4 kHz, from half to nine tenths, as far as it is even within each
+500 Hz. No vowel is named, and no map is made again.
+
+**Set on four corpus tracks,** 130 s of each. The first bounds, from made-up sound, held "Billie Jean" and "Where Did
+You Sleep Last Night" near closed (medians 0.12 and 0.07 where sung) and "One More Time" near open (0.80); now 0.39,
+0.44 and 0.59, with a tenth of the time under 0.10 and a tenth over 0.84. An "s" leaves 1 to 15% of its power in the
+voice's band, a snare's tail 20% or more: seven in "One More Time" peaked at 0.00 to 0.61 and now at 0.68 to 0.99, and
+the snare of "Billie Jean", 0.68 to 0.98, at 0.31 to 0.64. "The Homeless Wanderer", a piano, has no voice layer, so none.
 
 **They run out along the voice's part** (`VoiceManner`), each place 0.05 s after the one before, so a line is written
 along its strands. An open sound, the more the longer it lasts, draws the particles to fine strands beside each other,
@@ -50,7 +56,7 @@ The lever is Sung Shape, default 1. At 0 no force, light, draw or temper differs
 
 ## Consequences
 
-- On a mix, bright cymbals under a voice with no clear pitch read as noise, and a guitar's low strings as closed. The
-  bounds in `VoiceSound` are set on made-up sound; no real voice was heard.
+- A soft "s" is missed (two of seven in "Where Did You Sleep"), a loud snare still frays a little, and a guitar's low
+  strings read as closed.
 - The part's place on its limb is worked out once and shared (`limbAt`). The cost isn't timed on `mbp2021`.
 - With Many Flocks at 0, or few let out in soft music, little is carried off.

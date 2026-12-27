@@ -23,8 +23,8 @@ struct VoiceSoundTests {
         }
     }
 
-    /// White noise with its low end taken out, as an "s" is.
-    static func hiss(_ loud: Double) -> (Int) -> Double {
+    /// White noise, with its low end taken out as an "s" is unless `isEven`, as a snare's tail is.
+    static func hiss(_ loud: Double, isEven: Bool = false) -> (Int) -> Double {
         var state: UInt64 = 7
         var last = (0.0, 0.0)
         return { _ in
@@ -33,13 +33,15 @@ struct VoiceSoundTests {
             // Differenced twice, which rises 12 dB an octave.
             let out = white - 2 * last.0 + last.1
             last = (white, last.0)
-            return loud * out / 4
+            return loud * (isEven ? white : out / 4)
         }
     }
 
-    static func heard(_ sound: @escaping (Int) -> Double) -> VocalFeatures.Open {
+    static func heard(
+        seconds: Double = 0.6, _ sound: @escaping (Int) -> Double
+    ) -> VocalFeatures.Open {
         let analyzer = LiveAnalyzer(trackers: false)
-        let samples = (0..<Int(0.6 * rate)).map { Float(sound($0)) }
+        let samples = (0..<Int(seconds * rate)).map { Float(sound($0)) }
         samples.withUnsafeBufferPointer { all in
             for start in stride(
                 from: 0, to: all.count - LiveAnalyzer.hopSamples, by: LiveAnalyzer.hopSamples)
@@ -65,5 +67,21 @@ struct VoiceSoundTests {
         let (sung, hat) = (Self.note([750, 1_200, 2_600]), Self.hiss(0.05))
         let over = Self.heard { sung($0) + hat($0) }
         #expect(over.noise < 0.2 && over.openness > 0.6, "over \(over)")
+    }
+
+    /// A snare's tail holds a quarter of its power or more in the voice's band, where an "s" has hardly any.
+    @Test func aDrumsNoiseIsNoSibilant() {
+        let snare = Self.heard(Self.hiss(0.3, isEven: true))
+        #expect(snare.noise < 0.4, "snare \(snare)")
+    }
+
+    /// A dark voice's own open sounds read as open once it has sung for some seconds.
+    @Test func whatIsOpenFollowsTheVoice() {
+        let (closed, open) = (Self.note([250]), Self.note([420, 800]))
+        let first = Self.heard(open)
+        let later = Self.heard(seconds: 8.6) { at in
+            Double(at) < 8 * Self.rate ? closed(at) : open(at)
+        }
+        #expect(later.openness > first.openness + 0.15, "first \(first) later \(later)")
     }
 }

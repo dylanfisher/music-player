@@ -3481,8 +3481,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
       the body's side where at 0 its strands run on; with seed 11 the open line is only a few faint strands. "One More
       Time" (seed 7, 1:30.5 to 1:32) shows A best: long fine strands on an open note, gone as the noisy one comes. Its
       rests, under a second, show no room. On "Love Alive" (2:11 to 2:15) the camera is inside the flock and
-      neither shows. **Left:** the two readings are tuned on made-up sound, so the first thing to check is
-      whether a real voice moves them; the noisy one may read a bright mix. Not timed on `mbp2021`.
+      neither shows. The two readings were then measured on four corpus tracks and set again
+      (ADR 0660): openness sat near one end on each sung one and now fills its range, an "s" in a dense mix is
+      heard, and a snare counts for half what it did. By the figures it should show best at "One More Time"
+      1:06 to 1:13 and "Where Did You Sleep Last Night" 0:26 to 0:33. **Left:** no strip was drawn with
+      a real voice's readings. Not timed on `mbp2021`.
     - **Look out for:** one lead a channel (rule 12). A guitar or a synth in the same band must not sing.
     - **Judge on** "In the Pines", a sung pop track and an unaccompanied group.
 32. **A drop is a break from what the music was doing** (the fourth). Tried, not built. The owner's notes name

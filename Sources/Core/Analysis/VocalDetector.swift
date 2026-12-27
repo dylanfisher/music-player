@@ -291,8 +291,7 @@ final class VocalDetector {
         follow(&features.open.vibrato, rawVibrato * tonalityScore, vibratoAttack, vibratoRelease)
         features.open.pitchHz = tonalityScore > 0.35 ? Float(harmonic.pitchHz) : 0
         sound.update(
-            midPower, voice: vocalMid, tonality: tonalityScore,
-            isHeard: vocalRatio > Self.floorPowerRatio)
+            midPower, voice: vocalMid, isHeard: vocalRatio > Self.floorPowerRatio)
         (features.open.openness, features.open.noise) = (sound.openness, sound.noise)
 
         if base > 0.25 && harmonic.pitchHz > 0 && (modulation > 0.15 || features.confidence >= 0.10)
