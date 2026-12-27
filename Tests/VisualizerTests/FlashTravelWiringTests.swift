@@ -33,6 +33,9 @@ import simd
         made.tuning[.drumPresence] = 0
         // A particle of the flocks that part from the body steps by its light (ADR 0629).
         made.tuning[.manyFlocks] = 0
+        // One by one, since the light's pass fused with those that move the particles rounds them
+        // otherwise (ADR 0569).
+        made.afterSteer.isOff = true
         made.swarmGrid.flash.flashes = seed
         var kick: Int?
         var lanes: [SIMD4<Float>] = []

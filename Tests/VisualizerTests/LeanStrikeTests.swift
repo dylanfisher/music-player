@@ -62,7 +62,11 @@ import simd
     ) async throws {
         try await FlockPipelines.accentsBuilt()
         let made = try (0..<2).map { _ in try HalfSteerTests.flock() }
-        for flock in made { flock.halfSteer.strikesWhole = true }
+        for flock in made {
+            flock.halfSteer.strikesWhole = true
+            // What each particle hears is handed on by lot (ADR 0640).
+            flock.tuning[.listeningAreas] = 0
+        }
         var frame = 240
         for flock in made { try HalfSteerTests.step(flock, 0..<frame) }
         // The next struck step of a kick, and one with at least a hit more in it.
@@ -72,7 +76,13 @@ import simd
                 StrikeIdle($0, shocks: made[0].shocks, comets: made[0].comets, holds: false)
             }
             let kickAlone: StrikeIdle = [.snare, .hat, .shocks, .comets, .release]
-            if let first = idle.first, !withAnotherHit || !first.isSuperset(of: kickAlone) { break }
+            // The step after one that hands on fills the density grid (ADR 0646), of the particles
+            // handed over in both flocks.
+            if let first = idle.first, made[0].swarmGrid.handingTurns.isHanding,
+                !withAnotherHit || !first.isSuperset(of: kickAlone)
+            {
+                break
+            }
             for flock in made { try HalfSteerTests.step(flock, frame..<(frame + 1)) }
             frame += 1
         }

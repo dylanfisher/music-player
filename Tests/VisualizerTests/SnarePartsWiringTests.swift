@@ -54,6 +54,8 @@ import simd
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 16384)
         made.tuning.silenceSwarm()
         made.tuning[.director] = 1
+        // The areas answer the snare too, wherever it lands (ADR 0640).
+        made.tuning[.listeningAreas] = 0
         made.tuning[.snareTwist] = twist
         made.tuning[.snareParts] = lever
         var first: Int?
