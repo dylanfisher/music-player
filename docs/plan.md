@@ -3260,7 +3260,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
     emergent fish/swimmer like structures). we want to make sure this is tuned for appropriate music -
     e.g. faster and harder songs can emerge with faster and more extreme shoaling and darting of shapes.
     i imagine at a drop or a series of heavy kicks it's like the shoal darting from predators"). A and B are built among
-    the flocks of 28, 2026-12-26 (ADR 0636, lever Shoaling); C and D are not.
+    the flocks of 28, 2026-12-26 (ADR 0636, lever Shoaling), and C (ADR 0638, lever Shaken Flocks); D is not.
     - **From the research.** The last two papers were read in part and the rest as abstracts and
       summaries, so check a number before relying on it:
       - The turn travels and the fish don't. In anchovy schools attacked by sea lions the wave crossed at
@@ -3326,6 +3326,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **B:** on "BIOS (Fear)" at 0:36 the flocks beside the body dart and close, where at 0 they hang nearly still. On
       "Hardcore Raver" the flocks are small and it shows little, least at 1:08, where the kicks have just come
       back. A Scarlatti sonata feeds it nothing. Not yet seen by the owner, nor timed on `mbp2021`.
+    - **C, 2026-12-26:** ADR 0433's balance alone turned a flock in the open to haze, since nothing holds it in. What
+      worked is that the shaken hold only to what is right beside them: by hand about nine small crisp bodies 14 s
+      after a strike, against two without, most joined up again by 20 s. On "BIOS (Fear)" from 0:36 there are more and
+      smaller ones than at 0, and a second seed has them too, elsewhere; on "Hardcore Raver" (0:52 to 1:05) they are few specks. None on Scarlatti. Not yet seen by the
+      owner, nor timed on `mbp2021`.
 28. **Many flocks, not one** (the owner, 2026-12-26: "more interesting and emergent and varied sub-flocks,
     secondary, tertiarty and more (no limit, just emergent) flocks that behave similar to the main
     flock. but rather than just a single focused flock there are many"). A and B are built, 2026-12-26

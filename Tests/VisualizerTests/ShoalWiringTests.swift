@@ -16,10 +16,10 @@ import simd
     private static let quiet = LiveFeatures(
         bands: SIMD16(repeating: 0.3), level: 0.3, onsets: .zero, isTapped: true)
 
-    /// Half of the flock laid out as one, all going one way, off the body, in quiet, and where and how
-    /// they go in each of the steps after the predator came: from below, or none at `energy` 0.
-    private static func played(energy: Float) throws -> (
-        near: [Int], far: [Int], velocities: [[SIMD3<Float>]]
+    /// Half of the flock laid out as one, all going one way, off the body, in quiet, with the steps on
+    /// from there: the predator comes from below, or none at `energy` 0, and shakes them by `shakes`.
+    private static func laidOut(energy: Float, shakes: Float) throws -> (
+        made: FlockRenderer, places: [SIMD4<Float>], step: (Int) throws -> Void
     ) {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 65536)
         made.follow(
@@ -31,9 +31,10 @@ import simd
             direction.tempers.gift = nil
             direction.shoal.start = middle + SIMD3(0, -1.1, 0)
             direction.shoal.way = SIMD3(0, 1, 0)
+            direction.shoal.shakes = shakes
             direction.shoal.energy = (comes..<(comes + fed)).contains(frame) ? energy : 0
         }
-        func step(_ count: Int = 1) throws {
+        func step(_ count: Int) throws {
             let commands = try #require(made.makeCommandBuffer())
             for _ in 0..<count {
                 made.encodeStep(features: quiet, dt: 1.0 / 60, on: commands)
@@ -43,7 +44,7 @@ import simd
             commands.waitUntilCompleted()
             #expect(commands.error == nil)
         }
-        try step()
+        try step(1)
         try made.restoreOrder()
         let count = made.particleCount / 2
         var random = SeededRandom(seed: 3)
@@ -62,9 +63,19 @@ import simd
         try write(
             [UInt32](repeating: 2047 | 1024 << 11 | 1 << 22, count: count),
             to: try #require(made.sorter.marks[.temper]), on: made)
+        try step(comes - 1)
+        return (made, places, step)
+    }
+
+    /// Those near the predator's way in and those far from it, and how they go in each of the steps
+    /// after it came, with none left shaken.
+    private static func played(energy: Float) throws -> (
+        near: [Int], far: [Int], velocities: [[SIMD3<Float>]]
+    ) {
+        let (made, places, step) = try laidOut(energy: energy, shakes: 0)
+        let count = places.count
         let near = places.indices.filter { places[$0].y < -0.5 * wide }
         let far = places.indices.filter { places[$0].y > 0.5 * wide }
-        try step(comes - 1)
         var velocities: [[SIMD3<Float>]] = []
         for _ in 0..<30 {
             velocities.append(try made.readVelocities()[..<count].map { SIMD3($0.x, $0.y, $0.z) })
@@ -121,6 +132,66 @@ import simd
         #expect(first[turn.later] < 0.6 * peaks.first, "\(first)")
         let ends = (Self.going(near + far, scared.last!), Self.going(near + far, calm.last!))
         #expect(ends.0.speed < ends.1.speed + 0.1 && ends.0.along > ends.1.along - 0.05, "\(ends)")
+    }
+
+    /// How shaken the `count` laid out are, 0 to 1 by the mean, and how fast it goes by the median.
+    private static func shaken(
+        _ made: FlockRenderer, _ count: Int
+    ) throws -> (level: Float, speed: Float) {
+        let held = try #require(made.sorter.marks[.temper])
+        let read = try #require(
+            made.device.makeBuffer(length: held.length, options: .storageModeShared))
+        let commands = try #require(made.makeCommandBuffer())
+        let blit = try #require(commands.makeBlitCommandEncoder())
+        blit.copy(from: held, sourceOffset: 0, to: read, destinationOffset: 0, size: held.length)
+        blit.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        let words = read.contents().bindMemory(to: UInt32.self, capacity: made.particleCount)
+        let levels = (0..<made.particleCount).reduce(0) { $0 + Int(words[$1] >> 30) }
+        let speeds = try made.readVelocities()[..<count]
+            .map { simd_length(SIMD3($0.x, $0.y, $0.z)) }.sorted()
+        return (Float(levels) / Float(3 * count), speeds[count / 2])
+    }
+
+    /// A flock that took fright stays shaken and slower for seconds after its dart, and that drains; one
+    /// that took none, or at `shakes` 0, isn't. Fails if the fright leaves nothing, or leaves it for good.
+    @Test func aFrightLeavesThemShakenAndItDrains() throws {
+        var after: [(level: Float, speed: Float)] = []
+        for (energy, shakes) in [(1, 1), (1, 0), (0, 1)] as [(Float, Float)] {
+            let (made, places, step) = try Self.laidOut(energy: energy, shakes: shakes)
+            try step(120)
+            after.append(try Self.shaken(made, places.count))
+            #expect(made.swarmGrid.shoal.isShaken == (energy * shakes > 0))
+            guard energy * shakes > 0 else { continue }
+            try step(600)
+            let later = try Self.shaken(made, places.count).level
+            #expect(later < 0.5 * after[0].level, "\(later) of \(after[0])")
+        }
+        #expect(after[0].level > 0.3, "\(after)")
+        #expect(after[1].level == 0 && after[2].level == 0, "\(after)")
+        #expect(after[0].speed < 0.8 * after[1].speed, "\(after)")
+    }
+
+    /// At Shaken Flocks 0 the predator runs and leaves no one shaken, by a pass that isn't there.
+    @Test func atShakenFlocksZeroNoneIsShaken() throws {
+        for lever in [0.0, 1] {
+            let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+            made.tuning[.shakenFlocks] = lever
+            made.follow(
+                track: VisualizedTrack(title: "Shoal", artist: "Test", genre: "Techno"), seed: 7)
+            made.directing = { $0.shoal.energy = 1 }
+            let commands = try #require(made.makeCommandBuffer())
+            var (ran, shook) = (false, false)
+            for _ in 0..<10 {
+                made.encodeStep(features: Self.quiet, dt: 1.0 / 60, on: commands)
+                ran = ran || made.swarmGrid.shoal.isRunning
+                shook = shook || made.swarmGrid.shoal.isShaken
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            #expect(ran && shook == (lever > 0), "lever \(lever)")
+        }
     }
 
     /// At Shoaling 0 no hit feeds it, and nothing of it runs or is made; nor at Many Flocks 0.

@@ -313,6 +313,10 @@ extension Tune {
                 + "flocks that have parted from the body, so they dart and the turn runs from particle to "
                 + "particle. Fast, hard music feeds it most, and without hits it tires; calm music "
                 + "leaves it nothing. 0 leaves none, and Many flocks at 0 has none either."
+        case .shakenFlocks:
+            "How shaken a flock is left where it darted from the predator, for some bars. It slows, lines "
+                + "up less and holds together less, so its torn pieces may draw into small bodies that "
+                + "swim by themselves until it has drained away. 0 leaves it as it was."
         case .edgePatches:
             "How far a hit throws out only a few soft patches of the flock's edge, each at its "
                 + "own strength and new on each kick, about a third of the edge. Fast, hard music "

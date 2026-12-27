@@ -19,6 +19,8 @@ package struct Shoaling: Sendable {
         package var way = SIMD3<Float>(0, 0, -1)
         /// Moves its wandering and the uneven run of the fright on, new for each track.
         package var seed: Float = 0
+        /// How shaken a fright leaves those that took it, 0 to 1.
+        package var shakes: Float = 0
 
         package init() {}
 
@@ -105,5 +107,6 @@ extension Director {
             hardness: shown.hardness, calm: shown.calm,
             lever: direction.tempers.weight > 0 ? base.float(.shoaling) : 0, dt: dt)
         direction.shoal = shoaling.frame
+        direction.shoal.shakes = base.float(.shakenFlocks)
     }
 }

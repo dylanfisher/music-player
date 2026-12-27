@@ -11,6 +11,19 @@ enum ShoalShaders {
     static let share: Float = 0.88
     static let waits: Float = 0.04
 
+    /// How shaken a full fright leaves one, in levels of three, and the mean seconds all three drain in.
+    static let shakes: Float = 5
+    static let shakenSeconds: Float = 12
+    /// What being shaken does: how much less one lines up, a second; the pull to what is dense beside it
+    /// and the push off it, past so many of the body's settling densities; the pace it slows to, in
+    /// radii a second, and how fast.
+    static let strays: Float = 2.5
+    static let holds: Float = 5
+    static let parts: Float = 4.4
+    static let settles: Float = 4
+    static let slow: Float = 0.2
+    static let slows: Float = 16
+
     private static let first = ShoalField.firstLane
 
     static let source = """
@@ -246,6 +259,89 @@ enum ShoalShaders {
                 speed += max(pace - speed, 0.0) * (1.0 - exp(-\(grip) * dt));
             }
             float3 v = way * speed;
+            positions[id].xyz = stored.xyz + (v - moving.xyz) * (dt - u.dense.z);
+            velocities[id].xyz = v;
+        }
+
+        // What a fright leaves: how shaken one is, 0 to 3 in the last two bits of its mark, by how strong
+        // its fright was, which drains a level at a time, by chance. The shaken line up less, slow, and
+        // are drawn only to what is right beside them, where the flock's own pull looks two cells of its
+        // grid off: so a torn stretch gathers into small bodies where it lies.
+        kernel void shakenParticles(device float4 *positions [[buffer(0)]],
+                                    device float4 *velocities [[buffer(1)]],
+                                    constant FlockUniforms &u [[buffer(2)]],
+                                    constant float4 *lanes [[buffer(\(TemperField.lanesIndex))]],
+                                    device uint *tempers [[buffer(\(TemperField.heldIndex))]],
+                                    texture3d<float, access::sample> atlas [[texture(0)]],
+                                    texture3d<float, access::sample> slope [[texture(1)]],
+                                    texture3d<float, access::sample> going
+                                        [[texture(\(TemperField.goingIndex))]],
+                                    texture3d<float, access::sample> fright
+                                        [[texture(\(ShoalField.beforeIndex))]],
+                                    const device uint *identities
+                                        [[buffer(\(ParticleSort.identitiesIndex))]],
+                                    const device uint *parted
+                                        [[buffer(\(TemperField.listIndex))]],
+                                    uint index [[thread_position_in_grid]]) {
+            if (index >= parted[0] || u.motion.x <= 0.0) return;
+            uint id = parted[\(PackedFlock.header)u + index];
+            constant float4 *own = lanes + \(first);
+            uint mark = tempers[id];
+            uint clock = mark >> 23 & 127u;
+            uint level = mark >> 30;
+            if (clock == 0u && level == 0u) return;
+            uint identity = identities[id];
+            float dt = u.motion.x;
+            float4 stored = positions[id];
+            float3 q = canvasIn(stored.xyz, u);
+            float3 place = q / temperReach * 0.5 + 0.5;
+            float since = (float(clock) - 1.0) / 60.0;
+            if (clock != 0u && since < own[3].x + own[4].z) {
+                if (since < own[3].x) {
+                    float strong = length(fright.sample(worldSampler, place).xyz) * own[4].w;
+                    uint took = min(uint(\(shakes) * strong + random01(identity * 31u + 5u)), 3u);
+                    if (took > level) tempers[id] = (mark & ~(3u << 30)) | took << 30;
+                }
+                return;
+            }
+            if (level == 0u) return;
+            uint roll = hash(identity * 7919u ^ hash(uint(u.motion.w * 480.0)));
+            if (random01(roll) < 3.0 * dt / \(shakenSeconds)) {
+                tempers[id] = (mark & ~(3u << 30)) | (level - 1u) << 30;
+            }
+            float shaken = float(level) / 3.0;
+            float4 moving = velocities[id];
+            float3 v = moving.xyz;
+            float4 moved = going.sample(worldSampler, place);
+            float3 a = -\(strays) * shaken * (moved.xyz / max(moved.w, 0.05) - v);
+            // How dense it is and which way that rises, by the body's finer grid, or past it the flocks' own.
+            float inside = 1.0 - smoothstep(0.84, 0.94, length(q) / u.grid.z);
+            float density = 0.0;
+            float3 steep = 0.0;
+            if (inside > 0.0) {
+                density = inside * densityAt(stored.xyz, atlas, u).a;
+                steep = inside * densityAt(stored.xyz, slope, u).rgb;
+            }
+            if (inside < 1.0) {
+                float reach = 1.0 / float(temperSide);
+                float3 dx = float3(reach, 0, 0);
+                float3 rise = float3(
+                    going.sample(worldSampler, place + dx.xyy).w - going.sample(worldSampler, place - dx.xyy).w,
+                    going.sample(worldSampler, place + dx.yxy).w - going.sample(worldSampler, place - dx.yxy).w,
+                    going.sample(worldSampler, place + dx.yyx).w - going.sample(worldSampler, place - dx.yyx).w);
+                float unit = (1.0 - inside) * 1.5 * u.steer.z;
+                density += unit * moved.w;
+                steep += unit * canvasOut(rise / (4.0 * reach * temperReach), u);
+            }
+            float settle = \(settles) * u.steer.z;
+            float crowding = (settle - density) / max(settle, density);
+            a += (crowding > 0.0 ? \(holds) : \(parts)) * shaken * crowding * steep / (density + 1.0);
+            v += a * dt;
+            float speed = length(v);
+            float most = \(slow) * own[4].y;
+            if (speed > most) {
+                v *= (most + (speed - most) * exp(-\(slows) * shaken * dt)) / speed;
+            }
             positions[id].xyz = stored.xyz + (v - moving.xyz) * (dt - u.dense.z);
             velocities[id].xyz = v;
         }

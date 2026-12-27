@@ -33,7 +33,8 @@ The lever is Shoaling, default 1. At 0, and with Many Flocks at 0, nothing is fe
 of its own after `temperParticles`, so that kernel keeps its rounding.
 
 **What others may read:** the fright, `ShoalField.beforeIndex`, while it runs, and each particle's time since,
-bits 23 to 29 of its temper's mark, 0 for none and else 1 more than sixtieths of a second.
+bits 23 to 29 of its temper's mark, 0 for none and else 1 more than sixtieths of a second. The last two bits hold how shaken it left them
+([ADR 0638](0638-the-shaken-hold-to-what-is-near.md)).
 
 ## Alternatives considered
 

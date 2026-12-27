@@ -16,6 +16,9 @@ import simd
 /// **The turn.** A particle turns its own way to its cell's heading, by a bounded rate, and speeds up,
 /// then turns back in to those like it. Nothing pushes it: only its way and its pace change.
 ///
+/// **What is left** (ADR 0638). A particle that took fright stays shaken for some bars, by how strong the
+/// fright was: it slows, lines up less and holds only to what is right beside it.
+///
 /// It runs only while there is energy or fright left; before the first, nothing is made.
 final class ShoalField {
     /// The slots of its textures, no other's on the steer's encoder. Its lanes go on after
@@ -39,17 +42,22 @@ final class ShoalField {
     static let pause: Float = 0.5
     /// The least fright that shows or is handed on.
     static let least: Float = 0.1
+    /// How many of its mean times the drain is waited for: under 1 in 100 are then still shaken.
+    static let shakenLast: Float = 3
 
     private var states: [MTLTexture] = []
     private var latest = 0
     private var isClear = true
     /// The seconds left in which some particle may still turn.
     private var left: Float = 0
+    /// The seconds left in which some may still be shaken.
+    private var shaken: Float = 0
     /// The seconds it has run for.
     private var ran: Float = 0
 
     var isMade: Bool { !states.isEmpty }
     var isRunning: Bool { left > 0 && isMade }
+    var isShaken: Bool { shaken > 0 && isMade }
 
     /// The lanes, for the seconds of `u`.
     private func lanes(_ frame: Shoaling.Frame, _ u: FlockUniforms) -> [SIMD4<Float>] {
@@ -63,7 +71,7 @@ final class ShoalField {
             SIMD4(
                 Self.dart, Self.dart + Self.back + Self.pause,
                 (0.3 + 1.9 * frame.energy) * radius, frame.seed),
-            SIMD4(ran, radius, Self.back, 0),
+            SIMD4(ran, radius, Self.back, frame.shakes),
         ]
     }
 
@@ -106,6 +114,9 @@ final class ShoalField {
     fileprivate func runs(_ frame: Shoaling.Frame, dt: Float) -> Bool {
         let life = 3 / Self.speed + Self.dart + Self.back + Self.pause
         left = frame.energy > 0 ? life : max(left - dt, 0)
+        shaken =
+            left > 0 && frame.shakes > 0
+            ? Self.shakenLast * ShoalShaders.shakenSeconds : max(shaken - dt, 0)
         if left == 0 { isClear = true }
         return left > 0
     }
@@ -119,9 +130,14 @@ extension FlockRenderer {
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, after lanes: [SIMD4<Float>]
     ) {
         let shoal = swarmGrid.shoal
-        guard shoal.isRunning else { return }
+        guard shoal.isRunning || shoal.isShaken else { return }
         shoal.bind(encoder, shoalFrame, steering, after: lanes)
-        encodePass(.shoalParticles, encoder, threads: HalfSteer.partThreads(steering))
+        if shoal.isRunning {
+            encodePass(.shoalParticles, encoder, threads: HalfSteer.partThreads(steering))
+        }
+        if shoal.isShaken {
+            encodePass(.shakenParticles, encoder, threads: HalfSteer.partThreads(steering))
+        }
     }
 
     /// Steps the predator and the fright by the `whole` step, after the tempers' grid, all bound.
