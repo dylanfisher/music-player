@@ -3680,7 +3680,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
       more of the length of 208 of 348 tracks, which can't be right.
       Done: two got a reader, each an existing answer sized by it. How sure a rhythm is weighs Rhythm Answer, and
       how much of the mix pulses sizes Pulse Answer's swell (A's "its share of the answer"). The live ones went. The
-      refrain stays, unread: 40 bytes a map, and it may be wanted once it is sure.
+      refrain stays, unread: 40 bytes a map, and it may be wanted once it is sure. A pulse in one band group keeps
+      0.7 of its swell; at a third, the first build, it only made the picture quieter, and the owner leans reactive.
+      Waiting on the branch `map-unread-readings` (671b00a92): the stored readings nothing reads go too (grain, the
+      track's head and tail, the peak stretches, the phrase's confidence, disc scratching). It raises the analysis
+      revision, so every track is mapped again to save about 1 kB each: take it with the next change that raises it.
     - **Judge on** the table for E, and a strip or a log each for A to C.
 
 39. **A shape is something the flock takes up, not a place it is sent to** (the owner, 2026-12-26: "our goal

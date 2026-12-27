@@ -32,6 +32,8 @@ struct PulseAnswer {
     /// The band groups that pulse together in a mix that pumps, the bass counting as two: few
     /// pulses reach all four.
     static let wholeMix: Float = 3
+    /// The share of its swell one band group alone keeps: a gate on the hats is still plainly seen.
+    static let narrow: Float = 0.7
 
     /// The share answering now, Pulse Answer eased toward the lead: the answer's size.
     private(set) var share: Float = 0
@@ -62,11 +64,12 @@ struct PulseAnswer {
         min(max(pulse.depthDB / PulseReader.sureDepthDB, 0), 1)
     }
 
-    /// How much of the mix `pulse` is in, 0 to 1: a gate on the hats alone swells the body a third
-    /// as far as one on the lows, the mids and the highs.
+    /// How much of the mix `pulse` is in, `narrow` to 1: a gate on the hats alone swells the
+    /// body less than one on the lows, the mids and the highs.
     static func breadth(_ pulse: DeepMap.Pulse) -> Float {
         let bass = pulse.groups & 1
-        return min(Float(pulse.groups.nonzeroBitCount + bass) / wholeMix, 1)
+        let more = (Float(pulse.groups.nonzeroBitCount + bass) - 1) / (wholeMix - 1)
+        return narrow + (1 - narrow) * min(max(more, 0), 1)
     }
 
     /// How far music of `character` takes a pulse's lumps, 0 for calm, soft or slow music.

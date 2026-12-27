@@ -81,7 +81,7 @@ import Testing
         #expect(answer.kept(drives: 0) == 0)
     }
 
-    /// A gate on the hats alone swells the body, and its lumps, a third as far as one on the mids and
+    /// A gate on the hats alone swells the body, and its lumps, less far than one on the mids and
     /// the highs, which swells it whole. Fails if the pulse's band groups aren't read.
     @Test func aPulseSwellsTheBodyByHowMuchOfTheMixItIsIn() {
         func swell(_ groups: Int) -> SIMD2<Float> {
@@ -98,7 +98,9 @@ import Testing
         }
         let (whole, hats) = (swell(0b1110), swell(0b1000))
         #expect(whole.x > 0.99 && whole.y > 0.9, "\(whole)")
-        #expect(abs(hats.x / whole.x - 1.0 / 3) < 0.01 && abs(hats.y / whole.y - 1.0 / 3) < 0.01)
+        let share = hats / whole
+        #expect(
+            abs(share.x - PulseAnswer.narrow) < 0.01 && abs(share.y - PulseAnswer.narrow) < 0.01)
         #expect(PulseAnswer.breadth(Self.pulse(.sidechain, groups: 0b0011)) == 1)
     }
 
