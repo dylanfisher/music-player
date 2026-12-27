@@ -57,7 +57,7 @@ package struct Director {
     /// The melody's key at the riff's last change, which the riff leads with.
     var riffSteps = RiffSteps(), spoken = SpokenWord(), sung = SungPhrase(), onTime = HitsOnTime()
     /// The kick the drums tracker hears, which the wave and the low pulse follow (ADR 0286).
-    var heardKick = HeardKick()
+    var heardKick = HeardKick(), circling = Circling()
     var heardSnare = HeardSnare(), edgePatches = EdgePatches(), rifts = RiftPunches()
     var heardHat = HeardHat(), answerBudget = AnswerBudget(), edgeHold = EdgeHold()
     var focalShell = FocalShell(), entranceAnswer = EntranceAnswer(), breaks = BreakIntensity()

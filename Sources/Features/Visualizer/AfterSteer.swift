@@ -416,7 +416,7 @@ extension ReleaseShell {
         source + LightDrainField.source + BackgroundAnswerShaders.source + LargerWorldGrid.source
         + HitStrike.source
         + (FuzzHome.source + TemperShaders.source + ShoalShaders.source
-            + ListeningShaders.source + FormSpreadShaders.source)
+            + ListeningShaders.source + FormSpreadShaders.source + CirclingShaders.source)
         + AfterSteer.source
 }
 

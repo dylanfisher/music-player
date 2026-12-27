@@ -322,6 +322,10 @@ extension Tune {
                 + "the voice, which it takes on from its neighbors. A bass area is heavy and swells late "
                 + "and deep, a drums area is taut and snaps back, and the part that leads wins particles "
                 + "over. 0 leaves the body one stuff."
+        case .circlingFlocks:
+            "How far the flocks that have parted from the body turn on themselves or stream off in soft "
+                + "music. The more of its own kind a particle has round it, the more it circles; held sound "
+                + "feeds the turning, and silence lets it die. 0 leaves them to drift."
         case .edgePatches:
             "How far a hit throws out only a few soft patches of the flock's edge, each at its "
                 + "own strength and new on each kick, about a third of the edge. Fast, hard music "

@@ -213,6 +213,7 @@ extension FlockRenderer {
         encoder.setBuffer(tempers.list, offset: 0, index: TemperField.listIndex)
         encodePass(
             .temperParticles, encoder, threads: HalfSteer.partThreads(steering), leanFor: steering)
+        encodeCirclingTurns(encoder, steering, after: lanes)
         encodeShoalTurns(encoder, steering, after: lanes)
     }
 
@@ -237,6 +238,7 @@ extension FlockRenderer {
             asTheyLie: particleCount >= halfSteer.least && !halfSteer.isOff,
             turns: &swarmGrid.handingTurns)
         encodeShoal(encoder, whole: whole, after: lanes) { tempers.grid() }
+        encodeCircling(encoder, whole: whole, after: lanes) { tempers.grid() }
         Self.bind(steering, encoder)
     }
 }

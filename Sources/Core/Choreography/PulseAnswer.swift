@@ -247,6 +247,7 @@ extension Director {
         hearFormSpread(direction, at: position, base, dt)
         stepShoaling(&direction, base, dt)
         stepListening(&direction, at: position, base, dt)
+        stepCircling(&direction, features, base, dt)
         stepBackgroundPart(&direction, features, at: position, base, dt)
         stepFarView(&direction, at: position, base, dt)
         stepLoudLight(&direction, live, at: position, base, dt)

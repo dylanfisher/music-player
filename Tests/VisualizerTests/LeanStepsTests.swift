@@ -104,8 +104,10 @@ import simd
         made.stepsWhole = true
         made.tuning[.manyFlocks] = 1
         made.tuning[.swimmers] = 1
-        // Colors and what is heard handed on by lot, and a fright each one's own grid holds.
-        for lever in [Tune.inheritedColor, .shoaling, .shakenFlocks, .listeningAreas] {
+        // Colors and what is heard handed on by lot, and a fright and a turning each one's own grid holds.
+        for lever in [
+            Tune.inheritedColor, .shoaling, .shakenFlocks, .listeningAreas, .circlingFlocks,
+        ] {
             made.tuning[lever] = 0
         }
         made.follow(track: VisualizedTrack(title: "Lean", artist: "Test", genre: "Techno"), seed: 7)

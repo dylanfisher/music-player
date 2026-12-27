@@ -3408,7 +3408,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
       (`spike/memory-in-space`) and were invisible or a slime trail, so B rests on what the flock does and
       not on a stored mark. If A alone gives it, there is no B to build.
     - **Judge on** eight rounds of a loop techno track with one part coming in, on a strip, at 0 and at 1.
-30. **Calm music with a life of its own** (the second). A tried and stopped, B not built. 26 and 27
+30. **Calm music with a life of its own** (the second). A tried and stopped. B is built among the flocks of
+    28, 2026-12-26 (ADR 0642, lever Circling Flocks), unseen by the owner. 26 and 27
     give calm music no cuts and no predator, so what they add is mostly for hard tracks.
     - **What there is:** free forms that grow (ADR 0614), Settle in Quiet (ADR 0548), swimmers.
     - **A. A turn that takes bars to cross.** 27's field with nothing to flee: where a note swells or a
@@ -3428,6 +3429,13 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **B. Circling and streaming, by size.** With 28's tempers a large quiet group tends to circle and a
       small one to stream off, so a body may turn on itself, lose a school, and take it back when they
       pass near. Held sound feeds the turning and silence lets it die.
+    - **How B came out, 2026-12-26.** By hand, a flock of 10% beside the body turns within 12 s, its inside sooner round than
+      its outside, and loses a school that streams off round the body; one of 1% streams as a crisp band with a
+      head and a tail. On the Scarlatti sonata (seed 3, 0:20 to 1:20) there are loops and bands with dark round
+      them where at 0 there is haze, and others at 1:00 than at 0:30. With another seed 8% were out and nothing could
+      be told apart from the body, and "Homeless Wanderer" had at most 5% out and showed nothing. So how much shows is how many are out, which in
+      soft music is `Tempers.calmKeeps`: a floor of about 0.1 under what soft music lets out would show it on more
+      tracks, but the body would lose that much. Not timed on `mbp2021`.
     - **Look out for:** 4ad's trial ended as one steady wheel that never stopped, so the turning must run
       down and its axis wander. Calm music never gets a dart (rule 6). Some particles may nearly stop,
       never all.

@@ -39,6 +39,8 @@ final class SwarmGrid {
     let shoal = ShoalField()
     /// Where a new form takes up the flock (ADR 0639).
     let formSpread: FormSpreadField
+    /// The turning of the large ones in soft music (ADR 0642).
+    let circling = CirclingField()
     /// Which of the two are handed on in a step.
     var handingTurns = HandingTurns()
     /// What the particles hear of the music's parts, handed on (ADR 0640).
