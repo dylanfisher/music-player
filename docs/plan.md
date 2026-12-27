@@ -3579,7 +3579,14 @@ every landing, then leftovers by how much picture they buy, and the landing last
 
 39. **A shape is something the flock takes up, not a place it is sent to** (the owner, 2026-12-26: "our goal
     has shifted a bit to try to push the emergent behavior rather than predefined scenes"; on the three slices
-    below: "lets queue up those 3 items in the order you propose"). Not built.
+    below: "lets queue up those 3 items in the order you propose"). A tried, not built; B and C not built.
+    - **A's trial, 2026-12-26, reverted.** Each particle kept how loose it was, a cell's rise over its usual speed loosened
+      it, and the steer scaled the form's pull by it. By the counts 10 to 36% was loose at a time under steady kicks, but
+      a loose particle stayed where the form had been, as fuzz. A force that parts what is loose from what holds made
+      more fuzz and no pieces, on a torus, a lattice, "Hardcore Raver" and "Cant Buy Love" (one seed each). Letting go
+      of the form isn't enough: what comes loose needs somewhere to go, such as a temper of its own (28 A).
+      Next: once 27 C is settled, the same looseness makes a particle take a temper more readily, in place of only
+      letting go. B and C wait for that; 37 and 38 go ahead of them.
     - **What there is.**
       - A section's change draws a new formation out of 22, never the one up or the last (`LookDirector.change`),
         unless it returns to an earlier look. In a mingle noise and crowding say which look a particle is on, and
