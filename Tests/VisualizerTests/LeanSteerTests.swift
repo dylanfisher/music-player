@@ -167,6 +167,8 @@ import Testing
         for renderer in made {
             // The list leaves out what is out in the larger world (ADR 0573).
             renderer.tuning[.largerWorld] = 0
+            // The areas' push, a force by the place, makes more of its rounding (ADR 0640).
+            renderer.tuning[.listeningAreas] = 0
             try SwimmersWiringTests.steps(renderer, 0..<SwimmersWiringTests.settled) { frame in
                 if frame == 1 {
                     renderer.director.heardSnare.swimmers.pinned = Swimmers.Draw(share: share)
