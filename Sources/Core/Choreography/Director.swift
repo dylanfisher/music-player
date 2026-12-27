@@ -986,7 +986,7 @@ package struct Director {
             surge: contrastFrame.surge)
         direction.setSwarmValues(base: base, speciesAllowed: speciesAllowed)
         paced.pace(&direction, dt: dt, drifting: base.float(.driftDepth) > 0)
-        stepLeadIn(&direction, position: planning ? mappedPosition : nil, dt: dt, beat: beat)
+        stepLeadIn(&direction, position: planning ? mappedPosition : nil, dt: dt, base: base)
         stepLayers(&direction, position: planning ? mappedPosition : nil, dt: dt, beat: beat)
         holdFocus(&direction, focus: focus, dt: dt, base: base)
         stepDropMove(&direction, base: base, dt: dt, beat: beat)

@@ -554,6 +554,10 @@ extension Tune {
                 + "the longer the loop has held, and so are the hits of a roll or a fill. One that "
                 + "belongs is answered as ever. 0 answers them all alike, and it needs the "
                 + "track's map."
+        case .hitRests:
+            "Just before a heavy hit that comes after a gap, the flock holds its breath for up to "
+                + "0.4 s and lets go as it strikes. A steady beat gets no rest, and calm music "
+                + "less. 0 never rests, and it needs the track's map."
         case .hitTravelSpeed:
             "How fast the kick's front crosses the body, in the body's widths a beat; each "
                 + "look crosses a little faster or slower than another."

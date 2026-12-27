@@ -9,7 +9,8 @@ import Foundation
 /// lands as large as it would without them.
 /// Both come from the played position alone, so a seek into a build or a stop shows its state
 /// there within a beat, and give way to a takeover, a macro-event or a drop's move holding the
-/// flock. No light is raised for either.
+/// flock. No light is raised for either. A heavy hit that nothing leads into gets a short stop of its
+/// own (`HitRests`, ADR 0637), as deep as the hit is heavy.
 struct DropLeadIn {
     /// How much of the build's order, trails and speed a build of no tension gets; one of
     /// full tension gets all.
@@ -35,12 +36,14 @@ struct DropLeadIn {
 
     var build = Director.Eased(0)
     var stop = Director.Eased(0)
+    /// The rest before a heavy hit. Apart from the stop, which others read as a drop on its way.
+    var rest = Director.Eased(0)
     /// Whether it acts on the flock: false only for the stills that show a drop without it
     /// (`DropStills`), as the app always has it true.
     var shown = true
 
     /// A new track starts from nothing, eased.
-    mutating func startTrack() { (build.target, stop.target) = (0, 0) }
+    mutating func startTrack() { (build.target, stop.target, rest.target) = (0, 0, 0) }
 
     /// How far into a build and a stop `seconds` is, of the drops `plan` read, fakes too: their
     /// builds and stops are the music's, though their hits fire nothing.
@@ -60,26 +63,30 @@ struct DropLeadIn {
         return (progress.squareRoot() * (leastTension + (1 - leastTension) * next.tension), 0)
     }
 
-    /// Eases toward `target` over `dt`: the build in over a beat of `beat` seconds, the stop
-    /// in and either out over `releaseBeats`, so both let go at the hit and a seek into one
-    /// eases in.
-    mutating func step(_ target: (build: Float, stop: Float), dt: Float, beat: Float) {
+    /// Eases toward `target` and `rest` over `dt`: the build in over a beat of `beat` seconds, the
+    /// stop and the rest in and all three out over `releaseBeats`, so they let go at the hit and a
+    /// seek into one eases in.
+    mutating func step(
+        _ target: (build: Float, stop: Float), rest: Float, dt: Float, beat: Float
+    ) {
         build.target = target.build
         stop.target = target.stop
+        self.rest.target = rest
         let release = SongCues.share(dt, Self.releaseBeats * beat)
         build.step(
             build.target >= build.value
                 ? SongCues.share(dt, Self.buildEaseBeats * beat) : release)
         stop.step(release)
+        self.rest.step(release)
     }
 
-    /// The build and the stop on `direction`, each times `1 - giveWay`, the share of the
+    /// The build and the deeper of the stop and the rest on `direction`, each times `1 - giveWay`, the share of the
     /// flock a takeover, a macro-event or a drop's move holds.
     func apply(to direction: inout Direction, giveWay: Float) {
         guard shown else { return }
         let open = 1 - min(max(giveWay, 0), 1)
         let built = build.value * open
-        let held = stop.value * open
+        let held = max(stop.value, rest.value) * open
         guard built > 0.001 || held > 0.001 else { return }
         func scale(_ value: inout Float, _ tune: Tune, _ by: Float) {
             value = min(
@@ -105,13 +112,18 @@ extension Director {
     }
 
     /// The build and the stop before the next drop the map read, at the map's `position`, on
-    /// `direction` after every other stage but the drop's move (`DropLeadIn`).
+    /// `direction` after every other stage but the drop's move (`DropLeadIn`). The rest before a hit is
+    /// taken where the sound is, so it lets go as the hit is heard, and is less the calmer the music.
     mutating func stepLeadIn(
-        _ direction: inout Direction, position: Double?, dt: Float, beat: Float
+        _ direction: inout Direction, position: Double?, dt: Float, base: TuningValues
     ) {
         let target = plan.flatMap { plan in position.map { DropLeadIn.target(at: $0, plan: plan) } }
         let heard = target.map { ($0.0 * spoken.left, $0.1 * spoken.left) }
-        leadIn.step(heard ?? (0, 0), dt: dt, beat: beat)
+        let rest = position.flatMap { plan?.hitRests?.depth(at: onTime.heard ?? $0) } ?? 0
+        leadIn.step(
+            heard ?? (0, 0),
+            rest: rest * min(base.float(.hitRests), 1) * answerBudget.big.power * spoken.left,
+            dt: dt, beat: clock.beatSeconds)
         leadIn.apply(to: &direction, giveWay: heldShare(direction))
     }
 }

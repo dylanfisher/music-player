@@ -3480,7 +3480,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
       piano, the pad and one song have none. No track went flat. Alphawave isn't in the corpus, so it is unjudged.
 35. **The map keeps what each part plays** (the second; the owner: "we want drum and [hit] figures ... to be
     useful"). **A is built (2026-12-26, ADR 0632)**, with the hats too, and **B and C (the same day, ADR 0634)**,
-    unseen live; D is not built. The map's pass hears every kick, snare, tom and clap with its strength
+    and **D (the same day, ADR 0637)**, all unseen live. The map's pass hears every kick, snare, tom and clap with its strength
     (`CourseCollector.hits`) and keeps hits a bar only. `LoopFinder` works out each bar's figure in 16 steps
     and keeps only how alike the bars are. The bass's pitch and the melody's are kept as a mean a second, so
     nothing can tell a riff from a held note.
@@ -3497,6 +3497,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **D. What is coming.** The director knows the next bars. A hit's weight can be taken against the figure it
       belongs to, so one that isn't in it stands out (29 B), a roll or a fill is known by its hits and not by a
       count, and what holds back before a heavy one does so by how heavy it is. 29 A's draws key on the figure.
+      **Measured** on two loop tracks, a break track, a song and a piano: 93 to 100% of the hits have no surprise,
+      a run comes 0.8 to 1.2 times a minute and a rest 0.2 to 0.7 times, and the piano shows neither.
     - **Look out for:** nothing may move before its sound. Hits keep their snap. A track with no map plays as now.
     - **Judge on** the kept hits laid over the live ones on fast drum and bass, four on the floor, a breakbeat, a
       song and a piano: how many agree, and how far apart. No GPU. This has exact answers and gets tests.
