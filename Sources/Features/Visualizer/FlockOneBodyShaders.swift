@@ -359,7 +359,7 @@ enum FlockOneBodyShaders {
             float3 pull = float3(0.0);
             float near = 0.0;
             float weights = 0.0;
-            if (steerSeldom && u.form.x > 0.0) {
+            if (steerColumns && u.form.x > 0.0) {
                 // Sheets: planes square to the axis, each streaming its own way in its plane.
                 float3 element = oneBodyElement(float3(0.9 * cell.x, 4.0 * local.yz), t, uneven,
                                                 phase);
@@ -411,7 +411,7 @@ enum FlockOneBodyShaders {
                                    M.z, stream, spacing, lever, pull, near, weights);
                 pull += M.w * form.z * spacing * round;
             }
-            if (steerSeldom && u.form.w > 0.0) {
+            if (steerColumns && u.form.w > 0.0) {
                 // Columns along the axis, each where its walk has taken it.
                 float glides = 0.0;
                 float2 rate = 0.0;

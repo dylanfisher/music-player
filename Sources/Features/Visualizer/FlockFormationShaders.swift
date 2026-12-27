@@ -73,6 +73,7 @@ enum FlockFormationShaders {
         constant bool steerForms [[function_constant(9)]];
         constant bool steerSides [[function_constant(10)]];
         constant bool steerFilaments [[function_constant(13)]];
+        constant bool steerColumns [[function_constant(17)]];
         // Runs over the body's particles alone, by `PackedFlock`'s list.
         constant bool steerPacked [[function_constant(\(FlockPipelines.steerPackedIndex))]];
 

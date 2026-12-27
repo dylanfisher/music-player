@@ -242,7 +242,7 @@ struct StrikeIdle: OptionSet, Hashable, Sendable {
         for (index, group) in Self.groups.dropLast().enumerated() {
             code[Self.constantsIndex + index] = contains(group) ? 0 : 1
         }
-        code[SteerIdle.rareIndex] = contains(.lumps) ? 0 : 1
+        code[SteerIdle.lumpsIndex] = contains(.lumps) ? 0 : 1
         return code
     }
 

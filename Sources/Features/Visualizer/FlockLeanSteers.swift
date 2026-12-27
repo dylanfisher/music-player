@@ -16,8 +16,8 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     static let notes = SteerIdle(rawValue: 1)
     /// The snare's throw. The hat stays in every kernel, on in most busy music.
     static let drums = SteerIdle(rawValue: 2)
-    /// The mirror, the lightning, a macro-event, the pulse's lumps and what a solo piano's notes
-    /// wake: each on for a few moments of a song, so a snare doesn't bring their code in.
+    /// The mirror, the lightning and a macro-event: each on for a few moments of a song, so a snare
+    /// doesn't bring their code in.
     static let rare = SteerIdle(rawValue: 4)
     /// The older formations (ADR 0248).
     static let forms = SteerIdle(rawValue: 8)
@@ -26,13 +26,12 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     /// plays.
     static let sides = SteerIdle(rawValue: 16)
 
-    /// What a build or its drop brings: the second mass, the escape field, the throw, the
-    /// particles that take their speed back for a hit, and a scheme's hues by heading.
+    /// What a build or its drop brings: the second mass, the escape field and the particles that
+    /// take their speed back for a hit.
     static let builds = SteerIdle(rawValue: 32)
 
     /// What most songs never switch on (ADR 0620): the spoken body, the stereo sides' pull, the
-    /// species' populations, the flock's hold on itself, the travelling kick, the grain, and two of
-    /// the older formations.
+    /// species' populations, the flock's hold on itself, the travelling kick and the grain.
     static let seldom = SteerIdle(rawValue: 64)
 
     /// The filaments, which a look without shapes has past `FlockRenderer.grainCount` particles.
@@ -46,6 +45,18 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     /// a mingle's kernel is as it was.
     static let spread = SteerIdle(rawValue: 1024)
 
+    /// The older formations' sheets and columns, on for minutes in the looks that have them.
+    static let columns = SteerIdle(rawValue: 4096)
+
+    /// A drop's release or a crash's, which rings from one crash into the next.
+    static let release = SteerIdle(rawValue: 8192)
+
+    /// The pulse's lumps, on throughout a song too quick for its whole body to swell.
+    static let lumps = SteerIdle(rawValue: 16384)
+
+    /// A scheme's hues by heading.
+    static let hues = SteerIdle(rawValue: 32768)
+
     /// The voice's figure, its light and its puffs' room, on through most of a sung song, so it
     /// doesn't bring the code of `seldom` in.
     static let voice = SteerIdle(rawValue: 2048)
@@ -56,13 +67,13 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     /// Every group, in the order of the kernel's constants from `steerNotes`.
     static let groups: [SteerIdle] = [
         .notes, .drums, .rare, .forms, .sides, .builds, .seldom, .filaments, .ownColors,
-        .spread, .voice,
+        .spread, .voice, .columns, .release, .lumps, .hues,
     ]
 
     init(rawValue: UInt16) { self.rawValue = rawValue }
 
-    /// The groups idle in `u`, each by its own features alone, so a kernel has 2,047 lean ones at
-    /// most and 2,048 over `packed`, each compiled when a frame first asks; a song asks for 35 to 65
+    /// The groups idle in `u`, each by its own features alone, so a kernel has 32,767 lean ones at
+    /// most and 32,768 over `packed`, each compiled when a frame first asks; a song asks for 35 to 65
     /// in all. Some looks' own code the compiler rounds otherwise by a unit in the last place
     /// without a group's (ADR 0536).
     init(_ u: FlockUniforms) {
@@ -75,18 +86,14 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
             insert(.sides)
         }
         if u.snare.x == 0, u.snare.y == 0, u.snare.z <= 0 { insert(.drums) }
-        if u.fold.x <= 0, u.lightning.x <= 0, u.macro.x <= 0, u.riftPunch.w <= 0,
-            u.breath.z == 0, u.breath.w == 0
-        {
-            insert(.rare)
-        }
-        if u.release.x <= 0, u.strands.6.w <= 0, u.strands.0.x <= 0, u.densityDrag.y <= 0,
-            u.scheme.9.x <= 0
-        {
-            insert(.builds)
-        }
+        if u.fold.x <= 0, u.lightning.x <= 0, u.macro.x <= 0 { insert(.rare) }
+        if u.breath.z == 0, u.breath.w == 0 { insert(.lumps) }
+        if u.strands.6.w <= 0, u.strands.0.x <= 0, u.densityDrag.y <= 0 { insert(.builds) }
+        if u.scheme.9.x <= 0 { insert(.hues) }
+        if u.release.x <= 0 { insert(.release) }
+        if u.form.x <= 0, u.form.w <= 0 { insert(.columns) }
         if u.spoken.1.w <= 0, u.stereoSides.w <= 0, u.population.x <= 0, u.selfHold.x <= 0,
-            u.kickTravel.x <= 0, u.draw.w <= 0, u.form.x <= 0, u.form.w <= 0
+            u.kickTravel.x <= 0, u.draw.w <= 0
         {
             insert(.seldom)
         }
@@ -136,13 +143,16 @@ struct LeanSteer: Hashable, Sendable {
 extension SteerIdle {
     /// The constants of the groups whose code is in helpers that other kernels share: those set
     /// none, and have all of it.
-    static let rareIndex = 8
+    static let lumpsIndex = 19
     static let shared = """
-        constant bool steerRarePicked [[function_constant(\(rareIndex))]];
+        constant bool steerRarePicked [[function_constant(8)]];
         constant bool steerBuildsPicked [[function_constant(11)]];
         constant bool steerSeldomPicked [[function_constant(12)]];
         constant bool steerOwnColorsPicked [[function_constant(14)]];
         constant bool steerVoicePicked [[function_constant(16)]];
+        constant bool steerReleasePicked [[function_constant(18)]];
+        constant bool steerLumpsPicked [[function_constant(\(lumpsIndex))]];
+        constant bool steerHuesPicked [[function_constant(20)]];
         constant bool steerRare = is_function_constant_defined(steerRarePicked)
             ? steerRarePicked : true;
         constant bool steerBuilds = is_function_constant_defined(steerBuildsPicked)
@@ -153,11 +163,19 @@ extension SteerIdle {
             ? steerOwnColorsPicked : true;
         constant bool steerVoice = is_function_constant_defined(steerVoicePicked)
             ? steerVoicePicked : true;
+        constant bool steerRelease = is_function_constant_defined(steerReleasePicked)
+            ? steerReleasePicked : true;
+        constant bool steerLumps = is_function_constant_defined(steerLumpsPicked)
+            ? steerLumpsPicked : true;
+        constant bool steerHues = is_function_constant_defined(steerHuesPicked)
+            ? steerHuesPicked : true;
 
         """
 
     /// The groups whose code is in those helpers.
-    static let inHelpers: SteerIdle = [.rare, .builds, .seldom, .ownColors, .voice]
+    static let inHelpers: SteerIdle = [
+        .rare, .builds, .seldom, .ownColors, .voice, .release, .lumps, .hues,
+    ]
 
     /// Their constants, by index: 1 for a group whose code is in the kernel.
     var helpersCode: [Int: UInt32] {

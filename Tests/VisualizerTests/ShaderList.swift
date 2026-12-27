@@ -170,8 +170,11 @@ struct ShaderList {
     /// none first, the whole kernel; the melody's, the drums' and the sides' in every mix, with
     /// the rest of the groups together or with none of them.
     static let idle: [SteerIdle] = [[], .packed].flatMap { (packed: SteerIdle) in
-        [[], [.rare, .forms, .builds, .seldom, .filaments, .ownColors, .voice]].flatMap {
-            (others: SteerIdle) in
+        let rest: SteerIdle = [
+            .rare, .forms, .builds, .seldom, .filaments, .ownColors, .voice, .columns, .release,
+            .lumps, .hues,
+        ]
+        return [[], rest].flatMap { (others: SteerIdle) in
             [[], .sides].flatMap { (sides: SteerIdle) in
                 [[], .notes, .drums, [.notes, .drums]].map { (heard: SteerIdle) in
                     packed.union(others).union(sides).union(heard)

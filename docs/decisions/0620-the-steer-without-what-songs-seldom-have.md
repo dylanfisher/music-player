@@ -1,7 +1,7 @@
 # 0620. The steer without what songs seldom have
 
 - **Date:** 2026-12-26
-- **Status:** accepted, amended the same day for the voice; extends [ADR 0505](0505-steer-kernels-without-the-idle-features-code.md) and
+- **Status:** accepted, amended the same day (`voice` and the four after it); extends [ADR 0505](0505-steer-kernels-without-the-idle-features-code.md) and
   [ADR 0536](0536-forces-at-half-a-fast-displays-rate.md)
 
 ## Context
@@ -20,14 +20,16 @@ A macro-event, a build's features, the filaments and the grain were in no group.
 - **`seldom`**, a new group: what the three songs never switch on.
 - **`voice`**, a group added once a bench had a voice to hear: the voice's figure, its light and its puffs'
   room. A sung song has all three on throughout, and they brought the code of `seldom` in with them.
-- **`builds`**, a new group: the second mass, the escape field, the drop's throw, the speed particles
-  take back for a hit, and a scheme's hues by heading.
+- **`columns`, `release`, `lumps` and `hues`** likewise, each on for minutes: two older formations, out of
+  `seldom`; a drop's or a crash's release and a scheme's hues by heading, out of `builds`; the pulse's
+  lumps, out of `rare`. A piano's lead no longer counts for `rare`: the steer has no code of it. The steer
+  of "untitled12" went from 1.41 to 1.11 ms, and of "Billie Jean" from 1.70 to 1.43.
+- **`builds`**, a new group: the second mass, the escape field and the speed particles take back for a hit.
 - **`filaments`**, a new group: on in looks without shapes past 500,000 particles, off in the rest.
-- **`rare`** takes the macro-event, the pulse's lumps and what a solo piano's notes wake, and leaves
-  what is off by default to `seldom`.
+- **`rare`** takes the macro-event, and leaves what is off by default to `seldom`.
 - While a lean kernel compiles, a frame takes the built one that leaves out the most of its idle groups,
   not the whole one.
-- Five groups' code is in helpers other kernels share. Their constants count as on where a kernel sets
+- Eight groups' code is in helpers other kernels share. Their constants count as on where a kernel sets
   none (`SteerIdle.shared`), and `FlockRenderer.function` builds such a function with an empty set of
   values, without which Metal refuses it.
 
@@ -57,7 +59,8 @@ A lean kernel rounds otherwise than the whole one, now in most frames. The tests
 the bit over 300 steps hold one step from the same particles to 1e-6. Two bounds between whole kernels
 grew: the sphere's, and the lights of a kernel pinned to the tunnel, 6 units in the last place from 2.
 
-A song asks for some 35 to 65 steer kernels, from 25 to 50, each compiled once off the app's threads.
+A song asks for some 35 to 65 steer kernels, from 25 to 50, each compiled once off the app's threads. With
+the groups added since, "Billie Jean" asks for 68 in two minutes, from 48.
 
 A new feature of the steer joins a group in `SteerIdle.init`, with its constant beside its test in the
 shader. One that is off in most songs belongs in `seldom`.

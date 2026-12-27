@@ -10,12 +10,28 @@ import simd
     /// Each group in the steer's helpers has the constant its code goes by there. Fails if a group
     /// is added or moved without `SteerIdle.shared`'s indices following.
     @Test func eachGroupsConstantIsItsOwn() {
-        #expect(SteerIdle([]).helpersCode == [8: 1, 11: 1, 12: 1, 14: 1, 16: 1])
-        #expect(SteerIdle.rare.helpersCode == [8: 0, 11: 1, 12: 1, 14: 1, 16: 1])
-        #expect(SteerIdle.builds.helpersCode == [8: 1, 11: 0, 12: 1, 14: 1, 16: 1])
-        #expect(SteerIdle.seldom.helpersCode == [8: 1, 11: 1, 12: 0, 14: 1, 16: 1])
-        #expect(SteerIdle.ownColors.helpersCode == [8: 1, 11: 1, 12: 1, 14: 0, 16: 1])
-        #expect(SteerIdle.voice.helpersCode == [8: 1, 11: 1, 12: 1, 14: 1, 16: 0])
+        #expect(
+            SteerIdle([]).helpersCode == [8: 1, 11: 1, 12: 1, 14: 1, 16: 1, 18: 1, 19: 1, 20: 1])
+        #expect(
+            SteerIdle.rare.helpersCode == [8: 0, 11: 1, 12: 1, 14: 1, 16: 1, 18: 1, 19: 1, 20: 1])
+        #expect(
+            SteerIdle.builds.helpersCode == [8: 1, 11: 0, 12: 1, 14: 1, 16: 1, 18: 1, 19: 1, 20: 1])
+        #expect(
+            SteerIdle.seldom.helpersCode == [8: 1, 11: 1, 12: 0, 14: 1, 16: 1, 18: 1, 19: 1, 20: 1])
+        #expect(
+            SteerIdle.ownColors.helpersCode == [
+                8: 1, 11: 1, 12: 1, 14: 0, 16: 1, 18: 1, 19: 1, 20: 1,
+            ])
+        #expect(
+            SteerIdle.voice.helpersCode == [8: 1, 11: 1, 12: 1, 14: 1, 16: 0, 18: 1, 19: 1, 20: 1])
+        #expect(
+            SteerIdle.release.helpersCode == [
+                8: 1, 11: 1, 12: 1, 14: 1, 16: 1, 18: 0, 19: 1, 20: 1,
+            ])
+        #expect(
+            SteerIdle.lumps.helpersCode == [8: 1, 11: 1, 12: 1, 14: 1, 16: 1, 18: 1, 19: 0, 20: 1])
+        #expect(
+            SteerIdle.hues.helpersCode == [8: 1, 11: 1, 12: 1, 14: 1, 16: 1, 18: 1, 19: 1, 20: 0])
     }
 
     /// Two flocks of one song, a share of each swimming and a share in flocks of their own, step alike
@@ -56,7 +72,7 @@ import simd
         }
         let u = try #require(given)
         #expect(u.swim.x > 0 && made[0].lastStep?.waveGrid.w == 1)
-        #expect(SteerIdle(u).isDisjoint(with: [.rare, .builds]) == busy)
+        #expect(SteerIdle(u).isDisjoint(with: [.lumps, .builds, .release]) == busy)
         #expect(SteerIdle(u).contains(.ownColors) == (scheme == 1))
     }
 
@@ -118,7 +134,7 @@ import simd
         made.steerUniforms = { u in
             u.scheme.0.w = scheme
             guard busy else { return }
-            (u.release.x, u.densityDrag.y, u.riftPunch.w) = (0.3, 0.2, 0.2)
+            (u.release.x, u.densityDrag.y, u.breath.w) = (0.3, 0.2, 0.2)
         }
         return made
     }

@@ -272,10 +272,10 @@ import Testing
             (.voice, { $0.voiceLit.0.w = 1 }), (.filaments, { $0.fine.z = -1 }),
             (.seldom, { $0.draw.w = 1 }), (.rare, { $0.macro.x = 1 }),
             (.ownColors, { $0.scheme.0.w = 0.99 }),
-            (.rare, { $0.riftPunch.w = 1 }), (.rare, { $0.breath.z = -1 }),
-            (.rare, { $0.breath.w = 1 }), (.builds, { $0.release.x = 1 }),
+            (.lumps, { $0.breath.z = -1 }), (.lumps, { $0.breath.w = 1 }),
+            (.release, { $0.release.x = 1 }),
             (.builds, { $0.strands.6.w = 1 }), (.builds, { $0.strands.0.x = 1 }),
-            (.builds, { $0.densityDrag.y = 1 }), (.builds, { $0.scheme.9.x = 1 }),
+            (.builds, { $0.densityDrag.y = 1 }), (.hues, { $0.scheme.9.x = 1 }),
             (.sides, { $0.stereoSide.w = -1 }), (.sides, { $0.stereoLight.y = 1 }),
             (.sides, { $0.stereoLight.z = -1 }),
             (.drums, { $0.snare.x = -1 }), (.drums, { $0.snare.y = 1 }),
@@ -283,7 +283,7 @@ import Testing
             (.forms, { $0.form.z = 1 }), (.rare, { $0.fold.x = 1 }),
             (.rare, { $0.lightning.x = 1 }), (.spread, { $0.minglePatch.1.w = 1 }),
             (.seldom, { $0.population.x = 1 }), (.seldom, { $0.selfHold.x = 1 }),
-            ([.forms, .seldom], { $0.form.x = 1 }), ([.forms, .seldom], { $0.form.w = 1 }),
+            ([.forms, .columns], { $0.form.x = 1 }), ([.forms, .columns], { $0.form.w = 1 }),
         ]
         for (index, (group, turnOn)) in on.enumerated() {
             var u = still
