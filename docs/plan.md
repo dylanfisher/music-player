@@ -3791,6 +3791,20 @@ particles, Roger Fisher "Love Alive"). They go ahead of what is next:
   1:50 the body's large-scale jerk halved, from 13.9 to 6.8. Measured on hits made up from the
   track's map, not its sound.
 
+**The owner's snapshots, round 28** (2026-12-26 18:15, one note, marked reviewed, at 64c72a857).
+
+- **Mort Garson "Plantasia", 0:58.7**: "missed the drop about 10 seconds earlier when the horn-sounding synth comes
+  in".
+  - **What is there.** The lead comes in at about 0:51 and holds to 0:58, and again at 1:08 and 1:49. The level,
+    the bass and the onsets don't change, and there are no drums, so nothing read by loudness finds it.
+  - **Why it was missed.** An entrance is put on the nearest bar (`InstrumentEntrances`, ADR 0479), and this song's
+    map holds no beat that can be trusted, so it had none, for any instrument. 291 of the 898 stored maps
+    hold none. The sound's labels, theremin and flute, are in no family either, and the lead's own course, which
+    does find it, is read for the acid line and the hats alone.
+  - **To build now**, ahead of the rest: entrances with no bars; a lead coming in by its course, as a family of
+    its own; and an answer that is seen. In music this soft it is a small drop with no shock (rule 6): light, color
+    and form open where the lead comes in, by how much it changes what is heard.
+
 **The owner's snapshots, round 27** (2026-12-26 15:56, one note, marked reviewed, at d73564e2c).
 
 - **Kenny Larkin "Androgenous", 2:49.9** (cells, a breakdown at energy 0.55): "crazy camera jerk that
