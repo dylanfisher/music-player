@@ -11,36 +11,30 @@ package struct TrackReading: Equatable, Sendable {
     package enum Kind: String, CaseIterable, Codable, Sendable {
         case dance, breaksAndBass, ambient, songs, classical, jazzAndLive, soloInstrument
 
-        /// The kind's row: the parts it names, what counts as an event in it, the values
-        /// that matter, and whether its drops lead, prepared longer and hit harder.
+        /// The kind's row: the parts it names, the values that matter, whether a drop is an event
+        /// of it, and whether its drops lead, prepared longer and hit harder.
         var row: Row {
             switch self {
             case .dance:
                 Row(
-                    parts: [.build, .drop, .breakdown], events: [.layerIn, .layerOut, .drop],
-                    values: [.grid, .longPhrases], dropLed: false)
+                    parts: [.build, .drop, .breakdown], values: [.grid], hasDrops: true,
+                    dropLed: false)
             case .breaksAndBass:
-                Row(
-                    parts: [.drop, .rest], events: [.drop, .wobble], values: [.halfTime],
-                    dropLed: true)
+                Row(parts: [.drop, .rest], values: [], hasDrops: true, dropLed: true)
             case .ambient:
                 Row(
-                    parts: [.drift, .swell], events: [.rareEvent], values: [.texture, .harmony],
+                    parts: [.drift, .swell], values: [.texture, .harmony], hasDrops: false,
                     dropLed: false)
             case .songs:
                 Row(
-                    parts: [.verse, .refrain, .bridge, .solo], events: [.voiceIn, .solo],
-                    values: [.repetition, .voice], dropLed: false)
-            case .classical:
-                Row(
-                    parts: [.phrase], events: [.familyIn, .pause],
-                    values: [.dynamics, .breathingTempo], dropLed: false)
-            case .jazzAndLive:
-                Row(
-                    parts: [.head, .solo], events: [.soloist, .applause], values: [.swing],
+                    parts: [.verse, .refrain, .bridge, .solo], values: [.voice], hasDrops: false,
                     dropLed: false)
+            case .classical:
+                Row(parts: [.phrase], values: [], hasDrops: false, dropLed: false)
+            case .jazzAndLive:
+                Row(parts: [.head, .solo], values: [], hasDrops: false, dropLed: false)
             case .soloInstrument:
-                Row(parts: [.phrase], events: [.note], values: [.register], dropLed: false)
+                Row(parts: [.phrase], values: [.register], hasDrops: false, dropLed: false)
             }
         }
 
@@ -57,11 +51,11 @@ package struct TrackReading: Equatable, Sendable {
         }
     }
 
-    /// A row of the table. The score (99v0e) reads the parts, events and values.
+    /// A row of the table, which the score (99v0e) reads.
     struct Row: Equatable {
         var parts: [Part]
-        var events: [Event]
         var values: [Value]
+        var hasDrops: Bool
         var dropLed: Bool
     }
 
@@ -69,17 +63,8 @@ package struct TrackReading: Equatable, Sendable {
     enum Part {
         case build, drop, breakdown, rest, drift, swell, verse, refrain, bridge, solo, phrase, head
     }
-    /// What counts as an event: a layer, the voice or a family of instruments coming in.
-    enum Event {
-        case layerIn, layerOut, drop, wobble, rareEvent, voiceIn, solo, familyIn, pause
-        case soloist, applause, note
-    }
-    /// The values that matter: `longPhrases` are of 16 and 32 bars, `halfTime` against the
-    /// tempo.
-    enum Value {
-        case grid, longPhrases, halfTime, texture, harmony, repetition, voice, dynamics
-        case breathingTempo, swing, register
-    }
+    /// The values that matter, which weigh the score's leads.
+    enum Value { case grid, texture, harmony, voice, register }
 
     package enum Source: String, CaseIterable, Sendable {
         case tags, sounds, deepMap, character

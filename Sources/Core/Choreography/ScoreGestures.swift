@@ -13,7 +13,7 @@ extension Score {
     /// How sure the deep map must be of a change of key or tempo for it to count.
     static let leastTurn: Float = 0.5
     /// The large gestures, the largest among them, of a track whose kind counts drops as its
-    /// events (`TrackReading.Row.events`), or whose reading is the general one; and of one
+    /// events (`TrackReading.Row.hasDrops`), or whose reading is the general one; and of one
     /// whose kind doesn't, where a drop the map finds is mostly an entrance.
     static let dropGestures = 3
     static let otherGestures = 1
@@ -36,7 +36,7 @@ extension Score {
     static func budget(
         _ events: [SongPlan.Event], map: SongMap, reading: TrackReading
     ) -> [SongPlan.Event] {
-        let counts = reading.top.map { $0.row.events.contains(.drop) } ?? true
+        let counts = reading.top?.row.hasDrops ?? true
         let large = counts ? dropGestures : otherGestures
         func rank(_ event: SongPlan.Event) -> Int {
             switch event.kind {

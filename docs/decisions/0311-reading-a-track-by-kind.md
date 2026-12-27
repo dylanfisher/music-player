@@ -58,6 +58,7 @@ are hints, as the owner's marks are.
 - No stored data changes: the reading is made from the map each time a plan is.
 - Whether the weights read the corpus right is the understanding run's reading table; the
   confidences and the fifth are guesses until then.
-- The rows' sections, events and values are words only: the score (99v0e) is their consumer,
-  and the lead voice of a song or a solo needs the layers 99v0c hasn't made.
+- The rows' sections and values are words only: the score (99v0e) is their consumer. The events
+  but the drop, and six of the values, never had a reader and are gone (plan entry 38 D): the
+  loops, the hits' figures and the parts' claims say the same as quantities.
 - 6/8 reads as four (ADR 0274), so no kind gates on the meter beyond its confidence.
