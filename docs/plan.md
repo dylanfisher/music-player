@@ -3615,10 +3615,15 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **Judge on** strips of "The Voodoo Curse", a techno track and a song, at 0 and at 1: with no sound, can you say
       which area is the bass's?
 38. **Every reading used, or gone** (the fifth: the smaller gaps). B and C built, 2026-12-26 (ADR 0641), unseen
-    live; A, D and E not.
+    live; A tried and stopped, 2026-12-26; D and E not.
     - **A. Pulses by band.** 133 of the 412 tracks have sure pulses on different bands at once, and nothing in the
       director reads which (`DeepMap.Pulse.groups`), so pumping pads and a pumping mix look alike. A pulse moves what
       hears its band (37), or before that its share of the answer, and a pulse on every band moves it all.
+      Tried, not built: a pulse pushed the area that hears its bands out and back in, through 37's own pushes. In a
+      still flock that moved its side 4% of the body's radius each way and the other side under 0.3%, but in music
+      ("Bios-Fear" 2:17, a pad and a bass at two rates) no area could be seen to breathe: the hits and the flow move
+      it more. One on every band kept today's breath. The bass there claimed nothing, so it had no area until its
+      pulse asked for one.
     - **B. Chords ahead.** About half the tracks have each beat's pitch classes in the map, and `KeyHue` hears only the
       live ones. The hue may turn as the chord does and not after it, by how sure the chords are.
     - **C. A riff that comes back.** 26 A looks 1, 2, 4 and 8 bars back. With 35's figures a bar can be matched to any
