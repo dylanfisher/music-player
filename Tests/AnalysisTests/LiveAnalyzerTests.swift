@@ -179,36 +179,3 @@ private func feedStereo(
     #expect(abs(splitAnalyzer.features.stereo.pan[2]) < 0.05)
     #expect(splitAnalyzer.features.stereo.width < 0.05)
 }
-
-/// Alternating left and right clicks bias onsetBias to their side and decay between hits.
-@Test func alternatingTransientsBiasOnsetToTheirSide() {
-    let rate = 48_000.0
-    let period = Int(rate / 4)
-    let count = 8
-    var left = [Float](repeating: 0, count: count * period)
-    var right = [Float](repeating: 0, count: count * period)
-    for index in 0..<count {
-        let sample = period / 2 + index * period
-        if index.isMultiple(of: 2) {
-            left[sample] = 1
-        } else {
-            right[sample] = 1
-        }
-    }
-    var biases: [Float] = []
-    let analyzer = LiveAnalyzer(trackers: false)
-    feedStereo(analyzer, left: left, right: right, rate: rate, piece: LiveAnalyzer.hopSamples) {
-        analyzer, _ in
-        if analyzer.features.onsets[1] == 1 {
-            biases.append(analyzer.features.stereo.onsetBias)
-        }
-    }
-    #expect(biases.count == count, "fired \(biases.count) onsets: \(biases)")
-    for (index, bias) in biases.enumerated() {
-        if index.isMultiple(of: 2) {
-            #expect(bias < -0.9, "even hit \(index) should be left-biased, got \(bias)")
-        } else {
-            #expect(bias > 0.9, "odd hit \(index) should be right-biased, got \(bias)")
-        }
-    }
-}

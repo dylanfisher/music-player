@@ -6,15 +6,13 @@ package struct StereoFeatures: Sendable, Equatable {
     package var pan: SIMD3<Float>
     /// Overall stereo width from 0 (mono) to 1 (out-of-phase), as the side energy ratio.
     package var width: Float
-    /// Which side recent onsets landed on, from -1 (left) to +1 (right); decays toward 0.
-    var onsetBias: Float
     /// How the mid and the high group's pan sweeps from side to side, and how far the mix is
     /// opening wide, 0 to 1 (ADR 0506).
     package var midSweep = PanMotion.none
     package var highSweep = PanMotion.none
     package var widening: Float = 0
 
-    static let zero = StereoFeatures(pan: .zero, width: 0, onsetBias: 0)
+    static let zero = StereoFeatures(pan: .zero, width: 0)
 }
 
 /// One frame of what the live analysis heard, for a display drawn each frame (ADR 0243). Each
@@ -42,7 +40,7 @@ public struct LiveFeatures: Sendable, Equatable {
     /// How piano-like the last few seconds were: a few struck notes a second, most of them
     /// decaying, on one tuning.
     public var piano: Float
-    /// Stereo image features (pan, width, onset bias).
+    /// Stereo image features (pan, width and how they move).
     package var stereo: StereoFeatures = .zero
     /// Live vocal detector features (confidence, pitch, syllable pulse, vibrato).
     package var vocal: VocalFeatures = .zero
@@ -177,10 +175,6 @@ package final class LiveAnalyzer {
     /// The bands of the last hop, unsmoothed, on the bands' scale.
     private(set) var raw = SIMD16<Float>.zero
     private var previousRaw = SIMD16<Float>.zero
-    private var leftRaw = SIMD16<Float>.zero
-    private var previousLeftRaw = SIMD16<Float>.zero
-    private var rightRaw = SIMD16<Float>.zero
-    private var previousRightRaw = SIMD16<Float>.zero
     private var meanFlux = SIMD3<Float>.zero
     private var quietHops = SIMD3<Int32>.zero
     package private(set) var features = LiveFeatures.untapped
@@ -424,7 +418,6 @@ package final class LiveAnalyzer {
         sidePower.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
         sinceHop = 0
         (raw, previousRaw, meanFlux, quietHops) = (.zero, .zero, .zero, .zero)
-        (leftRaw, previousLeftRaw, rightRaw, previousRightRaw) = (.zero, .zero, .zero, .zero)
         features = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true)
     }
 
@@ -626,9 +619,7 @@ package final class LiveAnalyzer {
         features.stereo.width =
             targetWidth + (features.stereo.width - targetWidth) * widthCoeff
 
-        // Per-group pan and L/R spectral flux for onset bias.
-        previousLeftRaw = leftRaw
-        previousRightRaw = rightRaw
+        // Each group's pan.
         var leftBandLinear = SIMD16<Float>.zero
         var rightBandLinear = SIMD16<Float>.zero
         for band in 0..<Self.bandCount {
@@ -636,15 +627,7 @@ package final class LiveAnalyzer {
             let rightVal = bandPower(band, in: rightPower, window: rightWindow) / fft.fullScalePower
             leftBandLinear[band] = leftVal
             rightBandLinear[band] = rightVal
-            leftRaw[band] = Self.scaled(leftVal)
-            rightRaw[band] = Self.scaled(rightVal)
         }
-        let leftRise = (leftRaw - previousLeftRaw).replacing(
-            with: 0, where: leftRaw .< previousLeftRaw)
-        let rightRise = (rightRaw - previousRightRaw).replacing(
-            with: 0, where: rightRaw .< previousRightRaw)
-        var firingLeftFlux: Float = 0
-        var firingRightFlux: Float = 0
         for (group, bands) in Self.groups.enumerated() {
             var leftEnergy: Float = 0
             var rightEnergy: Float = 0
@@ -660,19 +643,6 @@ package final class LiveAnalyzer {
             } else {
                 features.stereo.pan[group] *= release
             }
-            if features.onsets[group] == 1 {
-                for band in bands {
-                    firingLeftFlux += leftRise[band]
-                    firingRightFlux += rightRise[band]
-                }
-            }
-        }
-        let sideFlux = firingLeftFlux + firingRightFlux
-        if sideFlux > 1e-4 {
-            features.stereo.onsetBias = min(
-                1, max(-1, (firingRightFlux - firingLeftFlux) / sideFlux))
-        } else {
-            features.stereo.onsetBias *= pulseDecay
         }
         let heard = features.level >= IntensityMix.silentLevel
         features.stereo.midSweep = midSweep.advance(pan: features.stereo.pan.y, heard: heard)

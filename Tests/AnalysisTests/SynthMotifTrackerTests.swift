@@ -196,7 +196,6 @@ func jumpingPiano(seconds: Double, rate: Double = 48_000) -> [Float] {
     }
 
     var steadyConf: [Float] = []
-    var steadyRes: [Float] = []
     var seg0Freqs: [Float] = []
     var seg1Freqs: [Float] = []
     var changeTimes: [Double] = []
@@ -205,7 +204,6 @@ func jumpingPiano(seconds: Double, rate: Double = 48_000) -> [Float] {
     runSynth(samples, rate: rate) { time, synth in
         if time >= 0.5 && time <= totalSeconds - 0.1 {
             steadyConf.append(synth.motifConfidence)
-            steadyRes.append(synth.motifResonance)
         }
         if time >= 0.8 && time <= 1.8 { seg0Freqs.append(synth.motifFrequency) }
         if time >= 2.8 && time <= 3.8 { seg1Freqs.append(synth.motifFrequency) }
@@ -216,14 +214,12 @@ func jumpingPiano(seconds: Double, rate: Double = 48_000) -> [Float] {
     }
 
     let meanConf = steadyConf.reduce(0, +) / Float(max(1, steadyConf.count))
-    let meanRes = steadyRes.reduce(0, +) / Float(max(1, steadyRes.count))
     let freq0 = seg0Freqs.reduce(0, +) / Float(max(1, seg0Freqs.count))
     let freq1 = seg1Freqs.reduce(0, +) / Float(max(1, seg1Freqs.count))
     let expected0 = Float(log2(440.0 / 150.0) / log2(5_000.0 / 150.0))
     let expected1 = Float(log2(659.25 / 150.0) / log2(5_000.0 / 150.0))
 
     #expect(meanConf > 0.70, "motif mean confidence: \(meanConf)")
-    #expect(meanRes > 0.70, "motif mean resonance: \(meanRes)")
     #expect(abs(freq0 - expected0) < 0.03, "440 Hz norm: \(freq0) vs \(expected0)")
     #expect(abs(freq1 - expected1) < 0.03, "659 Hz norm: \(freq1) vs \(expected1)")
     #expect(changeTimes.count == 3, "expected 3 note changes, got \(changeTimes)")

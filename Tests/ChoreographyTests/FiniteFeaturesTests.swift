@@ -15,14 +15,14 @@ import Testing
             + (0..<8).map { \.notes[$0] }
             + (0..<3).flatMap { [\LiveFeatures.onsets[$0], \.stereo.pan[$0]] }
             + [
-                \.level, \.piano, \.stereo.width, \.stereo.onsetBias, \.stereo.widening,
+                \.level, \.piano, \.stereo.width, \.stereo.widening,
                 \.vocal.confidence, \.vocal.pitchHz, \.vocal.syllable, \.vocal.vibrato,
                 \.vocal.open.band, \.vocal.open.syllable, \.vocal.open.vibrato,
                 \.vocal.open.pitchHz, \.vocal.open.openness, \.vocal.open.noise,
                 \.accents.hiHatPulse, \.accents.hiHatRate, \.accents.accentStrength,
                 \.synth.acidFrequency, \.synth.acidResonance, \.synth.acidSweepVelocity,
                 \.synth.acidTravel,
-                \.synth.motifConfidence, \.synth.motifFrequency, \.synth.motifResonance,
+                \.synth.motifConfidence, \.synth.motifFrequency,
                 \.synth.motifChanged, \.melody.key, \.melody.confidence,
                 \.melody.share,
             ] + sweeps + hits
@@ -36,8 +36,7 @@ import Testing
                 path.appending(path: \.confidence), path.appending(path: \.offset),
             ]
         } + [
-            \.sweep.resonanceHz, \.sweep.bassHz, \.sweep.prominenceDB, \.sweep.extentOctaves,
-            \.sweep.cycleSeconds, \.sweep.confidence,
+            \.sweep.resonanceHz, \.sweep.bassHz, \.sweep.extentOctaves, \.sweep.confidence,
         ]
     }
 
@@ -45,7 +44,7 @@ import Testing
         [
             \.drums.kick, \.drums.snare, \.drums.hat, \.drums.kickConfidence,
             \.drums.snareConfidence, \.drums.hatConfidence, \.drums.snareLateSeconds,
-            \.drums.hatLateSeconds, \.drums.tom, \.drums.tomPitchHz, \.drums.tomStep, \.drums.clap,
+            \.drums.hatLateSeconds, \.drums.tom, \.drums.tomStep, \.drums.clap,
             \.drums.tomLateSeconds, \.drums.clapLateSeconds,
             \.echo.gapSeconds, \.echo.feedback, \.echo.confidence, \.echo.heard!.share,
             \.echo.heard!.seconds,

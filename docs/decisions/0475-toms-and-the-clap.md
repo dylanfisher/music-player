@@ -16,7 +16,7 @@ slow for a clap's flams 10 ms apart, so the reading runs in the analyzer, every 
 ## Decision
 
 **`TomClapTracker`** (Analysis), fed each hop beside `DrumTracker`, which is unchanged. It
-adds `tom`, `tomPitchHz`, `tomStep` and `clap` to `DrumReading`.
+adds `tom`, `tomStep` and `clap` to `DrumReading`.
 
 - A tom: the 70 to 330 Hz bins rising over their own most from 4 to 10 hops back (a bin's
   envelope rides over the beating of toms ringing together in the 43 Hz bins), 10.5 dB over

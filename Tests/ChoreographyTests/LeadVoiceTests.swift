@@ -596,8 +596,8 @@ import Testing
         Self.play(&director, to: 34) { seconds in
             var features = DirectorTests.hard(seconds)
             features.sweep = SweepReading(
-                resonanceHz: Float(400 * pow(2, sin(seconds))), bassHz: 55, prominenceDB: 8,
-                extentOctaves: 0.8, cycleSeconds: 6.28, confidence: SweepReading.trust)
+                resonanceHz: Float(400 * pow(2, sin(seconds))), bassHz: 55, extentOctaves: 0.8,
+                confidence: SweepReading.trust)
             return features
         } each: { _, _, director in
             led =

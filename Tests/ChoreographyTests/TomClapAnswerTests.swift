@@ -10,9 +10,9 @@ import Testing
     static let dt: Float = 1.0 / 60
 
     /// A tom of strength 0.8, `step` semitones from the last.
-    static func tom(_ hz: Float, step: Float) -> DrumReading {
+    static func tom(step: Float) -> DrumReading {
         var drums = DrumReading.none
-        (drums.tom, drums.tomPitchHz, drums.tomStep) = (0.8, hz, step)
+        (drums.tom, drums.tomStep) = (0.8, step)
         return drums
     }
 
@@ -45,7 +45,7 @@ import Testing
     /// Three toms falling 200, 150, 110 Hz, 9 frames apart, then a clap with its snare at
     /// frame 60 and a snare alone at frame 90.
     static let script: [Int: DrumReading] = [
-        0: tom(200, step: 0), 9: tom(150, step: -5), 18: tom(110, step: -5.3),
+        0: tom(step: 0), 9: tom(step: -5), 18: tom(step: -5.3),
         60: clapAndSnare, 90: HeardKickTests.snare,
     ]
 
@@ -81,13 +81,13 @@ import Testing
     /// same tom again throws once.
     @Test func tomsRunAndAreReadOnce() {
         var answer = TomClapAnswer()
-        answer.step(Self.tom(150, step: 0), lever: 1, dt: Self.dt)
+        answer.step(Self.tom(step: 0), lever: 1, dt: Self.dt)
         #expect(answer.tom > 0 && answer.rolling)
-        answer.step(Self.tom(150, step: 0), lever: 1, dt: Self.dt)
+        answer.step(Self.tom(step: 0), lever: 1, dt: Self.dt)
         #expect(answer.tom == 0)
         for _ in 0..<70 { answer.step(.none, lever: 1, dt: Self.dt) }
         #expect(!answer.rolling)
-        answer.step(Self.tom(150, step: 0), lever: 0, dt: Self.dt)
+        answer.step(Self.tom(step: 0), lever: 0, dt: Self.dt)
         #expect(answer.tom == 0 && !answer.rolling && answer.marker == 0)
     }
 }

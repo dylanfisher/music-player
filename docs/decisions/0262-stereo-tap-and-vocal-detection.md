@@ -43,7 +43,8 @@ detector separation on generated stand-ins before Part 2 wires visuals in `Visua
   Overall `width` (`0...1`) is the time-domain side energy ratio `mean(S^2) / (mean(M^2) +
   mean(S^2))`: 0 for mono, 0.5 for hard-panned or uncorrelated stereo, 1 for out-of-phase.
   `onsetBias` (`-1...1`) compares positive left and right spectral flux on whichever band groups
-  fire an onset and decays with the 150 ms onset pulse constant.
+  fire an onset and decays with the 150 ms onset pulse constant. Nothing came to read it, and it
+  is gone (plan entry 38 E): a hit's side is its group's pan.
 
 ### Live vocal detector
 

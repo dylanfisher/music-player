@@ -25,8 +25,7 @@ import Testing
         { low * pow(high / low, 0.5 - 0.5 * cos(2 * .pi * $0 / seconds)) }
     }
 
-    /// A sawtooth at one pitch through a resonant filter swept up and back every 2 s is a
-    /// sweep, and its cycle is 2 s.
+    /// A sawtooth at one pitch through a resonant filter swept up and back every 2 s is a sweep.
     @Test func aSawtoothThroughASweptFilterIsASweep() {
         let saw = TrackerAudio.saw(seconds: 12, gain: 0.4) { _ in TrackerAudio.hz(45) }
         let readings = Self.readings(
@@ -34,10 +33,6 @@ import Testing
         #expect(
             Self.share(readings, over: 0.5 * SweepReading.trust) >= 0.7,
             "\(Self.share(readings, over: 0.5 * SweepReading.trust))")
-        let cycles = readings.map(\.cycleSeconds).filter { $0 > 0 }.sorted()
-        let median = cycles.isEmpty ? 0 : cycles[cycles.count / 2]
-        #expect(abs(median - 2) < 0.3, "cycle \(median) s")
-        #expect(abs(readings.last!.cycleBeats(beatSeconds: 0.5) - 4) < 0.6)
     }
 
     /// A fixed filter under a pitch gliding an octave up and back is no sweep: the resonance

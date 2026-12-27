@@ -20,13 +20,12 @@ import Testing
         let times = [1.0, 1.15, 1.3]
         for (at, hz) in zip(times, [200.0, 150, 110]) { audio.tom(at: at, hz: hz, gain: 0.5) }
         let toms = Self.heard(audio) { $0.tom }
-        #expect(toms.count == 3, "\(toms.map { ($0.seconds, $0.1.tomPitchHz) })")
+        #expect(toms.count == 3, "\(toms.map { ($0.seconds, $0.1.tomStep) })")
         guard toms.count == 3 else { return }
         for (tom, at) in zip(toms, times) { #expect((0...0.3).contains(tom.seconds - at)) }
-        let pitches = toms.map(\.1.tomPitchHz)
-        #expect(pitches[0] > pitches[1] && pitches[1] > pitches[2], "\(pitches)")
-        #expect(abs(pitches[0] - 200) < 25 && abs(pitches[2] - 110) < 25, "\(pitches)")
-        #expect(toms[0].1.tomStep == 0 && toms[1].1.tomStep < -2 && toms[2].1.tomStep < -2)
+        let steps = toms.map(\.1.tomStep)
+        // 200 to 150 Hz is 5 semitones, 150 to 110 Hz 5.4.
+        #expect(steps[0] == 0 && steps[1...].allSatisfy { abs($0 + 5.2) < 2 }, "\(steps)")
     }
 
     /// The groove's kicks, snares and hats over a held bass are no toms and no claps.

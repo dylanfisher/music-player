@@ -13,11 +13,10 @@ package struct DrumReading: Sendable, Equatable {
     /// sure, the kick at once.
     package var snareLateSeconds: Float = 0
     package var hatLateSeconds: Float = 0
-    /// A tom's strength, 0 for none, its pitch in Hz and its step in semitones from the last
+    /// A tom's strength, 0 for none, and its step in semitones from the last
     /// tom of its run, 0 for a run's first; and a clap's strength, 0 for none
     /// (`TomClapTracker`, ADR 0475). Each is reported once judged, a tom about 0.1 s late.
     package var tom: Float = 0
-    var tomPitchHz: Float = 0
     package var tomStep: Float = 0
     package var clap: Float = 0
     /// How long before this hop the tom and the clap struck.
@@ -48,7 +47,7 @@ package struct DrumReading: Sendable, Equatable {
             hatConfidence: max(hatConfidence, other.hatConfidence),
             snareLateSeconds: max(snareLateSeconds, other.snareLateSeconds),
             hatLateSeconds: max(hatLateSeconds, other.hatLateSeconds), tom: stronger.tom,
-            tomPitchHz: stronger.tomPitchHz, tomStep: stronger.tomStep, clap: max(clap, other.clap),
+            tomStep: stronger.tomStep, clap: max(clap, other.clap),
             tomLateSeconds: stronger.tomLateSeconds,
             clapLateSeconds: max(clapLateSeconds, other.clapLateSeconds))
     }

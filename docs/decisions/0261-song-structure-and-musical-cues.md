@@ -64,7 +64,7 @@ them to `Visualizer`.
 - **Persistent narrowband synth motifs (150 Hz–5 kHz).** Selects the strongest local peak with
   tight-window prominence (`smoothstep(12.0, 26.0) > 0.30`). Once a candidate holds within ~1
   semitone (`0.018` normalized) for `0.16 s`, it confirms a persistent motif (`motifConfidence`,
-  `motifFrequency`, `motifResonance`). When a confirmed motif shifts by at least ~1.5 semitones
+  `motifFrequency`; `motifResonance`, which nothing read, is gone since plan entry 38 E). When a confirmed motif shifts by at least ~1.5 semitones
   (`0.025` normalized) within a `4.5 s` memory window, `motifChanged` fires a `1.0` pulse.
   Broadband noise and bare low kicks stay near `0` across all fields.
 

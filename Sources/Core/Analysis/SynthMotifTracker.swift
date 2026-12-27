@@ -15,14 +15,12 @@ public struct SynthFeatures: Sendable, Equatable {
     public var motifConfidence: Float
     /// Log-scaled frequency (0 to 1 over 150 Hz–5 kHz) of the persistent synth motif.
     public var motifFrequency: Float
-    /// Tonal prominence / sharpness (0 to 1) of the persistent synth motif.
-    var motifResonance: Float
     /// Pulse (0 to 1) firing when the persistent synth shifts cleanly to a new note/frequency.
     package var motifChanged: Float
 
     public static let zero = SynthFeatures(
         acidFrequency: 0, acidResonance: 0, acidSweepVelocity: 0, acidTravel: 0,
-        motifConfidence: 0, motifFrequency: 0, motifResonance: 0, motifChanged: 0)
+        motifConfidence: 0, motifFrequency: 0, motifChanged: 0)
 }
 
 /// The acid line as Acid Rise answers it live and the map stores its course (ADR 0465, ADR
@@ -94,8 +92,6 @@ final class SynthMotifTracker {
     private var velDecay: Float = 0
     private var motifConfAttack: Float = 0
     private var motifConfRelease: Float = 0
-    private var motifResAttack: Float = 0
-    private var motifResRelease: Float = 0
     private var motifChangeDecay: Float = 0
 
     /// Running state for acid tracking and persistent motif tracking.
@@ -145,8 +141,6 @@ final class SynthMotifTracker {
         velDecay = follow(0.08)
         motifConfAttack = follow(0.12)
         motifConfRelease = follow(0.40)
-        motifResAttack = follow(0.06)
-        motifResRelease = follow(0.25)
         motifChangeDecay = follow(0.12)
         travel = ResonanceTravel(
             rangeHz: Self.acidRangeHz, binHz: binHz, bins: bins, hopSeconds: hopSeconds)
@@ -303,26 +297,17 @@ final class SynthMotifTracker {
                     bestSharpness > features.motifConfidence ? motifConfAttack : motifConfRelease
                 features.motifConfidence =
                     bestSharpness + (features.motifConfidence - bestSharpness) * confCoeff
-                let resCoeff =
-                    bestSharpness > features.motifResonance ? motifResAttack : motifResRelease
-                features.motifResonance =
-                    bestSharpness + (features.motifResonance - bestSharpness) * resCoeff
             } else {
                 // Holding a new candidate during a transition: gently decay until confirmed.
                 activeMotifSilenceSeconds += hopSeconds
                 features.motifConfidence *= motifConfRelease
-                features.motifResonance *= motifResRelease
             }
         } else {
             hasCandidate = false
             candidateHoldSeconds = 0
             activeMotifSilenceSeconds += hopSeconds
             features.motifConfidence *= motifConfRelease
-            features.motifResonance *= motifResRelease
-            if features.motifConfidence < 0.02 {
-                features.motifConfidence = 0
-                features.motifResonance = 0
-            }
+            if features.motifConfidence < 0.02 { features.motifConfidence = 0 }
             if activeMotifSilenceSeconds >= Self.motifMemorySeconds {
                 hasActiveMotif = false
             }

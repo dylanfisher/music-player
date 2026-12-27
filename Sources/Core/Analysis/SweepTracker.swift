@@ -7,13 +7,9 @@ package struct SweepReading: Sendable, Equatable {
     /// range, reads as the bass an octave or more under it, which isn't there.
     package var resonanceHz: Float
     package var bassHz: Float
-    /// How far the resonance stands over the harmonics' trend, in dB, eased.
-    package var prominenceDB: Float
     /// How far the resonance has moved in the last two seconds, in octaves, followed in Hz
     /// across the bass's note changes.
     package var extentOctaves: Float
-    /// The time the resonance takes to go up and back, in seconds; 0 unknown.
-    package var cycleSeconds: Float
     /// 0 to `trust`: a resonance that stands out and moves smoothly, whatever the notes
     /// under it.
     package var confidence: Float
@@ -24,13 +20,7 @@ package struct SweepReading: Sendable, Equatable {
     package static let trust: Float = 0.4
 
     package static let none = SweepReading(
-        resonanceHz: 0, bassHz: 0, prominenceDB: 0, extentOctaves: 0, cycleSeconds: 0,
-        confidence: 0)
-
-    /// The cycle counted in beats of `beatSeconds`; 0 unknown.
-    package func cycleBeats(beatSeconds: Double) -> Float {
-        beatSeconds > 0 ? cycleSeconds / Float(beatSeconds) : 0
-    }
+        resonanceHz: 0, bassHz: 0, extentOctaves: 0, confidence: 0)
 }
 
 /// The acid sweep, from the bass (ADR 0261): the bass's pitch from harmonic-summation
@@ -69,17 +59,14 @@ struct SweepTracker {
     /// jumping between harmonics far under.
     static let coverage: ClosedRange<Float> = 0.4...0.7
     static let straightness: ClosedRange<Float> = 0.15...0.35
-    /// The extent is over the last `extentSeconds`, the cycle over the last `cycleSeconds`.
+    /// The extent is over the last `extentSeconds`.
     static let extentSeconds = 2.0
-    static let cycleSeconds = 8.0
     /// The extent is the travel of the medians of this many equal windows of the
     /// `extentSeconds`, so a hop or a few that read another harmonic, under half a window,
     /// move no median and no extent; a window with fewer counted hops than `fewestInWindow`
     /// has none.
     static let extentWindows = 8
     static let fewestInWindow = 3
-    /// The resonance crosses its mean by this much, in octaves, to count a crossing.
-    static let crossingOctaves: Float = 0.15
     /// The resonances of the last few counted hops, whose median is the one followed.
     static let medianOf = 5
 
@@ -87,13 +74,14 @@ struct SweepTracker {
     private let hopSeconds: Double
     private var harmonicLevels = [Float](repeating: 0, count: mostHarmonics + 2)
     private var residual = [Float](repeating: 0, count: mostHarmonics + 2)
+    /// How far the resonance stands over the harmonics' trend, in dB, eased.
     private var prominence: Float = 0
     private let prominenceKeep: Float
     private var recent = [Float](repeating: 0, count: medianOf)
     private var recentCount = 0
     private var sorted = [Float](repeating: 0, count: medianOf)
     /// The followed resonance, in octaves over 1 Hz, of each hop of the last
-    /// `cycleSeconds`, nan for a hop that didn't count.
+    /// `extentSeconds`, nan for a hop that didn't count.
     private var history: [Float]
     private var newest = 0
     private var windowValues: [Float]
@@ -111,7 +99,7 @@ struct SweepTracker {
         hopSeconds = Double(hopSamples) / rateHz
         prominenceKeep = Float(exp(-hopSeconds / Double(Self.prominenceSeconds)))
         history = [Float](
-            repeating: .nan, count: max(1, Int((Self.cycleSeconds / hopSeconds).rounded())))
+            repeating: .nan, count: max(1, Int(Self.extentSeconds / hopSeconds)))
         windowValues = [Float](
             repeating: 0, count: Int(Self.extentSeconds / hopSeconds) / Self.extentWindows + 1)
     }
@@ -133,7 +121,6 @@ struct SweepTracker {
             recentCount = 0
         }
         reading.resonanceHz = found?.resonanceHz ?? 0
-        reading.prominenceDB = prominence
         measureMotion()
         reading.confidence =
             SweepReading.trust
@@ -254,50 +241,20 @@ struct SweepTracker {
         return high > low ? high - low : 0
     }
 
-    /// The extent over the last `extentSeconds` and the cycle over the whole history.
+    /// The extent over the last `extentSeconds`, and how smoothly the resonance moved over it.
     private mutating func measureMotion() {
-        let extentHops = Int(Self.extentSeconds / hopSeconds)
-        var (sum, counted): (Float, Int) = (0, 0)
+        let extentHops = history.count
         var (path, covered): (Float, Int) = (0, 0)
         var previous: Float?
-        for back in 0..<history.count {
-            let value = history[(newest - back + history.count) % history.count]
+        for back in 0..<extentHops {
+            let value = history[(newest - back + extentHops) % extentHops]
             guard !value.isNaN else { continue }
-            if back < extentHops {
-                if let previous { path += abs(value - previous) }
-                previous = value
-                covered += 1
-            }
-            sum += value
-            counted += 1
+            if let previous { path += abs(value - previous) }
+            previous = value
+            covered += 1
         }
         reading.extentOctaves = travelOfWindowMedians(extentHops: extentHops)
         coverage = Float(covered) / Float(extentHops)
         straightness = path > 0 ? reading.extentOctaves / path : 0
-        reading.cycleSeconds = 0
-        guard counted > 0 else { return }
-        let mean = sum / Float(counted)
-        var crossings = 0
-        var side = 0
-        var first: Int?
-        var last = 0
-        for back in stride(from: history.count - 1, through: 0, by: -1) {
-            let value = history[(newest - back + history.count) % history.count]
-            guard !value.isNaN else { continue }
-            let now =
-                value > mean + Self.crossingOctaves
-                ? 1 : value < mean - Self.crossingOctaves ? -1 : 0
-            guard now != 0, now != side else { continue }
-            if side != 0 {
-                crossings += 1
-                if first == nil { first = back }
-                last = back
-            }
-            side = now
-        }
-        // Two crossings a cycle, timed from the first to the last.
-        guard crossings >= 3, let first else { return }
-        let seconds = 2 * Double(first - last) * hopSeconds / Double(crossings - 1)
-        reading.cycleSeconds = Float(seconds)
     }
 }

@@ -47,7 +47,7 @@ extension LiveFeatures {
 
 extension StereoFeatures {
     fileprivate var zeroed: Float {
-        (pan * 0).sum() + width * 0 + onsetBias * 0 + midSweep.zeroed + highSweep.zeroed
+        (pan * 0).sum() + width * 0 + midSweep.zeroed + highSweep.zeroed
             + widening * 0
     }
 }
@@ -71,7 +71,7 @@ extension AccentFeatures {
 extension SynthFeatures {
     fileprivate var zeroed: Float {
         (SIMD4(acidFrequency, acidResonance, acidSweepVelocity, motifConfidence) * 0).sum()
-            + (SIMD4(motifFrequency, motifResonance, motifChanged, acidTravel) * 0).sum()
+            + (SIMD3(motifFrequency, motifChanged, acidTravel) * 0).sum()
     }
 }
 
@@ -81,8 +81,7 @@ extension MelodyReading {
 
 extension SweepReading {
     fileprivate var zeroed: Float {
-        (SIMD4(resonanceHz, bassHz, prominenceDB, extentOctaves) * 0).sum() + cycleSeconds * 0
-            + confidence * 0
+        (SIMD4(resonanceHz, bassHz, extentOctaves, confidence) * 0).sum()
     }
 }
 
@@ -90,7 +89,7 @@ extension DrumReading {
     fileprivate var zeroed: Float {
         (SIMD4(kick, snare, hat, kickConfidence) * 0).sum()
             + (SIMD4(snareConfidence, hatConfidence, snareLateSeconds, hatLateSeconds) * 0).sum()
-            + (SIMD4(tom, tomPitchHz, tomStep, clap) * 0).sum() + tomLateSeconds * 0
+            + (SIMD3(tom, tomStep, clap) * 0).sum() + tomLateSeconds * 0
             + clapLateSeconds * 0
     }
 }

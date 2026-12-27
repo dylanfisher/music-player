@@ -236,7 +236,6 @@ package struct TomClapTracker {
             Self.tomPitchHz.contains(tom.pitchHz), tom.heldHz >= Self.heldPitch * tom.pitchHz
         else { return }
         reading.tom = min(max((tom.peak - tom.rest) / Self.fullTom, 0), 1)
-        reading.tomPitchHz = tom.pitchHz
         reading.tomLateSeconds = tom.age
         reading.tomStep =
             sinceTom - tom.age <= Self.runSeconds && lastPitchHz > 0
