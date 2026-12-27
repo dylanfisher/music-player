@@ -66,6 +66,7 @@ this page.</p>
 <nav>
   <a href="#flow">The chain</a><a href="#timeline">A track, start to end</a>
   <a href="#map">What is read ahead</a><a href="#live">What is heard live</a>
+  <a href="#readings">Every reading's readers</a>
   <a href="#looks">Looks</a><a href="#drops">Drops</a><a href="#events">Answers to events</a>
   <a href="#camera">Camera</a><a href="#light">Light and colour</a>
   <a href="#random">Randomness</a><a href="#rails">Guard rails</a>
@@ -237,7 +238,7 @@ shapes are to scale in beats where the text gives a number; the track is not a r
         scaled to the track, so two tracks compare; none where the track has no bars.</li>
       <li><b>The hits and the bars' figures</b> (ADR 0632): each kick, snare, tom, clap and hat,
         when it struck, how hard and how sure; and in each bar's 16ths the bass's pitch and the
-        melody's, empty where unsure. Kept in the map; nothing in the director reads them yet.</li>
+        melody's, empty where unsure. The table of readings below says what answers them.</li>
     </ul></div>
   <div class="card"><h3>The score</h3>
     <p>Laid out once per map: when each section's look starts, which earlier section a
@@ -267,7 +268,7 @@ before.</div>
   <tr><td>Kick, snare, hat (each with a confidence)</td><td>The drum answers below. A kick
     counts when the tracker's kick and a low onset fall within 30 ms. Where the map holds the
     same snares, hats, toms and claps, each is answered as it sounds (Hits on time, below).</td></tr>
-  <tr><td>Tom (with its pitch) and clap (ADR 0475)</td><td>Tom and Clap Answer, below. A tom
+  <tr><td>Tom (with its step in pitch) and clap (ADR 0475)</td><td>Tom and Clap Answer, below. A tom
     is a ringing tone from 75 to 320 Hz with no snare noise; its step in pitch from the last
     tom of a run is read. A clap is a noise burst with three flams inside 35 ms and little low
     body; a snare is never one.</td></tr>
@@ -300,6 +301,108 @@ before.</div>
     second when sound comes back. A pause holds the intensity where it was, so a resumed song is
     at strength within about half a second. A mapped track starts its intensity from the map's
     where it starts, and its onset rate once the first 2 s of onsets bear the map's out.</td></tr>
+</table>
+
+<h2 id="readings">Every reading, and what reads it</h2>
+<p>Checked against the compiler, not by eye: each field was marked deprecated in a scratch copy and
+the build listed its readers (plan item 38 E); they are named here by file. Only the director and the renderer count as a reader;
+the corpus tools and the tests don't. A reading that only makes another one, inside the analysis, says so.</p>
+<table>
+  <tr><th>In the map</th><th>Read by</th></tr>
+  <tr><td>Each half second's intensity, level, lows and hits a second</td><td><code>Intensity</code>,
+    <code>PartTraits</code>, <code>PartReading</code>, <code>FierceParts</code>, <code>Impacts</code>,
+    <code>DropStature</code></td></tr>
+  <tr><td>Beats, the grid, the stretches with a beat of their own</td><td>The clock
+    (<code>BeatSource</code>), <code>SongPlan</code>, <code>SectionTurns</code></td></tr>
+  <tr><td>The kicks' peaks in the lows</td><td>The drum layer's reader and the beat's check, in the
+    analysis</td></tr>
+  <tr><td>Sections: kind, intensity, rise, ranks, what they return to, the rest before a drop</td>
+    <td><code>Score</code>, <code>SongPlan</code>, <code>Comeback</code>, <code>SongPlanReturns</code>,
+    <code>ScoreGestures</code></td></tr>
+  <tr><td>Character: calm, hardness, pace, drops</td><td><code>SongPlan</code>, <code>Swells</code>,
+    <code>TrackReading</code>, <code>FierceParts</code></td></tr>
+  <tr><td>Voice, drums and bass layers</td><td><code>PartReading</code>, <code>LayerEvents</code>,
+    <code>ScoreLeads</code>, <code>PartsHeard</code>, <code>VoiceFigure</code></td></tr>
+  <tr><td>Sound names, by group (piano, strings, horns, guitars, synths, voice, drums, crowd)</td>
+    <td><code>InstrumentEntrances</code>, <code>PartsHeard</code>, <code>SpokenWord</code>,
+    <code>TrackReading</code></td></tr>
+  <tr><td>Sound names in no group (theremin, gong, flute, rain and 16 more)</td>
+    <td><code>LeadEntrance</code>, all together: how much new is named as a lead comes in</td></tr>
+  <tr><td>Bars: meter, first downbeat, half-time feel, where phrases start</td>
+    <td><code>SongPlanPhrases</code>, <code>SectionTurns</code>, <code>RhythmAnswer</code>,
+    <code>TrackReading</code></td></tr>
+  <tr><td>The phrase's length in bars</td><td>The map's own fills (<code>MomentFinder</code>). The
+    director's looks count 8 bars from where phrases start.</td></tr>
+  <tr><td>Tempo over the track</td><td><code>InstrumentEntrances</code></td></tr>
+  <tr><td>Keys</td><td><code>TrackCast</code>, <code>ScoreLeads</code></td></tr>
+  <tr><td>Each beat's pitch classes, how sure the chords are</td><td><code>MapChords</code></td></tr>
+  <tr><td>Chord changes, dissonance, loudness range, arc and its peak, the mids' and highs' range</td>
+    <td><code>ArcAnswer</code></td></tr>
+  <tr><td>Which sections are one part, and how sure</td><td><code>SongPlanReturns</code>,
+    <code>SongPlanPhrases</code></td></tr>
+  <tr><td>Each section's rhythm and swing</td><td><code>RhythmAnswer</code>,
+    <code>DetonationCue</code></td></tr>
+  <tr><td>How sure that rhythm is</td><td><code>RhythmAnswer</code>: under 0.5 it takes the pulse in
+    proportion. <b>Had no reader.</b></td></tr>
+  <tr><td>Pulses: kind, rate, depth, confidence</td><td><code>PulseAnswer</code></td></tr>
+  <tr><td>Which bands pulse</td><td><code>PulseAnswer</code>: how much of the mix sizes the swell.
+    <b>Had no reader.</b></td></tr>
+  <tr><td>Reverb, for the track and over it</td><td><code>SpaceAnswer</code></td></tr>
+  <tr><td>Moments, every kind</td><td><code>MomentAnswer</code>, <code>ScoreGestures</code>,
+    <code>ScoreEnding</code>, <code>StagedImpacts</code>, <code>BassReturnAnswer</code></td></tr>
+  <tr><td>Where a unit starts, how surprising each is</td><td><code>SectionTurns</code></td></tr>
+  <tr><td>Drops: the hit, the build, the stop, the tension, fakes</td><td><code>Score</code>,
+    <code>DropLeadIn</code>, <code>StagedImpacts</code></td></tr>
+  <tr><td>The courses: acid, hats, kick, snare, toms and claps, breaks, register, bass pitch, sweep,
+    distortion, lead</td><td><code>CourseLeads</code>, <code>InstrumentEntrances</code>,
+    <code>BreakIntensity</code>, <code>KickPattern</code>, <code>BassWeight</code>,
+    <code>LineStrands</code>, <code>GritAnswer</code></td></tr>
+  <tr><td>Loops</td><td><code>LoopCuts</code>, <code>LoopDraw</code>, <code>LoopHits</code>,
+    <code>RiffReturns</code></td></tr>
+  <tr><td>Hits, and the bars' figures</td><td><code>HitsOnTime</code>, <code>HitFigures</code>,
+    <code>OwnRhythm</code>, <code>RiffReturns</code>, <code>PartsHeard</code></td></tr>
+  <tr><td>The refrain, and how sure it is</td><td><b>Nothing; kept.</b> 40 bytes a map. Its confidence
+    reaches 0.3 in only 22% of tracks, too few to build on, and the parts it is picked from are read
+    already.</td></tr>
+  <tr><td>Grain, and how sure it is</td><td><b>Nothing.</b> 60 bytes a map, 1 ms to read. The
+    distortion's course says how rough the sound is, and over the track.</td></tr>
+  <tr><td>The track's head and tail</td><td><b>Nothing</b> but <code>TrackJoin</code>, which only tests
+    call. 330 to 600 bytes a map. Nothing plans across two tracks.</td></tr>
+  <tr><td>The peak stretches</td><td><b>Nothing.</b> 20 to 920 bytes a map. Where the intensity is high is
+    in each half second's own.</td></tr>
+  <tr><td>How sure the phrase's length is</td><td><b>Nothing.</b> Up to 40 bytes a map.</td></tr>
+  <tr><td>A section's fake drop, a stop's length in beats</td><td><b>Nothing.</b> Up to 50 bytes each a
+    map. The drop's own reading says it is fake, and when the stop starts and ends.</td></tr>
+  <tr><td>The name "disc scratching"</td><td><b>Hardly.</b> One of the names in no group; 1 byte a second.
+    It is heard in most tracks, which can't be right.</td></tr>
+</table>
+<table>
+  <tr><th>Heard live</th><th>Read by</th></tr>
+  <tr><td>Bands, level, onsets</td><td><code>Intensity</code>, <code>Impacts</code>, the clock, the
+    renderer's uniforms</td></tr>
+  <tr><td>Kick, snare, hat, tom, clap: strength, confidence, how late each is</td>
+    <td><code>HitsOnTime</code>, <code>HeardKick</code>, <code>HeardSnare</code>, <code>HeardHat</code>,
+    <code>MicroCuts</code>, <code>TomClapAnswer</code></td></tr>
+  <tr><td>A tom's step from the last</td><td><code>TomClapAnswer</code></td></tr>
+  <tr><td>Accents: strength, the hats' pulse, rate and share</td><td><code>FlockColorUniforms</code>,
+    <code>ElementLayers</code>, <code>HeardHat</code></td></tr>
+  <tr><td>Notes and piano</td><td><code>PianoKeys</code></td></tr>
+  <tr><td>Pitch classes</td><td><code>KeyHue</code></td></tr>
+  <tr><td>Melody: key and confidence (its share makes the lead's line)</td><td><code>LeadPart</code>,
+    <code>LineStrands</code>, <code>RiffSteps</code></td></tr>
+  <tr><td>The acid line: opening, resonance (from its frequency, sweep and travel)</td>
+    <td><code>AcidRise</code>, <code>ElementLayers</code></td></tr>
+  <tr><td>The held synth: confidence, frequency, a new note</td><td><code>DirectorLead</code>,
+    <code>BackgroundPart</code>, <code>BassLead</code></td></tr>
+  <tr><td>The filter's sweep: resonance, bass note, reach, confidence</td><td><code>DirectorLead</code>,
+    <code>HeardBass</code>, <code>AcidRise</code></td></tr>
+  <tr><td>Voice: confidence, pitch, syllables, vibrato</td><td><code>VoiceFigure</code>,
+    <code>LeadPart</code>, <code>BackgroundPart</code></td></tr>
+  <tr><td>Echo: heard, confidence (from its gap and feedback)</td><td><code>EchoAnswer</code></td></tr>
+  <tr><td>Stereo: pan, width, widening, the mids' and highs' sweeps</td><td><code>StereoShow</code>,
+    <code>StereoVisuals</code></td></tr>
+  <tr><td>The side an onset landed on; the held synth's resonance; a tom's pitch in Hz; the filter
+    sweep's cycle and prominence</td><td><b>Gone.</b> Nothing read them.</td></tr>
 </table>
 
 <h2 id="looks">Looks: what one is, when it changes, how it is picked</h2>

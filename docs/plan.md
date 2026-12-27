@@ -3655,7 +3655,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **Judge on** strips of "The Voodoo Curse", a techno track and a song, at 0 and at 1: with no sound, can you say
       which area is the bass's?
 38. **Every reading used, or gone** (the fifth: the smaller gaps). B and C built, 2026-12-26 (ADR 0641), unseen
-    live; A tried and stopped, 2026-12-26; D and E not.
+    live; A tried and stopped, 2026-12-26; D and E built, 2026-12-26, two new readers unseen live.
     - **A. Pulses by band.** 133 of the 412 tracks have sure pulses on different bands at once, and nothing in the
       director reads which (`DeepMap.Pulse.groups`), so pumping pads and a pumping mix look alike. A pulse moves what
       hears its band (37), or before that its share of the answer, and a pulse on every band moves it all.
@@ -3671,12 +3671,16 @@ every landing, then leftovers by how much picture they buy, and the landing last
     - **D. `TrackReading`'s lists.** Its rows name twelve events, of which only the drop is read, and six values that
       nothing reads. They are cases by kind of track (rule 18), so where 35 and 36 say the same as a quantity,
       delete them and don't wire them.
+      Done: the events are gone and the one read is a plain "has drops"; the six values are gone.
     - **E. The audit that closes it.** Each reading in the map and each live one, and what reads it, in
       `docs/visualizer-director.html`. One with no reader gets one or is deleted. Known to have none: the refrain,
       grain, the peak stretches, the tempo spans, the track's head and tail, the phrase's length, a rhythm's
       confidence, the stereo onset bias, the motif's resonance and some sound labels. Two aren't good enough yet to
       build on: the refrain's confidence reaches 0.3 in only 22% of tracks, and "disc scratching" is heard for 5% or
       more of the length of 208 of 348 tracks, which can't be right.
+      Done: two got a reader, each an existing answer sized by it. How sure a rhythm is weighs Rhythm Answer, and
+      how much of the mix pulses sizes Pulse Answer's swell (A's "its share of the answer"). The live ones went. The
+      refrain stays, unread: 40 bytes a map, and it may be wanted once it is sure.
     - **Judge on** the table for E, and a strip or a log each for A to C.
 
 39. **A shape is something the flock takes up, not a place it is sent to** (the owner, 2026-12-26: "our goal
