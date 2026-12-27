@@ -164,6 +164,8 @@ package struct SongPlan {
     /// How far each drum hit is out of the figure it falls in (`HitFigures`, ADR 0637); nil for a map
     /// without its hits or bars.
     let hitFigures: HitFigures?
+    /// How far each is in a roll or a fill (`HitRuns`, ADR 0637).
+    let hitRuns: HitRuns?
     /// Each section's traits as a shift from the track's (`PartReading.shifts(in:)`, ADR 0461).
     let partShifts: [TrackCharacter.Traits]
     /// The map's beat, its one grid or its spans (ADR 0529).
@@ -303,6 +305,9 @@ package struct SongPlan {
         courseLeads = CourseLeads.strengths(in: map)
         partClaims = PartClaims(map: map)
         hitFigures = HitFigures(map.deep?.hits, loops: map.deep?.loops)
+        hitRuns = HitRuns(map.deep?.hits) {
+            beat.grid(at: $0)?.beatSeconds ?? beat.beatSeconds ?? 0.5
+        }
         breakPeak = BreakIntensity.peak(in: map, events: events + score.fakes)
         firstPeak = QuietBuild.firstPeak(in: map, events: events)
         partShifts = PartReading.shifts(in: map)

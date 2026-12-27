@@ -49,8 +49,9 @@ struct TomClapAnswer {
     /// Whether toms are running, so a fill's throws give way to theirs.
     var rolling: Bool { lever > 0 && sinceTom <= TomClapTracker.runSeconds }
 
-    /// Steps `dt` on the tracker's `drums` at Tom and Clap Answer `lever`.
-    mutating func step(_ drums: DrumReading, lever: Float, dt: Float) {
+    /// Steps `dt` on the tracker's `drums` at Tom and Clap Answer `lever`. A tom takes at least as much of
+    /// the body as the drums are in a `run` by the map (`HitRuns`).
+    mutating func step(_ drums: DrumReading, lever: Float, run: Float = 0, dt: Float) {
         self.lever = lever
         (tom, clap) = (0, 0)
         if dt > 0 { (sinceTom, sinceClap) = (sinceTom + dt, sinceClap + dt) }
@@ -70,7 +71,7 @@ struct TomClapAnswer {
                     Self.turns.upperBound)
                 angle = (angle + turnSign * turn).truncatingRemainder(dividingBy: 2 * .pi)
             }
-            progress = min(Float(runCount) / Self.fullRun, 1)
+            progress = max(min(Float(runCount) / Self.fullRun, 1), run)
             (runCount, sinceTom) = (runCount + 1, 0)
             way = SIMD2(cos(angle), sin(angle))
             tom = lever * drums.tom

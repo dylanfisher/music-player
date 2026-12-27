@@ -106,7 +106,7 @@ struct HitFigures: Equatable {
 }
 
 /// The hits sounding now by what the map says of them (ADR 0637): each drum heard is found among the
-/// kept ones, and stands out by its own number there, for a hit's length. One the map lacks, and any
+/// kept ones, and stands out by how far it is out of its figure and in a run, for a hit's length. One the map lacks, and any
 /// while it isn't known where in the song the sound is (`HitsOnTime.heard`), doesn't. Values in,
 /// values out.
 struct FigureAnswer {
@@ -114,6 +114,11 @@ struct FigureAnswer {
 
     /// How much larger the hit that stands out most is answered.
     static let larger: Float = 0.8
+    /// How far a hit of a whole run stands out, in its figure or not.
+    static let inRun: Float = 0.5
+    /// The seconds the run rises over, and the beats it falls over once its hits are past.
+    static let riseSeconds: Float = 0.08
+    static let fallBeats: Float = 1
     /// How far back a hit told now may have struck, with the seconds a live one takes to be told,
     /// and how far ahead of where the sound is read to be.
     static let back = 0.07
@@ -121,30 +126,43 @@ struct FigureAnswer {
 
     private var values = [Float](repeating: 0, count: Drum.allCases.count)
     private var since = [Float](repeating: .infinity, count: Drum.allCases.count)
+    /// How far what sounds now is in a run (`HitRuns`), 0 to 1, eased.
+    private(set) var run: Float = 0
     /// What the kick's and the snare's own sizes had no room for, 1 for nothing.
     private var kickOver: Float = 1
     private var snareOver: Float = 1
 
-    /// Hears `drums` with the sound at `heard` seconds into the song, among `hits`, which stand out
-    /// by `stands`, a value each, under `lever`.
+    /// Hears `drums` with the sound at `heard` seconds into the song, among `hits`, each out of its
+    /// figure by its `surprises`, nil with no bars, and in a run by its `runs`, under `lever`.
     mutating func step(
-        _ drums: DrumReading, hits: DeepMap.Hits?, stands: [Float]?, at heard: Double?,
-        lever: Float, dt: Float
+        _ drums: DrumReading, hits: DeepMap.Hits?, surprises: [Float]?, runs: [Float]?,
+        at heard: Double?, lever: Float, beat: Float, dt: Float
     ) {
         for index in since.indices { since[index] += dt }
-        guard lever > 0, let hits, let stands, let heard else {
+        guard lever > 0, let hits, let runs, let heard else {
             for index in values.indices { values[index] = 0 }
+            run = lever > 0 ? eased(toward: 0, beat, dt) : 0
             return
         }
+        let last = hits.from(heard - Double(Self.fallBeats * beat), to: heard).indices.last
+        run = eased(toward: last.map { min(lever, 1) * runs[$0] } ?? 0, beat, dt)
         let near = hits.from(heard - Self.back - Double(dt), to: heard + Self.ahead)
         for drum in Drum.allCases where drums.late(drum) != nil {
             let index = Int(drum.rawValue)
             since[index] = 0
             values[index] = 0
             if let hit = near.lastIndex(where: { $0.drum == drum }) {
-                values[index] = min(lever, 1) * stands[hit]
+                let surprise = surprises?[hit] ?? 0
+                values[index] =
+                    min(lever, 1) * (surprise + (1 - surprise) * Self.inRun * runs[hit])
             }
         }
+    }
+
+    private func eased(toward target: Float, _ beat: Float, _ dt: Float) -> Float {
+        let seconds = target > run ? Self.riseSeconds : Self.fallBeats * beat
+        let next = run + (target - run) * SongCues.share(dt, seconds)
+        return target == 0 && next < 1e-3 ? 0 : next
     }
 
     /// How far `drum`'s hit stands out, while it lasts, 0 to 1.
@@ -198,11 +216,22 @@ struct FigureAnswer {
 extension Director {
     /// Finds what the drums heard in `features` are in their figures, under Hits by Figure.
     mutating func hearFigure(_ features: LiveFeatures, _ base: TuningValues, _ dt: Float) {
-        let isPlanned = base.isOn(.planFromMap)
         heardSnare.figure.step(
             features.isTapped ? features.drums : .none,
-            hits: isPlanned ? plan?.map.deep?.hits : nil, stands: plan?.hitFigures?.surprises,
-            at: onTime.heard, lever: base.float(.hitFigures), dt: dt)
+            hits: base.isOn(.planFromMap) ? plan?.map.deep?.hits : nil,
+            surprises: plan?.hitFigures?.surprises, runs: plan?.hitRuns?.values,
+            at: onTime.heard, lever: base.float(.hitFigures), beat: clock.beatSeconds, dt: dt)
+    }
+
+    /// Whether the map holds a drum but a hat within half a beat of what sounds now, under Hits by
+    /// Figure: it answers for itself, so nothing need stand in for it.
+    func hasOwnHit(_ base: TuningValues, beat: Double) -> Bool {
+        guard base.float(.hitFigures) > 0, let heard = onTime.heard, let hits = plan?.map.deep?.hits
+        else { return false }
+        let reach = OwnRhythm.reach * beat
+        return hits.from(heard - reach, to: heard + reach).contains {
+            OwnRhythm.drums.contains($0.drum) && $0.isHeard
+        }
     }
 
     /// Answers the drums larger by how far each is out of its figure, once their sizes are decided.

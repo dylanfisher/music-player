@@ -106,7 +106,8 @@ extension Director {
             lever: base.float(.snareParts))
         let sense = heardSnare.step(drums: drums, dt: dt)
         heardSnare.tomClap.step(
-            drums, lever: answerBudget.lever(.tomClap, .tomClapAnswer, base), dt: dt)
+            drums, lever: answerBudget.lever(.tomClap, .tomClapAnswer, base),
+            run: heardSnare.figure.run, dt: dt)
         let snareSize =
             KickWave.size(
                 strength: base.float(.snareTwist), kick: direction.kick, giveWay: giveWay)

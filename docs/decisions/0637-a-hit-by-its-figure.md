@@ -26,11 +26,24 @@ answered up to 1.8 times as large. What its size has no room for goes to how har
 that stands out for the budget too (`BigHits`), so a quiet part doesn't hold it back. A hit in its figure is
 answered as before to the bit, and none is ever answered smaller.
 
+**A run** (`HitRuns`) is a roll or a fill as one quantity: how much thicker the hits near one come, ahead of it
+and just past, than over the six bars on either side, from 1.25 to 1.9 times, and more where they also climb over
+the bar before. A steady part is none, however fast. What sounds now has the last heard hit's value, so nothing
+answers a roll before its first hit. It makes the hits in it up to 1.4 times as large, and joins three readings that
+counted: `MicroCuts` takes the larger of its own and this, `TomClapAnswer` the larger of toms counted and
+this, and `MomentAnswer` throws on a fill's own hits where the map has them, not on its beats.
+
+Left as they were, since each says something else: `BreakIntensity` (how long a break is and where it peaks),
+`LoudLead` (how loud the drums lead), `SteadySnare` and `SnareBarrage` (one even stream, which is no run),
+`DropRunUp` (the bars before a drop), and the map's `fill` and `roll` moments, which still time the resolve and
+the builds.
+
 ## Alternatives considered
 
 - **The bar's likeness alone** — rejected: it is the same for every hit of the bar, and falls for a bar with
   a new hit in it, which is where the surprise should be.
 - **Hits that repeat made smaller** — rejected: the owner wants hits to keep their snap.
+- **A run by how many hits come in a bar** — rejected: a break has as many all along (rule 18).
 - **Only the lag the loop has** (`Loops.lengths`) — rejected: it takes the shortest one nearly as alike, so a
   hit of every fourth bar surprised each time.
 

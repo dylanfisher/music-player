@@ -228,9 +228,10 @@ extension Director {
         }
         if answer.fill > 0 {
             direction.snarePart = MomentAnswer.part(direction.snarePart, progress: answer.fill)
-            // Toms running in the fill throw on their own times in place of its beats.
+            // The fill's own hits throw on their own times in place of its beats: toms heard running,
+            // and any drum the map holds there.
             if answer.stutter != 0, !calmed, direction.snareTwist == 0,
-                !heardSnare.tomClap.rolling
+                !heardSnare.tomClap.rolling, !hasOwnHit(base, beat: Double(beat))
             {
                 direction.snareTwist =
                     answer.stutter

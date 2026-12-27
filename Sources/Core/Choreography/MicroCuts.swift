@@ -71,6 +71,8 @@ struct MicroCuts {
     /// The hits heard since the last step.
     private var heard: [Hit] = []
     private(set) var run: Float = 0
+    /// How far the drums are in a run by the map (`HitRuns`), 0 with none.
+    var known: Float = 0
     private(set) var usual: Float = 0
     /// The drums' hits a beat, eased as the usual is.
     private(set) var pulse: Float = 0
@@ -91,7 +93,7 @@ struct MicroCuts {
 
     /// How far the hits come thicker than the part's usual, 0 to 1.
     var urge: Float {
-        TrackCharacter.smooth(run / (usual + Self.bare), Self.over)
+        max(TrackCharacter.smooth(run / (usual + Self.bare), Self.over), known)
     }
 
     /// How much of a beat there is to move on in a part of `energy`, 0 to 1: none in calm music, whose
@@ -156,8 +158,10 @@ struct MicroCuts {
 }
 
 extension CameraCuts {
-    /// Hears the drums, the onsets of the middle of the sound and the riff's notes for the micro-cuts.
-    mutating func hear(_ features: LiveFeatures, riff: RiffReading) {
+    /// Hears the drums, the onsets of the middle of the sound and the riff's notes for the micro-cuts,
+    /// the drums in a `run` by the map.
+    mutating func hear(_ features: LiveFeatures, riff: RiffReading, run: Float = 0) {
+        micro.known = run
         let drums = features.drums
         if drums.isKick {
             micro.hear(.init(strength: Self.hardness(drums.kick), late: 0))

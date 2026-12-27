@@ -66,7 +66,7 @@ import Testing
 
     /// The director over `struck` told live, with the map's `hits`, under `change`.
     static func direct(
-        _ struck: [Hit], hits: DeepMap.Hits?, seconds: Double = 48, from start: Double = 0,
+        _ struck: [Hit], hits: DeepMap.Hits?, seconds: Double = 48, loop: Double = 0.95,
         change: (inout TuningValues) -> Void = { _ in }
     ) -> [DirectorTests.Frame] {
         var base = TuningValues()
@@ -76,7 +76,7 @@ import Testing
                 grid: $0.beats!, phraseFirstBar: 0, downbeat: 0.9, sections: $0.sections)
         }
         map.deep?.hits = hits
-        map.deep?.loops = loops(0.95, bars: 40)
+        map.deep?.loops = loops(loop, bars: 40)
         return DirectorTests.run(
             seconds: seconds, base: base, director: Director(seed: 5), map: map
         ) { time in
