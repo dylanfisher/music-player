@@ -9,11 +9,13 @@ import simd
 /// The color the particles hand on, on the GPU (ADR 0588).
 @Suite(.serialized, .largeStack) struct PigmentWiringTests {
     private static func played(
-        _ lever: Double, seconds: Int, merges: Bool = true, sorts: Bool = true
+        _ lever: Double, seconds: Int, merges: Bool = true, sorts: Bool = true,
+        fast: Bool = false
     ) throws -> FlockRenderer {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 65536)
         made.tuning[.inheritedColor] = lever
         if !sorts { made.sortSteps = 0 }
+        if fast { made.halfSteer.least = 1 }
         made.follow(
             track: VisualizedTrack(title: "Pigments", artist: "Test", genre: "Techno"), seed: 7)
         // One by one, a pass's last bit doesn't hang on which others run (ADR 0569).
@@ -22,17 +24,20 @@ import simd
         made.tuning[.schemeDraw] = 0.64
         made.tuning[.palette] = Double(Palette.allCases.firstIndex(of: .heading)!)
         if lever > 0 { made.directing = { $0.pigments.amount = 1 } }
-        try play(made, 0..<seconds)
+        try play(made, 0..<seconds, fast: fast)
         return made
     }
 
-    private static func play(_ made: FlockRenderer, _ seconds: Range<Int>) throws {
+    private static func play(
+        _ made: FlockRenderer, _ seconds: Range<Int>, fast: Bool = false
+    ) throws {
+        let fps = fast ? 120 : 60
         for second in seconds {
             let commands = try #require(made.makeCommandBuffer())
-            for frame in 0..<60 {
+            for frame in 0..<fps {
                 made.encodeStep(
-                    features: DirectorTests.hard(Double(second) + Double(frame) / 60),
-                    dt: 1.0 / 60, on: commands)
+                    features: DirectorTests.hard(Double(second) + Double(frame) / Double(fps)),
+                    dt: 1 / Float(fps), on: commands)
             }
             commands.commit()
             commands.waitUntilCompleted()
@@ -59,13 +64,15 @@ import simd
 
     /// Over twenty seconds of kicks every particle has a pigment, none dies out for good, though
     /// one may be scarce until the next is given, or takes the flock, and particles near each other
-    /// share theirs well past chance.
-    @Test func neighborsShareAPigmentAndNoneTakesTheFlock() throws {
-        let made = try Self.played(1, seconds: 12)
+    /// share theirs well past chance. On a fast display in parts too, where the pigments and the
+    /// tempers take turns.
+    @Test(arguments: [false, true])
+    func neighborsShareAPigmentAndNoneTakesTheFlock(fast: Bool) throws {
+        let made = try Self.played(1, seconds: 12, fast: fast)
         var (pigments, shares): ([Int], [Double]) = ([], [])
         var most = [0.0, 0, 0, 0]
         for second in stride(from: 12, through: 20, by: 2) {
-            if second > 12 { try Self.play(made, second - 2..<second) }
+            if second > 12 { try Self.play(made, second - 2..<second, fast: fast) }
             pigments = try Self.pigments(made)
             shares = (0..<4).map { color in
                 Double(pigments.filter { $0 == color }.count) / Double(pigments.count)
@@ -92,6 +99,26 @@ import simd
         let chance = shares.reduce(0) { $0 + $1 * $1 }
         #expect(
             pairs > 0 && same / pairs > chance + 0.3 * (1 - chance), "\(same / pairs) \(chance)")
+    }
+
+    /// On a fast display a flock in parts hands one kind on in a step and the other in the next, and
+    /// each for every second there was; on a slower one, or whole, both in every step.
+    @Test func theTwoTakeTurnsAndLoseNoTime() {
+        for (dt, inParts, together) in [
+            (Float(1.0 / 120), true, false), (1.0 / 120, false, true), (1.0 / 60, true, true),
+        ] {
+            var turns = HandingTurns()
+            var handed = SIMD2<Float>.zero
+            for _ in 0..<12 {
+                turns.next()
+                let both = [HandingTurns.Kind.pigments, .tempers].map {
+                    turns.seconds($0, dt, inParts: inParts)
+                }
+                #expect(both.compactMap { $0 }.count == (together ? 2 : 1))
+                handed += SIMD2(both[0] ?? 0, both[1] ?? 0)
+            }
+            #expect(abs(handed.x - 12 * dt) < 1.5 * dt && abs(handed.y - 12 * dt) < 1.5 * dt)
+        }
     }
 
     /// Two runs of a seed give every particle the same pigment, though the sort lays a cell's

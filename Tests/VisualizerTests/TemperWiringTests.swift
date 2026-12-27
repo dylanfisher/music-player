@@ -9,18 +9,20 @@ import simd
 /// The tempers the particles hand on and the flocks those part, on the GPU (ADR 0629).
 @Suite(.serialized, .largeStack) struct TemperWiringTests {
     /// Ten seconds of hard music, half of the flock let out at a lever over 0.
-    private static func played(_ lever: Double) throws -> FlockRenderer {
+    private static func played(_ lever: Double, fast: Bool = false) throws -> FlockRenderer {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 65536)
         made.tuning[.manyFlocks] = lever
         made.follow(
             track: VisualizedTrack(title: "Tempers", artist: "Test", genre: "Techno"), seed: 7)
         if lever > 0 { made.directing = { $0.tempers.most = 0.5 } }
+        if fast { made.halfSteer.least = 1 }
+        let fps = fast ? 120 : 60
         for second in 0..<10 {
             let commands = try #require(made.makeCommandBuffer())
-            for frame in 0..<60 {
+            for frame in 0..<fps {
                 made.encodeStep(
-                    features: DirectorTests.hard(Double(second) + Double(frame) / 60),
-                    dt: 1.0 / 60, on: commands)
+                    features: DirectorTests.hard(Double(second) + Double(frame) / Double(fps)),
+                    dt: 1 / Float(fps), on: commands)
             }
             commands.commit()
             commands.waitUntilCompleted()
@@ -48,10 +50,11 @@ import simd
     /// Patches with a temper of their own spread, no further than may be out; those near each other
     /// share theirs; and they lie farther from the body than the same particles do at 0, where
     /// nothing runs and nothing is made.
-    @Test func whatDiffersPartsFromTheBody() throws {
-        let off = try Self.played(0)
+    /// On a fast display in parts too, where the tempers and the pigments take turns.
+    @Test(arguments: [false, true]) func whatDiffersPartsFromTheBody(fast: Bool) throws {
+        let off = try Self.played(0, fast: fast)
         #expect(off.sorter.marks[.temper] == nil && off.lastStep?.waveGrid.w == 0)
-        let on = try Self.played(1)
+        let on = try Self.played(1, fast: fast)
         #expect(on.lastStep?.waveGrid.w == 1)
         let held = try Self.tempers(on)
         let free = held.indices.filter { held[$0] != 0 }

@@ -37,6 +37,8 @@ final class SwarmGrid {
     let tempers: TemperField
     /// The unseen predator and the fright it sets off among them (ADR 0636).
     let shoal = ShoalField()
+    /// Which of the two are handed on in a step.
+    var handingTurns = HandingTurns()
     /// Where a chain's dense pockets are (ADR 0540).
     let pockets: DensePockets
 

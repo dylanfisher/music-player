@@ -2,6 +2,32 @@ import Choreography
 import Metal
 import simd
 
+/// Which kind of handing on has its turn in a step, the pigments' or the tempers' (ADR 0629). On a fast
+/// display a flock that steps in parts does one in a step and the other in the next, each for the
+/// seconds of both, as on a display half as fast. Any other does both in every step.
+struct HandingTurns {
+    enum Kind: Int { case pigments, tempers }
+    /// Shorter steps than this take turns, in seconds.
+    static let longest: Float = 1.0 / 90
+    private var step = 0
+    /// The seconds each has waited, by `Kind`.
+    private var waited = SIMD2<Float>.zero
+
+    /// Starts the next step.
+    mutating func next() { step &+= 1 }
+
+    /// How many steps apart a kind's turns are, in steps of `dt`.
+    static func apart(_ dt: Float, inParts: Bool) -> Int { inParts && dt < longest ? 2 : 1 }
+
+    /// The seconds `kind` hands on for in this step of `dt`; nil if it is the other's.
+    mutating func seconds(_ kind: Kind, _ dt: Float, inParts: Bool) -> Float? {
+        waited[kind.rawValue] += dt
+        guard Self.apart(dt, inParts: inParts) == 1 || step % 2 == kind.rawValue else { return nil }
+        defer { waited[kind.rawValue] = 0 }
+        return waited[kind.rawValue]
+    }
+}
+
 /// Color the particles hand on (`Pigments`, ADR 0588) on the GPU. Each keeps one of the scheme's
 /// four colors, 4 bytes a particle (`ParticleMarks`). On a step a sixteenth of the flock votes for its
 /// color in its cell, then looks at the votes in a few places round it and may take the color most
@@ -59,11 +85,13 @@ final class PigmentField {
 
     /// One step of the pigments on the steer's encoder, its buffers and the whole step's uniforms
     /// `u` bound, for the flock with these `marks`: `flash` is what a hit or a note lights,
-    /// nil while none runs. With `asTheyLie` the turns go by where the particles lie. False, and
-    /// nothing encoded, if the GPU couldn't.
+    /// nil while none runs. With `asTheyLie` the turns go by where the particles lie. On a step that
+    /// is the tempers' (`turns`) nothing is handed on. False, and nothing encoded, if the GPU
+    /// couldn't.
     func encode(
         _ encoder: MTLComputeCommandEncoder, _ u: FlockUniforms, _ frame: Pigments.Frame,
-        orbs: [Orb], marks: ParticleMarks, flash: FlashField?, asTheyLie: Bool
+        orbs: [Orb], marks: ParticleMarks, flash: FlashField?, asTheyLie: Bool,
+        turns: inout HandingTurns
     ) -> Bool {
         held = marks.make(.pigment)
         guard makeVotes(), let held, let votes, let cells,
@@ -72,7 +100,8 @@ final class PigmentField {
         else { return false }
         let dt = u.motion.x
         if frame.give != nil {
-            (giving, left, isNew) = (frame, max(Self.givingSeconds, Float(Self.turns) * dt), true)
+            let steps = Self.turns * HandingTurns.apart(dt, inParts: asTheyLie)
+            (giving, left, isNew) = (frame, max(Self.givingSeconds, Float(steps) * dt), true)
             given &+= 1
             // Round the place the flash finds, read on the GPU, or round an orb.
             let place =
@@ -82,19 +111,21 @@ final class PigmentField {
             seedSlot = flash?.seedSlot ?? 0
         }
         clock = (clock + dt * Self.ticks).truncatingRemainder(dividingBy: Self.clockTurn)
+        let handed = dt > 0 ? turns.seconds(.pigments, dt, inParts: asTheyLie) : nil
         let source: Float =
             left <= 0 ? 0 : giving.give == .orb ? 1 : flash?.held == nil ? 0 : 2
         lanes = [
             SIMD4(clock, frame.amount, frame.ease * Self.ticks, source),
             SIMD4(
                 Float(step % Self.turns), Float(step % 65536),
-                1 - exp(-frame.rate * dt * Float(Self.turns)), isNew ? 1 + giving.pick : 0),
+                1 - exp(-frame.rate * (handed ?? 0) * Float(Self.turns)),
+                isNew ? 1 + giving.pick : 0),
             patch, SIMD4(Float(given % 1024), asTheyLie ? 1 : 0, 0, 0),
         ]
         bind(encoder)
-        guard dt > 0 else { return true }
+        guard let handed else { return true }
         step += 1
-        left -= dt
+        left -= handed
         isNew = false
         encoder.setBuffer(votes, offset: 0, index: Self.votesIndex)
         encoder.setBuffer(flash?.held ?? held, offset: 0, index: Self.flashesIndex)

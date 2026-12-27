@@ -420,6 +420,7 @@ extension FlockRenderer {
     ) {
         let steering = TemperField.listed(stepped)
         if steering.dense.w != stepped.dense.w { Self.bind(steering, encoder) }
+        swarmGrid.handingTurns.next()
         encodeFuzz(encoder, steering)
         swarmGrid.flash.drain.encode(
             encoder, self, atlas: atlas, steering: steering, whole: whole,
@@ -440,7 +441,8 @@ extension FlockRenderer {
             let stepped = swarmGrid.pigments.encode(
                 encoder, whole, frame, orbs: orbs.orbs, marks: sorter.marks,
                 flash: passes.contains(.flash) ? flash : nil,
-                asTheyLie: particleCount >= halfSteer.least && !halfSteer.isOff)
+                asTheyLie: particleCount >= halfSteer.least && !halfSteer.isOff,
+                turns: &swarmGrid.handingTurns)
             if !stepped { passes.remove(.pigment) }
             Self.bind(steering, encoder)
             if passes.contains(.flash) { flash.bindHeld(encoder) }

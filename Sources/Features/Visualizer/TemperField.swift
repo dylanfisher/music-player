@@ -95,12 +95,13 @@ final class TemperField {
         return device.makeTexture(descriptor: descriptor)
     }
 
-    /// Binds what its kernels read, but the list, and gives the lanes it bound.
+    /// Binds what its kernels read, but the list, to hand on for `handed` seconds, and gives the lanes
+    /// it bound.
     @discardableResult fileprivate func bind(
         _ encoder: MTLComputeCommandEncoder, _ frame: Tempers.Frame, _ u: FlockUniforms,
-        marks: ParticleMarks, asTheyLie: Bool = false
+        marks: ParticleMarks, asTheyLie: Bool = false, handed: Float? = nil
     ) -> [SIMD4<Float>] {
-        let dt = u.motion.x
+        let dt = handed ?? u.motion.x
         let keep = isClear ? 0 : exp(-dt / Self.memory)
         // A particle's share of the density the body would have on its own, spread evenly.
         let cell = 2 * Self.halfWidth / Float(Self.cells)
@@ -124,21 +125,27 @@ final class TemperField {
         return lanes
     }
 
-    /// Hands the tempers on for one step of the whole flock's uniforms `u`, bound.
+    /// Hands the tempers on for one step of the whole flock's uniforms `u`, bound, or on the pigments'
+    /// (`turns`) only binds what the predator reads.
     fileprivate func encode(
         _ encoder: MTLComputeCommandEncoder, _ pipelines: FlockOptionalPipelines,
-        _ frame: Tempers.Frame, _ u: FlockUniforms, marks: ParticleMarks, asTheyLie: Bool
+        _ frame: Tempers.Frame, _ u: FlockUniforms, marks: ParticleMarks, asTheyLie: Bool,
+        turns: inout HandingTurns
     ) -> [SIMD4<Float>] {
         guard u.motion.x > 0, let vote = pipelines[.temperVote],
             let fill = pipelines[.temperCells], let turn = pipelines[.temperTurn]
         else { return [] }
         if let given = frame.gift {
             (gift, gifts) = (given, frame.gifts)
-            left = max(Self.givingSeconds, Float(PigmentField.turns) * u.motion.x)
+            let steps = PigmentField.turns * HandingTurns.apart(u.motion.x, inParts: asTheyLie)
+            left = max(Self.givingSeconds, Float(steps) * u.motion.x)
         }
-        let lanes = bind(encoder, frame, u, marks: marks, asTheyLie: asTheyLie)
+        // A grid with nothing in it yet is filled at once, for those that read it.
+        let handed = turns.seconds(.tempers, u.motion.x, inParts: asTheyLie && !isClear)
+        let lanes = bind(encoder, frame, u, marks: marks, asTheyLie: asTheyLie, handed: handed)
+        guard let handed else { return lanes }
         (step, isClear) = (step + 1, false)
-        left -= u.motion.x
+        left -= handed
         let group = MTLSize(width: Self.group, height: 1, depth: 1)
         let share = asTheyLie ? PigmentField.turns * Self.group : Self.group
         let threads = MTLSize(width: Int(u.grid.w) / share + 1, height: 1, depth: 1)
@@ -212,7 +219,8 @@ extension FlockRenderer {
         Self.bind(whole, encoder)
         let lanes = tempers.encode(
             encoder, pipelines.optional, frame, whole, marks: sorter.marks,
-            asTheyLie: particleCount >= halfSteer.least && !halfSteer.isOff)
+            asTheyLie: particleCount >= halfSteer.least && !halfSteer.isOff,
+            turns: &swarmGrid.handingTurns)
         encodeShoal(encoder, whole: whole, after: lanes) { tempers.grid() }
         Self.bind(steering, encoder)
     }

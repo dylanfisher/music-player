@@ -3136,6 +3136,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
         and 4.71, and 5.75 and 5.63 to 5.75 and 5.62. The 95th percentile fell by 0.14 to 0.22 in the
         first two; in "Louder" it was 0.33 worse in one run and the same in the other. The worst frames
         didn't change. The larger world's step gains 0.01 by it, so it stays whole.
+    38. Built, 2026-12-26: on a display of more than 90 Hz a flock that steps in parts hands its pigments
+        on in one step and its tempers in the next, each for the seconds of both (`HandingTurns`), as
+        both did all along on a 60 Hz one. At 4M on an M1 Max at 3456x2234, two runs of 30 s of each
+        song: "One More Time" from a mean of 4.96 and 4.99 ms to 4.78 and 4.76, Beethoven's op. 74 from
+        4.66 and 4.93 to 4.44 and 4.81, "Louder" from 5.55 and 5.70 to 5.34 and 5.47. The 95th percentile
+        fell by 0.05 to 0.3 in all six; the worst frames are as they were.
     Tried and dropped after 36, 2026-12-26, at 4M: threadgroups of 64, 128 or 512 (nothing past the
     noise); a frame's passes with only the waits their reads and writes need (0.02 to 0.09 ms, give or
     take 0.06); the picture at 4 bytes a pixel for every pass (0.02 to 0.08 ms). Two runs of one song
