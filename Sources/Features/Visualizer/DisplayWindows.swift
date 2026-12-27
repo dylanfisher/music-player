@@ -56,7 +56,7 @@ extension NSScreen {
 
 /// A window that fills a display, menu bar and all.
 final class DisplayWindow: NSWindow {
-    private static let escape: UInt16 = 53
+    static let escape: UInt16 = 53
 
     /// Whether the flock's view is in it, which takes the keys.
     var takesKeys = false

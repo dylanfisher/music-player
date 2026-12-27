@@ -3231,6 +3231,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
     tried the lights and said "this looks good"). **Built 2026-12-25**
     ([ADR 0608](decisions/0608-the-rooms-lights-and-the-visualizers-settings.md)) and landed on the
     phase branch. The owner has seen the lights follow, but not the new settings or the long fade.
+    - **A menu of the keys** (the owner, 2026-12-26: "a nice menu if you press `/` or `?`", as
+      Magnetosphere had in iTunes). **Built 2026-12-26:** `KeyMenu` lists every key, a click does what
+      its key does, and the picture goes on behind it. V shows the song playing under the stats line,
+      which keeps I. The rows for auditions, marks and snapshots show only in a development build.
     - **Settings ▸ Visualizer** has the lights, on or off, and the webhook's address, in place of the
       launch flag. The address is an ordinary setting (the owner: "yes, ordinary"), while it has the
       integration's fixed ID, `visualizer_lights`. Which lights follow stays Home Assistant's to

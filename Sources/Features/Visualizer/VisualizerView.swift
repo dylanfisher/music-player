@@ -8,8 +8,9 @@ import QuartzCore
 
 /// The flock's view: an `MTKView` at the screen's top frame rate whose drawable is half float in
 /// extended linear Display P3, so light past SDR white reaches an EDR screen (ADR 0244). It draws
-/// only while the model says so, with the tuning panel's values (ADR 0245). Keys: I shows and hides
-/// the stats line, T the tuning panel; P pauses, period steps one frame while paused, and holding D
+/// only while the model says so, with the tuning panel's values (ADR 0245). Keys: slash, or
+/// question mark, shows and hides the menu of them all, V the song playing, I the stats line and T
+/// the tuning panel; P pauses, period steps one frame while paused, and holding D
 /// shows the defaults; S, B and C fire a shock from the low orb, a burst and a comet (ADR 0246),
 /// E a chain of detonations (ADR 0540), L a slam (ADR 0562), O a collision and Z a snap (ADR 0566), F a flyby (ADR 0577);
 /// N goes to the director's next look
@@ -26,9 +27,12 @@ import QuartzCore
 @MainActor
 final class VisualizerView: MTKView {
     /// The keys it takes, without Command, Control or Option; Shift and Caps Lock don't matter.
-    enum Key: String {
+    enum Key: String, CaseIterable {
+        case menu = "/"
+        case song = "v"
         case stats = "i"
         case panel = "t"
+        case look = "n"
         case pause = "p"
         case step = "."
         case defaults = "d"
@@ -40,17 +44,16 @@ final class VisualizerView: MTKView {
         case collision = "o"
         case snap = "z"
         case flyby = "f"
-        case look = "n"
         case mark = "m"
         case unmark = "u"
         case snapshot = "k"
+        case audition = "a"
         case roll = "r"
         case rollMajor = "g"
         case back = "\u{F702}"
         case forward = "\u{F703}"
         case keep = "y"
         case reject = "x"
-        case audition = "a"
         case middleKind = "w"
         case breed = "h"
         case recall1 = "1"
@@ -133,6 +136,11 @@ final class VisualizerView: MTKView {
     /// What the window shows and whether the stats line does; the frames keep their own.
     private(set) var model: VisualizerModel
     private let stats = NSTextField(labelWithString: "")
+    /// The song playing, under the stats line, and the track it was last written for.
+    private let songInfo = NSTextField(labelWithString: "")
+    private var songShown: VisualizedTrack??
+    /// The menu of the keys, while it's up.
+    private(set) var menuShown: KeyMenu?
     /// The audition's label under the stats line, and its fade (ADR 0449); and how many labels
     /// the frames had made at the last shown.
     private let caption = NSTextField(labelWithString: "")
@@ -195,6 +203,12 @@ final class VisualizerView: MTKView {
             ofSize: NSFont.smallSystemFontSize, weight: .regular)
         stats.textColor = .white
         stats.isHidden = true
+        songInfo.font = stats.font
+        songInfo.textColor = .white
+        songInfo.maximumNumberOfLines = 0
+        songInfo.isHidden = true
+        songInfo.isSelectable = false
+        songInfo.refusesFirstResponder = true
         caption.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
         caption.textColor = .white
         caption.isHidden = true
@@ -210,6 +224,7 @@ final class VisualizerView: MTKView {
         corner.alignment = .leading
         corner.spacing = 4
         corner.addArrangedSubview(stats)
+        corner.addArrangedSubview(songInfo)
         corner.addArrangedSubview(auditionMark)
         corner.addArrangedSubview(caption)
         corner.translatesAutoresizingMaskIntoConstraints = false
@@ -228,6 +243,7 @@ final class VisualizerView: MTKView {
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         resizeDrawable()
+        menuShown?.fit(in: bounds)
     }
 
     override func setBoundsSize(_ newSize: NSSize) {
@@ -263,9 +279,9 @@ final class VisualizerView: MTKView {
 
     /// The key typed as `characters` with `flags`, if it's one of ours.
     static func key(characters: String?, flags: NSEvent.ModifierFlags) -> Key? {
-        guard let text = characters?.lowercased(), let key = Key(rawValue: text) else {
-            return nil
-        }
+        guard let typed = characters?.lowercased(),
+            let key = Key(rawValue: typed == "?" ? Key.menu.rawValue : typed)
+        else { return nil }
         let chord = Key.arrows.contains(key) ? chordFlags.subtracting(.function) : chordFlags
         return flags.intersection(chord).isEmpty ? key : nil
     }
@@ -275,9 +291,18 @@ final class VisualizerView: MTKView {
     }
 
     override func keyDown(with event: NSEvent) {
+        if menuShown != nil, event.keyCode == DisplayWindow.escape { return toggleMenu() }
         guard let key = key(event) else { return super.keyDown(with: event) }
         if event.isARepeat { return }
+        press(key)
+    }
+
+    /// Does what `key` does, typed or clicked in the menu.
+    func press(_ key: Key) {
+        defer { lightMenu() }
         switch key {
+        case .menu: toggleMenu()
+        case .song: toggleSong()
         case .stats: toggleStats()
         case .panel: togglePanel()
         case .pause:
@@ -314,6 +339,62 @@ final class VisualizerView: MTKView {
             recallLook(key.recall!)
         }
     }
+
+    /// Shows the menu of the keys, or takes it down.
+    private func toggleMenu() {
+        if let menuShown {
+            menuShown.removeFromSuperview()
+            self.menuShown = nil
+            return
+        }
+        let menu = KeyMenu(development: auditions) { [weak self] key in
+            guard let self else { return }
+            // A click can't be held as D is, so the next one ends it.
+            if key == .defaults, tuning.showsDefaults {
+                stopShowingDefaults()
+                lightMenu()
+            } else {
+                press(key)
+            }
+        }
+        menuShown = menu
+        addSubview(menu)
+        menu.fit(in: bounds)
+        lightMenu()
+    }
+
+    /// Lights the menu's keys whose switches are on.
+    private func lightMenu() {
+        guard let menuShown else { return }
+        let switches: [(Key, Bool)] = [
+            (.menu, true), (.song, !songInfo.isHidden), (.stats, model.showsStats),
+            (.panel, panelShown()), (.pause, tuning.isPaused),
+            (.defaults, tuning.showsDefaults), (.audition, auditions && report.auditioning),
+        ]
+        menuShown.light(Set(switches.filter(\.1).map(\.0)))
+    }
+
+    /// A click beside the menu takes it down.
+    override func mouseDown(with event: NSEvent) {
+        if menuShown != nil { toggleMenu() } else { super.mouseDown(with: event) }
+    }
+
+    private func toggleSong() {
+        songInfo.isHidden.toggle()
+        showSong()
+    }
+
+    /// Writes the song playing, if it shows and has changed.
+    private func showSong() {
+        guard !songInfo.isHidden else { return }
+        let playing = track()
+        guard songShown != .some(playing) else { return }
+        songShown = .some(playing)
+        songInfo.stringValue = playing?.lines.joined(separator: "\n") ?? "Nothing is playing"
+    }
+
+    /// The song's lines while they show, nil while they don't.
+    var songText: String? { songInfo.isHidden ? nil : songInfo.stringValue }
 
     /// Scrolling moves the audition's share between A and B (ADR 0448); where looks aren't
     /// auditioned it's the view's as before.
@@ -565,6 +646,8 @@ final class VisualizerView: MTKView {
         showCaption(now: report.now)
         auditionMark.isHidden = !(auditions && report.auditioning)
         showStats(now: report.now)
+        showSong()
+        lightMenu()
         frameDrawn(report.now)
         feed()
     }

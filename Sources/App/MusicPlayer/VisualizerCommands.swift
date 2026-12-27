@@ -38,8 +38,8 @@ extension AppDelegate {
             track: { [weak self] in
                 guard let track = self?.nowPlaying?.model.track else { return nil }
                 return VisualizedTrack(
-                    title: track.title, artist: track.artist, genre: track.genre,
-                    styles: track.mood, path: track.path)
+                    title: track.title, artist: track.artist, album: track.album,
+                    date: track.date, genre: track.genre, styles: track.mood, path: track.path)
             },
             song: SongSource(
                 map: { [songMapper] path, first in

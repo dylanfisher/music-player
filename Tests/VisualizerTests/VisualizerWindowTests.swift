@@ -179,6 +179,56 @@ import Testing
         #expect(visualizer.window?.firstResponder === view)
     }
 
+    /// Slash and question mark both open the menu, which leaves the view the keys; Escape takes
+    /// it down before it reaches the window. Fails if the menu takes the focus, a click doesn't
+    /// do what its key does, or Escape passes the menu by.
+    @Test func theMenuPressesTheKeysItLists() async throws {
+        #expect(VisualizerView.key(characters: "/", flags: []) == .menu)
+        #expect(VisualizerView.key(characters: "?", flags: [.shift]) == .menu)
+        var playing = VisualizedTrack(
+            title: "Windowlicker", artist: "Aphex Twin", album: "Windowlicker", date: "1999",
+            genre: "Electronic")
+        let visualizer = Visualizer(
+            playedAudio: { nil }, track: { playing }, savedTuning: SavedTuning(),
+            saveTuning: { _ in }, settings: nil)
+        let window = try await shown(visualizer)
+        defer { visualizer.window?.close() }
+        let view = try #require(window.contentView as? VisualizerView)
+        view.press(.menu)
+        let menu = try #require(view.menuShown)
+        #expect(window.firstResponder === view)
+        #expect(view.bounds.contains(menu.frame))
+        #expect(!menu.buttons.contains { $0.row.section == .audition })
+        let song = try #require(menu.buttons.first { $0.row.key == .song })
+        song.sendAction(song.action, to: song.target)
+        #expect(song.isLit)
+        #expect(view.songText == "Windowlicker\nAphex Twin\nWindowlicker · 1999\nElectronic")
+        song.sendAction(song.action, to: song.target)
+        #expect(view.songText == nil)
+        playing.title = "Nannou"
+        view.press(.song)
+        #expect(view.songText?.hasPrefix("Nannou") == true)
+        window.setContentSize(window.minSize)
+        #expect(view.bounds.contains(menu.frame))
+        let escape = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "\u{1B}",
+                charactersIgnoringModifiers: "\u{1B}", isARepeat: false,
+                keyCode: DisplayWindow.escape))
+        view.keyDown(with: escape)
+        #expect(view.menuShown == nil)
+    }
+
+    /// No two rows show the same key cap, and every key has a row but 2 to 9.
+    @Test func theMenuListsEveryKeyOnce() {
+        let rows = KeyMenuRow.Section.allCases.flatMap {
+            KeyMenuRow.rows($0, development: true)
+        }
+        #expect(Set(rows.map(\.cap)).count == rows.count)
+        #expect(rows.count == VisualizerView.Key.allCases.count - 8)
+    }
+
     @Test func holdingDEndsWhenTheViewLosesFocusOrTheWindowOrAppResigns() async throws {
         let visualizer = Visualizer(
             playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(), saveTuning: { _ in },
