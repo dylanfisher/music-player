@@ -3605,8 +3605,6 @@ every landing, then leftovers by how much picture they buy, and the landing last
       a loose particle stayed where the form had been, as fuzz. A force that parts what is loose from what holds made
       more fuzz and no pieces, on a torus, a lattice, "Hardcore Raver" and "Cant Buy Love" (one seed each). Letting go
       of the form isn't enough: what comes loose needs somewhere to go, such as a temper of its own (28 A).
-      Next: once 27 C is settled, the same looseness makes a particle take a temper more readily, in place of only
-      letting go. B and C wait for that; 37 and 38 go ahead of them.
     - **A's second trial, 2026-12-26, reverted: stop here.** The body was parted into uneven pieces about 0.6 radii wide.
       A piece's rise over its usual speed loosened it, a loose one tore, all of it into one temper, and it was
       taken back over bars. Looked at by hand only, on a torus and a lattice, one seed, up to 40% let out.
@@ -3615,8 +3613,10 @@ every landing, then leftovers by how much picture they buy, and the landing last
       two. On the lattice nothing is seen to leave, and it is hazier under kicks. For a hit to have something to
       tear off, the flocks that stand out at 0 had to come home, and those are crisper: at 1 there was less to see.
       Probable causes, not measured: each particle leaves with its own throw, and the next kicks throw it again, where
-      Many Flocks' own grow slowly by handing on. So B has no grip to read. It may start where a hit's rise lands,
-      or where a temper is already leaving the body.
+      Many Flocks' own grow slowly by handing on. So B has no grip to read.
+    - **B goes ahead without A** (2026-12-26): the new form starts where a hit's rise lands or a temper leaves the
+      body, and spreads from there. How much has changed is the director's, led by the hits and the level, so one
+      seed repeats (rule 5); where it has is the flock's.
     - **What there is.**
       - A section's change draws a new formation out of 22, never the one up or the last (`LookDirector.change`),
         unless it returns to an earlier look. In a mingle noise and crowding say which look a particle is on, and
