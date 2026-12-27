@@ -31,6 +31,8 @@ import simd
         made.tuning[.escapeStrands] = 0
         // The drums' floor makes every kick larger, which loosens the body the same way.
         made.tuning[.drumPresence] = 0
+        // A particle of the flocks that part from the body steps by its light (ADR 0629).
+        made.tuning[.manyFlocks] = 0
         made.swarmGrid.flash.flashes = seed
         var kick: Int?
         var lanes: [SIMD4<Float>] = []

@@ -788,6 +788,8 @@ import simd
             $0.tuning[.formation] = Formation.allCases.firstIndex(of: formation).map(Double.init)!
             // Each formation as one whole body: a split parts the cells (ADR 0509).
             $0.tuning[.cellSplit] = 0
+            // Nor any flock parting from it, which leaves it smaller (ADR 0629).
+            $0.tuning[.manyFlocks] = 0
         }
         let made = run.made
         let samples = run.samples
