@@ -54,7 +54,7 @@ bars, is the same run at 0 and at 1.
 ## Consequences
 
 - A figure comes back over at most 8 bars, the longest lag the map reads. After a longer break the loop
-  draws a new one. Bringing a riff back from further needs each bar's figure in the map (entry 35).
+  draws a new one. [0641](0641-chords-ahead-and-riffs-that-return.md) brings a riff back from further.
 - A single odd bar in a strong loop still reads about 0.78, so some of its hits repeat.
 - Not taken up: whether a hit shoots swimmers, the depth of a kick's dark, which particles a kick or a
   snare's throw takes (numbered in the renderer), and the places of the piano's notes.

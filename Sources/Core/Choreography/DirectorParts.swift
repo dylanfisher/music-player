@@ -314,8 +314,9 @@ extension Director {
         cuts.loop.orbited += base.isOn(.cameraOrbit) ? dt * direction.orbitSpeed : 0
         cuts.loop.heard = position.flatMap { position in
             guard loops > 0, let read = plan?.map.deep?.loops else { return nil }
-            return LoopCuts.Heard(
-                draw: LoopDraw(loops: read, seed: cuts.seed), seconds: position, share: loops)
+            var draw = LoopDraw(loops: read, seed: cuts.seed)
+            bringBack(&draw, base)
+            return LoopCuts.Heard(draw: draw, seconds: position, share: loops)
         }
         cuts.course.pull = cuts.loop.hold
         (cuts.micro.share, cuts.arcs.share) = (base.float(.microCuts), base.float(.cameraArcs))

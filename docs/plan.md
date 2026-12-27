@@ -3571,7 +3571,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
       28's bytes and pass. If 28 A doesn't hold, the areas go by place on the body, as `BassNotes` has them.
     - **Judge on** strips of "The Voodoo Curse", a techno track and a song, at 0 and at 1: with no sound, can you say
       which area is the bass's?
-38. **Every reading used, or gone** (the fifth: the smaller gaps). Not built.
+38. **Every reading used, or gone** (the fifth: the smaller gaps). B and C built, 2026-12-26 (ADR 0641), unseen
+    live; A, D and E not.
     - **A. Pulses by band.** 133 of the 412 tracks have sure pulses on different bands at once, and nothing in the
       director reads which (`DeepMap.Pulse.groups`), so pumping pads and a pumping mix look alike. A pulse moves what
       hears its band (37), or before that its share of the answer, and a pulse on every band moves it all.

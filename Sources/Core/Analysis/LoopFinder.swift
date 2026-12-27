@@ -136,12 +136,12 @@ extension DeepMap {
     /// tracks' readings compare.
     package struct Loops: Sendable, Equatable, Codable {
         /// The bars back each bar is held against.
-        static let lags = [1, 2, 4, 8]
+        package static let lags = [1, 2, 4, 8]
         /// The bars a loop's likeness is averaged over: those up to a bar or those from it, the
         /// better of the two, so a loop's edge stays an edge.
-        static let window = 4
+        package static let window = 4
         /// How much more alike a longer loop must be to be taken over a shorter one.
-        static let longerGain: Float = 0.06
+        package static let longerGain: Float = 0.06
 
         /// The seconds each bar starts at, and the last one's end.
         package let starts: [Double]

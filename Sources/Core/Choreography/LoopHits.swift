@@ -44,8 +44,10 @@ struct LoopHit {
 
 /// What the hits of one answer drew, for the hits that repeat them. Values in, values out.
 struct LoopHits<Drawn> {
-    /// The hits kept: those of the longest loop, eight bars, and some to spare.
+    /// The hits kept: those of the longest loop, eight bars, and some to spare, or a whole song's where
+    /// a riff may come back from any of it (`RiffReturns`).
     private static var most: Int { 96 }
+    private static var mostReturning: Int { 4096 }
 
     /// The answer's own number, from 1, so no two are freed together.
     let answer: UInt32
@@ -64,7 +66,8 @@ struct LoopHits<Drawn> {
         if let index = near.min(by: { abs(kept[$0].at - hit.at) < abs(kept[$1].at - hit.at) }) {
             kept.append(kept.remove(at: index))
         } else {
-            if kept.count == Self.most { kept.removeFirst() }
+            let most = hit.draw.returns == nil ? Self.most : Self.mostReturning
+            if kept.count >= most { kept.removeFirst(kept.count - most + 1) }
             kept.append((origin, hit.at, drawn))
         }
         return kept[kept.count - 1].drawn
@@ -81,6 +84,14 @@ extension Director {
         guard share > 0, wasPlanning, let plan, let position = plan.position,
             let loops = plan.map.deep?.loops
         else { return nil }
-        return LoopHit(LoopDraw(loops: loops, seed: trackSeed, share: share), at: position)
+        var draw = LoopDraw(loops: loops, seed: trackSeed, share: share)
+        bringBack(&draw, base)
+        return LoopHit(draw, at: position)
+    }
+
+    /// Lets `draw` take a riff's draws back from longer ago than a loop is, by Riffs Return.
+    func bringBack(_ draw: inout LoopDraw, _ base: TuningValues) {
+        let share = base.float(.riffReturns)
+        (draw.returns, draw.returnShare) = share > 0 ? (plan?.riffReturns, share) : (nil, 0)
     }
 }

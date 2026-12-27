@@ -38,8 +38,10 @@ struct LoopCuts {
     static let sequences: ClosedRange<Float> = 0.2...0.5
     /// The cuts after which the loop's end is stayed on.
     static let stayAfter = 4
-    /// The views kept, for what a loop may still come back to.
+    /// The views kept, for what a loop may still come back to, and where a riff may come back from
+    /// longer ago. A new one is drawn among the first count of them.
     static let kept = 24
+    static let keptReturning = 256
     /// The slots of the two draws.
     static let figureSlot: UInt32 = 1
     static let viewSlot: UInt32 = 2
@@ -166,7 +168,8 @@ struct LoopCuts {
         count += 1
         views.removeAll { $0.origin == view.origin && $0.formation == view.formation }
         views.append(view)
-        if views.count > Self.kept { views.removeFirst() }
+        let kept = heard?.draw.returns == nil ? Self.kept : Self.keptReturning
+        if views.count > kept { views.removeFirst(views.count - kept) }
     }
 }
 
@@ -240,7 +243,8 @@ extension CameraCuts {
             LoopCuts.View(
                 origin: bar, formation: formation, place: place, shot: shot, orbited: orbited)
         }
-        var views = loop.views.filter { $0.formation == formation }.map(loop.turned)
+        var views = loop.views.suffix(LoopCuts.kept).filter { $0.formation == formation }.map(
+            loop.turned)
         if formation.shotViews.isEmpty {
             for _ in 0..<CameraCourse.candidates {
                 let turn = (1 + random.next()) / 3 * 2 * .pi

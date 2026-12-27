@@ -28,7 +28,7 @@ package enum Tune: String, CaseIterable {
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks, chainLightning
     case kickRipples, rippleSpeed, excitationWaves, kickWave, kickWaveSpeed, kickWaveWidth
     case kickWavePush, thumpPush, kickSpeedAllowance, kickThrow, hitsTravel, hitTravelSpeed
-    case flashTravel, loopHits, hitsOnTime, hitFigures, hitRests
+    case flashTravel, loopHits, riffReturns, hitsOnTime, hitFigures, hitRests
     case snareTwist, snareTwistPush, snareSpeedAllowance, snareParts, buildRise, buildRelease,
         hatSparkle, pulseBreath, pulsePeriod, breathOnBeat, loneKick, drumPresence, steadySnare
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
@@ -406,6 +406,8 @@ package enum Tune: String, CaseIterable {
         case .hitTravelSpeed: Self.number("Hit speed", .events, 0.25...6, 3, "widths/beat")
         // How far a loop's hits take again what they drew the round before (ADR 0630).
         case .loopHits: Self.number("Loop hits", .events, 0...1, 1)
+        // How far a riff that comes back after a break takes again what it drew (ADR 0641).
+        case .riffReturns: Self.number("Riffs return", .events, 0...1, 1)
         // How far a drum the map holds is answered when it sounds, not when it is told (ADR 0634).
         case .hitsOnTime: Self.number("Hits on time", .events, 0...1, 1)
         // How much larger a drum out of the figure it falls in is answered (ADR 0637).

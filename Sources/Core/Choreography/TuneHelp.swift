@@ -545,6 +545,10 @@ extension Tune {
                 + "the side a snare throws it to and what a leading kick does outside the body. A "
                 + "stronger loop repeats more, and a bar that differs draws anew. 0 draws every hit "
                 + "anew, as before."
+        case .riffReturns:
+            "A riff that comes back after a break brings back what it drew before: its cuts and their "
+                + "views, the camera's arcs and what a leading kick does. The look and the colors "
+                + "are the new part's own. 0 looks back 8 bars at the most, as before."
         case .hitsOnTime:
             "Where the song's map is sure of a snare, hat, tom or clap, the flock answers it as it "
                 + "sounds and not when the live hearing has told it apart, 23 to 100 ms later. The "

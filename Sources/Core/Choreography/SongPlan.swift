@@ -168,6 +168,9 @@ package struct SongPlan {
     let hitRuns: HitRuns?
     /// The rests before its heavy hits (`HitRests`, ADR 0637).
     let hitRests: HitRests?
+    /// The bars that bring back one from longer ago than a loop (`RiffReturns`, ADR 0641); nil for a
+    /// map without its hits and figures.
+    let riffReturns: RiffReturns?
     /// The chords its map holds (`MapChords`, ADR 0641); nil without its beats.
     let chords: MapChords?
     /// Each section's traits as a shift from the track's (`PartReading.shifts(in:)`, ADR 0461).
@@ -314,6 +317,7 @@ package struct SongPlan {
         }
         hitRuns = HitRuns(map.deep?.hits, beatSeconds: beatSeconds)
         hitRests = HitRests(map.deep?.hits, beatSeconds: beatSeconds)
+        riffReturns = RiffReturns(map.deep)
         chords = MapChords(map.deep)
         breakPeak = BreakIntensity.peak(in: map, events: events + score.fakes)
         firstPeak = QuietBuild.firstPeak(in: map, events: events)
