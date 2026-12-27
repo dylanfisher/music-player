@@ -693,16 +693,16 @@ import simd
         }
     }
 
-    @Test func theParticleChoicesReachFiveMillion() {
+    @Test func theParticleChoicesReachTenMillion() {
         let counts = ParticleChoice.allCases.compactMap(\.count)
         #expect(
             counts == [
                 50_000, 150_000, 300_000, 500_000, 1_000_000, 2_000_000, 3_000_000, 4_000_000,
-                5_000_000,
+                5_000_000, 7_500_000, 10_000_000,
             ])
         var values = TuningValues()
-        values[.particles] = Double(ParticleChoice.allCases.firstIndex(of: .m5)!)
-        #expect(values.particles(tier: 1) == 5_000_000)
+        values[.particles] = Double(ParticleChoice.allCases.firstIndex(of: .m10)!)
+        #expect(values.particles(tier: 1) == 10_000_000)
     }
 
     /// The kick's thump follows the hardness, with the director off giving all of it: none at

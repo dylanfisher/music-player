@@ -93,6 +93,8 @@ enum ParticleChoice: String, TuneChoice {
     case m3 = "3000000"
     case m4 = "4000000"
     case m5 = "5000000"
+    case k7500 = "7500000"
+    case m10 = "10000000"
 
     var label: String {
         guard let count else { return "Device tier" }

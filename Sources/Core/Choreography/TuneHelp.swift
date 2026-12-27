@@ -335,7 +335,7 @@ extension Tune {
                 + "bass come back after a thinned-out stretch with no drop there, falling "
                 + "away over two bars. 0 leaves it to the kick alone."
         case .particles:
-            "How many particles there are: the device's tier, or a fixed count up to 5 "
+            "How many particles there are: the device's tier, or a fixed count up to 10 "
                 + "million. More looks finer and costs more GPU time; the size stays."
         case .streakFrames:
             "How many frames of motion a particle's streak spans. Higher draws longer "
