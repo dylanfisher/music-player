@@ -332,6 +332,10 @@ extension Tune {
             "How far the flocks that have parted from the body turn on themselves or stream off in soft "
                 + "music. The more of its own kind a particle has round it, the more it circles; held sound "
                 + "feeds the turning, and silence lets it die. 0 leaves them to drift."
+        case .turnGlint:
+            "How much light a particle of the flocks that have parted from the body catches as it turns "
+                + "sharply, the more the faster it goes. A fright then shows as a flash that crosses the flock. "
+                + "0 leaves their light as it is."
         case .carriedLight:
             "How far the flocks that have parted from the body glow by the light they carry. A flock takes "
                 + "light where it touches the body and where a flash runs into it, hands it on and loses it "

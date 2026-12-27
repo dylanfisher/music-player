@@ -45,6 +45,8 @@ final class SwarmGrid {
     let circling = CirclingField()
     /// The light the flocks carry with them (ADR 0647).
     let carriedLight = CarriedLightField()
+    /// The light they catch as they turn (ADR 0661).
+    let turnGlint = TurnGlint()
     /// Which of the two are handed on in a step.
     var handingTurns = HandingTurns()
     /// What the particles hear of the music's parts, handed on (ADR 0640).

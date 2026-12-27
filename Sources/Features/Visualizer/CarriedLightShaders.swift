@@ -26,6 +26,25 @@ enum CarriedLightShaders {
 
     private static let first = CarriedLightField.firstLane
 
+    /// The `color` of particle `id` by what its cell carries, and `much` of the flocks round it: read at a
+    /// place moved by a smooth noise, so no cell shows its edges.
+    static let lit = """
+        float3 place = canvasIn(positions[id].xyz, u) / temperReach * 0.5 + 0.5;
+        float much = going.sample(worldSampler, place).w;
+        float3 cell = place * float(temperSide);
+        place += 0.6 / float(temperSide)
+            * sin(cell.yzx * 1.3 + 1.3 * sin(cell.zxy * 0.8) + float3(0.0, 1.7, 4.1));
+        float light = clamp(carriedOf(\(gains.hard), \(gains.soft), lanes)
+                            * carried.sample(worldSampler, place).x, 0.0, 2.5);
+        float most = carriedOf(\(dust.hard), \(dust.soft), lanes);
+        float glow = (0.6 * light + 0.2 * light * light) * smoothstep(0.1 * most, most, much);
+        float gives = mix(1.0, \(dark) + glow, lanes[\(first)].x);
+        float3 color = float3(lights[id].rgb) * gives;
+        // Its hue stays its own as it brightens.
+        float gray = dot(color, float3(0.2126, 0.7152, 0.0722));
+        color = max(gray + (color - gray) * (1.0 + 0.25 * saturate(gives - 1.0)), 0.0);
+        """
+
     static let source = """
         constant uint carriedAll = 2u * \(TemperField.cells * TemperField.cells * TemperField.cells)u;
 
@@ -191,8 +210,7 @@ enum CarriedLightShaders {
             after.write(float4(light, flash), at);
         }
 
-        // The light of one that lives by itself, as its step left it, by what its cell carries: read at a
-        // place moved by a smooth noise, so no cell shows its edges.
+        // The light of one that lives by itself, as its step left it, by what its cell carries.
         kernel void carriedParticles(const device float4 *positions [[buffer(0)]],
                                      constant FlockUniforms &u [[buffer(2)]],
                                      device half4 *lights [[buffer(5)]],
@@ -205,20 +223,7 @@ enum CarriedLightShaders {
                                      uint index [[thread_position_in_grid]]) {
             if (index >= parted[0]) return;
             uint id = parted[\(PackedFlock.header)u + index];
-            float3 place = canvasIn(positions[id].xyz, u) / temperReach * 0.5 + 0.5;
-            float much = going.sample(worldSampler, place).w;
-            float3 cell = place * float(temperSide);
-            place += 0.6 / float(temperSide)
-                * sin(cell.yzx * 1.3 + 1.3 * sin(cell.zxy * 0.8) + float3(0.0, 1.7, 4.1));
-            float light = clamp(carriedOf(\(gains.hard), \(gains.soft), lanes)
-                                * carried.sample(worldSampler, place).x, 0.0, 2.5);
-            float most = carriedOf(\(dust.hard), \(dust.soft), lanes);
-            float glow = (0.6 * light + 0.2 * light * light) * smoothstep(0.1 * most, most, much);
-            float gives = mix(1.0, \(dark) + glow, lanes[\(first)].x);
-            float3 color = float3(lights[id].rgb) * gives;
-            // Its hue stays its own as it brightens.
-            float gray = dot(color, float3(0.2126, 0.7152, 0.0722));
-            color = max(gray + (color - gray) * (1.0 + 0.25 * saturate(gives - 1.0)), 0.0);
+            \(lit)
             lights[id].rgb = half3(color);
         }
 

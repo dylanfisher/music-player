@@ -192,5 +192,6 @@ extension Director {
             pressures: pressures.tempers, lever: base.float(.manyFlocks), dt: dt)
         direction.tempers = tempers.frame
         direction.carriedLight = min(base.float(.carriedLight), 1) * tempers.frame.weight
+        direction.turnGlint = min(base.float(.turnGlint), 1) * tempers.frame.weight
     }
 }

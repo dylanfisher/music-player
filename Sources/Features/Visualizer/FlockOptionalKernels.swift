@@ -29,6 +29,7 @@ enum FlockOptionalKernel: String, CaseIterable {
     case circlingCells, circlingParticles
     case flockPlaces
     case carriedVote, carriedCells, carriedParticles
+    case glintWays, glintParticles
 
     /// The levers held at 0 without the kernel. None for a crash's shell, whose release throws the
     /// whole body, for a composition's growth, whose body keeps the bound's outline, and for the
@@ -58,6 +59,7 @@ enum FlockOptionalKernel: String, CaseIterable {
         case .circlingCells, .circlingParticles: [.circlingFlocks]
         case .flockPlaces: [.cameraFlocks]
         case .carriedVote, .carriedCells, .carriedParticles: [.carriedLight]
+        case .glintWays, .glintParticles: [.turnGlint]
         case .splitParticles: [.cellSplit]
         case .holdLevel: [.selfHeld, .cellSplit]
         case .cannonParticles: [.cannon]

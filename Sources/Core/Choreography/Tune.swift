@@ -52,7 +52,7 @@ package enum Tune: String, CaseIterable {
         slam, collision,
         snap, flyby,
         largerWorld, smallFlocks, manyFlocks, backgroundPart, lightDrain, shoaling,
-        shakenFlocks, circlingFlocks, carriedLight, sungShape,
+        shakenFlocks, circlingFlocks, carriedLight, sungShape, turnGlint,
         listeningAreas, scenePressures
     case litShare, focusHold, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade,
         slowDrift, calmLightCeiling
@@ -671,6 +671,8 @@ package enum Tune: String, CaseIterable {
         // How far the way a voice sings shapes the strands it reaches out with, and its rests make room
         // (ADR 0660).
         case .sungShape: Self.number("Sung Shape", .director, 0...1, 1)
+        // How much light those flocks catch as they turn sharply (ADR 0661).
+        case .turnGlint: Self.number("Turn Glint", .director, 0...1, 1)
         // How far a hit pushes only seeded patches of the form's boundary, each at its own
         // strength, the whole outline only in short bursts on fast hard music (ADR 0491); 0
         // pushes the whole outline on every hit.

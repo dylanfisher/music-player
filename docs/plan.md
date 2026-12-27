@@ -3282,7 +3282,8 @@ every landing, then leftovers by how much picture they buy, and the landing last
     emergent fish/swimmer like structures). we want to make sure this is tuned for appropriate music -
     e.g. faster and harder songs can emerge with faster and more extreme shoaling and darting of shapes.
     i imagine at a drop or a series of heavy kicks it's like the shoal darting from predators"). A and B are built among
-    the flocks of 28, 2026-12-26 (ADR 0636, lever Shoaling), and C (ADR 0638, lever Shaken Flocks); D is not.
+    the flocks of 28, 2026-12-26 (ADR 0636, lever Shoaling), C (ADR 0638, lever Shaken Flocks) and D (ADR 0661, lever Turn
+    Glint).
     - **From the research.** The last two papers were read in part and the rest as abstracts and
       summaries, so check a number before relying on it:
       - The turn travels and the fish don't. In anchovy schools attacked by sea lions the wave crossed at
@@ -3353,6 +3354,11 @@ every landing, then leftovers by how much picture they buy, and the landing last
       after a strike, against two without, most joined up again by 20 s. On "BIOS (Fear)" from 0:36 there are more and
       smaller ones than at 0, and a second seed has them too, elsewhere; on "Hardcore Raver" (0:52 to 1:05) they are few specks. None on Scarlatti. Not yet seen by the
       owner, nor timed on `mbp2021`.
+    - **D, 2026-12-26:** on a made-up flock the near side flashes 0.2 s in and the far side 0.33 s after it. On "BIOS (Fear)" at
+      0:38.1 a pale patch goes from the middle and the tail of a flock to its head in 0.07 s, where without it the flock is
+      one blue. Most flocks there are so small that the flash takes one nearly whole. On "Hardcore Raver" (1:10 to 1:16) it
+      can't be told, since the flocks are pale already, and on Scarlatti nothing glints or sparkles. Light with it against
+      without: 0.998, 0.998 and 0.999. One seed. Not yet seen by the owner, nor timed on `mbp2021`.
 28. **Many flocks, not one** (the owner, 2026-12-26: "more interesting and emergent and varied sub-flocks,
     secondary, tertiarty and more (no limit, just emergent) flocks that behave similar to the main
     flock. but rather than just a single focused flock there are many"). A and B are built, 2026-12-26

@@ -108,7 +108,7 @@ import simd
         // turning, a flash and the dark after a kick.
         for lever in [
             Tune.inheritedColor, .shoaling, .shakenFlocks, .listeningAreas, .circlingFlocks,
-            .flashTravel, .lightDrain, .carriedLight,
+            .flashTravel, .lightDrain, .carriedLight, .turnGlint,
         ] {
             made.tuning[lever] = 0
         }

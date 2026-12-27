@@ -96,13 +96,15 @@ final class CarriedLightField {
 }
 
 extension FlockRenderer {
-    /// The light of those that live by themselves, listed, by what they carry, after their own step.
+    /// The light of those that live by themselves, listed, by what they carry and by their turns
+    /// (`TurnGlint`), after their own step.
     func encodeCarriedGlow(
         _ encoder: MTLComputeCommandEncoder, _ steering: FlockUniforms, after lanes: [SIMD4<Float>]
     ) {
-        guard let amount = direction?.carriedLight, amount > 0,
-            swarmGrid.carriedLight.bind(encoder, amount, after: lanes)
-        else { return }
+        let amount = direction?.carriedLight ?? 0
+        let carries = amount > 0 && swarmGrid.carriedLight.bind(encoder, amount, after: lanes)
+        if encodeGlint(encoder, steering, carried: carries ? amount : 0, after: lanes) { return }
+        guard carries else { return }
         encodePass(.carriedParticles, encoder, threads: HalfSteer.partThreads(steering))
     }
 

@@ -18,17 +18,18 @@ import simd
 
     /// Half of the flock laid out as one, all going one way, off the body, in quiet, with the steps on
     /// from there: the predator comes from below, or none at `energy` 0, and shakes them by `shakes`.
-    private static func laidOut(energy: Float, shakes: Float) throws -> (
+    private static func laidOut(energy: Float, shakes: Float, glint: Double = 0) throws -> (
         made: FlockRenderer, places: [SIMD4<Float>], step: (Int) throws -> Void
     ) {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 65536)
+        made.tuning[.turnGlint] = glint
         made.follow(
             track: VisualizedTrack(title: "Shoal", artist: "Test", genre: "Techno"), seed: 7)
         var frame = 0
         made.directing = { direction in
             // None may take on the flock's temper, nor go home.
             (direction.tempers.weight, direction.tempers.most, direction.tempers.rate) = (1, 0.6, 0)
-            direction.tempers.gift = nil
+            (direction.tempers.gift, direction.turnGlint) = (nil, Float(glint))
             direction.shoal.start = middle + SIMD3(0, -1.1, 0)
             direction.shoal.way = SIMD3(0, 1, 0)
             direction.shoal.shakes = shakes
@@ -82,6 +83,23 @@ import simd
             try step(4)
         }
         return (near, far, velocities)
+    }
+
+    /// How bright those near the predator's way in, those far from it and the body are in each of the steps
+    /// after it came, at Turn Glint `glint`.
+    static func lit(glint: Double) throws -> [(near: Float, far: Float, body: Float)] {
+        let (made, places, step) = try laidOut(energy: 1, shakes: 0, glint: glint)
+        let near = places.indices.filter { places[$0].y < -0.5 * wide }
+        let far = places.indices.filter { places[$0].y > 0.5 * wide }
+        return try (0..<30).map { _ in
+            let lights = try made.readLights()
+            func mean(_ ids: some Collection<Int>) -> Float {
+                ids.reduce(0) { $0 + max(lights[$1].x, lights[$1].y, lights[$1].z) }
+                    / Float(ids.count)
+            }
+            try step(4)
+            return (mean(near), mean(far), mean(places.count..<made.particleCount))
+        }
     }
 
     static func write<Value>(

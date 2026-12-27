@@ -294,8 +294,9 @@ import Testing
         // Drawn Wiring's (ADR 0587), Speed Trails' and Spreading Freeze's (ADR 0589),
         // Inherited Color's (ADR 0588), Flocks of Their Own's (ADR 0603), Many Flocks'
         // (ADR 0629), Circling Flocks' (ADR 0642), Scene Pressures' (ADR 0645), Carried Light's
-        // (ADR 0647), Sung Shape's (ADR 0660) and Spoken Word's (ADR 0598), which this music has none of.
-        #expect(moved.count == 97 + ParameterOrchestrator.specs.count)
+        // (ADR 0647), Sung Shape's (ADR 0660), Turn Glint's (ADR 0661) and Spoken Word's (ADR 0598),
+        // which this music has none of.
+        #expect(moved.count == 98 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range

@@ -216,6 +216,7 @@ extension FlockRenderer {
         guard TemperField.runs(steering), let frame = direction?.tempers else { return }
         let lanes = tempers.bind(encoder, frame, steering, marks: sorter.marks)
         encoder.setBuffer(tempers.list, offset: 0, index: TemperField.listIndex)
+        encodeGlintWays(encoder, steering)
         encodePass(
             .temperParticles, encoder, threads: HalfSteer.partThreads(steering), leanFor: steering)
         encodeCirclingTurns(encoder, steering, after: lanes)
