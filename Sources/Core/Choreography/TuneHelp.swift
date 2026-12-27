@@ -305,7 +305,7 @@ extension Tune {
             .quietRest,
             .lineStrands, .leadLine, .spokenWord, .ownRhythm, .slam, .collision, .snap, .flyby,
             .largerWorld, .smallFlocks, .manyFlocks, .backgroundPart, .lightDrain, .shoaling,
-            .shakenFlocks, .circlingFlocks, .listeningAreas, .scenePressures,
+            .shakenFlocks, .circlingFlocks, .carriedLight, .listeningAreas, .scenePressures,
             .ambientHold, .hazeBanks, .filamentTear,
             .cameraCuts, .cameraTurnCeiling,
             .cameraRollCeiling, .cameraGlide, .cameraPace, .insideNeedsForm, .cameraExplore,

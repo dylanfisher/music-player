@@ -243,6 +243,9 @@ package struct Direction: Equatable {
     package var listening = Listening.Frame()
     /// What the turning of the quiet flocks lives on (ADR 0642), none at Circling Flocks 0.
     package var circling = Circling.Frame()
+    /// How far the flocks that have parted from the body glow by the light they carry (ADR 0647), 0 to 1:
+    /// 0 at Carried Light 0 and with none out.
+    package var carriedLight: Float = 0
     /// Where this step's comet passes to one side of the body (ADR 0563), none for anywhere.
     package var cometAside = CometAside()
     /// How far the flock waits for its cycle's turn now (ADR 0545), at Wait for the Turn over 0.
@@ -476,6 +479,7 @@ package struct Direction: Equatable {
         case .smallFlocks: largerWorld.flocks.open * largerWorld.flocks.weight
         case .manyFlocks: tempers.most * tempers.weight
         case .circlingFlocks: circling.amount * circling.held
+        case .carriedLight: carriedLight
         case .edgePatches: edgePatches
         case .tracerShowings: tracerShowing.share
         case .snareBarrage: snareBarrage.share

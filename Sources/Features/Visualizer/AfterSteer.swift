@@ -419,7 +419,7 @@ extension ReleaseShell {
         + HitStrike.source
         + (FuzzHome.source + TemperShaders.source + ShoalShaders.source
             + ListeningShaders.source + FormSpreadShaders.source + CirclingShaders.source
-            + FlockPlacesCount.source)
+            + FlockPlacesCount.source + CarriedLightShaders.source)
         + AfterSteer.source
 }
 

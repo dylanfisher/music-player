@@ -3492,13 +3492,19 @@ every landing, then leftovers by how much picture they buy, and the landing last
       highest since it went, and a break only as far as the music rose. That put 5:29 (0.41) over the
       rest of "Steam" (0.35 at most) and kept "One More Time" and "Chubrub" right, but "Louder" 0:55
       reads 0.42 and the new sound at 0:24, with no bass or kick, 0.43. Don't try it again as it was.
-33. **The space round the body, lit by what passes through it** (the fifth). A not built, B tried and taken out. What is outside is
+33. **The space round the body, lit by what passes through it** (the fifth). A is built, 2026-12-26 (ADR 0647, lever Carried
+    Light), unseen by the owner. B tried and taken out. What was outside is
     mostly near black (ADR 0602), the far masses are faint dust in loud parts (4w), and a visit past the
     camera is called for by name (`OpenSpace.Visit`).
     - **A. Light that is carried.** A particle that leaves the body takes the light it had and loses it
       slowly, and gives some to those it passes. A flash that dies in thin matter now (`FlashTravel`) may
       cross on a stream where one is. So a far flock glows after something reached it and goes dark when
       nothing does, and the music lights the space through the flock and not directly.
+    - **How A came out, 2026-12-26.** On "Hardcore Raver" (seed 3) a flash at 1:12.8 lights one flock beside the body,
+      which fades over the next seconds among others that stay dark; the pieces near the body are bright and those far
+      off dim, where at 0 all were alike. Mean light 0.054 at 0 and 0.056 at 1, near-black pixels 71% and 72%. On a
+      Scarlatti sonata there is little to see but the contrast (0.0089 and 0.0086, 87% and 87%): the strips play no
+      notes, so no flash ran there. Not timed on `mbp2021`, and one seed each.
     - **B. The camera among them.** With 28 D the camera may stand where the flocks live. Some then pass
       close because that is where they were going, with real parallax and size, and the called visit can go.
       This is 4ad B's third slice.

@@ -183,5 +183,6 @@ extension Director {
             hit: max(direction.kickWave, direction.flash.size),
             pressures: pressures.tempers, lever: base.float(.manyFlocks), dt: dt)
         direction.tempers = tempers.frame
+        direction.carriedLight = min(base.float(.carriedLight), 1) * tempers.frame.weight
     }
 }

@@ -218,6 +218,7 @@ extension FlockRenderer {
             .temperParticles, encoder, threads: HalfSteer.partThreads(steering), leanFor: steering)
         encodeCirclingTurns(encoder, steering, after: lanes)
         encodeShoalTurns(encoder, steering, after: lanes)
+        encodeCarriedGlow(encoder, steering, after: lanes)
     }
 
     /// After the body's own `passes`: the light and the sudden hits among them over the flocks that
@@ -242,6 +243,9 @@ extension FlockRenderer {
             turns: &swarmGrid.handingTurns)
         encodeShoal(encoder, whole: whole, after: lanes) { tempers.grid() }
         encodeCircling(encoder, whole: whole, after: lanes) { tempers.grid() }
+        encodeCarriedLight(
+            encoder, whole: whole, after: lanes, flashes: passes.contains(.flash)
+        ) { tempers.grid() }
         Self.bind(steering, encoder)
     }
 }

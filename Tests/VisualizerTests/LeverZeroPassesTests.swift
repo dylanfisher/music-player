@@ -25,6 +25,7 @@ import Testing
             .quietRest, .lineStrands, .swellStir, .wobbleRock, .shapeMemory,
             .leadLine, .loudLead, .slam, .collision, .snap, .flyby, .largerWorld, .inheritedColor,
             .manyFlocks, .shoaling, .shakenFlocks, .listeningAreas, .formSpread, .circlingFlocks,
+            .carriedLight,
         ] {
             made.tuning[lever] = 0
         }
@@ -71,6 +72,7 @@ import Testing
             #expect(made.direction?.listening == .init() && !made.listens, "frame \(frame)")
             #expect(step.minglePatch.1.w == 0, "frame \(frame)")
             #expect(!made.swarmGrid.circling.isMade, "frame \(frame)")
+            #expect(!made.swarmGrid.carriedLight.isMade, "frame \(frame)")
             #expect(!CannonShaders.runs(made.direction?.cannon, step), "frame \(frame)")
             #expect(!MomentumShaders.runs(made.direction?.momentum), "frame \(frame)")
             #expect(!ShapeMemoryShaders.runs(made.direction?.shapeMemory), "frame \(frame)")

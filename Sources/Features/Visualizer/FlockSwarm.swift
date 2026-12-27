@@ -43,6 +43,8 @@ final class SwarmGrid {
     let formSpread: FormSpreadField
     /// The turning of the large ones in soft music (ADR 0642).
     let circling = CirclingField()
+    /// The light the flocks carry with them (ADR 0647).
+    let carriedLight = CarriedLightField()
     /// Which of the two are handed on in a step.
     var handingTurns = HandingTurns()
     /// What the particles hear of the music's parts, handed on (ADR 0640).
