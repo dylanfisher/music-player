@@ -81,8 +81,8 @@ struct BigHits {
             * (1 - TrackCharacter.smooth(calm, Self.calms))
     }
 
-    /// Steps `dt` on `drums`, the track's hardest hit, as far as it stands out, `known` to strike
-    /// now, 0 for none. Nothing is lifted where the music `cools` for a drop, or with the budget
+    /// Steps `dt` on `drums`, the track's hardest hit or one out of its figure (`HitFigures`), as far
+    /// as it stands out, `known` to strike now, 0 for none. Nothing is lifted where the music `cools` for a drop, or with the budget
     /// off.
     mutating func step(drums: DrumReading, known: Float, cools: Bool, isOn: Bool, dt: Float) {
         guard dt > 0 else { return }
@@ -122,7 +122,9 @@ extension Director {
         let bar = Float(Self.barBeats) * clock.beatSeconds
         answerBudget.big.step(
             drums: features.isTapped ? features.drums : .none,
-            known: position.map { impacts.striking(at: $0, dt: Double(dt)) } ?? 0,
+            known: max(
+                position.map { impacts.striking(at: $0, dt: Double(dt)) } ?? 0,
+                heardSnare.figure.most),
             cools: secondsToDrop(position) < BigHits.clearBars * bar,
             isOn: base.float(.answerBudget) > 0, dt: dt)
     }

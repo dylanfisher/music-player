@@ -197,7 +197,7 @@ struct HitsOnTime {
 
 extension DrumReading {
     /// How late a hit of `drum` heard here is told, in seconds; nil with none.
-    fileprivate func late(_ drum: DeepMap.Hits.Drum) -> Double? {
+    func late(_ drum: DeepMap.Hits.Drum) -> Double? {
         let (strength, confidence, late): (Float, Float, Float) =
             switch drum {
             case .kick: (kick, kickConfidence, 0)
@@ -243,6 +243,7 @@ extension Director {
         heard.drums = onTime.step(
             live, hits: base.isOn(.planFromMap) ? plan?.map.deep?.hits : nil, at: position,
             sought: sought, lever: base.float(.hitsOnTime), dt: dt)
+        hearFigure(heard, base, dt)
         return heard
     }
 }

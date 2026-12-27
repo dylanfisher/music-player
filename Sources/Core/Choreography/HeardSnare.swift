@@ -36,6 +36,8 @@ struct HeardSnare {
     var barrage = SnareBarrage()
     /// The snares of a punchy passage (`SteadySnare`), kept here for the same reason.
     var steady = SteadySnare()
+    /// What each drum heard is in its figure (`HitFigures`), kept here for the same reason.
+    var figure = FigureAnswer()
     /// The repeats of a delay (ADR 0506), kept here for the same reason.
     var echo = EchoAnswer()
 

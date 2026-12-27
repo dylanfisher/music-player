@@ -1,0 +1,40 @@
+# 0637. A hit is taken against its figure
+
+- **Date:** 2026-12-26
+- **Status:** accepted, unseen live
+
+## Context
+
+In a loop the news is the small change (plan entry 29 B), and the map now holds every drum hit
+([0632](0632-the-map-keeps-hits-and-figures.md)). Nothing compared a hit with the bars before it, so a
+new hat and the thousandth kick were answered alike.
+
+## Decision
+
+All of it is worked out once, when the plan is laid, so a seek finds the same and a frame only looks it up.
+
+**A hit's surprise** (`HitFigures`) is how seldom the bars its bar repeats have that drum at that 16th. It is
+held against those 1, 2, 4 and 8 bars back and the same again before them, each round counting for half of
+the next, and it repeats by the lag that has it most often, so a fill of every fourth bar belongs. Another drum
+there counts half, as the tracker takes one for another. Only what is past the drum's usual strangeness over
+the 8 bars before counts, as no tracker hears every hit. The whole is times the loop's strength
+([0627](0627-a-loop-reading-and-cuts-that-come-back.md)) and grows over how long it has held: 0.28 after 4
+bars, 0.74 after 16.
+
+**The answer** (`FigureAnswer`, Hits by Figure, default 1): a hit found among the kept ones as it sounds is
+answered up to 1.8 times as large. What its size has no room for goes to how hard it pushes. It counts as a hit
+that stands out for the budget too (`BigHits`), so a quiet part doesn't hold it back. A hit in its figure is
+answered as before to the bit, and none is ever answered smaller.
+
+## Alternatives considered
+
+- **The bar's likeness alone** — rejected: it is the same for every hit of the bar, and falls for a bar with
+  a new hit in it, which is where the surprise should be.
+- **Hits that repeat made smaller** — rejected: the owner wants hits to keep their snap.
+- **Only the lag the loop has** (`Loops.lengths`) — rejected: it takes the shortest one nearly as alike, so a
+  hit of every fourth bar surprised each time.
+
+## Consequences
+
+- A song whose bars read under 0.7 alike, as most of "Billie Jean" does, has next to no surprises.
+- Strengths say little: most kept snares are at 1 and most kicks under 0.3.

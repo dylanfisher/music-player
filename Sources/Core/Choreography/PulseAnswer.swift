@@ -236,6 +236,7 @@ extension Director {
         stepSwellSound(&direction, live, base, dt)
         stepShapeMemory(&direction, base, dt)
         stepSteadySnare(&direction, at: position, base)
+        stepFigure(&direction, base, dt)
         stepEchoes(&direction)
         stepTracerShowing(&direction, base, dt)
         stepLoudLead(&direction, features, at: position, base, dt)

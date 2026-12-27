@@ -28,7 +28,7 @@ package enum Tune: String, CaseIterable {
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks, chainLightning
     case kickRipples, rippleSpeed, excitationWaves, kickWave, kickWaveSpeed, kickWaveWidth
     case kickWavePush, thumpPush, kickSpeedAllowance, kickThrow, hitsTravel, hitTravelSpeed
-    case flashTravel, loopHits, hitsOnTime
+    case flashTravel, loopHits, hitsOnTime, hitFigures
     case snareTwist, snareTwistPush, snareSpeedAllowance, snareParts, buildRise, buildRelease,
         hatSparkle, pulseBreath, pulsePeriod, breathOnBeat, loneKick, drumPresence, steadySnare
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
@@ -407,6 +407,8 @@ package enum Tune: String, CaseIterable {
         case .loopHits: Self.number("Loop hits", .events, 0...1, 1)
         // How far a drum the map holds is answered when it sounds, not when it is told (ADR 0634).
         case .hitsOnTime: Self.number("Hits on time", .events, 0...1, 1)
+        // How much larger a drum out of the figure it falls in is answered (ADR 0637).
+        case .hitFigures: Self.number("Hits by figure", .events, 0...1, 1)
         // A light on each answered kick and snare that spreads from the densest cell near it
         // through the dense cells, fading as it goes (ADR 0460); 0 lights none, as before.
         case .flashTravel: Self.number("Flash travel", .events, 0...1, 1)

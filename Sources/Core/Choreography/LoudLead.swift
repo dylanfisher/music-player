@@ -339,7 +339,8 @@ extension Director {
             LoudLead.Moment(
                 drums: leads.drums * playing, strain: leads.strain * playing, hit: named,
                 way: direction.snareWay * (direction.snareTwist < 0 ? -1 : 1),
-                onsets: features.isTapped ? features.onsets : .zero, harder: runUp.hardens,
+                onsets: features.isTapped ? features.onsets : .zero,
+                harder: max(runUp.hardens, heardSnare.figure.most),
                 dropped: sinceBurst < beat,
                 isFree: direction.burst == 0 && direction.comet == 0 && !impacts.isRunning
                     && sinceBurst >= CameraCuts.afterBurstBeats * beat,

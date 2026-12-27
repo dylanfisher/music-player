@@ -549,6 +549,10 @@ extension Tune {
                 + "sounds and not when the live hearing has told it apart, 23 to 100 ms later. The "
                 + "live hearing answers after a seek and where the two disagree. 0 answers every "
                 + "drum when it is told, as before."
+        case .hitFigures:
+            "A drum that the bars before it don't have at that place is answered larger, the more so "
+                + "the longer the loop has held. One that belongs is answered as ever. 0 answers "
+                + "them all alike, and it needs the track's map."
         case .hitTravelSpeed:
             "How fast the kick's front crosses the body, in the body's widths a beat; each "
                 + "look crosses a little faster or slower than another."
