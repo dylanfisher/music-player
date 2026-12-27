@@ -29,7 +29,7 @@ enum FlockVoiceShaders {
         // The voice figure's acceleration of the particle `identity` at `p`: 0 when it is off
         // or unless it is among the figure's share.
         static float3 voicePull(float3 p, uint identity, constant FlockUniforms &u) {
-            if (!steerSeldom || u.voice.w <= 0.0 || random01(identity * 29u + 1301u) >= \(share)) return float3(0.0);
+            if (!steerVoice || u.voice.w <= 0.0 || random01(identity * 29u + 1301u) >= \(share)) return float3(0.0);
             float3 own = inBall(random01(identity * 29u + 1302u), random01(identity * 29u + 1303u),
                                 random01(identity * 29u + 1304u)) * u.voiceShape.x;
             float phase = random01(identity * 29u + 1305u) + \(shimmerHz) * u.motion.w;
@@ -40,7 +40,7 @@ enum FlockVoiceShaders {
         // `light` round a voice's part: along it the light gains, the more the further out, and the
         // rest dims.
         static float3 voiceLight(float3 light, float3 p, constant FlockUniforms &u) {
-            if (!steerSeldom || u.voiceShape.w <= 0.0) return light;
+            if (!steerVoice || u.voiceShape.w <= 0.0) return light;
             float3 q = canvasIn(p, u) - u.voiceLit[0].xyz;
             float3 half3 = u.voiceLit[1].xyz;
             float along = clamp(dot(q, half3) / max(dot(half3, half3), 1e-4), -0.6, 1.2);

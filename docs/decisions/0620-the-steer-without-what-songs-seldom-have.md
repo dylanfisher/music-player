@@ -1,7 +1,7 @@
 # 0620. The steer without what songs seldom have
 
 - **Date:** 2026-12-26
-- **Status:** accepted; extends [ADR 0505](0505-steer-kernels-without-the-idle-features-code.md) and
+- **Status:** accepted, amended the same day for the voice; extends [ADR 0505](0505-steer-kernels-without-the-idle-features-code.md) and
   [ADR 0536](0536-forces-at-half-a-fast-displays-rate.md)
 
 ## Context
@@ -18,6 +18,8 @@ A macro-event, a build's features, the filaments and the grain were in no group.
 ## Decision
 
 - **`seldom`**, a new group: what the three songs never switch on.
+- **`voice`**, a group added once a bench had a voice to hear: the voice's figure, its light and its puffs'
+  room. A sung song has all three on throughout, and they brought the code of `seldom` in with them.
 - **`builds`**, a new group: the second mass, the escape field, the drop's throw, the speed particles
   take back for a hit, and a scheme's hues by heading.
 - **`filaments`**, a new group: on in looks without shapes past 500,000 particles, off in the rest.
@@ -25,7 +27,7 @@ A macro-event, a build's features, the filaments and the grain were in no group.
   what is off by default to `seldom`.
 - While a lean kernel compiles, a frame takes the built one that leaves out the most of its idle groups,
   not the whole one.
-- Three groups' code is in helpers other kernels share. Their constants count as on where a kernel sets
+- Five groups' code is in helpers other kernels share. Their constants count as on where a kernel sets
   none (`SteerIdle.shared`), and `FlockRenderer.function` builds such a function with an empty set of
   values, without which Metal refuses it.
 

@@ -10,11 +10,12 @@ import simd
     /// Each group in the steer's helpers has the constant its code goes by there. Fails if a group
     /// is added or moved without `SteerIdle.shared`'s indices following.
     @Test func eachGroupsConstantIsItsOwn() {
-        #expect(SteerIdle([]).helpersCode == [8: 1, 11: 1, 12: 1, 14: 1])
-        #expect(SteerIdle.rare.helpersCode == [8: 0, 11: 1, 12: 1, 14: 1])
-        #expect(SteerIdle.builds.helpersCode == [8: 1, 11: 0, 12: 1, 14: 1])
-        #expect(SteerIdle.seldom.helpersCode == [8: 1, 11: 1, 12: 0, 14: 1])
-        #expect(SteerIdle.ownColors.helpersCode == [8: 1, 11: 1, 12: 1, 14: 0])
+        #expect(SteerIdle([]).helpersCode == [8: 1, 11: 1, 12: 1, 14: 1, 16: 1])
+        #expect(SteerIdle.rare.helpersCode == [8: 0, 11: 1, 12: 1, 14: 1, 16: 1])
+        #expect(SteerIdle.builds.helpersCode == [8: 1, 11: 0, 12: 1, 14: 1, 16: 1])
+        #expect(SteerIdle.seldom.helpersCode == [8: 1, 11: 1, 12: 0, 14: 1, 16: 1])
+        #expect(SteerIdle.ownColors.helpersCode == [8: 1, 11: 1, 12: 1, 14: 0, 16: 1])
+        #expect(SteerIdle.voice.helpersCode == [8: 1, 11: 1, 12: 1, 14: 1, 16: 0])
     }
 
     /// Two flocks of one song, a share of each swimming and a share in flocks of their own, step alike

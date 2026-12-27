@@ -3158,6 +3158,12 @@ every landing, then leftovers by how much picture they buy, and the landing last
     Dropped after 40: one pixel in 64 counted for white in place of 16. The count's own pass fell from 0.15
     to 0.02 ms a frame and the frame stayed as long, since it overlaps what runs beside it: judge a pass by
     the whole frame, not by its own time.
+    41. Built, 2026-12-26 (ADR 0620, amended): the voice's figure, its light and its puffs' room are a group
+        of their own in the steer, not part of what songs seldom switch on. No bench had a voice to hear
+        until now: the corpus's maps hold no sound layers. With them a voice adds 0.51 to 0.53 ms at 4M, and
+        this takes back 0.16 of it in "Billie Jean" (6.12 to 5.96) and 0.19 in "Where Did You Sleep Last
+        Night" (5.69 to 5.51), the 95th percentile 0.16 and 0.22, all by turns in one process. Left: 0.15
+        in the leading line's part, after the steer.
     Timed after 40 and not built: a quarter of the lines drawn and moved a frame, the other three held. By
     turns with half of them, 4M: 5.22 to 4.81 ms in Beethoven's op. 74 and 5.77 to 5.10 in "untitled12" at
     3456x2234, 6.29 to 5.81 and 6.47 to 5.68 at 5120x2880. That is without the two more pictures the last

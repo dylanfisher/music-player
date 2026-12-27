@@ -824,7 +824,7 @@ enum FlockShaders {
             float4 built = buildAndBreath(p, identity, sparkled, u, glow);
             acceleration += built.xyz;
             if (steerNotes && u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
-            if (steerSeldom) acceleration += sidePulls(p, v, identity, u);
+            if (steerSeldom || steerVoice) acceleration += sidePulls(p, v, identity, u);
             float2 strand = strandAt(from, r, stored.w, u);
             if (strand.y > 0.0) acceleration += strandPull(p, v, from, r, wall, dt, strand.x, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
@@ -883,7 +883,7 @@ enum FlockShaders {
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
             if (steerSeldom && u.population.x > 0.0) light *= ownLight(stored.w, glow, u);
             if (steerSides) light = stereoTone(light, place.y, u);
-            if (steerSeldom) light = voiceLight(spokenLight(light, p, u), p, u);
+            if (steerSeldom || steerVoice) light = voiceLight(spokenLight(light, p, u), p, u);
             lights[id] = half4(half3(light), half(struck));
         }
         """ + accents + denseLight + drawing + ParticleSort.source + ReleaseShell.withAfterSteer

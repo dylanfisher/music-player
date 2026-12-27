@@ -266,10 +266,10 @@ import Testing
         (still.form, still.scheme.0.w) = (.zero, 1)
         #expect(SteerIdle(still) == SteerIdle(SteerIdle.groups))
         let on: [(SteerIdle, (inout FlockUniforms) -> Void)] = [
-            (.notes, { $0.notes.2.w = 1 }), (.seldom, { $0.voice.w = 1 }),
+            (.notes, { $0.notes.2.w = 1 }), (.voice, { $0.voice.w = 1 }),
             (.notes, { $0.melodyPath.w = 1 }), (.seldom, { $0.stereoSides.w = 1 }),
-            (.seldom, { $0.voiceShape.w = 1 }), (.seldom, { $0.spoken.1.w = 1 }),
-            (.seldom, { $0.voiceLit.0.w = 1 }), (.filaments, { $0.fine.z = -1 }),
+            (.voice, { $0.voiceShape.w = 1 }), (.seldom, { $0.spoken.1.w = 1 }),
+            (.voice, { $0.voiceLit.0.w = 1 }), (.filaments, { $0.fine.z = -1 }),
             (.seldom, { $0.draw.w = 1 }), (.rare, { $0.macro.x = 1 }),
             (.ownColors, { $0.scheme.0.w = 0.99 }),
             (.rare, { $0.riftPunch.w = 1 }), (.rare, { $0.breath.z = -1 }),

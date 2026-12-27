@@ -30,9 +30,9 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     /// particles that take their speed back for a hit, and a scheme's hues by heading.
     static let builds = SteerIdle(rawValue: 32)
 
-    /// What most songs never switch on (ADR 0620): the voice's figure, light and puffs, the
-    /// spoken body, the stereo sides' pull, the species' populations, the flock's hold on itself,
-    /// the travelling kick, the grain, and two of the older formations.
+    /// What most songs never switch on (ADR 0620): the spoken body, the stereo sides' pull, the
+    /// species' populations, the flock's hold on itself, the travelling kick, the grain, and two of
+    /// the older formations.
     static let seldom = SteerIdle(rawValue: 64)
 
     /// The filaments, which a look without shapes has past `FlockRenderer.grainCount` particles.
@@ -46,19 +46,23 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
     /// a mingle's kernel is as it was.
     static let spread = SteerIdle(rawValue: 1024)
 
+    /// The voice's figure, its light and its puffs' room, on through most of a sung song, so it
+    /// doesn't bring the code of `seldom` in.
+    static let voice = SteerIdle(rawValue: 2048)
+
     /// Not a group: the kernel runs over the body's particles alone, by `PackedFlock`'s list.
     static let packed = SteerIdle(rawValue: 256)
 
     /// Every group, in the order of the kernel's constants from `steerNotes`.
     static let groups: [SteerIdle] = [
         .notes, .drums, .rare, .forms, .sides, .builds, .seldom, .filaments, .ownColors,
-        .spread,
+        .spread, .voice,
     ]
 
     init(rawValue: UInt16) { self.rawValue = rawValue }
 
-    /// The groups idle in `u`, each by its own features alone, so a kernel has 1,023 lean ones at
-    /// most and 1,024 over `packed`, each compiled when a frame first asks; a song asks for 35 to 65
+    /// The groups idle in `u`, each by its own features alone, so a kernel has 2,047 lean ones at
+    /// most and 2,048 over `packed`, each compiled when a frame first asks; a song asks for 35 to 65
     /// in all. Some looks' own code the compiler rounds otherwise by a unit in the last place
     /// without a group's (ADR 0536).
     init(_ u: FlockUniforms) {
@@ -81,12 +85,12 @@ struct SteerIdle: OptionSet, Hashable, Sendable {
         {
             insert(.builds)
         }
-        let voices = max(u.voice.w, u.voiceShape.w, u.spoken.1.w, u.voiceLit.0.w)
-        if voices <= 0, u.stereoSides.w <= 0, u.population.x <= 0, u.selfHold.x <= 0,
+        if u.spoken.1.w <= 0, u.stereoSides.w <= 0, u.population.x <= 0, u.selfHold.x <= 0,
             u.kickTravel.x <= 0, u.draw.w <= 0, u.form.x <= 0, u.form.w <= 0
         {
             insert(.seldom)
         }
+        if max(u.voice.w, u.voiceShape.w, u.voiceLit.0.w) <= 0 { insert(.voice) }
         if u.fine.z == 0 { insert(.filaments) }
         if u.scheme.0.w >= 0.999 { insert(.ownColors) }
         if u.form == .zero { insert(.forms) }
@@ -138,6 +142,7 @@ extension SteerIdle {
         constant bool steerBuildsPicked [[function_constant(11)]];
         constant bool steerSeldomPicked [[function_constant(12)]];
         constant bool steerOwnColorsPicked [[function_constant(14)]];
+        constant bool steerVoicePicked [[function_constant(16)]];
         constant bool steerRare = is_function_constant_defined(steerRarePicked)
             ? steerRarePicked : true;
         constant bool steerBuilds = is_function_constant_defined(steerBuildsPicked)
@@ -146,11 +151,13 @@ extension SteerIdle {
             ? steerSeldomPicked : true;
         constant bool steerOwnColors = is_function_constant_defined(steerOwnColorsPicked)
             ? steerOwnColorsPicked : true;
+        constant bool steerVoice = is_function_constant_defined(steerVoicePicked)
+            ? steerVoicePicked : true;
 
         """
 
     /// The groups whose code is in those helpers.
-    static let inHelpers: SteerIdle = [.rare, .builds, .seldom, .ownColors]
+    static let inHelpers: SteerIdle = [.rare, .builds, .seldom, .ownColors, .voice]
 
     /// Their constants, by index: 1 for a group whose code is in the kernel.
     var helpersCode: [Int: UInt32] {
