@@ -37,8 +37,9 @@ import Testing
             commands.commit()
             let local = try #require(made.direction).localOrder
             // Too low to see, it is off (ADR 0625).
-            let reaches = local < FaintLevels.weight ? 0 : local
-            #expect(try #require(made.lastStep).localOrder.x == reaches, "frame \(frame)")
+            let reaches = abs(local) < FaintLevels.weight ? 0 : local
+            let given = try #require(made.lastStep).localOrder.x
+            #expect(given == reaches, "frame \(frame): \(local)")
             directed = directed || local != 0
         }
         #expect(directed)
