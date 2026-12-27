@@ -3599,7 +3599,7 @@ every landing, then leftovers by how much picture they buy, and the landing last
 
 39. **A shape is something the flock takes up, not a place it is sent to** (the owner, 2026-12-26: "our goal
     has shifted a bit to try to push the emergent behavior rather than predefined scenes"; on the three slices
-    below: "lets queue up those 3 items in the order you propose"). A tried, not built; B and C not built.
+    below: "lets queue up those 3 items in the order you propose"). A tried twice, not built; B and C not built.
     - **A's trial, 2026-12-26, reverted.** Each particle kept how loose it was, a cell's rise over its usual speed loosened
       it, and the steer scaled the form's pull by it. By the counts 10 to 36% was loose at a time under steady kicks, but
       a loose particle stayed where the form had been, as fuzz. A force that parts what is loose from what holds made
@@ -3607,6 +3607,16 @@ every landing, then leftovers by how much picture they buy, and the landing last
       of the form isn't enough: what comes loose needs somewhere to go, such as a temper of its own (28 A).
       Next: once 27 C is settled, the same looseness makes a particle take a temper more readily, in place of only
       letting go. B and C wait for that; 37 and 38 go ahead of them.
+    - **A's second trial, 2026-12-26, reverted: stop here.** The body was parted into uneven pieces about 0.6 radii wide.
+      A piece's rise over its usual speed loosened it, a loose one tore, all of it into one temper, and it was
+      taken back over bars. Looked at by hand only, on a torus and a lattice, one seed, up to 40% let out.
+      By the counts it did that: about 8% of the flock left a torus on a large hit, went from 0.6 to 1.1 radii out in
+      1.5 s, and shrank as it was taken back. In the picture a patch lifts off, then frays to haze within a second or
+      two. On the lattice nothing is seen to leave, and it is hazier under kicks. For a hit to have something to
+      tear off, the flocks that stand out at 0 had to come home, and those are crisper: at 1 there was less to see.
+      Probable causes, not measured: each particle leaves with its own throw, and the next kicks throw it again, where
+      Many Flocks' own grow slowly by handing on. So B has no grip to read. It may start where a hit's rise lands,
+      or where a temper is already leaving the body.
     - **What there is.**
       - A section's change draws a new formation out of 22, never the one up or the last (`LookDirector.change`),
         unless it returns to an earlier look. In a mingle noise and crowding say which look a particle is on, and
